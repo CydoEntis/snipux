@@ -55,6 +55,10 @@ use it; the commit history has the detail.
 - **Enter and Ctrl+C wait for a selection.** Pressed while dragging one out
   they could copy the whole screen, and over a window in Window mode they
   copied it without Hide sensitive looking at it.
+- **No stray full-desktop screenshots on Wayland.** Where a snip goes
+  through the desktop's own screenshot service, that service left its
+  picture of the whole desktop behind every time -- in Pictures, on GNOME.
+  Snipux now removes it as soon as it has read it.
 
 ## 1.4.1 — 2026-11-23
 

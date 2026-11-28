@@ -2,6 +2,7 @@ import ctypes
 import os
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -1289,6 +1290,59 @@ class TestPortalScreenshotBackend:
         assert frame.logical_origin == QPointF(0, 0)
         assert frame.logical_size == QSizeF(50, 40)
         assert not frame.image.isNull()
+
+    def _answer_with(self, monkeypatch, path):
+        monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+        screens = [_FakeScreen(QRect(0, 0, 50, 40))]
+        monkeypatch.setattr(capture, "QGuiApplication", _FakeQGuiApplication(screens))
+        connection = Mock(unique_name=":1.42")
+        connection.filter = Mock(return_value=Mock(queue=Mock()))
+        connection.recv_until_filtered = Mock(
+            return_value=Mock(body=(0, {"uri": ("s", path.as_uri())}))
+        )
+        monkeypatch.setattr(capture, "open_dbus_connection", lambda bus: connection)
+
+    def test_the_file_the_portal_left_behind_is_removed_once_read(self, monkeypatch, tmp_path):
+        path = tmp_path / "Screenshot.png"
+        _write_placeholder_png(str(path))
+        self._answer_with(monkeypatch, path)
+
+        frame = capture.PortalScreenshotBackend().capture()
+
+        assert not frame.image.isNull()
+        assert not path.exists()
+
+    def test_a_file_older_than_the_request_is_left_alone(self, monkeypatch, tmp_path):
+        path = tmp_path / "holiday.png"
+        _write_placeholder_png(str(path))
+        hour_ago = time.time() - 3600
+        os.utime(path, (hour_ago, hour_ago))
+        self._answer_with(monkeypatch, path)
+
+        assert not capture.PortalScreenshotBackend().capture().image.isNull()
+        assert path.exists()
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="making a link needs a privilege")
+    def test_a_link_is_left_alone_and_so_is_what_it_points_at(self, monkeypatch, tmp_path):
+        real = tmp_path / "real.png"
+        _write_placeholder_png(str(real))
+        link = tmp_path / "link.png"
+        link.symlink_to(real)
+        self._answer_with(monkeypatch, link)
+
+        assert not capture.PortalScreenshotBackend().capture().image.isNull()
+        assert link.is_symlink() and real.exists()
+
+    def test_a_file_that_cannot_be_removed_costs_the_capture_nothing(
+        self, monkeypatch, tmp_path
+    ):
+        path = tmp_path / "Screenshot.png"
+        _write_placeholder_png(str(path))
+        self._answer_with(monkeypatch, path)
+        monkeypatch.setattr(capture.os, "remove", Mock(side_effect=PermissionError("no")))
+        monkeypatch.setattr(capture.log, "note", lambda text: None)
+
+        assert not capture.PortalScreenshotBackend().capture().image.isNull()
 
     def test_capture_sends_modal_false_so_a_windowless_caller_still_gets_a_dialog(
         self, monkeypatch, tmp_path
