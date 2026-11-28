@@ -1,4 +1,5 @@
 import ctypes
+import errno
 import json
 import os
 import re
@@ -2441,6 +2442,21 @@ def close_editor(controller) -> None:
     window.close()
 
 
+# The real ones, for the tests that are about them: every other test gets a
+# folder of its own, so that no test run sweeps -- or recovers into the home
+# folder -- what another run or a real recording has there.
+_REAL_RECORDING_TEMP_DIR = app._recording_temp_dir
+_REAL_RECOVERED_FOLDER = app._recovered_folder
+
+
+@pytest.fixture(autouse=True)
+def _recording_folders_of_their_own(monkeypatch, tmp_path_factory):
+    working = tmp_path_factory.mktemp("recording-temp")
+    recovered = tmp_path_factory.mktemp("videos") / "Recovered"
+    monkeypatch.setattr(app, "_recording_temp_dir", lambda: working)
+    monkeypatch.setattr(app, "_recovered_folder", lambda: recovered)
+
+
 @pytest.fixture
 def make_controller():
     """Builds `AppController`s and closes every window each one opened
@@ -4684,7 +4700,8 @@ class TestAppControllerLandingRecording:
 
         controller._stop_recording()
 
-        assert copied == [Path(temp_path)]
+        assert [path.name for path in copied] == [Path(temp_path).name]
+        assert copied[0].exists()
         assert list(tmp_path.iterdir()) == []
 
     def test_the_copy_toast_says_what_a_video_on_the_clipboard_can_do(
@@ -4725,11 +4742,13 @@ class TestAppControllerLandingRecording:
             make_controller, monkeypatch, after="instant"
         )
         _rect, temp_path = backend.start_calls[0]
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
+        copied = []
+        monkeypatch.setattr(app, "copy_file_to_clipboard", copied.append)
 
         controller._stop_recording()
 
-        assert Path(temp_path).exists()
+        assert copied[0].exists()
+        assert copied[0].parent.parent == Path(temp_path).parent
 
     def test_save_performs_no_clipboard_action(self, make_controller, monkeypatch, tmp_path):
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
@@ -4769,7 +4788,7 @@ class TestAppControllerLandingRecording:
         # handler, or the disk-space tick itself).
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         monkeypatch.setattr(
-            app.shutil, "move", lambda *a, **k: (_ for _ in ()).throw(OSError("No space left on device"))
+            app, "_move_whole", lambda *a, **k: (_ for _ in ()).throw(OSError("No space left on device"))
         )
         calls = []
         monkeypatch.setattr(
@@ -4782,6 +4801,159 @@ class TestAppControllerLandingRecording:
         assert "failed" in calls[0][1].lower()
         assert controller._active_recording is None
         assert controller._stopping_recording is False
+
+
+class TestARecordingThatCouldNotLand:
+    """The only copy of a recording is never deleted, and the message says
+    where it is."""
+
+    def _recording(self, make_controller, monkeypatch, backend=None, after="save"):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+        backend = backend or FakeRecordingBackend()
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([backend]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", after)
+        _backend, path, _after = controller._active_recording
+        Path(path).write_bytes(b"the take")
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        return controller, Path(path), said
+
+    def test_a_failed_stop_keeps_the_file_in_the_recordings_folder(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        backend = FakeRecordingBackend(stop_error=RuntimeError("it died"))
+        controller, temp, said = self._recording(make_controller, monkeypatch, backend)
+
+        controller._stop_recording()
+
+        (kept,) = tmp_path.glob("*.mp4")
+        assert kept.read_bytes() == b"the take"
+        assert not temp.exists()
+        assert len(said) == 1 and str(kept) in said[0] and "it died" in said[0]
+
+    def test_a_recordings_folder_that_refuses_is_fallen_back_from(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        blocked = tmp_path / "a-file"
+        blocked.write_text("not a folder")
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
+        )
+        controller, temp, said = self._recording(make_controller, monkeypatch)
+
+        controller._stop_recording()
+
+        (kept,) = app._recovered_folder().iterdir()
+        assert kept.read_bytes() == b"the take"
+        assert len(said) == 1 and str(kept) in said[0]
+
+    def test_with_nowhere_to_move_it_the_message_names_the_working_file(
+        self, make_controller, monkeypatch
+    ):
+        controller, temp, said = self._recording(make_controller, monkeypatch)
+        monkeypatch.setattr(
+            app, "_move_whole",
+            lambda *a: (_ for _ in ()).throw(OSError("no space left")),
+        )
+
+        controller._stop_recording()
+
+        assert temp.read_bytes() == b"the take"
+        assert len(said) == 1 and str(temp) in said[0]
+
+    def test_a_clipboard_that_refuses_still_leaves_a_recording(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, _temp, said = self._recording(
+            make_controller, monkeypatch, after="instant"
+        )
+        def refuse(path):
+            raise RuntimeError("no clipboard")
+        monkeypatch.setattr(app, "copy_file_to_clipboard", refuse)
+
+        controller._stop_recording()
+
+        (kept,) = tmp_path.glob("*.mp4")
+        assert kept.read_bytes() == b"the take"
+        assert str(kept) in said[0]
+
+    def test_a_second_recording_of_the_same_name_does_not_replace_the_first(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_filename_pattern", lambda: "clip"
+        )
+        for content in (b"first", b"second"):
+            controller, temp, _said = self._recording(make_controller, monkeypatch)
+            temp.write_bytes(content)
+            controller._stop_recording()
+
+        assert (tmp_path / "clip.mp4").read_bytes() == b"first"
+        assert (tmp_path / "clip (2).mp4").read_bytes() == b"second"
+
+    def test_a_pattern_naming_a_folder_gets_one(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_filename_pattern", lambda: "week/clip"
+        )
+        controller, _temp, _said = self._recording(make_controller, monkeypatch)
+
+        controller._stop_recording()
+
+        assert (tmp_path / "week" / "clip.mp4").read_bytes() == b"the take"
+
+    def test_a_pattern_strftime_refuses_falls_back_to_the_recording_default(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        real = setup_desktop.preview_filename
+
+        def windows(folder, pattern, extension="png"):
+            if pattern == "%!":
+                raise ValueError("Invalid format string")
+            return real(folder, pattern, extension=extension)
+
+        monkeypatch.setattr(app.setup_desktop, "preview_filename", windows)
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_filename_pattern", lambda: "%!"
+        )
+        controller, _temp, _said = self._recording(make_controller, monkeypatch)
+
+        controller._stop_recording()
+
+        (kept,) = tmp_path.glob("*.mp4")
+        assert kept.name.startswith("Recording")
+
+    def test_a_move_between_disks_never_leaves_half_a_file(self, monkeypatch, tmp_path):
+        source = tmp_path / "take.mp4"
+        source.write_bytes(b"the take")
+        destination = tmp_path / "kept.mp4"
+
+        def across(*_args):
+            raise OSError(errno.EXDEV, "cross-device link")
+
+        def full(_source, target):
+            Path(target).write_bytes(b"th")
+            raise OSError(errno.ENOSPC, "no space left")
+
+        monkeypatch.setattr(app.os, "rename", across)
+        with monkeypatch.context() as patch:
+            patch.setattr(app.shutil, "copy2", full)
+            with pytest.raises(OSError):
+                app._move_whole(source, destination)
+        assert source.read_bytes() == b"the take"
+        assert [path.name for path in tmp_path.iterdir()] == ["take.mp4"]
+
+        app._move_whole(source, destination)
+        assert destination.read_bytes() == b"the take"
+        assert not source.exists()
 
 
 class _FakeFfmpegExporter(QObject):
@@ -5346,22 +5518,124 @@ class TestAppControllerDiscardRecording:
 
 
 class TestAppControllerRecordingTempFileCleanup:
-    """SNX-124 (recording.md ticket 9): a temp file left by a previous
-    crashed run must not accumulate -- `AppController.__init__` sweeps
-    `app._recording_temp_dir()` before anything else runs.
+    """SNX-124 (recording.md ticket 9): what a previous run left in the
+    working folder is dealt with before anything else runs -- junk deleted,
+    and a recording that never landed kept.
     """
 
-    def test_a_leftover_file_is_deleted_on_construction(self, make_controller):
-        leftover = app._recording_temp_dir() / "crashed-recording.mp4"
-        leftover.write_bytes(b"leftover")
-
-        make_controller(
+    def _launch(self, make_controller):
+        return make_controller(
             BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
             FakeTransport(make_transport_state()),
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
 
+    def _recover(self, controller, monkeypatch):
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        controller.recover_leftover_takes()
+        while controller._take_recovery is not None:
+            QApplication.processEvents()
+        return said
+
+    def test_a_recording_that_never_landed_is_kept_and_announced(
+        self, make_controller, monkeypatch
+    ):
+        leftover = app._recording_temp_dir() / "crashed-recording.mp4"
+        leftover.write_bytes(b"the only copy")
+
+        controller = self._launch(make_controller)
+        assert leftover.exists(), "a launch deleted the only copy of a recording"
+        said = self._recover(controller, monkeypatch)
+
+        (recovered,) = app._recovered_folder().iterdir()
+        assert recovered.read_bytes() == b"the only copy"
+        assert recovered.suffix == ".mp4"
         assert not leftover.exists()
+        assert len(said) == 1 and str(recovered) in said[0]
+
+    def test_junk_is_deleted(self, make_controller, monkeypatch):
+        folder = app._recording_temp_dir()
+        (folder / "copied").mkdir()
+        copied = folder / "copied" / "on-the-clipboard.mp4"
+        copied.write_bytes(b"pasted yesterday")
+        reserved = folder / "reserved.mp4"
+        reserved.touch()
+        discarded = folder / "discarded.mp4"
+        discarded.write_bytes(b"not wanted")
+        marker = folder / "discarded.mp4.discarded"
+        marker.touch()
+        listing = folder / "rec.webm.pieces.txt"
+        listing.write_text("file 'x'")
+
+        controller = self._launch(make_controller)
+
+        for path in (copied, reserved, discarded, marker, listing):
+            assert not path.exists(), path.name
+        assert self._recover(controller, monkeypatch) == []
+
+    def test_a_leftover_that_cannot_be_deleted_does_not_stop_the_launch(
+        self, make_controller, monkeypatch
+    ):
+        (app._recording_temp_dir() / "reserved.mp4").touch()
+
+        def refuse(self, missing_ok=False):
+            raise PermissionError("in use")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "unlink", refuse)
+            self._launch(make_controller)  # must not raise
+
+    def test_a_working_folder_that_cannot_be_read_does_not_stop_the_launch(
+        self, make_controller, monkeypatch
+    ):
+        def refuse():
+            raise PermissionError("somebody else's")
+
+        monkeypatch.setattr(app, "_recording_temp_dir", refuse)
+        self._launch(make_controller)  # must not raise
+
+    def test_a_take_that_cannot_be_recovered_is_left_for_the_next_launch(
+        self, make_controller, monkeypatch
+    ):
+        leftover = app._recording_temp_dir() / "crashed-recording.mp4"
+        leftover.write_bytes(b"the only copy")
+        monkeypatch.setattr(
+            app, "_move_whole",
+            lambda *a: (_ for _ in ()).throw(OSError("no space left")),
+        )
+
+        controller = self._launch(make_controller)
+        assert self._recover(controller, monkeypatch) == []
+        self._launch(make_controller)
+
+        assert leftover.read_bytes() == b"the only copy"
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="POSIX ownership")
+    def test_the_working_folder_is_this_users_alone(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(app.tempfile, "gettempdir", lambda: str(tmp_path))
+
+        folder = _REAL_RECORDING_TEMP_DIR()
+
+        assert folder.parent == tmp_path
+        assert str(os.getuid()) in folder.name
+        assert folder.stat().st_mode & 0o777 == 0o700
+
+    @pytest.mark.skipif(not hasattr(os, "getuid"), reason="POSIX ownership")
+    def test_a_folder_somebody_else_planted_is_not_used(self, monkeypatch, tmp_path):
+        elsewhere = tmp_path / "elsewhere"
+        elsewhere.mkdir()
+        (tmp_path / f"snipux-recording-{os.getuid()}").symlink_to(elsewhere)
+        home = tmp_path / "home"
+        monkeypatch.setattr(app.tempfile, "gettempdir", lambda: str(tmp_path))
+        monkeypatch.setattr(Path, "home", lambda: home)
+
+        folder = _REAL_RECORDING_TEMP_DIR()
+
+        assert home in folder.parents
+
+    def test_recovered_recordings_go_beside_the_users_videos(self):
+        assert _REAL_RECOVERED_FOLDER().parent == setup_desktop.default_recording_folder()
 
     def test_recording_temp_files_are_created_under_the_dedicated_subdirectory(
         self, make_controller, monkeypatch

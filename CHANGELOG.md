@@ -46,6 +46,16 @@ use it; the commit history has the detail.
 - **Keys go to the monitor you are working on.** With a window per monitor
   (Wayland, or Windows monitors of different scale), pressing a tool's key
   could throw away the selection on the other monitor.
+- **A recording that could not be saved is kept.** When stopping or saving
+  failed, or Snipux was killed while recording, the only copy was deleted
+  the next time Snipux started, and nothing said where it was. It goes to
+  your recordings folder now, or to `Videos/snipux/Recovered`, and the
+  notice gives the full path.
+- **A recording never replaces an earlier one.** With a name pattern without
+  the time in it, the second recording overwrote the first. It is saved as
+  "name (2)" now, as a snip is.
+- **Snipux starts even when an old temporary recording cannot be deleted**,
+  and two people on one computer no longer share that folder.
 
 ## 1.4.1 — 2026-11-23
 
