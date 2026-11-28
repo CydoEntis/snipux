@@ -5,6 +5,12 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Fixed
+
+- **Keys go to the monitor you are working on.** With a window per monitor
+  (Wayland, or Windows monitors of different scale), pressing a tool's key
+  could throw away the selection on the other monitor.
+
 ## 1.4.1 — 2026-11-23
 
 ### Added

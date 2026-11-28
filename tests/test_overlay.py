@@ -15811,6 +15811,20 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
         assert second._recalled_selection is True
         assert second._bar.isVisible()
 
+    def test_a_tool_key_reaches_the_screen_being_worked_on(self):
+        # The keyboard stays with the window that opened while the pointer
+        # works on another; the key used to throw that one's selection away.
+        setup_desktop.save_last_region((1800, 300, 640, 480))
+        setup_desktop.save_reuse_last_region(True)
+        first, second = self._open()
+        _send_move(second, QPoint(900, 900))
+
+        QTest.keyClick(first, Qt.Key.Key_A)
+
+        assert second._selection == QRect(200, 300, 640, 480)
+        assert second._bar.active_tool == "arrow"
+        assert first._selection is None
+
     def test_a_mode_armed_on_the_first_screen_still_replaces_it(self):
         # Window mode chosen before crossing over: the pick is what the
         # user is doing now, and the offered rectangle gives way to it.

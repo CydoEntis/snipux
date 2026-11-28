@@ -421,6 +421,7 @@ class OverlayWindow(QWidget):
         on_recording_start: "Callable[[], None] | None" = None,
         on_recording_reframed: "Callable[[QRectF], None] | None" = None,
         interaction_gate: "Callable[[OverlayWindow, bool], bool] | None" = None,
+        session_key_target: "Callable[[], OverlayWindow] | None" = None,
         on_session_hide: "Callable[[OverlayWindow], None] | None" = None,
         on_session_restore: "Callable[[OverlayWindow, Frame | None], Frame | None] | None" = None,
     ):
@@ -460,6 +461,8 @@ class OverlayWindow(QWidget):
         # entering another output adopts the uncommitted chooser state,
         # while a committed selection leaves every other surface inert.
         self._interaction_gate = interaction_gate
+        # Which of those windows a key press is for -- see `keyPressEvent`.
+        self._session_key_target = session_key_target
         self._session_active = True
         self._on_session_hide = on_session_hide
         self._on_session_restore = on_session_restore
@@ -4035,6 +4038,15 @@ class OverlayWindow(QWidget):
         self._text_editor.abandon()
 
     def keyPressEvent(self, event) -> None:
+        # With a window per monitor, the one holding the keyboard is not
+        # always the one being worked on: hovering another monitor moves the
+        # session there and leaves the keyboard behind. A key is for the
+        # window the session is on. Handled here instead, P for the pen on
+        # one monitor threw away the selection on the other.
+        target = self._session_key_target() if self._session_key_target else self
+        if target is not self:
+            target.keyPressEvent(event)
+            return
         if not self._accept_session_interaction(replace_selection=True):
             return
         key = event.key()
@@ -5889,6 +5901,7 @@ def open_overlay(
             on_recording_start=on_recording_start,
             on_recording_reframed=on_recording_reframed,
             interaction_gate=_may_interact,
+            session_key_target=lambda: active,
             on_session_hide=_hide_group,
             on_session_restore=_restore_group,
         )
