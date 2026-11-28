@@ -9,7 +9,7 @@ import re
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFocusEvent, QImage, QKeyEvent, QMouseEvent
+from PyQt6.QtGui import QColor, QFocusEvent, QImage, QKeyEvent, QMouseEvent, QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel, QMessageBox
 
@@ -1119,6 +1119,26 @@ class TestSettingsWindow:
 
         assert window._frame_rate.spin.value() == tokens.RECORDING_FRAME_RATE_DEFAULT
         assert window._draw_cursor.switch.isChecked() is True
+
+    def test_the_frame_rate_does_not_take_the_desktops_colours(self, tmp_path, qapp):
+        # On a light system theme the digits came out black on this dark
+        # window.
+        before = qapp.palette()
+        try:
+            qapp.setPalette(QPalette(QColor("#f5f5f5")))
+            spin = SettingsWindow(config_dir=tmp_path)._frame_rate.spin
+            image = spin.grab().toImage()
+        finally:
+            qapp.setPalette(before)
+
+        middle = image.height() // 2
+        row = [
+            QColor(image.pixel(x, y)).lightness()
+            for x in range(4, image.width() // 2)
+            for y in range(middle - 8, middle + 8)
+        ]
+        assert max(row) > 180, "digits are not light"
+        assert sorted(row)[len(row) // 2] < 60, "ground is not dark"
 
     def test_changing_the_frame_rate_marks_the_window_dirty(self, tmp_path):
         window = self._window(tmp_path)

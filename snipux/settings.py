@@ -894,6 +894,52 @@ class SliderControl(QWidget):
         self.changed.emit(value)
 
 
+def _spin_style() -> str:
+    """The number field, in the text field's colours. Unstyled it took the
+    desktop's: black digits on this window's near-black on a light theme."""
+    win, metric = tokens.Win, tokens.WinMetric
+    return (
+        f"QSpinBox {{ background: {win.FIELD_BG}; color: {win.TEXT_PRIMARY};"
+        f" border: 1px solid {win.FIELD_BORDER};"
+        f" border-radius: {metric.CONTROL_RADIUS}px; padding: 0 0 0 11px; }}"
+        f"QSpinBox:hover, QSpinBox:focus {{ border-color: {win.CONTROL_BORDER_HOVER}; }}"
+        f"QSpinBox::up-button, QSpinBox::down-button {{ border: none;"
+        f" background: transparent; width: {_SPIN_STEP_W}px; }}"
+        "QSpinBox::up-arrow, QSpinBox::down-arrow { image: none; width: 0; height: 0; }"
+    )
+
+
+_SPIN_STEP_W = 22
+
+
+class _SpinBox(QSpinBox):
+    """A number field whose two steps are this window's own chevrons: the
+    platform draws its arrows in a palette colour the stylesheet above
+    leaves black on black."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setFixedHeight(tokens.WinMetric.CONTROL_H)
+        self.setFont(_ui_font(12.5, 500))
+        self.setStyleSheet(_spin_style())
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        size = 10
+        pixmap = design.icon("chevron", tokens.Win.ICON_IDLE).pixmap(
+            QSize(size, size), self.devicePixelRatioF()
+        )
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        x = self.width() - _SPIN_STEP_W + (_SPIN_STEP_W - size) // 2 - 1
+        middle = self.height() / 2
+        painter.drawPixmap(x, round(middle + 2), pixmap)
+        painter.translate(x, middle - 2)
+        painter.scale(1, -1)
+        painter.drawPixmap(0, 0, pixmap)
+        painter.end()
+
+
 class SpinRow(QWidget):
     """Label, optional note, and a bounded spin box pushed to the right --
     the numeric-control sibling of `SwitchRow`, for a setting that isn't a
@@ -928,10 +974,9 @@ class SpinRow(QWidget):
             text.addWidget(sub)
         row.addLayout(text, 1)
 
-        self.spin = QSpinBox()
+        self.spin = _SpinBox()
         self.spin.setRange(minimum, maximum)
         self.spin.setValue(value)
-        self.spin.setFixedHeight(tokens.WinMetric.CONTROL_H)
         row.addWidget(self.spin, 0, Qt.AlignmentFlag.AlignTop)
 
 

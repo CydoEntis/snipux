@@ -31,6 +31,8 @@ use it; the commit history has the detail.
   the active window; what they wrote was a whole date with colons, which
   Windows cannot save, and a number. Both are gone, and a pattern still using
   them is saved without them.
+- **The frame rate can be read on a light theme.** Settings showed it in
+  black on near-black.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 
