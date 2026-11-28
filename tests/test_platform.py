@@ -1980,10 +1980,10 @@ class TestCreateShortcut:
         _patch_windows_com(monkeypatch, fake)
 
         windows._create_shortcut(
-            Path("C:/x/Snipux Image Editor.lnk"), Path("C:/x/snipuxw.exe"), arguments="--image-editor"
+            Path("C:/x/Snipux Editor.lnk"), Path("C:/x/snipuxw.exe"), arguments="--editor"
         )
 
-        assert fake.arguments == "--image-editor"
+        assert fake.arguments == "--editor"
 
     def test_a_cocreateinstance_failure_is_reported_as_false_not_raised(self, monkeypatch):
         _patch_windows_com(monkeypatch, cocreate_hresult=1)  # a failing HRESULT
@@ -2362,8 +2362,7 @@ class TestWindowsDesktopIntegration:
         assert [lnk for lnk, _target in created] == [
             start_menu / "snipux.lnk",
             start_menu / "Startup" / "snipux.lnk",
-            start_menu / "Snipux Image Editor.lnk",
-            start_menu / "Snipux Video Editor.lnk",
+            start_menu / "Snipux Editor.lnk",
         ]
         assert {target for _lnk, target in created} == {Path("C:/snipux/snipuxw.exe")}
 
@@ -2387,7 +2386,7 @@ class TestWindowsDesktopIntegration:
 
         windows.WindowsPlatform().install_desktop_integration()
 
-        assert targets == [launcher] * 4
+        assert targets == [launcher] * 3
         assert asked_for == []
 
     def test_falls_back_to_looking_up_snipuxw_by_name(self, monkeypatch, tmp_path):
@@ -2442,7 +2441,7 @@ class TestWindowsDesktopIntegration:
 
         expected_icon = tmp_path / "Local" / "snipux" / "snipux.ico"
         assert expected_icon.read_bytes() == b"icon-bytes"
-        assert icon_paths == [expected_icon] * 4
+        assert icon_paths == [expected_icon] * 3
 
     def test_missing_launcher_is_fatal(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
@@ -2466,7 +2465,7 @@ class TestWindowsDesktopIntegration:
         exit_code = windows.WindowsPlatform().install_desktop_integration()
 
         assert exit_code == 0
-        assert len(calls) == 4  # all attempted despite one failing
+        assert len(calls) == 3  # all attempted despite one failing
 
     def test_an_invalid_shortcut_is_rejected_before_writing_anything(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
@@ -2571,15 +2570,15 @@ class TestWindowsDesktopIntegration:
 
 
 class TestWindowsEditorIntegration:
-    """The two editors on Windows: a Start Menu shortcut each, and per-user
-    "Open with" entries for the files they open -- written by `--setup`,
+    """The editor on Windows: a Start Menu shortcut, and per-user
+    "Open with" entries for the files it opens -- written by `--setup`,
     gone after `--remove`, and never set as the default handler. The registry is
     conftest's `FakeRegistry`, never this machine's.
     """
 
     _use_tmp_dirs = TestWindowsDesktopIntegration._use_tmp_dirs
 
-    def test_each_editor_gets_a_start_menu_shortcut_passing_its_flag(self, monkeypatch, tmp_path):
+    def test_the_editor_gets_a_start_menu_shortcut_passing_its_flag(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
         created = {}
         monkeypatch.setattr(
@@ -2590,11 +2589,10 @@ class TestWindowsEditorIntegration:
 
         windows.WindowsPlatform().install_desktop_integration()
 
-        assert created["Snipux Image Editor.lnk"]["arguments"] == "--image-editor"
-        assert created["Snipux Video Editor.lnk"]["arguments"] == "--video-editor"
+        assert created["Snipux Editor.lnk"]["arguments"] == "--editor"
         assert created["snipux.lnk"]["arguments"] == ""
 
-    def test_each_editor_shortcut_has_its_own_app_id(self, monkeypatch, tmp_path):
+    def test_the_editor_shortcut_has_its_own_app_id(self, monkeypatch, tmp_path):
         # The Start Menu shows one entry per AppUserModelID: shortcuts that
         # share Snipux's are folded into it and can't be found in search.
         self._use_tmp_dirs(monkeypatch, tmp_path)
@@ -2609,8 +2607,20 @@ class TestWindowsEditorIntegration:
 
         ids = {name: kw.get("app_id", windows.APP_USER_MODEL_ID) for name, kw in created.items()}
         assert ids["snipux.lnk"] == windows.APP_USER_MODEL_ID
-        assert ids["Snipux Image Editor.lnk"] == "CydoEntis.Snipux.ImageEditor"
-        assert ids["Snipux Video Editor.lnk"] == "CydoEntis.Snipux.VideoEditor"
+        assert ids["Snipux Editor.lnk"] == "CydoEntis.Snipux.Editor"
+
+    def test_the_two_shortcuts_it_replaced_are_deleted(self, monkeypatch, tmp_path):
+        self._use_tmp_dirs(monkeypatch, tmp_path)
+        monkeypatch.setattr(windows, "_create_shortcut", lambda *a, **kw: True)
+        start_menu = windows._start_menu_dir()
+        start_menu.mkdir(parents=True, exist_ok=True)
+        old = [start_menu / f"Snipux {kind} Editor.lnk" for kind in ("Image", "Video")]
+        for lnk in old:
+            lnk.write_bytes(b"lnk")
+
+        windows.WindowsPlatform().install_editor_integration()
+
+        assert not any(lnk.exists() for lnk in old)
 
     @pytest.mark.parametrize(
         "suffix,progid,flag",
@@ -2690,7 +2700,7 @@ class TestWindowsEditorIntegration:
         assert fake_registry.value(kept, "") == "VLC.mp4"
         assert r"software\classes\.mp4\openwithprogids" not in fake_registry.keys
 
-    def test_remove_deletes_the_editors_shortcuts(self, monkeypatch, tmp_path):
+    def test_remove_deletes_the_editor_shortcut(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
         start_menu = tmp_path / "Roaming" / "Microsoft" / "Windows" / "Start Menu" / "Programs"
         monkeypatch.setattr(
@@ -2699,12 +2709,11 @@ class TestWindowsEditorIntegration:
             lambda lnk, target, **kw: lnk.write_bytes(b"lnk") or True,
         )
         windows.WindowsPlatform().install_desktop_integration()
-        assert (start_menu / "Snipux Video Editor.lnk").exists()
+        assert (start_menu / "Snipux Editor.lnk").exists()
 
         windows.WindowsPlatform().remove_desktop_integration()
 
-        assert not (start_menu / "Snipux Image Editor.lnk").exists()
-        assert not (start_menu / "Snipux Video Editor.lnk").exists()
+        assert not (start_menu / "Snipux Editor.lnk").exists()
 
     def test_editor_integration_alone_leaves_startup_and_the_app_entry(
         self, monkeypatch, tmp_path, fake_registry
@@ -2717,7 +2726,7 @@ class TestWindowsEditorIntegration:
 
         assert windows.WindowsPlatform().install_editor_integration() == 0
 
-        assert created == ["Snipux Image Editor.lnk", "Snipux Video Editor.lnk"]
+        assert created == ["Snipux Editor.lnk"]
         # The .ico is rebuilt from the bundled PNGs, so a redrawn icon reaches
         # the Start menu on upgrade.
         assert windows._icon_path().is_file()

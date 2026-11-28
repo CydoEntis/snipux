@@ -107,7 +107,10 @@ snipux/
                 and menus paint behind their fill
   shapes.py     annotation data model and the flattening renderer
   settings.py   the Settings window (Qt in front of setup_desktop.py)
-  review.py     the optional post-capture review window; Annotate reuses the bar
+  editor.py     the editor window: every open screenshot and recording, with
+                open and recent files as thumbnails beside them. Holds
+                review.py's and player.py's windows as embedded pages
+  review.py     the image editor, a page of that window; Edit reuses the bar
   player.py     the recording player/trim editor -- the `Open` destination for
                 a recording (docs/design/player/, and its divergences.md for
                 what this Qt build cannot encode)

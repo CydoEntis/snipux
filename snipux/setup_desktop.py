@@ -48,14 +48,19 @@ from .design import PACKAGE_DIR, tokens
 _TEMPLATE_PATH = PACKAGE_DIR / "snipux.desktop"
 _LAUNCHER_PLACEHOLDER = "__SNIPUX_LAUNCHER__"
 
-# The two editors' own launcher entries, by filename -- which is also their
-# desktop ID, so the .deb's system-wide copies of them are overridden by
-# these per-user ones rather than listed twice. Their `MimeType=` lines put
-# Snipux under "Open With" for images and recordings. Nothing here writes
-# mimeapps.list, so Snipux does not set itself as the default -- though
-# where a type has no default at all, XDG may still pick the first entry
-# that claims it (see docs/PLATFORM-CAPABILITIES.md).
-EDITOR_ENTRIES = {
+# The editor's own launcher entry, by filename -- which is also its desktop
+# ID, so the .deb's system-wide copy is overridden by this per-user one
+# rather than listed twice. Its `MimeType=` line puts Snipux under "Open
+# With" for images and recordings. Nothing here writes mimeapps.list, so
+# Snipux does not set itself as the default -- though where a type has no
+# default at all, XDG may still pick the first entry that claims it (see
+# docs/PLATFORM-CAPABILITIES.md).
+EDITOR_ENTRY = "snipux-editor.desktop"
+# The two entries it replaced. Somebody may have made one the default for a
+# type or pinned it to a dock, and deleting the file would break that, so an
+# install that has them keeps them -- out of the app grid, and out of "Open
+# With". One that does not is never given them.
+RETIRED_EDITOR_ENTRIES = {
     "snipux-image-editor.desktop": "image editor",
     "snipux-video-editor.desktop": "video editor",
 }
@@ -784,7 +789,8 @@ def save_integration_target(target: str, config_dir: Path | None = None) -> bool
 # 3: the Windows editor shortcuts get their own AppUserModelID, without
 # which the Start Menu hid them behind the Snipux entry; and the app icon
 # at every size is the bracket mark, so the installed icon is rewritten.
-INTEGRATION_REVISION = 3
+# 4: one editor entry in place of the image editor's and the video editor's.
+INTEGRATION_REVISION = 4
 
 
 def load_integration_revision(config_dir: Path | None = None) -> int:
@@ -1318,6 +1324,16 @@ def load_reuse_last_region(config_dir: Path | None = None) -> bool:
     and then costs nothing per snip.
     """
     return _read_config(config_dir).get("reuse_last_region") is True
+
+
+def load_editor_sidebar(config_dir: Path | None = None) -> bool:
+    """Whether the editor window shows its list of files. On unless the
+    user has hidden it."""
+    return _read_config(config_dir).get("editor_sidebar") is not False
+
+
+def save_editor_sidebar(shown: bool, config_dir: Path | None = None) -> bool:
+    return _write_config("editor_sidebar", bool(shown), config_dir)
 
 
 def save_reuse_last_region(enabled: bool, config_dir: Path | None = None) -> bool:
@@ -2116,7 +2132,7 @@ def run_setup(
     hypr_config_dir: Path | None = None,
     shortcut: str | None = None,
 ) -> int:
-    """The body of `snipux --setup`: desktop entry, the two editors' entries,
+    """The body of `snipux --setup`: desktop entry, the editor's entry,
     autostart entry, desktop shortcut -- everything `packaging/install.sh` used to do by hand after
     building its venv, now runnable straight from an installed copy of
     snipux with no repository checkout present.
@@ -2199,7 +2215,7 @@ def install_editor_entries(
     applications_dir: Path | None = None,
     hicolor_dir: Path | None = None,
 ) -> int:
-    """Write only the editors' launcher entries and refresh the app icon --
+    """Write only the editor's launcher entry and refresh the app icon --
     what an upgrade from an older snipux is missing -- leaving the app's
     own entry, the autostart entry and the shortcut exactly as the user
     has them.
@@ -2223,7 +2239,11 @@ def install_editor_entries(
 
 
 def _write_editor_entries(applications_dir: Path, exec_path: Path) -> None:
-    for filename, label in EDITOR_ENTRIES.items():
+    entries = {EDITOR_ENTRY: "editor"}
+    for filename, label in RETIRED_EDITOR_ENTRIES.items():
+        if (applications_dir / filename).exists():
+            entries[filename] = label
+    for filename, label in entries.items():
         _write_entry(
             applications_dir,
             render_desktop_entry(exec_path, PACKAGE_DIR / filename),
@@ -2242,7 +2262,7 @@ def run_remove(
     hypr_config_dir: Path | None = None,
 ) -> int:
     """The body of `snipux --remove`: the exact counterpart to
-    `run_setup()` -- deletes the desktop entry, the editors' entries, the
+    `run_setup()` -- deletes the desktop entry, the editor's entry, the
     autostart entry, the installed icons, and the GNOME or Hyprland shortcut, so
     `pipx uninstall snipux` afterwards leaves nothing behind (SNX-83).
 
@@ -2277,8 +2297,10 @@ def run_remove(
         )
 
     _remove_entry(applications_dir, "desktop")
-    for filename, label in EDITOR_ENTRIES.items():
-        _remove_entry(applications_dir, label, filename)
+    _remove_entry(applications_dir, "editor", EDITOR_ENTRY)
+    for filename, label in RETIRED_EDITOR_ENTRIES.items():
+        if (applications_dir / filename).exists():
+            _remove_entry(applications_dir, label, filename)
     _remove_entry(autostart_dir, "autostart")
     remove_icons(hicolor_dir)
     print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir))

@@ -1162,12 +1162,15 @@ class TestSettingsFlag:
 
 
 class TestEditorFlags:
-    """`--image-editor`/`--video-editor`: an editor opened on its own, from
-    an app launcher, following the forward-or-become-resident shape
-    `--settings` does.
+    """`--editor`, and the two flags it replaced: the editor window opened
+    on its own, from an app launcher, following the forward-or-become-resident
+    shape `--settings` does.
     """
 
-    @pytest.mark.parametrize("flag,editor", [("--image-editor", "image"), ("--video-editor", "video")])
+    @pytest.mark.parametrize(
+        "flag,editor",
+        [("--editor", "image"), ("--image-editor", "image"), ("--video-editor", "video")],
+    )
     def test_forwards_to_an_already_running_instance(self, flag, editor):
         state = make_transport_state()
         state["claimed"] = True
@@ -1194,13 +1197,8 @@ class TestEditorFlags:
         assert state["forwarded_open_paths"] == []
         assert "gone.mp4 does not exist" in capsys.readouterr().err
 
-    @pytest.mark.parametrize(
-        "flag,held,window_type",
-        [("--image-editor", "_reviews", ReviewWindow), ("--video-editor", "_players", PlayerWindow)],
-    )
-    def test_starts_a_resident_instance_showing_the_empty_editor(
-        self, monkeypatch, flag, held, window_type
-    ):
+    @pytest.mark.parametrize("flag", ["--editor", "--image-editor", "--video-editor"])
+    def test_starts_a_resident_instance_showing_the_empty_editor(self, monkeypatch, flag):
         monkeypatch.setattr(QApplication, "exec", lambda self: 0)
         created = []
 
@@ -1215,16 +1213,13 @@ class TestEditorFlags:
 
         try:
             assert main([flag], registry=registry, transport=FakeTransport(state)) == 0
-            windows = getattr(created[0], held)
-            assert len(windows) == 1
-            assert isinstance(windows[0], window_type)
-            assert windows[0]._pages.currentWidget() is windows[0]._empty
+            assert created[0]._editor.isVisible()
+            assert created[0]._editor.pages == []
             assert state["primary_on_editor_request"] is not None
             assert created[0]._overlay is None
         finally:
             if created:
-                for window in list(created[0]._reviews) + list(created[0]._players):
-                    window.close()
+                close_editor(created[0])
                 created[0]._tray_icon.hide()
 
     def test_the_two_editors_are_mutually_exclusive(self):
@@ -1250,22 +1245,19 @@ class TestAResidentFromBeforeTheEditors:
         monkeypatch.setattr(QApplication, "exec", lambda self: 0)
         monkeypatch.setattr(QApplication, "setQuitOnLastWindowClosed", lambda self, on: None)
         shown = []
-        monkeypatch.setattr(app.ReviewWindow, "show", lambda self: shown.append(self))
-        monkeypatch.setattr(app.PlayerWindow, "show", lambda self: shown.append(self))
+        monkeypatch.setattr(app.EditorWindow, "show", lambda self: shown.append(self))
         yield shown
         for window in shown:
             window.close()
 
-    @pytest.mark.parametrize(
-        "flag,window_type", [("--image-editor", ReviewWindow), ("--video-editor", PlayerWindow)]
-    )
-    def test_an_unacknowledged_editor_opens_here(self, opened_here, capsys, flag, window_type):
+    @pytest.mark.parametrize("flag", ["--editor", "--image-editor", "--video-editor"])
+    def test_an_unacknowledged_editor_opens_here(self, opened_here, capsys, flag):
         state = make_transport_state()
         state["claimed"] = True
         state["acknowledges"] = app.Delivery.IGNORED
 
         assert main([flag], transport=FakeTransport(state)) == 0
-        assert [type(window) for window in opened_here] == [window_type]
+        assert [window.pages for window in opened_here] == [[]]
         assert "Quit Snipux from the tray and start it again" in capsys.readouterr().err
 
     def test_an_unacknowledged_recording_opens_here_in_the_player(
@@ -1279,8 +1271,9 @@ class TestAResidentFromBeforeTheEditors:
 
         assert main([str(target)], transport=FakeTransport(state)) == 0
         [window] = opened_here
-        assert isinstance(window, PlayerWindow)
-        assert window.path == target
+        [page] = window.pages
+        assert isinstance(page, PlayerWindow)
+        assert page.path == target
 
     def test_a_busy_resident_gets_no_second_editor(self, opened_here, capsys):
         # It has the request, and acts on it once its event loop is free.
@@ -1379,7 +1372,7 @@ class TestTheAckAgainstARealResident:
             payloads = self._payloads(process)
 
         assert exit_code == 0
-        assert opened == [{"editor": "video", "path": None, "older": True}]
+        assert opened == [{"path": None, "older": True}]
         assert payloads == ["payload b'V'"]
         # A hang-up is not a timeout: nobody waits out ACK_TIMEOUT_S for it.
         assert waited < handoff.ACK_TIMEOUT_S / 2
@@ -1456,8 +1449,7 @@ class TestOpenPathArgument:
             assert created[0]._overlay is None
         finally:
             if created:
-                for review in list(created[0]._reviews):
-                    review.close()
+                close_editor(created[0])
                 created[0]._tray_icon.hide()
 
     def test_a_recording_is_forwarded_too(self, tmp_path):
@@ -2029,7 +2021,7 @@ class TestHandoff:
         return client.stdout.read().strip()
 
     @skip_on_windows(_NO_SOCKET_FILE)
-    @pytest.mark.parametrize("flag,editor", [("--image-editor", "image"), ("--video-editor", "video")])
+    @pytest.mark.parametrize("flag,editor", [("--editor", "image"), ("--video-editor", "video")])
     def test_a_resident_acknowledges_an_editor_request(self, tmp_path, flag, editor):
         name, heard = self._resident(tmp_path)
 
@@ -2113,7 +2105,9 @@ class TestHandoff:
         )
         return sent
 
-    @pytest.mark.parametrize("flag,byte", [("--image-editor", b"I"), ("--video-editor", b"V")])
+    @pytest.mark.parametrize(
+        "flag,byte", [("--editor", b"I"), ("--image-editor", b"I"), ("--video-editor", b"V")]
+    )
     def test_an_editor_flag_alone_asks_for_that_editor(self, monkeypatch, flag, byte):
         sent = self._capture_payloads(monkeypatch)
 
@@ -2121,13 +2115,13 @@ class TestHandoff:
         assert sent == [byte]
 
     def test_an_editor_flag_with_a_file_opens_the_file(self, monkeypatch, tmp_path):
-        # What a desktop entry's `Exec=snipux --image-editor %f` runs when
+        # What a desktop entry's `Exec=snipux --editor %f` runs when
         # it is handed a file.
         sent = self._capture_payloads(monkeypatch)
         target = tmp_path / "clip.mp4"
         target.write_bytes(b"")
 
-        assert handoff.forward(["--image-editor", str(target)]) is True
+        assert handoff.forward(["--editor", str(target)]) is True
         assert sent == [handoff.ROUTED_OPEN_PREFIX + os.fsencode(str(target))]
 
     @pytest.mark.parametrize("arguments", [["--image-editor"], ["shot.png"]])
@@ -2436,6 +2430,17 @@ class TestTransportSingleInstance:
         assert received == [Path("/tmp/shot.png")]
 
 
+def close_editor(controller) -> None:
+    """Close the controller's editor window, whatever is open in it and
+    however unsaved."""
+    window = controller._editor
+    if window is None:
+        return
+    for page in window.pages:
+        page.discard_unsaved_work()
+    window.close()
+
+
 @pytest.fixture
 def make_controller():
     """Builds `AppController`s and closes every window each one opened
@@ -2474,6 +2479,7 @@ def make_controller():
     for controller in controllers:
         if controller._overlay is not None:
             controller._overlay.close()
+        close_editor(controller)
         # Same leak controllers gives overlays: a test that starts a
         # recording and never explicitly stops it would otherwise leave a
         # real top-level widget (the HUD) and a live QTimer behind for
@@ -5696,13 +5702,12 @@ class TestAppControllerTrayMenu:
         # "Check for updates" sits directly above Quit: it is the least
         # frequent thing in this menu and the only one that is not about
         # the snip in front of you, so it belongs at the bottom -- but
-        # above Quit, which stays last. The two editors sit under Snip,
+        # above Quit, which stays last. The editor sits under Snip,
         # set off from Settings and below by a separator (the "" row).
         assert [action.text() for action in controller._tray_icon.contextMenu().actions()] == [
             "Snip",
             "Show history",
-            "Edit an image...",
-            "Edit a recording...",
+            "Open editor",
             "",
             "Settings...",
             "Discard recording",
@@ -5833,7 +5838,7 @@ class TestAppControllerCopyHistory:
         recent = actions.index(controller._recent_menu.menuAction())
         history = actions.index(controller._copy_history_menu.menuAction())
         assert recent + 1 == history
-        assert actions[history + 1] is controller.edit_image_action
+        assert actions[history + 1] is controller.editor_action
 
     def test_long_text_is_cut_short_in_its_row(self, make_controller):
         controller = self._make(make_controller)
@@ -5950,57 +5955,31 @@ class TestAppControllerHistoryPanel:
         assert [Path(url.toLocalFile()) for url in opened] == [path]
 
 
-class TestAppControllerTrayEditors:
-    """Edit an image... / Edit a recording...: a file picker, then the
-    same window a fresh snip or recording would open in."""
+class TestAppControllerTrayEditor:
+    """Open editor: the window a fresh snip or recording opens in, with
+    nothing needing to be taken first."""
 
     def _make(self, make_controller):
         return make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-    def _pick(self, monkeypatch, path):
-        monkeypatch.setattr(
-            app.QFileDialog, "getOpenFileName", staticmethod(lambda *args: (path, ""))
-        )
-
-    def test_edit_an_image_opens_the_picked_file_for_review(
-        self, make_controller, monkeypatch, tmp_path
-    ):
+    def test_it_opens_the_editor_window(self, make_controller):
         controller = self._make(make_controller)
-        picked = tmp_path / "old snip.png"
-        opened = []
-        monkeypatch.setattr(controller, "open_image_path", opened.append)
-        self._pick(monkeypatch, str(picked))
 
-        controller.edit_image_action.trigger()
+        controller.editor_action.trigger()
 
-        assert opened == [picked]
+        assert controller._editor.isVisible()
+        assert controller._editor.pages == []
 
-    def test_edit_a_recording_opens_the_picked_file_in_the_player(
-        self, make_controller, monkeypatch, tmp_path
-    ):
+    def test_a_second_click_raises_the_one_already_open(self, make_controller):
         controller = self._make(make_controller)
-        picked = tmp_path / "clip.mp4"
-        opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
-        self._pick(monkeypatch, str(picked))
+        controller.editor_action.trigger()
+        first = controller._editor
 
-        controller.edit_recording_action.trigger()
+        controller.editor_action.trigger()
 
-        assert opened == [picked]
-
-    def test_cancelling_the_picker_opens_nothing(self, make_controller, monkeypatch):
-        controller = self._make(make_controller)
-        opened = []
-        monkeypatch.setattr(controller, "open_image_path", opened.append)
-        monkeypatch.setattr(controller, "_open_player", opened.append)
-        self._pick(monkeypatch, "")
-
-        controller.edit_image_action.trigger()
-        controller.edit_recording_action.trigger()
-
-        assert opened == []
+        assert controller._editor is first
 
 
 class TestAppControllerRecentCaptures:
@@ -7517,6 +7496,12 @@ class TestClosedWindowsAreReleased:
         to it, with no strong one left behind in the test."""
         gone = weakref.ref(windows[0])
         windows[0].close()
+        # The controller answers with a fresh list of what is open in the
+        # editor, so this one would go on holding it.
+        windows.clear()
+        # Twice: a page of the editor window is let go of on one turn and
+        # collected on the next.
+        QCoreApplication.processEvents()
         QCoreApplication.processEvents()
         return gone
 
@@ -7529,23 +7514,44 @@ class TestClosedWindowsAreReleased:
         assert controller._pins == []
         assert gone() is None
 
-    def test_a_closed_review_window_is_gone(self, make_controller):
+    def test_a_closed_screenshot_is_gone(self, make_controller, tmp_path):
         controller = self._controller(make_controller)
-        controller.open_editor("image")
+        target = tmp_path / "shot.png"
+        QImage(16, 9, QImage.Format.Format_RGB32).save(str(target), "PNG")
+        controller.open_path(target)
 
         gone = self._close_and_let_the_loop_turn(controller._reviews)
 
         assert controller._reviews == []
+        # The window is still open, so it must not be what is holding it.
+        assert controller._editor is not None
         assert gone() is None
 
-    def test_a_closed_player_is_gone(self, make_controller):
+    def test_a_closed_recording_is_gone(self, make_controller, tmp_path):
         controller = self._controller(make_controller)
-        controller.open_editor("video")
+        target = tmp_path / "clip.mp4"
+        target.write_bytes(b"")
+        controller.open_path(target)
 
         gone = self._close_and_let_the_loop_turn(controller._players)
 
         assert controller._players == []
         assert gone() is None
+
+    def test_a_closed_editor_window_takes_what_was_open_in_it(self, make_controller, tmp_path):
+        controller = self._controller(make_controller)
+        target = tmp_path / "shot.png"
+        QImage(16, 9, QImage.Format.Format_RGB32).save(str(target), "PNG")
+        controller.open_path(target)
+        page = weakref.ref(controller._reviews[0])
+        window = weakref.ref(controller._editor)
+
+        controller._editor.close()
+        QCoreApplication.processEvents()
+        QCoreApplication.processEvents()
+
+        assert controller._editor is None
+        assert (page(), window()) == (None, None)
 
 
 class TestOpenImagePath:
@@ -7753,16 +7759,18 @@ class _FakeFileDrop:
 
 
 class TestOpenEditor:
-    """A forwarded `--image-editor`/`--video-editor` opens that editor
-    empty in the resident."""
+    """A forwarded `--editor`, or either flag it replaced, opens the editor
+    window in the resident, and everything opened afterwards joins it."""
 
-    @pytest.mark.parametrize(
-        "editor,held,window_type",
-        [("image", "_reviews", ReviewWindow), ("video", "_players", PlayerWindow)],
-    )
-    def test_a_forwarded_request_opens_the_empty_editor(
-        self, make_controller, editor, held, window_type
-    ):
+    @staticmethod
+    def _controller(make_controller):
+        return make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+        )
+
+    @pytest.mark.parametrize("editor", ["image", "video"])
+    def test_a_forwarded_request_opens_the_editor(self, make_controller, editor):
         state = make_transport_state()
         controller = make_controller(
             BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
@@ -7772,129 +7780,87 @@ class TestOpenEditor:
 
         FakeTransport(state).send_editor_request(editor)
 
-        windows = getattr(controller, held)
-        try:
-            assert len(windows) == 1
-            assert isinstance(windows[0], window_type)
-        finally:
-            for window in list(windows):
-                window.close()
+        assert controller._editor.isVisible()
 
-    def test_a_file_opened_next_fills_the_empty_editor(self, make_controller, tmp_path):
-        controller = make_controller(
-            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
-            FakeTransport(make_transport_state()),
-        )
-        controller.open_editor("image")
-        target = tmp_path / "shot.png"
-        QImage(16, 9, QImage.Format.Format_RGB32).save(str(target), "PNG")
+    def test_a_screenshot_and_a_recording_share_one_window(self, make_controller, tmp_path):
+        controller = self._controller(make_controller)
+        shot = tmp_path / "shot.png"
+        QImage(16, 9, QImage.Format.Format_RGB32).save(str(shot), "PNG")
+        clip = tmp_path / "clip.mp4"
+        clip.write_bytes(b"")
 
-        controller.open_path(target)
+        controller.open_path(shot)
+        window = controller._editor
+        controller.open_path(clip)
 
-        try:
-            assert len(controller._reviews) == 1
-            assert controller._reviews[0].title_label.text() == "shot.png"
-        finally:
-            for window in list(controller._reviews):
-                window.close()
+        assert controller._editor is window
+        assert [page.document_path for page in window.pages] == [shot, clip]
+        assert window.current_page is controller._players[0]
 
-    def test_a_recording_does_not_land_in_an_empty_image_editor(
-        self, make_controller, monkeypatch, tmp_path
-    ):
-        controller = make_controller(
-            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
-            FakeTransport(make_transport_state()),
-        )
-        controller.open_editor("image")
-        opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
-        target = tmp_path / "clip.mp4"
-        target.write_bytes(b"")
-
-        controller.open_path(target)
-
-        try:
-            assert opened == [target]
-            assert controller._reviews[0].is_empty
-        finally:
-            for window in list(controller._reviews):
-                window.close()
-
-    def test_a_recording_dropped_on_the_image_editor_goes_to_the_player(
-        self, make_controller, monkeypatch, tmp_path
-    ):
-        controller = make_controller(
-            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
-            FakeTransport(make_transport_state()),
-        )
-        controller.open_editor("image")
-        opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
-        target = tmp_path / "clip.mp4"
-        target.write_bytes(b"")
-
-        try:
-            controller._reviews[0].dropEvent(_FakeFileDrop(target))
-
-            assert opened == [target]
-            assert controller._reviews[0].is_empty
-        finally:
-            for window in list(controller._reviews):
-                window.close()
-
-    def test_an_image_dropped_on_the_video_editor_goes_to_the_image_editor(
+    def test_a_file_already_open_is_shown_rather_than_opened_twice(
         self, make_controller, tmp_path
     ):
-        controller = make_controller(
-            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
-            FakeTransport(make_transport_state()),
-        )
-        controller.open_editor("video")
-        target = tmp_path / "shot.png"
-        QImage(12, 8, QImage.Format.Format_RGB32).save(str(target), "PNG")
+        controller = self._controller(make_controller)
+        paths = [tmp_path / "one.png", tmp_path / "two.png"]
+        for path in paths:
+            QImage(16, 9, QImage.Format.Format_RGB32).save(str(path), "PNG")
+            controller.open_path(path)
 
-        try:
-            controller._players[0].dropEvent(_FakeFileDrop(target))
+        controller.open_path(paths[0])
 
-            assert [review.title_label.text() for review in controller._reviews] == ["shot.png"]
-            assert controller._players[0].is_empty
-        finally:
-            for window in list(controller._reviews) + list(controller._players):
-                window.close()
+        assert len(controller._reviews) == 2
+        assert controller._editor.current_page is controller._reviews[0]
+
+    def test_a_dropped_file_opens_beside_what_is_open(self, make_controller, tmp_path):
+        controller = self._controller(make_controller)
+        controller.open_editor()
+        shot = tmp_path / "shot.png"
+        QImage(12, 8, QImage.Format.Format_RGB32).save(str(shot), "PNG")
+        clip = tmp_path / "clip.mp4"
+        clip.write_bytes(b"")
+
+        controller._editor.dropEvent(_FakeFileDrop(shot))
+        controller._editor.dropEvent(_FakeFileDrop(clip))
+
+        assert [review.title_label.text() for review in controller._reviews] == ["shot.png"]
+        assert [player.path for player in controller._players] == [clip]
 
     def test_closing_it_lets_it_go(self, make_controller):
-        controller = make_controller(
-            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
-            FakeTransport(make_transport_state()),
-        )
-        controller.open_editor("video")
+        controller = self._controller(make_controller)
+        controller.open_editor()
 
-        controller._players[0].close()
+        controller._editor.close()
 
-        assert controller._players == []
+        assert controller._editor is None
 
     def test_a_clip_exported_from_it_joins_recent(
         self, make_controller, monkeypatch, tmp_path
     ):
         # The only trace of a trimmed clip was a status line that faded.
-        controller = make_controller(
-            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
-            FakeTransport(make_transport_state()),
-        )
+        controller = self._controller(make_controller)
         added = []
         monkeypatch.setattr(app.setup_desktop, "add_recent_capture", added.append)
         rebuilt = []
         monkeypatch.setattr(controller, "_rebuild_recent_menu", lambda: rebuilt.append(True))
-        controller.open_editor("video")
-        clip = tmp_path / "clip (trimmed).mp4"
+        clip = tmp_path / "clip.mp4"
+        clip.write_bytes(b"")
+        controller.open_path(clip)
+        trimmed = tmp_path / "clip (trimmed).mp4"
 
-        try:
-            controller._players[0].exported.emit(str(clip))
+        controller._players[0].exported.emit(str(trimmed))
 
-            assert added == [clip]
-            assert rebuilt == [True]
-        finally:
-            controller._players[0].close()
+        assert added == [trimmed]
+        assert rebuilt == [True]
+
+    def test_a_save_shows_up_in_the_open_editor(self, make_controller, tmp_path):
+        controller = self._controller(make_controller)
+        controller.open_editor()
+        path = tmp_path / "snip.png"
+        make_image().save(str(path), "PNG")
+
+        controller._on_captured(make_image(), path, outcome="edit")
+
+        assert list(controller._editor._recent_tiles) == [path]
 
 
 class TestChooserKindIntegration:

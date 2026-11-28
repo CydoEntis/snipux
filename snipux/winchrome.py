@@ -529,9 +529,18 @@ class WinWindow(QWidget):
     `footer_left` / `footer_right`. `footer_height` of 0 omits the footer
     entirely, which the review window's own footer layout does not want but
     a future window might.
+
+    A window can also be a page of another (`embed`): the editor window
+    holds the image and video editors that way.
     """
 
     closed = pyqtSignal()
+    # The title, the detail beside it, or whether there is unsaved work:
+    # what a window this is embedded in shows for it.
+    documentChanged = pyqtSignal()
+    # Open… pressed on an embedded page. Its host opens files, beside the
+    # one this page holds rather than over it.
+    openFileRequested = pyqtSignal()
 
     def __init__(
         self,
@@ -555,6 +564,7 @@ class WinWindow(QWidget):
         # player's 980x640) set their own over the top of this.
         self.setMinimumSize(420, 300)
         self._drag_origin: QPoint | None = None
+        self._embedded = False
         self.setStyleSheet(scrollbar_style())
 
         # Frameless means the window manager gives us no resize borders, so
@@ -583,6 +593,38 @@ class WinWindow(QWidget):
         if show_footer:
             self.footer = self._build_footer()
             outer.addWidget(self.footer)
+
+    # -- being a page of another window ----------------------------------
+
+    @property
+    def embedded(self) -> bool:
+        return self._embedded
+
+    def embed(self, parent: QWidget) -> None:
+        """Become a page inside `parent`, whose window supplies the title
+        bar, the resize edges, the outline and the drop target. The footer
+        stays: what it offers is about the file this page holds.
+
+        Once, and before it is shown. A page is never made a window again.
+        """
+        self._embedded = True
+        # `setParent` with a parent also drops the window flags.
+        self.setParent(parent)
+        self.title_bar.hide()
+        # The floor was a window's; the host has its own, and what this
+        # page's layout needs still holds.
+        self.setMinimumSize(0, 0)
+        self.setAcceptDrops(False)
+        # A window takes keys with nothing in it focused; a page has to be
+        # able to hold the focus to get them.
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+
+    @property
+    def has_unsaved_work(self) -> bool:
+        return False
+
+    def discard_unsaved_work(self) -> None:
+        """The user has said to drop it: closing asks no more."""
 
     # -- chrome ---------------------------------------------------------
 
@@ -653,6 +695,17 @@ class WinWindow(QWidget):
         row.addLayout(self.footer_right)
         return footer
 
+    def footer_text_width(self) -> int:
+        """Logical pixels the footer has left for text beside its buttons --
+        for eliding to. Asked of the buttons rather than of the label: a
+        label is only ever as wide as the text already cut to fit it, so it
+        could shrink and never grow back.
+        """
+        metric = tokens.WinMetric
+        pad = 2 * metric.REVIEW_FOOTER_PAD[1]
+        # The gaps either side of the stretch between the two groups.
+        return max(80, self.width() - pad - 2 * 9 - self.footer_right.sizeHint().width())
+
     # -- resizing --------------------------------------------------------
 
     def _watch_for_edges(self, widget: QWidget) -> None:
@@ -718,7 +771,7 @@ class WinWindow(QWidget):
         swallowing one that was not a resize would break every button in
         the window.
         """
-        if self._is_maximised() or self.isFullScreen():
+        if self._embedded or self._is_maximised() or self.isFullScreen():
             return False
         try:
             global_point = event.globalPosition().toPoint()
@@ -791,9 +844,15 @@ class WinWindow(QWidget):
         """The title bar's text and the window's own title, together."""
         self.title_label.setText(title)
         self.setWindowTitle(title)
+        self.documentChanged.emit()
+
+    def set_detail(self, detail: str) -> None:
+        """The quiet text beside the title."""
+        self.title_detail.setText(detail)
+        self.documentChanged.emit()
 
     def showEvent(self, event) -> None:
-        if not event.spontaneous():
+        if not event.spontaneous() and not self._embedded:
             platform.current.prepare_window(self)
         super().showEvent(event)
 
@@ -838,6 +897,7 @@ class WinWindow(QWidget):
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if (
             event.button() == Qt.MouseButton.LeftButton
+            and not self._embedded
             # The outer few pixels of the title bar are a resize edge, not
             # a drag handle -- checked first, or the top corners could only
             # ever move the window and never resize it.
@@ -878,7 +938,12 @@ class WinWindow(QWidget):
         bar and footer fills as well as the body, and a stylesheet on a
         translucent frameless widget leaves square corners behind the
         rounded ones.
+
+        Embedded, it paints nothing: its host's outline has to clip these
+        bands, and only the host can paint them inside it.
         """
+        if self._embedded:
+            return
         metric, win = tokens.WinMetric, tokens.Win
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -901,6 +966,8 @@ class WinWindow(QWidget):
                 chrome,
             )
 
+        self._paint_bands(painter)
+
         painter.setPen(QColor(win.SEPARATOR))
         painter.drawLine(0, metric.TITLEBAR_H, self.width(), metric.TITLEBAR_H)
         if self.footer is not None:
@@ -912,6 +979,9 @@ class WinWindow(QWidget):
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(rect, metric.WINDOW_RADIUS, metric.WINDOW_RADIUS)
         painter.end()
+
+    def _paint_bands(self, painter: QPainter) -> None:
+        """Anything else a window fills inside its outline, clipped to it."""
 
     def closeEvent(self, event) -> None:
         self.closed.emit()

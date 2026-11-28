@@ -91,3 +91,11 @@ Playing the trimmed range through a `QMediaPlayer` is what produces the frames,
 so a twenty-second export takes about twenty seconds. The window reports
 progress rather than pretending otherwise. Decoding faster than real time would
 mean driving the demuxer directly, which Qt does not expose.
+
+## 6. The player is a page of the editor window
+
+The handoff draws the player as a window of its own, with its title bar and its
+own Open…. It is a page of `editor.py`'s window now, beside the image editor:
+that window has the title bar, the one Open… and the list of files, and the
+player keeps everything below (`WinWindow.embed`). Built directly, as the tests
+do, `PlayerWindow` is still the window the handoff draws.

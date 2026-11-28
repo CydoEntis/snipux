@@ -32,6 +32,7 @@ from PyQt6.QtGui import (
     QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
+    QFontMetrics,
     QGuiApplication,
     QImage,
     QImageReader,
@@ -551,7 +552,7 @@ class ReviewWindow(WinWindow):
             self.set_title(
                 saved_path.name if saved_path is not None else "Unsaved snip"
             )
-            self.title_detail.setText(f"{image.width()} × {image.height()}")
+            self.set_detail(f"{image.width()} × {image.height()}")
         else:
             self.set_title("Image Editor")
 
@@ -816,6 +817,7 @@ class ReviewWindow(WinWindow):
     def _build_footer_contents(self) -> None:
         stacked = QVBoxLayout()
         stacked.setSpacing(1)
+        stacked.addStretch()
         self._status = QLabel()
         self._status.setFont(_ui_font(12, 500))
         stacked.addWidget(self._status)
@@ -833,7 +835,13 @@ class ReviewWindow(WinWindow):
             " text-decoration: underline; }"
         )
         self._path_label.clicked.connect(self.show_in_folder)
+        # The text's own height: a push button's is twice that, which set
+        # the two lines apart and the second against the window's edge.
+        self._path_label.setFixedHeight(QFontMetrics(self._path_label.font()).height() + 2)
+        # Cut to fit, so it is never what stops the window getting smaller.
+        self._path_label.setMinimumWidth(1)
         stacked.addWidget(self._path_label)
+        stacked.addStretch()
         self.footer_left.addLayout(stacked)
 
         self._open_button = SecondaryButton("Open…")
@@ -922,10 +930,39 @@ class ReviewWindow(WinWindow):
         else:
             self._status.setText("Copied to the clipboard — not saved to disk.")
             self._status.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
-        self._path_label.setText(
-            self._display_path(self._saved_path) if self._has_image else ""
-        )
+        self._elide_path()
         self._path_label.setEnabled(self._saved_path is not None)
+        self.documentChanged.emit()
+
+    def _elide_path(self) -> None:
+        """Cut at the front: the end of a path is the filename."""
+        full = self._display_path(self._saved_path) if self._has_image else ""
+        self._path_label.setText(
+            QFontMetrics(self._path_label.font()).elidedText(
+                full, Qt.TextElideMode.ElideLeft, self.footer_text_width()
+            )
+        )
+        self._path_label.setToolTip(full)
+
+    @property
+    def has_unsaved_work(self) -> bool:
+        return self._dirty
+
+    def discard_unsaved_work(self) -> None:
+        self._dirty = False
+
+    @property
+    def document_path(self) -> Path | None:
+        """The file this window holds, or None for a snip never saved."""
+        return self._saved_path
+
+    def document_thumbnail(self) -> QImage | None:
+        return self._image if self._has_image else None
+
+    def embed(self, parent: QWidget) -> None:
+        super().embed(parent)
+        # The host has the one Open….
+        self._open_button.hide()
 
     def _sync_undo_buttons(self) -> None:
         """The bar builds Undo and Redo disabled and waits to be told. This
@@ -1034,6 +1071,7 @@ class ReviewWindow(WinWindow):
         if popover is not None:
             popover.hide()
         self._place_overlays()
+        self._elide_path()
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if any(url.isLocalFile() for url in event.mimeData().urls()):
@@ -1239,13 +1277,16 @@ class ReviewWindow(WinWindow):
         self._bar.clearRequested.connect(self._store.clear)
         self._canvas.set_image(image, self._store)
         self.set_title(path.name)
-        self.title_detail.setText(f"{image.width()} × {image.height()}")
+        self.set_detail(f"{image.width()} × {image.height()}")
         self._show_image_page(True)
         self._refresh_badges()
         self._refresh_status()
 
     def choose_file(self) -> None:
         """Open… and Ctrl+O: pick an image and load it into this window."""
+        if self.embedded:
+            self.openFileRequested.emit()
+            return
         folder = (
             self._saved_path.parent
             if self._saved_path is not None

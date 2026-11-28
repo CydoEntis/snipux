@@ -260,8 +260,7 @@ class TestRunSetup:
         )
 
         assert sorted(applications_dir.iterdir()) == [
-            applications_dir / "snipux-image-editor.desktop",
-            applications_dir / "snipux-video-editor.desktop",
+            applications_dir / "snipux-editor.desktop",
             applications_dir / "snipux.desktop",
         ]
         assert list(autostart_dir.iterdir()) == [autostart_dir / "snipux.desktop"]
@@ -490,9 +489,9 @@ class TestIntegrationRevision:
 
 
 class TestEditorEntries:
-    """The image and video editors each get a launcher entry of their own,
-    offered under "Open With" for the files they open -- without setting
-    themselves as the default for them.
+    """The editor gets a launcher entry of its own, offered under "Open
+    With" for the files it opens -- without setting itself as the default
+    for them. The two entries it replaced stay out of sight where they were.
     """
 
     @staticmethod
@@ -512,43 +511,44 @@ class TestEditorEntries:
             line.split("=", 1) for line in path.read_text().splitlines() if "=" in line
         )
 
-    @pytest.mark.parametrize(
-        "filename,name,flag,mimes",
-        [
-            (
-                "snipux-image-editor.desktop",
-                "Snipux Image Editor",
-                "--image-editor",
-                {"image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif"},
-            ),
-            (
-                "snipux-video-editor.desktop",
-                "Snipux Video Editor",
-                "--video-editor",
-                {"video/mp4", "video/webm", "video/x-matroska", "video/quicktime"},
-            ),
-        ],
-    )
-    def test_each_editor_is_offered_for_its_files(self, tmp_path, filename, name, flag, mimes):
-        fields = self._fields(self._setup(tmp_path) / filename)
+    def test_the_editor_is_offered_for_its_files(self, tmp_path):
+        fields = self._fields(self._setup(tmp_path) / "snipux-editor.desktop")
 
-        assert fields["Name"] == name
+        assert fields["Name"] == "Snipux Editor"
         # %f: a file chosen under "Open With" is passed straight through.
-        assert fields["Exec"] == f"{Path('/opt/snipux/bin/snipux')} {flag} %f"
+        assert fields["Exec"] == f"{Path('/opt/snipux/bin/snipux')} --editor %f"
         assert fields["Icon"] == "snipux"
-        assert set(filter(None, fields["MimeType"].split(";"))) == mimes
+        assert set(filter(None, fields["MimeType"].split(";"))) == {
+            "image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif",
+            "video/mp4", "video/webm", "video/x-matroska", "video/quicktime",
+        }
 
-    def test_one_mime_type_per_suffix_the_editors_open(self):
-        image = self._fields(setup_desktop.PACKAGE_DIR / "snipux-image-editor.desktop")
-        video = self._fields(setup_desktop.PACKAGE_DIR / "snipux-video-editor.desktop")
+    def test_one_mime_type_per_suffix_the_editor_opens(self):
+        fields = self._fields(setup_desktop.PACKAGE_DIR / "snipux-editor.desktop")
 
         # .jpg and .jpeg share image/jpeg.
-        assert len(set(filter(None, image["MimeType"].split(";")))) == len(
-            tokens.EDITOR_IMAGE_SUFFIXES
+        assert len(set(filter(None, fields["MimeType"].split(";")))) == len(
+            tokens.EDITOR_IMAGE_SUFFIXES + tokens.EDITOR_RECORDING_SUFFIXES
         ) - 1
-        assert len(set(filter(None, video["MimeType"].split(";")))) == len(
-            tokens.EDITOR_RECORDING_SUFFIXES
-        )
+
+    @pytest.mark.parametrize(
+        "filename,flag",
+        [
+            ("snipux-image-editor.desktop", "--image-editor"),
+            ("snipux-video-editor.desktop", "--video-editor"),
+        ],
+    )
+    def test_an_old_entry_is_hidden_and_still_opens(self, tmp_path, filename, flag):
+        # Deleting it would break a default or a dock pin made with it.
+        applications_dir = tmp_path / "applications"
+        applications_dir.mkdir()
+        (applications_dir / filename).write_text("[Desktop Entry]\nName=old\n")
+
+        fields = self._fields(self._setup(tmp_path) / filename)
+
+        assert fields["NoDisplay"] == "true"
+        assert "MimeType" not in fields
+        assert fields["Exec"] == f"{Path('/opt/snipux/bin/snipux')} {flag} %f"
 
     def test_nothing_is_made_the_default_handler(self, tmp_path):
         self._setup(tmp_path)
@@ -569,8 +569,7 @@ class TestEditorEntries:
 
         assert exit_code == 0
         assert sorted(path.name for path in applications_dir.iterdir()) == [
-            "snipux-image-editor.desktop",
-            "snipux-video-editor.desktop",
+            "snipux-editor.desktop",
         ]
         assert not (tmp_path / "autostart").exists()
 
@@ -585,8 +584,17 @@ class TestEditorEntries:
 
         assert (tmp_path / "share" / "icons" / "hicolor" / "256x256" / "apps" / "snipux.png").is_file()
 
-    def test_remove_deletes_both(self, tmp_path):
+    def test_the_file_list_is_shown_until_it_is_hidden(self, tmp_path):
+        assert setup_desktop.load_editor_sidebar(tmp_path) is True
+
+        setup_desktop.save_editor_sidebar(False, tmp_path)
+
+        assert setup_desktop.load_editor_sidebar(tmp_path) is False
+
+    def test_remove_deletes_it_and_the_ones_it_replaced(self, tmp_path):
         applications_dir = self._setup(tmp_path)
+        for filename in setup_desktop.RETIRED_EDITOR_ENTRIES:
+            (applications_dir / filename).write_text("[Desktop Entry]\n")
 
         setup_desktop.run_remove(
             applications_dir=applications_dir,

@@ -5,7 +5,26 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **One editor for screenshots and recordings.** Both open in the same
+  window now, with everything you have open, and everything you saved
+  lately, down the left side as thumbnails. Click one to switch. Your marks
+  and your trim stay where you left them, so switching never asks you to
+  save first. Ctrl+Tab goes to the next file, Ctrl+W closes one, and the
+  button at the left of the title bar hides the list.
+
+### Changed
+
+- **Snipux Editor in the app menu** replaces Snipux Image Editor and Snipux
+  Video Editor, and **Open editor** in the tray replaces "Edit an image" and
+  "Edit a recording". Files already set to open with Snipux still do, and
+  `snipux --editor` joins the two older commands, which keep working.
+
 ### Fixed
+
+- **The editor's footer fits.** The file's path sat against the bottom edge
+  of the window, and a long one pushed the buttons off the side.
 
 - **One description per button.** Hovering a button showed two on Windows:
   a tooltip, and the line under the toolbar or the capture row. Only the

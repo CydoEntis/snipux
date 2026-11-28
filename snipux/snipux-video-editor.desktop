@@ -6,5 +6,5 @@ Comment=Trim any screen recording and export it
 Exec=__SNIPUX_LAUNCHER__ --video-editor %f
 Icon=snipux
 Categories=AudioVideo;Video;AudioVideoEditing;
-MimeType=video/mp4;video/webm;video/x-matroska;video/quicktime;
+NoDisplay=true
 Terminal=false

@@ -44,8 +44,8 @@ free, on Linux too — and a slightly better one back on Windows.
   optional countdown.
 - **Trim and export** — a player with a filmstrip and waveform, exporting MP4,
   WebM, GIF or a single frame.
-- **Edit any screenshot, trim any recording** — the image editor and the video
-  editor also work as apps of their own: open one from the app menu, or pick
+- **Edit any screenshot, trim any recording** — in one window, with everything
+  you have open and saved lately beside it. Open it from the app menu, or pick
   Snipux under "Open with" for a picture or a recording.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
@@ -515,14 +515,19 @@ chip (nothing left to capture) and the bar's trailing action is `Done`, since
 the footer already owns Copy and Save As.
 
 Marks made here live in image coordinates rather than screen coordinates, so
-they survive zooming and export exactly where they looked. Several snips in a
-row leave several windows open.
+they survive zooming and export exactly where they looked.
 
-**Open…** in the footer (or Ctrl+O, or dropping a file on the window) loads
-another image into the same window, asking first if the current one has
-unsaved marks. Opened on its own — **Snipux Image Editor** in the app menu,
-`snipux --image-editor`, or tray → **Edit an image…** — the window starts
-empty, with an Open… button and a place to drop a file.
+### One window for everything
+
+Screenshots and recordings open in the same window. Down its left side is what
+you have open and what you saved lately, as thumbnails; click one to go to it.
+Each keeps its marks or its trim while you look at another, so switching never
+asks you to save. A dot marks the ones with unsaved work.
+
+**Open…** (or Ctrl+O, or dropping files on the window) opens more beside them.
+Ctrl+Tab goes to the next file and Ctrl+W closes one. The button at the left of
+the title bar hides the list. To open the window on its own: **Snipux Editor**
+in the app menu, `snipux --editor`, or tray → **Open editor**.
 
 ## Recording
 
@@ -604,10 +609,8 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
-**Open…** in the footer, Ctrl+O, or dropping a recording on the window loads
-another one; if the current recording has a trim you haven't exported, Snipux
-asks before throwing it away. **Snipux Video Editor** in the app menu, or
-`snipux --video-editor`, opens the player empty, ready for a file.
+Closing a recording with a trim you haven't exported asks before throwing it
+away.
 
 ### About ffmpeg
 
@@ -669,9 +672,8 @@ before adding the log.
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
-| `snipux --image-editor` | Open the image editor empty, to open or drop an image into |
-| `snipux --video-editor` | Open the video editor (the player) empty, to open or drop a recording into |
-| `snipux --setup` | Install desktop integration — including the two editors' app-menu entries and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
+| `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
+| `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
 | `snipux --setup --shortcut '…'` | Same, binding a specific accelerator and remembering it |
 | `snipux --remove` | Undo everything `--setup` wrote |
 | `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
