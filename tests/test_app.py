@@ -5943,6 +5943,43 @@ class TestAppControllerHistoryPanel:
 
         assert qapp.clipboard().text() == "wanted"
 
+    def test_a_real_click_survives_the_list_being_rebuilt_under_it(
+        self, make_controller, qapp, monkeypatch
+    ):
+        # The copy rebuilds the panel while the clicked card is still in its
+        # own mouse handler; PyQt reports an exception there through here.
+        raised = []
+        monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
+        controller = self._make(make_controller)
+        app.output.copy_text_to_clipboard("wanted")
+        app.output.copy_text_to_clipboard("later")
+        controller.open_history()
+        card = controller._history_panel.cards[1]
+
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))
+        qapp.processEvents()
+
+        assert qapp.clipboard().text() == "wanted"
+        assert raised == []
+
+    def test_a_copied_recording_that_is_gone_says_so(self, make_controller, monkeypatch, tmp_path):
+        controller = self._make(make_controller)
+        path = tmp_path / "clip.mp4"
+        path.write_bytes(b"x")
+        app.output.copy_file_to_clipboard(path)
+        path.unlink()
+        said, recopied = [], []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(app.output, "recopy", recopied.append)
+        controller.open_history()
+
+        controller._history_panel.copy_requested.emit(app.output.copy_history()[0])
+        controller._copy_history_menu.actions()[0].trigger()
+        controller._history_panel.close()
+
+        assert recopied == []
+        assert len(said) == 2 and all("clip.mp4 is gone" in message for message in said)
+
     def test_open_goes_to_the_default_app(self, make_controller, monkeypatch, tmp_path):
         controller = self._make(make_controller)
         path = self._saved(tmp_path)

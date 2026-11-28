@@ -23,6 +23,10 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **History copies without an error.** Clicking an entry rebuilt the list
+  under the click and reported an internal error. An entry whose file is gone
+  now says so instead of "Copied to clipboard", and cards are no longer cut
+  off down the right when the list scrolls.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 

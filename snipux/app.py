@@ -1860,8 +1860,7 @@ class AppController:
         was; a saved file goes on as its picture, or as the file itself for
         a recording -- the same two shapes a fresh one would have had."""
         if isinstance(entry, Path):
-            if not entry.exists():
-                self._report_shortcut(f"{entry.name} is gone -- it was moved, renamed or deleted.")
+            if not self._still_there(entry):
                 self._rebuild_recent_menu()
                 return
             image = QImage()
@@ -1872,6 +1871,8 @@ class AppController:
             else:
                 output.copy_image_to_clipboard(image)
         else:
+            if entry.kind == "file" and not self._still_there(entry.value):
+                return
             output.recopy(entry)
         if self._history_panel is not None:
             self._history_panel.close()
@@ -1895,7 +1896,18 @@ class AppController:
             text = text[: self._COPY_HISTORY_LABEL_CHARS - 1] + "…"
         return f"“{text}”  ·  {when}"
 
+    def _still_there(self, path: Path) -> bool:
+        """Whether `path` can be copied, saying so when it cannot. Copying a
+        file puts a reference to it on the clipboard, so a missing one would
+        copy without complaint and paste nothing."""
+        if path.exists():
+            return True
+        self._report_shortcut(f"{path.name} is gone -- it was moved, renamed or deleted.")
+        return False
+
     def _recopy(self, item) -> None:
+        if item.kind == "file" and not self._still_there(item.value):
+            return
         output.recopy(item)
         self._report_shortcut("Copied to clipboard")
 
