@@ -1819,6 +1819,14 @@ class TestCheckingTheUsersOwnHideList:
 
         assert len(complaints) == 4
 
+    def test_a_line_of_nothing_but_punctuation_is_a_complaint(self):
+        [complaint] = setup_desktop.validate_hide_list(["*****"], [], [])
+
+        assert "*****" in complaint and "never be found" in complaint
+
+    def test_an_entry_in_another_alphabet_is_fine(self):
+        assert setup_desktop.validate_hide_list(["Иванов"], ["Табельный номер"], []) == []
+
     def test_blank_lines_are_not_complaints(self):
         assert setup_desktop.validate_hide_list(["", "   "], [], []) == []
 

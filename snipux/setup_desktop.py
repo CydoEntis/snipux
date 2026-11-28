@@ -38,7 +38,7 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-from . import handoff, log
+from . import handoff, log, sensitive
 from .design import PACKAGE_DIR, tokens
 
 # PACKAGE_DIR (snipux/design/__init__.py) rather than a second
@@ -1454,6 +1454,10 @@ def validate_hide_list(
         for line in _tidy(lines):
             if section == "patterns":
                 complaints += _pattern_complaints(line)
+            elif sensitive.is_blank_entry(line):
+                complaints.append(
+                    f"{line!r} has no letters or digits in it, so it would never be found"
+                )
             elif len(line) < HIDE_LIST_MIN_LENGTH:
                 complaints.append(
                     f"{line!r} is too short -- {HIDE_LIST_MIN_LENGTH} characters or "

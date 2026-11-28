@@ -59,6 +59,10 @@ use it; the commit history has the detail.
   through the desktop's own screenshot service, that service left its
   picture of the whole desktop behind every time -- in Pictures, on GNOME.
   Snipux now removes it as soon as it has read it.
+- **Your own words to hide can be in any alphabet.** An entry in Cyrillic,
+  Greek, Chinese or any other script than plain Latin was saved and then
+  never matched. A line that could never match anything is now refused in
+  Settings, with the reason.
 
 ## 1.4.1 — 2026-11-23
 
