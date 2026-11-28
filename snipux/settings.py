@@ -28,6 +28,7 @@ platform-dependent paths already use, not `sys.platform` directly.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Callable
 
@@ -1594,6 +1595,12 @@ class SettingsWindow(WinWindow):
         self._build_footer_contents()
         self._nav_group.buttons()[0].setChecked(True)
         self._refresh_dirty()
+        # What every control said when it was last known to match the disk,
+        # so Save can write what changed and leave the rest alone. Read off
+        # the controls rather than the config: a control may not be able to
+        # show what is stored (the GIF card, with no ffmpeg), and that is
+        # not an edit.
+        self._stored = self._values()
 
     # -- structure -------------------------------------------------------
 
@@ -2690,16 +2697,97 @@ class SettingsWindow(WinWindow):
             self._mark_dirty()
 
     def _cancel(self) -> None:
-        if self._dirty:
-            answer = QMessageBox.question(
-                self,
-                "Discard changes?",
-                "Settings have been changed but not saved. Discard them?",
-                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-            )
-            if answer != QMessageBox.StandardButton.Discard:
-                return
         self.close()
+
+    def closeEvent(self, event) -> None:
+        # Here and not in `_cancel`, so the title bar, Alt+F4 and quitting
+        # ask as well.
+        if self._dirty and not self._confirm_discard():
+            event.ignore()
+            return
+        self._dirty = False
+        super().closeEvent(event)
+
+    def _confirm_discard(self) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Discard changes?",
+            "Settings have been changed but not saved. Discard them?",
+            QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Discard
+
+    def _values(self) -> dict:
+        """What the controls say, under the names `setup_desktop` saves each
+        one by."""
+        return {
+            "shortcut": self._recorder.shortcut_value(),
+            "after_capture": tokens.AFTER_CAPTURE[self._after_group.checkedId()][0],
+            "instant_saves": self._instant_saves.switch.isChecked(),
+            "save_folder": self._folder.text(),
+            "filename_pattern": self._filename.text(),
+            "native_resolution": self._native.switch.isChecked(),
+            "recording_frame_rate": self._frame_rate.spin.value(),
+            "recording_draw_cursor": self._draw_cursor.switch.isChecked(),
+            "recording_after": tokens.RECORDING_AFTER[
+                self._recording_after_group.checkedId()
+            ][0],
+            "recording_folder": self._recording_folder.text(),
+            "recording_filename_pattern": self._recording_filename.text(),
+            "default_tool": self._opening_tool.value(),
+            "default_ink": self._default_ink.value(),
+            "tool_defaults": copy.deepcopy(self._tool_edits),
+            "remember_tool": self._remember_tool.switch.isChecked(),
+            "hints_enabled": self._show_hints.switch.isChecked(),
+            "watermark_kind": tokens.WATERMARK_KINDS[
+                self._watermark_kind_group.checkedId()
+            ][0],
+            "watermark_text": self._watermark_text.text(),
+            "watermark_color": self._watermark_color,
+            "watermark_font": self._watermark_font.currentData() or "",
+            "watermark_backing": self._watermark_backing.switch.isChecked(),
+            "hide_list": self._hide_list_entries(),
+            "tray_toggles": {
+                key: row.switch.isChecked() for key, row in self._tray_rows.items()
+            },
+        }
+
+    def _write(self, name: str, value) -> bool:
+        if name == "hide_list":
+            return setup_desktop.save_hide_list(
+                value["words"], value["labels"], value["patterns"], self._config_dir
+            )
+        return getattr(setup_desktop, f"save_{name}")(value, self._config_dir)
+
+    def _write_changes(self) -> bool:
+        """Write what was changed on this visit, and only that: Settings can
+        sit open for hours, and the chooser, the overlay and the editor
+        write some of the same keys meanwhile.
+
+        Every save_* returns False rather than raising when the write fails
+        -- a read-only config directory, a full disk -- and so does this.
+        """
+        written = []
+        for name, value in self._values().items():
+            if value == self._stored[name]:
+                continue
+            saved = self._write(name, value)
+            if saved:
+                self._stored[name] = value
+            written.append(saved)
+        if self._watermark_image_source is not None:
+            saved = setup_desktop.save_watermark_image(
+                self._watermark_image_source, self._config_dir
+            )
+            if saved:
+                self._watermark_image_source = None
+            written.append(saved)
+        elif self._watermark_image_removed:
+            saved = setup_desktop.clear_watermark_image(self._config_dir)
+            if saved:
+                self._watermark_image_removed = False
+            written.append(saved)
+        return all(written)
 
     def _save(self) -> None:
         shortcut = self._recorder.shortcut_value()
@@ -2737,80 +2825,7 @@ class SettingsWindow(WinWindow):
             )
             return
 
-        # Every save_* returns False rather than raising when the write
-        # fails -- a read-only config directory, a full disk. Discarding
-        # those returns meant Settings closed on "Everything saved" having
-        # saved nothing, which is the one outcome worse than an error.
-        written = [
-            setup_desktop.save_shortcut(shortcut, self._config_dir),
-            setup_desktop.save_after_capture(
-                tokens.AFTER_CAPTURE[self._after_group.checkedId()][0], self._config_dir
-            ),
-            setup_desktop.save_instant_saves(
-                self._instant_saves.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_save_folder(self._folder.text(), self._config_dir),
-            setup_desktop.save_filename_pattern(self._filename.text(), self._config_dir),
-            setup_desktop.save_native_resolution(
-                self._native.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_recording_frame_rate(
-                self._frame_rate.spin.value(), self._config_dir
-            ),
-            setup_desktop.save_recording_draw_cursor(
-                self._draw_cursor.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_recording_after(
-                tokens.RECORDING_AFTER[self._recording_after_group.checkedId()][0],
-                self._config_dir,
-            ),
-            setup_desktop.save_recording_folder(
-                self._recording_folder.text(), self._config_dir
-            ),
-            setup_desktop.save_recording_filename_pattern(
-                self._recording_filename.text(), self._config_dir
-            ),
-            setup_desktop.save_default_tool(self._opening_tool.value(), self._config_dir),
-            setup_desktop.save_default_ink(self._default_ink.value(), self._config_dir),
-            setup_desktop.save_tool_defaults(self._tool_edits, self._config_dir),
-            setup_desktop.save_remember_tool(
-                self._remember_tool.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_hints_enabled(
-                self._show_hints.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_watermark_kind(
-                tokens.WATERMARK_KINDS[self._watermark_kind_group.checkedId()][0],
-                self._config_dir,
-            ),
-            setup_desktop.save_watermark_text(self._watermark_text.text(), self._config_dir),
-            setup_desktop.save_watermark_color(self._watermark_color, self._config_dir),
-            setup_desktop.save_watermark_font(self._watermark_font.currentData() or "", self._config_dir),
-            setup_desktop.save_watermark_backing(
-                self._watermark_backing.switch.isChecked(), self._config_dir
-            ),
-        ]
-        if self._watermark_image_source is not None:
-            written.append(
-                setup_desktop.save_watermark_image(
-                    self._watermark_image_source, self._config_dir
-                )
-            )
-        elif self._watermark_image_removed:
-            written.append(setup_desktop.clear_watermark_image(self._config_dir))
-        entries = self._hide_list_entries()
-        written.append(
-            setup_desktop.save_hide_list(
-                entries["words"], entries["labels"], entries["patterns"], self._config_dir
-            )
-        )
-        written.append(
-            setup_desktop.save_tray_toggles(
-                {key: row.switch.isChecked() for key, row in self._tray_rows.items()},
-                self._config_dir,
-            )
-        )
-        if not all(written):
+        if not self._write_changes():
             # Stays open and stays dirty: the window closing is what tells
             # the user their settings are somewhere safe, so a window that
             # closes on a failed write is the app lying about it. Every

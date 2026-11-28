@@ -1596,6 +1596,11 @@ class AppController:
         # Held for the same reason `_overlay` is: a parentless widget is
         # fair game for the GC while its window is still on screen.
         self._settings: SettingsDialog | None = None
+        # The combination the OS has now, as far as this process knows: what
+        # a Save in Settings is compared with. None when nothing has been
+        # seen to take.
+        self._bound_shortcut: str | None = None
+        self._bind_failed = False
         self._history_panel: history.HistoryPanel | None = None
         self._editor: EditorWindow | None = None
         self._pins: list[PinWindow] = []
@@ -1967,6 +1972,10 @@ class AppController:
         while it is open.
         """
         if self._settings is None or not self._settings.isVisible():
+            if HotkeyEventFilter.is_available():
+                self._bound_shortcut = getattr(platform.current, "registered_shortcut", None)
+            elif not self._bind_failed:
+                self._bound_shortcut = setup_desktop.load_shortcut()
             self._settings = SettingsDialog(
                 on_saved=self._on_settings_saved, on_report_problem=self.report_problem
             )
@@ -1985,8 +1994,19 @@ class AppController:
         own. The platform seam chooses Windows' live `RegisterHotKey`, GNOME's
         custom keybinding, or Hyprland's config binding. Bypassing it on Linux
         made Settings try GNOME even in a Hyprland session.
+
+        Only when it changed, or when the last try did not take. Binding on
+        every Save put back a shortcut the user had since changed in GNOME's
+        own settings, and announced a shortcut nobody had touched.
         """
+        shortcut = setup_desktop.load_shortcut()
+        if shortcut == self._bound_shortcut:
+            return
         message = platform.current.bind_shortcut()
+        # Linux's report is all there is to go by: the shortcut belongs to
+        # the desktop, which says nothing back.
+        self._bind_failed = not message.startswith("Bound")
+        self._bound_shortcut = None if self._bind_failed else shortcut
         self._report_shortcut(message)
 
     # How often to look for a tray that was not there at startup. A panel
@@ -2820,6 +2840,16 @@ class AppController:
         """
         release = self._available_update
         version = release.version if release is not None else ""
+        # Asked before anything is let go of: a window that refuses to close
+        # cancels the quit below, and by then this process would be one
+        # nothing can reach, beside the one just started.
+        if self._settings is not None and self._settings.isVisible():
+            if not self._settings.close():
+                self._report_shortcut(
+                    f"Snipux {version} is installed. Quit Snipux and open it "
+                    "again to use it."
+                )
+                return
         self._transport.release()
         relaunched = platform.current.relaunch_after_update()
         if relaunched is None:

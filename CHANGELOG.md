@@ -33,6 +33,10 @@ use it; the commit history has the detail.
   them is saved without them.
 - **The frame rate can be read on a light theme.** Settings showed it in
   black on near-black.
+- **Settings keeps what you changed.** Closing the window with changes in it
+  asks first, however you close it. Save writes only what you changed, so it
+  no longer undoes something set from the capture row meanwhile, and it only
+  rebinds the shortcut when you changed the shortcut.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 

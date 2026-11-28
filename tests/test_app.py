@@ -6803,6 +6803,34 @@ class TestWindowsHotkeyIntegration:
         assert bind_calls == [None]
 
 
+    @pytest.mark.parametrize("reports", ["Bound Control+Alt+S.", "Note: could not bind."])
+    def test_settings_saved_leaves_an_unchanged_shortcut_alone(
+        self, make_controller, monkeypatch, reports
+    ):
+        # Rebinding on every Save put back a shortcut changed since in
+        # GNOME's own settings. One that failed to take is tried again.
+        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+        bound = []
+        monkeypatch.setattr(
+            app.platform.current, "bind_shortcut", lambda shortcut=None: bound.append(1) or reports
+        )
+        controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
+        controller.open_settings()
+
+        controller._on_settings_saved()
+        assert bound == []
+
+        app.setup_desktop.save_shortcut("Control+Alt+K")
+        controller._on_settings_saved()
+        controller._on_settings_saved()
+        controller._settings.close()
+        controller.open_settings()
+        controller._on_settings_saved()
+
+        assert len(bound) == (1 if reports.startswith("Bound") else 3)
+        controller._settings.close()
+
+
 class TestRunFirstLaunchSetup:
     """SNX-95: `AppController.run_first_launch_setup()` is what lets a bare
     `snipux` launch install desktop integration and bind the shortcut
@@ -10091,6 +10119,25 @@ class TestRestartingIntoTheUpdate:
             ("said", "Updated to Snipux 99.0.0, restarting…"),
             ("quit",),
         ]
+
+    def test_unsaved_settings_kept_open_leave_this_one_listening(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        # A window that will not close cancels the quit, and the socket is
+        # gone by then: nothing could reach this process again.
+        controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
+        monkeypatch.setattr(
+            app.QMessageBox, "question", lambda *a, **k: app.QMessageBox.StandardButton.Cancel
+        )
+        controller.open_settings()
+        controller._settings._mark_dirty()
+
+        controller._on_update_downloaded(str(tmp_path / "Snipux.AppImage"))
+
+        assert [event[0] for event in events] == ["said"]
+        assert "Quit Snipux" in events[0][1]
+        controller._settings._dirty = False
+        controller._settings.close()
 
     def test_an_installer_that_restarts_snipux_itself_is_left_to(
         self, make_controller, monkeypatch, tmp_path

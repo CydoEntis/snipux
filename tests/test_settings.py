@@ -1062,9 +1062,9 @@ class TestSettingsWindow:
         setup_desktop.save_recording_after("gif", tmp_path)
 
         window = self._window(tmp_path)
-        window._save()
 
-        assert setup_desktop.load_recording_after(tmp_path) == tokens.RECORD_AFTER_DEFAULT
+        checked = window._recording_after_group.checkedId()
+        assert tokens.RECORDING_AFTER[checked][0] == tokens.RECORD_AFTER_DEFAULT
 
     def test_recording_folder_and_pattern_round_trip(self, tmp_path):
         window = self._window(tmp_path)
@@ -2004,6 +2004,7 @@ class TestASaveThatCannotWrite:
             settings_module.setup_desktop, "save_save_folder", lambda *a, **k: False
         )
         window, warned = self._window(tmp_path, monkeypatch)
+        window._folder.setText(str(tmp_path / "elsewhere"))
         window._dirty = True
 
         window._save()
@@ -2014,9 +2015,10 @@ class TestASaveThatCannotWrite:
 
     def test_it_names_the_file_it_could_not_write(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
-            settings_module.setup_desktop, "save_tray_toggles", lambda *a, **k: False
+            settings_module.setup_desktop, "save_filename_pattern", lambda *a, **k: False
         )
         window, warned = self._window(tmp_path, monkeypatch)
+        window._filename.setText("shot-%Y")
 
         window._save()
 
@@ -2033,6 +2035,91 @@ class TestASaveThatCannotWrite:
         assert not warned
         assert window._dirty is False
         assert window.isVisible()
+
+
+class TestSavingOnlyWhatChanged:
+    """Settings can sit open while the chooser, the overlay and the editor
+    write the same file."""
+
+    def test_a_save_leaves_what_was_changed_elsewhere_alone(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        setup_desktop.save_recording_after("instant", tmp_path)
+        setup_desktop.save_hide_list(["added by hand"], [], [], tmp_path)
+        window._watermark_text.setText("Mine")
+
+        window._save()
+
+        assert setup_desktop.load_watermark_text(tmp_path) == "Mine"
+        assert setup_desktop.load_recording_after(tmp_path) == "instant"
+        assert setup_desktop.load_hide_list(tmp_path)["words"] == ["added by hand"]
+
+    def test_a_save_with_nothing_changed_writes_nothing(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+
+        window._save()
+
+        assert not setup_desktop.config_path(tmp_path).exists()
+
+    def test_a_choice_this_machine_cannot_show_survives_a_save(self, tmp_path):
+        # No ffmpeg here (see the fixture above), so the GIF card is greyed
+        # and another one is checked. That is not the user picking another.
+        setup_desktop.save_recording_after("gif", tmp_path)
+        window = SettingsWindow(config_dir=tmp_path)
+        window._watermark_text.setText("Mine")
+
+        window._save()
+
+        assert setup_desktop.load_recording_after(tmp_path) == "gif"
+
+    def test_a_second_save_writes_a_value_changed_back(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        window._watermark_text.setText("Mine")
+        window._save()
+
+        window._watermark_text.setText("")
+        window._save()
+
+        assert setup_desktop.load_watermark_text(tmp_path) == ""
+
+
+class TestClosingWithUnsavedChanges:
+    def _window(self, tmp_path, monkeypatch, answer):
+        asked = []
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args, **kwargs: asked.append(args[1]) or answer
+        )
+        window = SettingsWindow(config_dir=tmp_path)
+        window.show()
+        return window, asked
+
+    def test_closing_asks_before_losing_them(self, tmp_path, monkeypatch):
+        window, asked = self._window(tmp_path, monkeypatch, QMessageBox.StandardButton.Cancel)
+        window._watermark_text.setText("Mine")
+        window._mark_dirty()
+
+        window.close()
+
+        assert asked == ["Discard changes?"]
+        assert window.isVisible()
+        window._dirty = False
+        window.close()
+
+    def test_cancel_asks_once(self, tmp_path, monkeypatch):
+        window, asked = self._window(tmp_path, monkeypatch, QMessageBox.StandardButton.Discard)
+        window._mark_dirty()
+
+        window._cancel()
+
+        assert asked == ["Discard changes?"]
+        assert not window.isVisible()
+
+    def test_nothing_changed_closes_without_asking(self, tmp_path, monkeypatch):
+        window, asked = self._window(tmp_path, monkeypatch, QMessageBox.StandardButton.Cancel)
+
+        window.close()
+
+        assert asked == []
+        assert not window.isVisible()
 
 
 class TestTheCursorSwitchIsHonestAboutThePlatform:
