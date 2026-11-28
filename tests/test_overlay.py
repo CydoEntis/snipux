@@ -1667,6 +1667,57 @@ class TestDrawingTools:
         assert len(overlay.marks) == 1
         assert overlay.marks[0].text == ""
 
+    def _draw_callout(self, overlay, start=QPoint(20, 20), end=QPoint(80, 60)):
+        overlay._bar.select_tool("callout")
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=start)
+        QTest.mouseMove(overlay, end)
+        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=end)
+        QApplication.processEvents()
+
+    def test_escape_with_nothing_typed_keeps_the_callout(self):
+        # Hiding the field says `editingFinished` only once something has
+        # been typed, so an untouched one took the callout with it.
+        overlay = self._overlay()
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        self._draw_callout(overlay)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+
+        [mark] = overlay.marks
+        assert isinstance(mark, Callout)
+        assert mark.text == ""
+        assert overlay._text_edit.isHidden()
+
+    def test_a_callout_is_painted_while_its_text_is_typed(self):
+        overlay = self._overlay()
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        before = overlay.grab(QRect(20, 20, 60, 40)).toImage()
+        painted = []
+        self._draw_callout(overlay)
+        pending = overlay._pending_callout
+        pending.draw = lambda painter: painted.append(Callout.draw(pending, painter))
+
+        after = overlay.grab(QRect(20, 20, 60, 40)).toImage()
+
+        assert painted
+        assert after != before
+        assert overlay.marks == ()
+
+    def test_a_second_callout_leaves_the_first_one_a_mark(self):
+        overlay = self._overlay()
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        self._draw_callout(overlay)
+        first = overlay._pending_callout
+
+        self._draw_callout(overlay, QPoint(24, 90), QPoint(84, 130))
+
+        [mark] = overlay.marks
+        assert mark.start == first.start
+        assert overlay._pending_callout is not None
+
     def test_one_undo_removes_the_whole_callout(self):
         # The whole reason a callout beats an arrow plus a separate label:
         # body, tail and text are one mark, so one undo takes all three.

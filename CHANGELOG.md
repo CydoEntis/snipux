@@ -63,6 +63,8 @@ use it; the commit history has the detail.
   Greek, Chinese or any other script than plain Latin was saved and then
   never matched. A line that could never match anything is now refused in
   Settings, with the reason.
+- **A callout stays put while you type in it.** Its body disappeared until
+  the text was done, and Esc before typing anything deleted it.
 
 ## 1.4.1 — 2026-11-23
 

@@ -733,6 +733,10 @@ class OverlayWindow(QWidget):
         # and `_active_handle` for the same press, so a resize and a
         # stroke can never be in progress at once. See `_start_stroke`.
         self._in_progress_shape: Shape | None = None
+        # A callout whose drag is done and whose text is being typed: not a
+        # mark until the label editor commits, and painted from here until
+        # then. See `_start_callout_text_entry`.
+        self._pending_callout: Callout | None = None
         # Monitor top-left -> logical pixels of that monitor's top edge the
         # desktop's own chrome owns. Cached because `_chrome_bounds` runs at
         # mouse-move frequency and the Linux answer shells out; the desktop's
@@ -4734,8 +4738,17 @@ class OverlayWindow(QWidget):
             shape.body_rect().topLeft(),
             shape.colour,
             shape.stroke_width,
-            on_commit=lambda text: self.add_mark(replace(shape, text=text)),
+            on_commit=self._commit_callout,
         )
+        # After `begin`, which commits whatever label was open before it --
+        # another callout, as likely as not.
+        self._pending_callout = shape
+        self.update()
+
+    def _commit_callout(self, text: str) -> None:
+        shape, self._pending_callout = self._pending_callout, None
+        if shape is not None:
+            self.add_mark(replace(shape, text=text))
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if not self._accept_session_interaction():
@@ -5276,7 +5289,11 @@ class OverlayWindow(QWidget):
         coordinates": "in Qt just `painter.setClipRect(sel)` before drawing
         marks."
         """
-        if not self._marks and self._in_progress_shape is None:
+        if (
+            not self._marks
+            and self._in_progress_shape is None
+            and self._pending_callout is None
+        ):
             return
         painter.save()
         painter.setClipRect(QRectF(self._selection))
@@ -5301,6 +5318,10 @@ class OverlayWindow(QWidget):
         ink = self._ink_layer_image(covered)
         if ink is not None:
             painter.drawImage(QPointF(0, 0), ink)
+        if self._pending_callout is not None:
+            # Its body, under the field being typed into: without it the
+            # callout vanished the moment it was drawn.
+            self._pending_callout.draw(painter)
         if self._in_progress_shape is not None:
             self._paint_in_progress_shape(painter, self._in_progress_shape)
         painter.restore()
