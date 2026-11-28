@@ -73,6 +73,14 @@ if ! ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so\.0'; then
     exit 1
 fi
 
+# libva, from Qt 6.12.1: QtMultimedia links it, and every snipux window
+# imports QtMultimedia, so without it nothing starts at all.
+if ! ldconfig -p 2>/dev/null | grep -q 'libva-drm\.so\.2'; then
+    echo "error: libva-drm.so.2 is not installed on this build machine." >&2
+    echo "Install it with: sudo apt install libva2 libva-drm2" >&2
+    exit 1
+fi
+
 if ! python3 -m venv --help >/dev/null 2>&1; then
     echo "error: the python3 venv module is not available." >&2
     echo "Install it with: sudo apt install python3-venv" >&2

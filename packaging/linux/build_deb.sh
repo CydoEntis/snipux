@@ -106,7 +106,7 @@ Priority: optional
 Architecture: $DEB_ARCH
 Maintainer: Cody <cydoentis@gmail.com>
 Homepage: https://github.com/CydoEntis/snipux
-Depends: libc6, libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libdbus-1-3, libpulse0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0
+Depends: libc6, libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libdbus-1-3, libpulse0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, libva2, libva-drm2
 Description: Snip, annotate and record your screen
  A Windows Snipping Tool workalike: snip an area, a window or the whole
  screen, annotate it, then copy or save it -- or record the same selection

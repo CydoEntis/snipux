@@ -143,12 +143,12 @@ and one library Qt needs that nothing else on a stock desktop pulls in:
 curl -fsSL https://raw.githubusercontent.com/CydoEntis/snipux/main/packaging/install.sh | bash
 ```
 
-That checks the two prerequisites below by name, installs Snipux into an
+That checks the prerequisites below by name, installs Snipux into an
 environment of its own, runs `--setup` and starts it. The rest of this
 section is the same thing by hand.
 
 ```sh
-sudo apt install pipx libxcb-cursor0
+sudo apt install pipx libxcb-cursor0 libva2 libva-drm2
 pipx ensurepath      # only needed once, and only if pipx was just installed
 ```
 
@@ -156,13 +156,14 @@ On Arch/Omarchy the equivalent prerequisites, plus the native Hyprland capture
 and recording tools, are:
 
 ```sh
-sudo pacman -S python-pipx xcb-util-cursor grim slurp gpu-screen-recorder
+sudo pacman -S python-pipx xcb-util-cursor libva grim slurp gpu-screen-recorder
 pipx ensurepath
 ```
 
-`libxcb-cursor0` is not optional: without it Snipux installs cleanly and then
-crashes on launch, behind four lines of Qt plugin text that name the library
-but not the package. Then:
+The libraries are not optional: without `libxcb-cursor0` Snipux installs cleanly
+and then crashes on launch, behind four lines of Qt plugin text that name the
+library but not the package, and without `libva` it stops at an import error.
+Then:
 
 ```sh
 pipx install snipux
@@ -201,8 +202,9 @@ pipx install git+ssh://git@github.com/CydoEntis/snipux.git
 **From a clone instead.** `packaging/install.sh` does the same job without
 pipx — it builds a virtual environment under `~/.local/share/snipux/venv`,
 installs into it, drops a launcher in `~/.local/bin`, runs `--setup`, and
-starts the app. It checks for the `python3-venv` and `libxcb-cursor0`
-prerequisites first and names the package to install if either is missing:
+starts the app. It checks for the `python3-venv`, `libxcb-cursor0` and
+`libva-drm2` prerequisites first and names the package to install if one is
+missing:
 
 ```sh
 git clone https://github.com/CydoEntis/snipux.git

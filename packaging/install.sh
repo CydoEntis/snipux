@@ -80,6 +80,14 @@ if ! ldconfig -p 2>/dev/null | grep -q 'libxcb-cursor\.so\.0'; then
     exit 1
 fi
 
+# libva, from Qt 6.12.1: QtMultimedia links it, and every snipux window
+# imports QtMultimedia, so without it nothing starts at all.
+if ! ldconfig -p 2>/dev/null | grep -q 'libva-drm\.so\.2'; then
+    echo "error: libva-drm.so.2 is not installed." >&2
+    echo "Install it with: sudo apt install libva2 libva-drm2" >&2
+    exit 1
+fi
+
 # Safe to re-run: rebuild the venv from scratch rather than installing over
 # whatever is already there, so a stale or half-finished environment from a
 # previous run never lingers into this one.
