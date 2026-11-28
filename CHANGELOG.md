@@ -11,6 +11,13 @@ use it; the commit history has the detail.
   a tooltip, and the line under the toolbar or the capture row. Only the
   line is left, and it now also gives the tool's key, and describes undo,
   clear, the colour dot and the watermark.
+- **Clicking a tool always picks it.** A click in the corner of the shapes
+  or redaction button opened its menu and left the old tool selected. The
+  first click now selects the tool wherever it lands; click it again, or
+  right-click, for the menu.
+- **The first drag after picking a colour or a shape draws.** With the
+  colour panel or a menu open, that drag only closed it. This goes for the
+  editor too.
 - **Last region opens ready to draw.** It framed the region with no tool
   selected, and dragging inside it started a new region. Your opening tool
   is selected now and drags inside draw. To frame somewhere else, drag

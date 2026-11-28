@@ -4360,11 +4360,19 @@ class OverlayWindow(QWidget):
             # resize or an erase underneath the popover in the same press.
             self._popover.hide()
             return
-        if self._close_bar_menus():
+        if self._close_bar_menus() and not (
+            self._tool_in_hand()
+            and self._handle_at(event.position()) is None
+            and self._press_works_on_selection(event.position())
+        ):
             # A press outside the bar's open menu or popover closes it and
-            # does nothing more. A press *on* one never gets this far -- see
-            # `_Chrome` -- or this line would close the menu before the row
-            # under the pointer could take the click.
+            # does nothing more -- unless a tool is armed and the press is
+            # inside the selection, where it is the next mark and goes on to
+            # be drawn. Swallowing that one read as the tool not having been
+            # picked: choose a colour, drag, and nothing is drawn. A press
+            # *on* a menu never gets this far -- see `_Chrome` -- or this
+            # line would close it before the row under the pointer could
+            # take the click.
             return
         if (
             self._selection is not None

@@ -4089,15 +4089,24 @@ class TestFloatingBarActiveTool:
 
         assert bar._tool_buttons["redact"]._icon_name == "mask"
 
-    def test_a_notch_asks_for_its_familys_menu_and_arms_nothing(self):
+    def test_a_notch_arms_its_slots_tool_before_it_opens_anything(self):
+        # Reported as picking a tool and being made to choose a shape
+        # instead: the click had landed in the corner of the slot, which
+        # opened the menu and left the old tool armed.
         bar = FloatingBar()
         asked = Mock()
         bar.familyMenuRequested.connect(asked)
+        notch = bar._tool_buttons["shapes"].notch
 
-        QTest.mouseClick(bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
+
+        asked.assert_not_called()
+        assert bar.active_tool == "rect"
+
+        QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
 
         asked.assert_called_once_with("shapes")
-        assert bar.active_tool is None
+        assert bar.active_tool == "rect"
 
     @pytest.mark.parametrize("slot", ["shapes", "redact", "watermark"])
     def test_a_notch_answers_across_its_slots_corner(self, slot):
@@ -4763,7 +4772,7 @@ class TestStyleDot:
     def test_opening_a_family_menu_closes_the_popover(self):
         # One menu at a time, and the popover counts as one.
         overlay = _styled_overlay()
-        QTest.mouseClick(overlay._bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay._bar._tool_buttons["shapes"], Qt.MouseButton.LeftButton)
         QTest.mouseClick(overlay._bar._style_dot, Qt.MouseButton.LeftButton)
 
         QTest.mouseClick(overlay._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
@@ -6035,7 +6044,11 @@ class TestFamilyMenuOverlayIntegration:
 
     @staticmethod
     def _notch(overlay, family: str) -> FamilyMenu:
-        QTest.mouseClick(overlay._bar._tool_buttons[family].notch, Qt.MouseButton.LeftButton)
+        slot = overlay._bar._tool_buttons[family]
+        if not slot.is_active:
+            # The first click anywhere on a slot arms it; the menu is next.
+            QTest.mouseClick(slot, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(slot.notch, Qt.MouseButton.LeftButton)
         return overlay._family_menus[family]
 
     @pytest.mark.parametrize("family", ["shapes", "redact"])
@@ -6254,6 +6267,8 @@ class TestFamilyMenuRowsStayClickable:
 
         for tool in ("ellipse", "rect", "line", "arrow", "rect"):
             self._move_to(overlay, slot)
+            if not slot.is_active:
+                self._click(overlay, slot)
             self._click(overlay, slot._notch)
             assert not menu.isHidden()
             assert overlay._tool_hint.isHidden()
@@ -6270,6 +6285,7 @@ class TestFamilyMenuRowsStayClickable:
     def test_hovering_the_slots_with_a_menu_open_keeps_the_hint_away(self):
         overlay = self._overlay("above")
         bar = overlay._bar
+        bar.select_tool("blur")
         self._click(overlay, bar._tool_buttons["redact"]._notch)
         assert not overlay._family_menus["redact"].isHidden()
 
@@ -6280,6 +6296,7 @@ class TestFamilyMenuRowsStayClickable:
     def test_closing_the_menu_brings_the_hint_back(self):
         overlay = self._overlay("above")
         notch = overlay._bar._tool_buttons["shapes"]._notch
+        overlay._bar.select_tool("rect")
         self._click(overlay, notch)
         assert overlay._tool_hint.isHidden()
 
@@ -6380,6 +6397,7 @@ class TestAnArmedFamilySlotOpensItsMenu:
         overlay = self._overlay()
         bar = overlay._bar
         slot = bar._tool_buttons["shapes"]
+        self._click(overlay, slot)
         armed = bar.active_tool
         side = tokens.BarMetric.BTN
 
@@ -11769,6 +11787,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         assert overlay._selection == before
 
     def _open_family_menu(self, overlay, family: str) -> FamilyMenu:
+        overlay._bar.select_tool(overlay._bar.family_choice(family))
         QTest.mouseClick(overlay._bar._tool_buttons[family].notch, Qt.MouseButton.LeftButton)
         menu = overlay._family_menus[family]
         assert menu.isVisible()
@@ -11845,14 +11864,43 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         assert overlay._selection == before
         assert overlay.marks == ()
 
-    def test_a_press_on_the_frame_while_a_menu_is_open_only_closes_it(self):
+    @staticmethod
+    def _drag(overlay, start, end):
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=start)
+        _send_move(overlay, end, Qt.MouseButton.LeftButton)
+        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=end)
+
+    def test_a_drag_in_the_selection_with_a_menu_open_closes_it_and_draws(self):
+        # The press used to be spent on closing the menu, so the first mark
+        # after picking a colour was never drawn.
         overlay = self._overlay()
         before = self._selected(overlay)
-        overlay._bar.select_tool("pen")
         menu = self._open_family_menu(overlay, "shapes")
 
-        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(300, 200))
-        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(300, 200))
+        self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
+
+        assert not menu.isVisible()
+        assert overlay._selection == before
+        assert [type(mark) for mark in overlay.marks] == [Rectangle]
+
+    def test_a_drag_in_the_selection_with_the_style_popover_open_draws(self):
+        overlay = self._overlay()
+        self._selected(overlay)
+        overlay._bar.select_tool("pen")
+        QTest.mouseClick(overlay._bar._style_dot, Qt.MouseButton.LeftButton)
+        assert overlay._style_popover.isVisible()
+
+        self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
+
+        assert not overlay._style_popover.isVisible()
+        assert [type(mark) for mark in overlay.marks] == [Pen]
+
+    def test_a_press_outside_the_selection_with_a_menu_open_only_closes_it(self):
+        overlay = self._overlay()
+        before = self._selected(overlay)
+        menu = self._open_family_menu(overlay, "shapes")
+
+        self._drag(overlay, QPoint(2, 2), QPoint(60, 60))
 
         assert not menu.isVisible()
         assert overlay._selection == before
@@ -14089,6 +14137,7 @@ class TestWatermarkOverlayIntegration:
     def test_one_menu_is_open_at_a_time(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
+        overlay._bar.select_tool("rect")
         menu = self._notch(overlay)
 
         QTest.mouseClick(overlay._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
@@ -14125,7 +14174,9 @@ class TestWatermarkOverlayIntegration:
     def test_switching_it_closes_an_open_menu(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
+        overlay._bar.select_tool("blur")
         QTest.mouseClick(overlay._bar._tool_buttons["redact"].notch, Qt.MouseButton.LeftButton)
+        assert overlay._family_menus["redact"].isVisible()
 
         QTest.mouseClick(overlay._bar._watermark, Qt.MouseButton.LeftButton)
 

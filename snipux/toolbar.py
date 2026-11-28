@@ -120,8 +120,10 @@ class _Notch(QWidget):
     It means one thing -- this slot has more -- so only a slot with more
     carries one: the two families, and the watermark, whose more is where
     the mark goes and how strongly. A child of the slot rather than a hit
-    test inside it: a press on the notch is delivered here, so it opens the
-    menu and never also presses the slot underneath.
+    test inside it: a press on the notch is delivered here, and never also
+    presses the slot underneath. On a family slot it opens the menu only
+    once the slot's tool is armed; before that it arms it, as the rest of
+    the slot does (`FloatingBar._on_slot_clicked`).
 
     It answers to more of the corner than the triangle covers (#77): the
     spec's 9px box was missed often enough that the menu seemed not to open
@@ -1065,7 +1067,7 @@ class FloatingBar(_Chrome):
             button.clicked.connect(lambda checked=False, s=slot: self._on_slot_clicked(s))
             if slot in design.tokens.FAMILIES:
                 notch = button.add_notch(self._NOTCH_TOOLTIPS[slot])
-                notch.clicked.connect(lambda s=slot: self.familyMenuRequested.emit(s))
+                notch.clicked.connect(lambda s=slot: self._on_slot_clicked(s))
                 button.rightClicked.connect(lambda s=slot: self.familyMenuRequested.emit(s))
             button.hovered.connect(self.toolHovered)
             button.unhovered.connect(self.toolUnhovered)
@@ -1266,6 +1268,11 @@ class FloatingBar(_Chrome):
         cannot be trusted. A click on an armed slot changed nothing at all,
         so opening the menu costs the first click none of its certainty --
         and the pointer is no longer sent to the notch alone to find it.
+
+        The notch comes here too. It used to open the menu whatever was
+        armed, so a first click that landed in that corner of the slot left
+        the old tool armed and a menu in the way.
+
         No pick is reported either: a pick closes the bar's menus, this one
         included.
         """

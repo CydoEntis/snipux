@@ -629,8 +629,8 @@ class ReviewWindow(WinWindow):
         for menu in self._family_menus.values():
             menu.hide()
             menu.siblingPicked.connect(self._on_family_sibling_picked)
-        # A press on the image while a menu is open closes the menu and does
-        # nothing else, as on the overlay. The canvas knows nothing of the
+        # A press on the image closes an open menu, and draws as well when a
+        # tool is armed, as on the overlay. The canvas knows nothing of the
         # bar's menus, so this window watches its presses for it.
         self._canvas.installEventFilter(self)
 
@@ -740,7 +740,9 @@ class ReviewWindow(WinWindow):
             and self._close_bar_menus()
         ):
             self._canvas.end_drag()
-            return True
+            # With a tool armed the press is the next mark, and closing the
+            # menu is incidental to it.
+            return not (self._canvas.is_annotating() and self._bar.active_tool)
         return super().eventFilter(watched, event)
 
     def _preview_tool(self, tool: str) -> None:

@@ -567,8 +567,15 @@ where the handoff puts it, but the notch answers to a 12px corner around it
   nothing. Opening the menu gives it a use without making the first click,
   the one used most, any less predictable.
 - **12px, not more.** Nearly twice the area of the 9px box, and still short
-  of the middle of a 28px slot, so a click aimed at the glyph arms the tool
-  rather than opening the menu over it.
+  of the middle of a 28px slot.
+- **The first click arms, on the notch too.** A family's notch opens the
+  menu only once its tool is armed. Opening it straight away meant a click
+  that landed in the corner left the old tool armed under a menu: "i select
+  the tools and they dont select they make me choose".
+- **A press inside the selection closes an open menu or popover and draws.**
+  The handoff spends that press on closing. With a tool armed it is the next
+  mark, and losing it read as the tool not having been picked. A press
+  anywhere else still only closes.
 - **Right-click and the keys are unchanged**, and so is the watermark
   slot's own click: it switches the mark, having no sibling to arm.
 
