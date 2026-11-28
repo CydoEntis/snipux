@@ -27,6 +27,10 @@ use it; the commit history has the detail.
   under the click and reported an internal error. An entry whose file is gone
   now says so instead of "Copied to clipboard", and cards are no longer cut
   off down the right when the list scrolls.
+- **File name tokens all work.** Settings offered %c as a counter and %w as
+  the active window; what they wrote was a whole date with colons, which
+  Windows cannot save, and a number. Both are gone, and a pattern still using
+  them is saved without them.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 

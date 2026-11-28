@@ -600,7 +600,6 @@ AFTER_DEFAULT = "edit"
 FILENAME_TOKENS = [
     ("%Y", "Year"), ("%m", "Month"), ("%d", "Day"),
     ("%H", "Hour"), ("%M", "Minute"), ("%S", "Second"),
-    ("%c", "Counter"), ("%w", "Active window"),
 ]
 FILENAME_DEFAULT = "Screenshot from %Y-%m-%d %H-%M-%S"
 

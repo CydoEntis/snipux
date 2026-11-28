@@ -2092,6 +2092,43 @@ class TestBarPositionPersistence:
         assert setup_desktop.load_shortcut(tmp_path) == "<Super>x"
 
 
+class TestPreviewFilename:
+    """The name a pattern makes must be one a file can have."""
+
+    def _name(self, pattern):
+        path = Path(setup_desktop.preview_filename("/somewhere", pattern))
+        assert path.parent == Path("/somewhere")
+        return path.name
+
+    @pytest.mark.parametrize("pattern", ["%x", "%X", "%D", "%T", "%c", "a %c", "%w b", "%H%M%S%%c"])
+    def test_no_directive_adds_a_folder_or_a_colon(self, pattern):
+        assert not set(self._name(pattern)) & set("/\\:")
+
+    def test_the_retired_tokens_are_dropped(self):
+        assert self._name("Shot %c%w end") == "Shot  end.png"
+        assert self._name("Shot %c") == "Shot.png"
+
+    def test_an_escaped_percent_is_not_a_token(self):
+        assert self._name("%%c") == "%c.png"
+
+    @pytest.mark.parametrize("pattern", ["", "%c", " %w "])
+    def test_a_pattern_with_nothing_left_uses_the_default(self, pattern):
+        assert self._name(pattern).startswith("Screenshot from 2")
+
+    def test_a_pattern_may_still_name_a_folder_of_its_own(self):
+        assert setup_desktop.preview_filename("/somewhere", "mine/shot") == str(
+            Path("/somewhere/mine/shot.png")
+        )
+
+    def test_settings_offers_no_token_that_means_something_else(self):
+        offered = [token for token, _label in tokens.FILENAME_TOKENS]
+        assert not set(offered) & {"%c", "%w"}
+
+    def test_a_directive_strftime_refuses_is_left_as_typed(self):
+        # Windows' strftime raises on these; Linux's passes them through.
+        assert self._name("shot %Q 5%") == "shot %Q 5%.png"
+
+
 class TestRecordingDestinationPersistence:
     """Recording's folder, filename pattern and destination.
 
