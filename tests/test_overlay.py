@@ -10217,6 +10217,285 @@ class TestHideSensitiveText:
         assert overlay._marks == ()
         assert said == ["Sensitive text was not hidden: text recognition stopped unexpectedly"]
 
+    # -- a selection that is not the one that was read ----------------------
+
+    def _read(self, overlay, rect=None):
+        overlay._commit_selection(self.SELECTION if rect is None else rect)
+        _settle_sensitive_check(overlay)
+
+    def test_a_copy_after_the_frame_grew_reads_what_it_took_in(self, recognizer, monkeypatch):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        recognizer.words = []
+        self._read(overlay)
+        recognizer.words = [("bob.smith@gmail.com", 40, 20, 200, 30)]
+        grown = self.SELECTION.adjusted(0, 0, 100, 100)
+        overlay.set_selection(grown)
+
+        overlay._bar.copyRequested.emit()
+
+        assert copied == []
+        _settle_sensitive_check(overlay)
+        assert (recognizer.calls[-1].width(), recognizer.calls[-1].height()) == (1000, 800)
+        [image] = copied
+        assert image.pixelColor(140, 35) == QColor(0, 0, 0)
+
+    def test_a_nudge_past_what_was_read_is_read_before_it_is_copied(
+        self, recognizer, monkeypatch
+    ):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        self._read(overlay)
+        QTest.keyClick(overlay, Qt.Key.Key_Right)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Return)
+
+        assert copied == []
+        _settle_sensitive_check(overlay)
+        assert len(recognizer.calls) == 2
+        assert len(copied) == 1
+
+    def test_a_frame_made_smaller_is_not_read_again(self, recognizer, monkeypatch):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        self._read(overlay)
+        overlay.set_selection(self.SELECTION.adjusted(10, 10, -10, -10))
+
+        overlay._bar.copyRequested.emit()
+
+        assert len(copied) == 1
+        assert len(recognizer.calls) == 1
+
+    def test_dragging_an_edge_out_shows_the_new_boxes_before_any_copy(self, recognizer):
+        overlay = self._shown(self._overlay())
+        recognizer.words = []
+        self._read(overlay)
+        recognizer.words = [("bob.smith@gmail.com", 40, 20, 200, 30)]
+        edge = QPoint(self.SELECTION.x() + 400, self.SELECTION.y() + 150)
+
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=edge)
+        QTest.mouseMove(overlay, edge + QPoint(60, 0))
+        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=edge + QPoint(60, 0))
+
+        assert len(recognizer.calls) <= 2
+        _settle_sensitive_check(overlay)
+        assert len(recognizer.calls) == 2
+        assert len(overlay._marks) == 1
+        overlay.close()
+
+    def test_a_copy_waiting_on_a_read_waits_on_the_next_when_the_frame_grows(
+        self, recognizer, monkeypatch
+    ):
+        copied = self._copies(monkeypatch)
+        recognizer.hold()
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        overlay._commit_selection(self.SELECTION)
+        overlay._bar.copyRequested.emit()
+        overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
+
+        recognizer.release()
+        _wait_until(lambda: copied)
+
+        assert len(recognizer.calls) == 2
+        assert (copied[0].width(), copied[0].height()) == (1000, 800)
+
+    def test_a_grown_frame_costs_nothing_with_the_toggle_off(self, recognizer, monkeypatch):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay(hide=False))
+        overlay._on_captured = lambda image, path: None
+        overlay._commit_selection(self.SELECTION)
+        overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
+
+        overlay._bar.copyRequested.emit()
+
+        assert recognizer.calls == []
+        assert len(copied) == 1
+
+    @pytest.mark.parametrize("take_off", ["undo", "erase"])
+    def test_a_box_the_user_took_off_is_not_put_back_by_the_next_read(
+        self, recognizer, monkeypatch, take_off
+    ):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        self._read(overlay)
+        [box] = overlay._marks
+        if take_off == "undo":
+            overlay.undo()
+        else:
+            overlay.erase_at((box.start + box.end) / 2)
+        assert overlay._marks == ()
+        # The same words a pixel off, as two reads of one value land.
+        recognizer.words = [("bob.smith@gmail.com", 42, 21, 200, 30)]
+        overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
+
+        overlay._bar.copyRequested.emit()
+        _settle_sensitive_check(overlay)
+
+        assert overlay._marks == ()
+        assert len(copied) == 1
+
+    def test_a_failed_read_of_the_grown_frame_is_not_repeated_for_ever(
+        self, recognizer, monkeypatch
+    ):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        self._read(overlay)
+        self._failing(recognizer, monkeypatch)
+        overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
+        overlay._bar.copyRequested.emit()
+        _settle_sensitive_check(overlay)
+        assert copied == []
+
+        overlay._bar.copyRequested.emit()
+
+        assert len(copied) == 1
+        assert len(recognizer.calls) == 2
+
+    # -- the switch, after the selection ------------------------------------
+
+    def test_turning_it_on_reads_the_selection_already_made(self, recognizer):
+        overlay = self._shown(self._overlay(hide=False))
+        overlay._commit_selection(self.SELECTION)
+
+        overlay._chooser.hideSensitiveChanged.emit(not overlay._chooser.hide_sensitive)
+        assert recognizer.calls == []
+        overlay._chooser.set_hide_sensitive(True)
+        overlay._chooser.hideSensitiveChanged.emit(True)
+        _settle_sensitive_check(overlay)
+
+        assert len(overlay._marks) == 1
+        overlay.close()
+
+    def test_turning_it_on_with_nothing_selected_reads_nothing(self, recognizer):
+        overlay = self._shown(self._overlay(hide=False))
+
+        overlay._chooser.set_hide_sensitive(True)
+        overlay._chooser.hideSensitiveChanged.emit(True)
+
+        assert overlay._sensitive_check is None
+        assert recognizer.calls == []
+        overlay.close()
+
+    def test_turning_it_off_lets_a_waiting_copy_go(self, recognizer, monkeypatch):
+        copied = self._copies(monkeypatch)
+        recognizer.hold()
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        overlay._commit_selection(self.SELECTION)
+        overlay._bar.copyRequested.emit()
+
+        overlay._chooser.set_hide_sensitive(False)
+        overlay._chooser.hideSensitiveChanged.emit(False)
+
+        assert len(copied) == 1
+        recognizer.release()
+
+    # -- Esc ----------------------------------------------------------------
+
+    def test_escape_discards_the_ink_and_keeps_the_boxes(self, recognizer):
+        overlay = self._shown(self._overlay())
+        self._read(overlay)
+        [box] = overlay._marks
+        overlay.add_mark(Blackout(
+            colour=QColor("#000000"), stroke_width=4,
+            start=QPointF(200, 200), end=QPointF(260, 260),
+        ))
+
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+
+        assert overlay._marks == (box,)
+        assert overlay._selection == self.SELECTION
+        # One undo still takes it away, as it does before Esc.
+        overlay.undo()
+        assert overlay._marks == ()
+        overlay.close()
+
+    def test_escape_with_only_boxes_showing_steps_back(self, recognizer):
+        overlay = self._shown(self._overlay())
+        self._read(overlay)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+
+        assert overlay._selection is None
+        overlay.close()
+
+    def test_escape_over_ink_during_a_second_read_does_not_lose_the_snip(self, recognizer):
+        overlay = self._shown(self._overlay())
+        self._read(overlay)
+        overlay.add_mark(Blackout(
+            colour=QColor("#000000"), stroke_width=4,
+            start=QPointF(200, 200), end=QPointF(260, 260),
+        ))
+        recognizer.hold()
+        overlay.set_selection(self.SELECTION.adjusted(0, 0, 50, 50))
+        overlay._read_reframed_selection()
+
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+
+        assert overlay.isVisible()
+        recognizer.release()
+        _settle_sensitive_check(overlay)
+        overlay.close()
+
+    # -- Enter and Ctrl+C before anything is chosen -------------------------
+
+    @pytest.mark.parametrize("press", ["enter", "ctrl+c"])
+    def test_a_key_over_a_hovered_window_takes_it_like_a_click_would(
+        self, recognizer, monkeypatch, press
+    ):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay())
+        overlay._on_captured = lambda image, path: None
+        overlay._picking_window = True
+        overlay.set_selection(self.SELECTION)
+
+        if press == "enter":
+            QTest.keyClick(overlay, Qt.Key.Key_Return)
+        else:
+            QTest.keyClick(overlay, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+
+        assert copied == []
+        assert not overlay._picking_window
+        _settle_sensitive_check(overlay)
+        [image] = copied
+        assert image.pixelColor(140, 35) == QColor(0, 0, 0)
+
+    def test_enter_over_a_hovered_window_with_instant_copies_once(
+        self, recognizer, monkeypatch
+    ):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay(hide=False))
+        overlay._on_captured = lambda image, path: None
+        overlay._chooser.set_after("instant")
+        overlay._picking_window = True
+        overlay.set_selection(self.SELECTION)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Return)
+
+        assert len(copied) == 1
+
+    @pytest.mark.parametrize("press", ["enter", "ctrl+c"])
+    def test_a_key_in_the_middle_of_a_drag_copies_nothing(self, recognizer, monkeypatch, press):
+        copied = self._copies(monkeypatch)
+        overlay = self._shown(self._overlay(hide=False))
+        overlay._on_captured = lambda image, path: None
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
+
+        if press == "enter":
+            QTest.keyClick(overlay, Qt.Key.Key_Return)
+        else:
+            QTest.keyClick(overlay, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+
+        assert copied == []
+        assert overlay.isVisible()
+        overlay.close()
+
 
 class _FakeBrowserProvider(UnsupportedGeometryProvider):
     """A geometry provider that answers about a browser, so these tests

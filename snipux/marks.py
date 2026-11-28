@@ -183,14 +183,20 @@ class MarkStore(QObject):
         self.changed.emit()
         return True
 
-    def reset(self) -> None:
+    def reset(self, keep=()) -> None:
         """Drop every mark and both stacks outright, with no way back.
 
         Esc's discard, not the bar's clear: a leave-immediately gesture,
         not a button sitting next to undo where a mis-aimed click is easy.
+
+        `keep` is marks, compared by identity, that stay. What is kept
+        becomes the one step left in the history, so a single undo still
+        takes it away; every older step holds indexes into a list that no
+        longer exists.
         """
-        self._marks = []
-        self._undo = []
+        kept = [mark for mark in self._marks if any(mark is one for one in keep)]
+        self._marks = kept
+        self._undo = [MarkAction("add_all", 0, tuple(kept))] if kept else []
         self._redo = []
         self.changed.emit()
 

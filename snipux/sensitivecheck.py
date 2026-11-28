@@ -104,12 +104,19 @@ HIDE_ALREADY_COVERED = 0.9
 HIDE_SAME_VALUE = 0.5
 
 
-def rects_to_hide(check: _SensitiveCheck, lines: list, existing: list[QRectF]) -> list[QRectF]:
+def rects_to_hide(
+    check: _SensitiveCheck,
+    lines: list,
+    existing: list[QRectF],
+    removed: "list[QRectF] | tuple" = (),
+) -> list[QRectF]:
     """Where a solid box should go for each value `sensitive.find_sensitive`
     flags in `lines` -- including whatever the user added to their own
     hide list -- as window-local logical rects. `existing` is the solid
     boxes already on the snip, in that same space; a value one of them
-    covers gets no second box.
+    covers gets no second box. `removed` is the boxes an earlier read put
+    down and the user took off again: the same value is not boxed again,
+    however many times the selection is read.
 
     Coordinates: recognition happened on `Frame.crop`'s image, so every
     rect comes back in *cropped-image pixels*. Marks live in window
@@ -137,6 +144,10 @@ def rects_to_hide(check: _SensitiveCheck, lines: list, existing: list[QRectF]) -
     for window_rect in _merge_same_values(found):
         if _already_covered(window_rect, existing):
             continue
+        # A looser match than "covered": two reads of one value land a
+        # pixel or two apart, and a box taken off must not come back for it.
+        if any(_same_value(window_rect, gone) for gone in removed):
+            continue
         existing.append(window_rect)
         rects.append(window_rect)
     return rects
@@ -154,15 +165,19 @@ def _merge_same_values(rects: list[QRectF]) -> list[QRectF]:
         while joined:
             joined = False
             for other in merged:
-                overlap = rect.intersected(other)
-                smaller = min(rect.width() * rect.height(), other.width() * other.height())
-                if smaller > 0 and overlap.width() * overlap.height() >= smaller * HIDE_SAME_VALUE:
+                if _same_value(rect, other):
                     merged.remove(other)
                     rect = rect.united(other)
                     joined = True
                     break
         merged.append(rect)
     return merged
+
+
+def _same_value(a: QRectF, b: QRectF) -> bool:
+    overlap = a.intersected(b)
+    smaller = min(a.width() * a.height(), b.width() * b.height())
+    return smaller > 0 and overlap.width() * overlap.height() >= smaller * HIDE_SAME_VALUE
 
 
 def _already_covered(rect: QRectF, covers: list[QRectF]) -> bool:

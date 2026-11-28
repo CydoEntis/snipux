@@ -46,6 +46,15 @@ use it; the commit history has the detail.
 - **Keys go to the monitor you are working on.** With a window per monitor
   (Wayland, or Windows monitors of different scale), pressing a tool's key
   could throw away the selection on the other monitor.
+- **Hide sensitive checks what you actually send.** It read the selection
+  once, when you made it. Moving or resizing the frame afterwards is now
+  checked too before anything is copied, saved, opened or pinned; so is
+  turning the switch on with a selection already made. Pressing Esc to
+  throw away your drawing no longer throws its boxes away with it, and a
+  box you removed yourself still stays removed.
+- **Enter and Ctrl+C wait for a selection.** Pressed while dragging one out
+  they could copy the whole screen, and over a window in Window mode they
+  copied it without Hide sensitive looking at it.
 
 ## 1.4.1 — 2026-11-23
 

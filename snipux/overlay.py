@@ -878,6 +878,7 @@ class OverlayWindow(QWidget):
             platform.current.text_recognition_unavailable_reason(),
         )
         self._chooser.hideSensitiveChanged.connect(setup_desktop.save_hide_sensitive)
+        self._chooser.hideSensitiveChanged.connect(self._on_hide_sensitive_changed)
         # The record side's own flag, seeded and persisted identically: the
         # stored value is the one Settings edits, so the row and Settings can
         # never disagree about it. Greyed with its reason where the platform
@@ -935,6 +936,16 @@ class OverlayWindow(QWidget):
         self._sensitive_relay.finished.connect(
             self._on_sensitive_check_finished, Qt.ConnectionType.QueuedConnection
         )
+        # What the last read that came back covered, window-local: a copy of
+        # anything inside it needs no other. None until one has.
+        self._checked: QRectF | None = None
+        # What the last read that *failed* was for. Its notice has been
+        # shown, so asking again for that much is the user's yes.
+        self._check_waived: QRectF | None = None
+        # Every box Hide sensitive has put on this frame, whether or not it
+        # is still among the marks. One that is not was taken off by the
+        # user, and is never put back.
+        self._auto_boxes: list[Shape] = []
         # A "nothing was hidden" notice raised while this window was not
         # on screen to show it -- see `_say_nothing_was_hidden`.
         self._unsaid_hide_notice: Callable[[], None] | None = None
@@ -1927,16 +1938,76 @@ class OverlayWindow(QWidget):
         check = self._sensitive_check
         return check is not None and (not check.discarded or check.recheck)
 
+    def _selection_unchecked(self) -> bool:
+        """Whether the selection holds anything no read has looked at, with
+        Hide sensitive on. False at once with it off.
+
+        A selection reframed or nudged after it was read can reach pixels
+        the read never saw; one only moved inside what was read costs no
+        second read.
+        """
+        if self._selection is None or not self._chooser.hide_sensitive:
+            return False
+        if self._chooser.kind == "record" or not platform.current.recognizes_text():
+            return False
+        selection = QRectF(self._selection)
+        return not any(
+            read is not None and read.contains(selection)
+            for read in (self._checked, self._check_waived)
+        )
+
+    def _read_reframed_selection(self) -> None:
+        """Read the selection once a drag of its frame ends, when it now
+        reaches past what has been read -- so the boxes are there to be seen
+        before anything is copied. A Copy already waiting goes on waiting.
+        """
+        check = self._sensitive_check
+        if check is not None and not check.discarded:
+            if check.selection.contains(QRectF(self._selection)):
+                return
+        elif not self._selection_unchecked():
+            return
+        held = None if check is None else check.then
+        if self._hide_sensitive_text():
+            self._sensitive_check.then = held
+
+    def _on_hide_sensitive_changed(self, on: bool) -> None:
+        """The row's Hide sensitive was clicked. With a selection already
+        made this is the only thing that will read it; mid-pick or mid-drag
+        there is none yet, and the commit will.
+        """
+        if not on:
+            check = self._sensitive_check
+            held = None if check is None else check.then
+            self._discard_sensitive_check()
+            if held is not None:
+                # Asked for while the read was out, and there is nothing
+                # left to wait on.
+                held()
+            return
+        if (
+            self._picking_window
+            or self._picking_monitor
+            or self._region_drag_anchor is not None
+            or not self._selection_unchecked()
+        ):
+            return
+        self._hide_sensitive_text()
+
     def _held_for_sensitive_check(self, finish: "Callable[[], None]") -> bool:
-        """Keep `finish` -- a Copy, Save, Open or Pin -- until the read
-        that is out has come back, and say whether it was kept.
+        """Keep `finish` -- a Copy, Save, Open or Pin -- until the selection
+        has been read, starting that read if nothing else has, and say
+        whether it was kept.
 
         The one rule Hide sensitive cannot break: a picture never leaves
         with its check still pending, because the boxes it would have
-        carried are exactly what the check is about to add.
+        carried are exactly what the check is about to add. Everything kept
+        here asks again when it is run, so a selection reframed while its
+        read was out is read again before it goes.
         """
         if not self._awaiting_sensitive_check():
-            return False
+            if not self._selection_unchecked() or not self._hide_sensitive_text():
+                return False
         self._sensitive_check.then = finish
         self._show_checking_notice()
         return True
@@ -1985,6 +2056,7 @@ class OverlayWindow(QWidget):
             return
 
         if reason is not None:
+            self._check_waived = QRectF(check.selection)
             self._say_nothing_was_hidden(reason)
             if held is None:
                 return
@@ -2000,6 +2072,7 @@ class OverlayWindow(QWidget):
                 return
         else:
             self._hide_checking_notice()
+            self._checked = QRectF(check.selection)
             self._add_hidden_boxes(check, lines)
         if held is not None:
             held()
@@ -2009,7 +2082,7 @@ class OverlayWindow(QWidget):
         flags in `lines` -- including whatever the user added to their own
         hide list. The boxes are ordinary marks, added as one step of
         history: the user can erase any one of them, and a single undo
-        takes the whole batch away.
+        takes the whole batch away. One taken off stays off.
 
         Which rects, and how a word's place in the recognised image maps
         back to this window, is `sensitivecheck.rects_to_hide`.
@@ -2019,6 +2092,11 @@ class OverlayWindow(QWidget):
             for mark in self._marks
             if isinstance(mark, Redact)
         ]
+        removed = [
+            QRectF(box.start, box.end).normalized()
+            for box in self._auto_boxes
+            if not any(box is mark for mark in self._marks)
+        ]
         boxes = [
             Redact(
                 colour=QColor("#000000"),
@@ -2026,9 +2104,10 @@ class OverlayWindow(QWidget):
                 start=window_rect.topLeft(),
                 end=window_rect.bottomRight(),
             )
-            for window_rect in sensitivecheck.rects_to_hide(check, lines, existing)
+            for window_rect in sensitivecheck.rects_to_hide(check, lines, existing, removed)
         ]
 
+        self._auto_boxes.extend(boxes)
         self._mark_store.add_all(boxes)
         if boxes:
             count = len(boxes)
@@ -2090,6 +2169,33 @@ class OverlayWindow(QWidget):
         self._selection_anchor = None
         rect = self._active_screen_rect()
         self._commit_selection(self._to_local_rect(rect).toRect())
+
+    def _take_hovered_window(self) -> bool:
+        """Commit the window Window mode is previewing, as a click on it
+        would, and say whether there was one to commit.
+
+        What a key has to do before it can act on the selection: the
+        preview *is* `_selection` while picking, but nobody has chosen it,
+        and everything a commit does -- Hide sensitive above all -- was
+        skipped by copying it as it stood.
+        """
+        if not self._picking_window or self._selection is None:
+            return False
+        rect = self._selection
+        self._picking_window = False
+        self._hovered_window = None
+        self._selection_anchor = None
+        self._commit_selection(rect)
+        return True
+
+    def _copy_from_key(self) -> None:
+        """Enter or Ctrl+C: copy the selection, taking the window being
+        hovered first. Instant finishes the snip in the commit itself, and
+        must not be followed by a second copy.
+        """
+        if self._take_hovered_window() and self.outcome == "instant":
+            return
+        self._on_bar_copy()
 
     def _enter_monitor_mode(self) -> None:
         """Arm Full screen on a desk with more than one monitor: preview the
@@ -3178,6 +3284,15 @@ class OverlayWindow(QWidget):
         selection = QRectF(self._selection)
         return self._ink_layers.marks_in(self._marks, selection)
 
+    def _ink_in_selection(self) -> list[Shape]:
+        """`_marks_in_selection` without the boxes Hide sensitive put down:
+        what Escape's first stage discards.
+        """
+        return [
+            mark for mark in self._marks_in_selection()
+            if not any(mark is box for box in self._auto_boxes)
+        ]
+
     def _on_marks_changed(self) -> None:
         """The single place anything reacts to the ink layer changing --
         the bar's undo/redo buttons and a repaint, once, however the change
@@ -3270,6 +3385,10 @@ class OverlayWindow(QWidget):
         """Discard every mark and both stacks outright, and toast
         `Ink discarded`.
 
+        All but the boxes Hide sensitive put down. Nobody drew those, and
+        the snip is still open and one key from being copied: dropping them
+        with the ink let what they covered leave in it.
+
         Per the spec's keyboard table, "Esc -- discard all ink, toast Ink
         discarded" -- its own method and toast message, since Esc's
         wording is deliberately distinct from the floating bar's own
@@ -3280,13 +3399,12 @@ class OverlayWindow(QWidget):
         Called by `_handle_escape` (SNX-47) as the first stage of Esc's
         two-stage behaviour, whenever there is ink present to discard.
         """
-        self._empty_marks()
+        self._mark_store.reset(keep=self._auto_boxes)
         self._show_toast("trash", "Ink discarded")
 
     def _empty_marks(self) -> None:
-        """`discard()`'s body: empty `_marks` and both the undo and redo
-        stacks, and resync the bar's undo/redo buttons, without deciding
-        which toast (if any) to show -- that choice is the caller's own.
+        """Empty `_marks` and both the undo and redo stacks, and resync the
+        bar's undo/redo buttons, with no toast: the snip is closing.
         """
         self._mark_store.reset()
 
@@ -4010,8 +4128,8 @@ class OverlayWindow(QWidget):
             # The row reopened over a selection: stepping back is folding it
             # away again, before anything is discarded.
             self._chooser.collapse()
-        elif self._marks_in_selection():
-            # Only ink that is showing. Marks a redrawn selection left
+        elif self._ink_in_selection():
+            # Only ink that is showing, and that somebody drew. Marks a redrawn selection left
             # behind are kept on purpose (`mousePressEvent`), and stopping
             # here to "discard" what nobody can see cost a press that
             # appeared to do nothing.
@@ -4078,7 +4196,15 @@ class OverlayWindow(QWidget):
         # Esc while Hide sensitive is still reading cancels the snip
         # outright. Stepping back a stage, as Esc does otherwise, would
         # leave a way to carry on with a selection nothing had checked.
-        if key == Qt.Key.Key_Escape and self._awaiting_sensitive_check():
+        # Not over ink or a label being typed, though: a selection reframed
+        # after it was marked up is read again, and Esc in that moment is
+        # about the ink, not a reason to lose the whole snip.
+        if (
+            key == Qt.Key.Key_Escape
+            and self._awaiting_sensitive_check()
+            and not self._ink_in_selection()
+            and not self._text_editor.is_active()
+        ):
             self.close()
             return
 
@@ -4203,18 +4329,20 @@ class OverlayWindow(QWidget):
                 if self._on_recording_start is not None:
                     self._on_recording_start()
                 return
-            if self._selection is None:
-                # Nothing to copy (and dismiss) without a selection yet.
+            if self._selection is None or self._region_drag_anchor is not None:
+                # Nothing to copy (and dismiss) without a selection yet. One
+                # still being dragged out commits on its own release; taken
+                # here it was whatever the last move drew, down to nothing
+                # at all -- and an empty crop came out as the whole screen.
                 return
             if self._chooser.kind == "record":
                 # On the record side and not armed: the recording was
                 # refused, or the region is one this window recalled. Enter
                 # asks for the recording; it never means a screenshot here.
-                # A drag still open commits on its own release.
-                if self._region_drag_anchor is None:
+                if not self._take_hovered_window():
                     self._commit_selection(self._selection)
                 return
-            self._on_bar_copy()
+            self._copy_from_key()
             return
 
         # Ctrl+C means copy everywhere else on the desktop, and Snipping Tool
@@ -4229,10 +4357,11 @@ class OverlayWindow(QWidget):
         if key == Qt.Key.Key_C and modifiers == Qt.KeyboardModifier.ControlModifier:
             if (
                 self._selection is not None
+                and self._region_drag_anchor is None
                 and not self._armed_for_recording
                 and self._chooser.kind != "record"
             ):
-                self._on_bar_copy()
+                self._copy_from_key()
             return
 
         # The tool and style letters are bare keys. A chord that happens to
@@ -4764,8 +4893,11 @@ class OverlayWindow(QWidget):
     def _end_open_drags(self, pos: QPointF | None) -> None:
         self._bar.end_drag()
         self._erasing = False
+        reframed = self._active_handle is not None
         self._active_handle = None
         self._resize_anchor = None
+        if reframed and self._selection is not None:
+            self._read_reframed_selection()
         if self._region_drag_anchor is not None:
             # SNX-57: a Region drag-to-create always commits or discards,
             # and never falls through to the stroke below.
