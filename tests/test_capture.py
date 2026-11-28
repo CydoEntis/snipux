@@ -390,6 +390,14 @@ class TestFrameCrop:
         assert cropped.image.pixelColor(0, 0) == image.pixelColor(10, 10)
         assert cropped.image.pixelColor(0, 0).red() == 255
 
+    def test_cropping_to_nothing_is_nothing_and_not_the_whole_desktop(self):
+        image = QImage(200, 100, QImage.Format.Format_RGB32)
+        image.fill(0)
+        frame = Frame(image=image, logical_origin=QPointF(0, 0), logical_size=QSizeF(200, 100))
+
+        assert frame.crop(QRectF(50, 50, 0, 0)).image.isNull()
+        assert frame.crop(QRectF(50, 50, 40, 0)).image.isNull()
+
     def test_crop_tiles_exactly_under_fractional_scaling(self):
         # At a fractional scale (1.25x, GNOME's common case) rounding a
         # rect's width independently of its x can put its right edge a

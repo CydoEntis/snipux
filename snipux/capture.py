@@ -102,6 +102,9 @@ class Frame:
         screen's own native image instead (see the class docstring); only a
         rect straddling screens of different scale falls back to the
         composite.
+
+        An empty rect -- or one too thin to cover a single pixel -- comes
+        back with a null image.
         """
         for screen_frame in self.screen_frames:
             screen_rect = QRectF(screen_frame.logical_origin, screen_frame.logical_size)
@@ -130,7 +133,9 @@ class Frame:
         bottom = round(px_y + logical_rect.height() * scale_y)
 
         pixel_rect = QRect(left, top, right - left, bottom - top)
-        cropped_image = self.image.copy(pixel_rect)
+        # Nothing selected is nothing to show. `QImage.copy` reads an empty
+        # rect as "all of it" and answered with the whole desktop.
+        cropped_image = QImage() if pixel_rect.isEmpty() else self.image.copy(pixel_rect)
 
         return Frame(
             image=cropped_image,
