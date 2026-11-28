@@ -18,8 +18,19 @@ import math
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QMimeData, QObject, QPoint, QPointF, QSize, Qt, QUrl, pyqtSignal
+from PyQt6.QtCore import (
+    QMimeData,
+    QObject,
+    QPoint,
+    QPointF,
+    QProcess,
+    QSize,
+    Qt,
+    QUrl,
+    pyqtSignal,
+)
 from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
@@ -47,6 +58,18 @@ def qapp():
     if app is None:
         app = QApplication([])
     yield app
+
+
+@pytest.fixture(autouse=True)
+def _a_current_ffmpeg(monkeypatch):
+    """Which ffmpeg is asked its version is a path in these tests, and this
+    machine may well have a real one there."""
+    from snipux import player
+
+    player._constant_rate_flag.cache_clear()
+    monkeypatch.setattr(player, "_ffmpeg_says_it_is", lambda binary: "ffmpeg version 7.1")
+    yield
+    player._constant_rate_flag.cache_clear()
 
 
 @pytest.fixture
@@ -299,6 +322,9 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
     # bought a red run on the other.
     SOURCE = Path("/in.webm")
     DEST = Path("/out.x")
+    # Where it is written until it is whole; the suffix stays last, because
+    # ffmpeg reads the container from it.
+    PART = Path("/out.part.x")
 
     @staticmethod
     def _args(format_id, *, muted=False, start=2.6, end=22.8):
@@ -316,7 +342,8 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
 
     def test_the_range_is_the_trim_not_the_whole_source(self):
         args = self._args("mp4")
-        assert args[args.index("-ss") + 1] == "2.600"
+        # A little before both ends: see TestTheCutLandsOnItsFrame.
+        assert args[args.index("-ss") + 1] == "2.587"
         assert args[args.index("-t") + 1] == "20.200"
 
     def test_the_source_is_only_ever_an_input(self):
@@ -325,7 +352,7 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
         args = self._args("mp4")
         assert args[args.index("-i") + 1] == str(self.SOURCE)
         assert args.count(str(self.SOURCE)) == 1
-        assert args[-1] == str(self.DEST)
+        assert args[-1] == str(self.PART)
 
     def test_mp4_is_h264_in_a_layout_browsers_decode(self):
         args = self._args("mp4")
@@ -355,7 +382,7 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
         for flag in ("-ss", "-t", "-r", "-fps_mode", "-vf"):
             assert flag not in args
         assert args[args.index("-i") + 1] == str(self.SOURCE)
-        assert args[-1] == str(self.DEST)
+        assert args[-1] == str(self.PART)
 
     def test_a_muted_trim_is_still_re_encoded(self):
         # A cut has to land on the frame it was made at, which a copy
@@ -618,6 +645,31 @@ class TestTheFfmpegOutputIsAFileOtherPlayersUnderstand:
         args = self._args()
         assert args[args.index("-fps_mode") + 1] == "cfr"
 
+    @pytest.mark.parametrize(
+        "said, flag",
+        [
+            ("ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright (c)", "-vsync"),
+            ("ffmpeg version 5.0.1 Copyright (c)", "-vsync"),
+            ("ffmpeg version 5.1.6-0+deb12u1 Copyright (c)", "-fps_mode"),
+            ("ffmpeg version n7.1 Copyright (c)", "-fps_mode"),
+            ("ffmpeg version N-118193-g5f38c82536 Copyright (c)", "-fps_mode"),
+            ("", "-fps_mode"),
+        ],
+    )
+    def test_an_ffmpeg_too_old_for_fps_mode_is_asked_the_old_way(
+        self, monkeypatch, said, flag
+    ):
+        # 4.4, which Ubuntu 22.04 ships, refuses `-fps_mode` and every MP4
+        # and WebM export with it.
+        monkeypatch.setattr(_player_module, "_ffmpeg_says_it_is", lambda binary: said)
+        args = self._args()
+        assert args[args.index(flag) + 1] == "cfr"
+        assert len({"-vsync", "-fps_mode"} & set(args)) == 1
+
+    def test_a_gif_is_never_wider_than_the_clip(self):
+        filters = self._args(format_id="gif")
+        assert "scale='min(640,iw)':-1" in filters[filters.index("-vf") + 1]
+
     def test_gif_sets_its_rate_in_the_filter_instead(self):
         args = self._args(format_id="gif")
         assert "-fps_mode" not in args
@@ -692,6 +744,42 @@ class TestTheFileSOwnFrameRate:
         stub.step_frame(1)
 
         assert stub.state.position == pytest.approx(1.0 + 1 / 30)
+
+    def test_a_step_seeks_to_the_middle_of_its_frame(self):
+        # To the millisecond, frame 31 of a 30 fps file starts at 1.033 and
+        # really at 1.0333: the seek landed on frame 30, and the window
+        # showed one frame while the trim was made on the next.
+        stub = self._stub(30.0)
+
+        stub.step_frame(1)
+
+        assert 31 / 30 < stub.player.position_ms / 1000 < 32 / 30
+
+    def test_steps_do_not_drift(self):
+        stub = self._stub(60.0)
+        for _ in range(30):
+            stub.step_frame(1)
+            # What the player reports back is where it was sent.
+            stub.state.position = stub.player.position_ms / 1000
+
+        assert int(stub.state.position * 60) == 90
+
+    def test_start_here_and_end_here_keep_the_frame_on_screen(self):
+        class Stub:
+            _source_fps = 30.0
+            state = TrimState(duration=10.0, start=0.0, end=10.0)
+            _on_trim_changed = lambda self: None
+            mark_in = _player_module.PlayerWindow.mark_in
+            mark_out = _player_module.PlayerWindow.mark_out
+
+        stub = Stub()
+        stub.state.position = 31.5 / 30   # the middle of frame 31
+        stub.mark_in()
+        stub.state.position = 61.5 / 30
+        stub.mark_out()
+
+        assert stub.state.start == pytest.approx(31 / 30)
+        assert stub.state.end == pytest.approx(62 / 30)
 
     def test_stepping_back_stops_at_the_trim_start(self):
         stub = self._stub(60.0)
@@ -934,6 +1022,228 @@ class TestOpenAnotherRecording:
         assert "export" in window.status_label.text().lower()
 
 
+class TestTheCutLandsOnItsFrame:
+    @pytest.mark.parametrize("fps", [24.0, 30.0, 60.0])
+    def test_the_seek_is_between_the_frame_before_and_the_first_kept(self, fps):
+        for frame in (1, 31, 62, 100):
+            args = TestTheCutLandsOnItsFrame.args(frame / fps, (frame + 10) / fps, fps)
+            seek = float(args[args.index("-ss") + 1])
+            cut = seek + float(args[args.index("-t") + 1])
+            assert frame - 1 < seek * fps < frame
+            assert frame + 9 < cut * fps < frame + 10
+
+    def test_the_end_of_the_recording_is_not_cut_short(self):
+        args = self.args(1.0, 10.0, 30.0)
+        seek = float(args[args.index("-ss") + 1])
+        assert seek + float(args[args.index("-t") + 1]) == pytest.approx(10.0, abs=0.002)
+
+    @staticmethod
+    def args(start, end, fps):
+        return _player_module.FfmpegExporter(
+            Path("/in.webm"), Path("/out.mp4"),
+            TrimState(duration=10.0, start=start, end=end), "mp4",
+            muted=True, binary="/usr/bin/ffmpeg", fps=fps,
+        )._arguments()
+
+
+class TestAnFfmpegExportIsWholeOrAbsent:
+    """What the process's signals turn into, with no process."""
+
+    def _exporter(self, tmp_path):
+        exporter = _player_module.FfmpegExporter(
+            tmp_path / "in.mp4", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=2.0, end=6.0), "mp4",
+            muted=True, binary="/usr/bin/ffmpeg",
+        )
+        said = []
+        exporter.finished.connect(lambda path: said.append(("finished", path)))
+        exporter.failed.connect(lambda why: said.append(("failed", why)))
+        return exporter, said
+
+    def test_it_is_renamed_once_written(self, tmp_path):
+        exporter, said = self._exporter(tmp_path)
+        (tmp_path / "out.part.mp4").write_bytes(b"whole")
+
+        exporter._on_finished(0, QProcess.ExitStatus.NormalExit)
+
+        assert said == [("finished", str(tmp_path / "out.mp4"))]
+        assert [path.name for path in tmp_path.iterdir()] == ["out.mp4"]
+
+    def test_a_file_that_appeared_meanwhile_is_not_replaced(self, tmp_path):
+        exporter, said = self._exporter(tmp_path)
+        (tmp_path / "out.part.mp4").write_bytes(b"whole")
+        (tmp_path / "out.mp4").write_bytes(b"somebody else's")
+
+        exporter._on_finished(0, QProcess.ExitStatus.NormalExit)
+
+        assert (tmp_path / "out.mp4").read_bytes() == b"somebody else's"
+        assert said == [("finished", str(tmp_path / "out 2.mp4"))]
+
+    @pytest.mark.parametrize(
+        "code, status",
+        [(1, QProcess.ExitStatus.NormalExit), (0, QProcess.ExitStatus.CrashExit)],
+    )
+    def test_a_failure_leaves_nothing_behind(self, tmp_path, code, status):
+        exporter, said = self._exporter(tmp_path)
+        (tmp_path / "out.part.mp4").write_bytes(b"half")
+
+        exporter._on_finished(code, status)
+
+        assert [kind for kind, _ in said] == ["failed"]
+        assert list(tmp_path.iterdir()) == []
+
+    def test_a_crash_is_reported_once(self, tmp_path):
+        # QProcess says both: errorOccurred, then finished.
+        exporter, said = self._exporter(tmp_path)
+
+        exporter._on_error(QProcess.ProcessError.Crashed)
+        exporter._on_finished(9, QProcess.ExitStatus.CrashExit)
+
+        assert len(said) == 1
+
+    def test_a_program_that_will_not_start_is_reported(self, tmp_path):
+        exporter, said = self._exporter(tmp_path)
+
+        exporter._on_error(QProcess.ProcessError.FailedToStart)
+
+        assert said == [("failed", "ffmpeg could not be started")]
+
+    def test_cancelling_says_nothing_and_leaves_nothing(self, tmp_path):
+        exporter, said = self._exporter(tmp_path)
+        (tmp_path / "out.part.mp4").write_bytes(b"half")
+
+        exporter.cancel()
+        exporter._on_finished(9, QProcess.ExitStatus.CrashExit)
+
+        assert said == []
+        assert list(tmp_path.iterdir()) == []
+
+
+class _Recorder:
+    def __init__(self):
+        self.stopped = False
+        self.state = QMediaRecorder.RecorderState.RecordingState
+
+    def record(self):
+        pass
+
+    def stop(self):
+        self.stopped = True
+
+    def recorderState(self):  # noqa: N802 - Qt spelling
+        return self.state
+
+    def setVideoResolution(self, size):  # noqa: N802 - Qt spelling
+        pass
+
+
+class _Input:
+    """A video input that takes frames only while `open`."""
+
+    def __init__(self):
+        self.open = True
+        self.sent = []
+
+    def sendVideoFrame(self, frame):  # noqa: N802 - Qt spelling
+        if self.open:
+            self.sent.append(frame.startTime())
+        return self.open
+
+
+class TestAnExportWithoutFfmpeg:
+    """`Exporter` past the decoder, with the recorder faked: a real one is
+    what no test may run."""
+
+    @pytest.fixture
+    def export(self, tmp_path):
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=2.0, end=6.0), muted=False,
+        )
+        exporter._recorder = _Recorder()
+        exporter._video_input = _Input()
+        exporter._player = type("P", (), {"stop": lambda self: None})()
+        exporter._written = exporter._part
+        exporter.said = []
+        exporter.finished.connect(lambda path: exporter.said.append(("finished", path)))
+        exporter.failed.connect(lambda why: exporter.said.append(("failed", why)))
+        return exporter
+
+    @staticmethod
+    def _frame(seconds):
+        frame = QVideoFrame(
+            QVideoFrameFormat(QSize(4, 4), QVideoFrameFormat.PixelFormat.Format_BGRX8888)
+        )
+        frame.setStartTime(int(seconds * 1_000_000))
+        return frame
+
+    def _feed(self, export, *times):
+        for seconds in times:
+            export._on_frame(self._frame(seconds))
+        QApplication.processEvents()
+
+    def test_timestamps_always_increase(self, export):
+        # The frames before the in-point were all laid at zero, and the
+        # encoder refuses a timestamp that does not increase.
+        self._feed(export, 1.96, 1.97, 1.99, 2.0, 2.0333, 2.0333, 2.0667)
+
+        sent = export._video_input.sent
+        assert sent[0] == 0
+        assert all(later > earlier for earlier, later in zip(sent, sent[1:]))
+
+    def test_the_recorder_is_stopped_only_once_every_frame_is_in(self, export):
+        self._feed(export, 2.0)
+        export._video_input.open = False
+        self._feed(export, 2.1, 2.2, 6.5)
+        assert not export._recorder.stopped
+
+        export._video_input.open = True
+        export._drain()
+
+        assert export._recorder.stopped
+        assert len(export._video_input.sent) == 3
+        export._finish_timer.stop()
+
+    def test_it_waits_for_a_finished_file(self, export, tmp_path, monkeypatch):
+        whole = []
+        monkeypatch.setattr(_player_module, "_mp4_is_finalised", lambda path: bool(whole))
+        self._feed(export, 2.0, 6.5)
+        export._part.write_bytes(b"....")
+
+        export._check_finished()
+        export._recorder.state = QMediaRecorder.RecorderState.StoppedState
+        export._check_finished()
+        assert export.said == []
+
+        whole.append(True)
+        export._check_finished()
+        assert export.said == [("finished", str(tmp_path / "out.mp4"))]
+        assert [path.name for path in tmp_path.iterdir()] == ["out.mp4"]
+
+    def test_an_error_while_the_file_is_closing_is_a_failure(self, export, tmp_path):
+        self._feed(export, 2.0, 6.5)
+        export._part.write_bytes(b"....")
+
+        export._fail("No space left on device")
+        export._check_finished()
+
+        assert export.said == [("failed", "No space left on device")]
+        assert list(tmp_path.iterdir()) == []
+
+    def test_a_file_never_finished_is_a_failure(self, export):
+        self._feed(export, 2.0, 6.5)
+        export._give_up_at = 0.0
+
+        export._check_finished()
+
+        assert [kind for kind, _ in export.said] == ["failed"]
+
+    def test_a_range_with_no_frames_in_it_is_a_failure(self, export):
+        self._feed(export, 6.5)
+
+        assert [kind for kind, _ in export.said] == ["failed"]
+
+
 class TestAFileThatWillNotPlay:
     def test_an_empty_recording_says_it_is_empty(self, windows, tmp_path):
         window = windows(_recording(tmp_path, "empty.mp4"))
@@ -970,6 +1280,9 @@ class _FakeExporter(QObject):
     failed = pyqtSignal(str)
     made: list = []
     fail_with: str | None = None
+    # Held until the test calls `finish()`, as a real one is for seconds.
+    slow = False
+    cancelled = False
 
     def __init__(self, source, destination, state, format_id, *, muted, binary, fps, parent=None):
         super().__init__(parent)
@@ -982,8 +1295,15 @@ class _FakeExporter(QObject):
         if type(self).fail_with is not None:
             self.failed.emit(type(self).fail_with)
             return
+        if not type(self).slow:
+            self.finish()
+
+    def finish(self) -> None:
         self.destination.write_bytes(b"exported")
         self.finished.emit(str(self.destination))
+
+    def cancel(self) -> None:
+        self.cancelled = True
 
 
 @pytest.fixture
@@ -993,6 +1313,7 @@ def exporting(monkeypatch):
 
     _FakeExporter.made = []
     _FakeExporter.fail_with = None
+    _FakeExporter.slow = False
     monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
     monkeypatch.setattr(player, "FfmpegExporter", _FakeExporter)
     copied = []
@@ -1166,6 +1487,98 @@ class TestAnEditReachesAFile:
         QTest.keyClick(window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
 
         assert len(_FakeExporter.made) == 1
+
+    def test_closing_while_exporting_asks_and_then_stops_it(
+        self, windows, tmp_path, exporting, monkeypatch
+    ):
+        _FakeExporter.slow = True
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        _trim(window)
+        window.run_export()
+        exporter = _FakeExporter.made[0]
+        assert window.has_unsaved_work and window.is_exporting
+        window.show()
+        answers = [
+            QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Discard
+        ]
+        asked = []
+        monkeypatch.setattr(
+            QMessageBox, "question",
+            lambda parent, title, *a, **k: (asked.append(title), answers.pop(0))[1],
+        )
+
+        window.close()
+        assert window.isVisible() and not exporter.cancelled
+
+        window.close()
+        assert not window.isVisible() and exporter.cancelled
+        assert asked == ["Stop exporting?"] * 2
+
+    def test_an_export_of_work_already_saved_still_asks(
+        self, windows, tmp_path, exporting
+    ):
+        # A second export of the same trim: nothing is dirty, and closing
+        # killed ffmpeg part-way without a word.
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        _trim(window)
+        window.run_export()
+        assert not window.has_unsaved_work
+        _FakeExporter.slow = True
+
+        window.run_export()
+
+        assert window.has_unsaved_work
+
+    def test_discarding_the_work_stops_the_export(self, windows, tmp_path, exporting):
+        _FakeExporter.slow = True
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        _trim(window)
+        window.run_export()
+
+        window.discard_unsaved_work()
+
+        assert _FakeExporter.made[0].cancelled
+        # And closing has nothing left to ask about.
+        assert not window.has_unsaved_work
+
+    def test_a_trim_changed_during_the_export_is_not_saved_by_it(
+        self, windows, tmp_path, exporting
+    ):
+        _FakeExporter.slow = True
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        _trim(window)
+        window.copy_file()
+        _trim(window, 3.0, 5.0)
+
+        _FakeExporter.made[0].finish()
+
+        assert window._saved is False
+        assert window._last_export is None
+        assert exporting == [], "copied a clip that is not the one on screen"
+        assert "changed since" in window.status_label.text()
+        assert not window.is_exporting
+
+    def test_an_export_that_loses_the_sound_says_so(
+        self, windows, tmp_path, exporting, monkeypatch
+    ):
+        from snipux import player
+
+        class _Silent(_FakeExporter):
+            def __init__(self, source, destination, state, *, muted, parent=None):
+                super().__init__(
+                    source, destination, state, "mp4",
+                    muted=muted, binary="", fps=30, parent=parent,
+                )
+
+        monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
+        monkeypatch.setattr(player, "Exporter", _Silent)
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        monkeypatch.setattr(window.player, "audioTracks", lambda: ["sound"])
+        _trim(window)
+
+        window.run_export()
+
+        assert "without its sound" in window.status_label.text()
 
     def test_closing_over_an_unexported_trim_asks_first(
         self, windows, tmp_path, exporting

@@ -54,6 +54,18 @@ use it; the commit history has the detail.
 - **A recording never replaces an earlier one.** With a name pattern without
   the time in it, the second recording overwrote the first. It is saved as
   "name (2)" now, as a snip is.
+- **Exporting works without ffmpeg again.** It failed, or left a file that
+  would not play. The sound cannot be exported without ffmpeg, and the menu
+  and the footer now say so instead of leaving you to find out.
+- **Exporting works with the ffmpeg Ubuntu 22.04 has**, which refused one of
+  the options it was given.
+- **A failed export leaves no broken file**, and closing a recording while
+  it is being exported asks first. An edit made during an export is no
+  longer marked as saved by it.
+- **Trims land on the frame you see.** Stepping with the arrow keys showed
+  the frame before the one the trim was made on, and an export could start
+  one late. "End here" now keeps the frame on screen.
+- **A GIF of a small clip is not blown up** to 640 pixels wide.
 - **Snipux starts even when an old temporary recording cannot be deleted**,
   and two people on one computer no longer share that folder.
 

@@ -45,6 +45,10 @@ once it is complete (`output.write_image`), so the real name never holds
 half a picture. A `.part` file left in the save folder is a write that was
 cut off -- by a crash or a power loss -- and is safe to delete.
 
+The player writes an export the same way, as `<name>.part.<suffix>` -- the
+suffix stays last because ffmpeg reads the container from it -- and deletes
+it if the export fails or is cancelled.
+
 A recording moved to another disk is written as `.part` and renamed the same
 way. The working folder is tidied at every launch: what Copy put on the
 clipboard (its `copied/` folder), takes marked `.discarded`, empty files and
