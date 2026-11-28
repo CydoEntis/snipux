@@ -11,6 +11,12 @@ use it; the commit history has the detail.
   a tooltip, and the line under the toolbar or the capture row. Only the
   line is left, and it now also gives the tool's key, and describes undo,
   clear, the colour dot and the watermark.
+- **Last region opens ready to draw.** It framed the region with no tool
+  selected, and dragging inside it started a new region. Your opening tool
+  is selected now and drags inside draw. To frame somewhere else, drag
+  outside the region, press Esc, or pick Region.
+- **Last region shows its toolbar with Instant.** It came up with no
+  toolbar at all, so there was nothing to do but drag another region.
 - **Keys go to the monitor you are working on.** With a window per monitor
   (Wayland, or Windows monitors of different scale), pressing a tool's key
   could throw away the selection on the other monitor.

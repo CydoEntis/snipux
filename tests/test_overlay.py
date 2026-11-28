@@ -10827,35 +10827,93 @@ class TestReuseLastRegionPreselectsIt:
 
         assert overlay._selection == QRect(2400, 100, 500, 400)
 
-    def test_a_press_inside_a_recalled_region_reframes_rather_than_draws(self):
-        # The trap this closes: the recalled rectangle can be the size of a
-        # whole monitor, leaving nowhere outside it to press -- and with a
-        # tool armed, every press inside it drew. There was then no way to
-        # frame anything else short of Esc.
+    @staticmethod
+    def _drag(overlay, start, end):
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=start)
+        _send_move(overlay, end, Qt.MouseButton.LeftButton)
+        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=end)
+
+    def test_it_opens_ready_to_draw(self):
+        # Reported as "if u do last region, u cant just use tools, it makes
+        # u reselect the region".
         setup_desktop.save_last_region((-1900, 20, 1900, 1040))
         setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
-        assert overlay._selection == QRect(20, 20, 1900, 1040)
+        assert overlay._bar.active_tool == "pen"
 
-        start_at, end_at = QPoint(400, 300), QPoint(900, 700)
-        QTest.mousePress(
-            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, start_at
-        )
-        QTest.mouseMove(overlay, end_at)
-        QTest.mouseRelease(
-            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end_at
-        )
+        self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
+
+        assert overlay._selection == QRect(20, 20, 1900, 1040)
+        assert [type(mark) for mark in overlay.marks] == [Pen]
+        assert overlay._recalled_selection is False
+
+    def test_with_no_opening_tool_a_press_inside_it_reframes(self, monkeypatch):
+        setup_desktop.save_last_region((-1900, 20, 1900, 1040))
+        setup_desktop.save_reuse_last_region(True)
+        monkeypatch.setattr(setup_desktop, "load_opening_tool", lambda: tokens.OPENING_TOOL_NONE)
+        overlay = self._overlay()
+        assert overlay._bar.active_tool is None
+
+        self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
         assert overlay._selection == QRect(400, 300, 500, 400)
-        assert not overlay.marks, "the press drew instead of reframing"
+        assert overlay.marks == ()
 
-    def test_no_tool_is_armed_over_a_recalled_region(self):
-        setup_desktop.save_last_region((-1720, 300, 640, 480))
+    def test_on_the_record_side_a_press_inside_it_reframes(self):
+        setup_desktop.save_last_region((-1900, 20, 1900, 1040))
         setup_desktop.save_reuse_last_region(True)
+        overlay = self._overlay()
+        overlay._chooser.set_kind("record")
 
+        self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
+
+        assert overlay._selection == QRect(400, 300, 500, 400)
+        assert overlay.marks == ()
+
+    @pytest.mark.parametrize("way_out", ["escape", "region"])
+    def test_one_covering_the_monitor_can_still_be_replaced(self, way_out):
+        # It leaves nowhere outside it to press.
+        setup_desktop.save_last_region((-1900, 20, 1900, 1040))
+        setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
 
-        assert overlay._bar.active_tool is None
+        if way_out == "escape":
+            QTest.keyClick(overlay, Qt.Key.Key_Escape)
+        else:
+            QTest.keyClick(overlay, Qt.Key.Key_Space)
+            self._pick(overlay, "Region")
+        assert overlay._selection is None
+        self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
+
+        assert overlay._selection == QRect(400, 300, 500, 400)
+        assert overlay.marks == ()
+
+    def test_its_toolbar_is_up_with_instant_too(self):
+        # No release is coming to finish it, so without the bar there was
+        # nothing to press.
+        setup_desktop.save_last_region((-1720, 300, 640, 480))
+        setup_desktop.save_reuse_last_region(True)
+        setup_desktop.save_after_capture("instant")
+        overlay = self._overlay()
+        assert overlay.outcome == "instant"
+
+        overlay._bar.select_tool("arrow")
+        self._drag(overlay, QPoint(300, 400), QPoint(400, 500))
+
+        assert overlay._bar.isVisible()
+        assert [type(mark) for mark in overlay.marks] == [Arrow]
+
+    def test_with_instant_a_new_drag_still_hides_it(self, monkeypatch):
+        monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
+        setup_desktop.save_last_region((-1720, 300, 640, 480))
+        setup_desktop.save_reuse_last_region(True)
+        setup_desktop.save_after_capture("instant")
+        overlay = self._overlay()
+
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(2400, 100))
+        _send_move(overlay, QPoint(2900, 500), Qt.MouseButton.LeftButton)
+
+        assert not overlay._bar.isVisible()
 
     def test_the_pen_still_arms_for_a_region_the_user_draws(self):
         # The latch must not be spent by the recalled selection, or

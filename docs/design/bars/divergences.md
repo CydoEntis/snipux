@@ -415,7 +415,9 @@ its state model persists the mode only within a session.
 the row meaning "open on the last region", saved as `reuse_last_region`.
 Choosing the mode is that choice now: picking Last region writes it on,
 picking any other mode writes it off, and a snip opens on the rectangle
-while it is on -- offered, not taken, as the toggle did. Choosing Last
+while it is on -- offered, not taken, as the toggle did: the bar is up, even
+under `instant`, with the opening tool armed, so a press inside it draws.
+Esc, or Region from the row, lets it go. Choosing Last
 region during a snip takes the rectangle, so `instant` finishes on it, and
 on the record side it arms the ready stage the way a clicked window does.
 With nothing captured the row is greyed with "Nothing captured yet"; with a
