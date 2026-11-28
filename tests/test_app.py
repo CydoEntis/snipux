@@ -5992,6 +5992,65 @@ class TestAppControllerHistoryPanel:
         assert [Path(url.toLocalFile()) for url in opened] == [path]
 
 
+class TestReportingWithNoTray:
+    """Stock GNOME shows no tray icon, so nothing hung off one is seen."""
+
+    def _make(self, make_controller, monkeypatch, *, tray, notifies=True):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: tray)
+        )
+        controller = make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+        shown, sent, noted = [], [], []
+        monkeypatch.setattr(
+            controller._tray_icon, "showMessage", lambda *args: shown.append(args[:2])
+        )
+        monkeypatch.setattr(
+            app.platform.current,
+            "notify",
+            lambda title, message: sent.append((title, message)) or notifies,
+        )
+        monkeypatch.setattr(app.log, "note", lambda line, **kwargs: noted.append(line))
+        return controller, shown, sent, noted
+
+    def test_a_failed_snip_is_a_desktop_notification_and_is_logged(
+        self, make_controller, monkeypatch
+    ):
+        controller, shown, sent, noted = self._make(make_controller, monkeypatch, tray=False)
+
+        controller.start_capture()
+
+        assert shown == []
+        assert [title for title, _message in sent] == ["Snip failed"]
+        assert noted[-1].startswith("Snip failed: ")
+
+    @pytest.mark.parametrize("say", ["_report_shortcut", "_warn"])
+    def test_every_other_report_goes_the_same_way(self, make_controller, monkeypatch, say):
+        controller, _shown, sent, _noted = self._make(make_controller, monkeypatch, tray=False)
+
+        getattr(controller, say)("something happened")
+
+        assert sent == [("Snipux", "something happened")]
+
+    def test_with_nowhere_to_show_it_it_is_logged(self, make_controller, monkeypatch):
+        controller, _shown, _sent, noted = self._make(
+            make_controller, monkeypatch, tray=False, notifies=False
+        )
+
+        controller._report_shortcut("something happened")
+
+        assert noted[-1] == "something happened"
+
+    def test_a_tray_icon_keeps_its_own_balloon(self, make_controller, monkeypatch):
+        controller, shown, sent, _noted = self._make(make_controller, monkeypatch, tray=True)
+
+        controller._warn("something happened")
+
+        assert shown == [("Snipux", "something happened")]
+        assert sent == []
+
+
 class TestAppControllerTrayEditor:
     """Open editor: the window a fresh snip or recording opens in, with
     nothing needing to be taken first."""

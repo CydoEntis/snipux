@@ -34,6 +34,7 @@ import json
 import subprocess
 import pathlib
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -42,6 +43,7 @@ import pytest
 from PyQt6.QtCore import QPoint, QMargins, QRect, QSize, Qt
 
 import snipux.platform as platform_pkg
+from conftest import REAL_LINUX_NOTIFY
 from snipux import ffmpeg, recording, setup_desktop
 from snipux.platform import Platform, UnimplementedPlatformError, darwin, linux, windows
 
@@ -1160,6 +1162,70 @@ class TestSkipMapAnimation:
             is False
         )
         assert widget.windowTitle() == ""
+
+
+class TestLinuxNotifications:
+    """What a resident with no tray icon reports through."""
+
+    class _Connection:
+        def __init__(self, sent):
+            self._sent = sent
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def send_and_get_reply(self, message, timeout=None):
+            self._sent.append((message, timeout))
+
+    def test_it_asks_the_notification_server(self, monkeypatch):
+        pytest.importorskip("jeepney")
+        sent = []
+        monkeypatch.setattr(
+            recording, "open_dbus_connection", lambda: self._Connection(sent)
+        )
+
+        linux._send_notification("Snip failed", "could not read a<b>.png")
+
+        (message, timeout), = sent
+        assert message.body[0] == "Snipux"
+        assert message.body[3:5] == ("Snip failed", "could not read a&lt;b&gt;.png")
+        assert timeout and timeout <= 5
+
+    def test_a_bus_that_fails_is_logged_and_never_raised(self, monkeypatch):
+        noted = []
+        monkeypatch.setattr(linux.log, "note", noted.append)
+
+        def refuse():
+            raise OSError("no bus")
+
+        monkeypatch.setattr(recording, "open_dbus_connection", refuse)
+
+        linux._send_notification("Snip failed", "why")
+
+        assert len(noted) == 1 and "Snip failed: why" in noted[0]
+
+    def test_it_is_sent_off_the_calling_thread(self, monkeypatch):
+        monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nowhere")
+        started = threading.Event()
+        threads = []
+
+        def send(title, message):
+            threads.append(threading.current_thread())
+            started.set()
+
+        monkeypatch.setattr(linux, "_send_notification", send)
+
+        assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is True
+        assert started.wait(5)
+        assert threads != [threading.main_thread()]
+
+    def test_with_no_session_bus_there_is_nothing_to_hand_it_to(self, monkeypatch):
+        monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
+
+        assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is False
 
 
 class TestStubPlatforms:

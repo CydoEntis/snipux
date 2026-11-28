@@ -304,6 +304,18 @@ class Platform(ABC):
             return "Download it from the Releases page."
         return "Run `snipux --update` to install it."
 
+    def notify(self, title: str, message: str) -> bool:
+        """Put a notification on the desktop without a tray icon to hang it
+        from, and say whether one was handed over. What a resident with no
+        icon reports through: there, "Snip failed" went to a terminal nobody
+        has open.
+
+        False by default -- no way to, so the caller logs it instead. Never
+        raises and never blocks: it is called from the handlers of other
+        failures, on the UI thread.
+        """
+        return False
+
     def take_keyboard_focus(self, widget) -> bool:
         """Make `widget` the window the keyboard is actually talking to, and
         say whether it worked. Called straight after `raise_()` and

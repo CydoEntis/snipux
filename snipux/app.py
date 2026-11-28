@@ -2022,16 +2022,28 @@ class AppController:
         self._tray_icon.show()
 
     def _report_shortcut(self, message: str) -> None:
-        """Show a bind/rebind report to the user -- the tray (or stdout with
-        no tray available), same as every other place this controller
-        reports something the user didn't directly ask to see mid-flow.
-        Shared by `_on_settings_saved()` and `install_hotkey_listener()`
-        rather than each inlining the same tray-or-print check.
+        """Tell the user how something they asked for went."""
+        self._notify(message)
+
+    def _notify(self, message: str, *, title: str = "Snipux", warning: bool = False) -> None:
+        """Say `message` outside any window: the tray's balloon, or a
+        desktop notification of our own where there is no icon to hang one
+        from (SNX-54).
+
+        What a warning says is kept in the log as well whenever there is no
+        icon, and so is anything the desktop has no other way to show.
         """
         if self._tray_available:
-            self._tray_icon.showMessage("Snipux", message, QSystemTrayIcon.MessageIcon.Information)
+            icon = QSystemTrayIcon.MessageIcon
+            self._tray_icon.showMessage(
+                title, message, icon.Warning if warning else icon.Information
+            )
+            return
+        line = message if title == "Snipux" else f"{title}: {message}"
+        if not platform.current.notify(title, message) or warning:
+            log.note(line)
         else:
-            print(message)
+            print(line)
 
     def install_hotkey_listener(self) -> None:
         """Register the Windows global capture hotkey (defaulting to
@@ -2301,20 +2313,8 @@ class AppController:
             # same "a failure must not stop the rest" spirit CLAUDE.md
             # states for backends, applied one level up here -- but silently
             # returning to idle left a Print Screen press with no feedback
-            # at all, indistinguishable from the key doing nothing. Reported
-            # through the existing tray icon rather than a new window, since
-            # the resident process otherwise never shows one -- except a
-            # balloon message has nowhere to appear when there's no tray
-            # icon shown to hang it off of (SNX-54), so that case falls
-            # back to stdout instead of calling showMessage() into a void.
-            if self._tray_available:
-                self._tray_icon.showMessage(
-                    "Snip failed",
-                    str(exc),
-                    QSystemTrayIcon.MessageIcon.Warning,
-                )
-            else:
-                log.note(f"Snip failed: {exc}")
+            # at all, indistinguishable from the key doing nothing.
+            self._notify(str(exc), title="Snip failed", warning=True)
             return
 
         captured = time.perf_counter()
@@ -2570,12 +2570,7 @@ class AppController:
         _present(window)
 
     def _warn(self, message: str) -> None:
-        if self._tray_available:
-            self._tray_icon.showMessage(
-                "Snipux", message, QSystemTrayIcon.MessageIcon.Warning
-            )
-        else:
-            log.note(message)
+        self._notify(message, warning=True)
 
     def open_image_path(self, path: Path) -> None:
         """Open an image you already have in a fresh review window, with

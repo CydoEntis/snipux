@@ -71,7 +71,7 @@ import pytest
 
 from snipux import ffmpeg, setup_desktop
 from snipux.marks import session_styles
-from snipux.platform import tesseract_ocr
+from snipux.platform import Platform, linux, tesseract_ocr
 
 
 @pytest.fixture(autouse=True)
@@ -143,6 +143,23 @@ def _no_system_tesseract():
     finally:
         tesseract_ocr.find_binary = real
         tesseract_ocr.reset()
+
+
+REAL_LINUX_NOTIFY = linux.LinuxPlatform.notify
+
+
+@pytest.fixture(autouse=True)
+def _no_desktop_notifications():
+    """No test puts a notification on this machine's desktop: a controller
+    with no tray, which is every one built headless, reports through them.
+
+    Restored by hand for the reason `_isolated_config` gives.
+    """
+    linux.LinuxPlatform.notify = Platform.notify
+    try:
+        yield
+    finally:
+        linux.LinuxPlatform.notify = REAL_LINUX_NOTIFY
 
 
 @pytest.fixture(autouse=True)

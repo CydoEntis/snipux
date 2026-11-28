@@ -37,6 +37,9 @@ use it; the commit history has the detail.
   asks first, however you close it. Save writes only what you changed, so it
   no longer undoes something set from the capture row meanwhile, and it only
   rebinds the shortcut when you changed the shortcut.
+- **Failures show without a tray icon.** On a desktop with no tray, "Snip
+  failed" and every other message went to a terminal nobody had open. They
+  are desktop notifications there now.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 
