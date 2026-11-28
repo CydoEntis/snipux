@@ -17,9 +17,9 @@ import pytest
 import time
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QEnterEvent, QFontMetricsF, QImage, QPainter, QRegion
+from PyQt6.QtGui import QColor, QEnterEvent, QFontMetricsF, QHelpEvent, QImage, QPainter, QRegion
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
+from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QToolTip, QWidget
 
 from snipux import chooser as chooser_module
 from snipux import flowbars as flowbars_module
@@ -1276,6 +1276,22 @@ class TestHideSensitiveWhenTextCannotBeRead:
 class TestHoveringAControlBorrowsTheHint:
     """Qt's tooltips are a coin toss on an always-on-top frameless window,
     so the row's one line of prose explains whatever is under the pointer."""
+
+    def test_no_control_opens_a_tooltip_as_well(self):
+        chooser = Chooser(parent=None)
+        row = chooser.row
+        QToolTip.hideText()
+
+        for control in (
+            row.stills, row.record, row.mode_chip, row.destination,
+            row.hide_flag, row.cursor_flag, row.delay_flag,
+        ):
+            assert control.toolTip(), "kept for the pill and a screen reader"
+            at = QPoint(2, 2)
+            QApplication.sendEvent(
+                control, QHelpEvent(QEvent.Type.ToolTip, at, control.mapToGlobal(at))
+            )
+            assert not QToolTip.isVisible()
 
     def test_the_destination_names_itself_there(self):
         chooser = Chooser(parent=None)

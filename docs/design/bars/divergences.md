@@ -471,9 +471,11 @@ frozen frame to read. A flag that could not do anything would look live.
 - **The wells are 32px, centred in a 42px row.** The spec pads a 28px
   button 2px inside a well and the well 6px inside the row, which is 45px;
   #66 fixes the row at `ROW_H`.
-- **A hovered control also explains itself in the hint pill.** Tooltips are
-  set as the spec's `title`s are, but Qt's tooltips are unreliable on an
-  always-on-top frameless window.
+- **A hovered control explains itself in the hint pill, and only there.**
+  Qt's tooltips are unreliable on an always-on-top frameless window on Linux
+  and work on Windows, where both showed. The text is still set, for screen
+  readers, but the tooltip is suppressed. The stills bar does the same with
+  the tool hint strip under it.
 - **The tab's opacity changes on hover without the 160ms ease.**
 
 ---

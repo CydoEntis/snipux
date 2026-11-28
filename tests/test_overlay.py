@@ -13,6 +13,8 @@ from PyQt6.QtGui import (
     QFont,
     QFontMetricsF,
     QGuiApplication,
+    QEnterEvent,
+    QHelpEvent,
     QIcon,
     QImage,
     QMouseEvent,
@@ -31,6 +33,7 @@ from PyQt6.QtWidgets import (
     QLineEdit,
     QPushButton,
     QSlider,
+    QToolTip,
     QWidget,
 )
 
@@ -4236,6 +4239,62 @@ class TestFloatingBarTooltips:
 
         for button in bar.findChildren(QPushButton):
             assert button.toolTip()
+
+
+class TestOneDescriptionAtATime:
+    """The strip under the bar describes what the pointer is on. Qt's own
+    tooltip came up as well wherever it works -- Windows -- so every hover
+    showed two."""
+
+    @pytest.fixture(autouse=True)
+    def _clean_slate(self):
+        _close_stray_toplevel_windows()
+
+    def _overlay(self):
+        overlay = OverlayWindow(make_frame(image_size=(1600, 1000), logical_size=(1600, 1000)))
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        overlay.set_selection(QRect(400, 200, 400, 300))
+        return overlay
+
+    @staticmethod
+    def _enter(widget):
+        point = QPointF(1, 1)
+        QApplication.sendEvent(widget, QEnterEvent(point, point, point))
+
+    def test_no_control_on_the_bar_opens_a_tooltip(self):
+        QToolTip.hideText()
+        overlay = self._overlay()
+
+        for child in overlay._bar.findChildren(QWidget):
+            point = child.mapToGlobal(QPoint(2, 2))
+            QApplication.sendEvent(child, QHelpEvent(QEvent.Type.ToolTip, QPoint(2, 2), point))
+            assert not QToolTip.isVisible(), type(child).__name__
+
+    def test_a_hovered_tool_is_named_with_its_key(self):
+        overlay = self._overlay()
+
+        self._enter(overlay._bar._tool_buttons["shapes"])
+
+        strip = overlay._tool_hint
+        assert strip._pill._text_label.text() == "Rect"
+        assert strip._hint.text().endswith("click again for more shapes")
+        assert strip._key.text() == "R"
+
+    def test_a_control_that_is_not_a_tool_is_described_there(self):
+        overlay = self._overlay()
+        undo = overlay._bar._undo_button
+
+        self._enter(undo)
+
+        strip = overlay._tool_hint
+        assert strip._hint.text() == undo.toolTip()
+        assert strip._pill.isHidden() and strip._key.isHidden()
+
+        QApplication.sendEvent(undo, QEvent(QEvent.Type.Leave))
+
+        assert strip._pill.isVisible()
+        assert strip._hint.text() == tokens.TOOL_HINTS["pen"]
 
 
 class TestFloatingBarIntegration:

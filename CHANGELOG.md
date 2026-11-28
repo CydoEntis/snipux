@@ -7,6 +7,10 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **One description per button.** Hovering a button showed two on Windows:
+  a tooltip, and the line under the toolbar or the capture row. Only the
+  line is left, and it now also gives the tool's key, and describes undo,
+  clear, the colour dot and the watermark.
 - **Keys go to the monitor you are working on.** With a window per monitor
   (Wayland, or Windows monitors of different scale), pressing a tool's key
   could throw away the selection on the other monitor.

@@ -996,9 +996,10 @@ class OverlayWindow(QWidget):
         self._watermark_style = watermark_text_style()
         self._bar.set_watermark_unavailable(unavailable)
         self._sync_watermark()
-        # Hovering a tool names it -- see `ToolHintStrip`. Not Qt's tooltip,
-        # which on an always-on-top frameless window is a coin toss.
+        # Hovering a control names it in the strip, and only there -- see
+        # `ToolHintStrip` and `FloatingBar.eventFilter`.
         self._bar.toolHovered.connect(self._preview_tool)
+        self._bar.controlHovered.connect(self._preview_control)
         self._bar.toolUnhovered.connect(self._sync_tool_hint)
 
     def _build_notices_and_close_button(self, hints_enabled: bool) -> None:
@@ -2893,7 +2894,17 @@ class OverlayWindow(QWidget):
             or self._bar_menu_open()
         ):
             return
-        self._tool_hint.set_tool(tool)
+        self._tool_hint.set_tool(tool, hovered=True)
+        self._tool_hint.show()
+        self._tool_hint.raise_()
+        self._reposition_tool_hint()
+
+    def _preview_control(self, text: str) -> None:
+        """Say what the control under the cursor does -- undo, the style
+        dot, the watermark -- on the same terms as `_preview_tool`."""
+        if not self.isVisible() or not text or self._bar_menu_open():
+            return
+        self._tool_hint.set_description(text)
         self._tool_hint.show()
         self._tool_hint.raise_()
         self._reposition_tool_hint()

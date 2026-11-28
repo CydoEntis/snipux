@@ -1735,8 +1735,8 @@ RECORD_CURSOR_HINT = {
     False: "Leave the mouse pointer out of the recording",
 }
 
-# Tooltips. Qt's tooltips are unreliable on an always-on-top frameless
-# window, so the row also borrows the hint pill for these while hovered.
+# What the row's controls say. The hint pill shows these while one is hovered,
+# in place of Qt's tooltip (`chooser._Surface.explained_by_pill`).
 MODE_CHIP_TOOLTIP = "What to capture"
 KIND_TOOLTIP = {"stills": "Still image", "record": "Screen recording"}
 DESTINATION_TOOLTIP = "After capture: {label} -- {note}"
