@@ -156,6 +156,8 @@ use it; the commit history has the detail.
 - **A GIF of a small clip is not blown up** to 640 pixels wide.
 - **Snipux can live in a folder with a space in its name.** On Linux the app
   menu entry, starting at login and the shortcut all did nothing there.
+- **A file that is gone is not listed in History**, under Copied either.
+- **Fields in Settings can be seen**: their outline is brighter.
 - **The watermark preview in Settings fits**, instead of being cut off at the
   right.
 - **A setup that failed is not announced as done** the first time Snipux
