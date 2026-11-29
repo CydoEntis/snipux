@@ -9,7 +9,7 @@ in this module asks for a fresh screen read while the user is dragging.
 `OverlayWindow` keeps its selection and marks in its own window
 coordinates, and converts to absolute logical virtual-desktop coordinates
 (the space `Frame` and `GeometryProvider` use) only at the edges -- see
-`_to_absolute` and `absolute_selection`.
+`desk.to_absolute` and `absolute_selection`.
 
 This module is the window: what the selection is, what a press or a key
 means, what gets painted and in what order. What it builds and what it
@@ -85,6 +85,7 @@ from snipux.flowbars import FlowMenu, MenuReopenGuard
 from snipux.overlay.inklayers import InkLayers, covered_mark_count
 from snipux.overlay.loupe import _hex_of
 from snipux.overlay import loupe, monitors, selectionframe, sensitivecheck, watermarking
+from snipux.overlay.desk import Desk
 from snipux.overlay.providers import GeometryProvider, UnsupportedGeometryProvider
 from snipux.marks import (
     MarkStore,
@@ -97,6 +98,7 @@ from snipux.marks import (
 )
 from snipux.overlaychrome import _CloseButton, DelayCountdown, HintHUD, Toast
 from snipux.popovers import CaptureModePopover, FamilyMenu, _STEP_KEY_CODES, StylePopover
+from snipux.overlay.selection import Selection
 from snipux.overlay.selectionframe import (
     _BOTTOM_HANDLES,
     _CORNER_HANDLES,
@@ -213,7 +215,7 @@ class OverlayWindow(QWidget):
     (`_shortcuts_suppressed`). `_close_button` (SNX-80) is Esc's visible
     counterpart: a fixed-corner control that discards any ink and closes in
     a single click, shown for as long as this window is regardless of
-    `_selection`, active tool or ink state -- unlike `_bar` and the chips,
+    `selection.rect`, active tool or ink state -- unlike `_bar` and the chips,
     which only exist once a selection does.
     """
 
@@ -288,7 +290,8 @@ class OverlayWindow(QWidget):
         on_session_restore: "Callable[[OverlayWindow, Frame | None], Frame | None] | None" = None,
     ):
         super().__init__(parent)
-        self._frame = frame
+        self.desk = Desk(frame, monitor_geometries)
+        self.selection = Selection()
         # The window itself can take keyboard focus -- the buttons over it
         # cannot (see _CloseButton) -- so a label the text tool hides hands
         # focus back here. Hiding a focused field is what commits it
@@ -338,17 +341,8 @@ class OverlayWindow(QWidget):
         # below. `_geometry_provider` defaults to
         # `UnsupportedGeometryProvider`, whose reporting no windows anywhere
         # is what makes Window mode degrade instead of needing a None-check
-        # at every call site. `_monitor_geometries`
-        # defaults to the frame's own full span (there is no per-monitor
-        # split to make without one) so a single-monitor caller -- every
-        # test in this file included -- gets a correct Full screen
-        # selection without having to pass one in.
+        # at every call site.
         self._geometry_provider = geometry_provider or UnsupportedGeometryProvider()
-        self._monitor_geometries = (
-            list(monitor_geometries)
-            if monitor_geometries
-            else [QRectF(frame.logical_origin, frame.logical_size)]
-        )
 
         # The rest is built in the order below, and the order matters: each
         # step's own comments say what it needs to exist before it. The
@@ -476,9 +470,6 @@ class OverlayWindow(QWidget):
         selection, the pointer, the picking modes, drags, ink and the tools
         -- all at rest. No chrome yet.
         """
-        # Window coordinates, per the class docstring -- None until
-        # set_selection is called.
-        self._selection: QRect | None = None
         # The monitor `_sync_chooser_visibility` last placed the chooser row
         # against, so `_follow_pointer_to_its_monitor` can tell a real
         # crossing from an ordinary move. None until first placed.
@@ -488,7 +479,7 @@ class OverlayWindow(QWidget):
         # sync -- which would undo the tab or Space reopening it.
         self._chooser_had_selection = False
         # SNX-48: last-known pointer position over the frozen desktop
-        # itself (window-local logical coords, the same space `_selection`
+        # itself (window-local logical coords, the same space `selection.rect`
         # lives in) -- tracked from ordinary mouse-move events, so
         # `_active_screen_rect` can answer "which display is the cursor on"
         # from real moves, and reaches for
@@ -542,19 +533,8 @@ class OverlayWindow(QWidget):
         # for free.
         self._region_drag_anchor: QPointF | None = None
 
-        # Where the current selection's drag *began*, window-local, kept
-        # after the drag ends -- unlike `_region_drag_anchor`, which is
-        # armed only for the duration of one. `_chrome_bounds` prefers
-        # this point's monitor, so a selection dragged across a bezel
-        # keeps its toolbar on the monitor the user started on rather
-        # than having it jump to whichever monitor ended up with a few
-        # more pixels of it. None when the selection came from
-        # somewhere other than a drag (Window/Full screen), where the
-        # picked rect's own monitor is the better answer.
-        self._selection_anchor: QPointF | None = None
-
         # The ink layer (SNX-34): overlay-window coordinates, the same
-        # space `_selection` lives in above -- never translated relative to
+        # space `selection.rect` lives in above -- never translated relative to
         # the selection, per the class docstring. Paint order is the list
         # order, mirroring shapes.py's render().
         # The ink layer and its history now live in a MarkStore, which the
@@ -579,7 +559,6 @@ class OverlayWindow(QWidget):
         # just the newest mark -- undo/redo back to exactly the position it
         # happened at, the same way an 'add' 's end-of-list position always
         # has.
-
 
         # Eraser tool state. False until the floating bar's eraser button
         # (via `_on_tool_selected`) arms it through `set_eraser_active` --
@@ -606,12 +585,6 @@ class OverlayWindow(QWidget):
         # mark until the label editor commits, and painted from here until
         # then. See `_start_callout_text_entry`.
         self._pending_callout: Callout | None = None
-        # Monitor top-left -> logical pixels of that monitor's top edge the
-        # desktop's own chrome owns. Cached because `_chrome_bounds` runs at
-        # mouse-move frequency and the Linux answer shells out; the desktop's
-        # panels do not move mid-snip, and a snip is seconds long.
-        self._reserved_margins_cache: dict[tuple[int, int], QMargins] = {}
-
         # The text tool (SNX-52): a lazily-built QLineEdit that mirrors
         # editor.py's `Canvas._ensure_text_edit`/`_commit_text` -- a click
         # opens it, seeded with a placeholder (never pre-filled text, so
@@ -742,7 +715,7 @@ class OverlayWindow(QWidget):
         # Whether Full screen fires on the pick or arms (#53): the monitors
         # this window covers, which on Wayland with several is only the
         # interactive one -- the others cannot be offered from here.
-        self._chooser.set_monitor_count(len(self._monitor_geometries))
+        self._chooser.set_monitor_count(len(self.desk.monitors))
         # Hide sensitive: seeded and persisted the way the reuse toggle is,
         # and greyed on a machine that cannot read text out of an image.
         self._chooser.set_hide_sensitive(setup_desktop.load_hide_sensitive())
@@ -838,16 +811,6 @@ class OverlayWindow(QWidget):
         # The last tool armed this snip that a snip could also open with,
         # for "Remember my last tool" to keep -- see `_remember_last_tool`.
         self._last_opening_tool: str | None = None
-        # True while `_selection` is a rectangle this window recalled by
-        # itself (`_preselect_last_region`) and the user has not yet
-        # adopted it by drawing in it, resizing it or picking a tool. Until
-        # then flipping to record does not arm it, and a press inside it with
-        # no tool armed reframes -- see `_press_works_on_selection`.
-        self._recalled_selection = False
-        # True from that recall for as long as the rectangle stands, adopted
-        # or not. It was never committed, so `instant` has nothing that will
-        # finish it and the bar has to stay up -- see `_sync_bar_visibility`.
-        self._opened_on_region = False
         self._delay: str = design.tokens.DELAYS[0]
         self._popover = CaptureModePopover(self)
         self._popover.hide()
@@ -909,7 +872,6 @@ class OverlayWindow(QWidget):
         for widget in self._fading_chrome():
             widget.installEventFilter(self)
 
-
         # The top hint HUD (SNX-46): behind the `hints` preference the spec
         # puts it behind -- SNX-65 changed the default to off. A real child
         # widget the same way `_bar`/`_toast` are -- see `_sync_hud_visibility`
@@ -938,7 +900,7 @@ class OverlayWindow(QWidget):
         # over whatever they're sampling; `showEvent`/`hideEvent` are what
         # bring it up and down with the window itself, unconditionally --
         # unlike every other piece of chrome here, its visibility never
-        # depends on `_selection`, `_bar.active_tool` or `_marks`.
+        # depends on `selection.rect`, `_bar.active_tool` or `_marks`.
         self._close_button = _CloseButton(self)
         self._close_button.clicked.connect(self._cancel)
         self._close_button.hide()
@@ -973,32 +935,7 @@ class OverlayWindow(QWidget):
     def set_selection(self, rect: QRect | None) -> None:
         """Set the current selection (window coordinates) and repaint."""
         chrome_before = self._selection_chrome_region()
-        if rect is None:
-            self._selection_anchor = None
-            self._opened_on_region = False
-        # Every other route to a selection is one the user asked for, so
-        # the recall flag is cleared here and re-set by
-        # `_preselect_last_region` alone. The browser flag goes the same
-        # way: framing anything by hand means the bar's actions are about
-        # that rectangle again, not about a page.
-        self._recalled_selection = False
-        if rect is not None:
-            # Only what was photographed can be selected. A drag carried
-            # past the edge of the screen -- onto the next monitor, where
-            # this overlay's picture ends -- used to keep growing, and the
-            # snip came out wider than the monitor with solid black where
-            # it ran off, its handles out of reach.
-            size = self._frame.logical_size
-            pictured = QRect(0, 0, round(size.width()), round(size.height()))
-            # Callers pass either kind of rectangle, and each is kept as
-            # the kind it came in as.
-            if isinstance(rect, QRectF):
-                clamped = rect.intersected(QRectF(pictured))
-            else:
-                clamped = rect.intersected(pictured)
-            if not clamped.isEmpty():
-                rect = clamped
-        self._selection = rect
+        self.selection.place(rect, self.desk.pictured)
         if rect is None:
             # Nothing left for a read still out to hide anything in.
             self._discard_sensitive_check()
@@ -1009,7 +946,7 @@ class OverlayWindow(QWidget):
             and rect is not None
             and self._on_recording_reframed is not None
         ):
-            self._on_recording_reframed(self._to_absolute_rect(rect))
+            self._on_recording_reframed(self.desk.to_absolute_rect(rect))
         # Follows the selection onto its monitor, like every other piece of
         # chrome -- see `_reposition_close_button`.
         self._reposition_close_button()
@@ -1040,13 +977,13 @@ class OverlayWindow(QWidget):
         # Reaching for a tool is adopting whatever is framed: from here on
         # a press inside a recalled region draws rather than reframing,
         # which is the whole point of having picked one.
-        self._recalled_selection = False
+        self.selection.recalled = False
         # Picking another tool finishes a label being typed, as drawing
         # with one does in the editor window; it is not thrown away.
         self._text_editor.commit()
         if tool in design.tokens.OPENING_TOOLS:
             self._last_opening_tool = tool
-        if self._selection is not None and not self._picking_window:
+        if self.selection.rect is not None and not self._picking_window:
             # Reaching for a tool is back to work on the selection, so a row
             # reopened over it steps aside.
             self._chooser.collapse()
@@ -1300,8 +1237,8 @@ class OverlayWindow(QWidget):
         mark = self._active_watermark()
         if mark is None:
             return
-        selection = QRectF(self._selection)
-        scale_x, scale_y = self._window_to_frame_scale()
+        selection = QRectF(self.selection.rect)
+        scale_x, scale_y = self.desk.frame_scale(self.rect())
         painter.save()
         painter.setClipRect(selection)
         mark.paint(painter, selection, 1.0, (scale_x + scale_y) / 2)
@@ -1316,7 +1253,7 @@ class OverlayWindow(QWidget):
 
         SNX-48 makes Window and Full screen actually do something past
         the label update: `_enter_window_mode` arms hover-preview/click-
-        to-snap picking, `_select_full_screen` snaps `_selection`
+        to-snap picking, `_select_full_screen` snaps `selection.rect`
         immediately. Whatever picking was in progress for a previous mode
         is disarmed unconditionally first -- switching away from Window
         mid-pick must not leave `_picking_window` stuck armed underneath
@@ -1364,7 +1301,7 @@ class OverlayWindow(QWidget):
             # One monitor leaves nothing to choose; more leave which one
             # (docs/design/bars/divergences.md 3) -- the line
             # `Chooser._fires_immediately` draws too.
-            if len(self._monitor_geometries) > 1:
+            if len(self.desk.monitors) > 1:
                 self._enter_monitor_mode()
             else:
                 self._select_full_screen()
@@ -1374,7 +1311,7 @@ class OverlayWindow(QWidget):
             self._select_active_window()
         elif mode == design.tokens.LAST_REGION_MODE:
             self._select_last_region()
-        elif self._recalled_selection:
+        elif self.selection.recalled:
             # Region, over the rectangle Last region opened on: the user
             # wants to drag another, and this one may leave nowhere to start.
             self.set_selection(None)
@@ -1392,7 +1329,7 @@ class OverlayWindow(QWidget):
         moment the overlay opens, so there is no armed state to wait for.
         The row keeps its own arrow (`ChooserRow`).
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             self.setCursor(Qt.CursorShape.CrossCursor)
         else:
             self.unsetCursor()
@@ -1404,7 +1341,7 @@ class OverlayWindow(QWidget):
     # second, independent call through `_registry` -- the same
     # `BackendRegistry` the first frame came through, per CLAUDE.md's one
     # architectural rule applying to this grab exactly as it does to the
-    # first -- never a re-use of `_frame` as it stood before the wait.
+    # first -- never a re-use of `desk.frame` as it stood before the wait.
 
     # How long the countdown gets to leave the screen before the grab. Longer
     # than Mutter takes to fade a window out (150 ms), the slowest there is.
@@ -1456,7 +1393,7 @@ class OverlayWindow(QWidget):
     def _tick_delay(self) -> None:
         """One second of the countdown elapsing. Reaching zero stops the
         timer and hands off to `_finish_delayed_capture` -- this method
-        itself never touches `_registry` or `_frame`.
+        itself never touches `_registry` or `desk.frame`.
         """
         self._delay_remaining -= 1
         if self._delay_remaining <= 0:
@@ -1479,7 +1416,7 @@ class OverlayWindow(QWidget):
         `_enter_window_mode`'s own "toast and fall back" handling of an
         unavailable `GeometryProvider`.
 
-        On success, `_frame` and this window's own geometry are replaced
+        On success, `desk.frame` and this window's own geometry are replaced
         in place (this is still the same `OverlayWindow`, never a second
         one) -- which is what leaves each tool's style, the
         bar's active tool and `_capture_mode` itself exactly as the user had
@@ -1547,7 +1484,7 @@ class OverlayWindow(QWidget):
         self.replace_frame(frame)
         self._show_again()
         if region is not None:
-            self._commit_selection(self._to_local_rect(region).toRect())
+            self._commit_selection(self.desk.to_local_rect(region).toRect())
         else:
             self._dispatch_capture_mode(mode)
 
@@ -1587,9 +1524,10 @@ class OverlayWindow(QWidget):
         self._ink_layers = InkLayers()
         self._mark_store.reset()
 
-        span_before = QRectF(self._frame.logical_origin, self._frame.logical_size)
-        self._frame = frame
-        self._follow_monitor_change(span_before)
+        if self.desk.replace_frame(frame):
+            self._chooser_monitor = None
+            self._hovered_monitor = None
+            self._chooser.set_monitor_count(len(self.desk.monitors))
         # The pinned size first, or a desk that changed during the wait is
         # squeezed into the old one by the setGeometry after it.
         self.setFixedSize(
@@ -1605,25 +1543,6 @@ class OverlayWindow(QWidget):
         # Last region is measured against the frame, and this is a new one.
         self._seed_last_region()
         self.set_selection(None)
-
-    def _follow_monitor_change(self, span_before: QRectF) -> None:
-        """Take the desk as it is now, when the frame's span says a monitor
-        came, went or changed size since this window was built. Absolute
-        logical coordinates throughout.
-        """
-        span = QRectF(self._frame.logical_origin, self._frame.logical_size)
-        if span == span_before:
-            return
-        # Monitors outside this window's own span are listed only in a
-        # one-window-per-screen group; see `open_overlay`.
-        grouped = any(not span_before.contains(each) for each in self._monitor_geometries)
-        live = [QRectF(screen.geometry()) for screen in QApplication.screens()]
-        here = [each for each in live if span.contains(each)]
-        self._monitor_geometries = (live if grouped else here) if here else [span]
-        self._chooser_monitor = None
-        self._hovered_monitor = None
-        self._reserved_margins_cache.clear()
-        self._chooser.set_monitor_count(len(self._monitor_geometries))
 
     # -- Window / Full screen capture modes (SNX-48) -------------------------
     # docs/design/overlay-redesign.md's "Capture modes" section is the
@@ -1694,7 +1613,7 @@ class OverlayWindow(QWidget):
         this check it could never do anything but copy -- the "Save
         silently" destination the old three-way menu had lost.
         """
-        self._opened_on_region = False
+        self.selection.opened_on_region = False
         self.set_selection(rect)
         if self._chooser.kind == "record":
             # Recording has no annotate-in-place and no bar to press Copy
@@ -1728,7 +1647,7 @@ class OverlayWindow(QWidget):
             # special case at all: it is a region like any other, and the
             # backend's None is left for a caller that genuinely wants every
             # monitor at once.
-            record_rect = self._to_absolute_rect(rect)
+            record_rect = self.desk.to_absolute_rect(rect)
 
             self._armed_for_recording = True
             self._sync_bar_visibility()
@@ -1773,10 +1692,10 @@ class OverlayWindow(QWidget):
         the OCR engine. None while there is no selection, or the
         crop comes back empty.
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             return None
-        selection = QRectF(self._selection)
-        cropped = self._frame.crop(selection.translated(self._frame.logical_origin))
+        selection = QRectF(self.selection.rect)
+        cropped = self.desk.frame.crop(selection.translated(self.desk.frame.logical_origin))
         if cropped.image.isNull() or cropped.logical_size.width() <= 0 or cropped.logical_size.height() <= 0:
             return None
         return selection, cropped
@@ -1837,7 +1756,7 @@ class OverlayWindow(QWidget):
         another is still out does not start a second; it marks the first
         to be thrown away and read again for whatever is selected then.
         """
-        if self._selection is None or not self._chooser.hide_sensitive:
+        if self.selection.rect is None or not self._chooser.hide_sensitive:
             return False
         current = platform.current
         if not current.recognizes_text():
@@ -1898,11 +1817,11 @@ class OverlayWindow(QWidget):
         the read never saw; one only moved inside what was read costs no
         second read.
         """
-        if self._selection is None or not self._chooser.hide_sensitive:
+        if self.selection.rect is None or not self._chooser.hide_sensitive:
             return False
         if self._chooser.kind == "record" or not platform.current.recognizes_text():
             return False
-        selection = QRectF(self._selection)
+        selection = QRectF(self.selection.rect)
         return not any(
             read is not None and read.contains(selection)
             for read in (self._checked, self._check_waived)
@@ -1915,7 +1834,7 @@ class OverlayWindow(QWidget):
         """
         check = self._sensitive_check
         if check is not None and not check.discarded:
-            if check.selection.contains(QRectF(self._selection)):
+            if check.selection.contains(QRectF(self.selection.rect)):
                 return
         elif not self._selection_unchecked():
             return
@@ -2074,32 +1993,32 @@ class OverlayWindow(QWidget):
         region can be reframed, and a recording that filmed the rectangle
         the user *first* dragged would make those handles a lie.
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             return None
-        return self._to_absolute_rect(self._selection)
+        return self.desk.to_absolute_rect(self.selection.rect)
 
     def _confirm_window_pick(self, pos: QPointF) -> None:
-        """Snap `_selection` to the window under `pos` (this widget's own
+        """Snap `selection.rect` to the window under `pos` (this widget's own
         window-local coordinates) and disarm picking. Only ever reached
         from `mousePressEvent` while `_picking_window` is armed.
 
-        A miss leaves `_picking_window` armed and `_selection` as the
+        A miss leaves `_picking_window` armed and `selection.rect` as the
         last hover left it (already `None`, per `mouseMoveEvent`'s own
         miss handling below) -- the user can simply move and click again,
         rather than one mis-click ending the mode for good.
         """
         # No drag, so no anchor: the picked window's own rect is what
         # `_chrome_bounds` should resolve against.
-        self._selection_anchor = None
-        rect = self._geometry_provider.window_at(self._to_absolute(pos))
+        self.selection.anchor = None
+        rect = self._geometry_provider.window_at(self.desk.to_absolute(pos))
         if rect is None:
             return
         self._picking_window = False
         self._hovered_window = None
-        self._commit_selection(self._to_local_rect(rect).toRect())
+        self._commit_selection(self.desk.to_local_rect(rect).toRect())
 
     def _select_full_screen(self) -> None:
-        """Set `_selection` to the whole display the cursor is on, per
+        """Set `selection.rect` to the whole display the cursor is on, per
         the spec's "Full screen -- selection = the whole display" and
         this ticket's cursor-aware acceptance criterion. Snaps
         immediately -- no drag, no click needed past picking the row. Only
@@ -2118,25 +2037,25 @@ class OverlayWindow(QWidget):
         """
         # No drag, so no anchor: the picked display's own rect is what
         # `_chrome_bounds` should resolve against.
-        self._selection_anchor = None
+        self.selection.anchor = None
         rect = self._active_screen_rect()
-        self._commit_selection(self._to_local_rect(rect).toRect())
+        self._commit_selection(self.desk.to_local_rect(rect).toRect())
 
     def _take_hovered_window(self) -> bool:
         """Commit the window Window mode is previewing, as a click on it
         would, and say whether there was one to commit.
 
         What a key has to do before it can act on the selection: the
-        preview *is* `_selection` while picking, but nobody has chosen it,
+        preview *is* `selection.rect` while picking, but nobody has chosen it,
         and everything a commit does -- Hide sensitive above all -- was
         skipped by copying it as it stood.
         """
-        if not self._picking_window or self._selection is None:
+        if not self._picking_window or self.selection.rect is None:
             return False
-        rect = self._selection
+        rect = self.selection.rect
         self._picking_window = False
         self._hovered_window = None
-        self._selection_anchor = None
+        self.selection.anchor = None
         self._commit_selection(rect)
         return True
 
@@ -2167,7 +2086,7 @@ class OverlayWindow(QWidget):
         self._picking_monitor = True
         self.set_selection(None)
         start = self._active_screen_rect()
-        self._hovered_monitor = start if start in self._monitor_geometries else None
+        self._hovered_monitor = start if start in self.desk.monitors else None
         self._sync_chooser_visibility()
         self.update()
 
@@ -2178,15 +2097,15 @@ class OverlayWindow(QWidget):
         A press in a gap between monitors takes nothing and leaves the mode
         armed, as a click that misses every window does in Window mode.
         """
-        monitor = self._monitor_containing(self._to_absolute(pos))
+        monitor = self.desk.monitor_containing(self.desk.to_absolute(pos))
         if monitor is None:
             return
         self._picking_monitor = False
         self._hovered_monitor = None
         # No drag, so no anchor: the monitor's own rect is what
         # `_chrome_bounds` should resolve against.
-        self._selection_anchor = None
-        self._commit_selection(self._to_local_rect(monitor).toRect())
+        self.selection.anchor = None
+        self._commit_selection(self.desk.to_local_rect(monitor).toRect())
 
     def _leave_monitor_mode(self) -> None:
         """Escape while Full screen is armed: disarm, drop the preview and
@@ -2205,7 +2124,7 @@ class OverlayWindow(QWidget):
         self.update()
 
     def _select_browser_tab(self) -> None:
-        """Set `_selection` to the page area of the frontmost browser.
+        """Set `selection.rect` to the page area of the frontmost browser.
 
         Snaps immediately, like `_select_full_screen` above and for the
         same reason: the rectangle is already decided, so there is nothing
@@ -2228,21 +2147,21 @@ class OverlayWindow(QWidget):
         # No drag, so no anchor -- the page's own monitor is what
         # `_chrome_bounds` should resolve against, as for Window and Full
         # screen above.
-        self._selection_anchor = None
+        self.selection.anchor = None
         if self._browser_tab is None:
             return
         _title, viewport = self._browser_tab
         self._commit_found_rect(viewport)
 
     def _select_active_window(self) -> None:
-        """Set `_selection` to the frame of the window the user was in.
+        """Set `selection.rect` to the frame of the window the user was in.
 
         `_select_browser_tab`'s shape: a rect learned while this window was
         hidden -- see `__init__` and `_finish_delayed_capture` for why no
         other moment will do -- committed at once. Nothing found leaves the
         selection alone, and the chooser greys the row in that case anyway.
         """
-        self._selection_anchor = None
+        self.selection.anchor = None
         if self._active_window is None:
             return
         _title, rect = self._active_window
@@ -2254,11 +2173,11 @@ class OverlayWindow(QWidget):
         comes out whole. A rect entirely off the frame commits nothing.
         """
         usable = QRectF(absolute).intersected(
-            QRectF(self._frame.logical_origin, self._frame.logical_size)
+            self.desk.span
         )
         if usable.isEmpty():
             return
-        self._commit_selection(self._to_local_rect(usable).toRect())
+        self._commit_selection(self.desk.to_local_rect(usable).toRect())
 
     def _preselect_last_region(self) -> None:
         """Open Region mode on the rectangle the last snip was taken from,
@@ -2300,7 +2219,7 @@ class OverlayWindow(QWidget):
         On Wayland with more than one monitor this reaches only the
         interactive one. A client there cannot span two outputs with a
         single surface, so `open_overlay` hands this window a frame cropped
-        to that monitor and that monitor alone as `_monitor_geometries`; a
+        to that monitor and that monitor alone as `desk.monitors`; a
         rectangle remembered on any other output then fails the
         touches-a-real-monitor test above and is dropped, leaving an
         ordinary empty drag. That is the correct outcome rather than a gap
@@ -2324,13 +2243,13 @@ class OverlayWindow(QWidget):
         # No drag, so no anchor -- the recalled rectangle's own monitor is
         # what `_chrome_bounds` should resolve against, exactly as for
         # Window and Full screen above.
-        self._selection_anchor = None
-        # `usable` is absolute; `_selection` is window-local.
-        self.set_selection(self._to_local_rect(usable).toRect())
+        self.selection.anchor = None
+        # `usable` is absolute; `selection.rect` is window-local.
+        self.set_selection(self.desk.to_local_rect(usable).toRect())
         # Set *after* `set_selection`, which clears it: this is the one
         # caller for which the flag must survive.
-        self._recalled_selection = True
-        self._opened_on_region = True
+        self.selection.recalled = True
+        self.selection.opened_on_region = True
         self._sync_bar_visibility()
         self._hide_sensitive_text()
 
@@ -2348,10 +2267,10 @@ class OverlayWindow(QWidget):
         if stored is None:
             return None, design.tokens.LAST_REGION_NONE
         usable = QRectF(*stored).intersected(
-            QRectF(self._frame.logical_origin, self._frame.logical_size)
+            self.desk.span
         )
         if usable.isEmpty() or not any(
-            usable.intersects(geometry) for geometry in self._monitor_geometries
+            usable.intersects(geometry) for geometry in self.desk.monitors
         ):
             return None, design.tokens.LAST_REGION_OFF_DESK
         return usable, ""
@@ -2372,70 +2291,15 @@ class OverlayWindow(QWidget):
         that no longer lands on this desk takes nothing, and the chooser
         greys the row then anyway.
         """
-        self._selection_anchor = None
+        self.selection.anchor = None
         usable, _reason = self._usable_last_region()
         if usable is None:
             return
-        self._commit_selection(self._to_local_rect(usable).toRect())
-
-    def _monitor_at(self, absolute_point: QPointF) -> QRectF:
-        """The `_monitor_geometries` entry containing `absolute_point`
-        (absolute logical virtual-desktop coordinates), or the frame's
-        own full span if none does -- a point can land outside every
-        known monitor only when `_monitor_geometries` wasn't supplied
-        accurately, and the whole capture is the only sane rect left to
-        offer rather than raising.
-        """
-        found = self._monitor_containing(absolute_point)
-        if found is not None:
-            return found
-        return QRectF(self._frame.logical_origin, self._frame.logical_size)
-
-    def _monitor_containing(self, absolute_point: QPointF) -> QRectF | None:
-        """The `_monitor_geometries` entry containing `absolute_point`
-        (absolute logical), or None when it is on no monitor -- in a gap of
-        a staggered desk, or off the desk entirely.
-        """
-        for geometry in self._monitor_geometries:
-            if geometry.contains(absolute_point):
-                return geometry
-        return None
-
-    def _to_absolute(self, local_point: QPointF) -> QPointF:
-        """This widget's own window-local logical point -> absolute
-        logical virtual-desktop point -- the space `GeometryProvider`/
-        `_monitor_geometries` both use.
-        """
-        return local_point + self._frame.logical_origin
+        self._commit_selection(self.desk.to_local_rect(usable).toRect())
 
     def to_local_point(self, absolute_point: QPointF) -> QPointF:
-        """Absolute logical virtual-desktop point -> this window's own logical
-        coordinates, by the frame's origin like every other conversion here
-        (a Wayland client is never told where its window is) -- for chrome
-        `app.py` places inside this window rather than as a window of its
-        own.
-        """
-        return QPointF(absolute_point) - self._frame.logical_origin
-
-    def _to_local_rect(self, absolute_rect: QRectF) -> QRectF:
-        """Absolute logical virtual-desktop rect -> this widget's own
-        window-local logical rect -- the inverse of `_to_absolute`,
-        applied to a rect rather than a point for `_confirm_window_pick`/
-        `_select_full_screen`, whose `GeometryProvider`/
-        `_monitor_geometries` results both arrive in absolute coordinates.
-        """
-        return QRectF(absolute_rect.topLeft() - self._frame.logical_origin, absolute_rect.size())
-
-    def _to_absolute_rect(self, rect: QRectF) -> QRectF:
-        """This widget's own window-local logical rect -> absolute logical
-        virtual-desktop rect -- the inverse of `_to_local_rect`, and the
-        one call site is `_commit_selection`'s record branch: the recorder
-        (SNX-122) needs the same absolute space `RecorderRegistry.start`
-        expects, and `logical_origin` can be negative (a monitor left of or
-        above the primary), so this must be a real translate rather than an
-        `abs()`.
-        """
-        return QRectF(rect).translated(self._frame.logical_origin)
+        """For the chrome `app.py` places inside this window."""
+        return self.desk.to_local_point(absolute_point)
 
     def glass_backdrop(self) -> "tuple[QImage, QRectF]":
         """What the chrome over this window is glass over (`snipux.glass`):
@@ -2449,7 +2313,7 @@ class OverlayWindow(QWidget):
         committed or every re-frame of the selection that passed under a
         bar. docs/design/bars/divergences.md 22.
         """
-        return self._frame.image, QRectF(self.rect())
+        return self.desk.frame.image, QRectF(self.rect())
 
     def _chrome_bounds(self) -> QRectF:
         """The rect every piece of floating chrome -- bar, popovers, menus
@@ -2465,7 +2329,7 @@ class OverlayWindow(QWidget):
         though it is, technically, inside the window.
 
         The monitor is where the selection's drag *started*
-        (`_selection_anchor`), for as long as a fair share of the selection
+        (`selection.anchor`), for as long as a fair share of the selection
         is still on it -- `ANCHOR_MONITOR_SHARE`. "The monitor I ran the
         selection on" is what a user means by this, and it is the one answer
         that cannot surprise them while the two monitors are anywhere near
@@ -2494,18 +2358,18 @@ class OverlayWindow(QWidget):
         share, which put the close button -- and Full screen's whole capture
         -- on the first monitor listed wherever the user was (#49). A
         selection that overlaps no monitor (it lies entirely inside a gap)
-        falls back to `_monitor_at`, whose own last resort is the frame's
+        falls back to `desk.monitor_at`, whose own last resort is the frame's
         full span.
 
         That monitor is then inset by whatever the desktop's own chrome
-        reserves on it (`_usable_area`). The close button and the toast are
+        reserves on it (`desk.usable_area`). The close button and the toast are
         clamped into this rect. So are the bar, its menus and tool hint and
         the popovers, through `_bar_bounds` -- except while a drag has taken
         the bar to another monitor (#50). A dock paints over this window:
         before the inset, a selection reaching the bottom of the monitor put
         the whole bar under a bottom dock, where none of it could be clicked.
         """
-        return self._to_local_rect(self._usable_area(self._chrome_monitor()))
+        return self.desk.to_local_rect(self.desk.usable_area(self._chrome_monitor()))
 
     # How much of the selection has to remain on the monitor its drag began
     # on for that monitor to keep the chrome -- see `_chrome_bounds`. A third
@@ -2518,20 +2382,20 @@ class OverlayWindow(QWidget):
         """The monitor `_chrome_bounds` is carved from, in absolute
         coordinates, chosen by the rules that method's docstring gives.
         """
-        if self._selection is not None:
-            selection = QRectF(self._selection)
+        if self.selection.rect is not None:
+            selection = QRectF(self.selection.rect)
             total = selection.width() * selection.height()
             started_on: QRectF | None = None
-            if self._selection_anchor is not None:
-                anchor = self._to_absolute(self._selection_anchor)
-                for geometry in self._monitor_geometries:
+            if self.selection.anchor is not None:
+                anchor = self.desk.to_absolute(self.selection.anchor)
+                for geometry in self.desk.monitors:
                     if geometry.contains(anchor):
                         started_on = geometry
                         break
             best: QRectF | None = None
             best_area = 0.0
-            for geometry in self._monitor_geometries:
-                overlap = self._to_local_rect(geometry).intersected(selection)
+            for geometry in self.desk.monitors:
+                overlap = self.desk.to_local_rect(geometry).intersected(selection)
                 area = overlap.width() * overlap.height()
                 if geometry == started_on and (
                     total <= 0 or area >= total * self.ANCHOR_MONITOR_SHARE
@@ -2541,7 +2405,7 @@ class OverlayWindow(QWidget):
                     best, best_area = geometry, area
             if best is not None:
                 return best
-            return self._monitor_at(self._to_absolute(selection.center()))
+            return self.desk.monitor_at(self.desk.to_absolute(selection.center()))
         return self._active_screen_rect()
 
     def _bar_bounds(self) -> QRectF:
@@ -2576,28 +2440,21 @@ class OverlayWindow(QWidget):
         hold the bar inside its margins is passed over: the bar would hang
         off it into the gap beside it.
         """
-        if self._selection is None or len(self._monitor_geometries) < 2:
+        if self.selection.rect is None or len(self.desk.monitors) < 2:
             return None
         own = self._chrome_monitor()
-        selection = self._to_absolute_rect(QRectF(self._selection))
+        selection = self.desk.to_absolute_rect(QRectF(self.selection.rect))
         size = self._bar.sizeHint()
         margin = design.tokens.BarMetric.BAR_EDGE_MARGIN
-        # Where each monitor has a window of its own, this one is still
-        # handed every monitor's geometry and draws on one. A bar sent to
-        # another was placed outside this window, where nothing shows it.
-        pictured = QRectF(self._frame.logical_origin, self._frame.logical_size)
-        covered = [
-            geometry
-            for geometry in self._monitor_geometries
-            if pictured.contains(geometry.center())
-        ]
-        for other in monitors.other_screens_nearest_first(own, covered, selection):
-            usable = self._usable_area(other)
+        for other in monitors.other_screens_nearest_first(
+            own, self.desk.covered_monitors(), selection
+        ):
+            usable = self.desk.usable_area(other)
             if (
                 usable.width() >= size.width() + 2 * margin
                 and usable.height() >= size.height() + 2 * margin
             ):
-                return self._to_local_rect(usable)
+                return self.desk.to_local_rect(usable)
         return None
 
     def _on_delay_changed(self, delay: str) -> None:
@@ -2648,7 +2505,7 @@ class OverlayWindow(QWidget):
         state, and a mode picked from a reopened row would pull the region
         out from under it.
         """
-        selected = self._selection is not None and not self._picking_window
+        selected = self.selection.rect is not None and not self._picking_window
         if selected and not self._chooser_had_selection:
             self._chooser.collapse()
         elif not selected and self._chooser.phase != "choosing":
@@ -2671,10 +2528,10 @@ class OverlayWindow(QWidget):
         # Wayland a client is never told where its window is -- so a primary
         # monitor anywhere but the desktop's origin put the row off it.
         self._chooser.set_screen(
-            self._usable_area(monitor),
+            self.desk.usable_area(monitor),
             QPoint(
-                round(self._frame.logical_origin.x()),
-                round(self._frame.logical_origin.y()),
+                round(self.desk.frame.logical_origin.x()),
+                round(self.desk.frame.logical_origin.y()),
             ),
         )
 
@@ -2695,7 +2552,7 @@ class OverlayWindow(QWidget):
         the fallback for the one moment nothing has been tracked yet --
         the overlay opening, before any move has happened.
 
-        Both are resolved against `_monitor_geometries`, never answered with
+        Both are resolved against `desk.monitors`, never answered with
         a `QScreen`'s own geometry: this window covers only those monitors
         -- on Wayland with several, just the interactive one -- and a
         monitor it does not cover is nowhere its chrome can be drawn. A
@@ -2708,11 +2565,11 @@ class OverlayWindow(QWidget):
         on a different monitor from the row (#49).
         """
         if self._cursor_pos is not None:
-            return self._monitor_at(self._to_absolute(self._cursor_pos))
-        pointer = self._monitor_containing(QPointF(QCursor.pos()))
+            return self.desk.monitor_at(self.desk.to_absolute(self._cursor_pos))
+        pointer = self.desk.monitor_containing(QPointF(QCursor.pos()))
         if pointer is not None:
             return pointer
-        return monitors.interactive_geometry(self._monitor_geometries)
+        return monitors.interactive_geometry(self.desk.monitors)
 
     def _follow_pointer_to_its_monitor(self) -> None:
         """Move the chooser row to the monitor the pointer is now on.
@@ -2736,11 +2593,11 @@ class OverlayWindow(QWidget):
         move would repaint it across the frozen frame for no visible
         change.
         """
-        if self._cursor_pos is None or self._selection is not None:
+        if self._cursor_pos is None or self.selection.rect is not None:
             return
         if not self.isVisible():
             return
-        monitor = self._monitor_at(self._to_absolute(self._cursor_pos))
+        monitor = self.desk.monitor_at(self.desk.to_absolute(self._cursor_pos))
         if monitor == self._chooser_monitor:
             return
         self._chooser_monitor = monitor
@@ -2794,12 +2651,12 @@ class OverlayWindow(QWidget):
         if (
             kind == "record"
             and self._session_active
-            and self._selection is not None
-            and not self._recalled_selection
+            and self.selection.rect is not None
+            and not self.selection.recalled
             and not self._picking_window
             and self._region_drag_anchor is None
         ):
-            self._commit_selection(self._selection)
+            self._commit_selection(self.selection.rect)
             return
         # The stills bar is gated on the kind, and the size chip words
         # itself by it.
@@ -2871,8 +2728,8 @@ class OverlayWindow(QWidget):
         # pointer arrived to use it. It gives way only to something the
         # user has since armed on the other screen.
         keeps_recalled = (
-            self._recalled_selection
-            and self._selection is not None
+            self.selection.recalled
+            and self.selection.rect is not None
             and other._chooser.kind == "stills"
             and not other._picking_window
             and not other._picking_monitor
@@ -2900,7 +2757,7 @@ class OverlayWindow(QWidget):
         self._apply_idle_cursor()
 
     def _sync_bar_visibility(self) -> None:
-        """Show/hide and reposition the floating bar to match `_selection`.
+        """Show/hide and reposition the floating bar to match `selection.rect`.
 
         Guarded on `self.isVisible()` -- not just "is there a selection" --
         so this window's own many pixel-sampling tests, none of which ever
@@ -2908,7 +2765,7 @@ class OverlayWindow(QWidget):
         they didn't ask for: a child widget's own `.show()` call is enough
         to make Qt paint it in a `grab()` regardless of whether this window
         itself was ever shown, so visibility has to be gated here rather
-        than unconditionally following `_selection`.
+        than unconditionally following `selection.rect`.
         """
         # The annotation bar belongs to stills. Gated on the *kind* rather
         # than on `_armed_for_recording`, because the bar follows the
@@ -2933,7 +2790,7 @@ class OverlayWindow(QWidget):
             # Except over the rectangle Last region opened on: no release is
             # coming to finish it, and without the bar there was nothing to
             # press and no tool to use, only a region to drag out again.
-            or (self.outcome == "instant" and not self._opened_on_region)
+            or (self.outcome == "instant" and not self.selection.opened_on_region)
         ):
             self._bar.hide()
             self._style_popover.hide()
@@ -2942,10 +2799,10 @@ class OverlayWindow(QWidget):
             for menu in self._family_menus.values():
                 menu.hide()
             self._watermark_menu.hide()
-        elif self._selection is not None and self.isVisible():
+        elif self.selection.rect is not None and self.isVisible():
             self._sync_bar_destination()
             self._arm_default_tool()
-            self._bar.reposition(self._selection, self._chrome_bounds(), self._bar_elsewhere())
+            self._bar.reposition(self.selection.rect, self._chrome_bounds(), self._bar_elsewhere())
             self._bar.show()
             self._sync_tool_hint()
         else:
@@ -3026,9 +2883,9 @@ class OverlayWindow(QWidget):
             # Last region opens on a rectangle and a tool, ready to mark up.
             # The flag is kept through it: the user has not picked anything
             # yet, so flipping to record still arms nothing.
-            recalled = self._recalled_selection
+            recalled = self.selection.recalled
             self._bar.select_tool(self._opening_tool)
-            self._recalled_selection = recalled
+            self.selection.recalled = recalled
 
     def _sync_tool_hint(self) -> None:
         """Name the active tool under the bar, and say what it does, while
@@ -3051,7 +2908,7 @@ class OverlayWindow(QWidget):
         tool is armed.
 
         Gated on the bar's own visibility rather than re-checking
-        `_selection`/`self.isVisible()` directly -- the bar is already the
+        `selection.rect`/`self.isVisible()` directly -- the bar is already the
         single source of truth for "is this window's chrome allowed to be on
         screen right now", and everything here hangs off it.
         """
@@ -3064,36 +2921,6 @@ class OverlayWindow(QWidget):
         self._tool_hint.show()
         self._tool_hint.raise_()
         self._reposition_tool_hint()
-
-    def _reserved_margins(self, monitor: QRectF) -> QMargins:
-        """Logical pixels along each edge of `monitor` that the desktop's
-        own chrome owns -- see `platform.Platform.reserved_margins`.
-        `monitor` is absolute, the space `_monitor_geometries` is in.
-
-        Everything this window draws against a monitor's edges has to clear
-        them: GNOME paints its top bar and its dock over an always-on-top
-        window, so a chooser hung flush from the top edge is behind the bar,
-        and a floating bar clamped to the bottom edge is behind the dock.
-        """
-        key = (round(monitor.x()), round(monitor.y()))
-        if key not in self._reserved_margins_cache:
-            screen = QGuiApplication.screenAt(monitor.center().toPoint())
-            self._reserved_margins_cache[key] = (
-                platform.current.reserved_margins(screen)
-                if screen is not None
-                else QMargins()
-            )
-        return self._reserved_margins_cache[key]
-
-    def _usable_area(self, monitor: QRectF) -> QRectF:
-        """`monitor` minus what the desktop's own chrome reserves on it: the
-        part of that monitor chrome can be drawn on and still be clicked.
-        Absolute in, absolute out.
-        """
-        margins = self._reserved_margins(monitor)
-        return monitor.marginsRemoved(
-            QMarginsF(margins.left(), margins.top(), margins.right(), margins.bottom())
-        )
 
     def _reposition_close_button(self) -> None:
         """Put the close button in the top-right corner of `_chrome_bounds`
@@ -3177,7 +3004,7 @@ class OverlayWindow(QWidget):
         default off as of SNX-65). Turning it off hides `_hud` immediately;
         turning it back on shows it again as soon as `_sync_hud_visibility`'s
         other gate -- `self.isVisible()` -- is also true, same as flipping
-        `_selection` does for `_bar`.
+        `selection.rect` does for `_bar`.
         """
         self._hints_enabled = enabled
         self._sync_hud_visibility()
@@ -3204,7 +3031,7 @@ class OverlayWindow(QWidget):
         """Append `shape` to the ink layer and repaint.
 
         `shape`'s points must already be in this widget's own window
-        coordinates -- the same space mouse events and `_selection` use --
+        coordinates -- the same space mouse events and `selection.rect` use --
         never translated to be relative to the selection. That is what lets
         a re-frame leave every mark exactly where it was drawn: only the
         selection's clip rect moves, per the class docstring.
@@ -3233,9 +3060,9 @@ class OverlayWindow(QWidget):
         that selecting the old area again brings them back -- which leaves
         ink in the store that is nowhere on screen.
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             return []
-        selection = QRectF(self._selection)
+        selection = QRectF(self.selection.rect)
         return self._ink_layers.marks_in(self._marks, selection)
 
     def _ink_in_selection(self) -> list[Shape]:
@@ -3429,7 +3256,7 @@ class OverlayWindow(QWidget):
         """The frame's own pixel colour under `point` (this widget's own
         window coordinates -- the same space `_marks`/`erase_at` read).
 
-        Goes through `_window_to_frame_scale` to reach `self._frame.image`,
+        Goes through `_window_to_frame_scale` to reach `self.desk.frame.image`,
         the same conversion `_base_layer_image`/`snap_to_text` already use
         to turn a window-local point into an image-pixel one -- never a
         `grab()` of this widget read back (which would show the *painted*
@@ -3438,8 +3265,8 @@ class OverlayWindow(QWidget):
         frame's image is a different size than this window's logical one,
         e.g. any monitor above 1x scaling).
         """
-        image = self._frame.image
-        scale_x, scale_y = self._window_to_frame_scale()
+        image = self.desk.frame.image
+        scale_x, scale_y = self.desk.frame_scale(self.rect())
         x = max(0, min(round(point.x() * scale_x), image.width() - 1))
         y = max(0, min(round(point.y() * scale_y), image.height() - 1))
         return image.pixelColor(x, y)
@@ -3468,7 +3295,7 @@ class OverlayWindow(QWidget):
         While the watermark is on, the mark the preview shows is stamped
         over them, once -- see `_paint_watermark`.
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             raise ValueError("no selection to export")
         # A label still being typed is on screen, so it belongs in the
         # picture. The bar's buttons take no focus, so clicking Copy never
@@ -3477,9 +3304,9 @@ class OverlayWindow(QWidget):
         # closing.
         self._text_editor.commit()
         return render_selection(
-            self._frame,
+            self.desk.frame,
             self._marks,
-            QRectF(self._selection),
+            QRectF(self.selection.rect),
             watermark=self._active_watermark(),
         )
 
@@ -3562,9 +3389,9 @@ class OverlayWindow(QWidget):
         means by "the last region", and every mode funnels through
         `_report_capture` on its way out, so this needs no per-mode wiring.
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             return
-        absolute = self._to_absolute_rect(QRectF(self._selection)).toRect()
+        absolute = self.desk.to_absolute_rect(QRectF(self.selection.rect)).toRect()
         if absolute.width() <= 0 or absolute.height() <= 0:
             return
         setup_desktop.save_last_region(
@@ -3673,7 +3500,7 @@ class OverlayWindow(QWidget):
         if self._held_for_sensitive_check(self._on_bar_pin):
             return
         image = self.rendered_image()
-        rect = self._to_absolute_rect(QRectF(self._selection)).toRect()
+        rect = self.desk.to_absolute_rect(QRectF(self.selection.rect)).toRect()
         self._remember_last_region()
         if self._on_pin_requested is not None:
             self._on_pin_requested(image, rect)
@@ -3923,7 +3750,6 @@ class OverlayWindow(QWidget):
     # show, which is the whole point of the exercise.
     _REVEAL_DELAY_MS = 220
 
-
     def _reveal(self) -> None:
         """Full opacity, once the compositor has finished staging the map.
 
@@ -4074,7 +3900,7 @@ class OverlayWindow(QWidget):
         closes the overlay without capturing.
         """
         if (
-            self._selection is not None
+            self.selection.rect is not None
             and not self._picking_window
             and not self._armed_for_recording
             and self._chooser.phase == "choosing"
@@ -4088,7 +3914,7 @@ class OverlayWindow(QWidget):
             # here to "discard" what nobody can see cost a press that
             # appeared to do nothing.
             self.discard()
-        elif self._selection is not None and not self._armed_for_recording:
+        elif self.selection.rect is not None and not self._armed_for_recording:
             # Back a stage, not out. The handoff's post-selection bars carry
             # no mode control -- its legend reads "Esc back" -- so once the
             # chip left this bar, Esc became the only way to reach the mode
@@ -4184,7 +4010,7 @@ class OverlayWindow(QWidget):
         # make a selection i cant hot key to switch to another method" --
         # and the row is the one thing on screen claiming you can.
         if (
-            self._selection is None
+            self.selection.rect is None
             and not self._shortcuts_suppressed()
             and self._chooser.handle_key(key, event.text(), modifiers)
         ):
@@ -4195,7 +4021,7 @@ class OverlayWindow(QWidget):
         # a bare Escape as cancelling outright. Everything else the row
         # advertises is its own again for as long as it is on screen.
         if (
-            self._selection is not None
+            self.selection.rect is not None
             and self._chooser.phase == "choosing"
             and key != Qt.Key.Key_Escape
             and not self._shortcuts_suppressed()
@@ -4208,7 +4034,7 @@ class OverlayWindow(QWidget):
         # back over the selection it left alone.
         if (
             key == Qt.Key.Key_Space
-            and self._selection is not None
+            and self.selection.rect is not None
             and not self._picking_window
             and not self._armed_for_recording
             and not self._shortcuts_suppressed()
@@ -4266,7 +4092,7 @@ class OverlayWindow(QWidget):
         # still in progress, which nothing here should be walking around.
         if (
             key in _NUDGE_KEY_DELTAS
-            and self._selection is not None
+            and self.selection.rect is not None
             and not self._picking_window
             and not self._picking_monitor
         ):
@@ -4283,7 +4109,7 @@ class OverlayWindow(QWidget):
                 if self._on_recording_start is not None:
                     self._on_recording_start()
                 return
-            if self._selection is None or self._region_drag_anchor is not None:
+            if self.selection.rect is None or self._region_drag_anchor is not None:
                 # Nothing to copy (and dismiss) without a selection yet. One
                 # still being dragged out commits on its own release; taken
                 # here it was whatever the last move drew, down to nothing
@@ -4294,7 +4120,7 @@ class OverlayWindow(QWidget):
                 # refused, or the region is one this window recalled. Enter
                 # asks for the recording; it never means a screenshot here.
                 if not self._take_hovered_window():
-                    self._commit_selection(self._selection)
+                    self._commit_selection(self.selection.rect)
                 return
             self._copy_from_key()
             return
@@ -4310,7 +4136,7 @@ class OverlayWindow(QWidget):
         # so it has none.
         if key == Qt.Key.Key_C and modifiers == Qt.KeyboardModifier.ControlModifier:
             if (
-                self._selection is not None
+                self.selection.rect is not None
                 and self._region_drag_anchor is None
                 and not self._armed_for_recording
                 and self._chooser.kind != "record"
@@ -4371,7 +4197,7 @@ class OverlayWindow(QWidget):
         cycle = sum(metric.ANTS_DASH)
         step = cycle * self._ANTS_TIMER_INTERVAL_MS / metric.ANTS_PERIOD_MS
         self._dash_offset = (self._dash_offset + step) % cycle
-        if self._selection is None:
+        if self.selection.rect is None:
             # No stroke, so nothing on screen changed. This tick used to
             # repaint every monitor 30 times a second for as long as the
             # overlay was open.
@@ -4382,7 +4208,7 @@ class OverlayWindow(QWidget):
         """The band the selection's stroke is drawn in, window-local --
         all a marching-ants tick changes."""
         reach = math.ceil(design.tokens.Metric.SEL_STROKE_W) + 1
-        selection = QRectF(self._selection).toAlignedRect()
+        selection = QRectF(self.selection.rect).toAlignedRect()
         return QRegion(selection.adjusted(-reach, -reach, reach, reach)) - QRegion(
             selection.adjusted(reach, reach, -reach, -reach)
         )
@@ -4397,7 +4223,7 @@ class OverlayWindow(QWidget):
         change joined with this region after it. The rest of the window --
         most of several monitors -- is the same dimmed frame either way.
         """
-        if self._selection is None:
+        if self.selection.rect is None:
             return QRegion()
         reach = (
             max(
@@ -4408,7 +4234,7 @@ class OverlayWindow(QWidget):
             + self._CHROME_REPAINT_MARGIN
         )
         region = QRegion(
-            QRectF(self._selection).toAlignedRect().adjusted(-reach, -reach, reach, reach)
+            QRectF(self.selection.rect).toAlignedRect().adjusted(-reach, -reach, reach, reach)
         )
         margin = self._CHROME_REPAINT_MARGIN
         for chip in (self._dimension_chip_rect(), self._frozen_pill_rect()):
@@ -4445,7 +4271,7 @@ class OverlayWindow(QWidget):
             return
         if self._close_bar_menus() and not (
             self._tool_in_hand()
-            and self._handle_at(event.position()) is None
+            and self.selection.handle_at(event.position()) is None
             and self._press_works_on_selection(event.position())
         ):
             # A press outside the bar's open menu or popover closes it and
@@ -4458,7 +4284,7 @@ class OverlayWindow(QWidget):
             # take the click.
             return
         if (
-            self._selection is not None
+            self.selection.rect is not None
             and not self._picking_window
             and self._chooser.phase == "choosing"
         ):
@@ -4477,11 +4303,11 @@ class OverlayWindow(QWidget):
             # The same rule for Full screen's monitor pick (#53).
             self._confirm_monitor_pick(event.position())
             return
-        handle = self._handle_at(event.position())
+        handle = self.selection.handle_at(event.position())
         if handle is None:
             if self._press_works_on_selection(event.position()):
                 # Using a tool on a recalled rectangle is adopting it.
-                self._recalled_selection = False
+                self.selection.recalled = False
                 if self._eraser_active:
                     # Armed for the whole press so the eraser can be swept
                     # across a group of marks rather than aimed at each one
@@ -4513,7 +4339,7 @@ class OverlayWindow(QWidget):
                 # user the entire capture and a fresh trip through the tray.
                 # Every other snipping tool lets a press on the dimmed area
                 # start over, and the resize handles are unaffected: this
-                # branch is only reached when `_handle_at` found none, so
+                # branch is only reached when `selection.handle_at` found none, so
                 # nudging an edge still resizes rather than restarting.
                 #
                 # Marks are deliberately left alone. They live in window
@@ -4522,17 +4348,17 @@ class OverlayWindow(QWidget):
                 # covers is captured, and re-selecting the old region brings
                 # them all back. Clearing them here would make a stray click
                 # destroy annotation work that Ctrl+Z could not bring back.
-                self._opened_on_region = False
+                self.selection.opened_on_region = False
                 self._region_drag_anchor = event.position()
-                self._selection_anchor = event.position()
+                self.selection.anchor = event.position()
                 self.set_selection(QRect(event.position().toPoint(), QSize(0, 0)))
             return
         # Per the spec: a handle press is a resize, never a stroke, and
         # returning here means nothing past this point runs for it.
         # Dragging an edge is adopting the rectangle, recalled or not.
-        self._recalled_selection = False
+        self.selection.recalled = False
         self._active_handle = handle
-        self._resize_anchor = QRect(self._selection)
+        self._resize_anchor = QRect(self.selection.rect)
 
     def _tool_in_hand(self) -> bool:
         return (
@@ -4555,9 +4381,9 @@ class OverlayWindow(QWidget):
         One covering the whole monitor leaves no outside to press. Esc, or
         Region from the row, lets it go (`_dispatch_capture_mode`).
         """
-        if self._selection is None or not QRectF(self._selection).contains(pos):
+        if self.selection.rect is None or not QRectF(self.selection.rect).contains(pos):
             return False
-        if not self._recalled_selection:
+        if not self.selection.recalled:
             return True
         return self._tool_in_hand() and self._chooser.kind != "record"
 
@@ -4735,16 +4561,16 @@ class OverlayWindow(QWidget):
             )
 
         if self._picking_window:
-            # Live preview while armed: a hit sets `_selection` to that
+            # Live preview while armed: a hit sets `selection.rect` to that
             # window's rect, a miss clears it rather than leaving a
             # previous preview stuck. None of the resize/stroke/cursor logic
             # below applies while picking, so this returns unconditionally.
             found = self._geometry_provider.window_named_at(
-                self._to_absolute(event.position())
+                self.desk.to_absolute(event.position())
             )
             self._hovered_window = found
             rect = None if found is None else found[1]
-            self.set_selection(self._to_local_rect(rect).toRect() if rect is not None else None)
+            self.set_selection(self.desk.to_local_rect(rect).toRect() if rect is not None else None)
             self.setCursor(Qt.CursorShape.CrossCursor)
             super().mouseMoveEvent(event)
             return
@@ -4754,7 +4580,7 @@ class OverlayWindow(QWidget):
             # (#53). Repainted only when the monitor under it changes, since
             # this runs on every pixel of every move; a gap between monitors
             # highlights nothing.
-            monitor = self._monitor_containing(self._to_absolute(event.position()))
+            monitor = self.desk.monitor_containing(self.desk.to_absolute(event.position()))
             if monitor != self._hovered_monitor:
                 self._hovered_monitor = monitor
                 self.update()
@@ -4783,10 +4609,10 @@ class OverlayWindow(QWidget):
             self._resize_selection(event.position())
             handle = self._active_handle
         else:
-            handle = self._handle_at(event.position())
+            handle = self.selection.handle_at(event.position())
         if handle is not None:
             self.setCursor(_HANDLE_CURSORS[handle])
-        elif self._selection is not None and QRectF(self._selection).contains(
+        elif self.selection.rect is not None and QRectF(self.selection.rect).contains(
             event.position()
         ):
             # Per docs/design/overlay-redesign.md's "Selection frame":
@@ -4859,7 +4685,7 @@ class OverlayWindow(QWidget):
         reframed = self._active_handle is not None
         self._active_handle = None
         self._resize_anchor = None
-        if reframed and self._selection is not None:
+        if reframed and self.selection.rect is not None:
             self._read_reframed_selection()
         if self._region_drag_anchor is not None:
             # SNX-57: a Region drag-to-create always commits or discards,
@@ -4873,7 +4699,7 @@ class OverlayWindow(QWidget):
         if isinstance(committed, Highlighter) and self._styles.of("highlighter").snap == "text":
             # Against the frozen frame, never the live screen: the pixels
             # under the sweep are the ones the user was looking at.
-            committed = snap_to_text(committed, self._frame.image, *self._window_to_frame_scale())
+            committed = snap_to_text(committed, self.desk.frame.image, *self.desk.frame_scale(self.rect()))
         if isinstance(committed, Callout):
             # Not added yet -- `_start_callout_text_entry` adds it once the
             # text editor it opens commits, so body/tail/text land in the
@@ -4906,9 +4732,9 @@ class OverlayWindow(QWidget):
         if pos is None:
             # The release was lost, so there is no point to end at: the
             # rectangle the last move drew is the drag as it stands.
-            if self._selection is None:
+            if self.selection.rect is None:
                 return
-            rect = QRect(self._selection)
+            rect = QRect(self.selection.rect)
         else:
             # QRectF's two-point constructor, not QRect's -- see
             # `mouseMoveEvent`'s own comment above on why the inclusive-corner
@@ -4927,7 +4753,7 @@ class OverlayWindow(QWidget):
             # the delay is for that as much as for any other. Recording
             # counts its own delay down, from Record.
             self._start_delayed_capture(
-                design.tokens.CAPTURE_MODES[0][0], self._to_absolute_rect(QRectF(rect))
+                design.tokens.CAPTURE_MODES[0][0], self.desk.to_absolute_rect(QRectF(rect))
             )
             return
         self._commit_selection(rect)
@@ -4946,7 +4772,7 @@ class OverlayWindow(QWidget):
     def _nudge_selection(self, key: int, modifiers) -> None:
         """One arrow-key press (#88): move the selection by one logical
         pixel, or by `_NUDGE_STEP_SHIFT` with Shift held, in `key`'s
-        direction. `self._selection` is already stored in this window's own
+        direction. `self.selection.rect` is already stored in this window's own
         logical coordinate space -- the class docstring's "window
         coordinates" -- so a step of `_NUDGE_STEP` logical pixels here is a
         step of `_NUDGE_STEP` logical pixels at any display scale: there is
@@ -4967,15 +4793,15 @@ class OverlayWindow(QWidget):
         dx, dy = dx * step, dy * step
 
         if modifiers & Qt.KeyboardModifier.AltModifier:
-            anchor = QRectF(self._selection)
-            self._resize_anchor = QRect(self._selection)
+            anchor = QRectF(self.selection.rect)
+            self._resize_anchor = QRect(self.selection.rect)
             self._active_handle = Handle.BOTTOM_RIGHT
             self._resize_selection(QPointF(anchor.right() + dx, anchor.bottom() + dy))
             self._active_handle = None
             self._resize_anchor = None
             return
 
-        rect = QRect(self._selection)
+        rect = QRect(self.selection.rect)
         rect.translate(dx, dy)
         # Same desk-edge bounds `_resize_selection` clamps a drag to (its
         # steps 2-4): x >= 0, y >= the hint HUD's clearance when it's on
@@ -5066,7 +4892,7 @@ class OverlayWindow(QWidget):
         if self._recording_handoff_progress is not None:
             painter.setOpacity(1.0 - self._recording_handoff_progress)
         self._paint_scrim(painter)
-        if self._selection is not None:
+        if self.selection.rect is not None:
             # Ink before the stroke/handles, matching the design's layer
             # order within the selection: "undimmed pixmap, ink layer,
             # frame stroke, handles, chips".
@@ -5105,7 +4931,7 @@ class OverlayWindow(QWidget):
         outlined, and picking the wrong one only shows up afterwards.
         """
         title, absolute = self._hovered_window
-        rect = QRectF(self._to_local_rect(absolute))
+        rect = QRectF(self.desk.to_local_rect(absolute))
         self._paint_pick_highlight(
             painter,
             fill=rect,
@@ -5131,8 +4957,8 @@ class OverlayWindow(QWidget):
         and where the highlight is already says which one it is.
         """
         monitor = self._hovered_monitor
-        rect = QRectF(self._to_local_rect(monitor))
-        usable = QRectF(self._to_local_rect(self._usable_area(monitor)))
+        rect = QRectF(self.desk.to_local_rect(monitor))
+        usable = QRectF(self.desk.to_local_rect(self.desk.usable_area(monitor)))
         margin = self._CLOSE_BUTTON_MARGIN
         self._paint_pick_highlight(
             painter,
@@ -5186,42 +5012,19 @@ class OverlayWindow(QWidget):
         painter.setPen(design.flow_color("ACCENT_FG"))
         painter.drawText(chip, int(Qt.AlignmentFlag.AlignCenter), label)
 
-    def _window_to_frame_scale(self) -> tuple[float, float]:
-        """Ratio of `self._frame.image`'s own pixel size to this widget's
-        window-local (logical) one, along each axis -- what maps a window/
-        logical point into the frozen frame's own pixel space. Above 1 on
-        any display with a device pixel ratio above one, where the
-        captured frame carries more pixels than the window's logical size.
-
-        Measured against `self.rect()` rather than `self._frame.
-        logical_size` -- the two are set equal at construction (
-        `setGeometry`, `_finish_delayed_capture`), but `self.rect()` is
-        what Layer 1's own `drawImage(QRectF(self.rect()), ...)` scales
-        the frame against, so an obscuring mark's sampled rect has to
-        agree with exactly that source of truth, not a merely-equal
-        second one.
-        """
-        widget_rect = self.rect()
-        if widget_rect.width() <= 0 or widget_rect.height() <= 0:
-            return 1.0, 1.0
-        return (
-            self._frame.image.width() / widget_rect.width(),
-            self._frame.image.height() / widget_rect.height(),
-        )
-
     # The three images below are built and cached by `inklayers.InkLayers`,
     # which also holds the reasoning for each; these hand it this window's
     # frame, marks and size.
 
     def _base_layer_image(self) -> QImage:
-        """Layer 1's own source pixels: `self._frame.image` with every
+        """Layer 1's own source pixels: `self.desk.frame.image` with every
         committed `ObscuringShape` mark's blur/pixelate effect baked in, in
-        list order. Never reads `_selection`, so an obscured patch stays
+        list order. Never reads `selection.rect`, so an obscured patch stays
         over the pixels it was drawn on across a re-frame. Cached; see
         `InkLayers.base_layer_image`.
         """
         return self._ink_layers.base_layer_image(
-            self._frame, self._marks, self._window_to_frame_scale()
+            self.desk.frame, self._marks, self.desk.frame_scale(self.rect())
         )
 
     def _covered_mark_count(self) -> int:
@@ -5236,13 +5039,13 @@ class OverlayWindow(QWidget):
         order they were drawn, in the frame's own pixels. Cached; see
         `InkLayers.covered_ink_image`.
         """
-        return self._ink_layers.covered_ink_image(self._frame, self._marks, count)
+        return self._ink_layers.covered_ink_image(self.desk.frame, self._marks, count)
 
     def _paint_marks(self, painter: QPainter) -> None:
         """The ink layer: `_marks`, clipped to the selection.
 
         Marks are stored in this widget's own window coordinates -- the
-        same space `_selection` lives in (see the class docstring) -- so a
+        same space `selection.rect` lives in (see the class docstring) -- so a
         re-frame never touches a mark's own points, only where the clip
         rect sits over them. A mark whose points fall outside the clip
         simply isn't painted this frame; it stays in `_marks` and reappears
@@ -5258,7 +5061,7 @@ class OverlayWindow(QWidget):
         ):
             return
         painter.save()
-        painter.setClipRect(QRectF(self._selection))
+        painter.setClipRect(QRectF(self.selection.rect))
         # No renumbering here. A StepMarker's number is assigned once, at
         # creation, by `next_step_number` -- which is what makes "delete step
         # 2 and 1/3 keep their own numbers" fall out for free, as shapes.py
@@ -5336,8 +5139,8 @@ class OverlayWindow(QWidget):
         widget_rect = QRectF(self.rect())
         path = QPainterPath()
         path.addRect(widget_rect)
-        if self._selection is not None:
-            local_selection = QRectF(self._selection).intersected(widget_rect)
+        if self.selection.rect is not None:
+            local_selection = QRectF(self.selection.rect).intersected(widget_rect)
             if not local_selection.isEmpty():
                 path.addRect(local_selection)
         path.setFillRule(Qt.FillRule.OddEvenFill)
@@ -5371,7 +5174,7 @@ class OverlayWindow(QWidget):
     def _paint_selection_stroke(self, painter: QPainter) -> None:
         # Inset half a pixel, like the reference's `x=0.5 y=0.5` rect, so a
         # 1px pen lands on a crisp pixel line instead of straddling two.
-        rect = QRectF(self._selection).adjusted(0.5, 0.5, -0.5, -0.5)
+        rect = QRectF(self.selection.rect).adjusted(0.5, 0.5, -0.5, -0.5)
         solid, dashed = self._stroke_pens()
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(solid)
@@ -5384,49 +5187,17 @@ class OverlayWindow(QWidget):
     # The geometry itself is `selectionframe`'s; these put this window's
     # selection into it, and are what the paint and press handlers call.
 
-    def _bracket_path(self, handle: Handle) -> QPainterPath:
-        """The filled L-bracket for one corner, in this widget's local
-        (window) coordinates. See `selectionframe.bracket_path`.
-        """
-        # QRectF, not the raw QRect `self._selection` -- QRect.right()/
-        # bottom() are inclusive (left + width - 1), which would throw every
-        # offset below off by one pixel against the QRectF math everywhere
-        # else in this class.
-        return selectionframe.bracket_path(QRectF(self._selection), handle)
-
-    def _edge_handle_rect(self, handle: Handle) -> QRectF:
-        """The rounded bar for one edge handle, in local (window)
-        coordinates. See `selectionframe.edge_handle_rect`.
-        """
-        # see the QRectF note in _bracket_path
-        return selectionframe.edge_handle_rect(QRectF(self._selection), handle)
-
-    def _corner_hit_rect(self, handle: Handle) -> QRectF:
-        """The invisible hit target for one corner, in local (window)
-        coordinates. See `selectionframe.corner_hit_rect`.
-        """
-        # see the QRectF note in _bracket_path
-        return selectionframe.corner_hit_rect(QRectF(self._selection), handle)
-
-    def _handle_at(self, pos: QPointF) -> Handle | None:
-        """Which handle (if any) a local-coordinate point falls in. See
-        `selectionframe.handle_at`.
-        """
-        if self._selection is None:
-            return None
-        return selectionframe.handle_at(QRectF(self._selection), pos)
-
     def _paint_corner_brackets(self, painter: QPainter) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(design.color("HANDLE"))
         for handle in _CORNER_HANDLES:
-            painter.drawPath(self._bracket_path(handle))
+            painter.drawPath(self.selection.bracket_path(handle))
 
     def _paint_edge_handles(self, painter: QPainter) -> None:
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(design.color("HANDLE"))
         for handle in _EDGE_HANDLES:
-            rect = self._edge_handle_rect(handle)
+            rect = self.selection.edge_handle_rect(handle)
             painter.drawRoundedRect(rect, self._EDGE_HANDLE_RADIUS, self._EDGE_HANDLE_RADIUS)
 
     # -- chips above the selection (SNX-43) ---------------------------------
@@ -5458,15 +5229,15 @@ class OverlayWindow(QWidget):
         singular at exactly one and plural otherwise, per the README's
         "1 mark" / "2 marks".
 
-        Width/height come from `self._selection`, already this widget's own
+        Width/height come from `self.selection.rect`, already this widget's own
         window-local *logical* pixels (see the class docstring) -- never
-        `self._frame.image`'s larger pixel size. That's what keeps this
+        `self.desk.frame.image`'s larger pixel size. That's what keeps this
         correct on a display with device pixel ratio above one, per the
         README's HiDPI note: "the dimension chip should report logical
         selection size."
         """
-        width = round(self._selection.width())
-        height = round(self._selection.height())
+        width = round(self.selection.rect.width())
+        height = round(self.selection.rect.height())
         # A recording has no marks and never will -- there is no
         # annotate-in-place for a video (docs/design/recording.md) -- so
         # counting them says "0 marks" over a region the user is about to
@@ -5502,7 +5273,7 @@ class OverlayWindow(QWidget):
         of the selection's monitor. See `selectionframe.chip_rects` for the
         placement and why it is what it is.
         """
-        sel = QRectF(self._selection)
+        sel = QRectF(self.selection.rect)
         bounds = self._chrome_bounds()
         chip_size = self._dimension_chip_size()
         pill_size = self._frozen_pill_size()
@@ -5629,11 +5400,11 @@ class OverlayWindow(QWidget):
         """
         if not self._eyedropper_active or self._cursor_pos is None:
             return
-        if self._selection is None or not QRectF(self._selection).contains(self._cursor_pos):
+        if self.selection.rect is None or not QRectF(self.selection.rect).contains(self._cursor_pos):
             return
 
         zoomed = loupe.magnified(
-            self._frame.image, self._cursor_pos, self._window_to_frame_scale()
+            self.desk.frame.image, self._cursor_pos, self.desk.frame_scale(self.rect())
         )
         if zoomed is None:
             return
@@ -5653,9 +5424,9 @@ class OverlayWindow(QWidget):
         """What `_paint_eyedropper` draws with the pointer at `cursor`,
         window-local: the loupe and its readout chip. Empty wherever it
         draws nothing."""
-        if cursor is None or self._selection is None:
+        if cursor is None or self.selection.rect is None:
             return QRegion()
-        if not QRectF(self._selection).contains(cursor):
+        if not QRectF(self.selection.rect).contains(cursor):
             return QRegion()
         margin = self._CHROME_REPAINT_MARGIN
         region = QRegion()
@@ -5683,7 +5454,7 @@ class OverlayWindow(QWidget):
         `loupe.rects` for the order the corners are tried in and why.
         """
         readout_size = self._eyedropper_readout_size(colour)
-        monitor = self._to_local_rect(self._monitor_at(self._to_absolute(cursor)))
+        monitor = self.desk.to_local_rect(self.desk.monitor_at(self.desk.to_absolute(cursor)))
         chrome = self._chrome_to_keep_clear()
         return loupe.rects(cursor, readout_size, monitor, chrome)
 
@@ -5730,8 +5501,8 @@ class OverlayWindow(QWidget):
             return [QRectF(cursor.x() - reach, cursor.y() - reach, 2 * reach, 2 * reach)]
         if (
             self._eyedropper_active
-            and self._selection is not None
-            and QRectF(self._selection).contains(cursor)
+            and self.selection.rect is not None
+            and QRectF(self.selection.rect).contains(cursor)
         ):
             # At least the pixels the loupe magnifies, and never less room
             # than a stroke gets.

@@ -51,7 +51,7 @@ class OverlayGroup:
 
     def show(self, primary: QRectF) -> OverlayWindow:
         """Show every window, starting on the one over `primary`."""
-        overlay = next(member for member in self._members if _span(member) == primary)
+        overlay = next(member for member in self._members if member.desk.span == primary)
         self._active = overlay
         for member in self._members:
             member.set_session_active(member is overlay)
@@ -60,7 +60,7 @@ class OverlayGroup:
         # whole session.
         for member in self._members:
             if member is not overlay:
-                member.show_on_screen(screen_for_geometry(_span(member)))
+                member.show_on_screen(screen_for_geometry(member.desk.span))
         overlay.show_on_screen(screen_for_geometry(primary))
         return overlay
 
@@ -90,7 +90,7 @@ class OverlayGroup:
         nothing selected, and otherwise only for a press or a key, and only
         with no ink to lose."""
         if (
-            active._selection is None
+            active.selection.rect is None
             or active._picking_window
             or active._picking_monitor
         ):
@@ -151,13 +151,9 @@ class OverlayGroup:
         member.show()
 
 
-def _span(member: OverlayWindow) -> QRectF:
-    return QRectF(member._frame.logical_origin, member._frame.logical_size)
-
-
 def _still_there(member: OverlayWindow, captured: Frame) -> QRectF:
     """What of `member`'s monitor the new capture holds, absolute logical --
     empty once that monitor has been unplugged."""
-    return _span(member).intersected(
+    return member.desk.span.intersected(
         QRectF(captured.logical_origin, captured.logical_size)
     )

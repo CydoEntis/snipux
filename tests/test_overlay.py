@@ -83,6 +83,7 @@ from snipux.overlay import (
     watermarking,
     window,
 )
+from snipux.overlay.desk import Desk
 from snipux.overlay.selectionframe import Handle, _HANDLE_CURSORS
 from snipux.overlaychrome import DelayCountdown, HintHUD, Toast
 from snipux.popovers import (
@@ -928,7 +929,7 @@ class TestEyedropperTool:
 
     def test_color_at_reads_the_frames_own_pixel_at_1x_scaling(self):
         overlay = self._overlay()
-        overlay._frame.image.setPixelColor(40, 60, self.MARKER)
+        overlay.desk.frame.image.setPixelColor(40, 60, self.MARKER)
 
         assert overlay.color_at(QPointF(40, 60)) == self.MARKER
 
@@ -956,7 +957,7 @@ class TestEyedropperTool:
             output_module, "copy_text_to_clipboard", lambda text: calls.append(text)
         )
         overlay = self._overlay()
-        overlay._frame.image.fill(QColor(0x3B, 0x82, 0xF6))  # the ticket's own #3b82f6
+        overlay.desk.frame.image.fill(QColor(0x3B, 0x82, 0xF6))  # the ticket's own #3b82f6
         overlay.set_eyedropper_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
@@ -1060,7 +1061,7 @@ class TestEyedropperLoupeClearsTheChrome:
     def test_just_above_the_bar_the_loupe_and_chip_clear_it(self):
         overlay = self._overlay()
         bar = QRectF(overlay._bar.geometry())
-        cursor = QPointF(bar.left() + 30, overlay._selection.bottom() - 4)
+        cursor = QPointF(bar.left() + 30, overlay.selection.rect.bottom() - 4)
 
         box, readout = self._rects(overlay, cursor)
 
@@ -1250,8 +1251,8 @@ class TestChromeFadesWhileAToolWorksUnderIt:
         overlay.set_eyedropper_active(True)
         under = QPointF(overlay._bar.geometry().center())
         marker = QColor(0x12, 0x34, 0x56)
-        scale_x, scale_y = overlay._window_to_frame_scale()
-        overlay._frame.image.setPixelColor(
+        scale_x, scale_y = overlay.desk.frame_scale(overlay.rect())
+        overlay.desk.frame.image.setPixelColor(
             int(under.x() * scale_x), int(under.y() * scale_y), marker
         )
         calls = []
@@ -1265,7 +1266,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
         overlay = self._overlay()
         overlay.set_eyedropper_active(True)
         bar = overlay._bar.geometry()
-        scale_x, scale_y = overlay._window_to_frame_scale()
+        scale_x, scale_y = overlay.desk.frame_scale(overlay.rect())
 
         def bar_pixels(image):
             return {
@@ -1748,7 +1749,7 @@ class TestDrawingTools:
     def test_press_on_a_handle_resizes_and_commits_no_mark(self):
         overlay = self._overlay(selection=QRect(0, 0, 100, 100))
         overlay._bar.select_tool("pen")
-        handle_pos = overlay._edge_handle_rect(Handle.RIGHT).center().toPoint()
+        handle_pos = overlay.selection.edge_handle_rect(Handle.RIGHT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=handle_pos)
         QTest.mouseMove(overlay, handle_pos + QPoint(30, 0))
@@ -1757,7 +1758,7 @@ class TestDrawingTools:
         )
 
         assert overlay.marks == ()
-        assert overlay._selection.width() != 100  # the resize itself did happen
+        assert overlay.selection.rect.width() != 100  # the resize itself did happen
 
     def test_committed_mark_takes_the_tools_own_colour_and_stroke(self):
         overlay = self._overlay()
@@ -1800,8 +1801,8 @@ class TestSelectionStroke:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(50, 50, 100, 80))
 
-        bracket_right = round(overlay._bracket_path(Handle.TOP_LEFT).boundingRect().right())
-        handle_left = round(overlay._edge_handle_rect(Handle.TOP).left())
+        bracket_right = round(overlay.selection.bracket_path(Handle.TOP_LEFT).boundingRect().right())
+        handle_left = round(overlay.selection.edge_handle_rect(Handle.TOP).left())
         assert bracket_right < handle_left  # otherwise there's no gap to sample
 
         rendered = overlay.grab().toImage()
@@ -2051,7 +2052,7 @@ class TestCornerBrackets:
         offset = overlay._CORNER_BRACKET_OFFSET
         length = tokens.Metric.CORNER_LEN
 
-        bounds = overlay._bracket_path(handle).boundingRect()
+        bounds = overlay.selection.bracket_path(handle).boundingRect()
 
         assert bounds.width() == pytest.approx(length)
         assert bounds.height() == pytest.approx(length)
@@ -2067,7 +2068,7 @@ class TestCornerBrackets:
         overlay = self._overlay()
         rendered = overlay.grab().toImage()
 
-        box_left = round(overlay._bracket_path(Handle.TOP_LEFT).boundingRect().left())
+        box_left = round(overlay.selection.bracket_path(Handle.TOP_LEFT).boundingRect().left())
         white_rows = 0
         for y in range(box_left, box_left + tokens.Metric.CORNER_LEN):
             # Sample a column comfortably inside the arm's length, away from
@@ -2093,11 +2094,11 @@ class TestEdgeHandles:
         sel = QRectF(self.SEL)
         long_, short = tokens.Metric.HANDLE_LONG, tokens.Metric.HANDLE_SHORT
 
-        top = overlay._edge_handle_rect(Handle.TOP)
+        top = overlay.selection.edge_handle_rect(Handle.TOP)
         assert (top.width(), top.height()) == (long_, short)
         assert top.center().x() == pytest.approx(sel.center().x())
 
-        left = overlay._edge_handle_rect(Handle.LEFT)
+        left = overlay.selection.edge_handle_rect(Handle.LEFT)
         assert (left.width(), left.height()) == (short, long_)
         assert left.center().y() == pytest.approx(sel.center().y())
 
@@ -2106,7 +2107,7 @@ class TestEdgeHandles:
         rendered = overlay.grab().toImage()
 
         for handle in (Handle.TOP, Handle.BOTTOM, Handle.LEFT, Handle.RIGHT):
-            center = overlay._edge_handle_rect(handle).center()
+            center = overlay.selection.edge_handle_rect(handle).center()
             sampled = pixel(rendered, round(center.x()), round(center.y()))
             assert sampled == QColor(255, 255, 255), handle
 
@@ -2214,11 +2215,11 @@ class TestReframing:
     def test_dragging_an_edge_handle_moves_only_that_edge(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._edge_handle_rect(Handle.TOP).center().toPoint()
+        press = overlay.selection.edge_handle_rect(Handle.TOP).center().toPoint()
 
         self._drag(overlay, press, QPoint(175, 60))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         # Top moved to the drag target; every other edge -- in particular
         # the opposite (bottom) edge -- is exactly where it started.
         assert (sel.x(), sel.y()) == (100, 60)
@@ -2230,11 +2231,11 @@ class TestReframing:
         # checking.
         overlay = self._overlay(size=(500, 500))
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._corner_hit_rect(Handle.BOTTOM_RIGHT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.BOTTOM_RIGHT).center().toPoint()
 
         self._drag(overlay, press, QPoint(320, 280))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         # Top-left corner (the anchor for a bottom-right drag) is untouched.
         assert (sel.x(), sel.y()) == (100, 100)
         assert (sel.width(), sel.height()) == (220, 180)
@@ -2242,24 +2243,24 @@ class TestReframing:
     def test_drag_cannot_shrink_below_the_minimum_size_in_tokens(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._edge_handle_rect(Handle.RIGHT).center().toPoint()
+        press = overlay.selection.edge_handle_rect(Handle.RIGHT).center().toPoint()
 
         # Dragged well past the left (anchor) edge, which would invert the
         # rect if nothing stopped it.
         self._drag(overlay, press, QPoint(50, 150))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.x() == 100  # anchor edge never moved
         assert sel.width() == tokens.Metric.SEL_MIN_W == 16
 
     def test_drag_keeps_the_selection_clear_of_the_left_edge(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
         self._drag(overlay, press, QPoint(-50, -50))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.x() == 0  # x >= 0
         # y >= 52 (clear of the hint HUD) only applies while hints are on;
         # this overlay's default is now off (SNX-65), so the top edge is
@@ -2270,11 +2271,11 @@ class TestReframing:
     def test_drag_keeps_the_selection_inside_the_window(self):
         overlay = self._overlay(size=(400, 400))
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._corner_hit_rect(Handle.BOTTOM_RIGHT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.BOTTOM_RIGHT).center().toPoint()
 
         self._drag(overlay, press, QPoint(900, 900))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.x() + sel.width() <= overlay.width()
         assert sel.y() + sel.height() <= overlay.height()
 
@@ -2284,11 +2285,11 @@ class TestReframing:
         # The bar now moves inside or above the selection instead.
         overlay = self._overlay(size=(400, 400))
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._edge_handle_rect(Handle.BOTTOM).center().toPoint()
+        press = overlay.selection.edge_handle_rect(Handle.BOTTOM).center().toPoint()
 
         self._drag(overlay, press, QPoint(175, 399))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.y() + sel.height() >= overlay.height() - 1
 
 
@@ -2308,7 +2309,7 @@ class TestHandlePressDoesNotStartAStroke:
 
     def test_press_on_a_handle_starts_a_resize_not_a_stroke(self):
         overlay = self._overlay()
-        press = overlay._corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
 
@@ -2319,14 +2320,14 @@ class TestHandlePressDoesNotStartAStroke:
 
     def test_press_away_from_every_handle_starts_no_resize(self):
         overlay = self._overlay()
-        original = QRect(overlay._selection)
+        original = QRect(overlay.selection.rect)
 
         QTest.mousePress(
             overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 90)
         )  # deep inside the selection, nowhere near a handle
 
         assert overlay._active_handle is None
-        assert overlay._selection == original
+        assert overlay.selection.rect == original
 
 
 class TestRegionDragToCreate:
@@ -2349,18 +2350,18 @@ class TestRegionDragToCreate:
 
     def test_drag_on_a_fresh_overlay_creates_a_selection_that_follows_the_cursor(self):
         overlay = self._overlay()
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
         QTest.mouseMove(overlay, QPoint(150, 120))
 
         # Still mid-drag, not yet released, but already visible and
         # tracking the cursor, per "follows the cursor... during the drag."
-        assert overlay._selection == QRect(50, 50, 100, 70)
+        assert overlay.selection.rect == QRect(50, 50, 100, 70)
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(150, 120))
 
-        assert overlay._selection == QRect(50, 50, 100, 70)
+        assert overlay.selection.rect == QRect(50, 50, 100, 70)
 
     def test_release_commits_the_selection_and_shows_bar_chips_and_handles(self):
         overlay = self._overlay()
@@ -2369,9 +2370,9 @@ class TestRegionDragToCreate:
 
         self._drag(overlay, QPoint(50, 50), QPoint(150, 120))
 
-        assert overlay._selection == QRect(50, 50, 100, 70)
+        assert overlay.selection.rect == QRect(50, 50, 100, 70)
         assert overlay._bar.isVisible()
-        # The dimension chip reads live off `_selection` -- confirming it
+        # The dimension chip reads live off `selection.rect` -- confirming it
         # reports this selection's own size is what "chips appear" reduces
         # to, since the chip itself is painted, not a separately-gated
         # child widget.
@@ -2379,17 +2380,17 @@ class TestRegionDragToCreate:
         assert size_text == "100 × 70"
         # A handle now hit-tests against the freshly-created selection, the
         # same corner-bracket geometry every other mode's selection gets.
-        corner = overlay._corner_hit_rect(Handle.BOTTOM_RIGHT).center()
-        assert overlay._handle_at(corner) is Handle.BOTTOM_RIGHT
+        corner = overlay.selection.corner_hit_rect(Handle.BOTTOM_RIGHT).center()
+        assert overlay.selection.handle_at(corner) is Handle.BOTTOM_RIGHT
 
     def test_selection_created_by_a_drag_can_then_be_reframed_by_its_handles(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
         self._drag(overlay, press, QPoint(60, 60))
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         # Bottom-right corner (the anchor for a top-left drag) is untouched
         # -- exactly `TestReframing`'s own re-framing assertions, run here
         # against a selection this ticket's own drag produced rather than
@@ -2403,19 +2404,19 @@ class TestRegionDragToCreate:
         # 5x4: under both tokens.Metric.SEL_MIN_W and SEL_MIN_H (16x16).
         self._drag(overlay, QPoint(50, 50), QPoint(55, 54))
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_plain_click_with_no_movement_leaves_no_selection(self):
         overlay = self._overlay()
 
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_press_on_an_existing_selections_handle_resizes_it_not_a_new_drag(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(50, 50, 100, 80))
-        press = overlay._corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
 
@@ -2428,7 +2429,7 @@ class TestRegionDragToCreate:
 
         # The original selection survives (aside from the resize itself),
         # rather than being replaced by a fresh drag-created rect.
-        assert overlay._selection is not None
+        assert overlay.selection.rect is not None
 
 
 class TestUndoRedoClear:
@@ -3273,7 +3274,7 @@ class TestFloatingBarPositioning:
             selection.center().x(), abs=1
         )
         # QRectF, not QRect.bottom(): the latter is inclusive
-        # (top + height - 1), the same one-pixel trap `_bracket_path`
+        # (top + height - 1), the same one-pixel trap `selection.bracket_path`
         # documents elsewhere in overlay.py.
         expected_top = QRectF(selection).bottom() + self.OFFSET
         assert bar.geometry().top() == expected_top
@@ -3720,7 +3721,7 @@ class TestTheBarWithNoRoomAnywhere:
         return overlay
 
     def _whole(self, overlay: OverlayWindow) -> OverlayWindow:
-        monitor = overlay._monitor_geometries[0].toRect()
+        monitor = overlay.desk.monitors[0].toRect()
         overlay.set_selection(QRect(0, 0, monitor.width(), monitor.height()))
         assert overlay._bar.isVisible()
         return overlay
@@ -3943,7 +3944,7 @@ class TestTheBarWithNoRoomAnywhere:
         _drag_bar(overlay._bar, QPointF(0, -250))
         bar = overlay._bar.geometry()
         assert overlay._bar.isVisible()
-        assert QRectF(overlay._selection).contains(QRectF(bar))
+        assert QRectF(overlay.selection.rect).contains(QRectF(bar))
 
         rendered = overlay.rendered_image()
 
@@ -4386,7 +4387,7 @@ class TestFloatingBarIntegration:
 
         assert overlay._bar.isVisible()
         # QRectF, not selection.bottom(): QRect.bottom() is inclusive
-        # (top + height - 1), same one-pixel trap `_bracket_path` already
+        # (top + height - 1), same one-pixel trap `selection.bracket_path` already
         # documents elsewhere in overlay.py.
         expected_top = QRectF(selection).bottom() + tokens.BarMetric.BAR_OFFSET_Y
         assert overlay._bar.geometry().top() == expected_top
@@ -4623,12 +4624,12 @@ class TestADragEndsWithoutItsRelease:
         _send_mouse(overlay, "press", QPoint(300, 300), self.LEFT)
         assert overlay._active_handle is not None
         _send_mouse(overlay, "move", QPoint(320, 320), self.LEFT)
-        reframed = QRect(overlay._selection)
+        reframed = QRect(overlay.selection.rect)
 
         _send_mouse(overlay, "move", QPoint(380, 380), self.NONE)
 
         assert overlay._active_handle is None
-        assert overlay._selection == reframed
+        assert overlay.selection.rect == reframed
 
     def test_a_lost_release_keeps_the_region_its_last_move_drew(self):
         frame = make_frame(image_size=(400, 400), logical_size=(400, 400))
@@ -4639,7 +4640,7 @@ class TestADragEndsWithoutItsRelease:
         _send_mouse(overlay, "move", QPoint(390, 390), self.NONE)
 
         assert overlay._region_drag_anchor is None
-        assert overlay._selection == QRect(100, 100, 200, 150)
+        assert overlay.selection.rect == QRect(100, 100, 200, 150)
 
 
 class TestBlackoutBakesItsFill:
@@ -5452,12 +5453,12 @@ class TestStylePopoverOverlayIntegration:
         overlay = _styled_overlay()
         overlay._bar.select_tool("pen")
         QTest.mouseClick(overlay._bar._style_dot, Qt.MouseButton.LeftButton)
-        selection = QRect(overlay._selection)
+        selection = QRect(overlay.selection.rect)
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert not overlay._style_popover.isVisible()
-        assert overlay._selection == selection
+        assert overlay.selection.rect == selection
 
     def test_the_tool_hint_gives_way_to_it_and_comes_back(self):
         overlay = _styled_overlay()
@@ -5567,7 +5568,7 @@ class TestOverlayWindowToasts:
     def test_pick_color_at_shows_what_was_copied(self, monkeypatch):
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
         overlay = self._overlay()
-        overlay._frame.image.fill(QColor(0x3B, 0x82, 0xF6))
+        overlay.desk.frame.image.fill(QColor(0x3B, 0x82, 0xF6))
 
         overlay.pick_color_at(QPointF(50, 50))
 
@@ -5936,7 +5937,7 @@ class TestCaptureModePopoverOverlayIntegration:
         stayed invisible until a wider mode was picked -- and,
         symmetrically, why switching *back* to Region is where a bar left
         sized for that wider label would show up. Full screen (unlike
-        Region) also changes `_selection`, which already forced a
+        Region) also changes `selection.rect`, which already forced a
         reposition through `set_selection` before this ticket; picking
         Region again changes only the label, so this is the case that
         isolates `set_capture_mode` itself needing to reposition.
@@ -5953,17 +5954,17 @@ class TestCaptureModePopoverOverlayIntegration:
         overlay._toggle_capture_popover()
         full_screen_label = tokens.CAPTURE_MODES[2][0]
         QTest.mouseClick(overlay._popover._rows[full_screen_label], Qt.MouseButton.LeftButton)
-        expected_center = round(overlay._selection.center().x())
+        expected_center = round(overlay.selection.rect.center().x())
         assert abs(overlay._bar.geometry().center().x() - expected_center) <= 1
 
         overlay._toggle_capture_popover()
         region_label = tokens.CAPTURE_MODES[0][0]
         QTest.mouseClick(overlay._popover._rows[region_label], Qt.MouseButton.LeftButton)
 
-        # Region never touches `_selection` on its own, so the selection
+        # Region never touches `selection.rect` on its own, so the selection
         # -- and therefore where the bar ought to be centred -- is
         # unchanged from the Full screen pick above.
-        assert round(overlay._selection.center().x()) == expected_center
+        assert round(overlay.selection.rect.center().x()) == expected_center
         assert abs(overlay._bar.geometry().center().x() - expected_center) <= 1
 
     def test_cycling_the_delay_row_updates_the_overlays_delay(self):
@@ -6207,7 +6208,7 @@ class TestFamilyMenuOverlayIntegration:
 
         assert not menu.isVisible()
         assert overlay._bar.active_tool == original
-        assert overlay._selection == QRect(400, 200, 400, 300)
+        assert overlay.selection.rect == QRect(400, 200, 400, 300)
 
     def test_esc_closes_an_open_menu_and_nothing_else(self):
         overlay = self._overlay()
@@ -6223,7 +6224,7 @@ class TestFamilyMenuOverlayIntegration:
 
         assert not menu.isVisible()
         assert len(overlay.marks) == 1
-        assert overlay._selection == QRect(400, 200, 400, 300)
+        assert overlay.selection.rect == QRect(400, 200, 400, 300)
 
     def test_it_opens_above_the_bar_centred_on_its_slot(self):
         overlay = self._overlay()
@@ -6295,7 +6296,7 @@ class TestFamilyMenuRowsStayClickable:
             # the bar inside its foot rather than above it.
             overlay.set_selection(QRect(margin, height - 104, width - 2 * margin, 100))
         QApplication.processEvents()
-        bar, selection = overlay._bar.geometry(), overlay._selection
+        bar, selection = overlay._bar.geometry(), overlay.selection.rect
         if placement == "below":
             assert bar.top() > selection.bottom()
         else:
@@ -6702,7 +6703,7 @@ def _close_stray_toplevel_windows() -> None:
 class TestCaptureModeWindowIntegration:
     """SNX-48 AC: picking Window in the popover arms hover-preview/click-
     to-snap picking on `OverlayWindow` itself -- sourced from a
-    `GeometryProvider` -- producing a `_selection` that stays open for
+    `GeometryProvider` -- producing a `selection.rect` that stays open for
     re-framing and in-place annotation instead of being confirmed into a
     separate editor.
     """
@@ -6767,7 +6768,7 @@ class TestCaptureModeWindowIntegration:
         self._pick_window_mode(overlay)
 
         assert overlay._picking_window
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_hover_previews_the_window_under_the_cursor(self):
         overlay = self._overlay(_FakeWindowProvider(self.WINDOW_RECT))
@@ -6775,18 +6776,18 @@ class TestCaptureModeWindowIntegration:
 
         QTest.mouseMove(overlay, self.HIT_POINT)
 
-        assert overlay._selection == self.WINDOW_RECT.toRect()
+        assert overlay.selection.rect == self.WINDOW_RECT.toRect()
 
     def test_hover_clears_on_a_miss(self):
         overlay = self._overlay(_FakeWindowProvider(self.WINDOW_RECT))
         self._pick_window_mode(overlay)
         QTest.mouseMove(overlay, self.HIT_POINT)
-        assert overlay._selection is not None
+        assert overlay.selection.rect is not None
         assert overlay.childAt(self.MISS_POINT) is None, "the miss point is under chrome"
 
         QTest.mouseMove(overlay, self.MISS_POINT)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_click_snaps_the_selection_and_disarms_picking(self):
         overlay = self._overlay(_FakeWindowProvider(self.WINDOW_RECT))
@@ -6794,7 +6795,7 @@ class TestCaptureModeWindowIntegration:
 
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
 
-        assert overlay._selection == self.WINDOW_RECT.toRect()
+        assert overlay.selection.rect == self.WINDOW_RECT.toRect()
         assert not overlay._picking_window
 
     def test_click_on_a_miss_leaves_picking_armed(self):
@@ -6804,7 +6805,7 @@ class TestCaptureModeWindowIntegration:
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.MISS_POINT)
 
         assert overlay._picking_window
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_selection_from_window_mode_is_reframable_like_a_dragged_one(self):
         # Mirrors TestDimensionChipLiveUpdate's own pattern above: `press`
@@ -6814,7 +6815,7 @@ class TestCaptureModeWindowIntegration:
         overlay = self._overlay(_FakeWindowProvider(self.WINDOW_RECT))
         self._pick_window_mode(overlay)
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
-        press = overlay._edge_handle_rect(Handle.RIGHT).center().toPoint()
+        press = overlay.selection.edge_handle_rect(Handle.RIGHT).center().toPoint()
         target = QPoint(120, 115)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
@@ -6823,7 +6824,7 @@ class TestCaptureModeWindowIntegration:
 
         # left/top/bottom stay anchored at the window-mode rect's own
         # edges (30, 90, 80); only the dragged right edge moves, to 120.
-        assert overlay._selection == QRect(30, 90, 90, 50)
+        assert overlay.selection.rect == QRect(30, 90, 90, 50)
 
     def test_selection_from_window_mode_can_be_annotated(self):
         overlay = self._overlay(_FakeWindowProvider(self.WINDOW_RECT))
@@ -6882,7 +6883,7 @@ class TestCaptureModeWindowIntegration:
 
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
 
-        assert overlay._selection == self.WINDOW_RECT.toRect()
+        assert overlay.selection.rect == self.WINDOW_RECT.toRect()
 
     def test_the_real_windows_provider_snaps_an_enumerated_window(self, monkeypatch):
         # The Windows counterpart: `EnumWindows`/`DwmGetWindowAttribute`,
@@ -6905,7 +6906,7 @@ class TestCaptureModeWindowIntegration:
 
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
 
-        assert overlay._selection == self.WINDOW_RECT.toRect()
+        assert overlay.selection.rect == self.WINDOW_RECT.toRect()
 
 
 class TestInstantCapture:
@@ -7321,7 +7322,7 @@ class TestCommitToRecord:
 
 
 class TestCaptureModeFullScreenIntegration:
-    """SNX-48 AC: picking Full screen in the popover sets `_selection` to
+    """SNX-48 AC: picking Full screen in the popover sets `selection.rect` to
     the whole display the cursor is on, immediately -- no drag or click
     needed past picking the row -- on a desk with one monitor. With more it
     arms, previews the monitor under the pointer and takes the one clicked
@@ -7353,7 +7354,7 @@ class TestCaptureModeFullScreenIntegration:
 
         self._pick_full_screen(overlay)
 
-        assert overlay._selection == QRect(0, 0, 600, 600)
+        assert overlay.selection.rect == QRect(0, 0, 600, 600)
 
     def test_with_two_monitors_it_previews_the_one_the_cursor_last_moved_over(self):
         left = QRectF(0, 0, 250, 600)
@@ -7368,13 +7369,13 @@ class TestCaptureModeFullScreenIntegration:
 
         self._pick_full_screen(overlay)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._picking_monitor
         assert overlay._hovered_monitor == left
 
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 300))
 
-        assert overlay._selection == left.toRect()
+        assert overlay.selection.rect == left.toRect()
 
     def test_with_no_prior_cursor_move_the_preview_opens_where_the_os_has_the_pointer(
         self, monkeypatch
@@ -7395,14 +7396,14 @@ class TestCaptureModeFullScreenIntegration:
     def test_selection_from_full_screen_is_reframable_like_a_dragged_one(self):
         overlay = self._overlay()
         self._pick_full_screen(overlay)
-        press = overlay._edge_handle_rect(Handle.BOTTOM).center().toPoint()
+        press = overlay.selection.edge_handle_rect(Handle.BOTTOM).center().toPoint()
         target = QPoint(300, 300)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
         QTest.mouseMove(overlay, target)
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=target)
 
-        assert overlay._selection == QRect(0, 0, 600, 300)
+        assert overlay.selection.rect == QRect(0, 0, 600, 300)
 
     def test_selection_from_full_screen_can_be_annotated(self):
         overlay = self._overlay()
@@ -7534,8 +7535,8 @@ class TestCaptureModeDelayIntegration:
         # Identity, not just equal content: this must be the frame the
         # fake backend handed back through `_registry.capture()`, never
         # the original `frame` the constructor was given.
-        assert overlay._frame is regrabbed_frame
-        assert overlay._frame is not original_frame
+        assert overlay.desk.frame is regrabbed_frame
+        assert overlay.desk.frame is not original_frame
 
     def test_the_overlay_reopens_once_the_countdown_reaches_zero(self):
         regrabbed_frame = make_frame(image_size=(600, 600), logical_size=(600, 600))
@@ -7552,7 +7553,7 @@ class TestCaptureModeDelayIntegration:
         assert not overlay._countdown.isVisible()
         # The stale selection described the *old* content; it's cleared
         # rather than carried over onto the new frame's pixels.
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_reopened_overlay_keeps_the_tool_colour_and_stroke_the_user_chose(self):
         regrabbed_frame = make_frame(image_size=(600, 600), logical_size=(600, 600))
@@ -7609,7 +7610,7 @@ class TestCaptureModeDelayIntegration:
         _wait_for_the_grab(overlay)
 
         assert overlay.isVisible()
-        assert overlay._frame is original_frame
+        assert overlay.desk.frame is original_frame
         assert overlay._toast.isVisible()
         assert "capture failed" in overlay._toast._text_label.text()
 
@@ -7680,8 +7681,8 @@ class TestCaptureModeDelayIntegration:
         assert overlay.counting_down
         self._wait_out(overlay)
         assert overlay.isVisible()
-        assert overlay._frame is fresh
-        assert overlay._selection == QRect(50, 60, 200, 140)
+        assert overlay.desk.frame is fresh
+        assert overlay.selection.rect == QRect(50, 60, 200, 140)
         overlay.close()
 
     def test_the_picture_a_delay_was_waited_out_for_can_be_dragged_on(self):
@@ -7693,7 +7694,7 @@ class TestCaptureModeDelayIntegration:
         self._drag(overlay)
 
         assert overlay.isVisible() and not overlay.counting_down
-        assert overlay._selection == QRect(50, 60, 200, 140)
+        assert overlay.selection.rect == QRect(50, 60, 200, 140)
         overlay.close()
 
     def test_setting_another_delay_is_asking_for_another_wait(self):
@@ -7729,7 +7730,7 @@ class TestCaptureModeDelayIntegration:
         self._wait_out(overlay)
 
         assert overlay.isVisible()
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         overlay.close()
 
     # -- nothing of the old picture is in the new one ------------------------
@@ -7770,16 +7771,16 @@ class TestCaptureModeDelayIntegration:
         overlay.replace_frame(make_frame(image_size=size, logical_size=size))
 
         assert (overlay.width(), overlay.height()) == size
-        assert overlay._monitor_geometries == [screen]
+        assert overlay.desk.monitors == [screen]
         overlay.close()
 
     def test_an_unchanged_desk_keeps_the_monitors_it_was_given(self):
         overlay = self._overlay()
-        before = list(overlay._monitor_geometries)
+        before = list(overlay.desk.monitors)
 
         overlay.replace_frame(make_frame(image_size=(600, 600), logical_size=(600, 600)))
 
-        assert overlay._monitor_geometries == before
+        assert overlay.desk.monitors == before
         overlay.close()
 
     def test_delay_off_captures_immediately_with_no_hide_or_countdown(self):
@@ -7866,7 +7867,7 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
             overlay._delay_timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
-        assert overlay._frame is regrabbed
+        assert overlay.desk.frame is regrabbed
         assert overlay.isVisible()
         assert overlay._picking_window, "the picked mode was lost across the wait"
 
@@ -7929,7 +7930,7 @@ class TestDimensionChipText:
     def test_reads_logical_size_not_physical_pixels_under_scaling(self):
         # The image is 2x the logical size -- a devicePixelRatio-2 display
         # -- so a read of the frame's own pixel geometry (rather than the
-        # window-local logical `_selection` this window already keeps, per
+        # window-local logical `selection.rect` this window already keeps, per
         # the class docstring) would double every number here.
         frame = make_frame(image_size=(1200, 800), logical_size=(600, 400))
         overlay = OverlayWindow(frame)
@@ -7988,7 +7989,7 @@ class TestDimensionChipLiveUpdate:
         overlay.set_selection(QRect(100, 100, 150, 100))
         before, _ = overlay._dimension_chip_texts()
         assert before == "150 × 100"
-        press = overlay._edge_handle_rect(Handle.RIGHT).center().toPoint()
+        press = overlay.selection.edge_handle_rect(Handle.RIGHT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
         QTest.mouseMove(overlay, QPoint(300, 150))  # still mid-drag, no release yet
@@ -8015,7 +8016,7 @@ class TestDimensionChipGeometry:
 
         rect = overlay._dimension_chip_rect()
 
-        assert rect.left() == pytest.approx(overlay._selection.left())
+        assert rect.left() == pytest.approx(overlay.selection.rect.left())
 
     def test_sits_the_token_offset_above_the_selections_top_edge(self):
         overlay = self._overlay()
@@ -8023,7 +8024,7 @@ class TestDimensionChipGeometry:
         rect = overlay._dimension_chip_rect()
 
         assert rect.top() == pytest.approx(
-            overlay._selection.top() - tokens.Metric.CHIP_OFFSET_Y
+            overlay.selection.rect.top() - tokens.Metric.CHIP_OFFSET_Y
         )
 
     def test_grows_to_fit_a_longer_mark_count_reading(self):
@@ -8052,7 +8053,7 @@ class TestFrozenPillGeometry:
 
     def test_right_aligned_to_the_selections_right_edge(self):
         overlay = self._overlay()
-        sel = QRectF(overlay._selection)  # QRect.right() is inclusive; QRectF's isn't
+        sel = QRectF(overlay.selection.rect)  # QRect.right() is inclusive; QRectF's isn't
 
         rect = overlay._frozen_pill_rect()
 
@@ -8064,7 +8065,7 @@ class TestFrozenPillGeometry:
         rect = overlay._frozen_pill_rect()
 
         assert rect.top() == pytest.approx(
-            overlay._selection.top() - tokens.Metric.CHIP_OFFSET_Y
+            overlay.selection.rect.top() - tokens.Metric.CHIP_OFFSET_Y
         )
 
     def test_sits_at_the_same_height_as_the_dimension_chip(self):
@@ -8366,16 +8367,16 @@ class TestReframingClearsTheShownHUD:
         QTest.qWaitForWindowExposed(overlay)
         assert overlay._hud.isVisible()
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
         QTest.mouseMove(overlay, QPoint(-50, -50))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(-50, -50))
 
         # QRect.bottom() is inclusive (top + height - 1) -- the same trap
-        # `_bracket_path`/`FloatingBarIntegration` already document -- so
+        # `selection.bracket_path`/`FloatingBarIntegration` already document -- so
         # the clamped selection's top must clear it, not just equal it.
-        assert overlay._selection.y() > overlay._hud.geometry().bottom()
+        assert overlay.selection.rect.y() > overlay._hud.geometry().bottom()
 
     def test_dragging_the_top_left_corner_off_screen_reaches_the_top_with_hints_off(self):
         # SNX-65 AC: "the selection can use the screen space the HUD
@@ -8388,13 +8389,13 @@ class TestReframingClearsTheShownHUD:
         QTest.qWaitForWindowExposed(overlay)
         assert not overlay._hud.isVisible()
         overlay.set_selection(QRect(100, 100, 150, 100))
-        press = overlay._corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
+        press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
         QTest.mouseMove(overlay, QPoint(-50, -50))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(-50, -50))
 
-        assert overlay._selection.y() == 0
+        assert overlay.selection.rect.y() == 0
 
 
 class TestHintHUDExcludedFromExport:
@@ -8595,7 +8596,7 @@ class TestKeyboardNudge:
     exactly as a drag does; nothing moves while a text mark is being typed
     into.
 
-    Every assertion here reads `overlay._selection`, a plain `QRect` in
+    Every assertion here reads `overlay.selection.rect`, a plain `QRect` in
     this window's own logical coordinate space (the class docstring's
     "window coordinates") -- nothing in `_nudge_selection` ever touches an
     image or a physical pixel, so a press moving it by exactly one unit
@@ -8616,7 +8617,7 @@ class TestKeyboardNudge:
 
         QTest.keyClick(overlay, Qt.Key.Key_Right)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.x(), sel.y()) == (101, 100)
         assert (sel.width(), sel.height()) == (150, 100)
 
@@ -8628,7 +8629,7 @@ class TestKeyboardNudge:
         QTest.keyClick(overlay, Qt.Key.Key_Left)
         QTest.keyClick(overlay, Qt.Key.Key_Up)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.x(), sel.y()) == (98, 100)
         assert (sel.width(), sel.height()) == (150, 100)
 
@@ -8637,7 +8638,7 @@ class TestKeyboardNudge:
 
         QTest.keyClick(overlay, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.x(), sel.y()) == (100, 110)
 
     def test_alt_right_grows_from_the_bottom_right_corner(self):
@@ -8645,7 +8646,7 @@ class TestKeyboardNudge:
 
         QTest.keyClick(overlay, Qt.Key.Key_Right, Qt.KeyboardModifier.AltModifier)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.x(), sel.y()) == (100, 100)  # top-left anchor unmoved
         assert (sel.width(), sel.height()) == (151, 100)
 
@@ -8654,7 +8655,7 @@ class TestKeyboardNudge:
 
         QTest.keyClick(overlay, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.x(), sel.y()) == (100, 100)
         assert (sel.width(), sel.height()) == (149, 100)
 
@@ -8667,7 +8668,7 @@ class TestKeyboardNudge:
             Qt.KeyboardModifier.AltModifier | Qt.KeyboardModifier.ShiftModifier,
         )
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.width(), sel.height()) == (150, 110)
 
     def test_alt_arrow_stops_at_the_same_minimum_a_drag_stops_at(self):
@@ -8676,7 +8677,7 @@ class TestKeyboardNudge:
         for _ in range(3):
             QTest.keyClick(overlay, Qt.Key.Key_Left, Qt.KeyboardModifier.AltModifier)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.x() == 100  # top-left anchor never moves for this handle
         assert sel.width() == tokens.Metric.SEL_MIN_W == 16
 
@@ -8688,7 +8689,7 @@ class TestKeyboardNudge:
         for _ in range(20):
             QTest.keyClick(overlay, Qt.Key.Key_Up)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert (sel.x(), sel.y()) == (0, 0)
         assert (sel.width(), sel.height()) == (150, 100)  # size untouched by a plain move
 
@@ -8700,7 +8701,7 @@ class TestKeyboardNudge:
         for _ in range(20):
             QTest.keyClick(overlay, Qt.Key.Key_Down)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.x() == overlay.width() - sel.width() == 160
         assert sel.y() == overlay.height() - sel.height() == 160
 
@@ -8713,7 +8714,7 @@ class TestKeyboardNudge:
         for _ in range(50):
             QTest.keyClick(overlay, Qt.Key.Key_Right, Qt.KeyboardModifier.ShiftModifier)
 
-        sel = overlay._selection
+        sel = overlay.selection.rect
         assert sel.x() + sel.width() == overlay.width()
 
     def test_the_size_chip_updates_from_a_nudge_without_a_mouse_release(self):
@@ -8732,7 +8733,7 @@ class TestKeyboardNudge:
         # _shortcuts_suppressed() to see, without the window ever being
         # shown.
         overlay = self._overlay()
-        before = QRect(overlay._selection)
+        before = QRect(overlay.selection.rect)
         label = QLineEdit(overlay)
         label.setFocus()
 
@@ -8740,7 +8741,7 @@ class TestKeyboardNudge:
         QTest.keyClick(overlay, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
         QTest.keyClick(overlay, Qt.Key.Key_Right, Qt.KeyboardModifier.AltModifier)
 
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
 
 
 class TestKeyboardEnter:
@@ -8984,7 +8985,7 @@ class TestKeyboardEscapeTwoStage:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay.isVisible()
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
@@ -9380,8 +9381,8 @@ class TestOpenOverlay:
         assert isinstance(result, OverlayWindow)
         assert result.isVisible()
         assert not result.isFullScreen()
-        assert result._frame is frame
-        assert result._monitor_geometries == geometries
+        assert result.desk.frame is frame
+        assert result.desk.monitors == geometries
 
     def test_wayland_single_monitor_uses_the_frame_uncropped(self):
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
@@ -9389,8 +9390,8 @@ class TestOpenOverlay:
 
         result = open_overlay(frame, geometries, wayland=True)
 
-        assert result._frame is frame
-        assert result._monitor_geometries == geometries
+        assert result.desk.frame is frame
+        assert result.desk.monitors == geometries
         assert result._on_dismissed is None
 
     def test_wayland_multi_monitor_crops_the_primary_window_to_its_own_monitor(self):
@@ -9399,9 +9400,9 @@ class TestOpenOverlay:
 
         result = open_overlay(frame, geometries, wayland=True)
 
-        assert result._frame.logical_origin == geometries[0].topLeft()
-        assert result._frame.logical_size == geometries[0].size()
-        assert result._monitor_geometries == geometries
+        assert result.desk.frame.logical_origin == geometries[0].topLeft()
+        assert result.desk.frame.logical_size == geometries[0].size()
+        assert result.desk.monitors == geometries
         assert result._on_dismissed is not None
 
     def test_wayland_multi_monitor_builds_one_stationary_overlay_per_output(self):
@@ -9421,10 +9422,10 @@ class TestOpenOverlay:
 
         assert sorted(
             (
-                member._frame.logical_origin.x(),
-                member._frame.logical_origin.y(),
-                member._frame.logical_size.width(),
-                member._frame.logical_size.height(),
+                member.desk.frame.logical_origin.x(),
+                member.desk.frame.logical_origin.y(),
+                member.desk.frame.logical_size.width(),
+                member.desk.frame.logical_size.height(),
             )
             for member in members
         ) == sorted(
@@ -9459,7 +9460,7 @@ class TestOpenOverlay:
         real_show = OverlayWindow.show_on_screen
 
         def recording_show(self, screen):
-            shown.append(QRectF(self._frame.logical_origin, self._frame.logical_size))
+            shown.append(self.desk.span)
             real_show(self, screen)
 
         monkeypatch.setattr(OverlayWindow, "show_on_screen", recording_show)
@@ -9506,8 +9507,8 @@ class TestOpenOverlay:
         assert other._picking_window is True
         assert other._chooser.row.isVisible()
         assert not result._chooser.row.isVisible()
-        assert other._frame.logical_origin == geometries[1].topLeft()
-        assert result._frame.logical_origin == geometries[0].topLeft()
+        assert other.desk.frame.logical_origin == geometries[1].topLeft()
+        assert result.desk.frame.logical_origin == geometries[0].topLeft()
 
     def test_a_press_on_another_output_replaces_an_unannotated_region(self):
         activated = []
@@ -9535,7 +9536,7 @@ class TestOpenOverlay:
             )
         )
         assert activated == []
-        assert result._selection == QRect(20, 20, 100, 80)
+        assert result.selection.rect == QRect(20, 20, 100, 80)
         assert not other._chooser.row.isVisible()
 
         other.mousePressEvent(
@@ -9550,8 +9551,8 @@ class TestOpenOverlay:
         )
 
         assert activated == [other]
-        assert result._selection is None
-        assert other._selection == QRect(10, 10, 0, 0)
+        assert result.selection.rect is None
+        assert other.selection.rect == QRect(10, 10, 0, 0)
         assert other._chooser.tab.isVisible()
         assert not result._chooser.tab.isVisible()
 
@@ -9634,7 +9635,7 @@ class TestOpenOverlay:
         result.replace_frame(active_crop)
         result.show()
         assert all(member.isVisible() for member in members)
-        assert sorted(member._frame.image.width() for member in members) == [200, 200]
+        assert sorted(member.desk.frame.image.width() for member in members) == [200, 200]
 
     def _delayed_pair(self):
         frame = make_frame(image_size=(400, 200), logical_size=(400, 200))
@@ -9658,7 +9659,7 @@ class TestOpenOverlay:
 
     def test_a_monitor_unplugged_during_the_wait_loses_its_window_alone(self):
         result, other, dismissed = self._delayed_pair()
-        left = QRectF(result._frame.logical_origin, result._frame.logical_size)
+        left = QRectF(result.desk.frame.logical_origin, result.desk.frame.logical_size)
         result._registry = BackendRegistry([_FakeCaptureBackend(make_frame(
             image_size=(200, 200), logical_size=(200, 200),
             logical_origin=(left.x(), left.y()),
@@ -9674,7 +9675,7 @@ class TestOpenOverlay:
 
     def test_losing_the_monitor_the_snip_is_on_ends_it(self):
         result, other, dismissed = self._delayed_pair()
-        gone = QRectF(result._frame.logical_origin, result._frame.logical_size)
+        gone = QRectF(result.desk.frame.logical_origin, result.desk.frame.logical_size)
         result._registry = BackendRegistry([_FakeCaptureBackend(make_frame(
             image_size=(200, 200), logical_size=(200, 200),
             logical_origin=(200 - gone.x(), 0),
@@ -9748,7 +9749,7 @@ class TestOpenOverlayMixedScale:
         frame = _capture_on(monkeypatch, screens)
         result = open_overlay(frame, [self.LAPTOP, self.MONITOR], wayland=False, **kwargs)
         members = {
-            (widget._frame.logical_origin.x(), widget._frame.logical_origin.y()): widget
+            (widget.desk.frame.logical_origin.x(), widget.desk.frame.logical_origin.y()): widget
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
             and widget.isVisible()
@@ -9767,7 +9768,7 @@ class TestOpenOverlayMixedScale:
         screens, _result, members = self._open(monkeypatch)
 
         for screen, origin in zip(screens, [(0, 0), (300, 0)]):
-            shown = members[origin]._frame.image.convertToFormat(QImage.Format.Format_RGB32)
+            shown = members[origin].desk.frame.image.convertToFormat(QImage.Format.Format_RGB32)
             assert shown == screen.native.convertToFormat(QImage.Format.Format_RGB32)
 
     def test_no_window_paints_a_black_gap(self, monkeypatch):
@@ -9805,7 +9806,7 @@ class TestOpenOverlayMixedScale:
             frame, [QRectF(0, 0, 200, 100), QRectF(200, 0, 200, 100)], wayland=False
         )
 
-        assert result._frame is frame
+        assert result.desk.frame is frame
         assert QRectF(result.geometry()) == QRectF(0, 0, 400, 100)
 
 
@@ -10029,7 +10030,7 @@ class TestHideSensitiveText:
 
         assert asked == ["text recognition took longer than 5 seconds"]
         assert copied == []
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_an_instant_snip_goes_ahead_unhidden_when_the_user_says_so(
         self, recognizer, monkeypatch
@@ -10178,7 +10179,7 @@ class TestHideSensitiveText:
         overlay._preselect_last_region()
         _settle_sensitive_check(overlay)
 
-        assert overlay._selection == self.SELECTION
+        assert overlay.selection.rect == self.SELECTION
         assert len(overlay._marks) == 1
 
     def test_a_word_from_the_users_own_list_is_blacked_out(self, recognizer):
@@ -10697,7 +10698,7 @@ class TestHideSensitiveText:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay._marks == (box,)
-        assert overlay._selection == self.SELECTION
+        assert overlay.selection.rect == self.SELECTION
         # One undo still takes it away, as it does before Esc.
         overlay.undo()
         assert overlay._marks == ()
@@ -10709,7 +10710,7 @@ class TestHideSensitiveText:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         overlay.close()
 
     def test_escape_over_ink_during_a_second_read_does_not_lose_the_snip(self, recognizer):
@@ -10839,7 +10840,7 @@ class TestTheTabModeCapturesTheBrowsersPage:
 
         overlay._dispatch_capture_mode(tokens.BROWSER_MODE)
 
-        assert overlay._selection == QRect(200, 300, 1280, 700)
+        assert overlay.selection.rect == QRect(200, 300, 1280, 700)
 
     def test_instant_finishes_the_moment_the_page_is_selected(self, monkeypatch):
         # `instant` means "no window, just do it", and for this mode the
@@ -10872,7 +10873,7 @@ class TestTheTabModeCapturesTheBrowsersPage:
 
         overlay._dispatch_capture_mode(tokens.BROWSER_MODE)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_the_toolbar_lands_on_the_pages_own_monitor(self):
         # No drag means no anchor, so `_chrome_bounds` falls back to
@@ -10881,7 +10882,7 @@ class TestTheTabModeCapturesTheBrowsersPage:
 
         overlay._dispatch_capture_mode(tokens.BROWSER_MODE)
 
-        assert overlay._selection_anchor is None
+        assert overlay.selection.anchor is None
         bar = QRectF(overlay._bar.geometry()).translated(QPointF(*self.ORIGIN))
         assert self.LEFT.contains(bar), f"bar at {bar}"
 
@@ -10893,14 +10894,14 @@ class TestTheTabModeCapturesTheBrowsersPage:
 
         overlay._dispatch_capture_mode(tokens.BROWSER_MODE)
 
-        assert overlay._selection == QRect(0, 300, 1200, 700)
+        assert overlay.selection.rect == QRect(0, 300, 1200, 700)
 
     def test_a_viewport_entirely_off_the_desktop_selects_nothing(self):
         overlay = self._overlay(QRectF(9000, 9000, 800, 600))
 
         overlay._dispatch_capture_mode(tokens.BROWSER_MODE)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_the_provider_is_asked_once_when_the_overlay_opens(self):
         # Enumerating windows walks the whole desktop, and the answer
@@ -11025,7 +11026,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
 
         overlay._chooser.set_mode(tokens.ACTIVE_WINDOW_MODE)
 
-        assert overlay._selection == self.NOTES_LOCAL
+        assert overlay.selection.rect == self.NOTES_LOCAL
         # Nothing to aim at, so it takes the window on the pick -- and a
         # selection is what folds the row down to its tab (#66).
         assert overlay._chooser.phase == "collapsed"
@@ -11035,7 +11036,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
 
         overlay._chooser.handle_key(ord("A"), "A")
 
-        assert overlay._selection == self.NOTES_LOCAL
+        assert overlay.selection.rect == self.NOTES_LOCAL
 
     def test_its_key_is_not_taken_once_something_is_selected(self):
         # A is also Arrow on the stills bar. The chooser takes keys only
@@ -11046,7 +11047,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
         QTest.keyClick(overlay, Qt.Key.Key_A)
 
         assert overlay._chooser.mode != tokens.ACTIVE_WINDOW_MODE
-        assert overlay._selection == QRect(10, 10, 100, 100)
+        assert overlay.selection.rect == QRect(10, 10, 100, 100)
 
     def test_snipux_is_never_the_window_it_takes(self):
         # The trap: by the time the row is picked the chooser is on screen
@@ -11058,7 +11059,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
 
         overlay._chooser.set_mode(tokens.ACTIVE_WINDOW_MODE)
 
-        assert overlay._selection == self.NOTES_LOCAL
+        assert overlay.selection.rect == self.NOTES_LOCAL
 
     def test_it_is_asked_once_before_snipux_is_on_screen(self):
         provider = _FakeFocusedWindowProvider(self.NOTES)
@@ -11096,28 +11097,28 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
 
         overlay._dispatch_capture_mode(tokens.ACTIVE_WINDOW_MODE)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_a_window_across_two_monitors_comes_out_whole(self):
         overlay = self._overlay(_FakeFocusedWindowProvider(("notes", QRectF(-400, 100, 800, 600))))
 
         overlay._dispatch_capture_mode(tokens.ACTIVE_WINDOW_MODE)
 
-        assert overlay._selection == QRect(1520, 100, 800, 600)
+        assert overlay.selection.rect == QRect(1520, 100, 800, 600)
 
     def test_a_window_reaching_past_the_desktop_is_clipped_to_it(self):
         overlay = self._overlay(_FakeFocusedWindowProvider(("notes", QRectF(-2000, 300, 1280, 700))))
 
         overlay._dispatch_capture_mode(tokens.ACTIVE_WINDOW_MODE)
 
-        assert overlay._selection == QRect(0, 300, 1200, 700)
+        assert overlay.selection.rect == QRect(0, 300, 1200, 700)
 
     def test_a_window_entirely_off_the_desktop_selects_nothing(self):
         overlay = self._overlay(_FakeFocusedWindowProvider(("notes", QRectF(9000, 9000, 800, 600))))
 
         overlay._dispatch_capture_mode(tokens.ACTIVE_WINDOW_MODE)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_instant_finishes_the_moment_it_is_chosen(self, monkeypatch):
         copied = []
@@ -11164,7 +11165,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
 
         overlay = self._choose_after_a_delay(provider)
 
-        assert overlay._selection == QRect(2020, 50, 900, 500)
+        assert overlay.selection.rect == QRect(2020, 50, 900, 500)
         assert provider.asked_while_on_screen == [False, False]
 
     def test_after_a_delay_it_keeps_the_first_window_if_focus_has_not_settled(self):
@@ -11172,7 +11173,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
 
         overlay = self._choose_after_a_delay(provider)
 
-        assert overlay._selection == self.NOTES_LOCAL
+        assert overlay.selection.rect == self.NOTES_LOCAL
 
     def test_a_provider_that_knows_nothing_about_focus_still_works(self):
         assert UnsupportedGeometryProvider().active_window() is None
@@ -11273,9 +11274,9 @@ class TestReuseLastRegionPreselectsIt:
         self._pick(overlay, tokens.LAST_REGION_MODE)
 
         # Absolute (-1720, 300) is window-local (200, 300) here.
-        assert overlay._selection == QRect(200, 300, 640, 480)
+        assert overlay.selection.rect == QRect(200, 300, 640, 480)
         # Chosen, so taken -- not the offer the overlay makes as it opens.
-        assert overlay._recalled_selection is False
+        assert overlay.selection.recalled is False
         assert overlay._chooser.phase == "collapsed"
 
     def test_shift_r_frames_it_too(self):
@@ -11284,7 +11285,7 @@ class TestReuseLastRegionPreselectsIt:
 
         QTest.keyClick(overlay, Qt.Key.Key_R, Qt.KeyboardModifier.ShiftModifier)
 
-        assert overlay._selection == QRect(200, 300, 640, 480)
+        assert overlay.selection.rect == QRect(200, 300, 640, 480)
 
     def test_choosing_it_with_instant_finishes_on_it(self, monkeypatch):
         copied = []
@@ -11306,7 +11307,7 @@ class TestReuseLastRegionPreselectsIt:
         assert setup_desktop.load_reuse_last_region() is True
         second = self._overlay()
         assert second._chooser.mode == tokens.LAST_REGION_MODE
-        assert second._selection == QRect(200, 300, 640, 480)
+        assert second.selection.rect == QRect(200, 300, 640, 480)
 
     def test_choosing_another_mode_is_what_turns_that_off(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
@@ -11334,7 +11335,7 @@ class TestReuseLastRegionPreselectsIt:
         # what the first frame of a snip means, so it is never a default.
         setup_desktop.save_last_region((-1720, 300, 640, 480))
 
-        assert self._overlay()._selection is None
+        assert self._overlay().selection.rect is None
 
     def test_with_it_on_the_overlay_opens_on_the_last_rectangle(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
@@ -11343,7 +11344,7 @@ class TestReuseLastRegionPreselectsIt:
         overlay = self._overlay()
 
         # Absolute (-1720, 300) is window-local (200, 300) here.
-        assert overlay._selection == QRect(200, 300, 640, 480)
+        assert overlay.selection.rect == QRect(200, 300, 640, 480)
 
     def test_it_needs_no_trip_through_the_mode_menu(self):
         # Opening on it is the offer the toggle used to make: nothing is
@@ -11354,7 +11355,7 @@ class TestReuseLastRegionPreselectsIt:
         overlay = self._overlay()
 
         assert overlay._chooser.mode == tokens.LAST_REGION_MODE
-        assert overlay._recalled_selection is True
+        assert overlay.selection.recalled is True
         # Under the rule rather than among the capture modes, which the
         # bar's own mode popover lists.
         assert tokens.LAST_REGION_MODE not in [m[0] for m in tokens.CAPTURE_MODES]
@@ -11410,7 +11411,7 @@ class TestReuseLastRegionPreselectsIt:
             overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end_at
         )
 
-        assert overlay._selection == QRect(2400, 100, 500, 400)
+        assert overlay.selection.rect == QRect(2400, 100, 500, 400)
 
     @staticmethod
     def _drag(overlay, start, end):
@@ -11428,9 +11429,9 @@ class TestReuseLastRegionPreselectsIt:
 
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
-        assert overlay._selection == QRect(20, 20, 1900, 1040)
+        assert overlay.selection.rect == QRect(20, 20, 1900, 1040)
         assert [type(mark) for mark in overlay.marks] == [Pen]
-        assert overlay._recalled_selection is False
+        assert overlay.selection.recalled is False
 
     def test_with_no_opening_tool_a_press_inside_it_reframes(self, monkeypatch):
         setup_desktop.save_last_region((-1900, 20, 1900, 1040))
@@ -11441,7 +11442,7 @@ class TestReuseLastRegionPreselectsIt:
 
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
-        assert overlay._selection == QRect(400, 300, 500, 400)
+        assert overlay.selection.rect == QRect(400, 300, 500, 400)
         assert overlay.marks == ()
 
     def test_on_the_record_side_a_press_inside_it_reframes(self):
@@ -11452,7 +11453,7 @@ class TestReuseLastRegionPreselectsIt:
 
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
-        assert overlay._selection == QRect(400, 300, 500, 400)
+        assert overlay.selection.rect == QRect(400, 300, 500, 400)
         assert overlay.marks == ()
 
     @pytest.mark.parametrize("way_out", ["escape", "region"])
@@ -11467,10 +11468,10 @@ class TestReuseLastRegionPreselectsIt:
         else:
             QTest.keyClick(overlay, Qt.Key.Key_Space)
             self._pick(overlay, "Region")
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
-        assert overlay._selection == QRect(400, 300, 500, 400)
+        assert overlay.selection.rect == QRect(400, 300, 500, 400)
         assert overlay.marks == ()
 
     def test_its_toolbar_is_up_with_instant_too(self):
@@ -11536,7 +11537,7 @@ class TestReuseLastRegionPreselectsIt:
             QPoint(600, 500),
         )
 
-        assert overlay._selection == QRect(20, 20, 1900, 1040), "reframed instead of drawing"
+        assert overlay.selection.rect == QRect(20, 20, 1900, 1040), "reframed instead of drawing"
         assert len(overlay.marks) == 1
 
     def test_resizing_a_recalled_region_adopts_it_too(self):
@@ -11555,8 +11556,8 @@ class TestReuseLastRegionPreselectsIt:
             QPoint(corner.x() + 60, corner.y() + 40),
         )
 
-        assert overlay._recalled_selection is False
-        assert overlay._selection != QRect(200, 300, 640, 480)
+        assert overlay.selection.recalled is False
+        assert overlay.selection.rect != QRect(200, 300, 640, 480)
 
     def test_a_recalled_region_arms_no_recording_when_the_side_is_flipped(self):
         # Committing is what arms a recording, and arming one as a side
@@ -11570,7 +11571,7 @@ class TestReuseLastRegionPreselectsIt:
 
         overlay._chooser.set_kind("record")
 
-        assert overlay._selection == QRect(200, 300, 640, 480)
+        assert overlay.selection.rect == QRect(200, 300, 640, 480)
         assert overlay._armed_for_recording is False
 
     # -- recalling onto a desktop that has changed -----------------------
@@ -11578,7 +11579,7 @@ class TestReuseLastRegionPreselectsIt:
     def test_nothing_remembered_yet_leaves_an_ordinary_empty_overlay(self):
         setup_desktop.save_reuse_last_region(True)
 
-        assert self._overlay()._selection is None
+        assert self._overlay().selection.rect is None
 
     def test_a_rectangle_reaching_past_a_shrunken_desktop_is_clipped(self):
         # Remembered on the two-monitor desk, recalled with the left
@@ -11592,7 +11593,7 @@ class TestReuseLastRegionPreselectsIt:
             monitors=[QRectF(self.PRIMARY)], origin=(0, 0), size=(1920, 1080)
         )
 
-        assert overlay._selection == QRect(0, 300, 440, 480)
+        assert overlay.selection.rect == QRect(0, 300, 440, 480)
 
     def test_a_rectangle_on_a_monitor_that_is_gone_is_discarded(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
@@ -11602,7 +11603,7 @@ class TestReuseLastRegionPreselectsIt:
             monitors=[QRectF(self.PRIMARY)], origin=(0, 0), size=(1920, 1080)
         )
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_a_rectangle_surviving_only_in_a_gap_is_discarded(self):
         # The frame's span is the *union* of the monitors, and a staggered
@@ -11615,7 +11616,7 @@ class TestReuseLastRegionPreselectsIt:
             monitors=list(STAGGERED), origin=(0, 0), size=(6400, 1440)
         )
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
 
 class TestTheDestinationIsRemembered:
@@ -11883,7 +11884,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
 
     def test_chrome_bounds_is_the_union_only_when_nothing_overlaps(self):
         # Entirely inside the gap above the left monitor -- no monitor
-        # overlaps it at all, and `_monitor_at`'s own last resort is the
+        # overlaps it at all, and `desk.monitor_at`'s own last resort is the
         # frame's full span.
         overlay = self._overlay(QRect(300, 20, 200, 100))
 
@@ -11942,7 +11943,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
 
         self._drag(overlay, QPoint(1184, 243), QPoint(2779, 1017))
 
-        assert overlay._selection == QRect(1184, 243, 1595, 774)
+        assert overlay.selection.rect == QRect(1184, 243, 1595, 774)
         bar = overlay._bar.geometry()
         assert QRectF(STAGGERED_LEFT).contains(QRectF(bar)), f"bar at {bar}"
 
@@ -11972,17 +11973,17 @@ class TestChromeStaysOnTheSelectionsMonitor:
         # dragging, so there is no "monitor I started on" to honour.
         overlay = self._overlay(QRect(1820, 400, 400, 300))
 
-        assert overlay._selection_anchor is None
+        assert overlay.selection.anchor is None
         assert overlay._chrome_bounds() == STAGGERED_CENTRE
 
     def test_clearing_the_selection_forgets_where_it_started(self):
         overlay = self._empty_overlay()
         self._drag(overlay, QPoint(300, 600), QPoint(900, 900))
-        assert overlay._selection_anchor is not None
+        assert overlay.selection.anchor is not None
 
         overlay.set_selection(None)
 
-        assert overlay._selection_anchor is None
+        assert overlay.selection.anchor is None
 
     def test_cancel_button_is_visible_with_no_selection_yet(self):
         # The regression the user actually hit: a fresh overlay, nothing
@@ -12141,13 +12142,13 @@ class TestWaylandPicksTheInteractiveMonitor:
             if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
 
-        assert QRectF(result._frame.logical_origin, result._frame.logical_size) == chosen
+        assert QRectF(result.desk.frame.logical_origin, result.desk.frame.logical_size) == chosen
         assert sorted(
             (
-                member._frame.logical_origin.x(),
-                member._frame.logical_origin.y(),
-                member._frame.logical_size.width(),
-                member._frame.logical_size.height(),
+                member.desk.frame.logical_origin.x(),
+                member.desk.frame.logical_origin.y(),
+                member.desk.frame.logical_size.width(),
+                member.desk.frame.logical_size.height(),
             )
             for member in members
         ) == sorted((rect.x(), rect.y(), rect.width(), rect.height()) for rect in [first, chosen, third])
@@ -12193,11 +12194,11 @@ class TestPressOutsideStartsANewSelection:
     def test_a_second_drag_outside_the_first_replaces_the_selection(self):
         overlay = self._overlay()
         self._drag(overlay, QPoint(80, 80), QPoint(280, 230))
-        assert overlay._selection == QRect(80, 80, 200, 150)
+        assert overlay.selection.rect == QRect(80, 80, 200, 150)
 
         self._drag(overlay, QPoint(450, 350), QPoint(650, 500))
 
-        assert overlay._selection == QRect(450, 350, 200, 150)
+        assert overlay.selection.rect == QRect(450, 350, 200, 150)
 
     def test_the_new_selection_can_be_dragged_back_over_the_old_one(self):
         overlay = self._overlay()
@@ -12206,17 +12207,17 @@ class TestPressOutsideStartsANewSelection:
         # Starts outside the existing selection, finishes across it.
         self._drag(overlay, QPoint(100, 100), QPoint(500, 380))
 
-        assert overlay._selection == QRect(100, 100, 400, 280)
+        assert overlay.selection.rect == QRect(100, 100, 400, 280)
 
     def test_a_press_inside_the_selection_still_draws_rather_than_restarting(self):
         overlay = self._overlay()
         self._drag(overlay, QPoint(100, 100), QPoint(500, 400))
-        before = QRect(overlay._selection)
+        before = QRect(overlay.selection.rect)
         overlay._bar.select_tool("arrow")
 
         self._drag(overlay, QPoint(200, 200), QPoint(300, 300))
 
-        assert overlay._selection == before, "a stroke must not restart the selection"
+        assert overlay.selection.rect == before, "a stroke must not restart the selection"
         assert overlay._marks, "the stroke should have been committed"
 
     def test_marks_survive_starting_a_new_selection(self):
@@ -12236,12 +12237,12 @@ class TestPressOutsideStartsANewSelection:
     def test_dragging_a_handle_still_resizes_instead_of_restarting(self):
         overlay = self._overlay()
         self._drag(overlay, QPoint(100, 100), QPoint(400, 300))
-        handle = overlay._corner_hit_rect(Handle.BOTTOM_RIGHT).center().toPoint()
+        handle = overlay.selection.corner_hit_rect(Handle.BOTTOM_RIGHT).center().toPoint()
 
         self._drag(overlay, handle, QPoint(500, 400))
 
-        assert overlay._selection.topLeft() == QPoint(100, 100), "resize, not restart"
-        assert overlay._selection.width() > 300
+        assert overlay.selection.rect.topLeft() == QPoint(100, 100), "resize, not restart"
+        assert overlay.selection.rect.width() > 300
 
 
 class TestAPressOnChromeIsNotAPressOnTheOverlay:
@@ -12275,8 +12276,8 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(150, 150))
         QTest.mouseMove(overlay, QPoint(550, 450))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(550, 450))
-        assert overlay._selection == QRect(150, 150, 400, 300)
-        return QRect(overlay._selection)
+        assert overlay.selection.rect == QRect(150, 150, 400, 300)
+        return QRect(overlay.selection.rect)
 
     @staticmethod
     def _background_of(widget) -> QPoint:
@@ -12300,7 +12301,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         self._press(overlay._bar, self._background_of(overlay._bar))
 
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert overlay._region_drag_anchor is None
 
     def test_a_press_on_a_divider_inside_the_bar_stops_at_the_bar(self):
@@ -12313,7 +12314,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         self._press(divider)
 
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
 
     def test_a_press_on_the_popovers_background_neither_closes_nor_draws(self):
         # The popover opens over the selection, so a leaked press here
@@ -12328,7 +12329,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._press(overlay._popover, self._background_of(overlay._popover))
 
         assert overlay._popover.isVisible(), "only a press outside closes it"
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert overlay._in_progress_shape is None
 
     def test_a_press_on_the_toast_keeps_the_selection(self):
@@ -12338,7 +12339,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         self._press(overlay._toast)
 
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
 
     def test_a_press_on_the_hud_keeps_the_selection(self):
         # Full-width chrome, so this is the one that costs something: the
@@ -12351,7 +12352,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         self._press(overlay._hud)
 
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
 
     def _open_family_menu(self, overlay, family: str) -> FamilyMenu:
         overlay._bar.select_tool(overlay._bar.family_choice(family))
@@ -12377,7 +12378,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert menu.isVisible()
         assert overlay._in_progress_shape is None
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
 
         QTest.mouseRelease(row, Qt.MouseButton.LeftButton, pos=centre)
 
@@ -12394,7 +12395,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._press(menu, self._background_of(menu))
 
         assert menu.isVisible()
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert overlay._in_progress_shape is None
 
     def test_a_press_on_the_open_style_popover_keeps_it_open(self):
@@ -12408,7 +12409,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._press(popover, self._background_of(popover))
 
         assert popover.isVisible()
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert overlay._in_progress_shape is None
 
     def test_a_press_on_a_swatch_reaches_the_swatch_not_the_frame(self):
@@ -12428,7 +12429,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         assert overlay._style_popover.isVisible()
         assert overlay._styles.of("pen").colour == violet
         assert overlay._in_progress_shape is None
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert overlay.marks == ()
 
     @staticmethod
@@ -12447,7 +12448,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
 
         assert not menu.isVisible()
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert [type(mark) for mark in overlay.marks] == [Rectangle]
 
     def test_a_drag_in_the_selection_with_the_style_popover_open_draws(self):
@@ -12470,7 +12471,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._drag(overlay, QPoint(2, 2), QPoint(60, 60))
 
         assert not menu.isVisible()
-        assert overlay._selection == before
+        assert overlay.selection.rect == before
         assert overlay.marks == ()
 
     def test_the_frame_around_the_chrome_still_starts_a_new_selection(self):
@@ -12483,7 +12484,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         QTest.mouseMove(overlay, QPoint(720, 560))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(720, 560))
 
-        assert overlay._selection == QRect(650, 500, 70, 60)
+        assert overlay.selection.rect == QRect(650, 500, 70, 60)
 
 
 class TestOverlayIsRevealedNotAnimatedOpen:
@@ -12633,7 +12634,7 @@ class TestCaptureChooser:
     """
 
     def _overlay(self, size=(1200, 800)):
-        # Clamped to the screen this process actually has. `_reserved_margins`
+        # Clamped to the screen this process actually has. `desk._reserved_margins`
         # resolves a monitor through `QGuiApplication.screenAt()`, so a
         # synthetic desktop bigger than the real (offscreen) screen puts
         # its own centre off-screen, that lookup misses, and the overlay
@@ -12828,7 +12829,7 @@ class TestCaptureChooser:
             "reserved_margins",
             lambda screen: QMargins(0, 32, 0, 0),
         )
-        overlay._reserved_margins_cache.clear()
+        overlay.desk._reserved.clear()
 
         overlay._reposition_close_button()
 
@@ -13192,7 +13193,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         # Stubbed at the overlay's own seam rather than the platform's,
         # which is asked about a QScreen: none of these monitors is one.
         monkeypatch.setattr(
-            OverlayWindow,
+            Desk,
             "_reserved_margins",
             lambda _self, monitor: next(
                 (margins for rect, margins in docks if rect == monitor), QMargins()
@@ -13215,7 +13216,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         """
         _point_the_os_at(monkeypatch, ABOVE_TOP)
         monkeypatch.setattr(
-            OverlayWindow, "_reserved_margins", lambda _self, monitor: QMargins()
+            Desk, "_reserved_margins", lambda _self, monitor: QMargins()
         )
         size = (round(ABOVE_TOP.width()), round(ABOVE_TOP.height()))
         frame = make_frame(
@@ -13263,7 +13264,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         self._take_whole(overlay, monitor)
 
         bar = self._absolute(overlay._bar)
-        usable = overlay._usable_area(monitor)
+        usable = overlay.desk.usable_area(monitor)
         assert self._inside(usable).contains(bar), f"bar at {bar}"
         assert bar.bottom() == usable.bottom() - self.MARGIN
         # Centred on the selection, which a dock down one side does not move.
@@ -13280,7 +13281,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
 
         bar = self._absolute(overlay._bar)
         assert self._inside(ABOVE_MAIN).contains(bar), f"bar at {bar}"
-        assert overlay._bar_elsewhere() == overlay._to_local_rect(ABOVE_TOP)
+        assert overlay._bar_elsewhere() == overlay.desk.to_local_rect(ABOVE_TOP)
 
     def test_a_monitor_too_small_to_hold_the_bar_is_not_offered_to_a_drag(self, monkeypatch):
         # A dock leaving the second monitor narrower than the bar.
@@ -13288,7 +13289,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
 
         self._take_whole(overlay, ABOVE_MAIN)
 
-        assert overlay._bar_elsewhere() == overlay._to_local_rect(ABOVE_TOP)
+        assert overlay._bar_elsewhere() == overlay.desk.to_local_rect(ABOVE_TOP)
 
     # -- what follows it onto another monitor, and what does not -------------
 
@@ -13298,7 +13299,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         overlay = self._overlay(monkeypatch)
         self._take_whole(overlay, ABOVE_MAIN)
         _drag_bar(overlay._bar, QPointF(2000, -400))
-        usable = overlay._usable_area(ABOVE_SECOND)
+        usable = overlay.desk.usable_area(ABOVE_SECOND)
         assert usable == ABOVE_SECOND.marginsRemoved(QMarginsF(self.DOCK))
 
         def assert_inside(name: str, widget: QWidget) -> None:
@@ -13413,7 +13414,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         _drag_bar(first._bar, QPointF(2000, -400))
 
         dragged = self._absolute(first._bar)
-        assert self._inside(first._usable_area(ABOVE_SECOND)).contains(dragged)
+        assert self._inside(first.desk.usable_area(ABOVE_SECOND)).contains(dragged)
         assert setup_desktop.load_bar_position().monitor == self.OTHER
         second = self._overlay(monkeypatch)
         self._take_whole(second, ABOVE_MAIN)
@@ -13454,7 +13455,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         _drag_bar(first._bar, QPointF(2000, 0))
 
         dragged = self._absolute(first._bar)
-        assert self._inside(first._usable_area(ABOVE_SECOND)).contains(dragged)
+        assert self._inside(first.desk.usable_area(ABOVE_SECOND)).contains(dragged)
         assert setup_desktop.load_bar_position().monitor == self.OTHER
         second = self._overlay(monkeypatch)
         self._take_whole(second, ABOVE_MAIN)
@@ -13474,7 +13475,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         # Up past the second monitor's top, into the gap right of the monitor
         # mounted above: the bar stops at the second monitor's top bar.
         in_the_gap = carry_to(QPointF(3000, -2200))
-        assert self._inside(overlay._usable_area(ABOVE_SECOND)).contains(in_the_gap)
+        assert self._inside(overlay.desk.usable_area(ABOVE_SECOND)).contains(in_the_gap)
         assert in_the_gap.top() == ABOVE_SECOND.top() + self.DOCK.top() + self.MARGIN
 
         # On over the monitor mounted above, which the bar is never sent to:
@@ -13508,7 +13509,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         self._take_whole(overlay, ABOVE_MAIN)
 
         bar = self._absolute(overlay._bar)
-        usable = overlay._usable_area(ABOVE_MAIN)
+        usable = overlay.desk.usable_area(ABOVE_MAIN)
         assert self._inside(usable).contains(bar), f"bar at {bar}"
         assert bar.bottom() == usable.bottom() - self.MARGIN
 
@@ -13592,7 +13593,7 @@ class TestFullScreenFollowsThePointerBeforeItCommits:
         overlay._chooser.set_mode("Full screen")
 
         assert overlay._picking_monitor
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         # The row stays up while the monitor under the pointer is previewed:
         # picking a mode never arms it (#66).
         assert overlay._chooser.phase == "choosing"
@@ -13641,7 +13642,7 @@ class TestFullScreenFollowsThePointerBeforeItCommits:
 
         self._click(overlay, QPointF(500, -700))
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._picking_monitor
 
     def test_instant_finishes_on_the_click_not_on_the_pick(self, monkeypatch):
@@ -13672,7 +13673,7 @@ class TestFullScreenFollowsThePointerBeforeItCommits:
 
         assert not overlay._picking_monitor
         assert overlay._hovered_monitor is None
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._chooser.phase == "choosing"
         assert overlay.isVisible()
         assert reported == []
@@ -13714,7 +13715,7 @@ class TestFullScreenFollowsThePointerBeforeItCommits:
         overlay._on_capture_mode_selected("Full screen")
 
         assert overlay._picking_monitor
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
 
     def test_on_the_record_side_the_monitor_clicked_is_the_one_recorded(self, monkeypatch):
         requests = []
@@ -13827,7 +13828,7 @@ class TestTheChooserTakesItsOwnClicks:
 
         # A selection at all -- even the empty one a drag opens with -- is
         # what folds the row and puts the floating bar up.
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._chooser.row.isVisibleTo(overlay)
 
     def test_a_press_on_the_row_itself_starts_no_capture(self):
@@ -13839,7 +13840,7 @@ class TestTheChooserTakesItsOwnClicks:
         self._press(overlay._chooser.row)
         self._press(overlay._chooser.row.kind_well)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._chooser.row.isVisibleTo(overlay)
 
     def test_a_press_on_the_tab_starts_no_new_capture(self):
@@ -13848,7 +13849,7 @@ class TestTheChooserTakesItsOwnClicks:
 
         self._press(overlay._chooser.tab)
 
-        assert overlay._selection == QRect(100, 200, 300, 200)
+        assert overlay.selection.rect == QRect(100, 200, 300, 200)
         assert overlay._chooser.tab.isVisibleTo(overlay)
 
     def test_clicking_the_mode_chip_opens_its_menu(self):
@@ -13915,7 +13916,7 @@ class TestTheChooserTakesItsOwnClicks:
 
         QTest.mouseDClick(chip, Qt.MouseButton.LeftButton, pos=self._centre(chip))
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._chooser.row.isVisibleTo(overlay)
 
 
@@ -14259,7 +14260,7 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
             ),
         )
 
-        assert overlay._selection is not None
+        assert overlay.selection.rect is not None
         assert overlay._chooser.phase == "choosing"
         assert self._showing(overlay)["row"]
 
@@ -14272,43 +14273,43 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
             self.WINDOW.center().toPoint(),
         )
 
-        assert overlay._selection == self.WINDOW.toRect()
+        assert overlay.selection.rect == self.WINDOW.toRect()
         assert overlay._chooser.phase == "collapsed"
 
     def test_the_tab_reopens_the_row_over_the_selection_it_leaves_alone(self):
         overlay = self._overlay()
         self._drag(overlay)
-        selection = overlay._selection
+        selection = overlay.selection.rect
 
         self._click(overlay._chooser.tab)
 
         assert overlay._chooser.phase == "choosing"
         assert self._showing(overlay)["row"]
-        assert overlay._selection == selection
+        assert overlay.selection.rect == selection
         assert overlay._bar.isVisible()
 
     def test_space_reopens_it_and_folds_it_again(self):
         overlay = self._overlay()
         self._drag(overlay)
-        selection = overlay._selection
+        selection = overlay.selection.rect
 
         QTest.keyClick(overlay, Qt.Key.Key_Space)
         assert overlay._chooser.phase == "choosing"
 
         QTest.keyClick(overlay, Qt.Key.Key_Space)
         assert overlay._chooser.phase == "collapsed"
-        assert overlay._selection == selection
+        assert overlay.selection.rect == selection
 
     def test_escape_folds_a_reopened_row_before_anything_else(self):
         overlay = self._overlay()
         self._drag(overlay)
-        selection = overlay._selection
+        selection = overlay.selection.rect
         QTest.keyClick(overlay, Qt.Key.Key_Space)
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay._chooser.phase == "collapsed"
-        assert overlay._selection == selection
+        assert overlay.selection.rect == selection
         assert overlay.isVisible()
 
     def test_a_press_on_the_frame_folds_a_reopened_row(self):
@@ -14342,7 +14343,7 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay._chooser.phase == "choosing"
         assert self._showing(overlay)["row"]
 
@@ -14757,7 +14758,7 @@ class TestWatermarkOverlayIntegration:
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
 
         assert not menu.isVisible()
-        assert overlay._selection == self.SELECTION
+        assert overlay.selection.rect == self.SELECTION
 
     def test_a_press_on_it_stays_in_it(self):
         setup_desktop.save_watermark_text("acme")
@@ -14767,7 +14768,7 @@ class TestWatermarkOverlayIntegration:
         QTest.mouseClick(menu, Qt.MouseButton.LeftButton, pos=QPoint(4, 4))
 
         assert menu.isVisible()
-        assert overlay._selection == self.SELECTION
+        assert overlay.selection.rect == self.SELECTION
 
     def test_esc_closes_it_and_nothing_else(self):
         setup_desktop.save_watermark_text("acme")
@@ -14784,7 +14785,7 @@ class TestWatermarkOverlayIntegration:
 
         assert not menu.isVisible()
         assert len(overlay.marks) == 1
-        assert overlay._selection == self.SELECTION
+        assert overlay.selection.rect == self.SELECTION
 
     def test_its_corner_and_opacity_move_the_mark(self):
         setup_desktop.save_watermark_text("acme")
@@ -15145,7 +15146,7 @@ class TestWatermarkMenuStaysClickable:
             # the bar inside its foot rather than above it.
             overlay.set_selection(QRect(margin, height - 104, width - 2 * margin, 100))
         QApplication.processEvents()
-        bar, selection = overlay._bar.geometry(), overlay._selection
+        bar, selection = overlay._bar.geometry(), overlay.selection.rect
         if placement == "below":
             assert bar.top() > selection.bottom()
         else:
@@ -15757,7 +15758,7 @@ class TestAnInstantSnipShowsNoToolbar:
         overlay.set_selection(QRect(10, 10, 80, 60))
 
         # The region is the whole point -- only the toolbar goes.
-        assert overlay._selection == QRect(10, 10, 80, 60)
+        assert overlay.selection.rect == QRect(10, 10, 80, 60)
 
     def test_a_destination_with_a_bar_still_shows_one(self):
         overlay = self._overlay("edit")
@@ -15846,7 +15847,7 @@ class TestTheOverlayTakesTheKeyboard:
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(10, 10, 60, 40))
 
-        assert overlay._selection == QRect(10, 10, 60, 40)
+        assert overlay.selection.rect == QRect(10, 10, 60, 40)
 
 
 class TestModeLettersFollowTheRow:
@@ -15889,13 +15890,13 @@ class TestModeLettersFollowTheRow:
         # The chooser reads a bare Escape as cancelling the snip outright,
         # so it is deliberately not forwarded while a selection exists.
         overlay = self._overlay_with_a_selection()
-        selection = overlay._selection
+        selection = overlay.selection.rect
         QTest.keyClick(overlay, Qt.Key.Key_Space)
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay._chooser.phase == "collapsed"
-        assert overlay._selection == selection
+        assert overlay.selection.rect == selection
         assert overlay.isVisible()
 
 
@@ -15913,14 +15914,14 @@ class TestASelectionStaysOnThePicture:
 
         overlay.set_selection(QRect(150, 120, 400, 300))
 
-        assert QRect(overlay._selection) == QRect(150, 120, 50, 80)
+        assert QRect(overlay.selection.rect) == QRect(150, 120, 50, 80)
 
     def test_one_that_starts_before_the_corner_is_cut_back_too(self, qapp):
         overlay = self._overlay(qapp)
 
         overlay.set_selection(QRect(-40, -30, 100, 100))
 
-        assert QRect(overlay._selection) == QRect(0, 0, 60, 70)
+        assert QRect(overlay.selection.rect) == QRect(0, 0, 60, 70)
 
     def test_the_exported_image_is_only_what_was_pictured(self, qapp):
         overlay = self._overlay(qapp)
@@ -15936,7 +15937,7 @@ class TestASelectionStaysOnThePicture:
 
         overlay.set_selection(QRect(20, 30, 100, 90))
 
-        assert overlay._selection == QRect(20, 30, 100, 90)
+        assert overlay.selection.rect == QRect(20, 30, 100, 90)
 
 
 class TestWindowModeShowsNoToolbarWhilePicking:
@@ -15968,7 +15969,7 @@ class TestWindowModeShowsNoToolbarWhilePicking:
 
         _send_move(overlay, self.HIT_POINT)
 
-        assert overlay._selection == self.WINDOW_RECT.toRect()
+        assert overlay.selection.rect == self.WINDOW_RECT.toRect()
         assert not overlay._bar.isVisible()
         assert not overlay._tool_hint.isVisible()
         assert overlay._bar.active_tool is None
@@ -16002,7 +16003,7 @@ class TestARegionDragCanBeCancelled:
         overlay._chooser.set_after(outcome)
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
         _send_move(overlay, QPoint(400, 350), Qt.MouseButton.LeftButton)
-        assert overlay._selection == QRect(100, 100, 300, 250)
+        assert overlay.selection.rect == QRect(100, 100, 300, 250)
         return overlay
 
     def test_a_right_click_drops_the_box(self):
@@ -16010,7 +16011,7 @@ class TestARegionDragCanBeCancelled:
 
         QTest.mousePress(overlay, Qt.MouseButton.RightButton, pos=QPoint(400, 350))
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert not overlay._bar.isVisible()
         assert overlay._chooser.phase == "choosing"
 
@@ -16033,7 +16034,7 @@ class TestARegionDragCanBeCancelled:
         _send_move(overlay, QPoint(450, 400), Qt.MouseButton.LeftButton)
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(450, 400))
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert copied == []
 
     def test_escape_drops_the_box_and_a_move_does_not_bring_it_back(self):
@@ -16042,7 +16043,7 @@ class TestARegionDragCanBeCancelled:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
         _send_move(overlay, QPoint(450, 400), Qt.MouseButton.LeftButton)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay.isVisible()
 
     def test_a_new_drag_works_after_a_cancelled_one(self):
@@ -16054,7 +16055,7 @@ class TestARegionDragCanBeCancelled:
         _send_move(overlay, QPoint(300, 420), Qt.MouseButton.LeftButton)
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(300, 420))
 
-        assert overlay._selection == QRect(200, 300, 100, 120)
+        assert overlay.selection.rect == QRect(200, 300, 100, 120)
 
 
 class TestMarksPaintInTheOrderDrawn:
@@ -16192,7 +16193,7 @@ class TestChipsStayOnTheSelectionsMonitor:
 
     def test_with_room_above_they_sit_above_the_selection_as_before(self):
         overlay = self._overlay(QRectF(300, 500, 800, 400))
-        selection = QRectF(overlay._selection)
+        selection = QRectF(overlay.selection.rect)
 
         chip, pill = self._chips(overlay)
 
@@ -16208,7 +16209,7 @@ class TestChipsStayOnTheSelectionsMonitor:
         chip, pill = self._chips(overlay)
 
         assert not chip.intersects(pill)
-        assert chip.left() == pytest.approx(QRectF(overlay._selection).left())
+        assert chip.left() == pytest.approx(QRectF(overlay.selection.rect).left())
 
     def test_a_narrow_selection_at_the_desks_right_edge_keeps_both_on_it(self):
         overlay = self._overlay(QRectF(5020, 500, 90, 400))
@@ -16221,7 +16222,7 @@ class TestChipsStayOnTheSelectionsMonitor:
 
     def test_they_clear_what_the_desktop_reserves_along_the_top(self, monkeypatch):
         monkeypatch.setattr(
-            OverlayWindow, "_reserved_margins", lambda _self, monitor: QMargins(0, 32, 0, 0)
+            Desk, "_reserved_margins", lambda _self, monitor: QMargins(0, 32, 0, 0)
         )
         overlay = self._overlay(self.LEFT)
 
@@ -16301,7 +16302,7 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
         overlay = self._overlay_after_a_record_drag(False)
 
         assert overlay._armed_for_recording is False
-        assert overlay._selection == QRect(100, 200, 300, 250)
+        assert overlay.selection.rect == QRect(100, 200, 300, 250)
         assert overlay._chooser.tab.isVisible()
 
     def test_escape_then_steps_back_to_the_chooser_row(self):
@@ -16309,7 +16310,7 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert overlay.isVisible()
         assert overlay._chooser.row.isVisible()
 
@@ -16361,7 +16362,7 @@ class TestSwitchingToRecordOverASelection:
         # Absolute: the selection moved by the frame's origin.
         assert requests == [QRectF(-500, 240, 300, 250)]
         assert overlay._armed_for_recording is True
-        assert overlay._selection == self.SELECTION
+        assert overlay.selection.rect == self.SELECTION
 
     def test_the_stills_toolbar_goes(self):
         overlay, _requests = self._overlay_with_the_row_reopened()
@@ -16470,7 +16471,7 @@ class TestAWindowPickStaysOnThePicture:
 
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
 
-        assert overlay._selection == QRect(0, 300, 320, 200)
+        assert overlay.selection.rect == QRect(0, 300, 320, 200)
 
     def test_its_export_has_no_black_band(self):
         overlay = self._picking_overlay()
@@ -16486,7 +16487,7 @@ class TestAWindowPickStaysOnThePicture:
 
         _send_move(overlay, self.HIT_POINT)
 
-        assert overlay._selection == QRect(0, 300, 320, 200)
+        assert overlay.selection.rect == QRect(0, 300, 320, 200)
 
 
 class TestOneWindowPerScreenKeepsToItsOwnScreen:
@@ -16513,7 +16514,7 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
             geometry_provider=_FakeWindowProvider(QRectF(100, 400, 300, 200)),
         )
         members = {
-            widget._frame.logical_origin.x(): widget
+            widget.desk.frame.logical_origin.x(): widget
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
             and widget._on_dismissed == active._on_dismissed
@@ -16539,12 +16540,12 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
         setup_desktop.save_last_region((1800, 300, 640, 480))
         setup_desktop.save_reuse_last_region(True)
         _first, second = self._open()
-        assert second._selection == QRect(200, 300, 640, 480)
+        assert second.selection.rect == QRect(200, 300, 640, 480)
 
         _send_move(second, QPoint(900, 900))
 
-        assert second._selection == QRect(200, 300, 640, 480)
-        assert second._recalled_selection is True
+        assert second.selection.rect == QRect(200, 300, 640, 480)
+        assert second.selection.recalled is True
         assert second._bar.isVisible()
 
     def test_a_tool_key_reaches_the_screen_being_worked_on(self):
@@ -16557,9 +16558,9 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
 
         QTest.keyClick(first, Qt.Key.Key_A)
 
-        assert second._selection == QRect(200, 300, 640, 480)
+        assert second.selection.rect == QRect(200, 300, 640, 480)
         assert second._bar.active_tool == "arrow"
-        assert first._selection is None
+        assert first.selection.rect is None
 
     def test_a_mode_armed_on_the_first_screen_still_replaces_it(self):
         # Window mode chosen before crossing over: the pick is what the
@@ -16572,7 +16573,7 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
 
         _send_move(second, QPoint(900, 900))
 
-        assert second._selection is None
+        assert second.selection.rect is None
 
 
 class TestInkOutsideTheSelectionIsNotCounted:
@@ -16627,7 +16628,7 @@ class TestInkOutsideTheSelectionIsNotCounted:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay._selection is None
+        assert overlay.selection.rect is None
         assert not overlay._toast.isVisible()
 
     def test_the_ink_left_behind_comes_back_with_its_area(self):
@@ -16645,4 +16646,4 @@ class TestInkOutsideTheSelectionIsNotCounted:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay.marks == ()
-        assert overlay._selection == QRect(0, 100, 300, 200)
+        assert overlay.selection.rect == QRect(0, 100, 300, 200)

@@ -9680,8 +9680,8 @@ class TestWindowsShapedMultiMonitorSelection:
         # negative-origin monitor, not the primary or its neighbour --
         # this is exactly what `_chrome_bounds()` relies on to keep the
         # floating bar on the monitor the user is actually pointing at.
-        absolute_point = overlay._to_absolute(QPointF(selection.center()))
-        assert overlay._monitor_at(absolute_point) == QRectF(1164, -1440, 2560, 1440)
+        absolute_point = overlay.desk.to_absolute(QPointF(selection.center()))
+        assert overlay.desk.monitor_at(absolute_point) == QRectF(1164, -1440, 2560, 1440)
 
         # The dimension chip reports logical size, matching the behaviour
         # already required on Linux -- never the frame's larger pixel size.
@@ -9722,12 +9722,12 @@ class TestWindowsShapedMultiMonitorSelection:
 
         # Entirely on A, close to the shared boundary.
         overlay.set_selection(QRect(1800, 100, 100, 100))
-        assert overlay._monitor_at(overlay._to_absolute(QPointF(1850, 150))) == monitor_a
+        assert overlay.desk.monitor_at(overlay.desk.to_absolute(QPointF(1850, 150))) == monitor_a
 
         # Entirely on B, close to the same boundary from the other side.
         selection_b = QRect(2000, 50, 300, 200)
         overlay.set_selection(selection_b)
-        assert overlay._monitor_at(overlay._to_absolute(QPointF(2150, 150))) == monitor_b
+        assert overlay.desk.monitor_at(overlay.desk.to_absolute(QPointF(2150, 150))) == monitor_b
 
         size_text, _mark_text = overlay._dimension_chip_texts()
         assert size_text == "300 × 200"

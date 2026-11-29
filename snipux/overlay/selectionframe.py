@@ -80,7 +80,7 @@ def _l_bracket_local_path(length: float, thickness: float, radius: float) -> QPa
     `(0, 0, length, length)`, with only the outer corner -- (0, 0), the tip
     that points away from the selection -- rounded.
 
-    Canonical shape that `OverlayWindow._bracket_path` mirrors via
+    Canonical shape that `OverlayWindow.selection.bracket_path` mirrors via
     `QTransform` for the other three corners, rather than re-deriving the
     same outline four times: the design is symmetric across both axes (see
     the reference's four corner `<div>`s, which differ only in which two
