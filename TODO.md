@@ -538,8 +538,9 @@ two version numbers (both with this code), and run the older one from there.
 A stand-in for the GitHub API (docs/releasing.md, "Trying the update") serves
 the newer one as `snipux.exe` with its `digest`.
 
-1. Tray -> Check for updates -> Update to X. One tray icon goes and comes
-   back, "Updated to Snipux X." shows, Settings names the new version, and the
+1. Tray -> Check for updates -> Update now, in the window that opens. The bar
+   moves, then one tray icon goes and comes back, a window says "Snipux is
+   updated", Settings names the new version, and the
    folder holds only `snipux.exe` and `_internal` (and `snipux.ico`). Ten
    seconds later `%TEMP%\snipux-update-*` is gone.
 2. Again with Settings open and something changed in it; press Cancel. It must
@@ -555,9 +556,13 @@ the newer one as `snipux.exe` with its `digest`.
 8. The fallback: put the single file itself at `<folder>\snipux.exe` with no
    `_internal`, run that, and update.
 9. Defender on, and Smart App Control on if a machine has it: how long the
-   tray is frozen between the click and "Updating Snipux…" (it waits up to 45
+   tray is frozen between "Installing…" and the window going (it waits up to 45
    seconds for the download to come up; a few are expected).
-10. A pip install and the installer's build still update as they did.
+10. A pip install still updates as it did. The installer's build shows Inno's
+    own progress window (`/SILENT`), no wizard and no question, and comes back
+    with "Snipux is updated".
+11. Cancel halfway through the download, then Update now again. Pull the
+    network halfway: within a minute it says it could not be downloaded.
 
 **Scrolling screenshots, on a real screen.** The joining is tested against
 pages drawn for it, down to the pixel, and the rest against a pretend screen.

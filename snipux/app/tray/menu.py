@@ -27,7 +27,7 @@ class TrayMenu:
         # recording (discard, not stop-and-land) lives here.
         self.discard_action = self.qt.addAction("Discard recording")
         self.discard_action.setEnabled(False)
-        # Asks now. Snipux also looks once a day by itself (see updates.py),
+        # Asks now. Snipux also looks once a day by itself (see updates),
         # and all either can do is change this item's text: installing is
         # only ever a click.
         self.update_action = self.qt.addAction("Check for updates")
@@ -56,6 +56,9 @@ class TrayMenu:
 
     def offer_update(self, version: str) -> None:
         self.update_action.setText(f"Update to {version}")
+
+    def show_downloading(self, version: str) -> None:
+        self.update_action.setText(f"Downloading {version}…")
 
     def offer_update_check(self) -> None:
         self.update_action.setText("Check for updates")

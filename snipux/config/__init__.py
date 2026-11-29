@@ -96,11 +96,13 @@ from .startup import (
     load_setup_complete,
     load_tray_toggles,
     load_update_checked_on,
+    load_updating_to,
     save_integration_revision,
     save_integration_target,
     save_setup_complete,
     save_tray_toggles,
     save_update_checked_on,
+    save_updating_to,
 )
 from .store import (
     config_path,

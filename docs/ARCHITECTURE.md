@@ -49,7 +49,7 @@ views        editor/  (holds review/ and player/, both on annotate/)
 model        shapes/  marks/  markedit.py  sensitive/  textsnap/
              scrolling/
                |
-services     output/  config/  updates.py
+services     output/  config/  updates/
                |
 backends     capture/  recording/
                |
@@ -147,7 +147,7 @@ not import it: a recorder is handed what it needs as
 
 - **Almost no network.** The only socket in normal operation is a local
   `QLocalServer`, so a second `snipux --snip` hands its request to the
-  running one. What reaches the internet is `updates.py`: a check against
+  running one. What reaches the internet is `updates/`: a check against
   the GitHub Releases API, at most once a day plus whenever the tray asks,
   and the release file itself only after the user clicks Update. Plus
   `snipux --update`, which runs `pip` (or, from an AppImage, the same
