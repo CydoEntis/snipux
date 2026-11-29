@@ -23,9 +23,9 @@ from PyQt6.QtWidgets import QWidget
 
 from . import markedit, output, setup_desktop, shapes
 from .design import tokens
+from .labeleditor import TextLabelEditor
 from .marks import (
     MarkStore,
-    TextLabelEditor,
     ToolStyles,
     begin_stroke,
     extend_stroke,

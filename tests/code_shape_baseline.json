@@ -54,7 +54,6 @@
  "snipux/history.py::HistoryPanel.__init__": 80,
  "snipux/inklayers.py::InkLayers.base_layer_image": 96,
  "snipux/inklayers.py::InkLayers.ink_layer_image": 59,
- "snipux/marks.py": 741,
  "snipux/output.py": 570,
  "snipux/overlay.py": 6245,
  "snipux/overlay.py::OverlayWindow.__init__": 140,

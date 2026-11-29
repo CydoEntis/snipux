@@ -87,10 +87,10 @@ from snipux.capture import BackendRegistry, CaptureError, Frame
 from snipux.chooser import Chooser
 from snipux.flowbars import FlowMenu, MenuReopenGuard
 from snipux.inklayers import InkLayers, covered_mark_count
+from snipux.labeleditor import TextLabelEditor
 from snipux.loupe import _hex_of
 from snipux.marks import (
     MarkStore,
-    TextLabelEditor,
     ToolStyles,
     begin_stroke,
     extend_stroke,
@@ -4781,7 +4781,7 @@ class OverlayWindow(QWidget):
 
     def _commit_text(self) -> None:
         """Commit whatever is in the label editor. Delegates; see
-        `marks.TextLabelEditor.commit`.
+        `labeleditor.TextLabelEditor.commit`.
         """
         self._text_editor.commit()
 
