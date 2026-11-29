@@ -311,7 +311,7 @@ def _mark_bounds(shape: Shape) -> QRectF | None:
     Taken from the mark's own points, widened by what it paints around
     them, so it errs toward too large: the question it answers is only ever
     whether ink is certainly out of sight. Dispatches on field name, as
-    `shapes._transformed` does.
+    `shapes.transformed` does.
     """
     if isinstance(shape, Spotlight):
         # Dims everything outside its own rect.

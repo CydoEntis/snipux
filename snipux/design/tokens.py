@@ -911,7 +911,7 @@ FILL_CYCLE = [("outline", "Outline only"), ("filled", "Filled"), ("both", "Outli
 # The handoff writes each pattern as an SVG dash array string ("9 7", "none").
 # Here it is the numbers, (on, off), the way ANTS_DASH is, and () for solid.
 # They are pixels, not the multiples of the pen width QPen counts a pattern
-# in -- shapes._line_pen converts.
+# in -- shapes.style.line_pen converts.
 DASH_CYCLE = [("solid", (), "Solid"), ("dashed", (9, 7), "Dashed"), ("dotted", (2, 5), "Dotted")]
 
 # Of the STROKE colour, so a filled shape has no second colour to reconcile.
