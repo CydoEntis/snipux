@@ -37,6 +37,16 @@ class CaptureBackend(ABC):
         """
         return None
 
+    def is_unnoticed(self) -> bool:
+        """Whether `capture` can be called several times a second and nobody
+        would know: no dialog, flash or sound, and quick. What a scrolling
+        screenshot needs; False until a backend says otherwise."""
+        return False
+
+    def needs_ui_thread(self) -> bool:
+        """Whether `capture` may only be called on the UI thread."""
+        return True
+
     @abstractmethod
     def capture(self) -> Frame:
         """Grab the entire virtual desktop in a single shot."""
@@ -116,6 +126,10 @@ class BackendRegistry:
     def available(self) -> list[CaptureBackend]:
         """Backends whose `is_available()` is True, in registration order."""
         return [b for b in self._backends if b.is_available()]
+
+    def unnoticed(self) -> list[CaptureBackend]:
+        """The available ones that can be asked over and over, in order."""
+        return [b for b in self.available() if b.is_unnoticed()]
 
     def capture(self) -> Frame:
         """Try available backends in order; return the first successful Frame.

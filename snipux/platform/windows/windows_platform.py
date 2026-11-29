@@ -221,6 +221,12 @@ class WindowsPlatform(Platform):
     def pin_unavailable_reason(self) -> str:
         return ""
 
+    def follows_scrolling(self) -> bool:
+        return True
+
+    def scrolling_unavailable_reason(self) -> str:
+        return ""
+
     def recognizes_text(self) -> bool:
         return windows_ocr.available()
 

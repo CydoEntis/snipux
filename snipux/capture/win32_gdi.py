@@ -51,6 +51,12 @@ class Win32GdiBackend(CaptureBackend):
     def unavailable_reason(self) -> str | None:
         return None if self.is_available() else "not running on Windows"
 
+    def is_unnoticed(self) -> bool:
+        return True
+
+    def needs_ui_thread(self) -> bool:
+        return False
+
     def capture(self) -> Frame:
         user32 = ctypes.windll.user32
         gdi32 = ctypes.windll.gdi32

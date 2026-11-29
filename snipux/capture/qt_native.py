@@ -29,6 +29,9 @@ class QtNativeX11Backend(CaptureBackend):
     def unavailable_reason(self) -> str | None:
         return None if self.is_available() else "not an X11 session"
 
+    def is_unnoticed(self) -> bool:
+        return True
+
     def capture(self) -> Frame:
         # One session-wide ratio, taken from the primary screen, rather
         # than each screen's own devicePixelRatio() — Frame/crop() can only
@@ -65,6 +68,9 @@ class QtNativeWindowsBackend(CaptureBackend):
 
     def unavailable_reason(self) -> str | None:
         return None if self.is_available() else "not running on Windows"
+
+    def is_unnoticed(self) -> bool:
+        return True
 
     def capture(self) -> Frame:
         if screens.differ_in_scale():
