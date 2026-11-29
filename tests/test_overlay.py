@@ -81,6 +81,7 @@ from snipux.overlay import (
     monitors,
     open_overlay,
     selectionframe,
+    sensitivecheck,
     watermarking,
     placement,
 )
@@ -6674,7 +6675,7 @@ def _wait_for_the_grab(overlay) -> None:
 
 def _settle_sensitive_check(overlay) -> None:
     """Let a Hide sensitive read that is out come back and be applied."""
-    _wait_until(lambda: overlay._sensitive_check is None)
+    _wait_until(lambda: overlay.hiding.check is None)
 
 
 def _close_stray_toplevel_windows() -> None:
@@ -9903,7 +9904,7 @@ class TestHideSensitiveText:
         # Image rect (40, 20, 200x30) at 2x, offset by the selection's
         # (100, 50), padded by 2 on every side.
         rect = QRectF(box.start, box.end).normalized()
-        pad = OverlayWindow._HIDE_PADDING
+        pad = sensitivecheck.HIDE_PADDING
         assert rect.left() == pytest.approx(100 + 20 - pad)
         assert rect.top() == pytest.approx(50 + 10 - pad)
         assert rect.width() == pytest.approx(100 + 2 * pad)
@@ -10020,7 +10021,7 @@ class TestHideSensitiveText:
         overlay.chooser.set_after("instant")
         asked = []
         monkeypatch.setattr(
-            overlay, "_finish_unhidden_snip_anyway", lambda reason: asked.append(reason) or False
+            overlay.hiding, "finish_unhidden_anyway", lambda reason: asked.append(reason) or False
         )
 
         overlay._commit_selection(self.SELECTION)
@@ -10041,7 +10042,7 @@ class TestHideSensitiveText:
         overlay = self._overlay()
         overlay._on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
-        monkeypatch.setattr(overlay, "_finish_unhidden_snip_anyway", lambda reason: True)
+        monkeypatch.setattr(overlay.hiding, "finish_unhidden_anyway", lambda reason: True)
 
         overlay._commit_selection(self.SELECTION)
 
@@ -10058,7 +10059,7 @@ class TestHideSensitiveText:
         overlay._on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
         monkeypatch.setattr(
-            overlay, "_finish_unhidden_snip_anyway",
+            overlay.hiding, "finish_unhidden_anyway",
             lambda reason: pytest.fail("asked about a snip that was checked"),
         )
 
@@ -10136,7 +10137,7 @@ class TestHideSensitiveText:
 
         [box] = overlay.ink.marks
         rect = QRectF(box.start, box.end).normalized()
-        pad = OverlayWindow._HIDE_PADDING
+        pad = sensitivecheck.HIDE_PADDING
         assert rect.left() == pytest.approx(100 + 20 - pad)
         assert rect.right() == pytest.approx(100 + 123 + pad)
 
@@ -10208,7 +10209,7 @@ class TestHideSensitiveText:
         [box] = overlay.ink.marks
         # The value only: 190/2 + the selection's own x, less the padding.
         assert QRectF(box.start, box.end).normalized().left() == pytest.approx(
-            self.SELECTION.x() + 95 - OverlayWindow._HIDE_PADDING
+            self.SELECTION.x() + 95 - sensitivecheck.HIDE_PADDING
         )
 
     def test_an_edit_takes_effect_on_the_next_capture(self, recognizer):
@@ -10665,7 +10666,7 @@ class TestHideSensitiveText:
         overlay.chooser.set_hide_sensitive(True)
         overlay.chooser.hideSensitiveChanged.emit(True)
 
-        assert overlay._sensitive_check is None
+        assert overlay.hiding.check is None
         assert recognizer.calls == []
         overlay.close()
 
@@ -10721,7 +10722,7 @@ class TestHideSensitiveText:
         ))
         recognizer.hold()
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 50, 50))
-        overlay._read_reframed_selection()
+        overlay.hiding.read_reframed()
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 

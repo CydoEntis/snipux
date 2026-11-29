@@ -41,7 +41,7 @@ class LastRegion(OverlayPart):
         self.window.selection.recalled = True
         self.window.selection.opened_on_region = True
         self.window._sync_bar_visibility()
-        self.window._hide_sensitive_text()
+        self.window.hiding.start()
 
     def usable(self) -> "tuple[QRectF | None, str]":
         """The stored region as it lands on this frame, absolute -- or None and

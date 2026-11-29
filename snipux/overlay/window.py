@@ -27,7 +27,6 @@ asks live beside it, and none of them imports this module back:
 
 from __future__ import annotations
 
-import threading
 from pathlib import Path
 from typing import Callable
 
@@ -43,24 +42,18 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QScreen
-from PyQt6.QtWidgets import QLineEdit, QMessageBox, QSlider, QWidget
+from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QScreen
+from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
 
-from snipux import (
-    design,
-    log,
-    output,
-    platform,
-    sensitive,
-    setup_desktop,
-)
+from snipux import design, log, output, platform, setup_desktop
 from snipux.capture import BackendRegistry, CaptureError, Frame
 from snipux.chooser import Chooser
 from snipux.flowbars import FlowMenu, MenuReopenGuard
+from snipux.overlay.hiding import Hiding
 from snipux.overlay.ink import Ink
 from snipux.overlay.inkpainting import InkPainter
 from snipux.overlay.pickpainting import PickPainter
-from snipux.overlay import monitors, sensitivecheck
+from snipux.overlay import monitors
 from snipux.overlay.barmenus import BarMenus
 from snipux.overlay.chips import Chips
 from snipux.overlay.chromefade import ChromeFade
@@ -86,8 +79,7 @@ from snipux.overlay.selectionframe import (
     RIGHT_HANDLES,
     TOP_HANDLES,
 )
-from snipux.overlay.sensitivecheck import SensitiveCheck, SensitiveCheckRelay, recognize_for_check
-from snipux.shapes import Redact, render_selection
+from snipux.shapes import render_selection
 from snipux.toolbar import FloatingBar
 
 
@@ -210,6 +202,7 @@ class OverlayWindow(QWidget):
         super().__init__(parent)
         self.desk = Desk(frame, monitor_geometries)
         self.selection = Selection()
+        self.hiding = Hiding(self)
         self.placement = Placement(self)
         self.last_region = LastRegion(self)
         self.picking = Picking(self, geometry_provider)
@@ -511,7 +504,7 @@ class OverlayWindow(QWidget):
             platform.current.text_recognition_unavailable_reason(),
         )
         self.chooser.hideSensitiveChanged.connect(setup_desktop.save_hide_sensitive)
-        self.chooser.hideSensitiveChanged.connect(self._on_hide_sensitive_changed)
+        self.chooser.hideSensitiveChanged.connect(self.hiding.on_switched)
         # The record side's own flag, seeded and persisted identically: the
         # stored value is the one Settings edits, so the row and Settings can
         # never disagree about it. Greyed with its reason where the platform
@@ -553,23 +546,6 @@ class OverlayWindow(QWidget):
         # the backend: the window stays up so the region can still be
         # reframed, with the stills bar suppressed. See `_commit_selection`.
         self._armed_for_recording = False
-        # The Hide sensitive read still out with the recogniser, if any --
-        # see `_hide_sensitive_text`. Queued on purpose: the worker emits
-        # from its own thread and the result must land on this one.
-        self._sensitive_check: SensitiveCheck | None = None
-        self._sensitive_relay = SensitiveCheckRelay()
-        self._sensitive_relay.finished.connect(
-            self._on_sensitive_check_finished, Qt.ConnectionType.QueuedConnection
-        )
-        # What the last read that came back covered, window-local: a copy of
-        # anything inside it needs no other. None until one has.
-        self._checked: QRectF | None = None
-        # What the last read that *failed* was for. Its notice has been
-        # shown, so asking again for that much is the user's yes.
-        self._check_waived: QRectF | None = None
-        # A "nothing was hidden" notice raised while this window was not
-        # on screen to show it -- see `_say_nothing_was_hidden`.
-        self._unsaid_hide_notice: Callable[[], None] | None = None
         # None during normal interaction. Recording startup briefly fades
         # the painted selection chrome away while the frozen desktop stays
         # put, so closing this monitor-sized surface cannot look like a
@@ -635,7 +611,7 @@ class OverlayWindow(QWidget):
         self.selection.place(rect, self.desk.pictured)
         if rect is None:
             # Nothing left for a read still out to hide anything in.
-            self._discard_sensitive_check()
+            self.hiding.discard()
         self._sync_bar_visibility()
         self._sync_chooser_visibility()
         if (
@@ -868,10 +844,9 @@ class OverlayWindow(QWidget):
         on. So do Hide sensitive's boxes and what it knows it has read.
         """
         self.ink.reset()
+        self.hiding.reset()
         self._active_handle = None
         self._region_drag_anchor = None
-        self._checked = None
-        self._check_waived = None
         if self.desk.replace_frame(frame):
             self.placement.chooser_monitor = None
             self.picking.hovered_monitor = None
@@ -979,321 +954,15 @@ class OverlayWindow(QWidget):
                     self._armed_for_recording = False
                     self._sync_chooser_visibility()
             return
-        self._hide_sensitive_text()
+        self.hiding.start()
         if self.outcome == "instant":
             # Both of these wait for a Hide sensitive read that is still
-            # out -- see `_held_for_sensitive_check` -- so an instant snip
+            # out -- see `hiding.holds` -- so an instant snip
             # stays up, saying it is checking, until its boxes are on.
             if setup_desktop.load_instant_saves():
                 self._on_bar_save()
             else:
                 self._on_bar_copy()
-
-    # Hide sensitive's padding and overlap thresholds are `sensitivecheck`'s,
-    # with the reasoning for each; these are the names this class and its
-    # tests read them by.
-    _HIDE_PADDING = sensitivecheck.HIDE_PADDING
-    _HIDE_ALREADY_COVERED = sensitivecheck.HIDE_ALREADY_COVERED
-    _HIDE_SAME_VALUE = sensitivecheck.HIDE_SAME_VALUE
-
-    def _selection_crop(self) -> "tuple[QRectF, Frame] | None":
-        """The current selection, in window coordinates, and its own pixels
-        out of the frozen frame at capture resolution -- never the live
-        screen, per CLAUDE.md's one rule. What Hide sensitive hands
-        the OCR engine. None while there is no selection, or the
-        crop comes back empty.
-        """
-        if self.selection.rect is None:
-            return None
-        selection = QRectF(self.selection.rect)
-        cropped = self.desk.frame.crop(selection.translated(self.desk.frame.logical_origin))
-        if cropped.image.isNull() or cropped.logical_size.width() <= 0 or cropped.logical_size.height() <= 0:
-            return None
-        return selection, cropped
-
-    _UNHIDDEN_NOTICE_MS = 8000
-
-    def _finish_unhidden_snip_anyway(self, reason: str) -> bool:
-        """Ask whether an instant snip should still be copied or saved when
-        Hide sensitive is on and its text could not be read."""
-        verb = "Save" if setup_desktop.load_instant_saves() else "Copy"
-        answer = QMessageBox.warning(
-            self,
-            "Sensitive text was not hidden",
-            f"Snipux could not check this snip for sensitive text: {reason}.\n\n"
-            f"Nothing in it has been hidden. {verb} it anyway?",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel,
-        )
-        return answer == QMessageBox.StandardButton.Yes
-
-    def _say_nothing_was_hidden(self, reason: str) -> None:
-        """Tell the user Hide sensitive did nothing for this selection, and
-        why -- before anything is copied or saved."""
-        notice = f"Sensitive text was not hidden: {reason}"
-        log.note(f"Note: {notice}")
-
-        def warn() -> None:
-            self.notices.say("blur", notice)
-            # Longer than a confirmation stays up: this one has to be read
-            # and acted on before the snip is copied.
-            self.notices.toast._timer.start(self._UNHIDDEN_NOTICE_MS)
-
-        warn()
-        if not self.isVisible():
-            # The read can come back while the overlay is still being
-            # built, or hidden for a delayed capture, when a toast has
-            # nowhere to show. `showEvent` says it again once it has.
-            self._unsaid_hide_notice = warn
-
-    _CHECKING_NOTICE = "Checking for sensitive text\u2026"
-
-    def _hide_sensitive_text(self) -> bool:
-        """Start blacking out sensitive text inside the current selection,
-        when Hide sensitive is on. True while a read is out for it.
-
-        Reads the selection's pixels out of the frozen frame -- never the
-        live screen, per CLAUDE.md's one rule -- and asks the platform for
-        the words in them on a worker thread: on Windows that is a
-        PowerShell process, about 0.4 s when it is healthy and up to its
-        5 s timeout when it is not, and this window is fullscreen and
-        topmost for all of it. `_on_sensitive_check_finished` puts the
-        boxes on when the answer comes back.
-
-        Until then nothing may leave: Copy, Save, Open, Pin and an instant
-        snip are held by `_held_for_sensitive_check` and run afterwards.
-
-        One recognition at a time. A selection committed while a read for
-        another is still out does not start a second; it marks the first
-        to be thrown away and read again for whatever is selected then.
-        """
-        if self.selection.rect is None or not self.chooser.hide_sensitive:
-            return False
-        current = platform.current
-        if not current.recognizes_text():
-            return False
-
-        crop = self._selection_crop()
-        if crop is None:
-            return False
-        selection, cropped = crop
-
-        running = self._sensitive_check
-        if running is not None:
-            if running.discarded or running.selection != selection:
-                running.discarded = True
-                running.recheck = True
-                running.then = None
-            self._show_checking_notice()
-            return True
-
-        # Read per capture, not once at start-up: editing the list in
-        # Settings takes effect on the next capture, with no restart.
-        # Guarded because a capture must never fail over a settings file --
-        # the worst a broken list may cost is the boxes it would have added.
-        try:
-            mine = sensitive.custom_list(setup_desktop.load_hide_list())
-        except OSError:
-            mine = sensitive.custom_list(None)
-
-        check = SensitiveCheck(
-            selection=selection,
-            scale_x=cropped.image.width() / cropped.logical_size.width(),
-            scale_y=cropped.image.height() / cropped.logical_size.height(),
-            custom=mine,
-        )
-        self._sensitive_check = check
-        threading.Thread(
-            target=recognize_for_check,
-            # A deep copy: the worker reads it while this thread goes on
-            # painting from the frame it was cut out of.
-            args=(current.recognize_text, cropped.image.copy(), check, self._sensitive_relay),
-            name="snipux-hide-sensitive",
-            # A PowerShell that never answers must not keep a quit waiting.
-            daemon=True,
-        ).start()
-        self._show_checking_notice()
-        return True
-
-    def _awaiting_sensitive_check(self) -> bool:
-        """Whether the current selection is still waiting to be read."""
-        check = self._sensitive_check
-        return check is not None and (not check.discarded or check.recheck)
-
-    def _selection_unchecked(self) -> bool:
-        """Whether the selection holds anything no read has looked at, with
-        Hide sensitive on. False at once with it off.
-
-        A selection reframed or nudged after it was read can reach pixels
-        the read never saw; one only moved inside what was read costs no
-        second read.
-        """
-        if self.selection.rect is None or not self.chooser.hide_sensitive:
-            return False
-        if self.chooser.kind == "record" or not platform.current.recognizes_text():
-            return False
-        selection = QRectF(self.selection.rect)
-        return not any(
-            read is not None and read.contains(selection)
-            for read in (self._checked, self._check_waived)
-        )
-
-    def _read_reframed_selection(self) -> None:
-        """Read the selection once a drag of its frame ends, when it now
-        reaches past what has been read -- so the boxes are there to be seen
-        before anything is copied. A Copy already waiting goes on waiting.
-        """
-        check = self._sensitive_check
-        if check is not None and not check.discarded:
-            if check.selection.contains(QRectF(self.selection.rect)):
-                return
-        elif not self._selection_unchecked():
-            return
-        held = None if check is None else check.then
-        if self._hide_sensitive_text():
-            self._sensitive_check.then = held
-
-    def _on_hide_sensitive_changed(self, on: bool) -> None:
-        """The row's Hide sensitive was clicked. With a selection already
-        made this is the only thing that will read it; mid-pick or mid-drag
-        there is none yet, and the commit will.
-        """
-        if not on:
-            check = self._sensitive_check
-            held = None if check is None else check.then
-            self._discard_sensitive_check()
-            if held is not None:
-                # Asked for while the read was out, and there is nothing
-                # left to wait on.
-                held()
-            return
-        if (
-            self.picking.window_armed
-            or self.picking.monitor_armed
-            or self._region_drag_anchor is not None
-            or not self._selection_unchecked()
-        ):
-            return
-        self._hide_sensitive_text()
-
-    def _held_for_sensitive_check(self, finish: "Callable[[], None]") -> bool:
-        """Keep `finish` -- a Copy, Save, Open or Pin -- until the selection
-        has been read, starting that read if nothing else has, and say
-        whether it was kept.
-
-        The one rule Hide sensitive cannot break: a picture never leaves
-        with its check still pending, because the boxes it would have
-        carried are exactly what the check is about to add. Everything kept
-        here asks again when it is run, so a selection reframed while its
-        read was out is read again before it goes.
-        """
-        if not self._awaiting_sensitive_check():
-            if not self._selection_unchecked() or not self._hide_sensitive_text():
-                return False
-        self._sensitive_check.then = finish
-        self._show_checking_notice()
-        return True
-
-    def _discard_sensitive_check(self) -> None:
-        """Stop waiting on the read that is out. Its thread cannot be
-        stopped, so its answer is thrown away when it arrives."""
-        check = self._sensitive_check
-        if check is None:
-            return
-        check.discarded = True
-        check.recheck = False
-        check.then = None
-        self._hide_checking_notice()
-
-    def _show_checking_notice(self) -> None:
-        """Say a read is out, for as long as it is: the toast's own timer
-        is stopped, and what the read comes back with replaces it."""
-        if not self.isVisible():
-            return
-        self.notices.say("blur", self._CHECKING_NOTICE)
-        self.notices.toast._timer.stop()
-
-    def _hide_checking_notice(self) -> None:
-        if self.notices.toast._text_label.text() == self._CHECKING_NOTICE:
-            self.notices.toast.hide()
-
-    def _on_sensitive_check_finished(
-        self, check: SensitiveCheck, lines: "list | None", reason: "str | None"
-    ) -> None:
-        """A read came back: `lines` of words, or the `reason` there are
-        none. On the UI thread -- see `SensitiveCheckRelay`."""
-        if check is not self._sensitive_check:
-            return
-        self._sensitive_check = None
-        held = check.then
-        if check.discarded:
-            # Read for a selection that has gone. If another was committed
-            # since, it is that one's turn, and what was held waits on.
-            if check.recheck and self._hide_sensitive_text():
-                self._sensitive_check.then = held
-            else:
-                self._hide_checking_notice()
-                if check.recheck and held is not None:
-                    held()
-            return
-
-        if reason is not None:
-            self._check_waived = QRectF(check.selection)
-            self._say_nothing_was_hidden(reason)
-            if held is None:
-                return
-            if self.outcome != "instant":
-                # The bar is still here and so is the notice: what was
-                # pressed is dropped, and pressing it again is the yes.
-                return
-            # Instant finishes and closes in one step, with no bar and no
-            # time to read a toast -- so a snip that could not be checked
-            # waits for a yes rather than leaving unredacted and unseen.
-            if not self._finish_unhidden_snip_anyway(reason):
-                self.set_selection(None)
-                return
-        else:
-            self._hide_checking_notice()
-            self._checked = QRectF(check.selection)
-            self._add_hidden_boxes(check, lines)
-        if held is not None:
-            held()
-
-    def _add_hidden_boxes(self, check: SensitiveCheck, lines: list) -> None:
-        """Put a solid `Redact` over each value `sensitive.find_sensitive`
-        flags in `lines` -- including whatever the user added to their own
-        hide list. The boxes are ordinary marks, added as one step of
-        history: the user can erase any one of them, and a single undo
-        takes the whole batch away. One taken off stays off.
-
-        Which rects, and how a word's place in the recognised image maps
-        back to this window, is `sensitivecheck.rects_to_hide`.
-        """
-        existing = [
-            QRectF(mark.start, mark.end).normalized()
-            for mark in self.ink.marks
-            if isinstance(mark, Redact)
-        ]
-        removed = [
-            QRectF(box.start, box.end).normalized()
-            for box in self.ink.auto_boxes
-            if not any(box is mark for mark in self.ink.marks)
-        ]
-        boxes = [
-            Redact(
-                colour=QColor("#000000"),
-                stroke_width=design.tokens.Metric.STROKE_DEFAULT,
-                start=window_rect.topLeft(),
-                end=window_rect.bottomRight(),
-            )
-            for window_rect in sensitivecheck.rects_to_hide(check, lines, existing, removed)
-        ]
-
-        self.ink.auto_boxes.extend(boxes)
-        self.ink.store.add_all(boxes)
-        if boxes:
-            count = len(boxes)
-            self.notices.say("blur", f"Hid {count} item{'' if count == 1 else 's'}")
 
     def absolute_selection(self) -> QRectF | None:
         """The current selection in absolute virtual-desktop coordinates,
@@ -1744,14 +1413,14 @@ class OverlayWindow(QWidget):
 
     def _on_bar_copy(self) -> None:
         """The floating bar's Copy button: copy, then dismiss."""
-        if self._held_for_sensitive_check(self._on_bar_copy):
+        if self.hiding.holds(self._on_bar_copy):
             return
         self.copy()
         self.close()
 
     def _on_bar_save(self) -> None:
         """The floating bar's Save button: save, then dismiss."""
-        if self._held_for_sensitive_check(self._on_bar_save):
+        if self.hiding.holds(self._on_bar_save):
             return
         self._save_after_closing()
 
@@ -1812,7 +1481,7 @@ class OverlayWindow(QWidget):
         destination is "Review window -- annotate, crop, export", less the
         crop, which that window does not do (#78).
         """
-        if self._held_for_sensitive_check(self._on_bar_open):
+        if self.hiding.holds(self._on_bar_open):
             return
         self.chooser.set_after("review")
         self._save_after_closing()
@@ -1829,7 +1498,7 @@ class OverlayWindow(QWidget):
         not also trigger `app.py`'s `_on_captured` (which opens a *review*
         window keyed on `outcome`, a value Pin never sets).
         """
-        if self._held_for_sensitive_check(self._on_bar_pin):
+        if self.hiding.holds(self._on_bar_pin):
             return
         image = self.rendered_image()
         rect = self.desk.to_absolute_rect(QRectF(self.selection.rect)).toRect()
@@ -1953,13 +1622,7 @@ class OverlayWindow(QWidget):
         # may have moved between building this window and showing it.
         self.notices.show()
         self._sync_chooser_visibility()
-        if self._awaiting_sensitive_check():
-            # Last region is read while this window is still being built,
-            # when a toast has nowhere to show.
-            self._show_checking_notice()
-        elif self._unsaid_hide_notice is not None:
-            self._unsaid_hide_notice()
-        self._unsaid_hide_notice = None
+        self.hiding.on_shown()
         # A crosshair from the first frame: a drag works before any mode is
         # picked, and the move handler only takes over once the pointer moves.
         self._apply_idle_cursor()
@@ -1995,10 +1658,7 @@ class OverlayWindow(QWidget):
         # in place a moment later. Only an actual close() means the session
         # itself is over.
         self.tools.remember_last()
-        # A read still out comes back to a window that has gone: its answer
-        # is dropped, and nothing it was holding runs.
-        self._discard_sensitive_check()
-        self._unsaid_hide_notice = None
+        self.hiding.close()
         super().closeEvent(event)
         if self._on_dismissed is not None:
             self._on_dismissed()
@@ -2284,7 +1944,7 @@ class OverlayWindow(QWidget):
         # about the ink, not a reason to lose the whole snip.
         if (
             key == Qt.Key.Key_Escape
-            and self._awaiting_sensitive_check()
+            and self.hiding.awaiting()
             and not self.ink.drawn_in_selection()
             and not self.ink.text_editor.is_active()
         ):
@@ -2768,7 +2428,7 @@ class OverlayWindow(QWidget):
         self._active_handle = None
         self._resize_anchor = None
         if reframed and self.selection.rect is not None:
-            self._read_reframed_selection()
+            self.hiding.read_reframed()
         if self._region_drag_anchor is not None:
             # SNX-57: a Region drag-to-create always commits or discards,
             # and never falls through to the stroke below.
