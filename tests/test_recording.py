@@ -20,7 +20,7 @@ from snipux.recording import (
 )
 from snipux.recording.gnome import GnomeScreencastBackend
 from snipux.recording.gpu_screen_recorder import GpuScreenRecorderBackend
-from snipux.recording.mp4 import _mp4_is_finalised
+from snipux.recording.mp4 import mp4_is_finalised
 from snipux.recording.windows import WindowsRecorderBackend
 
 
@@ -427,19 +427,19 @@ class TestMp4IsFinalised:
             + _mp4_box(b"mdat", b"x" * 64) + _mp4_box(b"moov", b"y" * 32)
         )
 
-        assert _mp4_is_finalised(str(path)) is True
+        assert mp4_is_finalised(str(path)) is True
 
     def test_a_file_with_no_moov_atom_is_not(self, tmp_path):
         path = tmp_path / "unfinished.mp4"
         path.write_bytes(_mp4_box(b"ftyp", b"isom") + _mp4_box(b"mdat", b"x" * 64))
 
-        assert _mp4_is_finalised(str(path)) is False
+        assert mp4_is_finalised(str(path)) is False
 
     def test_the_word_moov_inside_the_video_data_does_not_count(self, tmp_path):
         path = tmp_path / "unfinished.mp4"
         path.write_bytes(_mp4_box(b"ftyp", b"isom") + _mp4_box(b"mdat", b"\x00\x00\x00\x08moov"))
 
-        assert _mp4_is_finalised(str(path)) is False
+        assert mp4_is_finalised(str(path)) is False
 
     def test_a_moov_atom_after_a_wide_box_is_found(self, tmp_path):
         path = tmp_path / "long.mp4"
@@ -448,17 +448,17 @@ class TestMp4IsFinalised:
             + _mp4_box(b"moov", b"y" * 32)
         )
 
-        assert _mp4_is_finalised(str(path)) is True
+        assert mp4_is_finalised(str(path)) is True
 
     def test_a_moov_atom_cut_short_is_not_finalised(self, tmp_path):
         path = tmp_path / "cut.mp4"
         path.write_bytes(_mp4_box(b"ftyp", b"isom") + _mp4_box(b"moov", b"y" * 32)[:-8])
 
-        assert _mp4_is_finalised(str(path)) is False
+        assert mp4_is_finalised(str(path)) is False
 
     def test_an_empty_or_missing_file_is_not_finalised(self, tmp_path):
         empty = tmp_path / "empty.mp4"
         empty.write_bytes(b"")
 
-        assert _mp4_is_finalised(str(empty)) is False
-        assert _mp4_is_finalised(str(tmp_path / "absent.mp4")) is False
+        assert mp4_is_finalised(str(empty)) is False
+        assert mp4_is_finalised(str(tmp_path / "absent.mp4")) is False

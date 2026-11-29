@@ -139,13 +139,13 @@ def open_player(path: Path):
     window.resize(1320, 860)
     window.show()
     wait_for(lambda: window.state.duration > 0, "the recording to load")
-    wait_for(lambda: window._probes_started and window._filmstrip._done
-             and (window._waveform is None or window.rail._peaks), "the filmstrip and waveform")
+    wait_for(lambda: window.probes.started and window.probes.filmstrip._done
+             and (window.probes.waveform is None or window.rail.film.peaks), "the filmstrip and waveform")
     return window
 
 
 def seek(window, seconds: float) -> None:
-    window.player.setPosition(int(seconds * 1000))
+    window.playback.player.setPosition(int(seconds * 1000))
     wait_for(lambda: abs(window.state.position - seconds) < 0.1, "a seek")
     settle(150)
 
@@ -153,9 +153,9 @@ def seek(window, seconds: float) -> None:
 def trim(window, start: float, end: float, playhead: float) -> None:
     """Set the trim the way a person does: seek, then Start here / End here."""
     seek(window, start)
-    window.mark_in()
+    window.trimming.mark_in()
     seek(window, end)
-    window.mark_out()
+    window.trimming.mark_out()
     seek(window, playhead)
 
 
@@ -335,17 +335,17 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
     reel.source = lambda: on_desktop(compose(window), scene)
     reel.hold(0.5)
     canvas_origin = player_origin(window, scene)
-    for at, button in ((1.6, window.mark_in_button), (10.2, window.mark_out_button)):
+    for at, button in ((1.6, window.panel.mark_in_button), (10.2, window.panel.mark_out_button)):
         seek(window, at)
         reel.hold(0.3)
         reel.move(canvas_origin + centre_in(button, window), 0.7)
         reel.click()
         button.clicked.emit()
         reel.hold(0.6)
-    export = window.export_button
+    export = window.footer_bar.export_button
     reel.move(canvas_origin + QPointF(export.mapTo(window, QPoint(export.width() // 3, export.height() // 2))), 0.8)
     reel.click()
-    window.run_export()
+    window.exporting.run()
     reel.hold(1.8)
     close_all()
     return encoder.close()

@@ -504,4 +504,4 @@ class TestOpenEditor:
 
         controller.captured.on_captured(make_image(), path, outcome="edit")
 
-        assert list(controller.editors.window._recent_tiles) == [path]
+        assert list(controller.editors.window.sidebar.recent_tiles) == [path]

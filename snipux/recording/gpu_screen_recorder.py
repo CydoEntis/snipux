@@ -14,7 +14,7 @@ from pathlib import Path
 from PyQt6.QtCore import QRectF
 
 from .backend import RecordingBackend
-from .mp4 import _mp4_is_finalised
+from .mp4 import mp4_is_finalised
 from .options import AUDIO_MIC, AUDIO_SYSTEM
 
 
@@ -280,7 +280,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
         # Both, because neither is enough: what it exits with after
         # SIGINT is not documented, and an unfinished file it was happy
         # with is not something to second-guess.
-        if code != 0 and path is not None and not _mp4_is_finalised(path):
+        if code != 0 and path is not None and not mp4_is_finalised(path):
             raise RuntimeError(
                 f"gpu-screen-recorder failed ({code}) while finishing the video"
                 + self._said(stderr)

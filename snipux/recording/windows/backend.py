@@ -18,7 +18,7 @@ from snipux import platform
 
 from . import stopping
 from ..backend import RecordingBackend
-from ..mp4 import _mp4_is_finalised
+from ..mp4 import mp4_is_finalised
 from ..options import AUDIO_MIC, AUDIO_OFF
 from .full_screen import FullScreenPipeline
 from .pipeline import Destination, Factories, Pipeline
@@ -99,7 +99,7 @@ class WindowsRecorderBackend(RecordingBackend):
         # long a recorder that has already stopped is given to make it so
         # -- see stopping.py. Injected like the factories above: a
         # fake recorder writes no file for the real check to read.
-        self._finalised_check = finalised_check or _mp4_is_finalised
+        self._finalised_check = finalised_check or mp4_is_finalised
         self._finalise_timeout_seconds = finalise_timeout_seconds
         # The file being written, for that check.
         self._path: str | None = None

@@ -167,7 +167,7 @@ class TestGpuScreenRecorderBackend:
     ):
         backend, process = self._started(tmp_path, monkeypatch)
         process.wait = lambda timeout=None: 1
-        monkeypatch.setattr(gpu_screen_recorder, "_mp4_is_finalised", lambda path: True)
+        monkeypatch.setattr(gpu_screen_recorder, "mp4_is_finalised", lambda path: True)
 
         backend.stop()  # must not raise
 

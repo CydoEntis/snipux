@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 
 
-def _mp4_is_finalised(path: str) -> bool:
+def mp4_is_finalised(path: str) -> bool:
     """Whether the MP4 at `path` has its moov atom, complete.
 
     The recorder writes the video data first and the moov atom -- the

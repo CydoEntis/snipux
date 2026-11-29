@@ -30,7 +30,7 @@ class HistoryPanels:
         panel = history.HistoryPanel(self._copies.live(), self._saves.existing())
         panel.copy_requested.connect(self._on_copy)
         panel.open_requested.connect(self._on_open)
-        panel.destroyed.connect(lambda *_: self._forget(panel))
+        panel.destroyed.connect(self._forget)
         self.panel = panel
         panel.show_beside_tray()
         platform.current.take_keyboard_focus(panel)
@@ -39,8 +39,8 @@ class HistoryPanels:
         if self.panel is not None:
             self.panel.refresh(self._copies.live(), self._saves.existing())
 
-    def _forget(self, panel) -> None:
-        if self.panel is panel:
+    def _forget(self) -> None:
+        if self.panel is not None and self.panel.is_gone():
             self.panel = None
 
     def _close(self) -> None:
