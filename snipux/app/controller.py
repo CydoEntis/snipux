@@ -178,12 +178,20 @@ class AppController:
             self.open_editor,
             self.open_history,
             self.quit,
+            self.start_recording_capture,
         )
 
     # -- what a later launch asks for --
 
     def start_capture(self) -> None:
         self.snips.start()
+
+    def start_recording_capture(self) -> None:
+        """The record shortcut: a snip with the overlay opened on its record
+        side. One funnel on purpose -- everything the snip shortcut means
+        while a recording or a scrolling screenshot is under way, this means
+        too."""
+        self.snips.start(kind="record")
 
     def open_settings(self) -> None:
         self.settings.open()
@@ -210,7 +218,7 @@ class AppController:
     # -- what becoming the resident asks for --
 
     def install_hotkey_listener(self) -> None:
-        self.shortcut.listen(self.start_capture)
+        self.shortcut.listen(self.start_capture, self.start_recording_capture)
 
     def run_first_launch_setup(self) -> None:
         first_launch.set_up_once(self.notices.say)

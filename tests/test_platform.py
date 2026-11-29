@@ -167,6 +167,9 @@ class TestStubPlatforms:
         "starts_at_login",
         "bind_shortcut",
         "unbind_shortcut",
+        "bind_record_shortcut",
+        "unbind_record_shortcut",
+        "holds_record_shortcut",
         "default_save_folder",
         "build_recording_registry",
     )

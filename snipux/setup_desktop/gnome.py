@@ -1,4 +1,4 @@
-"""The snip shortcut as a GNOME custom keybinding."""
+"""Both shortcuts as GNOME custom keybindings, each in a slot of its own."""
 
 from __future__ import annotations
 
@@ -7,11 +7,13 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from ..config import human_shortcut, load_shortcut, normalise_shortcut
+from ..config import human_shortcut, normalise_shortcut
+from .actions import RECORD, SNIP, ShortcutAction, load_action_shortcut
+from .conflicts import MEDIA_KEYS_SCHEMA, find_shortcut_conflicts_named
 from .launcher import shell_argument
 
-MEDIA_KEYS_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
-SLOT_PATH = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/snipux/"
+# The snip shortcut's own, by name.
+SLOT_PATH = SNIP.gnome_slot
 SLOT_SCHEMA = f"{MEDIA_KEYS_SCHEMA}.custom-keybinding:{SLOT_PATH}"
 _GSETTINGS_MODIFIERS = {
     "Control": "<Control>",
@@ -44,8 +46,8 @@ def _gsettings_string(text: str) -> str:
     return '"{}"'.format(text.replace("\\", "\\\\").replace('"', '\\"'))
 
 
-def append_slot(current_keybindings: str) -> str:
-    """Splice `SLOT_PATH` into gsettings' `custom-keybindings` list value,
+def append_slot(current_keybindings: str, slot_path: str = SLOT_PATH) -> str:
+    """Splice `slot_path` into gsettings' `custom-keybindings` list value,
     keeping whatever was already there.
 
     `current_keybindings` is a GVariant array-of-strings rendered as text,
@@ -54,11 +56,15 @@ def append_slot(current_keybindings: str) -> str:
     present is what makes running `--setup` twice safe; splicing rather
     than replacing is what keeps a shortcut the user bound by hand.
     """
-    if f"'{SLOT_PATH}'" in current_keybindings:
+    if f"'{slot_path}'" in current_keybindings:
         return current_keybindings
     if current_keybindings == "@as []":
-        return f"['{SLOT_PATH}']"
-    return current_keybindings.rstrip().rstrip("]") + f", '{SLOT_PATH}']"
+        return f"['{slot_path}']"
+    return current_keybindings.rstrip().rstrip("]") + f", '{slot_path}']"
+
+
+def _slot_schema(action: ShortcutAction) -> str:
+    return f"{MEDIA_KEYS_SCHEMA}.custom-keybinding:{action.gnome_slot}"
 
 
 def _read_keybindings() -> str | None:
@@ -86,13 +92,15 @@ def _gsettings(*commands: tuple[str, ...]) -> bool:
     return True
 
 
-def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
-    """Bind `shortcut` to `exec_path --snip` via GNOME's
-    custom-keybindings mechanism, the same slot `packaging/install.sh` used
-    to set up by hand -- see `docs/gnome-shortcut.md` for what this
-    does and how to undo it.
+def bind_gnome_shortcut(
+    exec_path: Path, shortcut: str | None = None, *, action: ShortcutAction = SNIP
+) -> str:
+    """Bind `shortcut` to `exec_path --snip` (or `--record`, for the record
+    shortcut) via GNOME's custom-keybindings mechanism, the same slot
+    `packaging/install.sh` used to set up by hand -- see
+    `docs/gnome-shortcut.md` for what this does and how to undo it.
 
-    `shortcut` defaults to whatever `load_shortcut` remembers, which is
+    `shortcut` defaults to whatever is remembered, which is
     what keeps a user's own choice from being stomped back to
     `DEFAULT_SHORTCUT` by the `--setup` that every `install.sh` run
     performs.
@@ -102,7 +110,9 @@ def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
     normal, expected case here, not an error.
     """
     if shortcut is None:
-        shortcut = load_shortcut()
+        shortcut = load_action_shortcut(action)
+    if shortcut is None:
+        return unbind_gnome_shortcut(action=action)
     by_hand = (
         f"cannot bind {human_shortcut(shortcut)} automatically. "
         "See docs/gnome-shortcut.md to bind it by hand."
@@ -113,20 +123,51 @@ def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
     current = _read_keybindings()
     if current is None:
         return f"Note: could not read GNOME's custom-keybindings list -- {by_hand}"
+    refusal = _refusal(shortcut, action)
+    if refusal is not None:
+        return refusal
 
-    launcher_cmd = f"{shell_argument(exec_path)} --snip"
+    launcher_cmd = f"{shell_argument(exec_path)} {action.flag}"
+    slot_schema = _slot_schema(action)
     if not _gsettings(
-        ("set", MEDIA_KEYS_SCHEMA, "custom-keybindings", append_slot(current)),
-        ("set", SLOT_SCHEMA, "name", "snipux"),
-        ("set", SLOT_SCHEMA, "command", _gsettings_string(launcher_cmd)),
-        ("set", SLOT_SCHEMA, "binding", to_gsettings(shortcut)),
+        ("set", MEDIA_KEYS_SCHEMA, "custom-keybindings", append_slot(current, action.gnome_slot)),
+        ("set", slot_schema, "name", action.gnome_name),
+        ("set", slot_schema, "command", _gsettings_string(launcher_cmd)),
+        ("set", slot_schema, "binding", to_gsettings(shortcut)),
     ):
-        return f"Note: setting the GNOME shortcut failed -- {by_hand}"
+        return f"Note: setting the GNOME {action.noun} failed -- {by_hand}"
     return f"Bound {human_shortcut(shortcut)} to run: {launcher_cmd}"
 
 
-def remove_slot(current_keybindings: str) -> str:
-    """The inverse of `append_slot()`: splice `SLOT_PATH` out of
+def _refusal(shortcut: str, action: ShortcutAction) -> str | None:
+    """Why the record shortcut may not have `shortcut`, or None.
+
+    GNOME takes a second owner for a combination without a word and then
+    fires whichever it likes. The snip shortcut has always been bound
+    regardless, with Settings' banner as the warning; a second shortcut that
+    nobody may have asked for by name does not get to take a key from
+    whatever holds it.
+    """
+    if action is not RECORD:
+        return None
+    conflicts = find_shortcut_conflicts_named(shortcut, ignoring=(action.gnome_slot,))
+    if not conflicts:
+        return None
+    return (
+        f"{human_shortcut(shortcut)} is already {conflicts[0][1]}; "
+        f"Snipux left it unchanged and the {action.noun} was not bound."
+    )
+
+
+def gnome_shortcut_is_set(action: ShortcutAction) -> bool:
+    """Whether `action` has its slot in GNOME's list."""
+    if shutil.which("gsettings") is None:
+        return False
+    return f"'{action.gnome_slot}'" in (_read_keybindings() or "")
+
+
+def remove_slot(current_keybindings: str, slot_path: str = SLOT_PATH) -> str:
+    """The inverse of `append_slot()`: splice `slot_path` out of
     gsettings' `custom-keybindings` list value, keeping every other entry
     exactly as it was and in the same order.
 
@@ -136,22 +177,22 @@ def remove_slot(current_keybindings: str) -> str:
     way in, per the ticket, is what keeps a shortcut the user bound by hand
     intact here.
     """
-    if f"'{SLOT_PATH}'" not in current_keybindings:
+    if f"'{slot_path}'" not in current_keybindings:
         return current_keybindings
     remaining = [
-        path for path in re.findall(r"'([^']*)'", current_keybindings) if path != SLOT_PATH
+        path for path in re.findall(r"'([^']*)'", current_keybindings) if path != slot_path
     ]
     if not remaining:
         return "@as []"
     return "[" + ", ".join(f"'{path}'" for path in remaining) + "]"
 
 
-def unbind_gnome_shortcut() -> str:
-    """Remove the Snipux GNOME custom-keybinding slot
+def unbind_gnome_shortcut(*, action: ShortcutAction = SNIP) -> str:
+    """Remove the GNOME custom-keybinding slot of `action`'s that
     `bind_gnome_shortcut()` set up -- see `docs/gnome-shortcut.md` for
     what this undoes.
 
-    Splices `SLOT_PATH` out of the `custom-keybindings` list (via
+    Splices the slot out of the `custom-keybindings` list (via
     `remove_slot()`) rather than resetting the whole list, so a shortcut
     the user bound by hand independently survives -- the same care
     `bind_gnome_shortcut()` takes on the way in, per the ticket. Also resets
@@ -164,24 +205,24 @@ def unbind_gnome_shortcut() -> str:
     here, not errors.
     """
     if shutil.which("gsettings") is None:
-        return "Note: gsettings not found -- nothing to remove for the Snipux shortcut."
+        return f"Note: gsettings not found -- nothing to remove for the Snipux {action.noun}."
 
     current = _read_keybindings()
     if current is None:
         return (
             "Note: could not read GNOME's custom-keybindings list -- cannot "
-            "remove the Snipux shortcut automatically. See "
+            f"remove the Snipux {action.noun} automatically. See "
             "docs/gnome-shortcut.md to remove it by hand."
         )
-    if f"'{SLOT_PATH}'" not in current:
-        return "The Snipux shortcut was not set -- nothing to remove."
+    if f"'{action.gnome_slot}'" not in current:
+        return f"The Snipux {action.noun} was not set -- nothing to remove."
 
     if not _gsettings(
-        ("set", MEDIA_KEYS_SCHEMA, "custom-keybindings", remove_slot(current)),
-        ("reset-recursively", SLOT_SCHEMA),
+        ("set", MEDIA_KEYS_SCHEMA, "custom-keybindings", remove_slot(current, action.gnome_slot)),
+        ("reset-recursively", _slot_schema(action)),
     ):
         return (
-            "Note: removing the GNOME shortcut failed. See "
+            f"Note: removing the GNOME {action.noun} failed. See "
             "docs/gnome-shortcut.md to remove it by hand."
         )
-    return "Removed the Snipux shortcut."
+    return f"Removed the Snipux {action.noun}."

@@ -180,6 +180,10 @@ class FakeTransport(Transport):
         if primary_on_request is not None:
             primary_on_request()
 
+    def send_record_request(self) -> None:
+        self._state["forwarded_record_requests"] += 1
+        self._forward("primary_on_record_request")
+
     def send_settings_request(self) -> None:
         self._state["forwarded_settings_requests"] += 1
         primary_on_settings_request = self._state["primary_on_settings_request"]
@@ -215,8 +219,9 @@ class FakeTransport(Transport):
 
     def listen(
         self, on_request, on_settings_request, on_open_request, on_editor_request,
-        on_history_request=None, on_quit_request=None,
+        on_history_request=None, on_quit_request=None, on_record_request=None,
     ) -> None:
+        self._state["primary_on_record_request"] = on_record_request
         self._state["primary_on_history_request"] = on_history_request
         self._state["primary_on_quit_request"] = on_quit_request
         self._state["primary_on_request"] = on_request
@@ -229,12 +234,14 @@ def make_transport_state() -> dict:
     return {
         "claimed": False,
         "forwarded_requests": 0,
+        "forwarded_record_requests": 0,
         "forwarded_settings_requests": 0,
         "forwarded_open_paths": [],
         "forwarded_editor_requests": [],
         # Delivery.IGNORED models a resident from before the editors.
         "acknowledges": Delivery.ACKNOWLEDGED,
         "primary_on_request": None,
+        "primary_on_record_request": None,
         "primary_on_history_request": None,
         "primary_on_quit_request": None,
         "primary_on_settings_request": None,

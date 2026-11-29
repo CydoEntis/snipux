@@ -82,10 +82,22 @@ def _announce(say: Callable[[str], None]) -> None:
         say(f"Snipux is set up and starts at login, but its shortcut is not: {problem}")
         return
     shortcut = setup_desktop.human_shortcut(setup_desktop.load_shortcut())
-    say(
+    record = setup_desktop.load_record_shortcut()
+    problem = platform.current.record_shortcut_problem
+    if record is not None and problem is None:
+        say(
+            f"Snipux is set up: it starts at login, {shortcut} starts a "
+            f"snip and {setup_desktop.human_shortcut(record)} a recording. "
+            "Change either shortcut any time in Settings."
+        )
+        return
+    message = (
         f"Snipux is set up: it starts at login, and {shortcut} starts a "
         "snip. Change the shortcut any time in Settings."
     )
+    if problem is not None:
+        message += f" Its record shortcut is not bound: {problem}"
+    say(message)
 
 
 def _repoint_if_stale(say: Callable[[str], None]) -> None:
@@ -121,13 +133,24 @@ def _repoint_if_stale(say: Callable[[str], None]) -> None:
 
 
 def _repoint_everything(say: Callable[[str], None]) -> bool:
-    # Windows bound it before this, and has said so already.
-    already_said = platform.current.shortcut_problem
+    # Windows bound them before this, and has said so already.
+    already_said = _shortcut_problems()
     if platform.current.install_desktop_integration() != 0:
         return False
-    problem = platform.current.shortcut_problem
-    if problem is not None and problem != already_said:
+    new = [
+        f"The {noun} could not be pointed at this Snipux: {problem}"
+        for noun, problem in _shortcut_problems().items()
+        if problem is not None and problem != already_said[noun]
+    ]
+    if new:
         # The one thing here worth saying: the old binding names
         # a build that may be gone.
-        say(f"The shortcut could not be pointed at this Snipux: {problem}")
+        say("\n".join(new))
     return True
+
+
+def _shortcut_problems() -> dict[str, str | None]:
+    return {
+        "shortcut": platform.current.shortcut_problem,
+        "record shortcut": platform.current.record_shortcut_problem,
+    }

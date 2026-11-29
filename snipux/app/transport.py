@@ -49,6 +49,12 @@ class Transport(ABC):
         """
 
     @abstractmethod
+    def send_record_request(self) -> None:
+        """Ask the primary instance to open the overlay on its record side
+        -- `send_snip_request` for the record shortcut.
+        """
+
+    @abstractmethod
     def send_settings_request(self) -> None:
         """Ask the primary instance to raise its Settings window (SNX-78).
         Same shape as `send_snip_request`, and for the same reason: a
@@ -93,13 +99,15 @@ class Transport(ABC):
         on_editor_request: Callable[[str], None],
         on_history_request: Callable[[], None] | None = None,
         on_quit_request: Callable[[], None] | None = None,
+        on_record_request: Callable[[], None] | None = None,
     ) -> None:
         """Primary-instance only: call `on_snip_request` for every snip
         request, `on_settings_request` for every Settings request,
-        `on_open_request` for every path, `on_history_request` and
-        `on_quit_request` for those, and `on_editor_request` for every
-        editor ("image" or "video"), that a later, non-primary launch
-        forwards.
+        `on_open_request` for every path, `on_history_request`,
+        `on_quit_request` and `on_record_request` for those, and
+        `on_editor_request` for every editor ("image" or "video"), that a
+        later, non-primary launch forwards. A request with no callback is
+        dropped like any byte this does not know.
         """
 
 

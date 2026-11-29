@@ -71,6 +71,7 @@ def become_resident(
     open_path_immediately: Path | None = None,
     open_editor_immediately: str | None = None,
     open_history_immediately: bool = False,
+    start_recording_immediately: bool = False,
 ) -> int:
     """Build the `AppController` and run the event loop. The keyword
     arguments are what this launch came to ask for, done the same as if it
@@ -99,11 +100,7 @@ def become_resident(
     report.append(controller.notices.say)
     app.aboutToQuit.connect(controller.finish_recording_work)
     _settle_in(controller)
-    if start_capture_immediately:
-        controller.start_capture()
-    else:
-        # After the fonts, and never ahead of a snip already asked for.
-        QTimer.singleShot(0, controller.warm_first_snip)
+    _snip_or_warm_up(controller, start_capture_immediately, start_recording_immediately)
     if open_settings_immediately:
         controller.open_settings()
     if open_path_immediately is not None:
@@ -113,6 +110,16 @@ def become_resident(
     if open_history_immediately:
         controller.open_history()
     return app.exec()
+
+
+def _snip_or_warm_up(controller: AppController, snip: bool, record: bool) -> None:
+    if record:
+        controller.start_recording_capture()
+    elif snip:
+        controller.start_capture()
+    else:
+        # After the fonts, and never ahead of a snip already asked for.
+        QTimer.singleShot(0, controller.warm_first_snip)
 
 
 def _settle_in(controller: AppController) -> None:

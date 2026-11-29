@@ -85,6 +85,7 @@ class OverlayWindow(QWidget):
         session_key_target: Callable[[], OverlayWindow] | None = None,
         on_session_hide: Callable[[OverlayWindow], None] | None = None,
         on_session_restore: Callable[[OverlayWindow, Frame | None], Frame | None] | None = None,
+        kind: str = design.tokens.KIND_DEFAULT,
     ):
         super().__init__(parent)
         self.desk = Desk(frame, monitor_geometries)
@@ -105,7 +106,7 @@ class OverlayWindow(QWidget):
         self.delivery = Delivery(self, on_captured, on_pin_requested)
         self.scrolling = Scrolling(self, on_scrolling_requested)
         self._add_parts()
-        self._add_chrome(hints_enabled)
+        self._add_chrome(hints_enabled, kind)
         # Last, once every piece of chrome exists to react to it. The bar
         # catches up in `showEvent`: this window is not visible yet.
         self.last_region.preselect()
@@ -126,7 +127,7 @@ class OverlayWindow(QWidget):
         self.pick_painter = PickPainter(self)
         self.chips = Chips(self)
 
-    def _add_chrome(self, hints_enabled: bool) -> None:
+    def _add_chrome(self, hints_enabled: bool, kind: str) -> None:
         """In this order, which is the order the widgets stack in."""
         # The window itself can take keyboard focus -- the buttons over it
         # cannot (see CloseButton) -- so a label the text tool hides hands
@@ -145,7 +146,7 @@ class OverlayWindow(QWidget):
         self.tools = Tools(self)
         self.tool_hint = ToolHint(self)
         self.chooser = Chooser(self)
-        self.choosing = Choosing(self)
+        self.choosing = Choosing(self, kind)
         self.menus = BarMenus(self)
         self.watermark = Watermarking(self)
         self.choosing.connect_delay()
@@ -282,6 +283,11 @@ class OverlayWindow(QWidget):
     def counting_down(self) -> bool:
         """Hidden on purpose, waiting out the capture delay."""
         return self.delayed.counting_down
+
+    def set_kind(self, kind: str) -> None:
+        """Flip the chooser's stills/record switch from outside: exactly the
+        click on it, with everything that follows from one."""
+        self.chooser.set_kind(kind)
 
     def prepare_recording_handoff(self) -> None:
         self.recording.prepare_handoff()

@@ -23,6 +23,17 @@ use it; the commit history has the detail.
   picture, in any program. Press Done, or your snip shortcut, when you have
   enough. It says so when you go too fast, and scrolling back up does no harm.
   On Windows, X11 and Hyprland; greyed on other Wayland desktops.
+- **A shortcut that goes straight to recording.** Ctrl+Alt+R opens the same
+  overlay as Ctrl+Alt+S, already switched to Record: drag a region and it is
+  ready to record. Nothing records until you press Record, and while a
+  recording is running either shortcut stops it. Change the key under **Record
+  shortcut** in Settings, or press **Clear** to have none;
+  `snipux --setup --record-shortcut 'Super+Shift+V'` (or `off`) does the same
+  from a terminal. Snipux never takes a key something else already uses: it
+  tells you and leaves that alone. **On Linux, updating does not turn it on**:
+  open Settings and press Save, or run `snipux --setup`. On Windows it works
+  the next time Snipux starts; on a keyboard with AltGr, AltGr+R fires it too,
+  so pick another key or clear it if that gets in the way of typing.
 
 ### Fixed
 

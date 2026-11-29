@@ -223,6 +223,43 @@ What was fixed meanwhile: `_sync_bar_destination` mapped `edit` to the
 Copy face through a `.get` default, so the most common setting reached its
 face by accident. It is now spelled out with the reason.
 
+## The record shortcut: to test by hand
+
+Built against fakes only (`--record`, Ctrl+Alt+R): no real overlay, Hyprland,
+GNOME or Windows desk has run it, nor has the check of Omarchy's defaults met
+a real Omarchy. `docs/screenshots/settings.png` does not show its section yet.
+
+On Omarchy/Hyprland:
+
+1. `snipux --setup` reports binding Ctrl+Alt+R, or says the key is taken and
+   was left alone. `~/.config/hypr/bindings.lua` holds both blocks, and a
+   `bindings.lua.snipux.bak*` backup was made.
+2. Press Ctrl+Alt+R: the overlay opens on Record with no rectangle selected,
+   even with Last region on.
+3. Drag a region: armed, not captured. Press Record, then stop it with either
+   shortcut.
+4. Ctrl+Alt+S, then Ctrl+Alt+R while that overlay is open: the same overlay
+   flips to Record.
+5. Ctrl+Alt+S on its own afterwards opens on stills again.
+6. During a scrolling screenshot, Ctrl+Alt+R is Done, as Ctrl+Alt+S is.
+7. In Settings change the record shortcut and Save: only the record block in
+   `bindings.lua` changes.
+8. Swap the two shortcuts in Settings and Save: both work, one block each.
+9. Clear and Save: the record block is gone, the snip block untouched, and
+   Ctrl+Alt+R does nothing.
+10. Set both fields to one combination and Save: refused, nothing written.
+11. `snipux --setup --record-shortcut off`, then `snipux --setup`: still off.
+12. `snipux --remove` takes out both blocks and leaves every other line.
+13. Start an install that predates this without `--setup` or saving Settings:
+    `bindings.lua` is not modified. Open Settings and press Save with nothing
+    changed: the key is bound.
+
+On GNOME: the same, with the `snipux-record` slot under Settings, Keyboard,
+Custom Shortcuts in place of the Hyprland block.
+
+On Windows: steps 2 to 10. A layout with AltGr fires it on AltGr+R, as the
+note in Settings says.
+
 ## Windows: four jobs -- 1, 2 and 4 are done; 3 needs a human
 
 Written up from the Linux side on 2026-08-28 and worked on the Windows box

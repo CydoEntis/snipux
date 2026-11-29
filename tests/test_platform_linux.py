@@ -58,7 +58,9 @@ class TestLinuxPlatform:
     )
     def test_setup_says_whether_the_shortcut_was_bound(self, monkeypatch, report, problem):
         monkeypatch.setattr(
-            setup_desktop, "run_setup", lambda *, shortcut, on_bound: on_bound(report) or 0
+            setup_desktop,
+            "run_setup",
+            lambda *, shortcut, record_shortcut, on_bound: on_bound(report, None) or 0,
         )
         current = linux.LinuxPlatform()
 
@@ -97,7 +99,7 @@ class TestLinuxPlatform:
         monkeypatch.setattr(
             setup_desktop.gnome,
             "bind_gnome_shortcut",
-            lambda path, shortcut=None: calls.append((path, shortcut)) or "bound it",
+            lambda path, shortcut=None, **_kwargs: calls.append((path, shortcut)) or "bound it",
         )
 
         result = linux.LinuxPlatform().bind_shortcut("Alt+Print")
@@ -115,7 +117,7 @@ class TestLinuxPlatform:
         monkeypatch.setattr(
             setup_desktop.gnome,
             "bind_gnome_shortcut",
-            lambda path, shortcut=None: calls.append(shortcut) or "bound it",
+            lambda path, shortcut=None, **_kwargs: calls.append(shortcut) or "bound it",
         )
 
         linux.LinuxPlatform().bind_shortcut()
@@ -134,7 +136,7 @@ class TestLinuxPlatform:
 
     def test_unbind_shortcut_delegates_to_unbind_gnome_shortcut(self, monkeypatch):
         monkeypatch.setattr(setup_desktop.hyprland, "is_hyprland_session", lambda: False)
-        monkeypatch.setattr(setup_desktop.gnome, "unbind_gnome_shortcut", lambda: "removed it")
+        monkeypatch.setattr(setup_desktop.gnome, "unbind_gnome_shortcut", lambda action: "removed it")
 
         assert linux.LinuxPlatform().unbind_shortcut() == "removed it"
 
