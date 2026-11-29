@@ -1,4 +1,4 @@
-"""Recording a new snip shortcut."""
+"""Recording a new shortcut."""
 
 from __future__ import annotations
 
@@ -65,7 +65,9 @@ def accelerator_from_event(event: QKeyEvent) -> str | None:
 
 
 class ShortcutRecorder(QWidget):
-    """The 38px field plus its Record button.
+    """The 38px field plus its Record button, and a Clear one for a shortcut
+    that is allowed to be none at all. The value is then the empty string, and
+    `recorded` carries it like any other.
 
     A plain text input would mean typing the accelerator by hand, which is
     the syntax this window exists to hide.
@@ -75,7 +77,12 @@ class ShortcutRecorder(QWidget):
 
     _PULSE_MS = 550  # half of the design's 1.1s opacity cycle
 
-    def __init__(self, shortcut: str, parent: QWidget | None = None):
+    # What the field says when it holds no combination at all.
+    _NONE_TEXT = "No shortcut"
+
+    def __init__(
+        self, shortcut: str, parent: QWidget | None = None, *, clearable: bool = False
+    ):
         super().__init__(parent)
         self._shortcut = shortcut
         self._recording = False
@@ -91,10 +98,20 @@ class ShortcutRecorder(QWidget):
         self._field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         row.addWidget(self._field, 1)
 
-        self._button = SecondaryButton("Record")
-        self._button.setAccessibleDescription("Records a new snip shortcut")
+        # "Set", not "Record", where the field itself is about recording:
+        # "Record" beside "Record shortcut" reads as the thing it binds.
+        self._idle_label = "Set" if clearable else "Record"
+        noun = "record shortcut" if clearable else "snip shortcut"
+        self._button = SecondaryButton(self._idle_label)
+        self._button.setAccessibleDescription(f"Records a new {noun}")
         self._button.clicked.connect(self._toggle)
         row.addWidget(self._button)
+        self._clear: SecondaryButton | None = None
+        if clearable:
+            self._clear = SecondaryButton("Clear")
+            self._clear.setAccessibleDescription(f"Leaves no {noun}")
+            self._clear.clicked.connect(self.clear)
+            row.addWidget(self._clear)
 
         # Rendered only while recording, per the design -- not a permanently
         # present dot faded in and out.
@@ -125,15 +142,28 @@ class ShortcutRecorder(QWidget):
             )
             border, fill = tokens.Color.ACCENT, "#22262d"
         else:
+            colour = win.TEXT_PRIMARY if self._shortcut else win.TEXT_MUTED
             self._field.setText(
-                f'<span style="color:{win.TEXT_PRIMARY};">{self._shortcut}</span>'
+                f'<span style="color:{colour};">{self._shortcut or self._NONE_TEXT}</span>'
             )
             border, fill = win.FIELD_BORDER, win.FIELD_BG
         self._field.setStyleSheet(
             f"background: {fill}; border: 1px solid {border};"
             f" border-radius: {tokens.WinMetric.CONTROL_RADIUS}px; padding: 0 11px;"
         )
-        self._button.setText("Cancel" if self._recording else "Record")
+        self._button.setText("Cancel" if self._recording else self._idle_label)
+        if self._clear is not None:
+            self._clear.setEnabled(bool(self._shortcut) and not self._recording)
+
+    def clear(self) -> None:
+        """Leave the field with no combination, and say so."""
+        if self._recording:
+            self._stop()
+        if not self._shortcut:
+            return
+        self._shortcut = ""
+        self._refresh()
+        self.recorded.emit("")
 
     def _blink(self) -> None:
         self._dot_on = not self._dot_on

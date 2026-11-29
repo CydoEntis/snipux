@@ -86,7 +86,7 @@ after_capture               last_tool                   save_folder
 bar_position                recent_captures             setup_complete
 default_ink                 recording_after             shortcut
 default_tool                recording_draw_cursor       tool_defaults
-filename_pattern                                        tray_toggles
+filename_pattern            record_shortcut             tray_toggles
 hide_sensitive              recording_filename_pattern  update_checked_on
 hints_enabled               recording_folder            watermark_backing
 instant_saves               recording_frame_rate        watermark_color
@@ -95,6 +95,14 @@ integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
 editor_sidebar                                          watermark_text
 ```
+
+`record_shortcut` is the one key where "empty" and "missing" mean different
+things. Missing is the default, `Control+Alt+R` -- unless `shortcut` already
+holds that very combination, in which case the record shortcut starts off
+rather than taking a key the user gave to snipping. An empty string (or
+`null`, or `off` or `none` written by hand) is the user turning it off, and is
+written rather than removed so that it stays off. `load_record_shortcut()`
+returns `None` for off.
 
 `snipux --remove` deletes `config.json`, the watermark copy and both logs,
 then the folder if nothing else is in it. `hide-list.txt` stays: the user wrote

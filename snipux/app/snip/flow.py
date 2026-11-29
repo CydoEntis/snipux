@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from PyQt6.QtGui import QGuiApplication
 
-from snipux import platform, setup_desktop
+from snipux import design, platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.pins import Pins
 from snipux.app.recorder.flow import RecordingFlow
@@ -56,13 +56,15 @@ class SnipFlow:
         self._notices = notices
         self.timing = SnipTiming()
 
-    def start(self) -> None:
+    def start(self, *, kind: str = design.tokens.KIND_DEFAULT) -> None:
+        """`kind` is the side of the chooser the overlay opens on: "record"
+        from the record shortcut."""
         if self._recording.takes_snip_request():
             return
         if self._scrolling.takes_snip_request():
             return
         self._recording.make_way_for_a_snip()
-        if self._surface_the_open_overlay():
+        if self._surface_the_open_overlay(kind):
             return
 
         self._prefetch()
@@ -77,7 +79,7 @@ class SnipFlow:
             return
 
         captured = time.perf_counter()
-        self._overlay.window = self._open(frame)
+        self._overlay.window = self._open(frame, kind)
         self.timing.note(requested, captured, time.perf_counter())
 
     def warm_up(self) -> None:
@@ -86,7 +88,7 @@ class SnipFlow:
         if self._overlay.window is None:
             build_an_unseen_overlay(self._registry, self._geometry_provider)
 
-    def _surface_the_open_overlay(self) -> bool:
+    def _surface_the_open_overlay(self, kind: str) -> bool:
         """Bring back an overlay that is already open, if one is.
 
         Opening a second on top of the first would be wrong, but so was the
@@ -107,6 +109,10 @@ class SnipFlow:
             overlay.reveal()
             overlay.raise_()
             overlay.activateWindow()
+            # The record shortcut over an overlay that is already up is the
+            # switch on its chooser, pressed from the keyboard.
+            if kind == "record" and not overlay.counting_down:
+                overlay.set_kind(kind)
             return True
         # Hidden and not waiting out a delay: whatever was meant to show
         # it again failed. There is nothing to bring back, and returning
@@ -129,7 +135,7 @@ class SnipFlow:
             daemon=True,
         ).start()
 
-    def _open(self, frame: Frame) -> OverlayWindow:
+    def _open(self, frame: Frame, kind: str) -> OverlayWindow:
         """The overlay manages its own dismissal (Esc, Enter-to-copy, the
         bar's Copy/Save) and is already on screen when this returns, with any
         Wayland multi-monitor veil companions."""
@@ -169,6 +175,7 @@ class SnipFlow:
             # stationary per-output surfaces. Keep pointing at that one for
             # outcome, recording chrome and cleanup.
             on_active_changed=self._on_activated,
+            kind=kind,
         )
 
     def _on_activated(self, overlay: OverlayWindow) -> None:

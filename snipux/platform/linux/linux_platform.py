@@ -49,12 +49,19 @@ class LinuxPlatform(Platform):
         self._focus = OverlayFocus()
         self._maximised = MaximisedWindows()
 
-    def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
-        self.shortcut_problem = None
-        return setup_desktop.run_setup(shortcut=shortcut, on_bound=self._on_bound)
+    def install_desktop_integration(
+        self, *, shortcut: str | None = None, record_shortcut: str | None = None
+    ) -> int:
+        self.shortcut_problem = self.record_shortcut_problem = None
+        return setup_desktop.run_setup(
+            shortcut=shortcut, record_shortcut=record_shortcut, on_bound=self._on_bound
+        )
 
-    def _on_bound(self, report: str) -> None:
+    def _on_bound(self, report: str, record_report: str | None) -> None:
         self.shortcut_problem = setup_desktop.shortcut_problem(report)
+        self.record_shortcut_problem = (
+            None if record_report is None else setup_desktop.shortcut_problem(record_report)
+        )
 
     def install_editor_integration(self) -> int:
         return setup_desktop.install_editor_entries()
@@ -83,6 +90,23 @@ class LinuxPlatform(Platform):
 
     def unbind_shortcut(self) -> str:
         return setup_desktop.unbind_linux_shortcut()
+
+    def bind_record_shortcut(self, shortcut: str | None = None) -> str:
+        exec_path = setup_desktop.find_console_script()
+        if exec_path is None:
+            return (
+                "Settings saved, but the snipux console script could not be "
+                "found, so the record shortcut was not re-bound."
+            )
+        return setup_desktop.bind_linux_shortcut(
+            exec_path, shortcut, action=setup_desktop.RECORD
+        )
+
+    def unbind_record_shortcut(self) -> str:
+        return setup_desktop.unbind_linux_shortcut(action=setup_desktop.RECORD)
+
+    def holds_record_shortcut(self) -> bool:
+        return setup_desktop.linux_shortcut_is_set(setup_desktop.RECORD)
 
     def notify(self, title: str, message: str) -> bool:
         return notifications.notify(title, message)

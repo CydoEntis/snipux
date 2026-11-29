@@ -12,8 +12,8 @@ be called twice with the same arguments rather than needing
 a second, registry-flavoured code path for what is otherwise the
 exact same step.
 
-`shortcut`, if given, is validated and remembered (like Linux's
-`run_setup`) but not bound here -- Windows has no persistent,
+`shortcut` and `record_shortcut`, if given, are validated and remembered
+(like Linux's `run_setup`) but not bound here -- Windows has no persistent,
 setup-time keybinding mechanism the way GNOME's custom-keybindings
 are; `bind_shortcut()` (SNX-91) registers it fresh, in-process,
 every time snipux actually starts, so that is when it takes effect
@@ -47,9 +47,7 @@ is also what still recognises a frozen build as its own launcher.
 
 from __future__ import annotations
 
-import sys
-
-from snipux import log, setup_desktop
+from snipux import setup_desktop
 
 from . import editor_entry, launcher
 from .editor_entry import remove_editor_shortcuts
@@ -59,23 +57,7 @@ from .shortcuts import remove_icon, remove_shortcut, write_icon, write_shortcut
 from .stable_copy import remove_stable_copy
 
 
-def _remember(shortcut: str) -> bool:
-    """Put `shortcut` on record for `bind_shortcut()` to read. False, said
-    on stderr, only for one that cannot be bound at all."""
-    problem = setup_desktop.validate_shortcut(shortcut)
-    if problem is not None:
-        print(f"error: {problem}", file=sys.stderr)
-        return False
-    if not setup_desktop.save_shortcut(shortcut):
-        log.note(
-            f"Note: could not remember {setup_desktop.human_shortcut(shortcut)} -- "
-            "it will be bound this run, but a future --setup will revert it.",
-            to_stderr=True,
-        )
-    return True
-
-
-def install(shortcut: str | None) -> int:
+def install(shortcut: str | None, record_shortcut: str | None) -> int:
     """Write everything, pointing at the stable copy of a portable build.
 
     Returns 1 (and prints why, to stderr) only when no launcher can
@@ -96,7 +78,7 @@ def install(shortcut: str | None) -> int:
     pip/pipx install, a source checkout), which is what leaves
     `exec_path` -- the launcher found above -- untouched for those.
     """
-    if shortcut is not None and not _remember(shortcut):
+    if not setup_desktop.remember_shortcuts(shortcut, record_shortcut):
         return 1
 
     exec_path = launcher.launcher_for_integration()

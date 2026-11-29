@@ -376,7 +376,7 @@ class TestHyprlandShortcut:
         nc.chmod(0o755)
         appimage.chmod(0o755)
 
-        command = hyprland.snip_command(appimage)
+        command = hyprland.shortcut_command(appimage)
         subprocess.run(
             command, shell=True, check=True, env={"PATH": f"{nc.parent}:/usr/bin:/bin"}
         )
@@ -398,7 +398,7 @@ class TestHyprlandShortcut:
         nc.chmod(0o755)
         appimage.chmod(0o755)
 
-        command = hyprland.snip_command(appimage)
+        command = hyprland.shortcut_command(appimage)
         subprocess.run(
             command, shell=True, check=True, env={"PATH": f"{nc.parent}:/usr/bin:/bin"}
         )
@@ -418,7 +418,7 @@ class TestHyprlandShortcut:
         (only_sh / "sh").symlink_to(shutil.which("sh"))
 
         subprocess.run(
-            hyprland.snip_command(appimage),
+            hyprland.shortcut_command(appimage),
             shell=True, check=True, env={"PATH": str(only_sh)},
         )
 
@@ -450,8 +450,8 @@ class TestHyprlandShortcut:
         monkeypatch.setattr(
             hyprland,
             "bind_hyprland_shortcut",
-            lambda path, shortcut=None, config_dir=None: seen.append(
-                (path, shortcut, config_dir)
+            lambda path, shortcut=None, *, config_dir=None, action: seen.append(
+                (path, shortcut, config_dir, action.name)
             ) or "bound",
         )
 
@@ -465,5 +465,6 @@ class TestHyprlandShortcut:
         )
 
         assert seen == [
-            (Path("/opt/snipux"), "Control+Alt+S", tmp_path / "hypr")
+            (Path("/opt/snipux"), "Control+Alt+S", tmp_path / "hypr", "snip"),
+            (Path("/opt/snipux"), "Control+Alt+R", tmp_path / "hypr", "record"),
         ]

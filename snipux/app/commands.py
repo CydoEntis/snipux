@@ -74,7 +74,9 @@ def _without_a_display(args: argparse.Namespace) -> int | None:
     writing `.desktop` files under fake XDG paths.
     """
     if args.setup:
-        return platform.current.install_desktop_integration(shortcut=args.shortcut)
+        return platform.current.install_desktop_integration(
+            shortcut=args.shortcut, record_shortcut=args.record_shortcut
+        )
     if args.remove:
         return platform.current.remove_desktop_integration()
     if args.update:
@@ -87,6 +89,8 @@ def _request_for(args: argparse.Namespace):
     it, or None when they name nothing of the kind."""
     if args.snip:
         return _snip
+    if args.record:
+        return _record
     if args.settings:
         return _settings
     if args.history:
@@ -127,6 +131,14 @@ def _snip(_args, registry, transport) -> int:
     if _claimed(transport):
         return _become(registry, transport, start_capture_immediately=True)
     transport.send_snip_request()
+    return 0
+
+
+def _record(_args, registry, transport) -> int:
+    transport = transport if transport is not None else QLocalSocketTransport()
+    if _claimed(transport):
+        return _become(registry, transport, start_recording_immediately=True)
+    transport.send_record_request()
     return 0
 
 

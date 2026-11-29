@@ -85,6 +85,14 @@ def human_shortcut(shortcut: str) -> str:
     return normalise_shortcut(shortcut) or shortcut
 
 
+def same_shortcut(one: str | None, other: str | None) -> bool:
+    """Whether two spellings are one combination. None is nobody's."""
+    if one is None or other is None:
+        return False
+    normalised = normalise_shortcut(one)
+    return normalised is not None and normalised == normalise_shortcut(other)
+
+
 def load_shortcut(config_dir: Path | None = None) -> str:
     """The remembered shortcut, or `DEFAULT_SHORTCUT`.
 

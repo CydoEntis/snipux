@@ -328,13 +328,16 @@ class TestRunSetupWithAShortcut:
         monkeypatch.setattr(
             gnome,
             "bind_gnome_shortcut",
-            lambda exec_path, shortcut=None: bound.append(shortcut) or "bound",
+            lambda exec_path, shortcut=None, *, action: bound.append((action.name, shortcut))
+            or "bound",
         )
 
         exit_code = self._setup(tmp_path, shortcut="Super+Shift+X")
 
         assert exit_code == 0
-        assert bound == ["Super+Shift+X"]
+        # The snip shortcut as given, then the record shortcut, which
+        # nobody mentioned and so is its default.
+        assert bound == [("snip", "Super+Shift+X"), ("record", "Control+Alt+R")]
         assert setup_desktop.load_shortcut(tmp_path / "config") == "Super+Shift+X"
 
     def test_a_later_setup_keeps_it_instead_of_reverting(self, tmp_path, monkeypatch):
@@ -345,13 +348,15 @@ class TestRunSetupWithAShortcut:
         monkeypatch.setattr(
             gnome,
             "bind_gnome_shortcut",
-            lambda exec_path, shortcut=None: bound.append(shortcut) or "bound",
+            lambda exec_path, shortcut=None, *, action: bound.append((action.name, shortcut))
+            or "bound",
         )
         self._setup(tmp_path, shortcut="Alt+Print")
 
         self._setup(tmp_path)
 
-        assert bound == ["Alt+Print", "Alt+Print"]
+        snips = [shortcut for name, shortcut in bound if name == "snip"]
+        assert snips == ["Alt+Print", "Alt+Print"]
 
     def test_a_bad_shortcut_fails_before_anything_is_written(self, tmp_path, capsys):
         exit_code = self._setup(tmp_path, shortcut="not a shortcut")
@@ -362,7 +367,7 @@ class TestRunSetupWithAShortcut:
         assert not setup_desktop.config_path(tmp_path / "config").exists()
 
     def test_remove_forgets_the_stored_shortcut(self, tmp_path, monkeypatch):
-        monkeypatch.setattr(gnome, "unbind_gnome_shortcut", lambda: "unbound")
+        monkeypatch.setattr(gnome, "unbind_gnome_shortcut", lambda action: "unbound")
         setup_desktop.save_shortcut("Alt+Print", tmp_path / "config")
 
         setup_desktop.run_remove(
@@ -378,7 +383,7 @@ class TestRunSetupWithAShortcut:
         # SNX-95: so a later launch sets up again rather than assuming this
         # install is still set up, the same way it must not keep assuming a
         # shortcut is still bound once --remove has unbound it.
-        monkeypatch.setattr(gnome, "unbind_gnome_shortcut", lambda: "unbound")
+        monkeypatch.setattr(gnome, "unbind_gnome_shortcut", lambda action: "unbound")
         setup_desktop.save_setup_complete(True, tmp_path / "config")
         assert setup_desktop.load_setup_complete(tmp_path / "config") is True
 

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from ..config import remove_own_files
 from . import xdg
+from .actions import RECORD
 from .editorentries import remove_editor_entries
 from .entries import remove_entry
 from .icons import remove_icons
@@ -27,7 +28,7 @@ def run_remove(
     hypr_config_dir: Path | None = None,
 ) -> int:
     """Delete the desktop entry, the editor's entry, the autostart entry, the
-    installed icons, the GNOME or Hyprland shortcut, and snipux's own settings
+    installed icons, the GNOME or Hyprland shortcuts, and snipux's own settings
     and logs.
 
     The directories default to the same real XDG locations `run_setup()`
@@ -52,5 +53,6 @@ def run_remove(
     remove_entry(autostart_dir or xdg.autostart_dir(), "autostart")
     remove_icons(hicolor_dir)
     print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir))
+    print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=RECORD))
     remove_own_files(config_dir)
     return 0

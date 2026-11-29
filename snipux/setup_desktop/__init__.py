@@ -1,4 +1,4 @@
-"""Linux desktop integration -- entries, icons and the snip shortcut -- and the
+"""Linux desktop integration -- entries, icons and the two shortcuts -- and the
 front door to the settings in `snipux.config`.
 
 Nearly every module reads a setting as `setup_desktop.load_x()`, so that name
@@ -8,6 +8,7 @@ is the one to replace in a test.
 from ..config import (
     BAR_ON_OTHER_MONITOR,
     BAR_ON_OWN_MONITOR,
+    DEFAULT_RECORD_SHORTCUT,
     DEFAULT_SHORTCUT,
     HIDE_LIST_SECTIONS,
     INTEGRATION_REVISION,
@@ -37,6 +38,7 @@ from ..config import (
     load_last_region,
     load_opening_tool,
     load_recent_captures,
+    load_record_shortcut,
     load_recording_after,
     load_recording_audio,
     load_recording_draw_cursor,
@@ -63,6 +65,7 @@ from ..config import (
     normalise_shortcut,
     preview_filename,
     remove_own_files,
+    same_shortcut,
     save_after_capture,
     save_bar_position,
     save_default_ink,
@@ -78,6 +81,7 @@ from ..config import (
     save_last_region,
     save_last_tool,
     save_recent_captures,
+    save_record_shortcut,
     save_recording_after,
     save_recording_audio,
     save_recording_draw_cursor,
@@ -103,6 +107,14 @@ from ..config import (
     validate_shortcut,
     watermark_folder,
 )
+from .actions import (
+    RECORD,
+    SNIP,
+    ShortcutAction,
+    already_the,
+    load_action_shortcut,
+    shortcut_clash,
+)
 from .autostart import render_autostart_entry, set_start_at_login, starts_at_login
 from .conflicts import find_shortcut_conflicts_named
 from .editorentries import EDITOR_ENTRY, RETIRED_EDITOR_ENTRIES, install_editor_entries
@@ -110,12 +122,19 @@ from .entries import render_desktop_entry
 from .gnome import bind_gnome_shortcut, to_gsettings, unbind_gnome_shortcut
 from .hyprland import (
     bind_hyprland_shortcut,
+    find_hyprland_conflict,
     is_hyprland_session,
     unbind_hyprland_shortcut,
 )
 from .ico import render_ico
 from .icons import install_icons, remove_icons
 from .launcher import find_console_script
+from .remember import remember_shortcuts
 from .remove import run_remove
 from .setup import run_setup
-from .shortcut import bind_linux_shortcut, shortcut_problem, unbind_linux_shortcut
+from .shortcut import (
+    bind_linux_shortcut,
+    linux_shortcut_is_set,
+    shortcut_problem,
+    unbind_linux_shortcut,
+)

@@ -89,8 +89,8 @@ point at a temp directory and never at the real one.
 
 ## Single instance
 
-`handoff.py` is the console entry point. For a lone `--snip`, `--settings`, `--history`, `--quit`,
-`--editor` (or the older `--image-editor`, `--video-editor`), or the path of an image or recording,
+`handoff.py` is the console entry point. For a lone `--snip`, `--record`, `--settings`, `--history`,
+`--quit`, `--editor` (or the older `--image-editor`, `--video-editor`), or the path of an image or recording,
 it connects to the running snipux over a `QLocalSocket` and forwards the
 request **without importing the app**, which is what makes the shortcut
 fast. Anything else goes on to `app`'s CLI. If no instance answers, the

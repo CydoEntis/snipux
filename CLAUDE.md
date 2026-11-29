@@ -62,7 +62,7 @@ snipux/
   app/          the CLI, the resident and its socket, the crash log, and
                 AppController, which wires controllers that own their state:
                 tray/, recents/, snip/, recorder/, scrolling/, updating/
-  handoff.py    forwards `snipux --snip` / `--settings` to the running snipux
+  handoff.py    forwards `snipux --snip` / `--record` / `--settings` to the running snipux
                 over its socket without loading Qt; anything else goes on to
                 app/entry.py's CLI
   platform/     the platform seam: base/ (the `Platform` ABC), linux/,

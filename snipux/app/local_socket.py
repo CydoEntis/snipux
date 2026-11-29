@@ -22,6 +22,7 @@ class _Handlers(NamedTuple):
     editor: Callable[[str], None]
     history: Callable[[], None] | None = None
     quit: Callable[[], None] | None = None
+    record: Callable[[], None] | None = None
 
 
 def _cannot_listen_message(server_name: str) -> str:
@@ -48,7 +49,8 @@ class QLocalSocketTransport(Transport):
     reaches `QtGui` without declaring it separately.
 
     The protocol is one byte, or one byte plus a path: `_REQUEST_BYTE` means
-    "take a snip", `_SETTINGS_REQUEST_BYTE` (SNX-78) means "raise the
+    "take a snip", `_RECORD_REQUEST_BYTE` means "open the overlay ready to
+    record", `_SETTINGS_REQUEST_BYTE` (SNX-78) means "raise the
     Settings window", `_OPEN_REQUEST_PREFIX` followed by a path (as
     `os.fsencode` gives it) means "open that path", and a connection that
     sends nothing is only asking whether anyone is home.
@@ -65,6 +67,7 @@ class QLocalSocketTransport(Transport):
     _CONNECT_TIMEOUT_MS = 200
     _REQUEST_BYTE = handoff.SNIP_REQUEST
     _SETTINGS_REQUEST_BYTE = handoff.SETTINGS_REQUEST
+    _RECORD_REQUEST_BYTE = handoff.RECORD_REQUEST
     _OPEN_REQUEST_PREFIX = handoff.OPEN_REQUEST_PREFIX
     # For a connection that says nothing: a probe hangs up before it. Long
     # enough that a request which comes while the resident is busy is read
@@ -140,6 +143,9 @@ class QLocalSocketTransport(Transport):
     def send_snip_request(self) -> None:
         self._send(self._REQUEST_BYTE)
 
+    def send_record_request(self) -> None:
+        self._send(self._RECORD_REQUEST_BYTE)
+
     def send_settings_request(self) -> None:
         self._send(self._SETTINGS_REQUEST_BYTE)
 
@@ -199,12 +205,14 @@ class QLocalSocketTransport(Transport):
         on_editor_request: Callable[[str], None],
         on_history_request: Callable[[], None] | None = None,
         on_quit_request: Callable[[], None] | None = None,
+        on_record_request: Callable[[], None] | None = None,
     ) -> None:
         if self._server is None:
             raise RuntimeError("listen() called before a successful try_claim()")
         handlers = _Handlers(
             on_snip_request, on_settings_request, on_open_request,
             on_editor_request, on_history_request, on_quit_request,
+            on_record_request,
         )
         server = self._server
 
@@ -287,6 +295,8 @@ class QLocalSocketTransport(Transport):
         anything malformed -- which is then neither acted on nor acked."""
         if received.startswith(self._REQUEST_BYTE):
             return handlers.snip
+        if received.startswith(self._RECORD_REQUEST_BYTE):
+            return handlers.record
         if received.startswith(self._SETTINGS_REQUEST_BYTE):
             return handlers.settings
         # `O` is what a launcher from before the editors sends.

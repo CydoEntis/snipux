@@ -43,6 +43,13 @@ from .interface import (
     save_editor_sidebar,
     save_hints_enabled,
 )
+from .record_shortcut import (
+    DEFAULT_RECORD_SHORTCUT,
+    RECORD_SHORTCUT_OFF_WORDS,
+    is_record_shortcut_off,
+    load_record_shortcut,
+    save_record_shortcut,
+)
 from .recording import (
     load_recording_after,
     load_recording_audio,
@@ -78,6 +85,7 @@ from .shortcut import (
     human_shortcut,
     load_shortcut,
     normalise_shortcut,
+    same_shortcut,
     save_shortcut,
     validate_shortcut,
 )

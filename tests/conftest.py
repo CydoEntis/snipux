@@ -269,9 +269,13 @@ def gnome_conflict_check(monkeypatch):
     explicitly, per test, rather than relying on it -- the handful of tests
     that want the Windows path override it back to `True`.
     """
+    from snipux import setup_desktop
     from snipux.platform.windows import HotkeyEventFilter
 
     monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+    # And off Hyprland, whose own check reads the bindings file: this
+    # suite is run on a Hyprland desk as well as on CI, which has none.
+    monkeypatch.setattr(setup_desktop, "is_hyprland_session", lambda: False)
 
 
 # What a test must never be able to reach: this machine's own home. Read
@@ -346,11 +350,70 @@ def disconnect_quit_time_unbind() -> None:
     application = QCoreApplication.instance()
     if application is None:
         return
-    while True:
-        try:
-            application.aboutToQuit.disconnect(platform.current.unbind_shortcut)
-        except (TypeError, RuntimeError):
-            return   # not connected (any more)
+    # Both: the record shortcut's unbind is connected beside the snip one's.
+    for name in ("unbind_shortcut", "unbind_record_shortcut"):
+        while True:
+            try:
+                application.aboutToQuit.disconnect(getattr(platform.current, name))
+            except (TypeError, RuntimeError):
+                break   # not connected (any more)
+
+
+@pytest.fixture(autouse=True)
+def _no_omarchy_defaults():
+    """Every test starts on a machine with no Omarchy default bindings.
+
+    A Hyprland bind is refused when one of Omarchy's own binds already
+    holds the key, and those are read from `/usr/share/omarchy`, which an
+    Omarchy desk has and CI does not. A test that is about them points
+    `DEFAULT_BINDINGS_DIR` at a folder of its own.
+    """
+    from snipux.setup_desktop import omarchy
+
+    real = omarchy.DEFAULT_BINDINGS_DIR
+    omarchy.DEFAULT_BINDINGS_DIR = Path("no-omarchy-bindings-here")
+    try:
+        yield
+    finally:
+        omarchy.DEFAULT_BINDINGS_DIR = real
+
+
+_RECORD_SHORTCUT_STUBS = {
+    "bind_record_shortcut": lambda shortcut=None: "",
+    "unbind_record_shortcut": lambda: "",
+    "holds_record_shortcut": lambda: True,
+}
+
+
+@pytest.fixture(autouse=True)
+def _no_real_record_shortcut():
+    """Every test starts with the record shortcut's operations inert on
+    `platform.current`.
+
+    The controller binds it wherever it binds the snip shortcut -- at
+    startup on Windows, on Save in Settings -- and the many
+    tests that stub `bind_shortcut` to keep off the real OS were written
+    before there was a second one to stub. Left real, each of them would
+    make a genuine `RegisterHotKey` on a Windows runner, or write a
+    Hyprland bind and reload the compositor on a developer's desk.
+
+    Only the instance `platform.current`: a test of the real thing builds
+    its own `LinuxPlatform()`/`WindowsPlatform()`, or sets its own stub over
+    this one. By hand rather than through
+    `monkeypatch`, for the teardown-ordering reason `_isolated_config`
+    gives.
+    """
+    from snipux import platform
+
+    held = vars(platform.current)
+    before = {name: held[name] for name in _RECORD_SHORTCUT_STUBS if name in held}
+    held.update(_RECORD_SHORTCUT_STUBS)
+    try:
+        yield
+    finally:
+        for name in _RECORD_SHORTCUT_STUBS:
+            held.pop(name, None)
+        held.update(before)
 
 
 @pytest.fixture(autouse=True)

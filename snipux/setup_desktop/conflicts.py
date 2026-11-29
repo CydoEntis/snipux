@@ -8,7 +8,10 @@ import subprocess
 from typing import Iterator
 
 from ..config import normalise_shortcut
-from .gnome import MEDIA_KEYS_SCHEMA, SLOT_PATH
+from .actions import RECORD, SNIP
+
+MEDIA_KEYS_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
+OUR_SLOTS = (SNIP.gnome_slot, RECORD.gnome_slot)
 
 # Schemas GNOME keeps its own keyboard shortcuts in. Not exhaustive by
 # design -- these are the ones that hold the bindings a user is realistically
@@ -17,7 +20,7 @@ from .gnome import MEDIA_KEYS_SCHEMA, SLOT_PATH
 _BINDING_SCHEMAS = (
     "org.gnome.shell.keybindings",
     "org.gnome.desktop.wm.keybindings",
-    "org.gnome.settings-daemon.plugins.media-keys",
+    MEDIA_KEYS_SCHEMA,
     "org.gnome.mutter.keybindings",
 )
 
@@ -43,7 +46,9 @@ _CONFLICT_NAMES = {
 }
 
 
-def find_shortcut_conflicts_named(shortcut: str) -> list[tuple[str, str]]:
+def find_shortcut_conflicts_named(
+    shortcut: str, ignoring: tuple[str, ...] = OUR_SLOTS
+) -> list[tuple[str, str]]:
     """Every GNOME setting already bound to `shortcut`, as (key, owner name).
 
     The check that would have saved the trouble this whole feature exists
@@ -53,8 +58,9 @@ def find_shortcut_conflicts_named(shortcut: str) -> list[tuple[str, str]]:
 
     Compares *normalised* forms, so a binding GNOME stores as
     `<Primary><Alt>t` is recognised as the same thing the user just recorded
-    as `Control+Alt+T`. snipux's own slot is excluded -- rebinding to what
-    is already bound is not a conflict.
+    as `Control+Alt+T`. The custom slots in `ignoring` are excluded:
+    rebinding to what is already bound is not a conflict. Both of snipux's
+    own, unless the caller is binding one of them and the other counts.
 
     Blind to anything that is not a GNOME setting: an application that grabs
     a key directly owns it just as effectively and cannot be seen from here,
@@ -63,7 +69,7 @@ def find_shortcut_conflicts_named(shortcut: str) -> list[tuple[str, str]]:
     wanted = normalise_shortcut(shortcut)
     if wanted is None or shutil.which("gsettings") is None:
         return []
-    return [*_schema_conflicts(wanted), *_custom_conflicts(wanted)]
+    return [*_schema_conflicts(wanted), *_custom_conflicts(wanted, ignoring)]
 
 
 def _schema_conflicts(wanted: str) -> Iterator[tuple[str, str]]:
@@ -78,14 +84,16 @@ def _schema_conflicts(wanted: str) -> Iterator[tuple[str, str]]:
                 yield key, _CONFLICT_NAMES.get(key) or f"bound to {key.replace('-', ' ')}"
 
 
-def _custom_conflicts(wanted: str) -> Iterator[tuple[str, str]]:
+def _custom_conflicts(
+    wanted: str, ignoring: tuple[str, ...]
+) -> Iterator[tuple[str, str]]:
     """The custom-keybindings slots, which list-recursively does not reach:
     they live at paths, not in a fixed schema."""
     paths = re.findall(
         r"'([^']+)'", _gsettings_output("get", MEDIA_KEYS_SCHEMA, "custom-keybindings")
     )
     for path in paths:
-        if path == SLOT_PATH:
+        if path in ignoring:
             continue
         binding = _custom_keybinding_value(path, "binding")
         if binding and normalise_shortcut(binding) == wanted:

@@ -201,6 +201,14 @@ class TestEnding:
         assert controller.overlay.window is None
         until(lambda: controller.copied)
 
+    def test_the_record_shortcut_is_done_too(self, app, page):
+        screen = Screen(page, [0, 80])
+        controller = app(screen)
+        scrolled(controller, screen)
+        controller.start_recording_capture()
+        assert controller.overlay.window is None
+        until(lambda: controller.copied)
+
     def test_and_the_next_press_of_it_is_a_snip_again(self, app, page):
         screen = Screen(page, [0])
         controller = app(screen)

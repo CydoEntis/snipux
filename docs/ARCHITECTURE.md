@@ -139,7 +139,7 @@ not import it: a recorder is handed what it needs as
   `QImage.save()` and `mkdir()` themselves instead of going through `output`;
   `pin.py` chooses the folder; `player/` runs its exporters.
 - **`setup_desktop` imports `handoff.py`**, an entry-layer module, for the
-  socket name and the snip request byte the Hyprland shortcut writes directly.
+  socket name and the request bytes the two Hyprland shortcuts write directly.
 - **`output` imports `setup_desktop`** for the filename pattern.
 - **Tests reach into privates** of the toolbar, the popovers and the chooser.
 

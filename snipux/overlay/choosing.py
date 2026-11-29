@@ -14,7 +14,8 @@ from snipux.overlay.part import OverlayPart
 
 
 class Choosing(OverlayPart):
-    def __init__(self, window):
+    def __init__(self, window, kind: str):
+        """`kind` is the side of the switch this snip opens on."""
         super().__init__(window)
         # Whether `sync` last saw a selection, so the row collapses to its
         # tab once, as one appears, rather than on every sync -- which would
@@ -29,6 +30,13 @@ class Choosing(OverlayPart):
         # started filming since the session before was a recording is the
         # wrong surprise (bars/divergences.md 25) -- but acted on: the
         # switch is on a row that reopens over a selection.
+        #
+        # The record shortcut is recording chosen on purpose, before the
+        # overlay is up rather than on it: the same switch, already flipped.
+        # Ahead of the connection and of Last region, so it arms nothing and
+        # the overlay does not open on a recalled rectangle, which would be
+        # an offer to film something nobody framed.
+        window.chooser.set_kind(kind)
         window.chooser.kindChanged.connect(self._on_kind_changed)
         self._seed_last_region()
         window.chooser.hide_all()
