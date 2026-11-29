@@ -106,8 +106,12 @@ editor's Edit button now, and the same bar (`annotate.py`), over the transport.
 The picture shrinks to stay clear of both while the bar is out, and the pause
 dim and badge stay off what is being drawn on.
 
-A mark belongs to the whole clip: it has no start and no end of its own, so the
-timeline has no track for it. What an export writes is what is on screen. Qt's
+A mark is on the whole clip, or on a part of it: its `span`, in seconds of the
+file. While the tools are out there is a lane under the rail with every mark's
+time in it, and the selected mark's can be dragged by its ends; the row over the
+rail is that mark's then, in place of the trim's. A span starts and ends between
+frames, so nothing that compares a frame's time with it has to agree on the
+last digit. What an export writes is what is on screen. Qt's
 exporters draw the marks on each frame; ffmpeg gets the ink as a transparent
 picture to lay over the video, and a blur or a pixelate as the same shrink and
-stretch `ObscuringShape.apply` does (`ink_layers`, `ink_graph`).
+stretch `ObscuringShape.apply` does, each only while it is there (`ink_layers`, `ink_graph`).

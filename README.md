@@ -595,7 +595,7 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Space` | Play / pause |
 | `I` | Set the start at the playhead |
 | `O` | Set the end at the playhead |
-| `←` / `→` | Previous / next frame |
+| `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
 | `L` | Loop the trimmed range |
 | `Esc` | Close an open menu |
@@ -613,9 +613,11 @@ Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
 **Edit** brings out the same tools a screenshot has, and they work the same.
-What you draw is on the whole clip, from its first frame to its last, and in
-everything you export from it. While the tools are out the letters above pick
-tools instead; `Space` and the arrow keys still play and step.
+What you draw is on the whole clip unless you say otherwise: select a mark
+(`V`, then click it) and **Show from here** and **Show to here** set when it
+comes and goes, or drag the ends of its bar under the timeline. It is in
+everything you export. While the tools are out the letters above pick
+tools instead; `Space` still plays, and `,` and `.` still step.
 
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.

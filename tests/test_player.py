@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import math
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -1744,6 +1745,229 @@ class TestDrawingOnARecording:
         assert not window.canvas.is_annotating() and window.isVisible()
 
 
+class TestWhenAMarkIsThere:
+    @pytest.fixture
+    def window(self, windows, tmp_path, exporting):
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        window.player.errorOccurred.disconnect()
+        window.resize(1000, 700)
+        window.show()
+        window.state.duration = window.state.end = 10.0
+        window._source_fps = 30.0
+        window.canvas.set_frame(_picture(), 4.0)
+        window._annotate_button.click()
+        QApplication.processEvents()
+        return window
+
+    @pytest.fixture
+    def mark(self, window):
+        mark = _mark(Blackout)
+        window._store.add(mark)
+        window.canvas.select(mark)
+        return mark
+
+    @staticmethod
+    def _on(window):
+        (mark,) = window._store.marks
+        return [
+            number for number in range(300) if mark.shows_at(number / 30)
+        ]
+
+    def test_a_new_one_is_on_the_whole_clip(self, window, mark):
+        assert mark.span is None
+        assert "whole clip" in window.readout.text()
+
+    def test_from_here_starts_on_the_frame_on_screen(self, window, mark):
+        window.show_from_button.clicked.emit()
+
+        assert self._on(window) == list(range(120, 300))
+
+    def test_to_here_ends_with_it(self, window, mark):
+        window.show_to_button.clicked.emit()
+
+        assert self._on(window) == list(range(0, 121))
+
+    def test_both_are_one_frame_at_least(self, window, mark):
+        window.show_mark_from()
+        window.show_mark_to()
+
+        assert self._on(window) == [120]
+
+    def test_from_here_past_its_end_is_on_to_the_end(self, window, mark):
+        window._set_span(1.0, 2.0)
+
+        window.show_mark_from()
+
+        assert self._on(window) == list(range(120, 300))
+
+    def test_to_here_before_its_start_is_on_from_the_start(self, window, mark):
+        window._set_span(6.0, 8.0)
+
+        window.show_mark_to()
+
+        assert self._on(window) == list(range(0, 121))
+
+    def test_whole_clip_takes_it_off_again_and_undo_puts_it_back(self, window, mark):
+        window.show_mark_from()
+        window.show_always_button.clicked.emit()
+        assert window._store.marks[0].span is None
+
+        window._store.undo()
+
+        assert window._store.marks[0].span is not None
+        assert "on from" in window.readout.text()
+
+    def test_it_is_on_screen_then_and_only_then(self, window, mark):
+        window._set_span(3.0, 5.0)
+        window.canvas.select(None)
+
+        for at, shown in ((2.0, False), (4.0, True), (6.0, False)):
+            window.canvas.set_frame(_picture("#ffffff"), at)
+            picture = window.canvas.marked_frame()
+            assert (picture.pixelColor(20, 20) != QColor("#ffffff")) is shown
+            assert window.canvas._composited().pixelColor(20, 20) == picture.pixelColor(20, 20)
+
+    def test_what_is_not_there_is_not_clicked_or_erased(self, window, mark):
+        window._set_span(3.0, 5.0)
+        window.canvas.select(None)
+        window.canvas.set_frame(_picture(), 6.0)
+        middle = window.canvas._to_widget(QPointF(25, 20)).toPoint()
+
+        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton, pos=middle)
+        assert window.canvas.selected is None
+
+        window._bar.select_tool("eraser")
+        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton, pos=middle)
+        assert len(window._store) == 1
+
+    def test_the_selected_one_stays_so_while_another_frame_is_found(self, window, mark):
+        window._set_span(3.0, 5.0)
+        window.canvas.set_frame(_picture(), 6.0)
+        window.canvas.grab()
+
+        assert window.canvas.selected is not None
+        window.show_mark_to()
+        assert self._on(window)[-1] == 180
+
+    def test_the_row_is_the_marks_only_while_one_is_selected(self, window, mark):
+        assert not window.show_from_button.isHidden() and window.mark_in_button.isHidden()
+
+        window.canvas.select(None)
+
+        assert window.show_from_button.isHidden() and not window.mark_in_button.isHidden()
+
+    def test_the_arrows_move_the_mark_and_the_comma_steps(self, window, mark):
+        stepped = []
+        window.step_frame = stepped.append
+
+        QTest.keyClick(window, Qt.Key.Key_Right)
+        QTest.keyClick(window, Qt.Key.Key_Comma)
+        QTest.keyClick(window, Qt.Key.Key_Period)
+
+        assert stepped == [-1, 1]
+        assert window._store.marks[0].start == mark.start + QPointF(1, 0)
+
+    def test_the_lane_is_there_for_as_long_as_the_tools_are(self, window):
+        assert window.rail.height() == tokens.PlayerMetric.RAIL_H + tokens.PlayerMetric.LANE_H
+
+        window._annotate_button.click()
+
+        assert window.rail.height() == tokens.PlayerMetric.RAIL_H
+
+    def test_an_edge_dragged_in_the_lane_is_one_step(self, window, mark):
+        window._set_span(2.0, 8.0)
+        rail = window.rail
+        y = rail.height() - 5
+        start = QPoint(round(rail.x_for(2.0)), y)
+
+        QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=start)
+        for seconds in (3.0, 4.0):
+            rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.x_for(seconds)), y))))
+        QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=start)
+
+        start, end = window._store.marks[0].span
+        assert start == pytest.approx(4.0, abs=0.05) and end == 8.0
+        window._store.undo()
+        assert window._store.marks[0].span == (2.0, 8.0)
+
+    def test_the_bar_itself_is_moved_and_a_click_on_it_is_not_a_move(self, window, mark):
+        window._set_span(2.0, 4.0)
+        rail = window.rail
+        y = rail.height() - 5
+        at = QPoint(round(rail.x_for(3.0)), y)
+
+        QTest.mouseClick(rail, Qt.MouseButton.LeftButton, pos=at)
+        assert window._store.marks[0].span == (2.0, 4.0)
+
+        QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=at)
+        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.x_for(6.0)), y))))
+        QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=at)
+        start, end = window._store.marks[0].span
+        assert start == pytest.approx(5.0, abs=0.05) and end == pytest.approx(7.0, abs=0.05)
+
+    def test_the_lane_paints(self, window, mark):
+        window._set_span(2.0, 4.0)
+        rail = window.rail
+        shot = rail.grab().toImage()
+        ratio = shot.devicePixelRatio()
+        y = rail.height() - tokens.PlayerMetric.LANE_H // 2
+
+        def at(seconds):
+            return shot.pixelColor(round(rail.x_for(seconds) * ratio), round(y * ratio))
+
+        assert at(3.0) == QColor(tokens.PlayerColor.LANE_BAR_ON)
+        assert at(6.0) != at(3.0)
+
+    def test_ffmpeg_is_told_when_each_layer_is_there(self):
+        layers = ink_layers(
+            [replace(_mark(Blackout), span=(2.0, 4.0)),
+             replace(_mark(Blackout), span=(2.0, 4.0)),
+             _mark(Rectangle),
+             replace(_mark(Blur), span=(1.0, 3.0))],
+            QSize(100, 60),
+        )
+
+        graph, _out = ink_graph(layers, seek=1.0)
+
+        # The two that are on together are one picture.
+        assert [layer.span for layer in layers] == [(2.0, 4.0), None, (1.0, 3.0)]
+        assert graph.count("enable=") == 2
+        assert "enable='gte(t,1.0000)*lt(t,3.0000)'" in graph
+        assert "enable='gte(t,0.0000)*lt(t,2.0000)'" in graph
+
+    def test_spotlights_on_at_once_are_one_dim_at_every_moment(self):
+        early = replace(_mark(Spotlight, (0, 0), (20, 20)), span=(0.0, 4.0))
+        late = replace(_mark(Spotlight, (60, 0), (80, 20)), span=(2.0, 6.0))
+
+        layers = ink_layers([early, late], QSize(100, 60))
+
+        holes = {
+            layer.span: tuple(
+                layer.picture.pixelColor(x, 5).alpha() == 0 for x in (5, 70)
+            )
+            for layer in layers
+        }
+        assert holes == {
+            (0.0, 2.0): (True, False), (2.0, 4.0): (True, True), (4.0, 6.0): (False, True),
+        }
+
+    def test_without_ffmpeg_only_the_marks_on_then_are_drawn(self, tmp_path):
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
+            marks=[replace(_mark(Blackout), span=(2.0, 4.0))],
+        )
+
+        colours = [
+            exporter._inked(_picture("#ffffff"), at).pixelColor(20, 20)
+            for at in (1.9, 2.0, 4.0)
+        ]
+
+        assert colours == [
+            QColor("#ffffff"), QColor(tokens.BLACKOUT_FILL), QColor("#ffffff")
+        ]
+
+
 class TestInkForFfmpeg:
     SIZE = QSize(100, 60)
 
@@ -1752,21 +1976,22 @@ class TestInkForFfmpeg:
             [_mark(Rectangle), _mark(Blackout, (50, 10), (90, 40))], self.SIZE
         )
 
-        assert layer.size() == self.SIZE
-        assert layer.pixelColor(60, 20) == QColor(tokens.BLACKOUT_FILL)
-        assert layer.pixelColor(95, 55).alpha() == 0
+        ink = layer.picture
+        assert ink.size() == self.SIZE
+        assert ink.pixelColor(60, 20) == QColor(tokens.BLACKOUT_FILL)
+        assert ink.pixelColor(95, 55).alpha() == 0
 
     def test_a_blur_is_between_the_ink_under_it_and_the_ink_over_it(self):
         blur = _mark(Blur)
 
         layers = ink_layers([_mark(Rectangle), blur, _mark(Rectangle)], self.SIZE)
 
-        assert isinstance(layers[0], QImage) and isinstance(layers[2], QImage)
-        assert layers[1] == (blur, QRect(10, 10, 30, 20))
+        assert layers[0].picture is not None and layers[2].picture is not None
+        assert (layers[1].mark, layers[1].rect) == (blur, QRect(10, 10, 30, 20))
 
     def test_a_blur_off_the_edge_is_cut_to_the_video(self):
-        ((_blur, rect),) = ink_layers([_mark(Blur, (-20, 40), (30, 90))], self.SIZE)
-        assert rect == QRect(0, 40, 30, 20)
+        (layer,) = ink_layers([_mark(Blur, (-20, 40), (30, 90))], self.SIZE)
+        assert layer.rect == QRect(0, 40, 30, 20)
         assert ink_layers([_mark(Blur, (200, 0), (300, 40))], self.SIZE) == []
 
     def test_two_spotlights_are_one_dim_with_two_holes(self):
@@ -1776,7 +2001,7 @@ class TestInkForFfmpeg:
             self.SIZE,
         )
 
-        dim = layers[0]
+        dim = layers[0].picture
         assert len(layers) == 2
         assert dim.pixelColor(5, 5).alpha() == dim.pixelColor(70, 5).alpha() == 0
         assert dim.pixelColor(40, 50).alpha() > 0
@@ -1789,7 +2014,7 @@ class TestInkForFfmpeg:
         (layer,) = ink_layers(marks, self.SIZE)
 
         painter = QPainter(frame)
-        painter.drawImage(0, 0, layer)
+        painter.drawImage(0, 0, layer.picture)
         painter.end()
 
         want = render(_picture("#80a0c0"), marks)

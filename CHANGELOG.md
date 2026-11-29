@@ -9,8 +9,11 @@ use it; the commit history has the detail.
 
 - **Draw on a recording.** The player has the same Edit button and the same
   tools the image editor has: arrows, boxes, text, steps, blur, pixelate,
-  blackout and spotlight. What you draw is on the whole clip, and in whatever
-  you export from it -- MP4, WebM, GIF or a single frame.
+  blackout and spotlight. What you draw is in whatever you export -- MP4, WebM,
+  GIF or a single frame.
+- **Choose when a mark shows.** Select one on a recording and press Show from
+  here or Show to here, or drag the ends of its bar under the timeline. Marks
+  you leave alone stay on the whole clip. `,` and `.` step a frame at a time.
 - **Change a mark after you draw it.** In the editor, Select (`V`) picks one
   up: drag it to move it, drag a handle to resize it, change its colour, size
   or fill in the style popover, or press Delete. Arrow keys nudge it, and a

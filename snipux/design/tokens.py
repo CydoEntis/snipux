@@ -1167,6 +1167,10 @@ class PlayerMetric:
     WAVE_H           = 36          # rail minus ruler minus filmstrip
     FILMSTRIP_CELLS  = 16
     WAVE_BARS        = 120
+    LANE_H           = 14          # under the rail while drawing: when a mark shows
+    LANE_BAR_H       = 8
+    MIN_SPAN_S       = 0.1         # the least a mark's time can be dragged to
+    LANE_GRAB        = 7           # either side of an edge of the bar
     TICK_EVERY_S     = 5
 
     HANDLE_HIT_W     = 14          # invisible grab area
@@ -1205,6 +1209,9 @@ class PlayerColor:
     HANDLE_GRIP      = "#15170e"        # at 50%, the 2x14 line in the handle
     PLAYHEAD         = "#ff5a52"        # red = "now", matching the recording bar
     PLAYHEAD_FG      = "#2a0d0b"        # text in the playhead's time flag
+
+    LANE_BAR         = "#4a505b"        # a mark's time, unselected
+    LANE_BAR_ON      = "#a8e05f"        # the selected mark's
 
     KEPT_FG          = "#c8d96a"        # "keeping 00:20"
     CUT_FG           = "#c8a54a"        # "-00:07 cut"

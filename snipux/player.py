@@ -41,7 +41,7 @@ import subprocess
 import threading
 import time
 from array import array
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from PyQt6.QtCore import (
@@ -60,7 +60,6 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QColor,
     QFontMetrics,
-    QGuiApplication,
     QImage,
     QKeySequence,
     QMouseEvent,
@@ -101,6 +100,10 @@ from .winchrome import (
     _ui_font,
     open_filter,
 )
+
+# Past the end of anything recorded: what a mark that is on to the end has for
+# the end of its time.
+_FOREVER_S = 1_000_000.0
 
 RECORDING_FILTER = open_filter("Recordings", tokens.EDITOR_RECORDING_SUFFIXES)
 
@@ -475,6 +478,8 @@ class TimelineRail(QWidget):
 
     trim_changed = pyqtSignal()
     scrubbed = pyqtSignal(float)
+    # The selected mark's time, dragged in the lane: from, to.
+    span_changed = pyqtSignal(float, float)
 
     def __init__(self, state: TrimState, parent: QWidget | None = None):
         super().__init__(parent)
@@ -487,6 +492,12 @@ class TimelineRail(QWidget):
         self._peaks: list[float] = []
         self._muted = False
         self._drag: str | None = None
+        # The lane under the rail: the marks' times, and the selected mark's.
+        self._lane = False
+        self._spans: list[tuple[float, float]] = []
+        self._span: tuple[float, float] | None = None
+        # Seconds between the press and the start of the bar it is dragging.
+        self._held = 0.0
 
         self._handle_in = _RailHandle("in", self)
         self._handle_out = _RailHandle("out", self)
@@ -529,7 +540,60 @@ class TimelineRail(QWidget):
     def has_audio(self) -> bool:
         return bool(self._peaks)
 
+    # -- the marks' times -------------------------------------------------
+
+    def set_lane(self, shown: bool) -> None:
+        """Room under the rail for when each mark shows."""
+        if shown != self._lane:
+            self._lane = shown
+            self.setFixedHeight(_M.RAIL_H + (_M.LANE_H if shown else 0))
+            self.sync()
+
+    def set_spans(
+        self, spans: list[tuple[float, float]], selected: tuple[float, float] | None
+    ) -> None:
+        self._spans, self._span = spans, selected
+        self.update()
+
+    def _lane_bar(self, span: tuple[float, float]) -> QRectF:
+        left, right = self.x_for(span[0]), self.x_for(span[1])
+        top = self._bottom() + (_M.LANE_H - _M.LANE_BAR_H) / 2
+        # Never so thin that there is no seeing it.
+        return QRectF(left, top, max(3.0, right - left), _M.LANE_BAR_H)
+
+    def _lane_grip(self, pos: QPointF) -> str | None:
+        """What a press at `pos` takes hold of in the lane."""
+        if not self._lane or self._span is None or pos.y() < self._bottom():
+            return None
+        bar = self._lane_bar(self._span)
+        to_left, to_right = abs(pos.x() - bar.left()), abs(pos.x() - bar.right())
+        if min(to_left, to_right) <= _M.LANE_GRAB:
+            return "span-in" if to_left < to_right else "span-out"
+        return "span" if bar.left() < pos.x() < bar.right() else None
+
+    def _drag_span(self, seconds: float) -> None:
+        start, end = self._span
+        length, floor = end - start, _M.MIN_SPAN_S
+        if self._drag == "span-in":
+            start = max(0.0, min(seconds, end - floor))
+            shown = start
+        elif self._drag == "span-out":
+            end = min(self.state.duration, max(seconds, start + floor))
+            shown = end
+        else:
+            start = max(0.0, min(seconds - self._held, self.state.duration - length))
+            end = start + length
+            shown = start
+        self._span = (start, end)
+        self.state.position = shown
+        self.span_changed.emit(start, end)
+        self.scrubbed.emit(shown)
+
     # -- geometry -------------------------------------------------------
+
+    def _bottom(self) -> int:
+        """Where the rail ends and the lane under it starts."""
+        return self.height() - (_M.LANE_H if self._lane else 0)
 
     def _film_top(self) -> int:
         return _M.RULER_H
@@ -539,7 +603,7 @@ class TimelineRail(QWidget):
         # rather than leaving a dead band -- there is nothing to say there.
         if self.has_audio:
             return _M.FILMSTRIP_H
-        return self.height() - _M.RULER_H
+        return self._bottom() - _M.RULER_H
 
     def _wave_top(self) -> int:
         return _M.RULER_H + _M.FILMSTRIP_H
@@ -584,6 +648,8 @@ class TimelineRail(QWidget):
             state.end = min(state.duration, max(seconds, state.start + floor))
             state.position = state.end
             self.trim_changed.emit()
+        elif self._drag.startswith("span"):
+            self._drag_span(seconds)
         else:
             state.position = seconds
             self.scrubbed.emit(seconds)
@@ -593,10 +659,23 @@ class TimelineRail(QWidget):
         self._drag = None
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        self.begin_drag("now", event.globalPosition())
+        grip = self._lane_grip(event.position())
+        if grip is not None:
+            # Held where it was pressed: a click on the bar moves nothing.
+            self._drag = grip
+            self._held = self.time_at(event.position().x()) - self._span[0]
+        else:
+            self.begin_drag("now", event.globalPosition())
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._drag is None:
+            grip = self._lane_grip(event.position())
+            self.setCursor(
+                Qt.CursorShape.SizeAllCursor if grip == "span"
+                else Qt.CursorShape.SizeHorCursor if grip
+                else Qt.CursorShape.PointingHandCursor
+            )
         self.drag_to(event.globalPosition())
         event.accept()
 
@@ -613,7 +692,7 @@ class TimelineRail(QWidget):
     def sync(self) -> None:
         """Put the handles where the state says, and repaint."""
         top = self._film_top()
-        height = self.height() - top
+        height = self._bottom() - top
         for handle, seconds in (
             (self._handle_in, self.state.start),
             (self._handle_out, self.state.end),
@@ -640,6 +719,8 @@ class TimelineRail(QWidget):
             self._paint_waveform(painter)
         self._paint_ruler(painter)
         self._paint_range(painter)
+        if self._lane:
+            self._paint_lane(painter)
         self._paint_playhead(painter)
 
         painter.setClipping(False)
@@ -700,7 +781,7 @@ class TimelineRail(QWidget):
 
     def _paint_waveform(self, painter: QPainter) -> None:
         top = self._wave_top()
-        height = self.height() - top
+        height = self._bottom() - top
         bars = len(self._peaks)
         if bars == 0 or height <= 0:
             return
@@ -728,7 +809,7 @@ class TimelineRail(QWidget):
 
     def _paint_range(self, painter: QPainter) -> None:
         top = _M.RULER_H
-        height = self.height() - top
+        height = self._bottom() - top
         left = self.x_for(self.state.start)
         right = self.x_for(self.state.end)
         veil = _rgba(_C.OUTSIDE_VEIL, 0.72)
@@ -745,6 +826,17 @@ class TimelineRail(QWidget):
         painter.drawRect(
             QRectF(left + 1, top + 0.5, max(0.0, right - left - 2), height - 1)
         )
+
+    def _paint_lane(self, painter: QPainter) -> None:
+        painter.setPen(QColor(_C.RULER_RULE))
+        painter.drawLine(0, self._bottom(), self.width(), self._bottom())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_rgba(_C.LANE_BAR, 0.55))
+        for span in self._spans:
+            painter.drawRoundedRect(self._lane_bar(span), 3, 3)
+        if self._span is not None:
+            painter.setBrush(QColor(_C.LANE_BAR_ON))
+            painter.drawRoundedRect(self._lane_bar(self._span), 3, 3)
 
     def _paint_playhead(self, painter: QPainter) -> None:
         x = self.x_for(self.state.position)
@@ -1022,15 +1114,19 @@ class VideoCanvas(InkCanvas):
     shadow, 7px ring. A recording and a screenshot are the same kind of
     object sitting on the same kind of table.
 
-    Marks are in the video's own pixels and belong to the whole clip: the
-    frames go by under them.
+    Marks are in the video's own pixels, and on every frame the frames go by
+    under them, or on those of their own `span`.
     """
 
     clicked = pyqtSignal()
+    # What floats over it is placed by hand.
+    resized = pyqtSignal()
 
     def __init__(self, store: MarkStore, parent: QWidget | None = None):
         # First, for a resize can arrive before the rest is built.
         self._frame: QImage | None = None
+        # When in the file that frame is from, in seconds.
+        self._shown_at = 0.0
         self._source_size = QSize(0, 0)
         self._zoom = 100
         self._paused = True
@@ -1039,8 +1135,9 @@ class VideoCanvas(InkCanvas):
 
     # -- state ----------------------------------------------------------
 
-    def set_frame(self, image: QImage) -> None:
+    def set_frame(self, image: QImage, at: float = 0.0) -> None:
         self._frame = image
+        self._shown_at = at
         if image is not None and not image.isNull():
             self._source_size = image.size()
         self.update()
@@ -1074,6 +1171,13 @@ class VideoCanvas(InkCanvas):
         self._zoom = max(low, min(percent, high))
         self.update()
 
+    @property
+    def shown_at(self) -> float:
+        return self._shown_at
+
+    def _showing(self, mark: Shape) -> bool:
+        return mark.shows_at(self._shown_at)
+
     def current_frame(self) -> QImage | None:
         """The frame under the playhead, without its ink."""
         return self._frame
@@ -1093,6 +1197,10 @@ class VideoCanvas(InkCanvas):
         super().set_annotating(annotating)
         if not annotating:
             self.end_drag()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.resized.emit()
 
     def _has_frame(self) -> bool:
         return self._frame is not None and not self._frame.isNull()
@@ -1355,41 +1463,78 @@ def export_availability(
     return {}
 
 
-def ink_layers(marks: list[Shape], size: QSize) -> list:
+@dataclass
+class InkLayer:
+    """One thing for ffmpeg to lay over a video: a picture with nothing but
+    ink in it, or a mark that needs the pixels of the frame it is on and the
+    part of the frame that is."""
+
+    picture: QImage | None = None
+    mark: Shape | None = None
+    rect: QRect | None = None
+    # When it is there, in seconds of the source. None is always.
+    span: tuple[float, float] | None = None
+
+
+def _spotlights_by_time(spotlights: list[Shape]) -> list[tuple[tuple | None, list[Shape]]]:
+    """The times between which the same `spotlights` are on, and which."""
+    if all(mark.span == spotlights[0].span for mark in spotlights):
+        return [(spotlights[0].span, spotlights)]
+    always = (0.0, _FOREVER_S)
+    edges = sorted({edge for mark in spotlights for edge in mark.span or always})
+    return [
+        ((start, end), on)
+        for start, end in zip(edges, edges[1:])
+        if (on := [mark for mark in spotlights if mark.shows_at(start)])
+    ]
+
+
+def ink_layers(marks: list[Shape], size: QSize) -> list[InkLayer]:
     """`marks` as what ffmpeg can lay over a video `size` pixels big, bottom
-    first: pictures with nothing but ink in them, and, as themselves, the
-    marks that need the pixels of the frame they are on."""
-    layers: list = []
+    first."""
+    layers: list[InkLayer] = []
     run: list[Shape] = []
+    span: tuple[float, float] | None = None
 
     def flush() -> None:
         if run:
             picture = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
             picture.fill(Qt.GlobalColor.transparent)
-            layers.append(render(picture, run))
+            layers.append(InkLayer(render(picture, run), span=span))
             run.clear()
 
+    def ink(ones: list[Shape], when: tuple[float, float] | None) -> None:
+        nonlocal span
+        if when != span:
+            flush()
+            span = when
+        run.extend(ones)
+
     spotlights = [mark for mark in marks if isinstance(mark, Spotlight)]
+    dims = _spotlights_by_time(spotlights) if spotlights else []
     for mark in marks:
         if isinstance(mark, (Blur, Pixelate)):
             rect = mark.pixel_rect(QRect(QPoint(0, 0), size))
             if rect is not None:
                 flush()
-                layers.append((mark, rect))
+                layers.append(InkLayer(mark=mark, rect=rect, span=mark.span))
         elif isinstance(mark, Spotlight):
-            # All of them where the first is, one dim with several holes, as
-            # `render` has them. It only ever adds ink to the ones it gets.
-            run.extend(spotlights)
-            spotlights = []
+            # All that are on at once where the first of them is, one dim
+            # with several holes, as `render` has them. It only ever adds
+            # ink to the ones it gets.
+            for when, on in dims:
+                if on[0] is mark:
+                    ink(on, when)
         else:
-            run.append(mark)
+            ink([mark], mark.span)
     flush()
     return layers
 
 
-def ink_graph(layers: list) -> tuple[str, str]:
+def ink_graph(layers: list[InkLayer], seek: float = 0.0) -> tuple[str, str]:
     """ffmpeg's filter graph for `ink_layers`, whose pictures are its inputs
-    from 1 up, and the label of what comes out.
+    from 1 up, and the label of what comes out. The video's own time starts
+    at `seek` seconds of the source, which is what a layer's span is in.
 
     In RGB throughout: in the video's own 4:2:0 an overlay or a crop can
     only start on an even pixel, and what a blur is there to cover would
@@ -1399,11 +1544,15 @@ def ink_graph(layers: list) -> tuple[str, str]:
     pictures = 0
     for number, layer in enumerate(layers):
         below, out = f"[v{number}]", f"[v{number + 1}]"
-        if isinstance(layer, QImage):
+        when = ""
+        if layer.span is not None:
+            start, end = (edge - seek for edge in layer.span)
+            when = f":enable='gte(t,{start:.4f})*lt(t,{end:.4f})'"
+        if layer.picture is not None:
             pictures += 1
-            steps.append(f"{below}[{pictures}:v]overlay=format=gbrp{out}")
+            steps.append(f"{below}[{pictures}:v]overlay=format=gbrp{when}{out}")
             continue
-        mark, rect = layer
+        mark, rect = layer.mark, layer.rect
         small_w, small_h = mark.sample_size(rect)
         # The same shrink and stretch as `ObscuringShape.apply`.
         back = "neighbor" if isinstance(mark, Pixelate) else "bilinear"
@@ -1414,7 +1563,7 @@ def ink_graph(layers: list) -> tuple[str, str]:
             f"scale={rect.width()}:{rect.height()}:flags={back}[p{number}]"
         )
         steps.append(
-            f"[b{number}][p{number}]overlay={rect.x()}:{rect.y()}:format=gbrp{out}"
+            f"[b{number}][p{number}]overlay={rect.x()}:{rect.y()}:format=gbrp{when}{out}"
         )
     return ";".join(steps), f"[v{len(layers)}]"
 
@@ -1561,7 +1710,7 @@ class FfmpegExporter(QObject):
             raise ValueError(f"ffmpeg does not handle {self._format!r} here")
 
         if self._layers:
-            graph, inked = ink_graph(self._layers)
+            graph, inked = ink_graph(self._layers, self._seek)
             # Back out of the ink's RGB for the encoder to choose from what
             # it can take: VP9 would keep it, in a profile browsers refuse.
             filters = filters or "format=yuv420p"
@@ -1619,7 +1768,9 @@ class FfmpegExporter(QObject):
         """Each layer of ink as a PNG, for ffmpeg to lay over the video.
         Beside the file being written: that folder is the one both of us can
         be sure to reach, where a sandboxed ffmpeg has a /tmp of its own."""
-        pictures = [layer for layer in self._layers if isinstance(layer, QImage)]
+        pictures = [
+            layer.picture for layer in self._layers if layer.picture is not None
+        ]
         for number, picture in enumerate(pictures):
             path = self._part.with_name(f"{self._part.stem}.ink{number}.png")
             self._ink_files.append(path)
@@ -2109,9 +2260,10 @@ class Exporter(QObject):
         source) is one to write."""
         return True
 
-    def _inked(self, image: QImage) -> QImage:
-        """The frame with the marks on it."""
-        return render(image, self._marks) if self._marks else image
+    def _inked(self, image: QImage, position: float) -> QImage:
+        """The frame from `position` with the marks on it that are on then."""
+        marks = [mark for mark in self._marks if mark.shows_at(position)]
+        return render(image, marks) if marks else image
 
     def _pump(self) -> None:
         """Builds real video frames and feeds the recorder."""
@@ -2124,7 +2276,7 @@ class Exporter(QObject):
                 # A seek delivers the frame it lands on twice over.
                 continue
             self._last_us = offset_us
-            image = self._inked(image)
+            image = self._inked(image, position)
             frame = QVideoFrame(self._frame_format(image.size()))
             if not frame.map(QVideoFrame.MapMode.WriteOnly):
                 continue
@@ -2320,7 +2472,7 @@ class GifExporter(Exporter):
                 continue
             self._last_us = 0
             self._last_at = position
-            image = self._inked(image)
+            image = self._inked(image, position)
             if image.width() > self._MAX_WIDTH:
                 image = image.scaledToWidth(
                     self._MAX_WIDTH, Qt.TransformationMode.SmoothTransformation
@@ -2428,7 +2580,10 @@ def export_frame(image: QImage, destination: Path) -> str:
 # --------------------------------------------------------------------------
 
 
-_KEYS_WHILE_DRAWING = (Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right)
+_KEYS_WHILE_DRAWING = (
+    Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right,
+    Qt.Key.Key_Comma, Qt.Key.Key_Period,
+)
 
 
 class _SplitExportButton(QWidget):
@@ -2642,6 +2797,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.transport.mute_toggled.connect(self.toggle_mute)
         self.transport.loop_toggled.connect(self.toggle_loop)
         self.transport.speed_requested.connect(self._open_speed_menu)
+        self.canvas.resized.connect(self._place_floating)
 
         column.addWidget(self._build_timeline_panel())
 
@@ -2664,6 +2820,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             f"color: {tokens.Win.TEXT_SECTION}; letter-spacing: 1px; border: none;"
         )
         row.addWidget(heading)
+        self._row_heading = heading
 
         self.mark_in_button = _RowButton("Start here", "I", edge="left")
         self.mark_in_button.clicked.connect(self.mark_in)
@@ -2677,6 +2834,20 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.reset_button.clicked.connect(self.reset_trim)
         row.addWidget(self.reset_button)
 
+        # In their place while a mark is selected: when it is there.
+        self.show_from_button = _RowButton("Show from here", edge="left")
+        self.show_from_button.clicked.connect(self.show_mark_from)
+        self.show_to_button = _RowButton("Show to here", edge="right")
+        self.show_to_button.clicked.connect(self.show_mark_to)
+        self.show_always_button = _RowButton("Whole clip", flat=True)
+        self.show_always_button.clicked.connect(self.show_mark_always)
+        self._mark_row = (
+            self.show_from_button, self.show_to_button, self.show_always_button
+        )
+        for button in self._mark_row:
+            button.hide()
+            row.addWidget(button)
+
         row.addStretch()
         self.readout = _TrimReadout()
         row.addWidget(self.readout)
@@ -2685,6 +2856,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.rail = TimelineRail(self.state)
         self.rail.trim_changed.connect(self._on_trim_changed)
         self.rail.scrubbed.connect(self._on_scrubbed)
+        self.rail.span_changed.connect(self._on_span_dragged)
         column.addWidget(self.rail)
         return panel
 
@@ -2945,7 +3117,12 @@ class PlayerWindow(AnnotationTools, WinWindow):
         image = frame.toImage()
         if not image.isNull():
             first = self.canvas.current_frame() is None
-            self.canvas.set_frame(image)
+            # The frame's own time where it has one: the player's is a little
+            # ahead of it while playing.
+            at = frame.startTime()
+            self.canvas.set_frame(
+                image, (at / 1000 if at >= 0 else self.player.position()) / 1000
+            )
             if first:
                 self.pictureReady.emit()
 
@@ -3060,6 +3237,70 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _on_marks_changed(self) -> None:
         self._mark_dirty()
         self._sync_readout()
+        self._sync_mark_times()
+
+    def _follow_selection(self) -> None:
+        super()._follow_selection()
+        self._sync_mark_times()
+
+    def _sync_mark_times(self) -> None:
+        """The row over the rail and the lane under it, for the mark that is
+        selected, or the trim where none is."""
+        mark = self.canvas.selected
+        duration = self.state.duration
+
+        def on(one: Shape) -> tuple[float, float]:
+            start, end = one.span or (0.0, duration)
+            return start, min(end, duration)
+
+        self._row_heading.setText("TRIM" if mark is None else "MARK")
+        for button in (self.mark_in_button, self.mark_out_button, self.reset_button):
+            button.setVisible(mark is None)
+        for button in self._mark_row:
+            button.setVisible(mark is not None)
+        if mark is not None:
+            self.show_always_button.set_muted_look(mark.span is None)
+        self.readout.set_state(self.state, mark)
+        self.rail.set_spans(
+            [on(other) for other in self._store.marks if other is not mark],
+            None if mark is None else on(mark),
+        )
+
+    def show_mark_from(self) -> None:
+        """The selected mark is first on the frame on screen. Between frames,
+        as every time a mark is given here is: a frame's own is rounded on
+        its way to more than one thing that compares it with this."""
+        if self.canvas.selected is not None:
+            span = self.canvas.selected.span or (0.0, self.state.duration)
+            start = self.canvas.shown_at - 0.4 / self._source_fps
+            end = span[1] if span[1] > start else self.state.duration
+            self._set_span(start, end)
+
+    def show_mark_to(self) -> None:
+        """And here it is the last it is on."""
+        if self.canvas.selected is not None:
+            span = self.canvas.selected.span or (0.0, self.state.duration)
+            end = self.canvas.shown_at + 0.6 / self._source_fps
+            self._set_span(span[0] if span[0] < end else 0.0, end)
+
+    def show_mark_always(self) -> None:
+        if self.canvas.selected is not None:
+            self._set_span(0.0, self.state.duration)
+
+    def _on_span_dragged(self, start: float, end: float) -> None:
+        self._set_span(start, end, merging="span")
+
+    def _set_span(self, start: float, end: float, merging: str = "") -> None:
+        duration, slack = self.state.duration, 0.5 / self._source_fps
+        span = (max(0.0, start), min(duration, end))
+        # The length a container gives is not always that of its last frame.
+        if span[1] >= duration - slack:
+            span = (span[0], _FOREVER_S)
+        if span[0] <= slack and span[1] == _FOREVER_S:
+            span = None
+        mark = self.canvas.selected
+        if span != mark.span:
+            self.canvas.replace_selected(replace(mark, span=span), merging=merging)
 
     def _copy_document(self) -> None:
         self.copy_file()
@@ -3073,6 +3314,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         if annotating:
             self._close_menu()
             self.player.pause()
+        # Before the bars are placed, for it takes its height from the
+        # canvas they are over; and for as long as there is drawing, not for
+        # as long as there is a mark selected, or the press that selects one
+        # would move the picture under itself.
+        self.rail.set_lane(annotating)
         super()._set_annotating(annotating)
 
     def _place_overlays(self) -> None:
@@ -3168,7 +3414,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._place_floating()
 
     def _sync_readout(self) -> None:
-        self.readout.set_state(self.state)
+        self.readout.set_state(self.state, self.canvas.selected)
         self.reset_button.set_muted_look(not self.state.trimmed)
         trim = (
             f"trimmed to {format_clock(self.state.kept)}"
@@ -3345,6 +3591,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
             Qt.Key.Key_L: self.toggle_loop,
             Qt.Key.Key_Left: lambda: self.step_frame(-1),
             Qt.Key.Key_Right: lambda: self.step_frame(1),
+            # For while a mark is selected, which the arrows then move.
+            Qt.Key.Key_Comma: lambda: self.step_frame(-1),
+            Qt.Key.Key_Period: lambda: self.step_frame(1),
         }
         if self.canvas.is_annotating():
             # The letters are the tools' here, and M and L and the rest that
@@ -3796,8 +4045,12 @@ class _TrimReadout(QLabel):
         self.setFont(_mono_font(11.5))
         self.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED}; border: none;")
 
-    def set_state(self, state: TrimState) -> None:
+    def set_state(self, state: TrimState, mark: Shape | None = None) -> None:
+        """Of the trim, or of when `mark` is there."""
         strong = tokens.Win.TEXT_PRIMARY
+        if mark is not None:
+            self._set_span(state, mark.span)
+            return
         rich = [
             f"in <span style='color:{strong}'>{format_timecode(state.start)}</span>",
             f"out <span style='color:{strong}'>{format_timecode(state.end)}</span>",
@@ -3818,6 +4071,22 @@ class _TrimReadout(QLabel):
             plain.append(f"−{format_clock(state.cut)} cut")
 
         self.setText("  ·  ".join(rich))
+        self._claim("  ·  ".join(plain))
+
+    def _set_span(self, state: TrimState, span: tuple[float, float] | None) -> None:
+        if span is None:
+            self.setText("on the whole clip")
+            self._claim(self.text())
+            return
+        start, end = span[0], min(span[1], state.duration)
+        strong = tokens.Win.TEXT_PRIMARY
+        shown = [format_timecode(start), format_timecode(end)]
+        self.setText("on from {} to {}".format(
+            *(f"<span style='color:{strong}'>{each}</span>" for each in shown)
+        ))
+        self._claim("on from {} to {}".format(*shown))
+
+    def _claim(self, plain: str) -> None:
         # Claimed rather than requested, and measured off the *plain* text.
         # Two separate traps: this label sits after a stretch, so one that
         # merely prefers its hint loses the argument; and `sizeHint()` on
@@ -3825,4 +4094,4 @@ class _TrimReadout(QLabel):
         # "cut" clause clean off the end, the one figure the line exists to
         # report.
         metrics = QFontMetrics(self.font())
-        self.setFixedWidth(metrics.horizontalAdvance("  ·  ".join(plain)) + 6)
+        self.setFixedWidth(metrics.horizontalAdvance(plain) + 6)

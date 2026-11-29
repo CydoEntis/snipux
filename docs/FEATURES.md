@@ -64,7 +64,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 ## Record
 
 - [x] `done` Record a region, window or screen (GNOME Screencast on Linux, QtMultimedia on Windows)
-- [x] `done` The image editor's tools on a recording, for the whole clip
+- [x] `done` The image editor's tools on a recording, for the whole clip or
+  part of it
 - [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
 - [x] `done` Frame rate, cursor and destination settings
 - [x] `done` Land a recording as GIF without opening the player
