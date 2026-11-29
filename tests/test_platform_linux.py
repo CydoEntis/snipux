@@ -358,7 +358,7 @@ class TestLinuxPlatform:
             subprocess,
             "run",
             lambda argv, **kwargs: calls.append((argv, kwargs))
-            or SimpleNamespace(returncode=0),
+            or SimpleNamespace(returncode=0, stdout="[]"),
         )
 
         class Controls:

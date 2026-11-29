@@ -26,8 +26,8 @@ def evaluates(code: str) -> bool:
     return result is not None and result.returncode == 0
 
 
-def own_clients() -> list[dict]:
-    """Every window Hyprland has for this process; empty on failure."""
+def clients() -> list[dict] | None:
+    """Every window Hyprland has; None when it could not be asked."""
     try:
         result = subprocess.run(
             ["hyprctl", "clients", "-j"],
@@ -35,15 +35,18 @@ def own_clients() -> list[dict]:
             text=True,
             timeout=2,
         )
-        clients = json.loads(result.stdout)
+        listed = json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
-        return []
-    if not isinstance(clients, list):
-        return []
+        return None
+    if not isinstance(listed, list):
+        return None
     return [
         client
-        for client in clients
-        if isinstance(client, dict)
-        and client.get("pid") == os.getpid()
-        and client.get("address")
+        for client in listed
+        if isinstance(client, dict) and client.get("address")
     ]
+
+
+def own_clients() -> list[dict]:
+    """Every window Hyprland has for this process; empty on failure."""
+    return [client for client in clients() or [] if client.get("pid") == os.getpid()]

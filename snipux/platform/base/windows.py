@@ -55,6 +55,18 @@ class WindowOperations:
         """
         return self.reserved_margins(screen).top()
 
+    def keep_others_maximised(self, widget) -> None:
+        """Called each time a capture overlay, or the countdown that stands
+        in for one, is about to be mapped, with its title already set.
+
+        Chrome only. The overlay is a picture of the desktop, not a window
+        on it, and a desktop that rearranges its windows whenever one opens
+        -- un-maximising whatever had the workspace to itself -- does so
+        for the overlay too, leaving the real desktop different from the
+        picture of it. A platform where that happens puts the windows
+        back. The default does nothing.
+        """
+
     def take_keyboard_focus(self, widget) -> bool:
         """Make `widget` the window the keyboard is actually talking to, and
         say whether it worked. Called straight after `raise_()` and

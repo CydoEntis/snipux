@@ -29,6 +29,7 @@ from . import notifications, session, x11
 from .. import linux_appimage, tesseract_ocr
 from ..base import Platform
 from .hyprland import own_windows, recording_windows
+from .hyprland.keep_maximised import MaximisedWindows
 from .hyprland.monitors import Monitors
 from .hyprland.overlay_focus import OverlayFocus
 from .hyprland.overlay_rules import OverlayRules
@@ -46,6 +47,7 @@ class LinuxPlatform(Platform):
         self._monitors = Monitors()
         self._overlays = OverlayRules()
         self._focus = OverlayFocus()
+        self._maximised = MaximisedWindows()
 
     def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
         self.shortcut_problem = None
@@ -242,9 +244,9 @@ class LinuxPlatform(Platform):
         return self._overlays.place(widget, screen)
 
     def prefetch_snip_state(self, screen_names: list[str], geometry_provider) -> None:
-        """Hyprland: have the three answers the overlay needs ready before
+        """Hyprland: have the four answers the overlay needs ready before
         the screenshot is back. Each is a ~4ms `hyprctl` spawn, and asked in
-        turn after the screenshot they were ~15ms of waiting with nothing on
+        turn after the screenshot three of them were ~15ms of waiting with nothing on
         screen; `grim` takes 55ms or more, so asked beside it they cost
         nothing. Each answer lands in the cache its ordinary caller reads."""
         try:
@@ -256,8 +258,13 @@ class LinuxPlatform(Platform):
             active_window = getattr(geometry_provider, "active_window", None)
             if callable(active_window):
                 active_window()
+            self._maximised.note()
         except Exception:  # noqa: BLE001 - a head start, never worth failing a snip for
             pass
+
+    def keep_others_maximised(self, widget) -> None:
+        if session.on_hyprland_wayland():
+            self._maximised.keep(widget.windowTitle())
 
     def take_keyboard_focus(self, widget) -> bool:
         """Qt's `activateWindow()` is enough everywhere but on Hyprland --
@@ -278,7 +285,9 @@ class LinuxPlatform(Platform):
     ) -> bool:
         if not setup_desktop.is_hyprland_session():
             return super().place_recording_controls(widget, top_left, size)
-        return recording_windows.place_controls(widget, top_left, size)
+        return recording_windows.place_controls(
+            widget, top_left, size, self._maximised.keep
+        )
 
     def show_recording_frame(self, widgets) -> bool:
         # X11 (and tests exercising the portable contract) can use Qt's
@@ -290,7 +299,7 @@ class LinuxPlatform(Platform):
             return super().show_recording_frame(widgets)
         if not setup_desktop.is_hyprland_session():
             return super().show_recording_frame(widgets)
-        return recording_windows.show_frame(widgets)
+        return recording_windows.show_frame(widgets, self._maximised.keep)
 
     def uses_single_recording_frame_window(self) -> bool:
         """Avoid four independently configured surfaces on Hyprland."""

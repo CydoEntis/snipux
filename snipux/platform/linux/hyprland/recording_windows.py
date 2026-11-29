@@ -7,12 +7,15 @@ import os
 import re
 import subprocess
 import time
+from typing import Callable
 
 from PyQt6.QtCore import QCoreApplication, QEventLoop, QPoint, QSize, Qt
 from PyQt6.QtGui import QGuiApplication
 
 from .ctl import evaluates
 from .rules import retire_rules_code
+
+_BeforeMap = Callable[[str], None]
 
 # Mapping reaches Hyprland asynchronously, so `find` looks this many times.
 _MAP_ATTEMPTS = 12
@@ -50,8 +53,11 @@ def _static_rule_code(screen, top_left: QPoint, size: QSize, title: str, role: s
     )
 
 
-def prepare(widget, top_left: QPoint, size: QSize, *, role: str) -> bool:
-    """Install exact static geometry before recording chrome maps."""
+def prepare(
+    widget, top_left: QPoint, size: QSize, *, role: str, before_map: _BeforeMap
+) -> bool:
+    """Install exact static geometry before recording chrome maps, and tell
+    `before_map` the title it will map under."""
     screen = QGuiApplication.screenAt(
         QPoint(
             top_left.x() + size.width() // 2,
@@ -78,6 +84,7 @@ def prepare(widget, top_left: QPoint, size: QSize, *, role: str) -> bool:
     flags |= Qt.WindowType.Window
     widget.setWindowFlags(flags)
     widget.setWindowTitle(title)
+    before_map(title)
     return True
 
 
@@ -174,7 +181,9 @@ def find(size: QSize, *, title: str = "") -> str | None:
     return None
 
 
-def place_controls(widget, top_left: QPoint, size: QSize) -> bool:
+def place_controls(
+    widget, top_left: QPoint, size: QSize, before_map: _BeforeMap
+) -> bool:
     """Place the live-recording bar.
 
     Wayland intentionally ignores a client's requested top-left.  Unlike
@@ -194,7 +203,9 @@ def place_controls(widget, top_left: QPoint, size: QSize) -> bool:
     # for a frame.  Later calls reposition the already-visible HUD as its
     # controls change width.
     if hasattr(widget, "isVisible") and not widget.isVisible():
-        return prepare(widget, top_left, size, role="controls")
+        return prepare(
+            widget, top_left, size, role="controls", before_map=before_map
+        )
 
     selector = find(size, title=widget.windowTitle())
     if selector is None:
@@ -202,7 +213,7 @@ def place_controls(widget, top_left: QPoint, size: QSize) -> bool:
     return place(selector, top_left, size)
 
 
-def show_frame(widgets) -> bool:
+def show_frame(widgets, before_map: _BeforeMap) -> bool:
     """Place and map each live-recording edge.
 
     Each edge gets an exact static rule before it maps.  It therefore
@@ -217,7 +228,8 @@ def show_frame(widgets) -> bool:
     for number, widget in enumerate(widgets):
         top_left = QPoint(widget.pos())
         size = QSize(widget.size())
-        if not prepare(widget, top_left, size, role=f"frame-{number}"):
+        role = f"frame-{number}"
+        if not prepare(widget, top_left, size, role=role, before_map=before_map):
             return False
         widget.show()
     return True

@@ -9,7 +9,7 @@ from PyQt6.QtCore import QEvent, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QImage, QKeyEvent, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import QWidget
 
-from snipux import design
+from snipux import design, platform
 from snipux.capture import BackendRegistry, Frame
 from snipux.chooser import Chooser
 from snipux.overlay.armedrecording import ArmedRecording
@@ -305,6 +305,10 @@ class OverlayWindow(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
+        # Every show, not only the first: a delayed snip hides the overlay
+        # and maps it again, and the desktop reacts to that as it did to
+        # the first.
+        platform.current.keep_others_maximised(self)
         if not self.session.active:
             self.session.set_active(False)
             return

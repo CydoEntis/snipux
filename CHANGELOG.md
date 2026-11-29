@@ -29,6 +29,17 @@ use it; the commit history has the detail.
 - **Save As… works in the editor.** The button reported an internal error.
 - **A rare crash of the running Snipux**, when something connected to it and was
   slow to say what it wanted.
+- **A snip no longer shrinks your maximised windows.** On Omarchy, a window
+  maximised on a workspace in the floating layout dropped back to its small
+  size the moment a snip started, on every monitor, and stayed that way
+  after the snip. It now looks the same after a snip as before it. The same
+  goes for starting a recording.
+- **The keyboard works after snipping an open menu.** On Omarchy, taking a
+  snip while another program had a menu or dropdown open left every key
+  going to that program: Esc closed its menu, then nothing Snipux listens
+  for did anything until you clicked on the snip. Snipux now takes the
+  keyboard as soon as that menu closes. The first key still goes to the
+  menu -- nothing can take the keyboard from an open one.
 - **The countdown's "1" leaves the screen before a recording starts.** It stayed
   in the middle of the region until you pressed Stop.
 - **A recording that cannot be exported to MP4 says so** where Snipux could stop
