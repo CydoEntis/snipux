@@ -39,26 +39,44 @@ from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from snipux import player as _player_module
+from snipux import output
 from snipux.design import tokens
 from snipux.marks import MarkStore
-from snipux.player import (
-    EXPORT_UNAVAILABLE,
-    PlayerWindow,
-    TimelineRail,
-    TransportBar,
-    TrimState,
-    VideoCanvas,
+from snipux.player import PlayerWindow, TrimState
+from snipux.player import exporting as exporting_module
+from snipux.player import menus
+from snipux.player.canvas import VideoCanvas
+from snipux.player.canvas.crop import Crop
+from snipux.player.cropping import CropMode
+from snipux.player.edit import Edit
+from snipux.player.export import (
+    FfmpegExporter,
+    GifExporter,
+    Mp4Exporter,
     estimate_size_mb,
     export_availability,
-    export_copy,
     export_frame,
-    format_clock,
-    format_timecode,
-    ink_graph,
-    ink_layers,
+    formats,
+    systemffmpeg,
 )
+from snipux.player.export.direct import export_copy
+from snipux.player.export.ffmpeg.ink import ink_graph, ink_layers
+from snipux.player.export.formats import EXPORT_UNAVAILABLE
+from snipux.player.export.mp4 import recorder as mp4_recorder
+from snipux.player.export.mp4.sound import SoundFeed
+from snipux.player.exporting import Exporting
+from snipux.player.filmstrip import thumbnail
+from snipux.player.footer import PlayerFooter
+from snipux.player.playback import Playback
+from snipux.player.rail import TimelineRail
+from snipux.player.timeline import TimelinePanel
+from snipux.player.timeline.readout import TrimReadout
+from snipux.player.times import format_clock, format_timecode
+from snipux.player.transport import TransportBar
+from snipux.player.trimming import Trimming
+from snipux.player.waveform import loudest
 from snipux.shapes import Blackout, Blur, Pixelate, Rectangle, Spotlight, render
+from snipux.winchrome import WinWindow
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -73,12 +91,12 @@ def qapp():
 def _a_current_ffmpeg(monkeypatch):
     """Which ffmpeg is asked its version is a path in these tests, and this
     machine may well have a real one there."""
-    from snipux import player
-
-    player._constant_rate_flag.cache_clear()
-    monkeypatch.setattr(player, "_ffmpeg_says_it_is", lambda binary: "ffmpeg version 7.1")
+    systemffmpeg.constant_rate_flag.cache_clear()
+    monkeypatch.setattr(
+        systemffmpeg, "ffmpeg_says_it_is", lambda binary: "ffmpeg version 7.1"
+    )
     yield
-    player._constant_rate_flag.cache_clear()
+    systemffmpeg.constant_rate_flag.cache_clear()
 
 
 @pytest.fixture
@@ -131,18 +149,18 @@ class TestTrimStateIsTheSingleSourceOfEveryReadout:
 class TestTheRailMapsPixelsToTimeAgainstItself:
     def test_time_at_and_x_for_are_inverses(self, rail):
         for seconds in (0.0, 5.0, 13.7, 27.4):
-            assert rail.time_at(rail.x_for(seconds)) == pytest.approx(seconds)
+            assert rail.geo.time_at(rail.geo.x_for(seconds)) == pytest.approx(seconds)
 
     def test_a_position_past_either_edge_clamps(self, rail):
-        assert rail.time_at(-40) == 0.0
-        assert rail.time_at(rail.width() + 40) == pytest.approx(27.4)
+        assert rail.geo.time_at(-40) == 0.0
+        assert rail.geo.time_at(rail.width() + 40) == pytest.approx(27.4)
 
     def test_dragging_the_in_handle_uses_the_rails_width_not_the_handles(self, rail):
         # The bug the handoff warns about: the handle is 14px wide, so a
         # fraction taken against it resolves to 0 or 1 and the handle
         # teleports to whichever end it was nearest. Pressing the handle
         # and dragging to the rail's midpoint must land at mid-duration.
-        handle = rail._handle_in
+        handle = rail.handle_in
         rail.begin_drag("in", QPointF(handle.mapToGlobal(QPoint(7, 10))))
         middle = rail.mapToGlobal(QPoint(rail.width() // 2, 10))
         rail.drag_to(QPointF(middle))
@@ -208,14 +226,14 @@ class TestTheRailPaints:
     def test_no_waveform_band_without_an_audio_track(self, rail):
         # A flat line looks like silence; silence is not the same fact as
         # no audio at all, so the band is hidden and the filmstrip grows.
-        assert rail.has_audio is False
-        assert rail._film_height() == rail.height() - tokens.PlayerMetric.RULER_H
+        assert rail.geo.has_audio is False
+        assert rail.geo.film_height == rail.height() - tokens.PlayerMetric.RULER_H
 
     def test_peaks_bring_the_band_back_and_shrink_the_filmstrip(self, rail):
         rail.set_peaks([abs(math.sin(i * 0.7)) for i in range(120)])
 
-        assert rail.has_audio is True
-        assert rail._film_height() == tokens.PlayerMetric.FILMSTRIP_H
+        assert rail.geo.has_audio is True
+        assert rail.geo.film_height == tokens.PlayerMetric.FILMSTRIP_H
 
     def test_muting_greys_the_whole_waveform(self, rail):
         # "This export has no audio" has to be visible without reading a
@@ -335,8 +353,6 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
 
     @staticmethod
     def _args(format_id, *, muted=False, start=2.6, end=22.8):
-        from snipux.player import FfmpegExporter
-
         exporter = FfmpegExporter(
             TestTheFfmpegCommandsSayWhatTheyMean.SOURCE,
             TestTheFfmpegCommandsSayWhatTheyMean.DEST,
@@ -345,7 +361,7 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
             muted=muted,
             binary="/usr/bin/ffmpeg",
         )
-        return exporter._arguments()
+        return exporter.arguments()
 
     def test_the_range_is_the_trim_not_the_whole_source(self):
         args = self._args("mp4")
@@ -406,8 +422,6 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
         assert "copy" not in args
 
     def test_a_copied_mp4_still_starts_playing_before_it_has_downloaded(self):
-        from snipux.player import FfmpegExporter
-
         args = FfmpegExporter(
             Path("/in.MP4"),
             self.DEST,
@@ -415,7 +429,7 @@ class TestTheFfmpegCommandsSayWhatTheyMean:
             "mp4",
             muted=True,
             binary="/usr/bin/ffmpeg",
-        )._arguments()
+        ).arguments()
 
         assert args[args.index("-c:v") + 1] == "copy"
         assert args[args.index("-movflags") + 1] == "+faststart"
@@ -512,7 +526,7 @@ class TestTheReadoutIsNeverClippedShortOfItsLastFigure:
 
     @staticmethod
     def _readout(state, width=2000):
-        label = _player_module._TrimReadout()
+        label = TrimReadout()
         label.resize(width, 26)
         label.set_state(state)
         return label
@@ -567,72 +581,63 @@ class TestExportNamesNeverCollideWithTheSource:
     in so many words."""
 
     @staticmethod
-    def _window(tmp_path, monkeypatch, *, trimmed):
-        from snipux import player
-
+    def _edit(tmp_path, monkeypatch, *, trimmed):
         source = tmp_path / "Recording from 2026-08-28 11-40-21.webm"
         source.write_bytes(b"stand-in")
 
-        # The naming is pure path arithmetic on `self.path` and
-        # `self.state`; building the whole window would need a decodable
-        # file and an event loop to say the same thing.
-        class Stub:
-            path = source
-            state = TrimState(
-                duration=27.4, start=2.6 if trimmed else 0.0, end=22.8 if trimmed else 27.4
-            )
-            _store = ()
-            canvas = VideoCanvas(MarkStore())
-            _destination_for = player.PlayerWindow._destination_for
-
-        return Stub()
+        # The naming is pure path arithmetic on the edit; building the whole
+        # window would need a decodable file and an event loop to say the
+        # same thing.
+        edit = Edit(source, MarkStore(), Crop())
+        edit.trim.duration = 27.4
+        edit.trim.start = 2.6 if trimmed else 0.0
+        edit.trim.end = 22.8 if trimmed else 27.4
+        return edit
 
     def test_a_trimmed_video_is_marked_as_a_different_clip(self, tmp_path, monkeypatch):
-        window = self._window(tmp_path, monkeypatch, trimmed=True)
-        assert window._destination_for("mp4").name.endswith("(trimmed).mp4")
+        edit = self._edit(tmp_path, monkeypatch, trimmed=True)
+        assert edit.destination("mp4").name.endswith("(trimmed).mp4")
 
     def test_a_still_is_never_called_trimmed(self, tmp_path, monkeypatch):
         # One frame is not a trimmed clip, whatever the range says.
-        window = self._window(tmp_path, monkeypatch, trimmed=True)
-        assert "(trimmed)" not in window._destination_for("frame").name
-        assert window._destination_for("frame").suffix == ".png"
+        edit = self._edit(tmp_path, monkeypatch, trimmed=True)
+        assert "(trimmed)" not in edit.destination("frame").name
+        assert edit.destination("frame").suffix == ".png"
 
     def test_an_untrimmed_export_keeps_the_plain_name(self, tmp_path, monkeypatch):
-        window = self._window(tmp_path, monkeypatch, trimmed=False)
-        assert window._destination_for("mp4").name.endswith("11-40-21.mp4")
+        edit = self._edit(tmp_path, monkeypatch, trimmed=False)
+        assert edit.destination("mp4").name.endswith("11-40-21.mp4")
 
     def test_a_gif_is_named_as_a_gif(self, tmp_path, monkeypatch):
         # It was handed an .mp4 name, so ffmpeg wrote an H.264 file -- or
         # refused the GIF options outright -- and no GIF ever appeared.
-        window = self._window(tmp_path, monkeypatch, trimmed=True)
-        assert window._destination_for("gif").name.endswith("(trimmed).gif")
+        edit = self._edit(tmp_path, monkeypatch, trimmed=True)
+        assert edit.destination("gif").name.endswith("(trimmed).gif")
 
     def test_an_export_is_never_the_recording_itself(self, tmp_path, monkeypatch):
         # A recording that is already an MP4 (gpu-screen-recorder writes
         # them), exported untrimmed as MP4: the plain name is the source's
         # own, and ffmpeg will not write the file it is reading.
-        window = self._window(tmp_path, monkeypatch, trimmed=False)
-        window.path = window.path.with_suffix(".mp4")
-        window.path.write_bytes(b"stand-in")
+        edit = self._edit(tmp_path, monkeypatch, trimmed=False)
+        edit.path = edit.path.with_suffix(".mp4")
+        edit.path.write_bytes(b"stand-in")
 
-        destination = window._destination_for("mp4")
+        destination = edit.destination("mp4")
 
-        assert destination != window.path
+        assert destination != edit.path
         assert destination.name.endswith("11-40-21 2.mp4")
 
     def test_a_second_export_does_not_overwrite_the_first(self, tmp_path, monkeypatch):
-        window = self._window(tmp_path, monkeypatch, trimmed=True)
-        first = window._destination_for("mp4")
+        edit = self._edit(tmp_path, monkeypatch, trimmed=True)
+        first = edit.destination("mp4")
         first.write_bytes(b"already here")
 
-        assert window._destination_for("mp4") != first
+        assert edit.destination("mp4") != first
 
 
 class TestTheFfmpegOutputIsAFileOtherPlayersUnderstand:
     @staticmethod
     def _args(fps=None, format_id="mp4"):
-        from snipux.player import FfmpegExporter
-
         kwargs = {} if fps is None else {"fps": fps}
         return FfmpegExporter(
             Path("/in.webm"),
@@ -642,7 +647,7 @@ class TestTheFfmpegOutputIsAFileOtherPlayersUnderstand:
             muted=True,
             binary="/usr/bin/ffmpeg",
             **kwargs,
-        )._arguments()
+        ).arguments()
 
     def test_odd_dimensions_are_rounded_down_to_even(self):
         # A snip is whatever rectangle was dragged, and H.264 in yuv420p
@@ -682,7 +687,7 @@ class TestTheFfmpegOutputIsAFileOtherPlayersUnderstand:
     ):
         # 4.4, which Ubuntu 22.04 ships, refuses `-fps_mode` and every MP4
         # and WebM export with it.
-        monkeypatch.setattr(_player_module, "_ffmpeg_says_it_is", lambda binary: said)
+        monkeypatch.setattr(systemffmpeg, "ffmpeg_says_it_is", lambda binary: said)
         args = self._args()
         assert args[args.index(flag) + 1] == "cfr"
         assert len({"-vsync", "-fps_mode"} & set(args)) == 1
@@ -713,9 +718,7 @@ class TestTheCutClauseOnlyAppearsWhenItHasAFigure:
         assert TrimState(duration=27.4, start=0.0, end=27.4).cut_is_reportable is False
 
     def test_the_readout_follows(self):
-        from snipux.player import _TrimReadout
-
-        label = _TrimReadout()
+        label = TrimReadout()
         label.set_state(TrimState(duration=2.4, start=0.11, end=2.05))
         assert "cut" not in label.text()
 
@@ -730,8 +733,6 @@ class TestTheFileSOwnFrameRate:
 
     @staticmethod
     def _stub(source_fps):
-        from snipux import player
-
         class FakePlayer:
             def __init__(self):
                 self.position_ms = None
@@ -742,73 +743,64 @@ class TestTheFileSOwnFrameRate:
             def setPosition(self, ms):  # noqa: N802 - Qt spelling
                 self.position_ms = ms
 
-        class Stub:
-            _source_fps = source_fps
-            player = FakePlayer()
-            state = TrimState(duration=10.0, start=0.0, end=10.0, position=1.0)
-            rail = type("Rail", (), {"sync": lambda self: None})()
-            _sync_transport = lambda self: None
-            step_frame = _player_module.PlayerWindow.step_frame
-
-        return Stub()
+        trim = TrimState(
+            duration=10.0, start=0.0, end=10.0, position=1.0, fps=source_fps
+        )
+        playback = Playback(trim, VideoCanvas(MarkStore()))
+        playback.player = FakePlayer()
+        return playback, trim
 
     def test_a_sixty_fps_recording_steps_one_sixtieth(self):
-        stub = self._stub(60.0)
+        playback, trim = self._stub(60.0)
 
-        stub.step_frame(1)
+        playback.step(1)
 
-        assert stub.state.position == pytest.approx(1.0 + 1 / 60)
+        assert trim.position == pytest.approx(1.0 + 1 / 60)
 
     def test_a_thirty_fps_recording_steps_one_thirtieth(self):
-        stub = self._stub(30.0)
+        playback, trim = self._stub(30.0)
 
-        stub.step_frame(1)
+        playback.step(1)
 
-        assert stub.state.position == pytest.approx(1.0 + 1 / 30)
+        assert trim.position == pytest.approx(1.0 + 1 / 30)
 
     def test_a_step_seeks_to_the_middle_of_its_frame(self):
         # To the millisecond, frame 31 of a 30 fps file starts at 1.033 and
         # really at 1.0333: the seek landed on frame 30, and the window
         # showed one frame while the trim was made on the next.
-        stub = self._stub(30.0)
+        playback, trim = self._stub(30.0)
 
-        stub.step_frame(1)
+        playback.step(1)
 
-        assert 31 / 30 < stub.player.position_ms / 1000 < 32 / 30
+        assert 31 / 30 < playback.player.position_ms / 1000 < 32 / 30
 
     def test_steps_do_not_drift(self):
-        stub = self._stub(60.0)
+        playback, trim = self._stub(60.0)
         for _ in range(30):
-            stub.step_frame(1)
+            playback.step(1)
             # What the player reports back is where it was sent.
-            stub.state.position = stub.player.position_ms / 1000
+            trim.position = playback.player.position_ms / 1000
 
-        assert int(stub.state.position * 60) == 90
+        assert int(trim.position * 60) == 90
 
     def test_start_here_and_end_here_keep_the_frame_on_screen(self):
-        class Stub:
-            _source_fps = 30.0
-            state = TrimState(duration=10.0, start=0.0, end=10.0)
-            _on_trim_changed = lambda self: None
-            mark_in = _player_module.PlayerWindow.mark_in
-            mark_out = _player_module.PlayerWindow.mark_out
+        trim = TrimState(duration=10.0, start=0.0, end=10.0, fps=30.0)
+        trimming = Trimming(trim, VideoCanvas(MarkStore()), TimelinePanel(trim))
+        trim.position = 31.5 / 30   # the middle of frame 31
+        trimming.mark_in()
+        trim.position = 61.5 / 30
+        trimming.mark_out()
 
-        stub = Stub()
-        stub.state.position = 31.5 / 30   # the middle of frame 31
-        stub.mark_in()
-        stub.state.position = 61.5 / 30
-        stub.mark_out()
-
-        assert stub.state.start == pytest.approx(31 / 30)
-        assert stub.state.end == pytest.approx(62 / 30)
+        assert trim.start == pytest.approx(31 / 30)
+        assert trim.end == pytest.approx(62 / 30)
 
     def test_stepping_back_stops_at_the_trim_start(self):
-        stub = self._stub(60.0)
-        stub.state.start = 1.0
+        playback, trim = self._stub(60.0)
+        trim.start = 1.0
 
-        stub.step_frame(-1)
+        playback.step(-1)
 
-        assert stub.state.position == pytest.approx(1.0)
+        assert trim.position == pytest.approx(1.0)
 
 
 class TestCopyFileGoesThroughOutput:
@@ -820,25 +812,19 @@ class TestCopyFileGoesThroughOutput:
     """
 
     def test_copy_file_calls_the_shared_helper(self, tmp_path, monkeypatch):
-        from snipux import player
-
         recording = tmp_path / "Recording from 2026-08-28 11-40-21.webm"
         recording.write_bytes(b"stand-in")
         copied = []
-        monkeypatch.setattr(player.output, "copy_file_to_clipboard", copied.append)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
 
-        class Stub:
-            path = recording
-            _export_busy = False
-            _saved = True
-            _last_export = None
-            _format = "mp4"
-            canvas = VideoCanvas(MarkStore())
-            _report = lambda self, message, ok=False: None
-            _end_crop = lambda self, apply: None
-            copy_file = player.PlayerWindow.copy_file
-
-        Stub().copy_file()
+        canvas = VideoCanvas(MarkStore())
+        edit = Edit(recording, canvas.store, canvas.crop)
+        window = WinWindow("Snipux", size=tokens.PlayerMetric.WINDOW_MIN)
+        panel, footer = TimelinePanel(edit.trim), PlayerFooter(window)
+        Exporting(
+            edit, canvas, Playback(edit.trim, canvas),
+            CropMode(canvas.crop, panel, footer), footer.status,
+        ).copy_file()
 
         assert copied == [recording]
 
@@ -879,7 +865,7 @@ def windows():
     for window in opened:
         # A window left with an unexported trim asks before closing, and
         # there is nobody here to answer.
-        window._confirm_discard = lambda: True
+        window.opening.confirm_discard = lambda: True
         window.close()
 
 
@@ -902,8 +888,8 @@ class TestTheVideoEditorOnItsOwn:
 
         assert window.title_label.text() == "Video Editor"
         assert window._pages.currentWidget() is window._empty
-        assert window.open_button.isEnabled()
-        for control in (window.copy_button, window.folder_button, window.export_button):
+        assert window.footer_bar.open_button.isEnabled()
+        for control in (window.footer_bar.copy_button, window.footer_bar.folder_button, window.footer_bar.export_button):
             assert not control.isEnabled()
 
     def test_the_empty_state_paints_its_open_button(self, windows):
@@ -921,7 +907,7 @@ class TestTheVideoEditorOnItsOwn:
         assert window.path == target
         assert window.title_label.text() == "clip.webm"
         assert window._pages.currentWidget() is window._editor
-        assert window.export_button.isEnabled()
+        assert window.footer_bar.export_button.isEnabled()
 
     def test_a_hovering_file_lights_the_drop_zone(self, windows, tmp_path):
         window = windows()
@@ -937,7 +923,7 @@ class TestTheVideoEditorOnItsOwn:
 
         QTest.keyClick(window, Qt.Key.Key_I)
 
-        assert window._saved
+        assert window.edit.saved
 
 
 class TestOpenAnotherRecording:
@@ -962,26 +948,26 @@ class TestOpenAnotherRecording:
             QFileDialog, "getOpenFileName", lambda *a, **k: (str(second), "")
         )
 
-        window.open_button.click()
+        window.footer_bar.open_button.click()
 
         assert window.path == second
 
     def test_the_new_file_starts_untrimmed_with_its_sound_on(self, windows, tmp_path):
         window = windows(_recording(tmp_path, "first.webm"))
         window.state.duration, window.state.start, window.state.end = 20.0, 2.0, 15.0
-        window._muted = True
-        window._saved = True
+        window.edit.muted = True
+        window.edit.saved = True
 
         window.open_path(_recording(tmp_path, "second.webm"))
 
         assert (window.state.start, window.state.end, window.state.duration) == (0, 0, 0)
-        assert window._muted is False
-        assert window._saved is True
+        assert window.edit.muted is False
+        assert window.edit.saved is True
 
     def test_an_unsaved_trim_asks_before_it_is_discarded(self, windows, tmp_path, monkeypatch):
         first = _recording(tmp_path, "first.webm")
         window = windows(first)
-        window._mark_dirty()
+        window.edit.touch()
         asked = []
         monkeypatch.setattr(
             QMessageBox,
@@ -993,11 +979,11 @@ class TestOpenAnotherRecording:
 
         assert asked == [True]
         assert window.path == first
-        assert window._saved is False
+        assert window.edit.saved is False
 
     def test_confirming_discards_the_trim_and_opens_the_file(self, windows, tmp_path, monkeypatch):
         window = windows(_recording(tmp_path, "first.webm"))
-        window._mark_dirty()
+        window.edit.touch()
         monkeypatch.setattr(
             QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard
         )
@@ -1006,7 +992,7 @@ class TestOpenAnotherRecording:
         window.open_path(second)
 
         assert window.path == second
-        assert window._saved is True
+        assert window.edit.saved is True
 
     def test_nothing_to_lose_means_no_question(self, windows, tmp_path, monkeypatch):
         window = windows(_recording(tmp_path, "first.webm"))
@@ -1037,12 +1023,12 @@ class TestOpenAnotherRecording:
     def test_not_while_an_export_is_writing(self, windows, tmp_path):
         first = _recording(tmp_path, "first.webm")
         window = windows(first)
-        window._export_busy = True
+        window.exporting.busy = True
 
         window.open_path(_recording(tmp_path, "second.webm"))
 
         assert window.path == first
-        assert "export" in window.status_label.text().lower()
+        assert "export" in window.status.label.text().lower()
 
 
 class TestTheCutLandsOnItsFrame:
@@ -1062,18 +1048,18 @@ class TestTheCutLandsOnItsFrame:
 
     @staticmethod
     def args(start, end, fps):
-        return _player_module.FfmpegExporter(
+        return FfmpegExporter(
             Path("/in.webm"), Path("/out.mp4"),
             TrimState(duration=10.0, start=start, end=end), "mp4",
             muted=True, binary="/usr/bin/ffmpeg", fps=fps,
-        )._arguments()
+        ).arguments()
 
 
 class TestAnFfmpegExportIsWholeOrAbsent:
     """What the process's signals turn into, with no process."""
 
     def _exporter(self, tmp_path):
-        exporter = _player_module.FfmpegExporter(
+        exporter = FfmpegExporter(
             tmp_path / "in.mp4", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=2.0, end=6.0), "mp4",
             muted=True, binary="/usr/bin/ffmpeg",
@@ -1179,14 +1165,13 @@ class TestAnExportWithoutFfmpeg:
 
     @pytest.fixture
     def export(self, tmp_path):
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=2.0, end=6.0), muted=False,
         )
-        exporter._recorder = _Recorder()
-        exporter._video_input = _Input()
-        exporter._player = type("P", (), {"stop": lambda self: None})()
-        exporter._written = exporter._part
+        exporter._recorder.recorder = _Recorder()
+        exporter._recorder.video_input = _Input()
+        exporter._source.player = type("P", (), {"stop": lambda self: None})()
         exporter.said = []
         exporter.finished.connect(lambda path: exporter.said.append(("finished", path)))
         exporter.failed.connect(lambda why: exporter.said.append(("failed", why)))
@@ -1202,7 +1187,7 @@ class TestAnExportWithoutFfmpeg:
 
     def _feed(self, export, *times):
         for seconds in times:
-            export._on_frame(self._frame(seconds))
+            export._source.on_frame(self._frame(seconds))
         QApplication.processEvents()
 
     def test_timestamps_always_increase(self, export):
@@ -1210,36 +1195,36 @@ class TestAnExportWithoutFfmpeg:
         # encoder refuses a timestamp that does not increase.
         self._feed(export, 1.96, 1.97, 1.99, 2.0, 2.0333, 2.0333, 2.0667)
 
-        sent = export._video_input.sent
+        sent = export._recorder.video_input.sent
         assert sent[0] == 0
         assert all(later > earlier for earlier, later in zip(sent, sent[1:]))
 
     def test_the_recorder_is_stopped_only_once_every_frame_is_in(self, export):
         self._feed(export, 2.0)
-        export._video_input.open = False
+        export._recorder.video_input.open = False
         self._feed(export, 2.1, 2.2, 6.5)
-        assert not export._recorder.stopped
+        assert not export._recorder.recorder.stopped
 
-        export._video_input.open = True
-        export._drain()
+        export._recorder.video_input.open = True
+        export._recorder.drain()
 
-        assert export._recorder.stopped
-        assert len(export._video_input.sent) == 3
-        export._finish_timer.stop()
+        assert export._recorder.recorder.stopped
+        assert len(export._recorder.video_input.sent) == 3
+        export._recorder._finish_timer.stop()
 
     def test_it_waits_for_a_finished_file(self, export, tmp_path, monkeypatch):
         whole = []
-        monkeypatch.setattr(_player_module, "_mp4_is_finalised", lambda path: bool(whole))
+        monkeypatch.setattr(mp4_recorder, "_mp4_is_finalised", lambda path: bool(whole))
         self._feed(export, 2.0, 6.5)
         export._part.write_bytes(b"....")
 
-        export._check_finished()
-        export._recorder.state = QMediaRecorder.RecorderState.StoppedState
-        export._check_finished()
+        export._recorder.check_finished()
+        export._recorder.recorder.state = QMediaRecorder.RecorderState.StoppedState
+        export._recorder.check_finished()
         assert export.said == []
 
         whole.append(True)
-        export._check_finished()
+        export._recorder.check_finished()
         assert export.said == [("finished", str(tmp_path / "out.mp4"))]
         assert [path.name for path in tmp_path.iterdir()] == ["out.mp4"]
 
@@ -1248,16 +1233,16 @@ class TestAnExportWithoutFfmpeg:
         export._part.write_bytes(b"....")
 
         export._fail("No space left on device")
-        export._check_finished()
+        export._recorder.check_finished()
 
         assert export.said == [("failed", "No space left on device")]
         assert list(tmp_path.iterdir()) == []
 
     def test_a_file_never_finished_is_a_failure(self, export):
         self._feed(export, 2.0, 6.5)
-        export._give_up_at = 0.0
+        export._recorder._give_up_at = 0.0
 
-        export._check_finished()
+        export._recorder.check_finished()
 
         assert [kind for kind, _ in export.said] == ["failed"]
 
@@ -1331,7 +1316,7 @@ class TestTheSoundOfAnExportWithoutFfmpeg:
         return b"".join((n % 65536).to_bytes(4, "little") for n in range(first, first + count))
 
     def _feed(self, chunks, start, end):
-        feed = _player_module._SoundFeed(Path("/none.mp4"), start, end)
+        feed = SoundFeed(Path("/none.mp4"), start, end)
         feed._decoder.stop()
         feed._decoder = _Sound(chunks)
         return feed
@@ -1399,24 +1384,24 @@ class TestTheSoundOfAnExportWithoutFfmpeg:
         assert said == [False] and feed.done
 
     def test_the_file_is_not_closed_before_the_sound_is_in(self, tmp_path):
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=0.0, end=1.0), muted=False,
         )
-        exporter._recorder = _Recorder()
-        exporter._video_input = _Input()
-        exporter._player = type("P", (), {"stop": lambda self: None})()
-        exporter._format_cache = object()
+        exporter._recorder.recorder = _Recorder()
+        exporter._recorder.video_input = _Input()
+        exporter._source.player = type("P", (), {"stop": lambda self: None})()
+        exporter._recorder._format = object()
         exporter._sound = self._feed([], 0.0, 1.0)
 
-        exporter._ended = True
+        exporter._source.ended = True
         exporter._pump()
-        assert not exporter._recorder.stopped
+        assert not exporter._recorder.recorder.stopped
 
         exporter._sound.done = True
-        exporter._drain()
-        assert exporter._recorder.stopped
-        exporter._finish_timer.stop()
+        exporter._recorder.drain()
+        assert exporter._recorder.recorder.stopped
+        exporter._recorder._finish_timer.stop()
         exporter._sound_timer.stop()
 
 
@@ -1439,35 +1424,35 @@ class TestAnExportThatRunsAhead:
             def setPlaybackRate(self, rate):  # noqa: N802 - Qt spelling
                 calls.append(rate)
 
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
         )
-        exporter._player = _Source()
-        exporter._recorder = _Recorder()
-        exporter._video_input = _Input()
-        exporter._video_input.open = False
+        exporter._source.player = _Source()
+        exporter._recorder.recorder = _Recorder()
+        exporter._recorder.video_input = _Input()
+        exporter._recorder.video_input.open = False
         picture = _picture(width=8, height=6)
 
         for number in range(exporter._HOLD_AT + 3):
-            exporter._pending.append((number / 30, picture))
-            exporter._keep_pace()
+            exporter._source.pending.append((number / 30, picture))
+            exporter._source.keep_pace()
             exporter._pump()
-        assert calls == ["pause", exporter._PLAY_RATE / 2]
+        assert calls == ["pause", exporter._source.PLAY_RATE / 2]
 
-        exporter._video_input.open = True
-        exporter._drain()
+        exporter._recorder.video_input.open = True
+        exporter._recorder.drain()
 
         assert calls[2:] == ["play"]
-        assert len(exporter._video_input.sent) == exporter._HOLD_AT + 3
+        assert len(exporter._recorder.video_input.sent) == exporter._HOLD_AT + 3
 
     def test_the_rate_has_a_floor(self, tmp_path):
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
         )
         rates = []
-        exporter._player = type(
+        exporter._source.player = type(
             "P", (),
             {
                 "pause": lambda s: None, "play": lambda s: None,
@@ -1476,12 +1461,12 @@ class TestAnExportThatRunsAhead:
         )()
 
         for _ in range(8):
-            exporter._pending = [None] * exporter._HOLD_AT
-            exporter._keep_pace()
-            exporter._pending = []
-            exporter._keep_pace()
+            exporter._source.pending = [None] * exporter._HOLD_AT
+            exporter._source.keep_pace()
+            exporter._source.pending = []
+            exporter._source.keep_pace()
 
-        assert rates[-1] == exporter._SLOWEST_RATE
+        assert rates[-1] == exporter._source.SLOWEST_RATE
 
 
 class TestAGifWithoutFfmpeg:
@@ -1489,11 +1474,11 @@ class TestAGifWithoutFfmpeg:
 
     @pytest.fixture
     def export(self, tmp_path):
-        exporter = _player_module.GifExporter(
+        exporter = GifExporter(
             tmp_path / "in.webm", tmp_path / "out.gif",
             TrimState(duration=10.0, start=2.0, end=3.0),
         )
-        exporter._player = type(
+        exporter._source.player = type(
             "P", (),
             {
                 name: lambda *_: None
@@ -1517,7 +1502,7 @@ class TestAGifWithoutFfmpeg:
             frame.unmap()
             # Whole milliseconds, as a WebM has them.
             frame.setStartTime(round((2.0 + number / rate) * 1000) * 1000)
-            export._on_frame(frame)
+            export._source.on_frame(frame)
         QApplication.processEvents()
 
     def _wait(self, export):
@@ -1553,7 +1538,7 @@ class TestAGifWithoutFfmpeg:
         assert list(tmp_path.iterdir()) == [] and export.said == []
 
     def test_a_folder_that_cannot_be_written_is_a_failure(self, export, tmp_path):
-        export._part = tmp_path / "not" / "there.gif"
+        export._file.part = tmp_path / "not" / "there.gif"
         self._run(export)
         self._wait(export)
 
@@ -1588,7 +1573,7 @@ class TestDrawingOnARecording:
     def window(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
         # An empty file: what it says of that would put the tools away.
-        window.player.errorOccurred.disconnect()
+        window.playback.player.errorOccurred.disconnect()
         window.resize(1000, 700)
         window.show()
         window.state.duration = window.state.end = 10.0
@@ -1607,7 +1592,7 @@ class TestDrawingOnARecording:
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
 
     def test_a_mark_is_in_the_videos_own_pixels_at_any_zoom(self, window):
-        window._on_zoom(160)
+        window.canvas.set_zoom(160)
 
         self._drag(window, "rect", (10, 10), (60, 40))
 
@@ -1617,7 +1602,7 @@ class TestDrawingOnARecording:
 
     def test_a_press_draws_and_does_not_play(self, window, monkeypatch):
         played = []
-        monkeypatch.setattr(window.player, "play", lambda: played.append(True))
+        monkeypatch.setattr(window.playback.player, "play", lambda: played.append(True))
 
         self._drag(window, "rect", (10, 10), (60, 40))
         QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
@@ -1627,7 +1612,7 @@ class TestDrawingOnARecording:
 
     def test_with_the_tools_put_away_a_click_plays_again(self, window, monkeypatch):
         played = []
-        monkeypatch.setattr(window.player, "play", lambda: played.append(True))
+        monkeypatch.setattr(window.playback.player, "play", lambda: played.append(True))
         window._bar.saveRequested.emit()
 
         QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
@@ -1660,16 +1645,16 @@ class TestDrawingOnARecording:
         self._drag(window, "rect", (10, 10), (60, 40))
         assert window.has_unsaved_work
         assert "Unsaved edits" in window.pending_label.text()
-        assert "1 mark" in window.size_badge.text()
+        assert "1 mark" in window.overlays.size_badge.text()
 
         QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-        assert not window._store and "mark" not in window.size_badge.text()
+        assert not window._store and "mark" not in window.overlays.size_badge.text()
 
     def test_the_export_has_the_marks_and_a_name_of_its_own(self, window):
         mark = _mark(Rectangle)
         window._store.add(mark)
 
-        window.run_export()
+        window.exporting.run()
 
         (exporter,) = _FakeExporter.made
         assert exporter.marks == [mark] and exporter.size == QSize(100, 60)
@@ -1682,14 +1667,14 @@ class TestDrawingOnARecording:
                          pos=window.canvas.video_rect().center().toPoint())
         window.canvas.labels.editor.field.setText("here")
 
-        window.run_export()
+        window.exporting.run()
 
         assert [mark.text for mark in _FakeExporter.made[0].marks] == ["here"]
 
     def test_a_mark_made_during_an_export_is_still_unexported(self, window):
         _FakeExporter.slow = True
         window._store.add(_mark(Rectangle))
-        window.run_export()
+        window.exporting.run()
         window._store.add(_mark(Rectangle, (50, 10), (90, 40)))
 
         _FakeExporter.made[0].finish()
@@ -1708,22 +1693,22 @@ class TestDrawingOnARecording:
                     binary="", fps=30, marks=marks, parent=parent,
                 )
 
-        monkeypatch.setattr(_player_module, "system_ffmpeg", lambda: None)
-        monkeypatch.setattr(_player_module, "Exporter", _Own)
-        monkeypatch.setattr(_player_module, "GifExporter", _Own)
-        window._format = tool_format
+        _system_ffmpeg_is(monkeypatch, None)
+        monkeypatch.setattr(exporting_module, "Mp4Exporter", _Own)
+        monkeypatch.setattr(exporting_module, "GifExporter", _Own)
+        window.exporting.format = tool_format
         mark = _mark(Rectangle)
         window._store.add(mark)
 
-        window.run_export()
+        window.exporting.run()
 
         assert _FakeExporter.made[0].marks == [mark]
 
     def test_a_saved_frame_has_the_marks(self, window, tmp_path):
         window._store.add(_mark(Blackout))
-        window._format = "frame"
+        window.exporting.format = "frame"
 
-        window.run_export()
+        window.exporting.run()
 
         saved = QImage(str(tmp_path / "clip.png"))
         assert saved.pixelColor(20, 20) == QColor(tokens.BLACKOUT_FILL)
@@ -1731,7 +1716,7 @@ class TestDrawingOnARecording:
 
     def test_another_recording_starts_clean(self, window, tmp_path):
         window._store.add(_mark(Rectangle))
-        window._confirm_discard = lambda: True
+        window.opening.confirm_discard = lambda: True
 
         window.open_path(_recording(tmp_path, "other.mp4"))
 
@@ -1755,7 +1740,7 @@ class TestDrawingOnARecording:
         QTest.keyClick(window, Qt.Key.Key_M)
 
         assert window._bar.active_tool == tokens.SELECT_TOOL
-        assert window._muted
+        assert window.edit.muted
 
     def test_escape_puts_the_tools_away_and_leaves_the_window(self, window):
         QTest.keyClick(window, Qt.Key.Key_Escape)
@@ -1767,11 +1752,11 @@ class TestWhenAMarkIsThere:
     @pytest.fixture
     def window(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
-        window.player.errorOccurred.disconnect()
+        window.playback.player.errorOccurred.disconnect()
         window.resize(1000, 700)
         window.show()
         window.state.duration = window.state.end = 10.0
-        window._source_fps = 30.0
+        window.state.fps = 30.0
         window.canvas.set_frame(_picture(), 4.0)
         window._annotate_button.click()
         QApplication.processEvents()
@@ -1793,50 +1778,50 @@ class TestWhenAMarkIsThere:
 
     def test_a_new_one_is_on_the_whole_clip(self, window, mark):
         assert mark.span is None
-        assert "whole clip" in window.readout.text()
+        assert "whole clip" in window.panel.readout.text()
 
     def test_from_here_starts_on_the_frame_on_screen(self, window, mark):
-        window.show_from_button.clicked.emit()
+        window.panel.show_from_button.clicked.emit()
 
         assert self._on(window) == list(range(120, 300))
 
     def test_to_here_ends_with_it(self, window, mark):
-        window.show_to_button.clicked.emit()
+        window.panel.show_to_button.clicked.emit()
 
         assert self._on(window) == list(range(0, 121))
 
     def test_both_are_one_frame_at_least(self, window, mark):
-        window.show_mark_from()
-        window.show_mark_to()
+        window.mark_times.show_from()
+        window.mark_times.show_to()
 
         assert self._on(window) == [120]
 
     def test_from_here_past_its_end_is_on_to_the_end(self, window, mark):
-        window._set_span(1.0, 2.0)
+        window.mark_times._set(1.0, 2.0)
 
-        window.show_mark_from()
+        window.mark_times.show_from()
 
         assert self._on(window) == list(range(120, 300))
 
     def test_to_here_before_its_start_is_on_from_the_start(self, window, mark):
-        window._set_span(6.0, 8.0)
+        window.mark_times._set(6.0, 8.0)
 
-        window.show_mark_to()
+        window.mark_times.show_to()
 
         assert self._on(window) == list(range(0, 121))
 
     def test_whole_clip_takes_it_off_again_and_undo_puts_it_back(self, window, mark):
-        window.show_mark_from()
-        window.show_always_button.clicked.emit()
+        window.mark_times.show_from()
+        window.panel.show_always_button.clicked.emit()
         assert window._store.marks[0].span is None
 
         window._store.undo()
 
         assert window._store.marks[0].span is not None
-        assert "on from" in window.readout.text()
+        assert "on from" in window.panel.readout.text()
 
     def test_it_is_on_screen_then_and_only_then(self, window, mark):
-        window._set_span(3.0, 5.0)
+        window.mark_times._set(3.0, 5.0)
         window.canvas.selection.select(None)
 
         for at, shown in ((2.0, False), (4.0, True), (6.0, False)):
@@ -1846,7 +1831,7 @@ class TestWhenAMarkIsThere:
             assert window.canvas.ink.composited().pixelColor(20, 20) == picture.pixelColor(20, 20)
 
     def test_what_is_not_there_is_not_clicked_or_erased(self, window, mark):
-        window._set_span(3.0, 5.0)
+        window.mark_times._set(3.0, 5.0)
         window.canvas.selection.select(None)
         window.canvas.set_frame(_picture(), 6.0)
         middle = window.canvas.to_widget(QPointF(25, 20)).toPoint()
@@ -1859,24 +1844,24 @@ class TestWhenAMarkIsThere:
         assert len(window._store) == 1
 
     def test_the_selected_one_stays_so_while_another_frame_is_found(self, window, mark):
-        window._set_span(3.0, 5.0)
+        window.mark_times._set(3.0, 5.0)
         window.canvas.set_frame(_picture(), 6.0)
         window.canvas.grab()
 
         assert window.canvas.selected is not None
-        window.show_mark_to()
+        window.mark_times.show_to()
         assert self._on(window)[-1] == 180
 
     def test_the_row_is_the_marks_only_while_one_is_selected(self, window, mark):
-        assert not window.show_from_button.isHidden() and window.mark_in_button.isHidden()
+        assert not window.panel.show_from_button.isHidden() and window.panel.mark_in_button.isHidden()
 
         window.canvas.selection.select(None)
 
-        assert window.show_from_button.isHidden() and not window.mark_in_button.isHidden()
+        assert window.panel.show_from_button.isHidden() and not window.panel.mark_in_button.isHidden()
 
     def test_the_arrows_move_the_mark_and_the_comma_steps(self, window, mark):
         stepped = []
-        window.step_frame = stepped.append
+        window.playback.step = stepped.append
 
         QTest.keyClick(window, Qt.Key.Key_Right)
         QTest.keyClick(window, Qt.Key.Key_Comma)
@@ -1893,14 +1878,14 @@ class TestWhenAMarkIsThere:
         assert window.rail.height() == tokens.PlayerMetric.RAIL_H
 
     def test_an_edge_dragged_in_the_lane_is_one_step(self, window, mark):
-        window._set_span(2.0, 8.0)
+        window.mark_times._set(2.0, 8.0)
         rail = window.rail
         y = rail.height() - 5
-        start = QPoint(round(rail.x_for(2.0)), y)
+        start = QPoint(round(rail.geo.x_for(2.0)), y)
 
         QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=start)
         for seconds in (3.0, 4.0):
-            rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.x_for(seconds)), y))))
+            rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.geo.x_for(seconds)), y))))
         QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=start)
 
         start, end = window._store.marks[0].span
@@ -1909,29 +1894,29 @@ class TestWhenAMarkIsThere:
         assert window._store.marks[0].span == (2.0, 8.0)
 
     def test_the_bar_itself_is_moved_and_a_click_on_it_is_not_a_move(self, window, mark):
-        window._set_span(2.0, 4.0)
+        window.mark_times._set(2.0, 4.0)
         rail = window.rail
         y = rail.height() - 5
-        at = QPoint(round(rail.x_for(3.0)), y)
+        at = QPoint(round(rail.geo.x_for(3.0)), y)
 
         QTest.mouseClick(rail, Qt.MouseButton.LeftButton, pos=at)
         assert window._store.marks[0].span == (2.0, 4.0)
 
         QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=at)
-        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.x_for(6.0)), y))))
+        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.geo.x_for(6.0)), y))))
         QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=at)
         start, end = window._store.marks[0].span
         assert start == pytest.approx(5.0, abs=0.05) and end == pytest.approx(7.0, abs=0.05)
 
     def test_the_lane_paints(self, window, mark):
-        window._set_span(2.0, 4.0)
+        window.mark_times._set(2.0, 4.0)
         rail = window.rail
         shot = rail.grab().toImage()
         ratio = shot.devicePixelRatio()
         y = rail.height() - tokens.PlayerMetric.LANE_H // 2
 
         def at(seconds):
-            return shot.pixelColor(round(rail.x_for(seconds) * ratio), round(y * ratio))
+            return shot.pixelColor(round(rail.geo.x_for(seconds) * ratio), round(y * ratio))
 
         assert at(3.0) == QColor(tokens.PlayerColor.LANE_BAR_ON)
         assert at(6.0) != at(3.0)
@@ -1970,7 +1955,7 @@ class TestWhenAMarkIsThere:
         }
 
     def test_without_ffmpeg_only_the_marks_on_then_are_drawn(self, tmp_path):
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
             marks=[replace(_mark(Blackout), span=(2.0, 4.0))],
@@ -1996,7 +1981,7 @@ class TestCuttingOutTheMiddle:
     @pytest.fixture
     def window(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
-        window.player.errorOccurred.disconnect()
+        window.playback.player.errorOccurred.disconnect()
         window.resize(1000, 700)
         window.show()
         window.state.duration = window.state.end = 10.0
@@ -2057,57 +2042,57 @@ class TestCuttingOutTheMiddle:
         (cut,) = window.state.cuts
         assert cut == pytest.approx((4.0, 6.0 + 1 / 30))
         assert "Unsaved trim" in window.pending_label.text()
-        assert window._edit()[2] == (cut,)
+        assert window.edit.now()[2] == (cut,)
 
     def test_either_way_round(self, window):
-        window.mark_cut()
+        window.trimming.mark_cut()
         window.canvas.set_frame(_picture(), 2.0)
-        window.mark_cut()
+        window.trimming.mark_cut()
 
         assert window.state.cuts[0] == pytest.approx((2.0, 4.0 + 1 / 30))
 
     def test_escape_forgets_one_that_was_started(self, window):
-        window.mark_cut()
+        window.trimming.mark_cut()
         QTest.keyClick(window, Qt.Key.Key_Escape)
-        assert window.isVisible() and window._cut_from is None
+        assert window.isVisible() and not window.trimming.is_cutting()
 
-        window.mark_cut()
-        assert window.state.cuts == [] and window._cut_from is not None
+        window.trimming.mark_cut()
+        assert window.state.cuts == [] and window.trimming.is_cutting()
 
     def test_one_that_leaves_nothing_is_refused_and_said(self, window):
         window.canvas.set_frame(_picture(), 0.0)
-        window.mark_cut()
+        window.trimming.mark_cut()
         window.canvas.set_frame(_picture(), 9.9)
-        window.mark_cut()
+        window.trimming.mark_cut()
 
         assert window.state.cuts == []
-        assert "nothing" in window.status_label.text()
+        assert "nothing" in window.status.label.text()
 
     def test_reset_puts_it_all_back(self, window):
         window.state.cut_out(2.0, 4.0)
-        window.mark_cut()
+        window.trimming.mark_cut()
 
-        window.reset_trim()
+        window.trimming.reset()
 
-        assert window.state.cuts == [] and window._cut_from is None
+        assert window.state.cuts == [] and not window.trimming.is_cutting()
 
     def test_another_file_has_none(self, window, tmp_path):
         window.state.cut_out(2.0, 4.0)
-        window.mark_cut()
+        window.trimming.mark_cut()
 
         window._load(_recording(tmp_path, "other.mp4"))
 
-        assert window.state.cuts == [] and window._cut_from is None
+        assert window.state.cuts == [] and not window.trimming.is_cutting()
 
     def test_playing_goes_past_it(self, window, monkeypatch):
         window.state.cut_out(2.0, 4.0)
         sought = []
-        monkeypatch.setattr(window, "_is_playing", lambda: True)
-        monkeypatch.setattr(window.player, "setPosition", sought.append)
+        monkeypatch.setattr(window.playback, "is_playing", lambda: True)
+        monkeypatch.setattr(window.playback.player, "setPosition", sought.append)
 
-        window._on_position(1500)
-        window._on_position(2010)
-        window._on_position(2040)
+        window.playback.on_position(1500)
+        window.playback.on_position(2010)
+        window.playback.on_position(2040)
 
         # Once, to the middle of the first frame after it.
         assert sought == [pytest.approx(4016, abs=1)]
@@ -2116,27 +2101,27 @@ class TestCuttingOutTheMiddle:
     def test_looking_at_it_paused_does_not(self, window):
         window.state.cut_out(2.0, 4.0)
 
-        window._on_position(3000)
+        window.playback.on_position(3000)
 
         assert window.state.position == 3.0
 
     def test_a_step_is_over_it(self, window, monkeypatch):
         window.state.cut_out(2.0, 4.0)
-        monkeypatch.setattr(window.player, "setPosition", lambda _ms: None)
+        monkeypatch.setattr(window.playback.player, "setPosition", lambda _ms: None)
         window.state.position = 2.0 - 1 / 30
 
-        window.step_frame(1)
+        window.playback.step(1)
         assert window.state.position == 4.0
-        window.step_frame(-1)
+        window.playback.step(-1)
         assert window.state.position == pytest.approx(2.0 - 1 / 30)
 
     def test_an_edge_is_dragged_to_a_frame(self, rail):
         rail.state.cuts = [(8.0, 12.0)]
         y = tokens.PlayerMetric.RULER_H + 40
-        press = QPoint(round(rail.x_for(12.0)), y)
+        press = QPoint(round(rail.geo.x_for(12.0)), y)
 
         QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=press)
-        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.x_for(15.0)), y))))
+        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.geo.x_for(15.0)), y))))
         QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=press)
 
         ((start, end),) = rail.state.cuts
@@ -2159,7 +2144,7 @@ class TestCuttingOutTheMiddle:
 
         QTest.mouseClick(
             rail, Qt.MouseButton.LeftButton,
-            pos=rail._restore_rect((8.0, 12.0)).center().toPoint(),
+            pos=rail.cuts.restore_rect((8.0, 12.0)).center().toPoint(),
         )
 
         assert rail.state.cuts == [] and told
@@ -2173,18 +2158,18 @@ class TestCuttingOutTheMiddle:
 
         ratio = shown.devicePixelRatio()
         y = round((tokens.PlayerMetric.RULER_H + 60) * ratio)
-        edge = round(rail.x_for(8.0) * ratio)
+        edge = round(rail.geo.x_for(8.0) * ratio)
         assert shown.pixelColor(edge, y) == QColor(tokens.PlayerColor.CUT_EDGE)
         assert shown != plain
 
     def _exporter(self, tmp_path, state, **more):
-        return _player_module.FfmpegExporter(
+        return FfmpegExporter(
             tmp_path / "in.mp4", tmp_path / "out.mp4", state, "mp4",
             **{"muted": False, "binary": "/usr/bin/ffmpeg", "fps": 30.0, **more},
         )
 
     def test_ffmpeg_leaves_it_out_of_the_picture_and_the_sound(self, tmp_path):
-        args = self._exporter(tmp_path, self._state((2.0, 4.0)))._arguments()
+        args = self._exporter(tmp_path, self._state((2.0, 4.0))).arguments()
 
         graph = args[args.index("-filter_complex") + 1]
         assert "select='not(gte(t,1.9867)*lt(t,3.9867))'" in graph
@@ -2196,7 +2181,7 @@ class TestCuttingOutTheMiddle:
 
     @pytest.mark.parametrize("more", [{"muted": True}, {"has_sound": False}])
     def test_with_no_sound_to_write_none_is_named(self, tmp_path, more):
-        args = self._exporter(tmp_path, self._state((2.0, 4.0)), **more)._arguments()
+        args = self._exporter(tmp_path, self._state((2.0, 4.0)), **more).arguments()
 
         assert "atrim" not in args[args.index("-filter_complex") + 1]
         assert args.count("-map") == 1
@@ -2206,24 +2191,24 @@ class TestCuttingOutTheMiddle:
             tmp_path, self._state((2.0, 4.0)), marks=[_mark(Rectangle)], size=QSize(100, 60)
         )
         exporter._write_ink()
-        graph = exporter._arguments()
+        graph = exporter.arguments()
         graph = graph[graph.index("-filter_complex") + 1]
 
         assert graph.index("overlay") < graph.index("select=") < graph.index("scale=trunc")
 
     def test_without_ffmpeg_the_frames_are_left_out_and_moved_up(self, tmp_path):
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             self._state((2.0, 4.0), start=1.0), muted=True,
         )
 
-        assert exporter._offset(1.5) == pytest.approx(0.5)
-        assert exporter._offset(5.0) == pytest.approx(2.0)
-        assert exporter._length == pytest.approx(7.0)
+        assert exporter._kept.offset(1.5) == pytest.approx(0.5)
+        assert exporter._kept.offset(5.0) == pytest.approx(2.0)
+        assert exporter._kept.length == pytest.approx(7.0)
 
     def test_without_ffmpeg_the_sound_is_too(self):
         numbered = TestTheSoundOfAnExportWithoutFfmpeg._numbered
-        feed = _player_module._SoundFeed(
+        feed = SoundFeed(
             Path("/none.mp4"), 0.0, 1.0, gaps=[(0.25, 0.45), (0.5, 0.6)]
         )
         feed._decoder.stop()
@@ -2242,17 +2227,17 @@ class TestCuttingOutTheMiddle:
     def test_everything_cut_out_is_not_exported(self, window):
         window.state.cuts = [(0.0, 10.0)]
 
-        window.run_export()
+        window.exporting.run()
 
         assert _FakeExporter.made == []
-        assert "nothing to export" in window.status_label.text()
+        assert "nothing to export" in window.status.label.text()
 
 
 class TestCropping:
     @pytest.fixture
     def window(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
-        window.player.errorOccurred.disconnect()
+        window.playback.player.errorOccurred.disconnect()
         window.resize(1000, 700)
         window.show()
         window.state.duration = window.state.end = 10.0
@@ -2270,77 +2255,77 @@ class TestCropping:
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
 
     def _crop(self, window, start=(100, 60), end=(300, 180)):
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
         self._drag(window, start, end)
         QTest.keyClick(window, Qt.Key.Key_Return)
 
     def test_a_drag_on_the_whole_picture_is_the_crop(self, window):
         self._crop(window)
 
-        assert window.canvas.crop == QRect(100, 60, 200, 120)
-        assert not window.canvas.is_cropping()
+        assert window.canvas.crop.kept == QRect(100, 60, 200, 120)
+        assert not window.canvas.crop.is_active()
         assert "Unsaved edits" in window.pending_label.text()
-        assert "200 × 120" in window.size_badge.text()
+        assert "200 × 120" in window.overlays.size_badge.text()
 
     def test_it_is_even_whatever_was_dragged(self, window):
         self._crop(window, (101, 61), (299, 177))
 
-        crop = window.canvas.crop
+        crop = window.canvas.crop.kept
         assert not any(each % 2 for each in crop.getRect())
 
     def test_an_odd_pictures_own_edge_is_reached(self, window):
         window.canvas.set_frame(_picture(width=401, height=241))
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
 
-        assert window.canvas.pending_crop == QRect(0, 0, 401, 241)
+        assert window.canvas.crop.pending == QRect(0, 0, 401, 241)
 
     def test_a_handle_and_then_all_of_it(self, window):
         self._crop(window)
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
 
         self._drag(window, (300, 180), (340, 200))
-        assert window.canvas.pending_crop == QRect(100, 60, 240, 140)
+        assert window.canvas.crop.pending == QRect(100, 60, 240, 140)
         self._drag(window, (200, 120), (220, 100))
-        assert window.canvas.pending_crop == QRect(120, 40, 240, 140)
+        assert window.canvas.crop.pending == QRect(120, 40, 240, 140)
         # As far as the edge and no further, at the size it is.
         self._drag(window, (200, 120), (395, 235))
-        assert window.canvas.pending_crop == QRect(160, 100, 240, 140)
+        assert window.canvas.crop.pending == QRect(160, 100, 240, 140)
 
     def test_it_is_never_too_small_to_be_found_again(self, window):
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
         self._drag(window, (100, 60), (102, 61))
 
-        assert window.canvas.pending_crop == QRect(0, 0, 400, 240)
+        assert window.canvas.crop.pending == QRect(0, 0, 400, 240)
 
     def test_escape_leaves_it_as_it_was(self, window):
         self._crop(window)
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
         self._drag(window, (300, 180), (340, 200))
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
 
-        assert window.canvas.crop == QRect(100, 60, 200, 120)
-        assert window.isVisible() and not window.canvas.is_cropping()
+        assert window.canvas.crop.kept == QRect(100, 60, 200, 120)
+        assert window.isVisible() and not window.canvas.crop.is_active()
 
     def test_the_whole_picture_is_no_crop(self, window):
         self._crop(window)
-        window.crop_button.click()
-        window.crop_whole_button.clicked.emit()
-        window.crop_done_button.clicked.emit()
+        window.footer_bar.crop_button.click()
+        window.panel.crop_whole_button.clicked.emit()
+        window.panel.crop_done_button.clicked.emit()
 
-        assert window.canvas.crop is None
+        assert window.canvas.crop.kept is None
 
     def test_the_row_says_what_there_is_to_do(self, window):
-        window.crop_button.click()
-        assert not window.crop_done_button.isHidden() and window.cut_button.isHidden()
-        assert "400 × 240" in window.readout.text()
+        window.footer_bar.crop_button.click()
+        assert not window.panel.crop_done_button.isHidden() and window.panel.cut_button.isHidden()
+        assert "400 × 240" in window.panel.readout.text()
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
-        assert window.crop_done_button.isHidden() and not window.cut_button.isHidden()
+        assert window.panel.crop_done_button.isHidden() and not window.panel.cut_button.isHidden()
 
     def test_the_picture_is_clear_of_the_transport_meanwhile(self, window):
         window.canvas.set_frame(_picture(width=1600, height=1200))
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
 
         picture = window.canvas.video_rect().toAlignedRect()
         assert not picture.intersects(window.transport.geometry())
@@ -2383,14 +2368,14 @@ class TestCropping:
         assert (mark.start - QPointF(150, 80)).manhattanLength() < 3
 
     def test_drawing_puts_the_crop_away_and_the_other_way_round(self, window):
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
         self._drag(window, (100, 60), (300, 180))
 
         window._annotate_button.click()
-        assert not window.canvas.is_cropping() and window.canvas.crop is not None
+        assert not window.canvas.crop.is_active() and window.canvas.crop.kept is not None
 
-        window.crop_button.click()
-        assert window.canvas.is_cropping() and not window.canvas.is_annotating()
+        window.footer_bar.crop_button.click()
+        assert window.canvas.crop.is_active() and not window.canvas.is_annotating()
 
     def test_a_still_is_cropped(self, window):
         self._crop(window)
@@ -2398,10 +2383,10 @@ class TestCropping:
         assert window.canvas.marked_frame().size() == QSize(200, 120)
 
     def test_one_still_being_dragged_is_exported(self, window):
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
         self._drag(window, (100, 60), (300, 180))
 
-        window.run_export()
+        window.exporting.run()
 
         (exporter,) = _FakeExporter.made
         assert exporter.crop == QRect(100, 60, 200, 120)
@@ -2411,14 +2396,14 @@ class TestCropping:
 
     def test_another_file_has_none(self, window, tmp_path):
         self._crop(window)
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
 
         window._load(_recording(tmp_path, "other.mp4"))
 
-        assert window.canvas.crop is None and not window.canvas.is_cropping()
+        assert window.canvas.crop.kept is None and not window.canvas.crop.is_active()
 
     def test_the_handles_paint(self, window):
-        window.crop_button.click()
+        window.footer_bar.crop_button.click()
         self._drag(window, (100, 60), (300, 180))
         canvas = window.canvas
 
@@ -2430,7 +2415,7 @@ class TestCropping:
     @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
     @pytest.mark.parametrize("marks", [[], [1]])
     def test_ffmpeg_crops_after_the_ink_and_before_the_size(self, tmp_path, format_id, marks):
-        exporter = _player_module.FfmpegExporter(
+        exporter = FfmpegExporter(
             tmp_path / "in.mp4", tmp_path / f"out.{format_id}",
             TrimState(duration=10.0, start=0.0, end=10.0), format_id,
             muted=False, binary="/usr/bin/ffmpeg",
@@ -2438,7 +2423,7 @@ class TestCropping:
             crop=QRect(10, 20, 40, 30),
         )
         exporter._write_ink()
-        args = exporter._arguments()
+        args = exporter.arguments()
 
         filters = args[args.index("-filter_complex" if marks else "-vf") + 1]
         crop = filters.index("crop=40:30:10:20:exact=1")
@@ -2446,7 +2431,7 @@ class TestCropping:
         assert format_id == "webm" or crop < filters.index("scale=")
 
     def test_without_ffmpeg_each_frame_is(self, tmp_path):
-        exporter = _player_module.Exporter(
+        exporter = Mp4Exporter(
             tmp_path / "in.webm", tmp_path / "out.mp4",
             TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
             marks=[_mark(Blackout)], crop=QRect(10, 10, 20, 20),
@@ -2524,7 +2509,7 @@ class TestInkForFfmpeg:
 
     @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
     def test_the_command_reads_the_ink_and_keeps_the_trim(self, tmp_path, format_id):
-        args = self._exporter(tmp_path, format_id)._arguments()
+        args = self._exporter(tmp_path, format_id).arguments()
 
         ink = args.index(str(tmp_path / "out.part.ink0.png"))
         assert args.index("-ss") < ink < args.index("-t")
@@ -2533,7 +2518,7 @@ class TestInkForFfmpeg:
         assert args[args.index("-map") + 1] == "[out]"
 
     def _exporter(self, tmp_path, format_id="mp4"):
-        exporter = _player_module.FfmpegExporter(
+        exporter = FfmpegExporter(
             tmp_path / "in.mp4", tmp_path / f"out.{format_id}",
             TrimState(duration=10.0, start=0.0, end=10.0), format_id,
             muted=False, binary="/usr/bin/ffmpeg",
@@ -2543,7 +2528,7 @@ class TestInkForFfmpeg:
         return exporter
 
     def test_an_untrimmed_clip_with_ink_is_not_copied(self, tmp_path):
-        assert "copy" not in self._exporter(tmp_path)._arguments()
+        assert "copy" not in self._exporter(tmp_path).arguments()
 
     def test_the_ink_does_not_outlive_the_export(self, tmp_path):
         for end in ("_fail", "cancel"):
@@ -2558,7 +2543,7 @@ class TestInkForFfmpeg:
         assert [p.name for p in tmp_path.iterdir()] == ["out.mp4"]
 
     def test_a_folder_that_takes_no_ink_is_a_failure(self, tmp_path):
-        exporter = _player_module.FfmpegExporter(
+        exporter = FfmpegExporter(
             tmp_path / "in.mp4", tmp_path / "gone" / "out.mp4",
             TrimState(duration=10.0, start=0.0, end=10.0), "mp4",
             muted=False, binary="/usr/bin/ffmpeg",
@@ -2576,27 +2561,27 @@ class TestAFileThatWillNotPlay:
     def test_an_empty_recording_says_it_is_empty(self, windows, tmp_path):
         window = windows(_recording(tmp_path, "empty.mp4"))
 
-        window._on_media_error(None, "Could not open file")
+        window._on_unplayable("Could not open file")
 
-        assert "recording is empty" in window.status_label.text()
+        assert "recording is empty" in window.status.label.text()
 
     def test_a_damaged_recording_passes_on_qts_reason(self, windows, tmp_path):
         path = tmp_path / "damaged.mp4"
         path.write_bytes(b"not a video")
         window = windows(path)
 
-        window._on_media_error(None, "Invalid data")
+        window._on_unplayable("Invalid data")
 
-        assert window.status_label.text() == "Could not play this file: Invalid data"
+        assert window.status.label.text() == "Could not play this file: Invalid data"
 
     def test_it_cannot_be_exported_but_can_be_found(self, windows, tmp_path):
         window = windows(_recording(tmp_path, "empty.mp4"))
 
-        window._on_media_error(None, "Could not open file")
+        window._on_unplayable("Could not open file")
 
-        assert not window.export_button.isEnabled()
-        assert not window.copy_button.isEnabled()
-        assert window.folder_button.isEnabled()
+        assert not window.footer_bar.export_button.isEnabled()
+        assert not window.footer_bar.copy_button.isEnabled()
+        assert window.footer_bar.folder_button.isEnabled()
 
 
 class _FakeExporter(QObject):
@@ -2640,25 +2625,29 @@ class _FakeExporter(QObject):
         self.cancelled = True
 
 
+def _system_ffmpeg_is(monkeypatch, binary) -> None:
+    """For everything that asks."""
+    for asker in (exporting_module, menus, formats):
+        monkeypatch.setattr(asker, "system_ffmpeg", lambda: binary)
+
+
 @pytest.fixture
 def exporting(monkeypatch):
     """A system ffmpeg that is "there", with `_FakeExporter` behind it."""
-    from snipux import player
-
     _FakeExporter.made = []
     _FakeExporter.fail_with = None
     _FakeExporter.slow = False
-    monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-    monkeypatch.setattr(player, "FfmpegExporter", _FakeExporter)
+    _system_ffmpeg_is(monkeypatch, "/usr/bin/ffmpeg")
+    monkeypatch.setattr(exporting_module, "FfmpegExporter", _FakeExporter)
     copied = []
-    monkeypatch.setattr(player.output, "copy_file_to_clipboard", copied.append)
+    monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
     return copied
 
 
 def _trim(window, start=2.0, end=6.0, duration=10.0) -> None:
     window.state.duration = duration
     window.state.start, window.state.end = start, end
-    window._mark_dirty()
+    window.edit.touch()
 
 
 class TestAnEditReachesAFile:
@@ -2675,7 +2664,7 @@ class TestAnEditReachesAFile:
         window.exported.connect(written.append)
         _trim(window)
 
-        window.run_export()
+        window.exporting.run()
 
         exporter = _FakeExporter.made[0]
         assert exporter.source == source
@@ -2691,24 +2680,24 @@ class TestAnEditReachesAFile:
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
 
-        window.run_export()
+        window.exporting.run()
         # What the footer falls back to once the short-lived message goes.
         window._sync_chrome()
 
-        assert window.status_label.text() == "Saved to clip (trimmed).mp4"
-        assert "clip (trimmed).mp4" in window.path_label.toolTip()
+        assert window.status.label.text() == "Saved to clip (trimmed).mp4"
+        assert "clip (trimmed).mp4" in window.status.path_label.toolTip()
 
         # A further edit is a different clip, and that file is not it.
         _trim(window, 3.0, 5.0)
-        assert window.status_label.text() == "Edited — not exported"
-        assert window.path_label.toolTip().endswith("clip.mp4")
+        assert window.status.label.text() == "Edited — not exported"
+        assert window.status.path_label.toolTip().endswith("clip.mp4")
 
     def test_copy_after_an_export_copies_the_export(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window.run_export()
+        window.exporting.run()
 
-        window.copy_file()
+        window.exporting.copy_file()
 
         assert exporting == [tmp_path / "clip (trimmed).mp4"]
 
@@ -2720,17 +2709,17 @@ class TestAnEditReachesAFile:
         window = windows(source)
         _trim(window)
 
-        window.copy_file()
+        window.exporting.copy_file()
 
         assert exporting == [tmp_path / "clip (trimmed).mp4"]
-        assert window._saved is True
-        assert "copied" in window.status_label.text().lower()
+        assert window.edit.saved is True
+        assert "copied" in window.status.label.text().lower()
 
     def test_copy_with_no_edit_copies_the_recording(self, windows, tmp_path, exporting):
         source = _recording(tmp_path, "clip.mp4")
         window = windows(source)
 
-        window.copy_file()
+        window.exporting.copy_file()
 
         assert exporting == [source]
         assert _FakeExporter.made == []
@@ -2740,22 +2729,22 @@ class TestAnEditReachesAFile:
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
 
-        window.copy_file()
+        window.exporting.copy_file()
 
         assert exporting == []
-        assert window._saved is False
-        assert window.status_label.text() == "No space left on device"
+        assert window.edit.saved is False
+        assert window.status.label.text() == "No space left on device"
         # And the next successful export does not copy behind the user's back.
         _FakeExporter.fail_with = None
-        window.run_export()
+        window.exporting.run()
         assert exporting == []
 
     def test_a_gif_is_written_as_a_gif(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window._choose_format("gif")
+        window.menus.choose_format("gif")
 
-        window.run_export()
+        window.exporting.run()
 
         assert _FakeExporter.made[0].format_id == "gif"
         assert _FakeExporter.made[0].destination == tmp_path / "clip (trimmed).gif"
@@ -2765,9 +2754,9 @@ class TestAnEditReachesAFile:
     ):
         source = _recording(tmp_path, "clip.mp4")
         window = windows(source)
-        window._choose_format("webm")
+        window.menus.choose_format("webm")
 
-        window.run_export()
+        window.exporting.run()
 
         assert _FakeExporter.made[0].format_id == "webm"
         assert _FakeExporter.made[0].destination == tmp_path / "clip.webm"
@@ -2775,15 +2764,13 @@ class TestAnEditReachesAFile:
     def test_without_ffmpeg_an_mp4_recording_cannot_become_a_webm(
         self, windows, tmp_path, exporting, monkeypatch
     ):
-        from snipux import player
-
-        monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
+        _system_ffmpeg_is(monkeypatch, None)
         window = windows(_recording(tmp_path, "clip.mp4"))
-        window._choose_format("webm")
+        window.menus.choose_format("webm")
 
-        window.run_export()
+        window.exporting.run()
 
-        assert window.status_label.text() == player.EXPORT_UNAVAILABLE["webm"]
+        assert window.status.label.text() == EXPORT_UNAVAILABLE["webm"]
         assert not (tmp_path / "clip.webm").exists()
 
     def test_exporting_an_unedited_recording_writes_nothing(
@@ -2795,11 +2782,11 @@ class TestAnEditReachesAFile:
         source = _recording(tmp_path, "clip.mp4")
         window = windows(source)
 
-        window.run_export()
+        window.exporting.run()
 
         assert _FakeExporter.made == []
         assert list(tmp_path.iterdir()) == [source]
-        assert "clip.mp4" in window.status_label.text()
+        assert "clip.mp4" in window.status.label.text()
 
     def test_dropping_the_sound_is_an_edit_worth_a_file(
         self, windows, tmp_path, exporting
@@ -2808,7 +2795,7 @@ class TestAnEditReachesAFile:
         window = windows(source)
         window.toggle_mute()
 
-        window.run_export()
+        window.exporting.run()
 
         exporter = _FakeExporter.made[0]
         assert exporter.muted is True
@@ -2828,7 +2815,7 @@ class TestAnEditReachesAFile:
         _FakeExporter.slow = True
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window.run_export()
+        window.exporting.run()
         exporter = _FakeExporter.made[0]
         assert window.has_unsaved_work and window.is_exporting
         window.show()
@@ -2855,11 +2842,11 @@ class TestAnEditReachesAFile:
         # killed ffmpeg part-way without a word.
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window.run_export()
+        window.exporting.run()
         assert not window.has_unsaved_work
         _FakeExporter.slow = True
 
-        window.run_export()
+        window.exporting.run()
 
         assert window.has_unsaved_work
 
@@ -2867,7 +2854,7 @@ class TestAnEditReachesAFile:
         _FakeExporter.slow = True
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window.run_export()
+        window.exporting.run()
 
         window.discard_unsaved_work()
 
@@ -2881,22 +2868,20 @@ class TestAnEditReachesAFile:
         _FakeExporter.slow = True
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window.copy_file()
+        window.exporting.copy_file()
         _trim(window, 3.0, 5.0)
 
         _FakeExporter.made[0].finish()
 
-        assert window._saved is False
-        assert window._last_export is None
+        assert window.edit.saved is False
+        assert window.edit.last_export is None
         assert exporting == [], "copied a clip that is not the one on screen"
-        assert "changed since" in window.status_label.text()
+        assert "changed since" in window.status.label.text()
         assert not window.is_exporting
 
     def test_without_ffmpeg_a_gif_is_written_by_snipux_itself(
         self, windows, tmp_path, exporting, monkeypatch
     ):
-        from snipux import player
-
         made = []
 
         class _Gif(_FakeExporter):
@@ -2909,13 +2894,13 @@ class TestAnEditReachesAFile:
                 )
                 made.append(destination.suffix)
 
-        monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
-        monkeypatch.setattr(player, "GifExporter", _Gif)
+        _system_ffmpeg_is(monkeypatch, None)
+        monkeypatch.setattr(exporting_module, "GifExporter", _Gif)
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window._format = "gif"
+        window.exporting.format = "gif"
 
-        window.run_export()
+        window.exporting.run()
 
         assert made == [".gif"]
 
@@ -2926,21 +2911,21 @@ class TestAnEditReachesAFile:
         _trim(window)
         window.show()
         asked = []
-        window._confirm_discard = lambda: asked.append(True) and False
+        window.opening.confirm_discard = lambda: asked.append(True) and False
 
         window.close()
 
         assert asked == [True]
         assert window.isVisible()
 
-        window._confirm_discard = lambda: True
+        window.opening.confirm_discard = lambda: True
         window.close()
         assert not window.isVisible()
 
     def test_closing_with_nothing_pending_does_not_ask(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
         window.show()
-        window._confirm_discard = lambda: pytest.fail("asked with nothing to lose")
+        window.opening.confirm_discard = lambda: pytest.fail("asked with nothing to lose")
 
         window.close()
 
@@ -2956,22 +2941,22 @@ class TestAFilmstripThumbnailIsKeptSmall:
         frame = QImage(2560, 1440, QImage.Format.Format_RGB32)
         frame.fill(QColor("#336699"))
 
-        thumbnail = _player_module._thumbnail(frame)
+        shrunk = thumbnail(frame)
 
         # Still covers the tallest and widest cell there is...
-        assert thumbnail.height() >= tokens.PlayerMetric.RAIL_H
-        assert thumbnail.width() >= 240
+        assert shrunk.height() >= tokens.PlayerMetric.RAIL_H
+        assert shrunk.width() >= 240
         # ...at the frame's own shape...
-        assert thumbnail.width() / thumbnail.height() == pytest.approx(16 / 9, rel=0.02)
+        assert shrunk.width() / shrunk.height() == pytest.approx(16 / 9, rel=0.02)
         # ...and a small fraction of its size.
-        assert thumbnail.sizeInBytes() < frame.sizeInBytes() / 50
-        assert thumbnail.pixelColor(10, 10) == QColor("#336699")
+        assert shrunk.sizeInBytes() < frame.sizeInBytes() / 50
+        assert shrunk.pixelColor(10, 10) == QColor("#336699")
 
     def test_a_frame_already_small_is_not_enlarged(self):
         frame = QImage(200, 120, QImage.Format.Format_RGB32)
         frame.fill(QColor("#336699"))
 
-        assert _player_module._thumbnail(frame).size() == QSize(200, 120)
+        assert thumbnail(frame).size() == QSize(200, 120)
 
     def test_a_tall_narrow_frame_keeps_enough_width_to_fill_a_cell(self):
         # A cell is filled by expanding, so a thumbnail shrunk on height
@@ -2979,20 +2964,20 @@ class TestAFilmstripThumbnailIsKeptSmall:
         frame = QImage(400, 3000, QImage.Format.Format_RGB32)
         frame.fill(QColor("#336699"))
 
-        thumbnail = _player_module._thumbnail(frame)
+        shrunk = thumbnail(frame)
 
-        assert thumbnail.width() >= 240
-        assert thumbnail.height() < 3000
+        assert shrunk.width() >= 240
+        assert shrunk.height() < 3000
 
     def test_the_thumbnail_does_not_share_the_frames_memory(self):
         # The decoder reuses a frame's buffer once the signal returns.
         frame = QImage(200, 120, QImage.Format.Format_RGB32)
         frame.fill(QColor("#336699"))
 
-        thumbnail = _player_module._thumbnail(frame)
+        shrunk = thumbnail(frame)
         frame.fill(QColor("#000000"))
 
-        assert thumbnail.pixelColor(10, 10) == QColor("#336699")
+        assert shrunk.pixelColor(10, 10) == QColor("#336699")
 
 
 class TestTheLoudestSampleInABuffer:
@@ -3005,15 +2990,15 @@ class TestTheLoudestSampleInABuffer:
         return array("f", values).tobytes()
 
     def test_it_is_the_largest_sample(self):
-        assert _player_module._loudest(self._floats(0.1, 0.5, 0.25)) == pytest.approx(0.5)
+        assert loudest(self._floats(0.1, 0.5, 0.25)) == pytest.approx(0.5)
 
     def test_a_swing_below_zero_is_as_loud_as_one_above(self):
         # Sound swings both ways; taking only the maximum would draw a
         # buffer that peaks downwards as nearly silent.
-        assert _player_module._loudest(self._floats(0.1, -0.75, 0.25)) == pytest.approx(0.75)
+        assert loudest(self._floats(0.1, -0.75, 0.25)) == pytest.approx(0.75)
 
     def test_a_buffer_that_is_not_whole_samples_is_skipped(self):
-        assert _player_module._loudest(self._floats(0.5)[:-1]) is None
+        assert loudest(self._floats(0.5)[:-1]) is None
 
     def test_an_empty_buffer_is_skipped(self):
-        assert _player_module._loudest(b"") is None
+        assert loudest(b"") is None

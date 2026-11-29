@@ -1,0 +1,174 @@
+"""An export as ffmpeg's command line."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from PyQt6.QtCore import QRect
+
+from ..systemffmpeg import constant_rate_flag
+from .cuts import SeekedCuts
+from .ink import InkLayer, ink_graph
+
+
+@dataclass(frozen=True)
+class _Encoding:
+    """What a format is written with, and what its picture is put through."""
+
+    video: tuple[str, ...]
+    sound: tuple[str, ...]
+    filters: str = ""
+
+
+_ENCODINGS = {
+    "mp4": _Encoding(
+        video=(
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+            # yuv420p rather than whatever the source was: it is the
+            # only chroma layout every browser and phone decodes.
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
+        ),
+        sound=("-c:a", "aac", "-b:a", "128k"),
+        # H.264 in yuv420p cannot encode an odd width or height, and
+        # a snip is whatever rectangle was dragged -- the first real
+        # recording tried here was 983x680 and libx264 refused it
+        # outright. Rounding DOWN to even loses at most one row or
+        # column of pixels; rounding up would invent one.
+        filters="scale=trunc(iw/2)*2:trunc(ih/2)*2",
+    ),
+    "webm": _Encoding(
+        video=(
+            "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0",
+            # VP9 is slow by default; `good`/4 is the usual
+            # sane-quality-in-finite-time pairing for a short clip.
+            "-row-mt", "1", "-deadline", "good", "-cpu-used", "4",
+        ),
+        sound=("-c:a", "libopus", "-b:a", "128k"),
+    ),
+    "gif": _Encoding(
+        video=("-loop", "0"),
+        sound=("-an",),
+        # Two passes in one command: a palette generated from this clip
+        # beats the fixed 216-colour web palette by a wide margin, and a
+        # screen recording is mostly flat colour where the difference is
+        # most visible. 15fps and 640px wide because the menu's own note
+        # says GIF is big above ten seconds and this is where that is
+        # kept honest.
+        # Never wider than the clip: a small snip blown up to 640 was
+        # both bigger and blurrier than what was recorded.
+        filters=(
+            "fps=15,scale='min(640,iw)':-1:flags=lanczos,split[a][b];"
+            "[a]palettegen=stats_mode=diff[p];"
+            "[b][p]paletteuse=dither=bayer:bayer_scale=5"
+        ),
+    ),
+}
+
+
+@dataclass(frozen=True)
+class FfmpegCommand:
+    source: Path
+    part: Path
+    format: str
+    binary: str
+    fps: float
+    muted: bool
+    cuts: SeekedCuts
+    # Whether there is a track to cut up: one that is not there cannot be
+    # named to a filter.
+    has_sound: bool
+    # The picture as it is, where that is all there is to write.
+    copies_video: bool
+    crop: QRect | None = None
+    layers: list[InkLayer] = field(default_factory=list)
+    # The layers' pictures, in order, once they are files.
+    ink_files: list[Path] = field(default_factory=list)
+
+    def arguments(self) -> list[str]:
+        if self.copies_video:
+            return self._copy_arguments()
+        if self.format not in _ENCODINGS:
+            raise ValueError(f"ffmpeg does not handle {self.format!r} here")
+        return [
+            *self._input_arguments(),
+            *self._encoding_arguments(),
+            *self._filter_arguments(),
+            *self._rate_arguments(),
+            "-progress", "pipe:1", "-nostats", str(self.part),
+        ]
+
+    def _copy_arguments(self) -> list[str]:
+        """The whole source with its video stream untouched: no seek, no
+        filter and no frame rate, none of which a copied stream can take.
+        Seconds instead of the clip's own length, and no generation lost.
+        """
+        args = ["-hide_banner", "-nostdin", "-y", "-i", str(self.source),
+                "-c:v", "copy"]
+        args += ["-an"] if self.muted else ["-c:a", "copy"]
+        if self.format == "mp4":
+            args += ["-movflags", "+faststart"]
+        return args + ["-progress", "pipe:1", "-nostats", str(self.part)]
+
+    def _input_arguments(self) -> list[str]:
+        # `-ss` before `-i` seeks by keyframe, which is fast; the re-encode
+        # that follows is what makes the cut land on the exact frame, so
+        # there is no accuracy to trade away here.
+        args = ["-hide_banner", "-nostdin", "-y",
+                "-ss", f"{self.cuts.seek:.3f}", "-i", str(self.source)]
+        # Before any option of the output's: what follows one input and is
+        # ahead of another is read as the second one's.
+        for path in self.ink_files:
+            args += ["-i", str(path)]
+        return args + ["-t", f"{self.cuts.duration:.3f}"]
+
+    def _encoding_arguments(self) -> list[str]:
+        encoding = _ENCODINGS[self.format]
+        return [*encoding.video, *(("-an",) if self.muted else encoding.sound)]
+
+    def _rate_arguments(self) -> list[str]:
+        if self.format == "gif":
+            return []           # set inside the filter graph
+        return [constant_rate_flag(self.binary), "cfr", "-r", f"{self.fps:g}"]
+
+    def _filter_arguments(self) -> list[str]:
+        filters = self._picture_filters()
+        if self.layers or self.cuts.gaps:
+            return self._graph_arguments(filters)
+        return ["-vf", ",".join(filters)] if filters else []
+
+    def _picture_filters(self) -> list[str]:
+        """What every frame is put through once the ink is on it and the
+        frames left out are gone, in order."""
+        filters = []
+        if self.crop is not None:
+            # Exactly: rounded to what the colour is kept for, as a crop is
+            # otherwise, it would not be the part that was chosen.
+            at = self.crop
+            filters.append(
+                f"crop={at.width()}:{at.height()}:{at.x()}:{at.y()}:exact=1"
+            )
+        if _ENCODINGS[self.format].filters:
+            filters.append(_ENCODINGS[self.format].filters)
+        if self.layers and self.format != "gif":
+            # Back out of the ink's RGB for the encoder to choose from what
+            # it can take: VP9 would keep it, in a profile browsers refuse.
+            filters.append("format=yuv420p")
+        return filters
+
+    def _graph_arguments(self, filters: list[str]) -> list[str]:
+        graph, picture = "", "[0:v]"
+        if self.layers:
+            ink, picture = ink_graph(self.layers, self.cuts.seek)
+            graph = f"{ink};"
+        gaps = self.cuts.gaps
+        steps = [self.cuts.picture_filter(), *filters] if gaps else filters
+        graph += f"{picture}{','.join(steps)}[out]"
+        sound = "0:a?"
+        if gaps and self.has_sound:
+            graph += f";{self.cuts.sound_filter()}[sound]"
+            sound = "[sound]"
+        args = ["-filter_complex", graph, "-map", "[out]"]
+        if not gaps or self.has_sound:
+            args += ["-map", sound]
+        return args

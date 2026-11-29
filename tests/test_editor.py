@@ -170,7 +170,7 @@ class TestAPageInTheWindow:
         window.open_path(make_clip(tmp_path))
         shot, clip = window.pages
 
-        for page, open_button in ((shot, shot.footer_bar.open_button), (clip, clip.open_button)):
+        for page, open_button in ((shot, shot.footer_bar.open_button), (clip, clip.footer_bar.open_button)):
             assert page.embedded
             assert page.title_bar.isHidden()
             assert open_button.isHidden()
@@ -446,7 +446,7 @@ class TestKeys:
 
         press(page, Qt.Key.Key_M)
 
-        assert page._muted
+        assert page.edit.muted
 
 
 class TestHowItLooks:
