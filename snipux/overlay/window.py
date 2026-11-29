@@ -36,6 +36,7 @@ from snipux.overlay.pointer import Pointer
 from snipux.overlay.providers import GeometryProvider
 from snipux.overlay.reframing import Reframing
 from snipux.overlay.regiondrag import RegionDrag
+from snipux.overlay.scrolling import Scrolling
 from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.session import Session
@@ -43,6 +44,7 @@ from snipux.overlay.showing import Showing
 from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
+from snipux.scrolling import ScrollRequest
 from snipux.toolbar import FloatingBar
 
 
@@ -77,6 +79,7 @@ class OverlayWindow(QWidget):
         on_pin_requested: Callable[[QImage, QRect], None] | None = None,
         on_recording_requested: Callable[[QRectF | None, str, str], bool | None] | None = None,
         on_recording_start: Callable[[], None] | None = None,
+        on_scrolling_requested: Callable[[ScrollRequest], str | None] | None = None,
         on_recording_reframed: Callable[[QRectF], None] | None = None,
         interaction_gate: Callable[[OverlayWindow, bool], bool] | None = None,
         session_key_target: Callable[[], OverlayWindow] | None = None,
@@ -100,6 +103,7 @@ class OverlayWindow(QWidget):
             self, on_recording_requested, on_recording_start, on_recording_reframed
         )
         self.delivery = Delivery(self, on_captured, on_pin_requested)
+        self.scrolling = Scrolling(self, on_scrolling_requested)
         self._add_parts()
         self._add_chrome(hints_enabled)
         # Last, once every piece of chrome exists to react to it. The bar
@@ -189,6 +193,9 @@ class OverlayWindow(QWidget):
         self.set_selection(rect)
         if self.chooser.kind == "record":
             self.recording.arm(rect)
+            return
+        if self.scrolling.is_wanted:
+            self.scrolling.hand_over()
             return
         self.hiding.start()
         if self.outcome == "instant":

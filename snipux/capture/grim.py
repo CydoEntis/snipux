@@ -56,6 +56,12 @@ class GrimBackend(CaptureBackend):
         _available, reason = _wayland_shell_backend_available("grim")
         return reason
 
+    def is_unnoticed(self) -> bool:
+        return True
+
+    def needs_ui_thread(self) -> bool:
+        return False
+
     def __init__(self) -> None:
         # Screen layouts whose per-output grab did not come back usable, so
         # each one costs a failed attempt once rather than on every snip.

@@ -38,6 +38,9 @@ class Choices:
         # Why Active window cannot be picked, or None once `OverlayWindow`
         # has found the window the user was in.
         self.active_window_reason: str | None = tokens.ACTIVE_WINDOW_UNAVAILABLE
+        # Why Scroll cannot be picked, or None once `OverlayWindow` has asked
+        # the platform.
+        self.scroll_reason: str | None = tokens.ACTIVE_WINDOW_UNSUPPORTED
         # How many monitors the host window covers. One until told
         # otherwise, so Full screen fires on the pick (#53).
         self.monitor_count = 1
@@ -71,6 +74,8 @@ class Choices:
             return tokens.BROWSER_UNAVAILABLE
         if mode == tokens.ACTIVE_WINDOW_MODE:
             return self.active_window_reason
+        if mode == tokens.SCROLL_MODE:
+            return self.scroll_reason
         if mode == tokens.LAST_REGION_MODE:
             return self._last_region_reason
         return None

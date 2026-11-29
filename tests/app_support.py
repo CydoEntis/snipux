@@ -342,6 +342,7 @@ def make_controller():
         # real top-level widget (the HUD) and a live QTimer behind for
         # whatever test runs next.
         controller.recording.termination.stop()
+        controller.scrolling.cancel()
         if controller.recording.bar.widget is not None:
             controller.recording.bar.widget.close()
         if controller.recording.live.timer is not None:

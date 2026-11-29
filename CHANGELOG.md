@@ -18,6 +18,11 @@ use it; the commit history has the detail.
   the picture, with nothing to install. It follows you to headphones plugged in
   halfway. If there is nothing to listen to the recording goes on without it,
   and you are told.
+- **Scrolling screenshots.** Choose Scroll (`S`) above the screen, frame the
+  part that scrolls, and scroll down: Snipux joins what it sees into one tall
+  picture, in any program. Press Done, or your snip shortcut, when you have
+  enough. It says so when you go too fast, and scrolling back up does no harm.
+  On Windows, X11 and Hyprland; greyed on other Wayland desktops.
 
 ### Fixed
 

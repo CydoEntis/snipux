@@ -315,6 +315,20 @@ class LinuxPlatform(Platform):
             "Wayland doesn't let an app place its own window or keep it on top."
         )
 
+    def follows_scrolling(self) -> bool:
+        """True under X11 and, with grim, on Hyprland. Elsewhere on Wayland
+        a grab goes through the portal, which may ask, flash or take a
+        second, and the bar cannot be kept off the region."""
+        can_place = self.places_windows() or self.uses_single_recording_frame_window()
+        return can_place and bool(self.build_capture_registry().unnoticed())
+
+    def scrolling_unavailable_reason(self) -> str:
+        if self.follows_scrolling():
+            return ""
+        if self.uses_single_recording_frame_window():
+            return "Install grim to use this"
+        return "Not possible on this Wayland desktop"
+
     def recognizes_text(self) -> bool:
         """True where a system `tesseract` is on `PATH`.
 

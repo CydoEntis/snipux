@@ -12,10 +12,9 @@ import threading
 from typing import Callable
 
 from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QMessageBox
 
-from snipux import design, log, platform, sensitive, setup_desktop
+from snipux import log, platform, setup_desktop
 from snipux.capture import Frame
 from snipux.overlay import sensitivecheck
 from snipux.overlay.part import OverlayPart
@@ -153,7 +152,7 @@ class Hiding(OverlayPart):
             selection=selection,
             scale_x=cropped.image.width() / cropped.logical_size.width(),
             scale_y=cropped.image.height() / cropped.logical_size.height(),
-            custom=_hide_list(),
+            custom=sensitivecheck.hide_list(),
         )
         self.check = check
         threading.Thread(
@@ -335,12 +334,7 @@ class Hiding(OverlayPart):
             if not any(box is mark for mark in window.ink.marks)
         ]
         boxes = [
-            Redact(
-                colour=QColor("#000000"),
-                stroke_width=design.tokens.Metric.STROKE_DEFAULT,
-                start=window_rect.topLeft(),
-                end=window_rect.bottomRight(),
-            )
+            sensitivecheck.solid_box(window_rect)
             for window_rect in sensitivecheck.rects_to_hide(check, lines, existing, removed)
         ]
 
@@ -349,15 +343,3 @@ class Hiding(OverlayPart):
         if boxes:
             count = len(boxes)
             window.notices.say("blur", f"Hid {count} item{'' if count == 1 else 's'}")
-
-
-def _hide_list() -> sensitive.CustomList:
-    """Read per capture, not once at start-up: editing the list in Settings
-    takes effect on the next one. Guarded because a capture must never fail
-    over a settings file -- the worst a broken list may cost is the boxes it
-    would have added.
-    """
-    try:
-        return sensitive.custom_list(setup_desktop.load_hide_list())
-    except OSError:
-        return sensitive.custom_list(None)

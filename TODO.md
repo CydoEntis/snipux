@@ -465,6 +465,34 @@ the newer one as `snipux.exe` with its `digest`.
    seconds for the download to come up; a few are expected).
 10. A pip install and the installer's build still update as they did.
 
+**Scrolling screenshots, on a real screen.** The joining is tested against
+pages drawn for it, down to the pixel, and the rest against a pretend screen.
+Nobody has watched a real program being scrolled. On Windows, in turn:
+
+- press the shortcut, `S`, drag round a long page in a browser, and scroll to
+  the bottom with the wheel. Nothing of the overlay, the outline or the bar
+  should be in the picture, its header should be there once, and no line of
+  text should be missing or doubled;
+- again with a chat, a code editor, a PDF, a folder in Explorer and a settings
+  page;
+- scroll back up halfway and down again; the picture should not change;
+- spin the wheel hard: the bar should say "Too fast", and scrolling back a
+  little should put it right;
+- frame a whole monitor: the bar stands over it and must not be in the picture;
+- on a monitor at 125% or 150%, and on one whose scale differs from the other;
+- click the bar and press Enter; then Esc on another go;
+- leave it running on a page with a video in it;
+- Capture and finish, save, annotate and review in turn, and once with Hide
+  sensitive on.
+
+On X11 look as well for the program stuttering while it is scrolled: grabs are
+made on the UI thread there. On Hyprland, whether the bar and outline land
+where they should.
+
+Known limits: a side panel inside the frame that does not scroll comes out in
+pieces, so frame only the part that scrolls. Rows that are all the same, and a
+blank stretch taller than the frame, cannot be joined, and the bar says so.
+
 **Wayland: driven headless, not yet on a physical desk.** On 2026-09-21
 snipux ran end to end in a real GNOME 46 Wayland session. It was
 `gnome-shell --headless` with one 1280x800 virtual monitor, beside the

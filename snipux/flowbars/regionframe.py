@@ -40,11 +40,13 @@ class RegionFrame:
     region and now idk where its recording".
 
     Red, and the same red as the bar's border, because red means live here
-    and appears nowhere else in the product.
+    and appears nowhere else in the product. What frames a region without
+    filming it passes another colour.
     """
 
-    def __init__(self, thickness: int = 3):
+    def __init__(self, thickness: int = 3, colour: str = "REC"):
         self._thickness = thickness
+        self._colour = colour
         self._strips: list[QWidget] = []
 
     def is_exposed(self) -> bool:
@@ -66,7 +68,7 @@ class RegionFrame:
 
     def _strip(self, colour: str | None = None, alpha: float | None = None) -> QWidget:
         """One edge of the outline, or one panel of the scrim."""
-        paint = design.flow_color(colour or "REC")
+        paint = design.flow_color(colour or self._colour)
         if alpha is not None:
             paint.setAlphaF(alpha)
         return _Panel(paint)
@@ -104,7 +106,7 @@ class RegionFrame:
             # Hyprland must configure one compositor surface, not a stack
             # of screen-sized dim panels.  Those panels can cover controls,
             # steal focus and make the selected region appear to move.
-            outline = _OutlinePanel(design.flow_color("REC"), t)
+            outline = _OutlinePanel(design.flow_color(self._colour), t)
             outline.setGeometry(region.adjusted(-t, -t, t, t))
             self._strips.append(outline)
             return

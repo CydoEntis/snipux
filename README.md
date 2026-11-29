@@ -483,6 +483,7 @@ startup cost on every snip.
 | **Full screen** | The whole monitor you are on — not every monitor |
 | **Active window** | The window you are in, without picking it |
 | **Browser** | Your browser's page, without its toolbars |
+| **Scroll** | Something longer than the screen: frame it, scroll it, press Done |
 | **Last region** | The region you captured last, ready to draw on |
 
 ### What happens after a snip

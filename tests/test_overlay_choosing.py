@@ -228,7 +228,8 @@ class TestCaptureChooser:
         assert overlay.chooser.after == "review"
 
     @pytest.mark.parametrize("key,mode", list(tokens.MODE_KEYS.items()))
-    def test_each_shortcut_selects_its_mode(self, key, mode):
+    def test_each_shortcut_selects_its_mode(self, key, mode, monkeypatch):
+        monkeypatch.setattr(platform.current, "follows_scrolling", lambda: True)
         overlay = self._overlay()
         # `Tab` is greyed, and its key correspondingly inert, without a
         # browser -- seeded so this test stays about the key map rather

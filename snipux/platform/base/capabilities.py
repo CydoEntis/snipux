@@ -152,6 +152,21 @@ class Capabilities(ABC):
         """
         return "Not supported on this platform yet"
 
+    def follows_scrolling(self) -> bool:
+        """Whether a scrolling screenshot can be taken here: the region
+        grabbed again and again without anyone noticing, with a bar to end
+        it that stays out of the picture.
+
+        Chrome only, like `can_pin`: whether the chooser's Scroll is live or
+        greyed with `scrolling_unavailable_reason()`. Defaults to False.
+        """
+        return False
+
+    def scrolling_unavailable_reason(self) -> str:
+        """Why `follows_scrolling()` is False, for the greyed row to carry.
+        Empty when it is available."""
+        return "Not supported on this platform yet"
+
     def recognizes_text(self) -> bool:
         """Whether `recognize_text` can read text out of an image here.
 

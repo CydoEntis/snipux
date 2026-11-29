@@ -23,8 +23,18 @@ already in memory, so they behave the same everywhere.
 Recording follows it too: the frozen frame is how you choose the region, and
 the recorder starts only once you have chosen.
 
-The one sanctioned exception is full-page browser capture, which has to scroll
-and grab more than once (`docs/design/browser-capture.md`).
+The one sanctioned exception is scrolling screenshots: a picture longer than
+the screen cannot come from one grab. The region is framed on the frozen frame
+as ever, the overlay goes, and only then does `scrolling/` grab that region
+over and over while the user scrolls it, until Done. What keeps it contained:
+
+- the overlay still grabs once, and hands over nothing but a rectangle
+  (`ScrollRequest`);
+- grabs go through the capture backends, and only through those that say
+  nobody would notice (`CaptureBackend.is_unnoticed`): never the portal's
+  dialog or flash. Where there is none, `follows_scrolling()` greys the mode;
+- `scrolling/joining/` takes images and gives a picture. It knows no widget,
+  backend or platform, and leaves out what it cannot place rather than guess.
 
 ## Layers
 
@@ -37,6 +47,7 @@ views        editor/  (holds review/ and player/, both on annotate/)
              overlaychrome.py  watermark.py  labeleditor.py
                |
 model        shapes/  marks/  markedit.py  sensitive/  textsnap/
+             scrolling/
                |
 services     output/  config/  updates.py
                |

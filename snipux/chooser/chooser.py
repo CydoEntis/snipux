@@ -176,6 +176,11 @@ class Chooser(QWidget):
         self._choices.active_window_reason = None if available else reason
         self._refresh()
 
+    def set_scroll_available(self, available: bool, reason: str = "") -> None:
+        """Say whether a scrolling screenshot can be taken here, or why not."""
+        self._choices.scroll_reason = None if available else reason
+        self._refresh()
+
     def set_monitor_count(self, count: int) -> None:
         """Say how many monitors the host window covers, which decides
         whether a monitor mode fires on the pick and what the hint says."""

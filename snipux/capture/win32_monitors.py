@@ -43,6 +43,12 @@ class Win32MonitorsBackend(CaptureBackend):
     def unavailable_reason(self) -> str | None:
         return None if self.is_available() else "not running on Windows"
 
+    def is_unnoticed(self) -> bool:
+        return True
+
+    def needs_ui_thread(self) -> bool:
+        return False
+
     def capture(self) -> Frame:
         mapping = win32_screens.monitor_map()
         if not mapping:
