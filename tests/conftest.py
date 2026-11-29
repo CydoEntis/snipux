@@ -105,6 +105,29 @@ def _fresh_design_caches():
 
 
 @pytest.fixture(autouse=True)
+def _no_desktop_programs():
+    """Every test starts on a machine without the programs that change the
+    desktop it runs on. A test that copies a snip otherwise put it on the
+    developer's own clipboard, over whatever was there.
+
+    A test that needs one says so, by monkeypatching `shutil.which` again. Not
+    through `monkeypatch` itself: asked for this early it would be undone after
+    the fixtures below, which check what a test left behind.
+    """
+    real_which = shutil.which
+    missing = {"gsettings", "hyprctl", "notify-send", "wl-copy", "xdg-open"}
+
+    def which(name, *rest, **named):
+        return None if name in missing else real_which(name, *rest, **named)
+
+    shutil.which = which
+    try:
+        yield
+    finally:
+        shutil.which = real_which
+
+
+@pytest.fixture(autouse=True)
 def _no_system_ffmpeg():
     """Every test starts on a machine with no system ffmpeg.
 
