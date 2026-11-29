@@ -519,6 +519,13 @@ class OverlayWindow(QWidget):
         self._registry = registry if registry is not None else BackendRegistry()
         self._countdown: DelayCountdown | None = None
         self._delay_timer: QTimer | None = None
+        # Built with it: the pause between the countdown going and the grab.
+        self._clear_timer: QTimer | None = None
+        # The region a delayed drag framed -- see `_start_delayed_capture`.
+        self._pending_region: QRectF | None = None
+        # Whether the frame on screen is one a delay was already waited out
+        # for. A drag on it is the snip, not a reason to wait again.
+        self._delay_waited = False
         self._delay_remaining = 0
         self._pending_capture_mode: str | None = None
 
@@ -1537,7 +1544,11 @@ class OverlayWindow(QWidget):
     # architectural rule applying to this grab exactly as it does to the
     # first -- never a re-use of `_frame` as it stood before the wait.
 
-    def _start_delayed_capture(self, mode: str) -> None:
+    # How long the countdown gets to leave the screen before the grab. Longer
+    # than Mutter takes to fade a window out (150 ms), the slowest there is.
+    _COUNTDOWN_CLEAR_MS = 200
+
+    def _start_delayed_capture(self, mode: str, region: "QRectF | None" = None) -> None:
         """Hide this window and start counting the seconds in `_delay`
         down, per the spec's "the overlay dismisses, waits" -- hiding
         happens synchronously, before the wait itself begins, so the
@@ -1548,8 +1559,13 @@ class OverlayWindow(QWidget):
         by `_finish_delayed_capture` once the fresh frame is in, so a
         delayed Window/Full screen pick still does its own thing
         against the new content instead of only ever landing on Region.
+
+        `region` is a rectangle already dragged out, in absolute logical
+        coordinates -- the window may come back over a frame with another
+        origin. It is committed on the fresh frame in place of the mode.
         """
         self._pending_capture_mode = mode
+        self._pending_region = region
         self._delay_remaining = int(self._delay.rstrip("s"))
         if self._on_session_hide is not None:
             self._on_session_hide(self)
@@ -1569,6 +1585,10 @@ class OverlayWindow(QWidget):
             self._delay_timer = QTimer(self)
             self._delay_timer.setInterval(1000)
             self._delay_timer.timeout.connect(self._tick_delay)
+            self._clear_timer = QTimer(self)
+            self._clear_timer.setSingleShot(True)
+            self._clear_timer.setInterval(self._COUNTDOWN_CLEAR_MS)
+            self._clear_timer.timeout.connect(self._finish_delayed_capture)
         self._delay_timer.start()
 
     def _tick_delay(self) -> None:
@@ -1580,7 +1600,10 @@ class OverlayWindow(QWidget):
         if self._delay_remaining <= 0:
             self._delay_timer.stop()
             self._countdown.hide()
-            self._finish_delayed_capture()
+            # Not straight on to the grab: hiding is a request, and the
+            # compositor still has the countdown on screen -- fading it out,
+            # on GNOME -- when this returns. It was in the picture.
+            self._clear_timer.start()
             return
         self._countdown.set_seconds_remaining(self._delay_remaining)
 
@@ -1615,22 +1638,36 @@ class OverlayWindow(QWidget):
 
     @property
     def counting_down(self) -> bool:
-        """Hidden on purpose, waiting out the capture delay."""
-        return self._delay_timer is not None and self._delay_timer.isActive()
+        """Hidden on purpose, waiting out the capture delay -- or the moment
+        after it that the countdown takes to leave the screen."""
+        return self._delay_timer is not None and (
+            self._delay_timer.isActive() or self._clear_timer.isActive()
+        )
 
     def _reopen_after_delay(self) -> None:
         mode = self._pending_capture_mode
+        region, self._pending_region = self._pending_region, None
         try:
             frame = self._registry.capture()
         except CaptureError as exc:
             if self._on_session_restore is not None:
                 self._on_session_restore(self, None)
+            if region is not None:
+                # Dragged out but never committed, over a picture that was
+                # not the one asked for.
+                self.set_selection(None)
             self._show_again()
             self._show_toast("timer", str(exc))
             return
 
+        self._delay_waited = True
         if self._on_session_restore is not None:
-            restored = self._on_session_restore(self, frame)
+            try:
+                restored = self._on_session_restore(self, frame)
+            except _MonitorGone as exc:
+                log.note(f"Note: the delayed snip was closed: {exc}")
+                self.close()
+                return
             if restored is not None:
                 frame = restored
 
@@ -1647,7 +1684,10 @@ class OverlayWindow(QWidget):
 
         self.replace_frame(frame)
         self._show_again()
-        self._dispatch_capture_mode(mode)
+        if region is not None:
+            self._commit_selection(self._to_local_rect(region).toRect())
+        else:
+            self._dispatch_capture_mode(mode)
 
     def _show_again(self) -> None:
         """Back on screen after the delay, in front and with the keyboard.
@@ -1664,8 +1704,35 @@ class OverlayWindow(QWidget):
         platform.current.take_keyboard_focus(self)
 
     def replace_frame(self, frame: Frame) -> None:
-        """Replace the frozen pixels while preserving this surface's state."""
+        """Replace the frozen pixels, keeping what the user has set -- tool,
+        style, mode, destination -- and nothing that was about the old ones.
+
+        Marks go. They were drawn on what is no longer there, and left in
+        place they came out in the next picture, over pixels nobody put them
+        on. So do Hide sensitive's boxes and what it knows it has read.
+        """
+        # Ahead of the marks: a callout being typed is added by this.
+        self._text_editor.abandon()
+        self._in_progress_shape = None
+        self._erasing = False
+        self._active_handle = None
+        self._region_drag_anchor = None
+        self._checked = None
+        self._check_waived = None
+        self._auto_boxes = []
+        # A fresh set, not only new marks: the base layer is keyed on the
+        # frame's id, which a freed frame can hand on to its successor.
+        self._ink_layers = InkLayers()
+        self._mark_store.reset()
+
+        span_before = QRectF(self._frame.logical_origin, self._frame.logical_size)
         self._frame = frame
+        self._follow_monitor_change(span_before)
+        # The pinned size first, or a desk that changed during the wait is
+        # squeezed into the old one by the setGeometry after it.
+        self.setFixedSize(
+            round(frame.logical_size.width()), round(frame.logical_size.height())
+        )
         self.setGeometry(
             round(frame.logical_origin.x()),
             round(frame.logical_origin.y()),
@@ -1676,6 +1743,25 @@ class OverlayWindow(QWidget):
         # Last region is measured against the frame, and this is a new one.
         self._seed_last_region()
         self.set_selection(None)
+
+    def _follow_monitor_change(self, span_before: QRectF) -> None:
+        """Take the desk as it is now, when the frame's span says a monitor
+        came, went or changed size since this window was built. Absolute
+        logical coordinates throughout.
+        """
+        span = QRectF(self._frame.logical_origin, self._frame.logical_size)
+        if span == span_before:
+            return
+        # Monitors outside this window's own span are listed only in a
+        # one-window-per-screen group; see `open_overlay`.
+        grouped = any(not span_before.contains(each) for each in self._monitor_geometries)
+        live = [QRectF(screen.geometry()) for screen in QApplication.screens()]
+        here = [each for each in live if span.contains(each)]
+        self._monitor_geometries = (live if grouped else here) if here else [span]
+        self._chooser_monitor = None
+        self._hovered_monitor = None
+        self._reserved_margins_cache.clear()
+        self._chooser.set_monitor_count(len(self._monitor_geometries))
 
     # -- Window / Full screen capture modes (SNX-48) -------------------------
     # docs/design/overlay-redesign.md's "Capture modes" section is the
@@ -2664,6 +2750,7 @@ class OverlayWindow(QWidget):
         if delay == self._delay:
             return
         self._delay = delay
+        self._delay_waited = False
         self._chooser.set_delay(delay)
         self._popover.set_delay(delay)
 
@@ -2930,6 +3017,7 @@ class OverlayWindow(QWidget):
         )
         self._capture_mode = other._capture_mode
         self._delay = other._delay
+        self._delay_waited = other._delay_waited
         self._chooser.set_kind(other._chooser.kind)
         self._chooser.set_after(other._chooser.after)
         self._chooser.set_delay(other._chooser.delay)
@@ -4968,6 +5056,18 @@ class OverlayWindow(QWidget):
         if rect.width() < metric.SEL_MIN_W or rect.height() < metric.SEL_MIN_H:
             self.set_selection(None)
             return
+        if (
+            self._delay != design.tokens.DELAYS[0]
+            and not self._delay_waited
+            and self._chooser.kind != "record"
+        ):
+            # Dragging without picking a mode first is picking Region, and
+            # the delay is for that as much as for any other. Recording
+            # counts its own delay down, from Record.
+            self._start_delayed_capture(
+                design.tokens.CAPTURE_MODES[0][0], self._to_absolute_rect(QRectF(rect))
+            )
+            return
         self._commit_selection(rect)
 
     def _cancel_region_drag(self) -> None:
@@ -5859,6 +5959,10 @@ class OverlayWindow(QWidget):
         painter.drawText(QPointF(text_x, baseline), hex_text)
 
 
+class _MonitorGone(Exception):
+    """The monitor a delayed snip's window covered went during the wait."""
+
+
 def _screen_for_geometry(geometry: QRectF) -> QScreen | None:
     """The real `QScreen` whose own geometry matches `geometry` exactly, or
     None if none does -- e.g. under the offscreen platform tests run with,
@@ -6071,22 +6175,33 @@ def open_overlay(
     def _restore_group(
         active_member: OverlayWindow, captured: Frame | None
     ) -> Frame | None:
-        for member in overlays:
+        def still_there(member: OverlayWindow) -> QRectF:
+            """What of `member`'s monitor the new capture holds, absolute
+            logical -- empty once that monitor has been unplugged."""
+            return QRectF(
+                member._frame.logical_origin, member._frame.logical_size
+            ).intersected(QRectF(captured.logical_origin, captured.logical_size))
+
+        if captured is not None and still_there(active_member).isEmpty():
+            raise _MonitorGone("the monitor this snip was on has been disconnected")
+        for member in list(overlays):
             if member is active_member:
                 continue
             if captured is not None:
-                geometry = QRectF(
-                    member._frame.logical_origin, member._frame.logical_size
-                )
+                geometry = still_there(member)
+                if geometry.isEmpty():
+                    # Out of the group before it closes, which would
+                    # otherwise end the session for every other monitor.
+                    overlays.remove(member)
+                    member._on_dismissed = None
+                    member.close()
+                    continue
                 member.replace_frame(captured.crop(geometry))
                 member.adopt_preselection_state(active_member)
             member.show()
         if captured is None:
             return None
-        active_geometry = QRectF(
-            active_member._frame.logical_origin, active_member._frame.logical_size
-        )
-        return captured.crop(active_geometry)
+        return captured.crop(still_there(active_member))
 
     for geometry in monitor_geometries:
         member = OverlayWindow(

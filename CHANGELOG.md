@@ -65,6 +65,13 @@ use it; the commit history has the detail.
   Settings, with the reason.
 - **A callout stays put while you type in it.** Its body disappeared until
   the text was done, and Esc before typing anything deleted it.
+- **A delay works when you just drag.** It was ignored unless you also
+  picked a mode. The region you drag is now kept while the delay counts
+  down, and taken from the fresh picture.
+- **A delayed snip starts clean.** Marks drawn before the delay came out on
+  the new picture, the countdown itself could be in it, and a monitor
+  plugged in, unplugged or resized meanwhile left the overlay the wrong
+  size.
 
 ## 1.4.1 — 2026-11-23
 
