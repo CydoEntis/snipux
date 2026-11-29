@@ -44,7 +44,7 @@ class Tools(OverlayPart):
         self.window.ink.text_editor.commit()
         if tool in design.tokens.OPENING_TOOLS:
             self._last_opening_tool = tool
-        if self.window.selection.rect is not None and not self.window._picking_window:
+        if self.window.selection.rect is not None and not self.window.picking.window_armed:
             # Reaching for a tool is back to work on the selection, so a row
             # reopened over it steps aside.
             self.window.chooser.collapse()

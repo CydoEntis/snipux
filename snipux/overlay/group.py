@@ -91,8 +91,8 @@ class OverlayGroup:
         with no ink to lose."""
         if (
             active.selection.rect is None
-            or active._picking_window
-            or active._picking_monitor
+            or active.picking.window_armed
+            or active.picking.monitor_armed
         ):
             return True
         if not replace_selection or bool(active.ink.marks):

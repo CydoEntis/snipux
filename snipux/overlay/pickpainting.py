@@ -19,10 +19,10 @@ class PickPainter(OverlayPart):
 
     def paint(self, painter: QPainter) -> None:
         window = self.window
-        if window._picking_window and window._hovered_window is not None:
-            self._paint_window(painter, *window._hovered_window)
-        if window._picking_monitor and window._hovered_monitor is not None:
-            self._paint_monitor(painter, window._hovered_monitor)
+        if window.picking.window_armed and window.picking.hovered_window is not None:
+            self._paint_window(painter, *window.picking.hovered_window)
+        if window.picking.monitor_armed and window.picking.hovered_monitor is not None:
+            self._paint_monitor(painter, window.picking.hovered_monitor)
 
     def _paint_window(self, painter: QPainter, title: str, absolute: QRectF) -> None:
         """Named, because two same-sized windows look identical outlined,

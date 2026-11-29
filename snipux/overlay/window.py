@@ -69,10 +69,12 @@ from snipux.overlay.eyedropper import Eyedropper
 from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
-from snipux.overlay.providers import GeometryProvider, UnsupportedGeometryProvider
+from snipux.overlay.providers import GeometryProvider
 from snipux.overlaychrome import DelayCountdown
 from snipux.popovers import _STEP_KEY_CODES
+from snipux.overlay.lastregion import LastRegion
 from snipux.overlay.notices import Notices
+from snipux.overlay.picking import Picking
 from snipux.overlay.placement import Placement
 from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
@@ -209,6 +211,8 @@ class OverlayWindow(QWidget):
         self.desk = Desk(frame, monitor_geometries)
         self.selection = Selection()
         self.placement = Placement(self)
+        self.last_region = LastRegion(self)
+        self.picking = Picking(self, geometry_provider)
         self.ink = Ink(self)
         self.eyedropper = Eyedropper(self)
         self.ink_painter = InkPainter(self)
@@ -260,13 +264,6 @@ class OverlayWindow(QWidget):
         # behind. A single-window session receives the caller's hook as-is.
         self._on_dismissed = on_dismissed
 
-        # SNX-48: sourced for Window/Full screen capture-mode handling
-        # below. `_geometry_provider` defaults to
-        # `UnsupportedGeometryProvider`, whose reporting no windows anywhere
-        # is what makes Window mode degrade instead of needing a None-check
-        # at every call site.
-        self._geometry_provider = geometry_provider or UnsupportedGeometryProvider()
-
         # The rest is built in the order below, and the order matters: each
         # step's own comments say what it needs to exist before it. The
         # steps are methods only so that this reads as a list; none is
@@ -286,7 +283,7 @@ class OverlayWindow(QWidget):
         # `_finish_delayed_capture` re-grabs through -- an empty
         # `BackendRegistry` by default, the same "an inert default degrades
         # instead of needing a None-check everywhere" shape
-        # `UnsupportedGeometryProvider` already gives `_geometry_provider`
+        # `UnsupportedGeometryProvider` already gives `picking.provider`
         # above (an empty registry's own `capture()` raises `CaptureError`
         # with its own "no capture backend is available" message, which
         # `_finish_delayed_capture` already has to handle for a real,
@@ -296,7 +293,7 @@ class OverlayWindow(QWidget):
         # is not a child of this window (see its own docstring for why) and
         # every `OverlayWindow` this file's tests build would otherwise
         # leave a real, if hidden, extra top-level widget behind it.
-        # `_pending_capture_mode` is the mode `_on_capture_mode_selected`
+        # `_pending_capture_mode` is the mode `picking.select_mode`
         # was confirming when the delay started, re-dispatched once the
         # fresh frame is in.
         self._registry = registry if registry is not None else BackendRegistry()
@@ -325,7 +322,7 @@ class OverlayWindow(QWidget):
         # `_sync_bar_visibility` is gated on `self.isVisible()`, which is
         # still false here, so the bar catches up in `showEvent` -- which
         # already handles exactly this case for the same reason.
-        self._preselect_last_region()
+        self.last_region.preselect()
 
     def _configure_window(self, frame: Frame) -> None:
         """`__init__`, step one: window flags, opaque painting, and a geometry
@@ -402,28 +399,6 @@ class OverlayWindow(QWidget):
         # row collapses to its tab once, as one appears, rather than on every
         # sync -- which would undo the tab or Space reopening it.
         self._chooser_had_selection = False
-        # True from the moment Window mode is armed (`_enter_window_mode`)
-        # until a click lands on a window (`_confirm_window_pick`), per
-        # the spec's "hover highlights the window under the cursor...
-        # click accepts it." While armed, `mousePressEvent`/
-        # `mouseMoveEvent` dispatch to the Window-picking branch ahead of
-        # the resize-handle/stroke logic below, the same "handled here,
-        # nothing else runs" shape `_active_handle`/`tools.eraser_active`
-        # already use for their own presses.
-        self._picking_window = False
-        # (title, absolute rect) of the window under the pointer while
-        # Window mode is armed, so the preview can name what it would take.
-        self._hovered_window: "tuple[str, QRectF] | None" = None
-        # Full screen's version of the two above, on a desk with more than
-        # one monitor (#53): armed from `_enter_monitor_mode` until a click
-        # lands on a monitor (`_confirm_monitor_pick`), with
-        # `_hovered_monitor` the absolute rect the preview highlights.
-        # Unlike Window mode's hover the preview is never a selection --
-        # nothing is chosen until the click -- so the chooser tab stays up
-        # and keeps following the pointer.
-        self._picking_monitor = False
-        self._hovered_monitor: QRectF | None = None
-
         # Handle currently being dragged (SNX-33 re-framing), and the
         # selection as it stood the moment that drag started. The anchor is
         # read-only for the drag's whole duration -- every edge it doesn't
@@ -439,13 +414,12 @@ class OverlayWindow(QWidget):
         # an existing one. None outside such a drag. Only ever armed from
         # `mousePressEvent` when a press misses every handle and there is no
         # selection yet -- Window and Full screen each already produce their
-        # own first selection through `_confirm_window_pick`/
-        # `_select_full_screen`, so this is what gives
+        # own first selection through `picking.confirm_window`/
+        # `picking._select_full_screen`, so this is what gives
         # Region -- the default mode, with no picking flag of its own --
         # the same "drag on an empty overlay" starting point the others get
         # for free.
         self._region_drag_anchor: QPointF | None = None
-
 
     def _build_bar(self) -> None:
         """`__init__`, step three: the floating bar, hidden, and what each of
@@ -518,22 +492,11 @@ class OverlayWindow(QWidget):
         # its sender lives, and one closing over this window keeps every
         # closed overlay alive, and on screen, for the rest of the process.
         self.chooser.afterChanged.connect(self._on_chooser_after_changed)
-        # `Tab` is greyed unless a browser page can actually be found. Asked
-        # once, here, rather than on every menu open: enumerating windows
-        # walks the whole desktop, and the answer cannot change while a
-        # frozen frame is on screen.
-        self._browser_tab = self._geometry_provider.browser_viewport()
-        self.chooser.set_browser_available(self._browser_tab is not None)
-        # Active window is asked here for the same reason, and for one that
-        # decides whether it works at all: this window is not on screen yet,
-        # so the focused window is still the one the user was in. Once the
-        # chooser is up, snipux is the focused window, and asking when the
-        # row is picked could only ever find it.
-        self._active_window = self._geometry_provider.active_window()
+        self.chooser.set_browser_available(self.picking.browser_tab is not None)
         self.chooser.set_active_window_available(
-            self._active_window is not None,
+            self.picking.active_window is not None,
             design.tokens.ACTIVE_WINDOW_UNAVAILABLE
-            if self._geometry_provider.is_available()
+            if self.picking.provider.is_available()
             else design.tokens.ACTIVE_WINDOW_UNSUPPORTED,
         )
         # Whether Full screen fires on the pick or arms (#53): the monitors
@@ -576,7 +539,7 @@ class OverlayWindow(QWidget):
         # toggle meaning "open on the last region", and is now that mode
         # chosen: seeded after the kind, because opening on a rectangle is
         # stills-only, and written whenever a pick moves onto or off it.
-        self._seed_last_region()
+        self.last_region.seed()
         self.chooser.set_reuse_last_region(setup_desktop.load_reuse_last_region())
         self.chooser.reuseLastRegionChanged.connect(setup_desktop.save_reuse_last_region)
         self.chooser.hide_all()
@@ -586,14 +549,6 @@ class OverlayWindow(QWidget):
         state it reads back, then the family menus and the watermark menu.
         After the bar and the chooser, which it connects to.
         """
-        # The capture-mode popover: opened from the bar's chip click via
-        # `menus.toggle_capture`, positioned by the popover's own
-        # `reposition` against `bar`'s geometry. `_capture_mode`/`_delay`
-        # start at `tokens.CAPTURE_MODES`/`tokens.DELAYS`' own first
-        # entries; `_dispatch_capture_mode`/`_start_delayed_capture` are
-        # what read them back, and the chip's own label is kept in sync by
-        # `_on_capture_mode_selected`.
-        self._capture_mode: str = design.tokens.CAPTURE_MODES[0][0]
         # True between committing a record selection and app.py starting
         # the backend: the window stays up so the region can still be
         # reframed, with the stills bar suppressed. See `_commit_selection`.
@@ -621,7 +576,7 @@ class OverlayWindow(QWidget):
         # full-screen brightness flash.
         self._recording_handoff_progress: float | None = None
         self._delay: str = design.tokens.DELAYS[0]
-        self.menus.capture.modeSelected.connect(self._on_capture_mode_selected)
+        self.menus.capture.modeSelected.connect(self.picking.select_mode)
         self.menus.capture.delayChanged.connect(self._on_delay_changed)
         # The row's delay is the same delay (#73). Connected here rather than
         # beside the chooser's other signals, because `_delay` and
@@ -692,7 +647,7 @@ class OverlayWindow(QWidget):
         # Follows the selection onto its monitor, like every other piece of
         # chrome -- see `notices.place_close_button`.
         self.notices.place_close_button()
-        if chrome_before.isEmpty() or rect is None or self._picking_window:
+        if chrome_before.isEmpty() or rect is None or self.picking.window_armed:
             # Into or out of having a selection at all: the scrim, the
             # hover previews and the eyedropper all change with that, so
             # everything is repainted. So is a window being hovered in
@@ -729,80 +684,6 @@ class OverlayWindow(QWidget):
     # -- the watermark (#69) ---------------------------------------------------
 
     _CHOOSER_TOP_MARGIN = 28
-
-    def _on_capture_mode_selected(self, mode: str) -> None:
-        """Track the popover's chosen capture mode and update the chip's
-        own label to match, per the reference's `{{ mode }}` binding on
-        the chip button itself.
-
-        SNX-48 makes Window and Full screen actually do something past
-        the label update: `_enter_window_mode` arms hover-preview/click-
-        to-snap picking, `_select_full_screen` snaps `selection.rect`
-        immediately. Whatever picking was in progress for a previous mode
-        is disarmed unconditionally first -- switching away from Window
-        mid-pick must not leave `_picking_window` stuck armed underneath
-        whatever the newly-picked mode does instead.
-
-        SNX-50 (this ticket) intercepts all of the above whenever `_delay`
-        isn't `Off`: per the spec's Delay entry, confirming a mode while a
-        delay is set dismisses the overlay, waits, re-grabs and re-opens,
-        rather than acting on the current (soon to be stale) frame right
-        away. `_start_delayed_capture` takes over from here and
-        re-dispatches to this same mode logic itself, once the fresh frame
-        is in.
-        """
-        self._picking_window = False
-        self._picking_monitor = False
-        self._hovered_monitor = None
-        self.update()
-        # SNX-57: a mode switch mid-drag must not leave this armed under
-        # whatever the newly-picked mode does instead.
-        self._region_drag_anchor = None
-        self._capture_mode = mode
-        self.bar.set_capture_mode(mode)
-        # `announce=False`: this is the two surfaces agreeing on one value,
-        # not a fresh choice. Announcing would re-emit `modeChosen` straight
-        # back into this method -- one piece of state, two surfaces, and
-        # exactly one of them originating each change.
-        self.chooser.set_mode(mode, announce=False)
-
-        if self._delay != design.tokens.DELAYS[0]:
-            self._start_delayed_capture(mode)
-            return
-
-        self._dispatch_capture_mode(mode)
-
-    def _dispatch_capture_mode(self, mode: str) -> None:
-        """Run whichever mode-specific picking `mode` itself calls for --
-        the immediate half of `_on_capture_mode_selected`, factored out so
-        `_finish_delayed_capture` can re-run it against a fresh frame
-        without also re-running the delay check above (which would just
-        recurse into another wait).
-        """
-        if mode == "Window":  # design.tokens.CAPTURE_MODES[1][0]
-            self._enter_window_mode()
-        elif mode == "Full screen":  # design.tokens.CAPTURE_MODES[2][0]
-            # One monitor leaves nothing to choose; more leave which one
-            # (docs/design/bars/divergences.md 3) -- the line
-            # `Chooser._fires_immediately` draws too.
-            if len(self.desk.monitors) > 1:
-                self._enter_monitor_mode()
-            else:
-                self._select_full_screen()
-        elif mode == design.tokens.BROWSER_MODE:
-            self._select_browser_tab()
-        elif mode == design.tokens.ACTIVE_WINDOW_MODE:
-            self._select_active_window()
-        elif mode == design.tokens.LAST_REGION_MODE:
-            self._select_last_region()
-        elif self.selection.recalled:
-            # Region, over the rectangle Last region opened on: the user
-            # wants to drag another, and this one may leave nowhere to start.
-            self.set_selection(None)
-        # Region otherwise needs nothing: the row stays up and the frame
-        # already takes a drag. The Window branch repaints the cursor on every move, but
-        # Region has nothing to preview, so it is set here.
-        self._apply_idle_cursor()
 
     def _apply_idle_cursor(self) -> None:
         """The pointer when nothing is being dragged, resized or hovered.
@@ -897,13 +778,13 @@ class OverlayWindow(QWidget):
         down the rest of the app) leaves the *old* frame in place and
         simply re-shows this window with it, toasted, rather than leaving
         the user with no overlay and no explanation at all -- mirrors
-        `_enter_window_mode`'s own "toast and fall back" handling of an
+        `picking._enter_window_mode`'s own "toast and fall back" handling of an
         unavailable `GeometryProvider`.
 
         On success, `desk.frame` and this window's own geometry are replaced
         in place (this is still the same `OverlayWindow`, never a second
         one) -- which is what leaves each tool's style, the
-        bar's active tool and `_capture_mode` itself exactly as the user had
+        bar's active tool and `picking.mode` itself exactly as the user had
         them, with nothing to copy across, per the ticket's "the overlay
         re-opens... with the tool, colour and stroke settings the user had
         chosen" acceptance criterion. The stale selection is cleared --
@@ -955,22 +836,14 @@ class OverlayWindow(QWidget):
                 frame = restored
 
         if mode == design.tokens.ACTIVE_WINDOW_MODE:
-            # A delay exists so the screen can change before the shot, and
-            # which window has focus is part of what can change. So it is
-            # asked again here, while this window is still hidden, to match
-            # the fresh frame. The opening answer is kept when nothing can
-            # be named this instant: the countdown was hidden a moment ago
-            # and focus may not have settled back yet.
-            self._active_window = (
-                self._geometry_provider.active_window() or self._active_window
-            )
+            self.picking.ask_again_for_active_window()
 
         self.replace_frame(frame)
         self._show_again()
         if region is not None:
             self._commit_selection(self.desk.to_local_rect(region).toRect())
         else:
-            self._dispatch_capture_mode(mode)
+            self.picking.dispatch(mode)
 
     def _show_again(self) -> None:
         """Back on screen after the delay, in front and with the keyboard.
@@ -1001,7 +874,7 @@ class OverlayWindow(QWidget):
         self._check_waived = None
         if self.desk.replace_frame(frame):
             self.placement.chooser_monitor = None
-            self._hovered_monitor = None
+            self.picking.hovered_monitor = None
             self.chooser.set_monitor_count(len(self.desk.monitors))
         # The pinned size first, or a desk that changed during the wait is
         # squeezed into the old one by the setGeometry after it.
@@ -1016,7 +889,7 @@ class OverlayWindow(QWidget):
         )
         self.notices.hud.setGeometry(0, 0, self.width(), design.tokens.Metric.HUD_H)
         # Last region is measured against the frame, and this is a new one.
-        self._seed_last_region()
+        self.last_region.seed()
         self.set_selection(None)
 
     # -- Window / Full screen capture modes (SNX-48) -------------------------
@@ -1028,43 +901,6 @@ class OverlayWindow(QWidget):
     # rather than confirming it into a separate editor -- the whole
     # point of this ticket is that the result stays open for re-framing
     # and in-place annotation exactly like a dragged selection.
-
-    def _enter_window_mode(self) -> None:
-        """Arm Window-mode picking, or -- per the ticket's acceptance
-        criterion -- tell the user and fall back to Region if this
-        platform has no `GeometryProvider` that can answer at all.
-
-        A silent no-op here (the trap `UnsupportedGeometryProvider`'s own
-        docstring warns "isn't load-bearing for the mode-3 fallback
-        itself" against) would leave the chip reading "Window" for a mode
-        that can never produce anything -- indistinguishable from a bug.
-        Instead this toasts an explanation and reverts `_capture_mode`,
-        the chip label, the popover's own selected row and the chooser
-        back to Region, mirroring `CaptureModePopover.set_mode`'s own
-        "seeding the popover from elsewhere" use case.
-
-        The chooser is in that list because it is a third surface showing
-        the same value: without it the tab read "Window" -- a mode that had
-        just been refused -- while the chip beneath read "Region".
-        `announce=False` for the same reason `_on_capture_mode_selected`
-        uses it, one surface originating each change.
-        """
-        if not self._geometry_provider.is_available():
-            self.notices.say("window", "Window capture isn't available on this session")
-            fallback = design.tokens.CAPTURE_MODES[0][0]  # "Region"
-            self._capture_mode = fallback
-            self.bar.set_capture_mode(fallback)
-            self.menus.capture.set_mode(fallback)
-            self.chooser.set_mode(fallback, announce=False)
-            return
-        self._picking_window = True
-        # Whatever was selected before (if anything) is not a Window-mode
-        # preview and must not linger on screen while the user hasn't
-        # hovered a window yet, as a hover that misses clears rather than
-        # leaving a stale rect.
-        self.set_selection(None)
-
-        self._sync_chooser_visibility()
 
     def _commit_selection(self, rect) -> None:
         """A selection stops being provisional here.
@@ -1332,8 +1168,8 @@ class OverlayWindow(QWidget):
                 held()
             return
         if (
-            self._picking_window
-            or self._picking_monitor
+            self.picking.window_armed
+            or self.picking.monitor_armed
             or self._region_drag_anchor is not None
             or not self._selection_unchecked()
         ):
@@ -1472,305 +1308,14 @@ class OverlayWindow(QWidget):
             return None
         return self.desk.to_absolute_rect(self.selection.rect)
 
-    def _confirm_window_pick(self, pos: QPointF) -> None:
-        """Snap `selection.rect` to the window under `pos` (this widget's own
-        window-local coordinates) and disarm picking. Only ever reached
-        from `mousePressEvent` while `_picking_window` is armed.
-
-        A miss leaves `_picking_window` armed and `selection.rect` as the
-        last hover left it (already `None`, per `mouseMoveEvent`'s own
-        miss handling below) -- the user can simply move and click again,
-        rather than one mis-click ending the mode for good.
-        """
-        # No drag, so no anchor: the picked window's own rect is what
-        # `placement.bounds` should resolve against.
-        self.selection.anchor = None
-        rect = self._geometry_provider.window_at(self.desk.to_absolute(pos))
-        if rect is None:
-            return
-        self._picking_window = False
-        self._hovered_window = None
-        self._commit_selection(self.desk.to_local_rect(rect).toRect())
-
-    def _select_full_screen(self) -> None:
-        """Set `selection.rect` to the whole display the cursor is on, per
-        the spec's "Full screen -- selection = the whole display" and
-        this ticket's cursor-aware acceptance criterion. Snaps
-        immediately -- no drag, no click needed past picking the row. Only
-        on a desk with one monitor, or on Wayland where this window covers
-        one; with more to choose between, `_enter_monitor_mode` arms
-        instead (#53).
-
-        The display is `placement.active_monitor`'s: the monitor under the last
-        tracked move or, before any move has reached this window, the one
-        the OS has the pointer on -- the monitor the chooser row was just
-        picked from. It used to fall back to this window's own centre, which
-        is the centre of the virtual desktop and names no monitor anyone is
-        looking at. With a monitor mounted above two others that centre is
-        the one point all three share, so `F` pressed on the second monitor
-        captured the first, and put the toolbar there with it (#49).
-        """
-        # No drag, so no anchor: the picked display's own rect is what
-        # `placement.bounds` should resolve against.
-        self.selection.anchor = None
-        rect = self.placement.active_monitor()
-        self._commit_selection(self.desk.to_local_rect(rect).toRect())
-
-    def _take_hovered_window(self) -> bool:
-        """Commit the window Window mode is previewing, as a click on it
-        would, and say whether there was one to commit.
-
-        What a key has to do before it can act on the selection: the
-        preview *is* `selection.rect` while picking, but nobody has chosen it,
-        and everything a commit does -- Hide sensitive above all -- was
-        skipped by copying it as it stood.
-        """
-        if not self._picking_window or self.selection.rect is None:
-            return False
-        rect = self.selection.rect
-        self._picking_window = False
-        self._hovered_window = None
-        self.selection.anchor = None
-        self._commit_selection(rect)
-        return True
-
     def _copy_from_key(self) -> None:
         """Enter or Ctrl+C: copy the selection, taking the window being
         hovered first. Instant finishes the snip in the commit itself, and
         must not be followed by a second copy.
         """
-        if self._take_hovered_window() and self.outcome == "instant":
+        if self.picking.take_hovered_window() and self.outcome == "instant":
             return
         self._on_bar_copy()
-
-    def _enter_monitor_mode(self) -> None:
-        """Arm Full screen on a desk with more than one monitor: preview the
-        monitor under the pointer and take the one clicked (#53).
-
-        Window mode's loop, with "the monitor under the pointer" in place of
-        "the window under the pointer" -- `mouseMoveEvent` previews and
-        `_confirm_monitor_pick` takes. Snapping on the pick took whichever
-        monitor the pointer happened to be on at that instant, with no way
-        to change your mind: the chooser had stood down by then, so the
-        other monitors could no longer be offered.
-
-        The preview opens on `placement.active_monitor`, the monitor the chooser
-        was just picked from, so something is highlighted before the pointer
-        moves at all.
-        """
-        self._picking_monitor = True
-        self.set_selection(None)
-        start = self.placement.active_monitor()
-        self._hovered_monitor = start if start in self.desk.monitors else None
-        self._sync_chooser_visibility()
-        self.update()
-
-    def _confirm_monitor_pick(self, pos: QPointF) -> None:
-        """Take the monitor under `pos` (window-local) and disarm. Only
-        reached from `mousePressEvent` while `_picking_monitor` is armed.
-
-        A press in a gap between monitors takes nothing and leaves the mode
-        armed, as a click that misses every window does in Window mode.
-        """
-        monitor = self.desk.monitor_containing(self.desk.to_absolute(pos))
-        if monitor is None:
-            return
-        self._picking_monitor = False
-        self._hovered_monitor = None
-        # No drag, so no anchor: the monitor's own rect is what
-        # `placement.bounds` should resolve against.
-        self.selection.anchor = None
-        self._commit_selection(self.desk.to_local_rect(monitor).toRect())
-
-    def _leave_monitor_mode(self) -> None:
-        """Escape while Full screen is armed: disarm, drop the preview and
-        put the chooser back, having captured nothing.
-
-        Back to the chooser rather than out of the snip, because what is on
-        screen is a highlighted monitor waiting for a click -- what a hovered
-        window is in Window mode, where Escape backs out a stage
-        (`_handle_escape`). The next Escape leaves the snip.
-        """
-        self._picking_monitor = False
-        self._hovered_monitor = None
-        self.chooser.reopen()
-        self._sync_chooser_visibility()
-        self._apply_idle_cursor()
-        self.update()
-
-    def _select_browser_tab(self) -> None:
-        """Set `selection.rect` to the page area of the frontmost browser.
-
-        Snaps immediately, like `_select_full_screen` above and for the
-        same reason: the rectangle is already decided, so there is nothing
-        left to aim at.
-
-        Uses the rect found when this overlay opened rather than asking
-        again. By now the frozen frame is on screen and this window is in
-        front of everything, so a second look would enumerate a desktop
-        that no longer matches the pixels being captured -- and the answer
-        could not have changed, because nothing can move while a frozen
-        frame is up.
-
-        Clipped to the frame, because a browser window can extend past the
-        virtual desktop's edge (a maximised window's frame does, by the
-        width of its invisible resize border) and the frame is the only
-        source of pixels there is. Nothing found leaves the selection
-        alone; the chooser will not normally offer the mode at all in that
-        case.
-        """
-        # No drag, so no anchor -- the page's own monitor is what
-        # `placement.bounds` should resolve against, as for Window and Full
-        # screen above.
-        self.selection.anchor = None
-        if self._browser_tab is None:
-            return
-        _title, viewport = self._browser_tab
-        self._commit_found_rect(viewport)
-
-    def _select_active_window(self) -> None:
-        """Set `selection.rect` to the frame of the window the user was in.
-
-        `_select_browser_tab`'s shape: a rect learned while this window was
-        hidden -- see `__init__` and `_finish_delayed_capture` for why no
-        other moment will do -- committed at once. Nothing found leaves the
-        selection alone, and the chooser greys the row in that case anyway.
-        """
-        self.selection.anchor = None
-        if self._active_window is None:
-            return
-        _title, rect = self._active_window
-        self._commit_found_rect(rect)
-
-    def _commit_found_rect(self, absolute: QRectF) -> None:
-        """Commit an absolute logical rect a provider found, clipped to the
-        frame -- never to one monitor, so a window straddling two displays
-        comes out whole. A rect entirely off the frame commits nothing.
-        """
-        usable = QRectF(absolute).intersected(
-            self.desk.span
-        )
-        if usable.isEmpty():
-            return
-        self._commit_selection(self.desk.to_local_rect(usable).toRect())
-
-    def _preselect_last_region(self) -> None:
-        """Open Region mode on the rectangle the last snip was taken from,
-        when `setup_desktop.load_reuse_last_region()` asks for it.
-
-        A *pre*-selection, deliberately: `set_selection`, never
-        `_commit_selection`. Committing is what "the user has chosen
-        something" means -- it is the moment `instant` finishes the snip and
-        the moment a recording arms -- and neither should happen because an
-        overlay opened. What the user gets is the rectangle already framed
-        with the toolbar on it and the opening tool armed: draw in it, press
-        Copy or Save to take it, drag a new box anywhere outside it to frame
-        something else instead (which `mousePressEvent` already supports),
-        or nudge an edge to adjust it.
-        Nothing is captured until they say so.
-
-        Stills only, and that needs no check of its own any more: every
-        overlay opens on stills (bars/divergences.md 25), and this runs as
-        one opens. On the record side the equivalent would have to commit --
-        that is what puts the record bar up and arms the region -- and
-        arming a recording as a side effect of opening the overlay is not
-        something anyone asked for. Flipping to record after this has run
-        leaves the rectangle framed and armed for nothing, which is the same
-        thing a drag on the record side leaves.
-
-        The stored rectangle is absolute, and the desktop it was stored
-        against may not be the desktop it is being recalled onto -- a
-        monitor unplugged, a laptop undocked, screens rearranged. So it is
-        clipped to the frame's own span before use: the frame is the only
-        source of pixels there is, and a selection reaching past it would
-        crop from nothing and hand back black. It must also still touch a
-        real monitor, because the frame's span is the *union* of the
-        monitors and a staggered desk leaves gaps inside that union which
-        no display shows. A rectangle that survives neither test leaves the
-        overlay exactly as it would have been with the preference off --
-        an ordinary empty Region drag, which is the right thing to fall
-        back to and needs no explaining to the user.
-
-        On Wayland with more than one monitor this reaches only the
-        interactive one. A client there cannot span two outputs with a
-        single surface, so `open_overlay` hands this window a frame cropped
-        to that monitor and that monitor alone as `desk.monitors`; a
-        rectangle remembered on any other output then fails the
-        touches-a-real-monitor test above and is dropped, leaving an
-        ordinary empty drag. That is the correct outcome rather than a gap
-        to close -- the other monitor's pixels are not in this frame to
-        crop from. Windows does the same when its screens differ in scale
-        (see `Frame.screen_frames`). X11, and Windows with one scale, span
-        the whole virtual desktop in one window and have no such limit.
-
-        Called only as the overlay opens. Choosing Last region during a snip
-        is `_select_last_region`, which commits: that is the user choosing
-        the rectangle, where this is the overlay offering it.
-        """
-        # Read off the chooser, not straight from config: it is seeded from
-        # the same value, and it opens on Last region only when there is a
-        # rectangle here to restore.
-        if not self.chooser.reuse_last_region:
-            return
-        usable, _reason = self._usable_last_region()
-        if usable is None:
-            return
-        # No drag, so no anchor -- the recalled rectangle's own monitor is
-        # what `placement.bounds` should resolve against, exactly as for
-        # Window and Full screen above.
-        self.selection.anchor = None
-        # `usable` is absolute; `selection.rect` is window-local.
-        self.set_selection(self.desk.to_local_rect(usable).toRect())
-        # Set *after* `set_selection`, which clears it: this is the one
-        # caller for which the flag must survive.
-        self.selection.recalled = True
-        self.selection.opened_on_region = True
-        self._sync_bar_visibility()
-        self._hide_sensitive_text()
-
-    def _usable_last_region(self) -> "tuple[QRectF | None, str]":
-        """The stored last region as it lands on this frame, in absolute
-        logical coordinates -- or None, and the chooser's reason why not.
-
-        Clipped to the frame, the only source of pixels there is; and it
-        must still touch a real monitor, because the frame's span is the
-        union of the monitors and a staggered desk leaves gaps inside it
-        that no display shows. `_preselect_last_region` describes the desks
-        this catches.
-        """
-        stored = setup_desktop.load_last_region()
-        if stored is None:
-            return None, design.tokens.LAST_REGION_NONE
-        usable = QRectF(*stored).intersected(
-            self.desk.span
-        )
-        if usable.isEmpty() or not any(
-            usable.intersects(geometry) for geometry in self.desk.monitors
-        ):
-            return None, design.tokens.LAST_REGION_OFF_DESK
-        return usable, ""
-
-    def _seed_last_region(self) -> None:
-        """Tell the chooser what Last region would restore on this frame."""
-        usable, reason = self._usable_last_region()
-        self.chooser.set_last_region(None if usable is None else usable.size(), reason)
-
-    def _select_last_region(self) -> None:
-        """Last region chosen from the row, or with Shift+R: frame the
-        previous capture's rectangle.
-
-        A commit, unlike `_preselect_last_region`. Choosing the mode is the
-        user choosing that rectangle, so `instant` finishes on it and the
-        record side arms it, as for a window clicked; the overlay opening on
-        it is the overlay offering it, which commits nothing. A rectangle
-        that no longer lands on this desk takes nothing, and the chooser
-        greys the row then anyway.
-        """
-        self.selection.anchor = None
-        usable, _reason = self._usable_last_region()
-        if usable is None:
-            return
-        self._commit_selection(self.desk.to_local_rect(usable).toRect())
 
     def to_local_point(self, absolute_point: QPointF) -> QPointF:
         """For the chrome `app.py` places inside this window."""
@@ -1838,7 +1383,7 @@ class OverlayWindow(QWidget):
         state, and a mode picked from a reopened row would pull the region
         out from under it.
         """
-        selected = self.selection.rect is not None and not self._picking_window
+        selected = self.selection.rect is not None and not self.picking.window_armed
         if selected and not self._chooser_had_selection:
             self.chooser.collapse()
         elif not selected and self.chooser.phase != "choosing":
@@ -1906,7 +1451,7 @@ class OverlayWindow(QWidget):
         Only a selection the user made. A rectangle this window recalled
         by itself is an offer, and arming a recording of it because the
         side was flipped is not something anyone asked for
-        (`_preselect_last_region`). Nor on a surface the session is not on:
+        (`last_region.preselect`). Nor on a surface the session is not on:
         `adopt_preselection_state` seeds the kind on one, and seeding must
         not arm anything.
         """
@@ -1915,7 +1460,7 @@ class OverlayWindow(QWidget):
             and self._session_active
             and self.selection.rect is not None
             and not self.selection.recalled
-            and not self._picking_window
+            and not self.picking.window_armed
             and self._region_drag_anchor is None
         ):
             self._commit_selection(self.selection.rect)
@@ -1931,7 +1476,7 @@ class OverlayWindow(QWidget):
         """
         if not self._accept_session_interaction(replace_selection=True):
             return
-        self._on_capture_mode_selected(mode)
+        self.picking.select_mode(mode)
 
     def _on_chooser_immediate(self, mode: str) -> None:
         """A mode with nothing left to aim at fires the grab rather than
@@ -1940,7 +1485,7 @@ class OverlayWindow(QWidget):
         """
         if not self._accept_session_interaction(replace_selection=True):
             return
-        self._on_capture_mode_selected(mode)
+        self.picking.select_mode(mode)
 
     def _accept_session_interaction(self, *, replace_selection: bool = False) -> bool:
         """Ask a multi-output owner whether this surface may act."""
@@ -1983,10 +1528,10 @@ class OverlayWindow(QWidget):
             self.selection.recalled
             and self.selection.rect is not None
             and other.chooser.kind == "stills"
-            and not other._picking_window
-            and not other._picking_monitor
+            and not other.picking.window_armed
+            and not other.picking.monitor_armed
         )
-        self._capture_mode = other._capture_mode
+        self.picking.mode = other.picking.mode
         self._delay = other._delay
         self._delay_waited = other._delay_waited
         self.chooser.set_kind(other.chooser.kind)
@@ -1996,12 +1541,12 @@ class OverlayWindow(QWidget):
             self.chooser.set_mode(other.chooser.mode, announce=False)
         self.chooser.set_hide_sensitive(other.chooser.hide_sensitive)
         self.chooser.set_record_cursor(other.chooser.record_cursor)
-        self.bar.set_capture_mode(other._capture_mode)
+        self.bar.set_capture_mode(other.picking.mode)
         self.menus.capture.set_delay(other._delay)
-        self._picking_window = other._picking_window
-        self._picking_monitor = other._picking_monitor
-        self._hovered_window = None
-        self._hovered_monitor = None
+        self.picking.window_armed = other.picking.window_armed
+        self.picking.monitor_armed = other.picking.monitor_armed
+        self.picking.hovered_window = None
+        self.picking.hovered_monitor = None
         if not keeps_recalled:
             self.set_selection(None)
             self.chooser.reopen()
@@ -2037,7 +1582,7 @@ class OverlayWindow(QWidget):
         if (
             not self._session_active
             or self._armed_for_recording
-            or self._picking_window
+            or self.picking.window_armed
             or self.chooser.kind == "record"
             # Except over the rectangle Last region opened on: no release is
             # coming to finish it, and without the bar there was nothing to
@@ -2181,28 +1726,9 @@ class OverlayWindow(QWidget):
         ends -- Esc included. A cancelled snip is not a capture, and must
         not open a review window.
         """
-        self._remember_last_region()
+        self.last_region.remember()
         if self._on_captured is not None:
             self._on_captured(image, path)
-
-    def _remember_last_region(self) -> None:
-        """Write down the rectangle this snip came from, so the chooser's
-        `Last region` mode can offer it back.
-
-        Recorded here -- the one moment a capture is known to have really
-        happened -- rather than when a selection is committed. A rectangle
-        dragged, reconsidered and abandoned with Esc is not what anyone
-        means by "the last region", and every mode funnels through
-        `_report_capture` on its way out, so this needs no per-mode wiring.
-        """
-        if self.selection.rect is None:
-            return
-        absolute = self.desk.to_absolute_rect(QRectF(self.selection.rect)).toRect()
-        if absolute.width() <= 0 or absolute.height() <= 0:
-            return
-        setup_desktop.save_last_region(
-            (absolute.x(), absolute.y(), absolute.width(), absolute.height())
-        )
 
     # SNX-62: the bar's Copy/Save buttons, unlike `copy()`/`save()`
     # themselves, must also end the snip -- taking a snip should end the
@@ -2254,7 +1780,7 @@ class OverlayWindow(QWidget):
         # and the report carries it, both after this window has closed.
         image = self.rendered_image().copy()
         on_captured, outcome = self._on_captured, self.outcome
-        self._remember_last_region()
+        self.last_region.remember()
 
         def report(path: "Path | None", error: "OSError | None") -> None:
             if error is not None:
@@ -2307,7 +1833,7 @@ class OverlayWindow(QWidget):
             return
         image = self.rendered_image()
         rect = self.desk.to_absolute_rect(QRectF(self.selection.rect)).toRect()
-        self._remember_last_region()
+        self.last_region.remember()
         if self._on_pin_requested is not None:
             self._on_pin_requested(image, rect)
         self.close()
@@ -2678,7 +2204,7 @@ class OverlayWindow(QWidget):
         """
         if (
             self.selection.rect is not None
-            and not self._picking_window
+            and not self.picking.window_armed
             and not self._armed_for_recording
             and self.chooser.phase == "choosing"
         ):
@@ -2767,9 +2293,9 @@ class OverlayWindow(QWidget):
 
         # Ahead of the chooser, which reads a bare Escape as cancelling the
         # snip: with Full screen armed it leaves the mode instead -- see
-        # `_leave_monitor_mode`.
-        if key == Qt.Key.Key_Escape and self._picking_monitor:
-            self._leave_monitor_mode()
+        # `picking.leave_monitor_mode`.
+        if key == Qt.Key.Key_Escape and self.picking.monitor_armed:
+            self.picking.leave_monitor_mode()
             return
         if key == Qt.Key.Key_Escape and self._region_drag_anchor is not None:
             self._cancel_region_drag()
@@ -2812,7 +2338,7 @@ class OverlayWindow(QWidget):
         if (
             key == Qt.Key.Key_Space
             and self.selection.rect is not None
-            and not self._picking_window
+            and not self.picking.window_armed
             and not self._armed_for_recording
             and not self._shortcuts_suppressed()
         ):
@@ -2865,13 +2391,13 @@ class OverlayWindow(QWidget):
 
         # Arrow keys nudge the selection (#88); Alt+arrow resizes it
         # instead. Guarded on a real, confirmed selection -- not the live
-        # preview `_picking_window`/`_picking_monitor` set while a pick is
+        # preview `picking.window_armed`/`picking.monitor_armed` set while a pick is
         # still in progress, which nothing here should be walking around.
         if (
             key in _NUDGE_KEY_DELTAS
             and self.selection.rect is not None
-            and not self._picking_window
-            and not self._picking_monitor
+            and not self.picking.window_armed
+            and not self.picking.monitor_armed
         ):
             self._nudge_selection(key, modifiers)
             return
@@ -2896,7 +2422,7 @@ class OverlayWindow(QWidget):
                 # On the record side and not armed: the recording was
                 # refused, or the region is one this window recalled. Enter
                 # asks for the recording; it never means a screenshot here.
-                if not self._take_hovered_window():
+                if not self.picking.take_hovered_window():
                     self._commit_selection(self.selection.rect)
                 return
             self._copy_from_key()
@@ -3003,7 +2529,7 @@ class OverlayWindow(QWidget):
             return
         if (
             self.selection.rect is not None
-            and not self._picking_window
+            and not self.picking.window_armed
             and self.chooser.phase == "choosing"
         ):
             # A press on the frame with the row reopened over a selection is
@@ -3011,15 +2537,15 @@ class OverlayWindow(QWidget):
             # when the selection first appeared. The press still does
             # whatever it would have.
             self.chooser.collapse()
-        if self._picking_window:
+        if self.picking.window_armed:
             # A press while armed is always a pick, never a resize or a
             # stroke -- returns unconditionally, the same "stop event
             # propagation" rule the handle branch below already follows.
-            self._confirm_window_pick(event.position())
+            self.picking.confirm_window(event.position())
             return
-        if self._picking_monitor:
+        if self.picking.monitor_armed:
             # The same rule for Full screen's monitor pick (#53).
-            self._confirm_monitor_pick(event.position())
+            self.picking.confirm_monitor(event.position())
             return
         handle = self.selection.handle_at(event.position())
         if handle is None:
@@ -3090,7 +2616,7 @@ class OverlayWindow(QWidget):
         from the record side, where there is nothing to draw on.
 
         One covering the whole monitor leaves no outside to press. Esc, or
-        Region from the row, lets it go (`_dispatch_capture_mode`).
+        Region from the row, lets it go (`picking.dispatch`).
         """
         if self.selection.rect is None or not QRectF(self.selection.rect).contains(pos):
             return False
@@ -3109,7 +2635,7 @@ class OverlayWindow(QWidget):
             # ordinary movement would go on stretching the mark.
             self._end_drags()
         # SNX-48: tracked on every move regardless of mode, so
-        # `_select_full_screen` always has a recent position to answer
+        # `picking._select_full_screen` always has a recent position to answer
         # "which display is the cursor on" from -- see its own docstring
         # for why this beats `QCursor.pos()`. Before the eraser's branch,
         # which returns early, so its sweep can fade the chrome it crosses.
@@ -3134,31 +2660,13 @@ class OverlayWindow(QWidget):
                 + self.eyedropper.region(self.placement.cursor_pos)
             )
 
-        if self._picking_window:
-            # Live preview while armed: a hit sets `selection.rect` to that
-            # window's rect, a miss clears it rather than leaving a
-            # previous preview stuck. None of the resize/stroke/cursor logic
-            # below applies while picking, so this returns unconditionally.
-            found = self._geometry_provider.window_named_at(
-                self.desk.to_absolute(event.position())
-            )
-            self._hovered_window = found
-            rect = None if found is None else found[1]
-            self.set_selection(self.desk.to_local_rect(rect).toRect() if rect is not None else None)
-            self.setCursor(Qt.CursorShape.CrossCursor)
+        if self.picking.window_armed:
+            self.picking.preview_window(event.position())
             super().mouseMoveEvent(event)
             return
 
-        if self._picking_monitor:
-            # Full screen's preview follows the pointer across a bezel
-            # (#53). Repainted only when the monitor under it changes, since
-            # this runs on every pixel of every move; a gap between monitors
-            # highlights nothing.
-            monitor = self.desk.monitor_containing(self.desk.to_absolute(event.position()))
-            if monitor != self._hovered_monitor:
-                self._hovered_monitor = monitor
-                self.update()
-            self.setCursor(Qt.CursorShape.CrossCursor)
+        if self.picking.monitor_armed:
+            self.picking.preview_monitor(event.position())
             super().mouseMoveEvent(event)
             return
 

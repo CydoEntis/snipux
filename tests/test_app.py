@@ -2848,7 +2848,7 @@ class TestAppControllerCapture:
 
         # Identity, not just type: proves the *injected* provider reached
         # the overlay rather than some default of OverlayWindow's own.
-        assert controller._overlay._geometry_provider is provider
+        assert controller._overlay.picking.provider is provider
 
     def test_start_capture_prefetches_desktop_state_beside_the_screenshot(
         self, make_controller, monkeypatch
@@ -2901,7 +2901,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay._geometry_provider is controller._geometry_provider
+        assert controller._overlay.picking.provider is controller._geometry_provider
 
     def test_start_capture_passes_the_controllers_registry_to_the_overlay(self, make_controller):
         # OverlayWindow re-grabs through this same registry for its own
