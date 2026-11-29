@@ -14,7 +14,7 @@ and only for something the user just asked for.
 | Clipboard (`QClipboard`) | Copy, player copy | Written only when the user clicks Copy. Never read in the background; no clipboard history. |
 | Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--history`, `--quit`, `--editor`, `snipux FILE`) hands its request to the running one | Local only, one per user: a socket in `$XDG_RUNTIME_DIR` (in `$TMPDIR` when that is set, `/tmp` when neither is) or a named pipe on Windows. A socket owned by anyone else is never connected to. Carries a command or a file's path, never pixels. |
 | Files | saving captures, `config.json` and friends | Only the save/recording folders, the config folder, and a file the user opened. |
-| `pip` (subprocess) | `snipux --update` | Only when the user runs it. Refused in the standalone exe; an AppImage replaces itself instead (see Linux). |
+| `pip` (subprocess) | `snipux --update` | Only when the user runs it. Refused in the standalone exe, which updates from the tray; an AppImage replaces itself instead (see Linux). |
 | `ffmpeg` (subprocess) | H.264 on Linux, re-encoded WebM, and faster exports | Optional, found on `PATH`, never installed by us. |
 | GitHub Releases API (`urllib`, HTTPS) | the update check, and the download behind Update | One unauthenticated GET, at most once a day plus whenever the tray asks; a second GET of the release file only if the user clicks Update. No token, no identifiers, nothing sent about the machine. |
 | Default browser (`QDesktopServices.openUrl`) | Report a problem | Opens a prefilled GitHub new-issue page. Snipux makes no request itself; the user reads the report in the browser and posts it or not. The crash log goes in only if they say yes. |
@@ -65,6 +65,8 @@ top there.
 | `shell32.SHChangeNotify(SHCNE_ASSOCCHANGED)` | telling Explorer the associations changed | "Open with" updates at once rather than after sign-in. |
 | `Windows.Media.Ocr` via `powershell.exe` | Hide sensitive | On-device. The image goes to a temp `.bmp`, which is deleted after the call. Needs an OCR language installed; greyed with the reason if not. |
 | Self-relocation to `%LOCALAPPDATA%\snipux` | the standalone exe survives a Downloads cleanup | First run only. |
+| A detached start of the downloaded `snipux.exe` (`subprocess`), renames in `%LOCALAPPDATA%\snipux` | the portable exe replacing itself after the user clicks Update | "Updating Snipux…", the tray icon goes and comes back, "Updated to Snipux X." Only when that folder can be written to. The old version is kept in `.replaced` until the new one has come up, and put back if it crashes. |
+| `user32.MessageBoxW` | saying a portable update failed, from a process with no tray icon | One message box, after the version they had has been started again. |
 
 The exe is unsigned, so SmartScreen warns on first run (see
 `docs/releasing.md` for why).

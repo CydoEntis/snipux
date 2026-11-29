@@ -99,8 +99,10 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `dev` The AppImage updates itself from the tray's Update item (and
       `snipux --update`): verified against the release's SHA-256, replaced
       in place, previous version kept as a `.bak`, restarted
-- [ ] `next` The portable `snipux.exe` updating itself -- still told to
-      download the new one
+- [ ] `dev` The portable `snipux.exe` updates itself from the tray's Update
+      item: the verified download waits for the old version to quit, installs
+      itself, and puts the old one back if it does not start. Not yet watched
+      on Windows (TODO.md)
 - [x] `declined` Code signing -- recurring cost out of proportion for a free tool, for now (docs/releasing.md)
 
 ## Platforms

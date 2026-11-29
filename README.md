@@ -370,17 +370,19 @@ change between versions.
 on a new day it asks GitHub whether there is a newer release. If there is, the
 tray says so and its menu item becomes **Update to 1.2.0** — which downloads
 the new version, checks it against the SHA-256 the release published,
-installs it, and starts Snipux again. On Windows that is the installer; on
-Linux it is the AppImage, replaced where it is, with the version you were on
-kept beside it as `Snipux.AppImage.<version>.bak`.
+installs it, and starts Snipux again. On Windows that is the installer, or
+for the portable `snipux.exe` the new `snipux.exe`, with the version you were
+on put back if the new one does not start; on Linux it is the AppImage,
+replaced where it is, with the version you were on kept beside it as `Snipux.AppImage.<version>.bak`.
 
 Nothing installs itself. The check can only put a sentence in the tray; every
 update is a click.
 
 Where that one click is not possible, it tells you what is: `snipux --update`
 for a pip install, `pipx upgrade snipux` for a pipx one, and the file to
-download for a `.deb` or for an AppImage in a folder Snipux cannot write to
-(installing a package needs root, which a tray app should not be asking for).
+download for a `.deb` or for an AppImage or portable exe in a folder Snipux cannot
+write to (installing a package needs root, which a tray app should not be
+asking for).
 
 Those are the only times Snipux touches the network, and nothing is sent but
 the request: no token, no identifiers, nothing about the machine.

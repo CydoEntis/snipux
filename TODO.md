@@ -401,7 +401,7 @@ only recording was driven.
 
 **The portable exe's first run as the tray app.** The portable exe now
 installs itself as the onedir build and finishes every launch from it
-(`platform/windows_portable.py`). Driven for real with `--help` only,
+(`platform/windows_portable/`). Driven for real with `--help` only,
 against a scratch `SNIPUX_INSTALL_DIR`: a first run, a run over an old
 single-file copy, over an older folder build, beside the installer's
 `unins000.exe`, and into a folder that cannot be made. Not watched,
@@ -412,15 +412,41 @@ because each needs the tray app started:
   it, and the downloaded file then deletable;
 - a newer portable exe run while the old one is in the tray. It cannot
   replace a running install: it says so in snipux.log and pokes the
-  running one, so updating is still quit, then run the new file. The tray's
-  Update still sends a portable user to the Releases page for the same
-  reason;
+  running one, so by hand updating is still quit, then run the new file;
 - `snipux.exe --list-backends` typed in a terminal printing there, once;
 - Smart App Control. The portable exe exists for the machines it refuses
   the installer on, and nobody has seen whether it lets the folder exe the
   portable one writes start. If it does not, the trial start fails, the
   log says so, and the exe runs as it did before -- but that fallback has
   only been tested, not watched there.
+
+**The portable exe updating itself.** Built on Linux with the processes and
+the file locks faked, and never run on Windows. To watch it: set
+`SNIPUX_INSTALL_DIR` to a scratch folder, build `dist\snipux.exe` twice with
+two version numbers (both with this code), and run the older one from there.
+A stand-in for the GitHub API (docs/releasing.md, "Trying the update") serves
+the newer one as `snipux.exe` with its `digest`.
+
+1. Tray -> Check for updates -> Update to X. One tray icon goes and comes
+   back, "Updated to Snipux X." shows, Settings names the new version, and the
+   folder holds only `snipux.exe` and `_internal` (and `snipux.ico`). Ten
+   seconds later `%TEMP%\snipux-update-*` is gone.
+2. Again with Settings open and something changed in it; press Cancel. It must
+   say nothing was installed, and picking Update again must work.
+3. Again while recording: it waits for the recording.
+4. Make the new build crash at startup (raise in `become_resident`). The old
+   one must come back, with a message box.
+5. Make the new folder exe fail `--help`. The same, without the new one ever
+   in the folder.
+6. Fill the disk, or deny write on the folder. A message, the old one running.
+7. Hold a file of `_internal` open in another program during the update. The
+   swap must undo itself and the old one start.
+8. The fallback: put the single file itself at `<folder>\snipux.exe` with no
+   `_internal`, run that, and update.
+9. Defender on, and Smart App Control on if a machine has it: how long the
+   tray is frozen between the click and "Updating Snipux…" (it waits up to 45
+   seconds for the download to come up; a few are expected).
+10. A pip install and the installer's build still update as they did.
 
 **Wayland: driven headless, not yet on a physical desk.** On 2026-09-21
 snipux ran end to end in a real GNOME 46 Wayland session. It was

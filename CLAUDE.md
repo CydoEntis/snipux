@@ -61,7 +61,9 @@ snipux/
                 windows/ and hyprland/ by facility; darwin.py raises
                 UnimplementedPlatformError. The one place `sys.platform` is
                 read and the one seam to fill in for a new OS -- see its
-                module docstring. OCR and the portable exe live here too
+                module docstring. OCR and the portable exe
+                (windows_portable/: installing and updating itself) live here
+                too
   capture/      Frame, the backend registry, a file per backend, and
                 geometry/, which says where the windows on the desktop are
   recording/    its twin for video: options, registry, GPU Screen Recorder,

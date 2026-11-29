@@ -206,6 +206,15 @@ installed copy. What worked, on Hyprland:
    the old PID is gone and exactly one new process has the scratch path
    as its `$APPIMAGE`. Stop it by that PID.
 
+**The portable exe's filename is part of the update too.** It looks for
+exactly `snipux.exe` on the release (`windows_portable/update.py`), and
+needs its published SHA-256 the same way. The running version starts that
+file as `snipux.exe --finish-update [single-file]` and waits for it to leave
+a file named `started` beside itself; a `cancelled` file there tells it to
+stop. Those are read by a *different* version of Snipux, so a release that
+changes any of them, or stops carrying the folder build, cannot be updated
+to from the ones before it.
+
 ## Building the Windows exe
 
 SNX-96 produces a standalone `snipux.exe` that runs with no Python
@@ -229,7 +238,7 @@ The portable exe pays that only when the downloaded file itself is run: it
 carries the onedir exe inside it (`_folder_build\snipux.exe`, about 3.5 MB)
 and on first run lays down the same onedir tree in `%LOCALAPPDATA%\snipux`
 from what its bootloader has just unpacked, then finishes every launch from
-there (`snipux/platform/windows_portable.py`). Measured with `--help` on
+there (`snipux/platform/windows_portable/`). Measured with `--help` on
 the build machine: 1.06 s for the old portable exe on every start; now
 1.75 s once per version, 0.13 s from the shortcuts afterwards, and 1.15 s
 if the downloaded file is run again. The download grew from 37.6 to
