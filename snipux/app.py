@@ -1759,11 +1759,9 @@ class AppController:
         self.discard_action = menu.addAction("Discard recording")
         self.discard_action.triggered.connect(self._discard_recording)
         self.discard_action.setEnabled(False)
-        # Asked for, never automatic: nothing here checks on a timer or at
-        # startup (see updates.py). Without this item there is no way at all
-        # to find out a release happened short of visiting the repository,
-        # which is how 1.0.1 could have gone unnoticed by everyone already
-        # running 1.0.0.
+        # Asks now. Snipux also looks once a day by itself (see updates.py),
+        # and all either can do is change this item's text: installing is
+        # only ever a click.
         self.update_action = menu.addAction("Check for updates")
         self.update_action.triggered.connect(self._on_update_action)
         self.report_action = menu.addAction("Report a problem...")

@@ -840,7 +840,7 @@ RECORD_AFTER_DEFAULT = "instant"
 # per-capture, with no way to say what it should default to.
 RECORDING_AFTER = [
     ("instant", "Copy to the clipboard",
-     "The finished video goes to the clipboard and the file is deleted. "
+     "The finished video goes to the clipboard and is kept nowhere else. "
      "Paste it somewhere that accepts a file."),
     ("save", "Save to a folder",
      "The finished video is moved into your recordings folder, under the "
