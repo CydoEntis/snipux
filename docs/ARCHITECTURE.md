@@ -31,7 +31,8 @@ and grab more than once (`docs/design/browser-capture.md`).
 ```text
 entry        handoff.py  ->  app.py (CLI, tray, controller)
                |
-views        chooser.py  overlay.py  flowbars.py  review.py  player.py
+views        editor.py  (holds review.py and player.py)
+             chooser.py  overlay.py  flowbars.py  review.py  player.py
              pin.py  history.py  settings.py  winchrome.py  glass.py
              toolbar.py  popovers.py  watermark.py  overlaychrome.py
              selectionframe.py  inklayers.py  loupe.py  sensitivecheck.py
@@ -110,7 +111,8 @@ snipux/
   marks.py          ink layer and undo/redo, shared by overlay and review
   sensitive.py      finding things to hide (passwords, keys) in recognised text
   textsnap.py       snapping the highlighter to lines of text
-  review.py         the optional post-capture window
+  editor.py         the editor window: every open screenshot and recording
+  review.py         the image editor, a page of that window
   player.py         recording player, trim and export
   pin.py            a snip pinned on top of the screen
   history.py        the history panel of recent copies and saves

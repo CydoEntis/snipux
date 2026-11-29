@@ -73,7 +73,6 @@ from PyQt6.QtGui import (
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtWidgets import (
     QApplication,
-    QFileDialog,
     QLabel,
     QMenu,
     QMessageBox,
@@ -134,15 +133,15 @@ from snipux.recording import (
     RecordingPartsError,
 )
 from snipux.pin import PinWindow
+from snipux.editor import EditorWindow
 from snipux.player import (
     EXPORT_UNAVAILABLE,
     FfmpegExporter,
-    RECORDING_FILTER,
     PlayerWindow,
     TrimState,
     system_ffmpeg,
 )
-from snipux.review import IMAGE_FILTER, ReviewWindow
+from snipux.review import ReviewWindow
 from snipux.settings import SettingsDialog
 
 
@@ -576,7 +575,7 @@ def build_default_geometry_provider() -> GeometryProvider:
 # `PATH` sits outside `_build_parser()`'s mutually exclusive group --
 # argparse has no way to add a positional to one -- so `main()` checks it
 # against every one of the group's own flags by hand. One place, so a flag
-# added to the group later can't be forgotten here. The two editor flags
+# added to the group later can't be forgotten here. The editor flags
 # are the exception, and are not listed: a desktop entry's `Exec` passes
 # the file it was opened with after them.
 _ACTION_FLAGS = (
@@ -644,20 +643,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "tray icon, e.g. stock GNOME without the AppIndicator extension",
     )
     group.add_argument(
-        "--image-editor",
+        "--editor",
         action="store_true",
-        help="open the image editor on its own, to open or drop an image "
-        "into -- or, with PATH, open PATH -- asking an already-running "
-        "Snipux instance to do it if there is one (same rule --snip "
-        "follows)",
+        help="open the editor window, to open or drop a screenshot or a "
+        "recording into -- or, with PATH, open PATH -- asking an "
+        "already-running Snipux instance to do it if there is one (same "
+        "rule --snip follows)",
     )
-    group.add_argument(
-        "--video-editor",
-        action="store_true",
-        help="open the video editor on its own, to open or drop a "
-        "recording into -- or, with PATH, open PATH -- the same way "
-        "--image-editor does",
-    )
+    # From when there were two editors. Not listed, but shortcuts and file
+    # associations made then still pass them.
+    group.add_argument("--image-editor", action="store_true", help=argparse.SUPPRESS)
+    group.add_argument("--video-editor", action="store_true", help=argparse.SUPPRESS)
     group.add_argument(
         "--setup",
         action="store_true",
@@ -1015,7 +1011,11 @@ def main(
         transport.send_settings_request()
         return 0
 
-    editor = "image" if args.image_editor else "video" if args.video_editor else None
+    editor = (
+        "video" if args.video_editor
+        else "image" if args.editor or args.image_editor
+        else None
+    )
     if editor is not None and args.path is None:
         # Same forward-or-become-resident shape as --settings above: the
         # editor opens in the one process that owns the tray, next to every
@@ -1027,7 +1027,7 @@ def main(
             if registry is None:
                 registry = build_default_registry()
             return _become_resident(registry, transport, open_editor_immediately=editor)
-        return _after_delivery(transport.send_editor_request(editor), editor=editor)
+        return _after_delivery(transport.send_editor_request(editor))
 
     if args.path is not None:
         # Same forward-or-become-resident shape as --snip/--settings above,
@@ -1137,7 +1137,8 @@ class Transport(ABC):
     @abstractmethod
     def send_editor_request(self, editor: str) -> Delivery:
         """Ask the primary instance to open an empty editor, "image" or
-        "video" -- `snipux --image-editor`/`--video-editor` with no file.
+        "video" -- `snipux --editor`, or one of the two flags it replaced,
+        with no file.
         """
 
     @abstractmethod
@@ -1596,9 +1597,8 @@ class AppController:
         # fair game for the GC while its window is still on screen.
         self._settings: SettingsDialog | None = None
         self._history_panel: history.HistoryPanel | None = None
-        self._reviews: list[ReviewWindow] = []
+        self._editor: EditorWindow | None = None
         self._pins: list[PinWindow] = []
-        self._players: list[PlayerWindow] = []
         # Set by install_hotkey_listener(), not here -- see its own
         # docstring for why registering the real Windows hotkey is kept out
         # of __init__.
@@ -1653,12 +1653,10 @@ class AppController:
         # The last few things snipux copied, to copy again. Shown and hidden
         # the same way Recent is; output.py holds the list, in memory only.
         self._copy_history_menu = QMenu("Recent copies")
-        # The two editors, reachable without taking a snip or recording
-        # first -- for something taken earlier, or by another tool.
-        self.edit_image_action = menu.addAction("Edit an image...")
-        self.edit_image_action.triggered.connect(self._choose_image_to_edit)
-        self.edit_recording_action = menu.addAction("Edit a recording...")
-        self.edit_recording_action.triggered.connect(self._choose_recording_to_edit)
+        # The editor, reachable without taking a snip or recording first --
+        # for something taken earlier, or by another tool.
+        self.editor_action = menu.addAction("Open editor")
+        self.editor_action.triggered.connect(lambda checked=False: self.open_editor())
         menu.addSeparator()
         self.settings_action = menu.addAction("Settings...")
         self.settings_action.triggered.connect(self.open_settings)
@@ -1778,10 +1776,12 @@ class AppController:
                 if history_action in self._tray_menu.actions():
                     before = history_action
                 else:
-                    before = self.edit_image_action
+                    before = self.editor_action
                 self._tray_menu.insertMenu(before, self._recent_menu)
         elif menu_action in self._tray_menu.actions():
             self._tray_menu.removeAction(menu_action)
+        if self._editor is not None:
+            self._editor.refresh_recent()
 
     def warm_recent_thumbnails(self) -> None:
         """Make the Recent rows' pictures off the UI thread, then put them
@@ -1816,7 +1816,7 @@ class AppController:
         menu_action = self._copy_history_menu.menuAction()
         if items:
             if menu_action not in self._tray_menu.actions():
-                self._tray_menu.insertMenu(self.edit_image_action, self._copy_history_menu)
+                self._tray_menu.insertMenu(self.editor_action, self._copy_history_menu)
         elif menu_action in self._tray_menu.actions():
             self._tray_menu.removeAction(menu_action)
         self._refresh_history_panel()
@@ -1898,29 +1898,6 @@ class AppController:
     def _recopy(self, item) -> None:
         output.recopy(item)
         self._report_shortcut("Copied to clipboard")
-
-    def _choose_image_to_edit(self) -> None:
-        """Tray: pick an image and open it in the review window, the same
-        place `snipux PATH` opens one."""
-        path, _ = QFileDialog.getOpenFileName(
-            None,
-            "Edit an image",
-            str(setup_desktop.load_save_folder()),
-            IMAGE_FILTER,
-        )
-        if path:
-            self.open_image_path(Path(path))
-
-    def _choose_recording_to_edit(self) -> None:
-        """Tray: pick a recording and open it in the player/trim editor."""
-        path, _ = QFileDialog.getOpenFileName(
-            None,
-            "Edit a recording",
-            str(setup_desktop.load_recording_folder()),
-            RECORDING_FILTER,
-        )
-        if path:
-            self._open_player(Path(path))
 
     def _open_recent_capture(self, path: Path) -> None:
         """Open a Recent-section row in the system's default app for it
@@ -2499,49 +2476,65 @@ class AppController:
         Routed in the resident rather than only in the launching process,
         because a forwarded request carries nothing but the path.
 
-        An editor of the right kind standing empty -- opened from the app
-        menu a moment ago -- takes the file, rather than a second window
-        opening beside it.
+        A file already open is shown where it is: a second editor over the
+        same file could save over what the first one did to it.
         """
         if not path.is_file():
             self._warn(f"Could not open {path.name}: there is no file there.")
             return
-        video = editor_for(path) == "video"
-        empty = next(
-            (window for window in (self._players if video else self._reviews) if window.is_empty),
-            None,
-        )
-        if empty is not None:
-            empty.open_path(path)
-            _present(empty)
-        elif video:
+        if self._editor is not None and self._editor.show_open(path):
+            _present(self._editor)
+        elif editor_for(path) == "video":
             self._open_player(path)
         else:
             self.open_image_path(path)
 
-    def open_editor(self, editor: str) -> None:
-        """An editor with nothing in it yet -- `snipux --image-editor` or
-        `--video-editor`, run from an app launcher. Its own empty state
-        offers Open… and a drop target.
+    def open_editor(self, editor: str = "image") -> None:
+        """The editor window -- `snipux --editor`, the app launcher or the
+        tray. `editor` is what an older launcher asked for, from when there
+        were two; both are this one window now.
         """
-        self._show_editor(PlayerWindow() if editor == "video" else ReviewWindow())
+        _present(self._editor_window())
 
-    def _show_editor(self, window: "ReviewWindow | PlayerWindow") -> None:
-        """Hold, wire up and raise a review or player window.
+    def _editor_window(self) -> EditorWindow:
+        """The one editor window, made the first time something needs it.
 
-        Held in a list, not one slot: a parentless widget is fair game for
-        the GC while it is on screen, and several snips or recordings in a
-        row should leave several windows open. A file dropped on the wrong
-        one comes back through `open_path`, which knows where it belongs.
+        Held on `self`: a parentless widget is fair game for the GC while it
+        is on screen. Let go when it is closed, and the pictures in it with
+        it.
         """
-        if isinstance(window, PlayerWindow):
-            self._players.append(window)
-            window.closed.connect(lambda w=window: self._forget_player(w))
+        if self._editor is None:
+            window = EditorWindow(recent=self._existing_recent_captures)
             window.exported.connect(self._on_player_exported)
-        else:
-            self._reviews.append(window)
-            window.closed.connect(lambda w=window: self._forget_review(w))
-        window.otherEditorRequested.connect(self.open_path)
+            window.pageClosed.connect(_release_closed)
+            window.closed.connect(self._forget_editor)
+            self._editor = window
+        return self._editor
+
+    def _forget_editor(self) -> None:
+        self._editor = None
+        _release_closed()
+
+    @property
+    def _reviews(self) -> list[ReviewWindow]:
+        return self._open_pages(ReviewWindow)
+
+    @property
+    def _players(self) -> list[PlayerWindow]:
+        return self._open_pages(PlayerWindow)
+
+    def _open_pages(self, kind: type) -> list:
+        if self._editor is None:
+            return []
+        return [page for page in self._editor.pages if isinstance(page, kind)]
+
+    def _show_editor(self, page: "ReviewWindow | PlayerWindow") -> None:
+        """Show a screenshot or a recording in the editor window, beside
+        whatever else is open in it: several snips in a row should leave
+        several to go back to.
+        """
+        window = self._editor_window()
+        window.add(page)
         _present(window)
 
     def _warn(self, message: str) -> None:
@@ -2557,9 +2550,8 @@ class AppController:
         the full toolbar -- `snipux PATH`'s and a socket-forwarded PATH's
         own equivalent of `_on_captured`'s review branch.
 
-        Always a new window, the same reasoning `_on_captured` already
-        gives for `_reviews` being a list rather than one slot: several
-        files opened in a row should leave several windows open.
+        Added to whatever the editor window has open rather than put in its
+        place: several files opened in a row should leave several open.
 
         `QImageReader` (rather than `QImage(path)` directly) is what makes
         a bad path -- missing, unreadable, not an image Qt recognises --
@@ -2583,7 +2575,7 @@ class AppController:
         `QImage` backed by buffers it owns.
         """
         pin = PinWindow(image.copy(), rect)
-        # Held for the same reason `_reviews` is -- a parentless widget is
+        # Held for the same reason `_editor` is -- a parentless widget is
         # fair game for the GC while its window is still on screen, and
         # several pins at once must each survive independently.
         self._pins.append(pin)
@@ -2859,19 +2851,6 @@ class AppController:
         setup_desktop.add_recent_capture(Path(written))
         self._rebuild_recent_menu()
         self._refresh_history_panel()
-
-    def _forget_player(self, window) -> None:
-        if window in self._players:
-            self._players.remove(window)
-            _release_closed()
-
-    def _forget_review(self, window) -> None:
-        """Drop a closed review window, so a long session doesn't
-        accumulate every snip it ever took.
-        """
-        if window in self._reviews:
-            self._reviews.remove(window)
-            _release_closed()
 
     def _on_recording_requested(
         self,
@@ -4735,8 +4714,8 @@ def _become_resident(
     `open_path_immediately` are what tell the four callers apart -- a bare
     launch opens idle to the tray, `--snip` opens the overlay right away,
     `--settings` opens Settings right away, `PATH` opens it in its editor
-    right away, and `--image-editor`/`--video-editor`
-    (`open_editor_immediately`) open that editor empty, each the same as if
+    right away, and `--editor`
+    (`open_editor_immediately`) opens the editor window, each the same as if
     it had forwarded its request to an instance that was already up.
 
     `install_hotkey_listener()` runs here, once, for the same reason: this
@@ -4843,7 +4822,7 @@ def _present(window: QWidget) -> None:
     platform.current.take_keyboard_focus(window)
 
 
-def _after_delivery(delivery: Delivery, *, editor: str | None = None, path: Path | None = None) -> int:
+def _after_delivery(delivery: Delivery, *, path: Path | None = None) -> int:
     """Finish an editor request a resident was sent. Only a resident that
     hung up, or could not be reached, means opening the editor here: one
     that is busy has the request, and a second editor would be a duplicate.
@@ -4853,13 +4832,11 @@ def _after_delivery(delivery: Delivery, *, editor: str | None = None, path: Path
     if delivery is Delivery.NO_ANSWER:
         print(handoff.BUSY_MESSAGE, file=sys.stderr)
         return 0
-    return _open_editor_here(editor=editor, path=path, older=delivery is Delivery.IGNORED)
+    return _open_editor_here(path=path, older=delivery is Delivery.IGNORED)
 
 
-def _open_editor_here(
-    *, editor: str | None = None, path: Path | None = None, older: bool
-) -> int:
-    """Open an editor in this process, because the resident will not: it
+def _open_editor_here(*, path: Path | None = None, older: bool) -> int:
+    """Open the editor window in this process, because the resident will not: it
     is a Snipux from before the editors (`older`), left running by an
     upgrade, which dropped the request without a word -- or it went away
     between this launch finding it and asking it.
@@ -4879,9 +4856,7 @@ def _open_editor_here(
     else:
         message = "snipux: could not reach the running Snipux, so this editor opened on its own."
     print(message, file=sys.stderr)
-    if path is not None:
-        editor = editor_for(path)
-    window = PlayerWindow() if editor == "video" else ReviewWindow()
+    window = EditorWindow()
     if path is not None:
         window.open_path(path)
     _present(window)

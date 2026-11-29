@@ -18,8 +18,8 @@ issue that shows a problem the current approach cannot handle.
 | Handled failures       | `snipux.log`, beside `config.json`                       |
 | Snips                  | `save_folder` setting, default `~/Pictures/snipux`       |
 | Recordings             | `recording_folder` setting, default `~/Videos/snipux`    |
-| Linux desktop entries  | `$XDG_DATA_HOME/applications` (`snipux.desktop` and the two editors' `snipux-image-editor.desktop`, `snipux-video-editor.desktop`), `$XDG_CONFIG_HOME/autostart`, `$XDG_DATA_HOME/icons/hicolor` |
-| Windows shortcuts      | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` (`snipux.lnk`, `Snipux Image Editor.lnk`, `Snipux Video Editor.lnk`, + Startup) |
+| Linux desktop entries  | `$XDG_DATA_HOME/applications` (`snipux.desktop` and the editor's `snipux-editor.desktop`; `snipux-image-editor.desktop` and `snipux-video-editor.desktop`, which it replaced, are kept hidden where they already exist), `$XDG_CONFIG_HOME/autostart`, `$XDG_DATA_HOME/icons/hicolor` |
+| Windows shortcuts      | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` (`snipux.lnk`, `Snipux Editor.lnk`, + Startup) |
 | Windows Open with      | `HKCU\Software\Classes`: `Snipux.ImageEditor`, `Snipux.VideoEditor`, `Applications\<launcher>.exe`, and one value under each suffix's `OpenWithProgids` |
 | Windows exe + icon     | `%LOCALAPPDATA%\snipux`: `snipux.exe`, its libraries in `_internal\`, `snipux.ico` |
 
@@ -74,7 +74,7 @@ instant_saves               recording_frame_rate        watermark_color
 integration_revision        remember_tool               watermark_font
 integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
-                                                        watermark_text
+editor_sidebar                                          watermark_text
 ```
 
 ### Rules

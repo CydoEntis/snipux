@@ -37,7 +37,7 @@
 ;    more trust than it needs.
 ;
 ; 3. It creates no shortcuts or registry entries of its own. snipux writes
-;    its own Start Menu entry, Startup entry, the two editors' Start Menu
+;    its own Start Menu entry, Startup entry, the editor's Start Menu
 ;    entries, their per-user "Open with" registrations, the icon and the
 ;    Ctrl+Alt+S binding on first launch (`run_first_launch_setup`), and a
 ;    second set written here would be a second thing to keep in step with

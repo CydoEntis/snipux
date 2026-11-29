@@ -1819,6 +1819,8 @@ class PlayerWindow(WinWindow):
     # likely: the controller decides where it goes. Unconnected, the drop
     # is refused here.
     otherEditorRequested = pyqtSignal(object)
+    # The first frame of a recording is on screen.
+    pictureReady = pyqtSignal()
 
     def __init__(
         self,
@@ -1975,6 +1977,7 @@ class PlayerWindow(WinWindow):
         stack = QVBoxLayout(status)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(5)
+        stack.addStretch()
 
         state_row = QHBoxLayout()
         state_row.setContentsMargins(0, 0, 0, 0)
@@ -1991,7 +1994,10 @@ class PlayerWindow(WinWindow):
         self.path_label = QLabel()
         self.path_label.setFont(_mono_font(11.5))
         self.path_label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
+        # Cut to fit, so it is never what stops the window getting smaller.
+        self.path_label.setMinimumWidth(1)
         stack.addWidget(self.path_label)
+        stack.addStretch()
         self.footer_left.addWidget(status)
 
         self.open_button = SecondaryButton("Open…")
@@ -2073,6 +2079,29 @@ class PlayerWindow(WinWindow):
     def is_empty(self) -> bool:
         """Opened on its own, with no recording loaded into it yet."""
         return self.path is None
+
+    @property
+    def has_unsaved_work(self) -> bool:
+        return self.path is not None and not self._saved
+
+    def discard_unsaved_work(self) -> None:
+        self._saved = True
+
+    @property
+    def document_path(self) -> Path | None:
+        return self.path
+
+    def document_thumbnail(self) -> QImage | None:
+        """The frame on screen, once one has been decoded."""
+        return self.canvas.current_frame()
+
+    def embed(self, parent: QWidget) -> None:
+        super().embed(parent)
+        # The host has the one Open….
+        self.open_button.hide()
+
+    def pause(self) -> None:
+        self.player.pause()
 
     def _show_video_page(self, has_video: bool) -> None:
         self._pages.setCurrentWidget(self._editor if has_video else self._empty)
@@ -2171,7 +2200,10 @@ class PlayerWindow(WinWindow):
             return
         image = frame.toImage()
         if not image.isNull():
+            first = self.canvas.current_frame() is None
             self.canvas.set_frame(image)
+            if first:
+                self.pictureReady.emit()
 
     def _on_position(self, milliseconds: int) -> None:
         seconds = milliseconds / 1000
@@ -2289,7 +2321,7 @@ class PlayerWindow(WinWindow):
 
     def _sync_chrome(self) -> None:
         if self.path is None:
-            self.title_detail.setText("")
+            self.set_detail("")
             self.status_icon.clear()
             self.status_label.setText("No recording open")
             self.status_label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
@@ -2303,7 +2335,7 @@ class PlayerWindow(WinWindow):
         # contradicts the exporter, which already honours the real one.
         detail.append(f"{self._source_fps:g} fps")
         detail.append(format_clock(self.state.duration))
-        self.title_detail.setText(" · ".join(detail))
+        self.set_detail(" · ".join(detail))
 
         pending = "No pending edits" if self._saved else "Unsaved trim"
         colour = tokens.Win.TEXT_FAINT if self._saved else _C.DIRTY_FG
@@ -2397,6 +2429,7 @@ class PlayerWindow(WinWindow):
         super().resizeEvent(event)
         self._place_floating()
         self._elide_path()
+        self._fit_status()
 
     def _elide_path(self) -> None:
         """Fit the path into whatever the footer left it.
@@ -2408,9 +2441,8 @@ class PlayerWindow(WinWindow):
         shown = self._last_export or self.path
         full = output.display_path(shown) if shown is not None else ""
         metrics = QFontMetrics(self.path_label.font())
-        available = max(80, self.path_label.width())
         self.path_label.setText(
-            metrics.elidedText(full, Qt.TextElideMode.ElideLeft, available)
+            metrics.elidedText(full, Qt.TextElideMode.ElideLeft, self.footer_text_width())
         )
         self.path_label.setToolTip(full)
 
@@ -2552,6 +2584,9 @@ class PlayerWindow(WinWindow):
 
     def choose_file(self) -> None:
         """Open… and Ctrl+O: pick a recording and load it into this window."""
+        if self.embedded:
+            self.openFileRequested.emit()
+            return
         folder = (
             self.path.parent if self.path is not None else setup_desktop.load_recording_folder()
         )
@@ -2725,13 +2760,22 @@ class PlayerWindow(WinWindow):
         colour = _C.SAVED_FG if ok else _C.DIRTY_FG
         self.status_label.setText(message)
         self.status_label.setStyleSheet(f"color: {colour};")
-        # Same reason as the trim readout: without a claimed width the
-        # footer's stretch squeezed "Edited — not exported" down to
-        # "Edited", which says something quite different.
-        self.status_label.setMinimumWidth(self.status_label.sizeHint().width())
+        self.status_label.setToolTip(message)
+        self._fit_status()
         self.status_icon.setPixmap(
             design.icon("check" if ok else "pen", QColor(colour)).pixmap(QSize(14, 14))
         )
+
+    def _fit_status(self) -> None:
+        # Same reason as the trim readout: without a claimed width the
+        # footer's stretch squeezed "Edited — not exported" down to
+        # "Edited", which says something quite different.
+        #
+        # Up to the room there is: a reason a file will not play can be a
+        # sentence long, and pushed the buttons off the window. The icon
+        # and the gap after it come out of that room.
+        room = self.footer_text_width() - 14 - 7
+        self.status_label.setMinimumWidth(min(self.status_label.sizeHint().width(), room))
 
     def _report(self, message: str, *, ok: bool, busy: bool = False) -> None:
         self._set_status(message, ok=ok)

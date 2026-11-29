@@ -69,13 +69,14 @@ if grep -q '__SNIPUX_LAUNCHER__' "$STAGE/usr/share/applications/snipux.desktop" 
     exit 1
 fi
 
-# The two editors' entries, for "Open With" on images and recordings. Same
+# The editor's entry, for "Open With" on images and recordings, and the two
+# hidden ones it replaced, which somebody may have made their default. Same
 # filenames as the per-user copies --setup writes, for the same reason.
-for editor in image video; do
-    entry="snipux-$editor-editor.desktop"
+for editor in editor image-editor video-editor; do
+    entry="snipux-$editor.desktop"
     sed 's|__SNIPUX_LAUNCHER__|/usr/bin/snipux|g' \
         "$REPO_ROOT/snipux/$entry" > "$STAGE/usr/share/applications/$entry"
-    if ! grep -q "^Exec=/usr/bin/snipux --$editor-editor %f$" "$STAGE/usr/share/applications/$entry"; then
+    if ! grep -q "^Exec=/usr/bin/snipux --$editor %f$" "$STAGE/usr/share/applications/$entry"; then
         echo "error: the Exec placeholder in snipux/$entry was not substituted." >&2
         exit 1
     fi

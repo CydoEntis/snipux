@@ -53,11 +53,11 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Recent copies in the tray: the last 10 copies, in memory only
 - [x] `done` History panel: copies and saves with big previews (click the tray icon)
 - [x] `done` Edit an image or a recording from the tray
-- [x] `done` The image and video editors as apps of their own: `snipux FILE`
-      by type, `--image-editor`/`--video-editor`, an empty state, Open… and
-      drag-and-drop, launcher entries and "Open with" on Linux and Windows
+- [x] `done` One editor window over every open screenshot and recording, with
+      open and recent files as thumbnails beside it (#107): `snipux FILE` by
+      type, `--editor`, Open… and drag-and-drop, a launcher entry and "Open
+      with" on Linux and Windows
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
-- [ ] `now` Recent captures as thumbnails in a window (#107)
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 
 ## Record

@@ -49,7 +49,10 @@ ROUTED_OPEN_PREFIX = b"P"
 ACK = b"K"
 ACKED_REQUESTS = (*EDITOR_REQUESTS.values(), ROUTED_OPEN_PREFIX)
 
-_EDITOR_FLAGS = {"--image-editor": "image", "--video-editor": "video"}
+# The two from when there were two editors stay, for the shortcuts and file
+# associations that pass them. `--editor` asks with the image editor's byte,
+# so a resident from before it is still a resident that understands.
+_EDITOR_FLAGS = {"--editor": "image", "--image-editor": "image", "--video-editor": "video"}
 _REQUESTS = {
     "--snip": SNIP_REQUEST,
     "--settings": SETTINGS_REQUEST,
@@ -111,8 +114,8 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
     """Send the request `arguments` names to a running resident, and say
     whether it was delivered.
 
-    Only a lone `--snip`, `--settings`, `--image-editor`,
-    `--video-editor`, or the path of an existing file an editor opens
+    Only a lone `--snip`, `--settings`, `--editor` (or the older
+    `--image-editor`, `--video-editor`), or the path of an existing file an editor opens
     (alone, or after one of the editor flags) is a request; anything else
     belongs to the full CLI. False whenever the
     resident cannot be reached this way, or hangs up on a request that
@@ -125,7 +128,7 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
         and arguments[0] in _EDITOR_FLAGS
         and not arguments[1].startswith("-")
     ):
-        # `--image-editor %f` from a desktop entry, given a file: the file
+        # `--editor %f` from a desktop entry, given a file: the file
         # opens in whichever editor its type calls for, as a bare path does.
         arguments = arguments[1:]
     if len(arguments) != 1:
