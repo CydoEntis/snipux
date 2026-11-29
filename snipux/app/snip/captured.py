@@ -73,6 +73,10 @@ class CapturedSnips:
         else:
             self._confirm(path)
 
+    def open_unsaved(self, image) -> None:
+        """Open a picture that is nowhere else, so closing it asks first."""
+        self._review(image, None, unsaved=True)
+
     def _review(self, image, path: Path | None, *, unsaved: bool) -> None:
         # A copy of the image, not the overlay's own: the overlay is about
         # to close, and `rendered_image()` hands back a QImage backed by

@@ -236,6 +236,7 @@ class TestCaptureChooser:
         # window likewise.
         overlay.chooser.set_browser_available(True)
         overlay.chooser.set_active_window_available(True)
+        overlay.chooser.set_scroll_available(True)
         fired = []
         overlay.chooser.fireImmediately.connect(fired.append)
 

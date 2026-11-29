@@ -23,6 +23,7 @@ from snipux.app.recorder.recovery import LeftoverTakes
 from snipux.app.recorder.takes import sweep_recording_temp_dir
 from snipux.app.registries import build_default_geometry_provider
 from snipux.app.screens import Screens
+from snipux.app.scrolling.flow import ScrollFlow
 from snipux.app.settings_window import SettingsWindow, report_problem
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.snip.captured import CapturedSnips
@@ -119,11 +120,12 @@ class AppController:
         self.captured = CapturedSnips(
             self.overlay, self.saves, self.editors, self.notices
         )
+        self.scrolling = ScrollFlow(registry, screens, self.captured, self.notices)
         if geometry_provider is None:
             geometry_provider = build_default_geometry_provider()
         self.snips = SnipFlow(
             registry, geometry_provider, screens, self.overlay, self.recording,
-            self.captured, self.pins, self.notices,
+            self.scrolling, self.captured, self.pins, self.notices,
         )
 
     def _build_updating(self) -> None:
@@ -200,6 +202,7 @@ class AppController:
         # Here and not only in `aboutToQuit`, while there is still an event
         # loop to keep the screen alive and a tray to say where it went.
         self.recording.save_before_quitting()
+        self.scrolling.open_before_quitting()
         # Closes every window first, so one with work to lose can refuse.
         QApplication.instance().quit()
 
@@ -253,6 +256,8 @@ class AppController:
         """Why snipux cannot be replaced by a new version just now."""
         if self.recording.state.is_running:
             return "A recording is running."
+        if self.scrolling.is_running:
+            return "A scrolling screenshot is being taken."
         if self.recording.is_converting or self.editors.is_exporting:
             return "A recording is still being exported."
         return None

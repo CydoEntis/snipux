@@ -80,6 +80,7 @@ def near(image, hex_colour, tolerance=28):
 def every_mode_available(chooser):
     chooser.set_browser_available(True)
     chooser.set_active_window_available(True)
+    chooser.set_scroll_available(True)
     chooser.set_last_region(QSizeF(640, 480))
 
 

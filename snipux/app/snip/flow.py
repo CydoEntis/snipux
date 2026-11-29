@@ -12,6 +12,7 @@ from snipux.app.notices import Notices
 from snipux.app.pins import Pins
 from snipux.app.recorder.flow import RecordingFlow
 from snipux.app.screens import Screens
+from snipux.app.scrolling.flow import ScrollFlow
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.timing import SnipTiming
@@ -31,6 +32,7 @@ class SnipFlow:
         screens: Screens,
         overlay: OpenOverlay,
         recording: RecordingFlow,
+        scrolling: ScrollFlow,
         captured: CapturedSnips,
         pins: Pins,
         notices: Notices,
@@ -40,6 +42,7 @@ class SnipFlow:
         self._screens = screens
         self._overlay = overlay
         self._recording = recording
+        self._scrolling = scrolling
         self._captured = captured
         self._pins = pins
         self._notices = notices
@@ -47,6 +50,8 @@ class SnipFlow:
 
     def start(self) -> None:
         if self._recording.takes_snip_request():
+            return
+        if self._scrolling.takes_snip_request():
             return
         self._recording.make_way_for_a_snip()
         if self._surface_the_open_overlay():
@@ -140,6 +145,7 @@ class SnipFlow:
             # is armed that is Record. Without it Enter fell through to the
             # stills path and copied a *screenshot* of the region.
             on_recording_start=self._recording.begin,
+            on_scrolling_requested=self._scrolling.request,
             # The bar follows the armed region as its handles reframe it.
             on_recording_reframed=self._recording.reframe,
             # Choosing a fresh region on another Wayland output abandons

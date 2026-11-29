@@ -106,6 +106,7 @@ class Picking(OverlayPart):
             tokens.BROWSER_MODE: self._select_browser_tab,
             tokens.ACTIVE_WINDOW_MODE: self._select_active_window,
             tokens.LAST_REGION_MODE: self.window.last_region.select,
+            tokens.SCROLL_MODE: self.window.scrolling.begin,
         }.get(mode, self._begin_region)
         begin()
         self.window.apply_idle_cursor()
@@ -133,15 +134,18 @@ class Picking(OverlayPart):
         window = self.window
         if not self.provider.is_available():
             window.notices.say("window", "Window capture isn't available on this session")
-            fallback = design.tokens.CAPTURE_MODES[0][0]  # "Region"
-            self._show_mode(fallback)
-            window.menus.capture.set_mode(fallback)
+            self.fall_back_to_region()
             return
         self.window_armed = True
         # What was selected before is not a preview, and must not stand
         # until the first hover.
         window.set_selection(None)
         window.choosing.sync()
+
+    def fall_back_to_region(self) -> None:
+        fallback = design.tokens.CAPTURE_MODES[0][0]
+        self._show_mode(fallback)
+        self.window.menus.capture.set_mode(fallback)
 
     def confirm_window(self, pos: QPointF) -> None:
         """Take the window under `pos` (window-local). A miss leaves the mode

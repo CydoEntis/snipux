@@ -61,6 +61,10 @@ class Choosing(OverlayPart):
             if window.picking.provider.is_available()
             else design.tokens.ACTIVE_WINDOW_UNSUPPORTED,
         )
+        chooser.set_scroll_available(
+            platform.current.follows_scrolling(),
+            platform.current.scrolling_unavailable_reason(),
+        )
         # Whether Full screen fires on the pick or arms. The monitors this
         # window covers: no others can be offered from here.
         chooser.set_monitor_count(len(window.desk.monitors))
