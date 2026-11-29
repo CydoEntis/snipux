@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PyQt6 import sip
 from PyQt6.QtCore import QRect, Qt, pyqtSignal
 from PyQt6.QtGui import QCursor, QGuiApplication, QKeyEvent
 from PyQt6.QtWidgets import (
@@ -143,6 +144,16 @@ class HistoryPanel(QWidget):
 
     def _on_card_open(self) -> None:
         self.open_requested.emit(self.sender().entry)
+
+    def is_gone(self) -> bool:
+        """Whether Qt has deleted it. For whoever keeps the panel to ask when
+        `destroyed` says one went, which need not be the one it still has.
+
+        Asked from a bound method, never known from a lambda holding the
+        panel: when both are garbage together Python clears the lambda's
+        variables first, `destroyed` then calls it, and that is fatal.
+        """
+        return sip.isdeleted(self)
 
     # -- on screen ----------------------------------------------------------
 

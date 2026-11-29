@@ -2193,13 +2193,13 @@ class AppController:
         panel = history.HistoryPanel(self._live_copy_history(), self._existing_recent_captures())
         panel.copy_requested.connect(self._on_history_copy)
         panel.open_requested.connect(self._on_history_open)
-        panel.destroyed.connect(lambda *_: self._forget_history_panel(panel))
+        panel.destroyed.connect(self._forget_history_panel)
         self._history_panel = panel
         panel.show_beside_tray()
         platform.current.take_keyboard_focus(panel)
 
-    def _forget_history_panel(self, panel) -> None:
-        if self._history_panel is panel:
+    def _forget_history_panel(self) -> None:
+        if self._history_panel is not None and self._history_panel.is_gone():
             self._history_panel = None
 
     def _existing_recent_captures(self) -> list[Path]:
