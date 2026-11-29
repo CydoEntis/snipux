@@ -27,7 +27,7 @@ issue that shows a problem the current approach cannot handle.
 
 The settings folder is `$XDG_CONFIG_HOME/snipux`, falling back to
 `~/.config/snipux` -- on every OS, Windows included, so one folder backs up
-everything. `setup_desktop.config_path()` is the one function that knows it.
+everything. `config/store.py` is the one module that knows it.
 
 `%LOCALAPPDATA%\snipux` holds the same thing whichever download put it
 there. The installer writes `snipux.exe`, `_internal\` and its own
@@ -125,8 +125,9 @@ it. Snips and recordings are never touched.
 ### Adding a setting
 
 1. `load_<key>(config_dir=None)` with a sensible default and type checks.
-2. `save_<key>(value, config_dir=None) -> bool` via `_write_config`.
-3. A row in `settings.py`.
+2. `save_<key>(value, config_dir=None) -> bool` via `store.write`, in the `config/` module it
+   belongs to, re-exported by `config/__init__.py` and `setup_desktop`.
+3. A control on its page in `settings/`, and its name in that page's `values`.
 4. Tests with `tmp_path` as `config_dir`: default, round trip, and a
    corrupt or wrong-typed value.
 

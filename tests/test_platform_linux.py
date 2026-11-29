@@ -90,12 +90,12 @@ class TestLinuxPlatform:
         assert calls == ["called"]
 
     def test_bind_shortcut_binds_via_the_located_console_script(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(setup_desktop, "is_hyprland_session", lambda: False)
+        monkeypatch.setattr(setup_desktop.hyprland, "is_hyprland_session", lambda: False)
         exec_path = tmp_path / "snipux"
         monkeypatch.setattr(setup_desktop, "find_console_script", lambda: exec_path)
         calls = []
         monkeypatch.setattr(
-            setup_desktop,
+            setup_desktop.gnome,
             "bind_gnome_shortcut",
             lambda path, shortcut=None: calls.append((path, shortcut)) or "bound it",
         )
@@ -106,14 +106,14 @@ class TestLinuxPlatform:
         assert calls == [(exec_path, "Alt+Print")]
 
     def test_bind_shortcut_defaults_to_the_remembered_shortcut(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(setup_desktop, "is_hyprland_session", lambda: False)
+        monkeypatch.setattr(setup_desktop.hyprland, "is_hyprland_session", lambda: False)
         # No shortcut passed in -- bind_gnome_shortcut's own None default
         # (fall back to load_shortcut()) must reach it untouched.
         exec_path = tmp_path / "snipux"
         monkeypatch.setattr(setup_desktop, "find_console_script", lambda: exec_path)
         calls = []
         monkeypatch.setattr(
-            setup_desktop,
+            setup_desktop.gnome,
             "bind_gnome_shortcut",
             lambda path, shortcut=None: calls.append(shortcut) or "bound it",
         )
@@ -133,8 +133,8 @@ class TestLinuxPlatform:
         assert "not re-bound" in result
 
     def test_unbind_shortcut_delegates_to_unbind_gnome_shortcut(self, monkeypatch):
-        monkeypatch.setattr(setup_desktop, "is_hyprland_session", lambda: False)
-        monkeypatch.setattr(setup_desktop, "unbind_gnome_shortcut", lambda: "removed it")
+        monkeypatch.setattr(setup_desktop.hyprland, "is_hyprland_session", lambda: False)
+        monkeypatch.setattr(setup_desktop.gnome, "unbind_gnome_shortcut", lambda: "removed it")
 
         assert linux.LinuxPlatform().unbind_shortcut() == "removed it"
 

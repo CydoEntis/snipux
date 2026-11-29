@@ -95,7 +95,7 @@ class TestStartingAtLogin:
     def test_linux_reads_and_writes_the_autostart_entry(self, monkeypatch, tmp_path):
         monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
         monkeypatch.setattr(
-            setup_desktop, "find_console_script", lambda name="snipux": Path("/opt/snipux")
+            setup_desktop.autostart, "find_console_script", lambda name="snipux": Path("/opt/snipux")
         )
         current = linux.LinuxPlatform()
 
