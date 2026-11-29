@@ -5,7 +5,8 @@ mark is, and the menu that picks its corner and strength.
 bar carries from one snip to the next; `watermark_content` and
 `watermark_text_style` read what the mark is from Settings; `WatermarkMenu`
 is what the bar's watermark notch opens. The mark itself is
-`shapes.Watermark`.
+`shapes.Watermark`, which the live preview and the export both paint.
+docs/design/bars/README.md, "Watermark is not a tool", is the design.
 
 Separate from `overlay.py` because none of it is about the frozen frame: it
 is one feature's settings and its one menu, and it changes when the
@@ -33,15 +34,6 @@ from PyQt6.QtWidgets import (
 
 from snipux import design, glass, setup_desktop
 from snipux.toolbar import _Chrome
-
-
-# ---------------------------------------------------------------------------
-# The watermark (#69)
-# ---------------------------------------------------------------------------
-# docs/design/bars/README.md, "Watermark is not a tool": a toggle on the
-# stills bar, a notch for where the mark goes and how strongly, and what the
-# mark is in Settings. The mark itself is `shapes.Watermark`, which the live
-# preview and the export both paint.
 
 
 @dataclass
@@ -160,9 +152,13 @@ class _CornerButton(QPushButton):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        self._paint_ground(painter)
+        self._paint_capture(painter)
+        painter.end()
+
+    def _paint_ground(self, painter: QPainter) -> None:
         metric = design.tokens.WatermarkMetric
         colour = design.watermark_color
-
         if self._selected:
             fill = colour("CORNER_ON_BG")
         elif self._hovered:
@@ -177,6 +173,9 @@ class _CornerButton(QPushButton):
             metric.CORNER_RADIUS,
         )
 
+    def _paint_capture(self, painter: QPainter) -> None:
+        metric = design.tokens.WatermarkMetric
+        colour = design.watermark_color
         frame_w, frame_h = metric.CORNER_FRAME
         frame = QRectF(
             (self.width() - frame_w) / 2, (self.height() - frame_h) / 2, frame_w, frame_h
@@ -200,7 +199,6 @@ class _CornerButton(QPushButton):
         painter.drawRoundedRect(
             QRectF(left, top, dot_w, dot_h), metric.CORNER_DOT_RADIUS, metric.CORNER_DOT_RADIUS
         )
-        painter.end()
 
 
 class WatermarkMenu(_Chrome):
@@ -222,28 +220,37 @@ class WatermarkMenu(_Chrome):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         tokens = design.tokens
         metric = tokens.WatermarkMetric
-        fonts = tokens.WatermarkFont
         pad_v, pad_h = metric.MENU_PAD
         border = tokens.BarMetric.BORDER
         # Border-box, as the handoff insists: the width is the menu's whole
         # outside edge, padding and border included.
         self.setFixedWidth(metric.MENU_W)
-        content_w = metric.MENU_W - 2 * (pad_h + border)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(pad_h + border, pad_v + border, pad_h + border, pad_v + border)
         layout.setSpacing(metric.MENU_SECTION_GAP)
+        layout.addLayout(self._build_corners())
+        layout.addLayout(self._build_opacity())
+        layout.addWidget(self._build_note(metric.MENU_W - 2 * (pad_h + border)))
 
+        self._corner = tokens.WATERMARK["default_corner"]
+        self.set_corner(self._corner)
+        self._refresh_readout()
+        self.resize(self.sizeHint())
+
+    def _build_corners(self) -> QVBoxLayout:
+        tokens = design.tokens
+        metric = tokens.WatermarkMetric
         corners = QVBoxLayout()
         corners.setContentsMargins(0, 0, 0, 0)
         corners.setSpacing(metric.MENU_LABEL_GAP)
-        heading = QLabel("Corner".upper(), self)
-        heading_font = _watermark_menu_font(fonts.SECTION)
-        heading_font.setLetterSpacing(
-            QFont.SpacingType.AbsoluteSpacing, fonts.SECTION_TRACKING * fonts.SECTION[0]
+        heading = self._build_label("Corner".upper(), "SECTION", "SECTION_FG")
+        font = heading.font()
+        font.setLetterSpacing(
+            QFont.SpacingType.AbsoluteSpacing,
+            tokens.WatermarkFont.SECTION_TRACKING * tokens.WatermarkFont.SECTION[0],
         )
-        heading.setFont(heading_font)
-        heading.setStyleSheet(f"color: {design.watermark_color('SECTION_FG').name()};")
+        heading.setFont(font)
         corners.addWidget(heading)
 
         grid = QGridLayout()
@@ -258,15 +265,14 @@ class WatermarkMenu(_Chrome):
             self._corner_buttons[corner] = button
             grid.addWidget(button, index // 2, index % 2)
         corners.addLayout(grid)
-        layout.addLayout(corners)
+        return corners
 
+    def _build_opacity(self) -> QHBoxLayout:
+        tokens = design.tokens
         opacity = QHBoxLayout()
         opacity.setContentsMargins(0, 0, 0, 0)
-        opacity.setSpacing(metric.OPACITY_GAP)
-        label = QLabel("Opacity", self)
-        label.setFont(_watermark_menu_font(fonts.LABEL))
-        label.setStyleSheet(f"color: {design.watermark_color('LABEL_FG').name()};")
-        opacity.addWidget(label)
+        opacity.setSpacing(tokens.WatermarkMetric.OPACITY_GAP)
+        opacity.addWidget(self._build_label("Opacity", "LABEL", "LABEL_FG"))
         self._slider = QSlider(Qt.Orientation.Horizontal, self)
         low, high = tokens.WATERMARK["opacity_range"]
         self._slider.setRange(low, high)
@@ -274,29 +280,28 @@ class WatermarkMenu(_Chrome):
         self._slider.setToolTip("Watermark opacity")
         self._slider.valueChanged.connect(self._on_slider_moved)
         opacity.addWidget(self._slider, 1)
-        self._readout = QLabel(self)
-        self._readout.setFont(_watermark_menu_font(fonts.READOUT, mono=True))
-        self._readout.setStyleSheet(f"color: {design.watermark_color('READOUT_FG').name()};")
-        self._readout.setMinimumWidth(metric.READOUT_MIN_W)
+        self._readout = self._build_label("", "READOUT", "READOUT_FG", mono=True)
+        self._readout.setMinimumWidth(tokens.WatermarkMetric.READOUT_MIN_W)
         self._readout.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         opacity.addWidget(self._readout)
-        layout.addLayout(opacity)
+        return opacity
 
-        self._note = QLabel(tokens.WATERMARK_MENU_NOTE, self)
+    def _build_note(self, width: int) -> QLabel:
+        self._note = self._build_label(design.tokens.WATERMARK_MENU_NOTE, "NOTE", "NOTE_FG")
         self._note.setWordWrap(True)
-        self._note.setFont(_watermark_menu_font(fonts.NOTE))
-        self._note.setStyleSheet(f"color: {design.watermark_color('NOTE_FG').name()};")
         # Fixed at the height its wrapped lines take at the menu's own width:
         # a wrapping label reports one line's height to a layout that has not
         # given it a width yet, and the menu would come out a line short.
-        self._note.setFixedWidth(content_w)
-        self._note.setFixedHeight(self._note.heightForWidth(content_w))
-        layout.addWidget(self._note)
+        self._note.setFixedWidth(width)
+        self._note.setFixedHeight(self._note.heightForWidth(width))
+        return self._note
 
-        self._corner = tokens.WATERMARK["default_corner"]
-        self.set_corner(self._corner)
-        self._refresh_readout()
-        self.resize(self.sizeHint())
+    def _build_label(self, text: str, font: str, colour: str, *, mono: bool = False) -> QLabel:
+        """A label in the `WatermarkFont` and watermark colour so named."""
+        label = QLabel(text, self)
+        label.setFont(_watermark_menu_font(getattr(design.tokens.WatermarkFont, font), mono))
+        label.setStyleSheet(f"color: {design.watermark_color(colour).name()};")
+        return label
 
     @property
     def corner(self) -> str:

@@ -100,10 +100,6 @@
  "snipux/player.py::PlayerWindow.keyPressEvent": 65,
  "snipux/player.py::PlayerWindow.run_export": 72,
  "snipux/player.py::_RowButton.paintEvent": 60,
- "snipux/popovers.py": 1394,
- "snipux/popovers.py::StylePopover.__init__": 71,
- "snipux/popovers.py::_CaptureModeRow.__init__": 63,
- "snipux/popovers.py::_FamilyRow.paintEvent": 77,
  "snipux/recording.py": 2436,
  "snipux/recording.py::GpuScreenRecorderBackend.start": 56,
  "snipux/recording.py::GnomeScreencastBackend._assemble": 89,
@@ -138,7 +134,6 @@
  "snipux/textsnap.py": 514,
  "snipux/textsnap.py::text_bands": 51,
  "snipux/textsnap.py::_lines_swept": 59,
- "snipux/watermark.py::WatermarkMenu.__init__": 80,
  "snipux/winchrome.py": 1025,
  "snipux/winchrome.py::WinWindow.__init__": 55,
  "snipux/winchrome.py::WinWindow._handle_edge_event": 53

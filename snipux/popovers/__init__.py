@@ -1,0 +1,34 @@
+"""The popovers and menus that open off the floating bar: the style popover,
+the capture-mode popover and the family menus.
+
+Each is a small `_Chrome` surface that the bar's owner places by the control
+that opened it -- `StylePopover` by the style dot, `CaptureModePopover` by the
+capture chip, a `FamilyMenu` by a notched slot -- and each reports a pick as a
+signal and decides nothing itself.
+
+Separate from `toolbar` because a menu's rows, keys and sections change
+without the bar changing, and separate from `overlay.py` because `review.py`
+opens the same style popover and family menus over its own canvas. Nothing in
+this package imports `overlay.py`.
+"""
+
+from .capturemode import CaptureModePopover
+from .capturerows import _CaptureModeRow, _DelayRow, _MenuSeparator
+from .cycles import _CycleButton
+from .familymenu import FamilyMenu
+from .stylekeys import _STEP_KEY_CODES
+from .stylepopover import StylePopover
+from .swatches import _CustomColorButton, _SwatchButton
+
+__all__ = [
+    "CaptureModePopover",
+    "FamilyMenu",
+    "StylePopover",
+    "_CaptureModeRow",
+    "_CustomColorButton",
+    "_CycleButton",
+    "_DelayRow",
+    "_MenuSeparator",
+    "_STEP_KEY_CODES",
+    "_SwatchButton",
+]
