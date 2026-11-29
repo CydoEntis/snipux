@@ -1735,7 +1735,7 @@ class TestDrawingOnARecording:
         QTest.keyClick(window, Qt.Key.Key_R)
         QTest.keyClick(window, Qt.Key.Key_M)
 
-        assert window._bar.active_tool is None
+        assert window._bar.active_tool == tokens.SELECT_TOOL
         assert window._muted
 
     def test_escape_puts_the_tools_away_and_leaves_the_window(self, window):

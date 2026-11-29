@@ -648,6 +648,7 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | | Spotlight | Dims everything except what you drag over |
 | `I` | Eyedropper | Click a pixel to copy its colour as hex |
 | `E` | Eraser | Click a mark to remove it |
+| `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
 | `Enter` | — | Copy the annotated snip to the clipboard and close the overlay |
 | `Esc` | — | First press discards all ink and leaves the overlay open; press again (once there's nothing left to discard) to close without capturing |

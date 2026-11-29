@@ -38,7 +38,7 @@ views        editor.py  (holds review.py and player.py)
              selectionframe.py  inklayers.py  loupe.py  sensitivecheck.py
              annotate.py
                |
-model        shapes.py  marks.py  sensitive.py  textsnap.py
+model        shapes.py  marks.py  markedit.py  sensitive.py  textsnap.py
                |
 backends     capture.py  recording.py
                |
@@ -115,6 +115,7 @@ snipux/
   textsnap.py       snapping the highlighter to lines of text
   editor.py         the editor window: every open screenshot and recording
   annotate.py       drawing on a document: the canvas and bar review and player share
+  markedit.py       a mark's handles, and copies of it moved, resized or restyled
   review.py         the image editor, a page of that window
   player.py         recording player, trim and export
   pin.py            a snip pinned on top of the screen

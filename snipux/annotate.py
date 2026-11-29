@@ -21,7 +21,7 @@ from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPen
 from PyQt6.QtWidgets import QWidget
 
-from . import output, setup_desktop, shapes
+from . import markedit, output, setup_desktop, shapes
 from .design import tokens
 from .marks import (
     MarkStore,
@@ -46,12 +46,18 @@ class InkCanvas(QWidget):
     """
 
     marksChanged = pyqtSignal()
+    # Which mark is selected, or that none is: `selected` says.
+    selectionChanged = pyqtSignal()
     # The eyedropper's: the colour of the pixel clicked, as "#rrggbb".
     colourPicked = pyqtSignal(str)
 
     # Screen pixels of aim the eraser forgives, converted to document
     # pixels against the live zoom.
     _ERASER_SLACK_PX = 7.0
+    # The same for a handle, and how far a press has to move to be a drag.
+    _HANDLE_REACH_PX = 9.0
+    _DRAG_PX = 3.0
+    _HANDLE_PX = 8.0
 
     def __init__(
         self,
@@ -74,6 +80,16 @@ class InkCanvas(QWidget):
         self._erasing = False
         # A callout drawn and not yet committed: its text is being typed.
         self._pending_callout: shapes.Callout | None = None
+        # The selected mark, and where it was in the store: an undo puts
+        # another object in its place.
+        self._selected: shapes.Shape | None = None
+        self._selected_at = -1
+        # A drag of it: what it is dragged by ("" for the whole mark), from
+        # where in the document, and the mark as it would be now.
+        self._grip: tuple[str, QPointF] | None = None
+        self._dragged: shapes.Shape | None = None
+        # A label or callout whose words are being typed again.
+        self._retyped: shapes.Shape | None = None
         self._adopt(store)
         self.setMouseTracking(True)
 
@@ -84,12 +100,13 @@ class InkCanvas(QWidget):
         # the mark it commits is stored in the document's pixels, like every
         # other mark here.
         self._text_editor = TextLabelEditor(self, store, to_document=self.to_image)
-        store.changed.connect(self.update)
+        store.changed.connect(self._on_store_changed)
 
     def _drop_document(self) -> None:
         """Let go of everything kept about the picture now on screen: the
         composited cache, and any drag or label it had in progress."""
         self._in_progress = None
+        self._select(None)
         # First: abandoning the label commits the callout it is for.
         self._pending_callout = None
         self._erasing = False
@@ -123,6 +140,26 @@ class InkCanvas(QWidget):
         here is the window's own.
         """
         return None
+
+    def _showing(self, mark: shapes.Shape) -> bool:
+        """Whether `mark` is in the picture now on screen."""
+        return True
+
+    def _shown_marks(self) -> list[shapes.Shape]:
+        """The marks to paint, bottom first, as they are at this moment of
+        whatever is being done to one."""
+        shown = []
+        for mark in self._store.marks:
+            if mark is self._selected and self._dragged is not None:
+                mark = self._dragged
+            if mark is self._retyped:
+                # Its words are in the field over it.
+                if isinstance(mark, shapes.Text):
+                    continue
+                mark = replace(mark, text="")
+            if self._showing(mark):
+                shown.append(mark)
+        return shown
 
     # -- coordinates -----------------------------------------------------
 
@@ -166,14 +203,23 @@ class InkCanvas(QWidget):
     def set_annotating(self, annotating: bool) -> None:
         if not annotating:
             self._text_editor.commit()
+            self._select(None)
         self._annotating = annotating
-        self.setCursor(
-            Qt.CursorShape.CrossCursor if annotating else Qt.CursorShape.ArrowCursor
-        )
+        self._set_tool_cursor()
         self.update()
 
     def set_tool(self, tool: str | None) -> None:
         self._tool = tool
+        if not self._selecting():
+            self._select(None)
+        self._set_tool_cursor()
+
+    def _set_tool_cursor(self) -> None:
+        self.setCursor(
+            Qt.CursorShape.CrossCursor
+            if self._annotating and not self._selecting()
+            else Qt.CursorShape.ArrowCursor
+        )
 
     def rendered_image(self) -> QImage:
         """The image with every mark flattened onto it.
@@ -185,7 +231,9 @@ class InkCanvas(QWidget):
         # A label still open is on screen and belongs in the picture: the
         # bar's Copy takes no focus, so nothing else would have ended it.
         self.commit_text()
-        return shapes.render(self._document(), list(self._store.marks))
+        return shapes.render(
+            self._document(), [mark for mark in self._store.marks if self._showing(mark)]
+        )
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         # A press while a drag is still open means that drag's release never
@@ -195,6 +243,10 @@ class InkCanvas(QWidget):
         if not self._annotating or event.button() != Qt.MouseButton.LeftButton:
             return
         position = self.to_image(event.position())
+        if self._selecting():
+            self._text_editor.commit()
+            self._grab(position)
+            return
         style = self._styles.of(self._tool)
         if self._tool == "eraser":
             # Armed for the whole press, so the eraser can be swept over a
@@ -255,7 +307,9 @@ class InkCanvas(QWidget):
         screen-pixel allowance converted back through the live scale.
         """
         scale = self._scale() or 1.0
-        if self._store.erase(position, slack=self._ERASER_SLACK_PX / scale):
+        if self._store.erase(
+            position, slack=self._ERASER_SLACK_PX / scale, among=self._showing
+        ):
             self.marksChanged.emit()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
@@ -263,6 +317,11 @@ class InkCanvas(QWidget):
             # Nothing is held, so a drag still open lost its release. Ending
             # it here stops ordinary movement stretching the mark.
             self.end_drag()
+            if self._selecting() and self._annotating:
+                self._point_at(self.to_image(event.position()))
+            return
+        if self._grip is not None:
+            self._drag_to(self.to_image(event.position()))
             return
         if self._erasing:
             self._erase_at(self.to_image(event.position()))
@@ -291,6 +350,7 @@ class InkCanvas(QWidget):
         its press began.
         """
         self._erasing = False
+        self._let_go()
         shape, self._in_progress = self._in_progress, None
         if shape is None:
             return
@@ -346,7 +406,8 @@ class InkCanvas(QWidget):
         zoom -- must not redo the sampling every frame.
         """
         base = self._document()
-        marks = list(self._store.marks[: self._baked()])
+        marks = self._shown_marks()
+        marks = marks[: self._baked(marks)]
         if not marks:
             return base
         key = (base.cacheKey(), marks)
@@ -354,11 +415,12 @@ class InkCanvas(QWidget):
             self._composite_key, self._composite = key, shapes.render(base, marks)
         return self._composite
 
-    def _baked(self) -> int:
-        """How many marks, from the first, `_composited` holds."""
+    @staticmethod
+    def _baked(marks: list[shapes.Shape]) -> int:
+        """How many of `marks`, from the first, `_composited` holds."""
         return max(
             (
-                index for index, shape in enumerate(self._store.marks, 1)
+                index for index, shape in enumerate(marks, 1)
                 if isinstance(shape, shapes.ObscuringShape)
             ),
             default=0,
@@ -376,7 +438,8 @@ class InkCanvas(QWidget):
         painter.save()
         painter.translate(rect.topLeft())
         painter.scale(self._scale(), self._scale())
-        for shape in self._store.marks[self._baked():]:
+        marks = self._shown_marks()
+        for shape in marks[self._baked(marks):]:
             shape.draw(painter)
         if self._pending_callout is not None:
             # Its body, under the field being typed into.
@@ -391,6 +454,205 @@ class InkCanvas(QWidget):
             else:
                 self._in_progress.draw(painter)
         painter.restore()
+        self._paint_selection(painter)
+
+    def _paint_selection(self, painter: QPainter) -> None:
+        """The outline and handles, in the widget's pixels: the same size on
+        screen at any zoom, and in no export."""
+        mark = self._dragged if self._dragged is not None else self._selected
+        if mark is None or mark is self._retyped:
+            return
+        box = markedit.bounds(mark)
+        outline = QRectF(
+            self._to_widget(box.topLeft()), self._to_widget(box.bottomRight())
+        ).adjusted(-4, -4, 4, 4)
+        painter.save()
+        pen = QPen(QColor(tokens.Color.ACCENT))
+        # Faint over a mark that is not in this frame, which is still the
+        # one the buttons are for.
+        if not self._showing(mark):
+            pen.setStyle(Qt.PenStyle.DotLine)
+        painter.setPen(pen)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        points = markedit.handles(mark)
+        if set(points) != {"start", "end"}:
+            painter.drawRect(outline)
+        painter.setPen(QPen(QColor(tokens.Color.ACCENT_FG)))
+        painter.setBrush(QColor(tokens.Color.ACCENT))
+        half = self._HANDLE_PX / 2
+        for point in points.values():
+            at = self._to_widget(point)
+            painter.drawEllipse(at, half, half)
+        painter.restore()
+
+    # -- selecting -------------------------------------------------------
+
+    @property
+    def selected(self) -> shapes.Shape | None:
+        return self._selected
+
+    def select(self, mark: shapes.Shape | None) -> None:
+        self._select(mark)
+
+    def _selecting(self) -> bool:
+        return self._tool in (None, tokens.SELECT_TOOL)
+
+    def _select(self, mark: shapes.Shape | None) -> None:
+        self._grip = self._dragged = None
+        if mark is not None:
+            self._selected_at = self._store.index_of(mark)
+        if mark is self._selected:
+            self.update()
+            return
+        self._selected = mark
+        self.update()
+        self.selectionChanged.emit()
+
+    def _on_store_changed(self) -> None:
+        mark = self._selected
+        if mark is not None:
+            at = self._store.index_of(mark)
+            if at >= 0:
+                self._selected_at = at
+            else:
+                # Undone or redone into another of its own kind, or gone.
+                then = self._store.marks[self._selected_at:self._selected_at + 1]
+                same = then and type(then[0]) is type(mark)
+                self._select(then[0] if same else None)
+        self.update()
+
+    def replace_selected(self, new: shapes.Shape, *, merging: str = "") -> None:
+        """Put `new` in the selected mark's place, and leave it selected."""
+        old, self._selected = self._selected, new
+        self._store.replace(old, new, merging=merging)
+        self._select(new)
+        self.marksChanged.emit()
+        # The same mark to the user, but not what it was to whoever shows
+        # its style.
+        self.selectionChanged.emit()
+
+    def delete_selected(self) -> bool:
+        mark = self._selected
+        if mark is None:
+            return False
+        self._select(None)
+        self._store.remove(mark)
+        self.marksChanged.emit()
+        return True
+
+    def nudge_selected(self, by: QPointF) -> bool:
+        if self._selected is None:
+            return False
+        self.replace_selected(markedit.moved(self._selected, by), merging="nudge")
+        return True
+
+    def restyle_selected(self, style) -> None:
+        """Give the selected mark `style`, as its popover has it now."""
+        old = self._selected
+        was = markedit.style_of(old)
+        new = markedit.styled(old, style)
+        if isinstance(old, shapes.Highlighter) and style.snap != was.snap:
+            new = replace(new, bands=[])
+            if style.snap == "text":
+                new = snap_to_text(new, self._document())
+        if new == old:
+            return
+        # A slider's every step is not a step of its own to undo.
+        slid = replace(was, size=style.size, strength=style.strength) == style
+        self.replace_selected(new, merging="size" if slid else "")
+
+    def _handle_at(self, position: QPointF) -> str | None:
+        if self._selected is None or not self._showing(self._selected):
+            return None
+        reach = self._HANDLE_REACH_PX / (self._scale() or 1.0)
+        near = {
+            name: (point - position).manhattanLength()
+            for name, point in markedit.handles(self._selected).items()
+        }
+        name = min(near, key=near.get, default=None)
+        return name if name is not None and near[name] <= reach else None
+
+    def _mark_at(self, position: QPointF) -> shapes.Shape | None:
+        slack = self._ERASER_SLACK_PX / (self._scale() or 1.0)
+        return self._store.mark_at(position, slack, among=self._showing)
+
+    def _point_at(self, position: QPointF) -> None:
+        """What a press here would take, as the pointer."""
+        handle = self._handle_at(position)
+        if handle is not None:
+            self.setCursor(markedit.cursor(handle))
+        elif self._mark_at(position) is not None:
+            self.setCursor(Qt.CursorShape.SizeAllCursor)
+        else:
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+
+    def _grab(self, position: QPointF) -> None:
+        handle = self._handle_at(position)
+        if handle is None:
+            self._select(self._mark_at(position))
+        if self._selected is not None:
+            self._grip = (handle or "", position)
+
+    def _drag_to(self, position: QPointF) -> None:
+        handle, pressed = self._grip
+        by = position - pressed
+        if self._dragged is None and by.manhattanLength() * self._scale() < self._DRAG_PX:
+            return
+        if handle:
+            changed = markedit.resized(self._selected, handle, position)
+        else:
+            changed = markedit.moved(self._selected, by)
+        # Never down to nothing: that is a mark nobody could find again.
+        if shapes.finalize_mark(changed) is not None:
+            self._dragged = changed
+        self.update()
+
+    def _let_go(self) -> None:
+        self._grip, changed, self._dragged = None, self._dragged, None
+        if changed is not None:
+            self.replace_selected(changed)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        # Qt sends this in place of the second press.
+        mark = self._mark_at(self.to_image(event.position()))
+        if (
+            self._annotating
+            and self._selecting()
+            and isinstance(mark, (shapes.Text, shapes.Callout))
+        ):
+            self._select(mark)
+            self._retype(mark)
+            return
+        self.mousePressEvent(event)
+
+    def _retype(self, mark: shapes.Text | shapes.Callout) -> None:
+        corner = mark.point if isinstance(mark, shapes.Text) else mark.body_rect().topLeft()
+        self._text_editor.begin(
+            self._to_widget(corner),
+            mark.colour,
+            mark.stroke_width,
+            on_commit=self._on_retyped,
+            on_abandon=self._stop_retyping,
+            text=mark.text,
+        )
+        # After `begin`, which commits whatever label was open before it.
+        self._retyped = mark
+        self.update()
+
+    def _stop_retyping(self) -> None:
+        self._retyped = None
+        self.update()
+
+    def _on_retyped(self, text: str) -> None:
+        mark, self._retyped = self._retyped, None
+        self.update()
+        if mark is None or self._store.index_of(mark) < 0 or text == mark.text:
+            return
+        self._select(mark)
+        if isinstance(mark, shapes.Text) and not text:
+            self.delete_selected()
+        else:
+            self.replace_selected(replace(mark, text=text))
 
     @staticmethod
     def _draw_pending_region(painter: QPainter, shape) -> None:
@@ -416,6 +678,9 @@ class AnnotationTools:
         # This can be the first window a session opens (a file handed to
         # `snipux`), so it seeds from Settings too.
         self._styles.configure(*setup_desktop.load_style_defaults())
+        # The selected mark's, kept apart: styling one mark is not a choice
+        # about the next one drawn.
+        self._mark_styles = ToolStyles()
 
         # Bound methods throughout, not lambdas: a lambda holding this
         # window, kept by a bar this window owns, is a cycle Python cannot
@@ -454,6 +719,7 @@ class AnnotationTools:
         self._toast = Toast(self._canvas)
         self._toast.hide()
 
+        self._canvas.selectionChanged.connect(self._follow_selection)
         self._canvas.colourPicked.connect(self._on_colour_picked)
 
         # The notched slots' menus, as the overlay has them.
@@ -513,8 +779,9 @@ class AnnotationTools:
         `_follow_tool_with_style`. An open popover follows a tool changed by
         key and closes for one with nothing to style.
         """
-        self._style_popover.set_tool(tool)
+        self._style_popover.set_styles(self._styles, tool)
         self._bar.set_style_preview(self._styles.of(tool))
+        self._bar.set_style_tool(None if tool == tokens.SELECT_TOOL else tool)
         if self._style_popover.isHidden():
             return
         if tokens.STYLE_SECTIONS.get(tool):
@@ -522,7 +789,31 @@ class AnnotationTools:
         else:
             self._style_popover.hide()
 
+    def _follow_selection(self) -> None:
+        """Point the style dot and the popover at the selected mark, or back
+        at the tool."""
+        mark = self._canvas.selected
+        if mark is None:
+            self._follow_tool_with_style(self._bar.active_tool)
+            return
+        tool, style = markedit.tool_of(mark), markedit.style_of(mark)
+        self._mark_styles.update(tool, **vars(style))
+        self._style_popover.set_styles(self._mark_styles, tool)
+        self._bar.set_style_preview(self._mark_styles.of(tool))
+        self._bar.set_style_tool(tool)
+        if not self._style_popover.isHidden() and not tokens.STYLE_SECTIONS.get(tool):
+            self._style_popover.hide()
+
+    def _style_tool(self) -> str | None:
+        """What the style dot styles: the selected mark's tool, or the one
+        in hand."""
+        mark = self._canvas.selected
+        return self._bar.active_tool if mark is None else markedit.tool_of(mark)
+
     def _on_style_changed(self, tool: str) -> None:
+        if self._canvas.selected is not None:
+            self._canvas.restyle_selected(self._mark_styles.of(tool))
+            return
         if tool == self._bar.active_tool:
             self._bar.set_style_preview(self._styles.of(tool))
 
@@ -572,11 +863,10 @@ class AnnotationTools:
         if not self._style_popover.isHidden():
             self._style_popover.hide()
             return
-        tool = self._bar.active_tool
+        tool = self._style_tool()
         if not self._canvas.is_annotating() or not tokens.STYLE_SECTIONS.get(tool):
             return
         self._close_bar_menus()
-        self._style_popover.set_tool(tool)
         self._place_style_popover()
         self._style_popover.show()
         self._style_popover.raise_()
@@ -703,6 +993,8 @@ class AnnotationTools:
         self._annotate_button.setText("Done editing" if annotating else "Edit")
         if not annotating:
             self._close_bar_menus()
+        elif self._bar.active_tool is None:
+            self._bar.select_tool(tokens.SELECT_TOOL)
         self._place_overlays()
         self._sync_tool_hint()
 
@@ -765,10 +1057,15 @@ class AnnotationTools:
             # An open menu is what Esc closes first.
             if self._close_bar_menus():
                 return True
+            if self._canvas.selected is not None:
+                self._canvas.select(None)
+                return True
             if self._canvas.is_annotating():
                 self._set_annotating(False)
                 return True
             return False
+        if not typing and self._handle_selection_key(key, modifiers):
+            return True
         # A label being typed into keeps its own letters, and a letter held
         # with a modifier is somebody else's shortcut.
         return (
@@ -776,3 +1073,20 @@ class AnnotationTools:
             and modifiers == Qt.KeyboardModifier.NoModifier
             and (self._bar.handle_tool_key(key) or self._style_popover.handle_key(key))
         )
+
+    def _handle_selection_key(self, key: int, modifiers) -> bool:
+        if self._canvas.selected is None:
+            return False
+        if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+            return self._canvas.delete_selected()
+        step = {
+            Qt.Key.Key_Left: QPointF(-1, 0), Qt.Key.Key_Right: QPointF(1, 0),
+            Qt.Key.Key_Up: QPointF(0, -1), Qt.Key.Key_Down: QPointF(0, 1),
+        }.get(key)
+        if step is None or modifiers & ~(
+            Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier
+        ):
+            return False
+        if modifiers & Qt.KeyboardModifier.ShiftModifier:
+            step *= 10
+        return self._canvas.nudge_selected(step)

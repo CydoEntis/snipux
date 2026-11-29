@@ -11,6 +11,11 @@ use it; the commit history has the detail.
   tools the image editor has: arrows, boxes, text, steps, blur, pixelate,
   blackout and spotlight. What you draw is on the whole clip, and in whatever
   you export from it -- MP4, WebM, GIF or a single frame.
+- **Change a mark after you draw it.** In the editor, Select (`V`) picks one
+  up: drag it to move it, drag a handle to resize it, change its colour, size
+  or fill in the style popover, or press Delete. Arrow keys nudge it, and a
+  double-click edits the words of a label or callout. Every change can be
+  undone.
 - **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
   on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same

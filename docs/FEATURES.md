@@ -37,6 +37,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Watermark, text or image
 - [x] `done` Watermark text colour, font, and an optional background box
 - [x] `done` Undo/redo shared by overlay and review
+- [x] `done` Select, move, resize, restyle and retype a mark in the editor
 - [x] `done` Callout: a box with a tail and words in it
 - [x] `done` Spotlight: dim everything but one region
 - [x] `done` Eyedropper: pick a colour off the frozen frame

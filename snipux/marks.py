@@ -34,7 +34,9 @@ from .shapes import Shape
 class MarkAction:
     """One entry in a `MarkStore`'s history.
 
-    `kind` is `'add'` for a mark that was appended, `'add_all'` for several
+    `kind` is `'replace'` for a mark changed where it is, with `shape` its
+    (before, after, what `MarkStore.replace` was merging),
+    `'add'` for a mark that was appended, `'add_all'` for several
     appended together, `'erase'` for one that was removed, or `'clear'` for
     the whole list emptied in one step. `index` is the position in draw
     order the action happened at -- for `'add_all'` the first of the batch,
@@ -128,7 +130,7 @@ class MarkStore(QObject):
         self._redo.clear()
         self.changed.emit()
 
-    def erase(self, point: QPointF, slack: float = 0.0) -> Shape | None:
+    def erase(self, point: QPointF, slack: float = 0.0, *, among=None) -> Shape | None:
         """Remove and return the topmost mark under `point`, or None.
 
         Back to front, so an overlap resolves to the visible one. A miss
@@ -148,6 +150,17 @@ class MarkStore(QObject):
         than doing nothing at all -- which is what made the eraser look like
         it only worked on freehand strokes.
         """
+        shape = self.mark_at(point, slack, among=among)
+        if shape is not None:
+            self.remove(shape)
+        return shape
+
+    def mark_at(
+        self, point: QPointF, slack: float = 0.0, *, among=None
+    ) -> Shape | None:
+        """The mark `erase` would take. `among`, when given, says of each
+        mark whether it is one to consider -- on a recording, whether it is
+        on screen."""
         probes = [point]
         if slack > 0:
             probes += [
@@ -159,13 +172,53 @@ class MarkStore(QObject):
         for test in (lambda s, pt: s.hit_test(pt), lambda s, pt: s.interior_hit_test(pt)):
             for index in range(len(self._marks) - 1, -1, -1):
                 shape = self._marks[index]
+                if among is not None and not among(shape):
+                    continue
                 if any(test(shape, probe) for probe in probes):
-                    self._marks.pop(index)
-                    self._undo.append(MarkAction("erase", index, shape))
-                    self._redo.clear()
-                    self.changed.emit()
                     return shape
         return None
+
+    def index_of(self, shape: Shape) -> int:
+        """Where `shape` itself is, and not a mark equal to it, or -1."""
+        return next(
+            (index for index, mark in enumerate(self._marks) if mark is shape), -1
+        )
+
+    def remove(self, shape: Shape) -> None:
+        index = self.index_of(shape)
+        if index < 0:
+            return
+        self._marks.pop(index)
+        self._undo.append(MarkAction("erase", index, shape))
+        self._redo.clear()
+        self.changed.emit()
+
+    def replace(self, old: Shape, new: Shape, *, merging: str = "") -> None:
+        """Put `new` where `old` is, as one step.
+
+        `merging` names what is being changed: a step for the same thing
+        that ended on `old` is carried on rather than followed by another,
+        so that a slider dragged through ten sizes is undone at once.
+        """
+        index = self.index_of(old)
+        if index < 0:
+            return
+        last = self._undo[-1] if self._undo else None
+        if (
+            merging
+            and last is not None
+            and last.kind == "replace"
+            and last.shape[1] is old
+            and last.shape[2] == merging
+        ):
+            self._undo.pop()
+            first = last.shape[0]
+        else:
+            first = old
+        self._undo.append(MarkAction("replace", index, (first, new, merging)))
+        self._marks[index] = new
+        self._redo.clear()
+        self.changed.emit()
 
     def clear(self) -> bool:
         """Empty the list as a single undoable step. False if there was
@@ -217,6 +270,8 @@ class MarkStore(QObject):
             del self._marks[action.index:action.index + len(action.shape)]
         elif action.kind == "erase":
             self._marks.insert(action.index, action.shape)
+        elif action.kind == "replace":
+            self._marks[action.index] = action.shape[0]
         else:
             self._marks = list(action.shape)
         self._redo.append(action)
@@ -233,6 +288,8 @@ class MarkStore(QObject):
             self._marks[action.index:action.index] = list(action.shape)
         elif action.kind == "erase":
             self._marks.pop(action.index)
+        elif action.kind == "replace":
+            self._marks[action.index] = action.shape[1]
         else:
             self._marks = []
         self._undo.append(action)
@@ -527,6 +584,7 @@ class TextLabelEditor(QObject):
         self._stroke_width: float | None = None
         self._committing = False
         self._on_commit: Callable[[str], None] | None = None
+        self._on_abandon: Callable[[], None] | None = None
 
     @property
     def field(self) -> "LabelLineEdit | None":
@@ -545,9 +603,15 @@ class TextLabelEditor(QObject):
         stroke_width: float,
         *,
         on_commit: "Callable[[str], None] | None" = None,
+        on_abandon: "Callable[[], None] | None" = None,
+        text: str = "",
     ) -> None:
-        """Open a label at `point` (host coordinates), seeded empty and
-        focused for immediate typing.
+        """Open a label at `point` (host coordinates), seeded with `text`
+        and focused for immediate typing.
+
+        `on_abandon`, when given, is told of an Escape in place of
+        `on_commit`: words already on a mark are kept where words never
+        committed are not.
 
         Any label already open commits first, against its *own* point and
         colour rather than this click's -- a click elsewhere never blurs the
@@ -569,8 +633,15 @@ class TextLabelEditor(QObject):
         self._colour = colour
         self._stroke_width = stroke_width
         self._on_commit = on_commit
+        self._on_abandon = on_abandon
         field = self._ensure_field()
+        # Inserted as if typed, never `setText`: that is not an edit, so the
+        # field reports no end of editing when its window goes with it open
+        # -- and Qt then hands the focus out of a field already deleted.
         field.clear()
+        if text:
+            field.insert(text)
+            field.selectAll()
         field.move(point.toPoint())
         field.show()
         field.setFocus()
@@ -641,7 +712,7 @@ class TextLabelEditor(QObject):
                 )
             self._field.hide()
             self._point = None
-            self._on_commit = None
+            self._on_commit = self._on_abandon = None
         finally:
             self._committing = False
 
@@ -660,8 +731,11 @@ class TextLabelEditor(QObject):
         if self._field is None:
             return
         on_commit, self._on_commit = self._on_commit, None
+        on_abandon, self._on_abandon = self._on_abandon, None
         self._point = None
         self._field.clear()
         self._field.hide()
-        if on_commit is not None:
+        if on_abandon is not None:
+            on_abandon()
+        elif on_commit is not None:
             on_commit("")

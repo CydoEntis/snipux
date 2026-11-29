@@ -1653,6 +1653,14 @@ OPENING_TOOLS = [tool for tool in TOOLS if tool not in ("eraser", "eyedropper")]
 # The pen, as the bar always opened with before this was a setting.
 OPENING_TOOL_DEFAULT = "pen"
 
+# The editor windows' own tool, ahead of the slots: what is drawn there stays
+# open to change, where a snip on the overlay is on its way out. Not one of
+# `TOOLS` -- it draws nothing, so it has no style and nothing opens on it.
+SELECT_TOOL = "select"
+SELECT_KEY = "V"
+TOOL_NAMES[SELECT_TOOL] = "Select"
+TOOL_HINTS[SELECT_TOOL] = "Click a mark to move, resize or restyle it"
+
 # One letter, one tool. Every shape sibling keeps its own letter, so its menu
 # is for discovery rather than for use.
 SHORTCUTS = {
