@@ -356,6 +356,24 @@ class TestWhereDownloadsGo:
 
         assert list(tmp_path.iterdir()) == []
 
+    def test_one_that_is_still_running_is_left_for_later(self, tmp_path, monkeypatch):
+        # Windows refuses to delete the file behind a running process.
+        running = updates.new_download_dir(tmp_path)
+        (running / "snipux.exe").write_bytes(b"the updater")
+        finished = updates.new_download_dir(tmp_path)
+        real_rmtree = updates.shutil.rmtree
+
+        def refuse_the_running_one(path):
+            if path == running:
+                raise PermissionError("access is denied")
+            real_rmtree(path)
+
+        monkeypatch.setattr(updates.shutil, "rmtree", refuse_the_running_one)
+
+        updates.remove_old_downloads(tmp_path)
+
+        assert (running / "snipux.exe").is_file() and not finished.exists()
+
     def test_nothing_else_in_the_temp_directory_is_touched(self, tmp_path):
         other = tmp_path / "someone-elses.exe"
         other.write_bytes(b"not ours")

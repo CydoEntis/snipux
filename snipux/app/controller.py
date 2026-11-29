@@ -33,6 +33,7 @@ from snipux.app.tray.clicks import TrayClicks
 from snipux.app.tray.icon import TrayIcon
 from snipux.app.tray.menu import TrayMenu
 from snipux.app.tray.recording_status import RecordingStatus
+from snipux.app.updating import arrival
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
@@ -216,6 +217,9 @@ class AppController:
 
     def check_for_updates_daily(self) -> None:
         self.update_checker.check_daily()
+
+    def confirm_update(self) -> None:
+        arrival.confirm(self.notices.say)
 
     def warm_recent_thumbnails(self) -> None:
         self.saves_menu.warm_thumbnails()

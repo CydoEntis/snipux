@@ -8,6 +8,9 @@ from pathlib import Path
 
 from snipux import log
 
+from .. import windows_portable
+from .folders import portable_exe_path
+
 
 def _installed_by_the_installer() -> bool:
     """Whether this exe was put here by snipux-setup, rather than being
@@ -23,17 +26,16 @@ def _installed_by_the_installer() -> bool:
 
 
 def update_asset_name(version: str) -> str | None:
-    """The installer for `version`, for a build that came from one.
-
-    Nothing for the portable exe yet: replacing a running file means
-    renaming it out of the way first, which is its own piece of work
-    (see the update ticket) rather than something to half-do here.
+    """The installer for `version`, for a build that came from one, and
+    the portable exe for the portable build running from its own folder.
     """
     if not getattr(sys, "frozen", False):
         return None            # pip install: `snipux --update` already works
-    if not _installed_by_the_installer():
-        return None
-    return f"snipux-setup-{version}.exe"
+    if _installed_by_the_installer():
+        return f"snipux-setup-{version}.exe"
+    if windows_portable.can_update(portable_exe_path()):
+        return windows_portable.ASSET_NAME
+    return None
 
 
 def install_update(downloaded: Path) -> bool:

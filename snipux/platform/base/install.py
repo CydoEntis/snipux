@@ -101,12 +101,25 @@ class InstallOperations:
         one finds nobody answering and becomes the resident itself.
 
         None -- the default -- means this is not the application's job
-        here: whatever `install_update` started (Windows' installer) closes
-        this process and brings the new one up on its own. False means the
-        new version is installed and could not be started, so this process
-        stays and tells the user to restart it.
+        here: whatever is doing the update (Windows' installer, the portable
+        exe's new version) waits for this process to end, or ends it, and
+        brings the new one up on its own. False means the new version is
+        installed and could not be started, so this process stays and tells
+        the user to restart it. `UpdateError` means it was not installed
+        after all, and this process stays.
         """
         return None
+
+    def update_kept_waiting(self, version: str) -> str:
+        """What to say when a window of Snipux's would not close, so it
+        cannot restart into the update."""
+        return f"Snipux {version} is installed. Quit Snipux and open it again to use it."
+
+    def confirm_update(self) -> bool:
+        """Whether this is the first time the version an update installed
+        has come up. Whatever was kept in case it did not is dropped.
+        """
+        return False
 
     def manual_update_hint(self, version: str) -> str:
         """One sentence telling the user how to install `version` over this

@@ -32,11 +32,16 @@ everything. `config/store.py` is the one module that knows it.
 `%LOCALAPPDATA%\snipux` holds the same thing whichever download put it
 there. The installer writes `snipux.exe`, `_internal\` and its own
 `unins000.*`. The portable `snipux.exe` writes the first two itself on its
-first run (`platform/windows_portable.py`), about 90 MB, and replaces them
-when a different version of the portable exe is run; there is never more
-than one version there. While it does, `.staging\` holds the copy being
+first run (`platform/windows_portable/`), about 90 MB, and replaces them
+when a different version of the portable exe is run, or the tray's Update
+runs one. While it does, `.staging\` holds the copy being
 prepared and `.replaced\` the one being swapped out; both are gone when it
-finishes, and one left by a run that was killed is deleted by the next. A
+finishes, and one left by a run that was killed is deleted by the next. An
+update keeps `.replaced\` until the new version has come up once (it is
+renamed `.discarded\` and deleted), and moves it back if the new version
+crashes first. The download itself is in `snipux-update-*` in the temp
+folder, with an empty `started` or `cancelled` file the two versions leave
+each other, and is deleted shortly after the new version starts. A
 folder with `unins000.exe` in it is the installer's, and the portable exe
 writes nothing to it.
 

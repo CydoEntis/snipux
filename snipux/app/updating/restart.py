@@ -48,16 +48,19 @@ class UpdateRestart:
         # nothing can reach, beside the one just started.
         for window in self._windows():
             if window.isVisible() and not window.close():
-                self._notices.say(
-                    f"Snipux {version} is installed. Quit Snipux and open it "
-                    "again to use it."
-                )
+                self._notices.say(platform.current.update_kept_waiting(version))
                 return
         self._transport.release()
-        relaunched = platform.current.relaunch_after_update()
+        try:
+            relaunched = platform.current.relaunch_after_update()
+        except platform.UpdateError as exc:
+            # Nothing was installed, so the update is still there to pick.
+            self._listen_again()
+            self._notices.say(str(exc))
+            return
         if relaunched is None:
-            # Not ours to restart: the installer that is now running closes
-            # this process and starts the new one itself.
+            # Not ours to restart: what is now doing the update starts the
+            # new one itself.
             self._notices.say("Updating Snipux…")
             self._quit()
         elif relaunched:
@@ -67,16 +70,19 @@ class UpdateRestart:
             self._stay(version)
 
     def _stay(self, version: str) -> None:
-        """Installed, and still running the old version. Listening again,
-        because otherwise the shortcut would start a second snipux beside
-        this one."""
-        try:
-            if self._transport.try_claim():
-                self._listen()
-        except ClaimError as exc:
-            log.note(f"Note: {exc}")
+        """Installed, and still running the old version."""
+        self._listen_again()
         self._checker.forget()
         self._notices.say(
             f"Snipux {version} is installed but could not start on its "
             "own. Quit Snipux from the tray and open it again to use it."
         )
+
+    def _listen_again(self) -> None:
+        """Otherwise the shortcut would start a second snipux beside this
+        one."""
+        try:
+            if self._transport.try_claim():
+                self._listen()
+        except ClaimError as exc:
+            log.note(f"Note: {exc}")

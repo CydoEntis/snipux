@@ -30,7 +30,7 @@ download replace an older install instead of the two ever coexisting.
 That copy is now the fallback. A single-file exe unpacks itself into %TEMP%
 on every start wherever it is kept, so `hand_off_to_stable_install()` has the
 portable exe install itself in that same folder as a folder build instead,
-and finish each launch from it -- `windows_portable.py` has the whole of it.
+and finish each launch from it -- `windows_portable/` has the whole of it.
 `ensure_stable_copy()` is what still runs when that cannot be done.
 """
 
@@ -66,15 +66,6 @@ def _already_there(current: Path, target: Path) -> bool:
         return False
 
 
-def _is_folder_build(current: Path) -> bool:
-    """A folder build (what the installer ships) keeps its libraries in
-    `_internal` beside the exe. Copied alone, the exe could not start, and
-    it would be written over a working install -- so only the
-    self-contained single-file build relocates itself."""
-    bundle = getattr(sys, "_MEIPASS", None)
-    return bundle is not None and Path(bundle).resolve() == current.parent / "_internal"
-
-
 def ensure_stable_copy() -> Path | None:
     """Copy a portable build to where it will stay, and return that path.
 
@@ -97,7 +88,7 @@ def ensure_stable_copy() -> Path | None:
 
     if _already_there(current, target):
         return target
-    if _is_folder_build(current):
+    if windows_portable.is_folder_build(current):
         return None
 
     # The installer's install is not this file's to write over: one exe

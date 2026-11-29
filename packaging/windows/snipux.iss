@@ -30,7 +30,7 @@
 ;    last. Sharing the folder is safe in both directions: this replaces a
 ;    portable install like any older version ([InstallDelete], below), and
 ;    the portable exe leaves a folder with unins000.exe in it alone
-;    (`platform/windows_portable.py`).
+;    (`platform/windows_portable`).
 ;
 ; 2. Per-user, so there is no UAC prompt and no admin account needed. A
 ;    screen-capture tool that demands elevation to install is asking for

@@ -15,12 +15,13 @@ from . import (
     foreground,
     integration,
     launcher,
+    message_box,
     stable_copy,
     updates,
     window_attributes,
 )
 from .. import windows_ocr, windows_portable
-from ..base import Platform, UnimplementedPlatformError
+from ..base import Platform, UnimplementedPlatformError, UpdateError
 from .folders import portable_exe_path
 from .hotkey import GlobalHotkey
 from .shell_link import APP_USER_MODEL_ID
@@ -42,6 +43,8 @@ class WindowsPlatform(Platform):
 
     def __init__(self):
         self._hotkey = GlobalHotkey()
+        # The portable update to start once this process is ready to quit.
+        self._portable_update: Path | None = None
 
     @property
     def registered_shortcut(self) -> str | None:
@@ -92,7 +95,14 @@ class WindowsPlatform(Platform):
         The console is joined only once the install is settled. Installing
         starts the new copy once to prove it runs, and a copy started from
         a process that already had the terminal would print into it.
+
+        A launch by the version this one is to replace finishes that update
+        instead.
         """
+        if windows_portable.is_update(portable_exe_path(), arguments):
+            return windows_portable.finish_update(
+                portable_exe_path(), arguments, tell=message_box.show
+            )
         return windows_portable.hand_off(
             portable_exe_path(),
             arguments,
@@ -183,7 +193,39 @@ class WindowsPlatform(Platform):
         return updates.update_asset_name(version)
 
     def install_update(self, downloaded: Path) -> bool:
-        return updates.install_update(downloaded)
+        """The portable exe replaces itself with nothing running, so its
+        update is only kept here: `relaunch_after_update` starts it."""
+        if not windows_portable.is_portable_install(portable_exe_path()):
+            return updates.install_update(downloaded)
+        if not windows_portable.can_update(portable_exe_path()):
+            raise UpdateError(windows_portable.manual_hint(portable_exe_path()))
+        self._portable_update = downloaded
+        return True
+
+    def relaunch_after_update(self) -> bool | None:
+        update, self._portable_update = self._portable_update, None
+        if update is not None:
+            windows_portable.start_update(update)
+        return None
+
+    def update_kept_waiting(self, version: str) -> str:
+        if self._portable_update is None:
+            return super().update_kept_waiting(version)
+        return (
+            f"Snipux {version} was not installed, because something in Snipux "
+            "is still open. Close it and pick Update again."
+        )
+
+    def confirm_update(self) -> bool:
+        target = portable_exe_path()
+        return windows_portable.is_this_process(target) and windows_portable.confirm(
+            target
+        )
+
+    def manual_update_hint(self, version: str) -> str:
+        if windows_portable.is_portable_install(portable_exe_path()):
+            return windows_portable.manual_hint(portable_exe_path())
+        return super().manual_update_hint(version)
 
     def skip_map_animation(self, widget) -> bool:
         return window_attributes.skip_map_animation(widget)
