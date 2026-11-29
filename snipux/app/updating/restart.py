@@ -6,10 +6,11 @@ from typing import Callable
 
 from PyQt6.QtWidgets import QWidget
 
-from snipux import log, platform
-from snipux.app.notices import Notices
+from snipux import log, platform, setup_desktop
 from snipux.app.transport import ClaimError, Transport
+from snipux.app.updating import stages
 from snipux.app.updating.check import UpdateChecker
+from snipux.app.updating.status import UpdateStatus
 
 
 class UpdateRestart:
@@ -19,7 +20,7 @@ class UpdateRestart:
     def __init__(
         self,
         checker: UpdateChecker,
-        notices: Notices,
+        status: UpdateStatus,
         transport: Transport,
         *,
         windows: Callable[[], list[QWidget]],
@@ -27,7 +28,7 @@ class UpdateRestart:
         quit: Callable[[], None],
     ):
         self._checker = checker
-        self._notices = notices
+        self._status = status
         self._transport = transport
         self._windows = windows
         self._listen = listen
@@ -48,23 +49,26 @@ class UpdateRestart:
         # nothing can reach, beside the one just started.
         for window in self._windows():
             if window.isVisible() and not window.close():
-                self._notices.say(platform.current.update_kept_waiting(version))
+                said = platform.current.update_kept_waiting(version)
+                self._status.show(stages.kept_waiting(said))
                 return
         self._transport.release()
+        setup_desktop.save_updating_to(version)
         try:
             relaunched = platform.current.relaunch_after_update()
         except platform.UpdateError as exc:
             # Nothing was installed, so the update is still there to pick.
             self._listen_again()
-            self._notices.say(str(exc))
+            setup_desktop.save_updating_to("")
+            self._status.show(stages.stopped(str(exc), stages.Offer.RETRY))
             return
         if relaunched is None:
             # Not ours to restart: what is now doing the update starts the
             # new one itself.
-            self._notices.say("Updating Snipux…")
+            self._status.show(stages.handing_over())
             self._quit()
         elif relaunched:
-            self._notices.say(f"Updated to Snipux {version}, restarting…")
+            self._status.show(stages.restarting(version))
             self._quit()
         else:
             self._stay(version)
@@ -73,10 +77,10 @@ class UpdateRestart:
         """Installed, and still running the old version."""
         self._listen_again()
         self._checker.forget()
-        self._notices.say(
+        self._status.show(stages.needs_restart(
             f"Snipux {version} is installed but could not start on its "
             "own. Quit Snipux from the tray and open it again to use it."
-        )
+        ))
 
     def _listen_again(self) -> None:
         """Otherwise the shortcut would start a second snipux beside this

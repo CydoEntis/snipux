@@ -89,6 +89,16 @@ def save_update_checked_on(day: str, config_dir: Path | None = None) -> bool:
     return store.write("update_checked_on", day, config_dir)
 
 
+def load_updating_to(config_dir: Path | None = None) -> str:
+    """The version an update was about to start, until it has, or empty."""
+    stored = store.read(config_dir).get("updating_to")
+    return stored if isinstance(stored, str) else ""
+
+
+def save_updating_to(version: str, config_dir: Path | None = None) -> bool:
+    return store.write("updating_to", version, config_dir)
+
+
 def load_tray_toggles(config_dir: Path | None = None) -> dict:
     """The `tokens.TRAY_TOGGLES`, each falling back to its own default
     rather than to False -- they ship on.

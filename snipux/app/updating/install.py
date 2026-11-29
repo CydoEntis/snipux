@@ -5,15 +5,18 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QTimer, QUrl
+from PyQt6.QtGui import QDesktopServices
 
 from snipux import platform, updates
-from snipux.app.notices import Notices
+from snipux.app.tray.menu import TrayMenu
+from snipux.app.updating import stages
 from snipux.app.updating.check import UpdateChecker
+from snipux.app.updating.stages import Offer
+from snipux.app.updating.status import UpdateStatus
 
 # How often a waiting update looks whether it can go ahead.
 _WAIT_MS = 3000
-_WAITS = "Snipux updates itself when you are done with it."
 
 
 class UpdateInstaller:
@@ -24,14 +27,16 @@ class UpdateInstaller:
     def __init__(
         self,
         checker: UpdateChecker,
-        notices: Notices,
+        status: UpdateStatus,
+        menu: TrayMenu,
         *,
         busy: Callable[[], str | None],
         on_screen: Callable[[], bool],
         restart: Callable[[], None],
     ):
         self._checker = checker
-        self._notices = notices
+        self._status = status
+        self._menu = menu
         self._busy = busy
         self._on_screen = on_screen
         self._restart = restart
@@ -44,14 +49,27 @@ class UpdateInstaller:
         self._timer.timeout.connect(self._install_waiting)
 
     def on_menu_item(self) -> None:
-        """One menu item doing two jobs: it checks until a check has found
-        something, and installs after that. Its label says which -- "Check
-        for updates", then "Update to 1.2.0" -- so neither is a surprise.
+        """One menu item, which opens the update window and does what its
+        own label says: "Check for updates", then "Update to 1.2.0", then
+        "Downloading 1.2.0…", which is only the window again.
         """
+        self._status.open()
+        self._go_on()
+
+    def on_offer(self, offer: Offer) -> None:
+        """A button in the update window."""
+        if offer is Offer.CANCEL:
+            self._cancel()
+        elif offer is Offer.PAGE:
+            QDesktopServices.openUrl(QUrl(updates.RELEASES_PAGE_URL))
+        else:
+            self._go_on()
+
+    def _go_on(self) -> None:
         if self._checker.available is not None:
             self.install_available()
-            return
-        self._checker.check()
+        else:
+            self._checker.check()
 
     def install_available(self, opener=None, *, temp_dir: Path | None = None) -> None:
         """Download the release the check found, and hand it to the
@@ -64,16 +82,18 @@ class UpdateInstaller:
             # Asked for again: now, if nothing is in the way of it.
             busy = self._busy()
             if busy is not None:
-                self._notices.say(f"{busy} {_WAITS}")
+                self._status.show(stages.waiting(self._version(), busy))
                 return
             self._install(self._stop_waiting())
             return
         if self._download is not None:
-            # A second click while the first is still arriving: two
-            # downloads would race to replace the same file.
-            self._notices.say("Still downloading the update…")
+            # Two downloads would race to replace the same file.
             return
         self._start_download(opener, temp_dir)
+
+    def _version(self) -> str:
+        release = self._checker.available
+        return release.version if release is not None else ""
 
     def _start_download(self, opener, temp_dir: Path | None) -> None:
         """Off the UI thread, for the same reason the check is: this is tens
@@ -96,19 +116,40 @@ class UpdateInstaller:
 
         sha256 = release.sha256(asset)
         if sha256 is None:
-            self._notices.say(
-                f"Snipux {release.version} cannot be verified from here, so it "
-                "was not downloaded. Install it from the Releases page."
-            )
+            self._status.show(stages.unverifiable(release.version))
             return
 
-        self._notices.say(f"Downloading Snipux {release.version}…")
         updates.remove_old_downloads(temp_dir)
         destination = updates.new_download_dir(temp_dir) / asset
-        download = updates.Download(url, destination, opener, sha256=sha256)
-        download.finished.connect(self.on_downloaded)
+        self._follow(updates.Download(url, destination, opener, sha256=sha256))
+
+    def _follow(self, download: updates.Download) -> None:
+        self._status.show(stages.downloading(self._version()))
+        self._menu.show_downloading(self._version())
+        # Told which download it is, because one that was cancelled can
+        # still have something to say after the next has started.
+        download.progressed.connect(
+            lambda received, total: self._on_progress(download, received, total)
+        )
+        download.finished.connect(lambda path: self._on_finished(download, path))
         self._download = download
         download.start()
+
+    def _on_progress(self, download, received: int, total: int) -> None:
+        if download is self._download:
+            self._status.show_progress(received, total)
+
+    def _on_finished(self, download, path) -> None:
+        if download is self._download:
+            self.on_downloaded(path)
+
+    def _cancel(self) -> None:
+        download, self._download = self._download, None
+        if download is None:
+            return
+        download.cancel()
+        self._menu.offer_update(self._version())
+        self._status.show(stages.available(self._version()))
 
     def on_downloaded(self, path) -> None:
         """Apply what was downloaded, and then get out of its way.
@@ -120,6 +161,8 @@ class UpdateInstaller:
         of the update rather than something left for the user to work out.
         """
         download, self._download = self._download, None
+        if self._checker.available is not None:
+            self._menu.offer_update(self._version())
         if path is None:
             self._report_failed(download)
             return
@@ -129,19 +172,15 @@ class UpdateInstaller:
         if busy is not None:
             self._waiting = Path(path)
             self._timer.start()
-            self._notices.say(f"{busy} {_WAITS}")
+            self._status.show(stages.waiting(self._version(), busy))
             return
         self._install(Path(path))
 
     def _report_failed(self, download) -> None:
         if download is not None and download.result is updates.DownloadResult.MISMATCHED:
-            self._notices.say(
-                "The update that was downloaded is not the file Snipux "
-                "published, so it was not installed. Try again, or install "
-                "it from the Releases page."
-            )
+            self._status.show(stages.not_the_published_file())
             return
-        self._notices.say("Could not download the update. Try again when you are online.")
+        self._status.show(stages.download_failed())
 
     def _stop_waiting(self) -> Path:
         path, self._waiting = self._waiting, None
@@ -161,16 +200,16 @@ class UpdateInstaller:
         self._install(self._stop_waiting())
 
     def _install(self, path: Path) -> None:
+        self._status.show(stages.installing(self._version()))
         try:
             going_ahead = platform.current.install_update(path)
         except platform.UpdateError as exc:
-            # The platform's own sentence: it knows whether this was a full
-            # disk or a folder it may not write to, and what to do about it.
-            self._notices.say(str(exc))
+            self._status.show(stages.stopped(str(exc), Offer.RETRY))
             return
         if not going_ahead:
-            self._notices.say(
-                "Could not start the update. Install it from the Releases page."
-            )
+            self._status.show(stages.stopped(
+                "Could not start the update. Install it from the Releases page.",
+                Offer.PAGE,
+            ))
             return
         self._restart()

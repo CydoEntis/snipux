@@ -38,6 +38,7 @@ from snipux.app.updating import arrival
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
+from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry, GeometryProvider
 from snipux.recording import RecorderRegistry
 
@@ -129,16 +130,18 @@ class AppController:
         )
 
     def _build_updating(self) -> None:
-        self.update_checker = UpdateChecker(self.menu, self.notices)
+        self.update_status = UpdateStatus(self.notices)
+        self.update_checker = UpdateChecker(self.menu, self.update_status)
         self.update_restart = UpdateRestart(
-            self.update_checker, self.notices, self._transport,
+            self.update_checker, self.update_status, self._transport,
             windows=self._ordinary_windows, listen=self._listen, quit=self.quit,
         )
         self.update_installer = UpdateInstaller(
-            self.update_checker, self.notices,
+            self.update_checker, self.update_status, self.menu,
             busy=self._busy_with_a_recording, on_screen=self._is_on_screen,
             restart=self.update_restart.restart,
         )
+        self.update_status.accepted.connect(self.update_installer.on_offer)
 
     def _answer_the_tray(self) -> None:
         self.menu.snip_action.triggered.connect(self.start_capture)
@@ -229,7 +232,7 @@ class AppController:
         self.update_checker.check_daily()
 
     def confirm_update(self) -> None:
-        arrival.confirm(self.notices.say)
+        arrival.confirm(self.update_status)
 
     def warm_recent_thumbnails(self) -> None:
         self.saves_menu.warm_thumbnails()

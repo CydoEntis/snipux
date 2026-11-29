@@ -1,4 +1,4 @@
-"""`updates.py`: the only part of Snipux that talks to the internet.
+"""`updates/`: the only part of Snipux that talks to the internet.
 
 Every test here injects its own opener. Nothing in this module may reach
 the network: a suite that asks GitHub what the newest release is would be
@@ -7,7 +7,10 @@ no connection, and would fail again the day a release is cut.
 """
 
 import hashlib
+import io
 import json
+import shutil
+import urllib.request
 
 import pytest
 from PyQt6.QtWidgets import QApplication
@@ -251,6 +254,72 @@ class TestDownloading:
         assert "could not download the update" in capsys.readouterr().out.lower()
 
 
+class _Reply(io.BytesIO):
+    """What `urlopen` answers with."""
+
+    def __init__(self, body, length=None):
+        super().__init__(body)
+        self.headers = {} if length is None else {"Content-Length": str(length)}
+
+
+class TestFollowingADownload:
+    BODY = b"x" * 200_000
+
+    def _answer(self, monkeypatch, reply):
+        monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: reply)
+
+    def test_it_says_how_much_has_arrived(self, tmp_path, monkeypatch):
+        self._answer(monkeypatch, _Reply(self.BODY, len(self.BODY)))
+        told = []
+
+        result = updates.download(
+            "https://example/x", tmp_path / "setup.exe",
+            progress=lambda received, total: told.append((received, total)) or True,
+        )
+
+        assert result is updates.DownloadResult.WRITTEN
+        assert (tmp_path / "setup.exe").read_bytes() == self.BODY
+        assert len(told) > 1 and told == sorted(told)
+        assert told[-1] == (len(self.BODY), len(self.BODY))
+
+    def test_a_server_that_does_not_say_how_long_it_is(self, tmp_path, monkeypatch):
+        self._answer(monkeypatch, _Reply(self.BODY))
+        told = []
+
+        result = updates.download(
+            "https://example/x", tmp_path / "setup.exe",
+            progress=lambda received, total: told.append(total) or True,
+        )
+
+        assert result is updates.DownloadResult.WRITTEN and set(told) == {0}
+
+    def test_one_cut_short_failed_and_was_not_tampered_with(self, tmp_path, monkeypatch):
+        self._answer(monkeypatch, _Reply(self.BODY, len(self.BODY) + 1))
+
+        result = updates.download(
+            "https://example/x", tmp_path / "setup.exe", sha256="ab" * 32
+        )
+
+        assert result is updates.DownloadResult.FAILED
+        assert not (tmp_path / "setup.exe").exists()
+
+    def test_cancelling_stops_it_and_writes_nothing(self, tmp_path, monkeypatch):
+        self._answer(monkeypatch, _Reply(self.BODY, len(self.BODY)))
+        target = tmp_path / "setup.exe"
+        download = updates.Download("https://example/x", target)
+        ended = []
+        download.finished.connect(ended.append)
+        pieces = []
+        download.progressed.connect(lambda received, total: pieces.append(received))
+        download.cancel()
+
+        download._run()
+
+        assert download.result is updates.DownloadResult.CANCELLED
+        assert ended == [None] and not target.exists()
+        assert len(pieces) == 1 and pieces[0] < len(self.BODY)
+
+
 class TestImportingItIsCheap:
     def test_the_network_stack_is_not_loaded_until_a_request_is_made(self):
         # app imports this module at startup; urllib.request and
@@ -361,14 +430,14 @@ class TestWhereDownloadsGo:
         running = updates.new_download_dir(tmp_path)
         (running / "snipux.exe").write_bytes(b"the updater")
         finished = updates.new_download_dir(tmp_path)
-        real_rmtree = updates.shutil.rmtree
+        real_rmtree = shutil.rmtree
 
         def refuse_the_running_one(path):
             if path == running:
                 raise PermissionError("access is denied")
             real_rmtree(path)
 
-        monkeypatch.setattr(updates.shutil, "rmtree", refuse_the_running_one)
+        monkeypatch.setattr(shutil, "rmtree", refuse_the_running_one)
 
         updates.remove_old_downloads(tmp_path)
 

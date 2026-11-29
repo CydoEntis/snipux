@@ -119,7 +119,7 @@ snipux/
                 below the views so none of them imports app
   sensitive/    finding passwords, keys and card numbers in recognised text
   textsnap/     grouping recognised words into lines a mark can snap to
-  updates.py    the update check and the download behind it: one GET to the
+  updates/      the update check and the download behind it: one GET to the
                 GitHub Releases API, at most once a day plus whenever the
                 tray asks, and a second GET only if the user then clicks
                 Update. The only network snipux uses. Installing is never

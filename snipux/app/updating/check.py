@@ -5,19 +5,22 @@ from __future__ import annotations
 import datetime
 
 from snipux import __version__, platform, setup_desktop, updates
-from snipux.app.notices import Notices
 from snipux.app.tray.menu import TrayMenu
+from snipux.app.updating import stages
+from snipux.app.updating.status import UpdateStatus
 
 
 class UpdateChecker:
     """The last answer, and the check in flight."""
 
-    def __init__(self, menu: TrayMenu, notices: Notices):
+    def __init__(self, menu: TrayMenu, status: UpdateStatus):
         self._menu = menu
-        self._notices = notices
+        self._status = status
         # What the last check found, once it found something newer.
         self.available: updates.Release | None = None
         self._check: updates.UpdateCheck | None = None
+        # Whether that one was asked for by nobody.
+        self._quiet = False
 
     def check(self, opener=None, *, quiet: bool = False) -> None:
         """Ask GitHub whether there is a newer release, and say so.
@@ -31,13 +34,19 @@ class UpdateChecker:
         network.
         """
         if not quiet:
-            self._notices.say("Checking for updates…")
+            self._status.show(stages.checking())
+        if self._check is not None:
+            # One answer is enough, and a second would arrive on top of
+            # whatever the user did about the first.
+            self._quiet = self._quiet and quiet
+            return
+        self._quiet = quiet
         # Held in an attribute, for the same reason every window is -- a
         # QObject with a signal still to deliver is otherwise fair game for
         # the collector, and collecting it mid-emit is a crash rather than a
         # missed message.
         check = updates.UpdateCheck(opener)
-        check.finished.connect(lambda release: self.on_checked(release, quiet=quiet))
+        check.finished.connect(lambda release: self.on_checked(release, quiet=self._quiet))
         self._check = check
         check.start()
 
@@ -74,14 +83,12 @@ class UpdateChecker:
         self._check = None
         if release is None:
             if not quiet:
-                self._notices.say(
-                    "Could not check for updates. Try again when you are online."
-                )
+                self._status.show(stages.check_failed())
             return
         setup_desktop.save_update_checked_on(datetime.date.today().isoformat())
         if not updates.is_newer(release.version, __version__):
             if not quiet:
-                self._notices.say(f"Snipux {__version__} is the newest version.")
+                self._status.show(stages.newest())
             return
         self.available = release
         self._offer(release)
@@ -97,10 +104,7 @@ class UpdateChecker:
             # The one case where snipux can finish the job itself, so the
             # menu item stops asking a question and offers the answer.
             self._menu.offer_update(release.version)
-            self._notices.say(
-                f"Snipux {release.version} is available -- pick Update in the "
-                "tray menu to install it."
-            )
+            self._status.show(stages.available(release.version))
             return
         how = platform.current.manual_update_hint(release.version)
-        self._notices.say(f"Snipux {release.version} is available. {how}")
+        self._status.show(stages.available_by_hand(release.version, how))
