@@ -65,12 +65,7 @@ def run_setup(
     """
     exec_path = exec_path or find_console_script()
     if exec_path is None:
-        log.note(
-            "error: could not locate the installed snipux console script -- "
-            "is snipux actually installed (pip install / pipx install), "
-            "rather than just being run from a checkout?",
-            to_stderr=True,
-        )
+        _note_no_console_script()
         return 1
     # Before anything is written: it is the one argument a user types by
     # hand here, and failing on it after half the setup has run would leave
@@ -89,6 +84,15 @@ def run_setup(
     if on_bound is not None:
         on_bound(report)
     return 0
+
+
+def _note_no_console_script() -> None:
+    log.note(
+        "error: could not locate the installed snipux console script -- "
+        "is snipux actually installed (pip install / pipx install), "
+        "rather than just being run from a checkout?",
+        to_stderr=True,
+    )
 
 
 def _remember_shortcut(shortcut: str, config_dir: Path | None) -> bool:
