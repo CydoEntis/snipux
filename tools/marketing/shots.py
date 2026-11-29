@@ -167,9 +167,9 @@ def hero_marks(scene: desk.Scene) -> list:
 def annotated_overlay(scene: desk.Scene):
     """The hero state: a committed selection, Hide sensitive on, marks."""
     overlay = open_overlay_with_ocr(scene)
-    overlay._commit_selection(HERO_SELECTION)
+    overlay.commit_selection(HERO_SELECTION)
     for mark in hero_marks(scene):
-        overlay.add_mark(mark)
+        overlay.ink.add(mark)
     settle(1500)
     return overlay
 
@@ -178,10 +178,10 @@ def open_overlay_with_ocr(scene: desk.Scene):
     # Installed before the overlay exists: the chooser decides as it is
     # built whether Hide sensitive is offered at all.
     built = []
-    ocr_from_scene(scene, lambda: built[0]._selection)
+    ocr_from_scene(scene, lambda: built[0].selection.rect)
     overlay = open_overlay(scene)
     built.append(overlay)
-    overlay._chooser.set_hide_sensitive(True)
+    overlay.chooser.set_hide_sensitive(True)
     return overlay
 
 
@@ -199,7 +199,7 @@ def hero(stage: Stage) -> QImage:
 def chooser(stage: Stage) -> QImage:
     scene = desk.build_scene()
     overlay = open_overlay_with_ocr(scene)
-    overlay._chooser._toggle_menu()
+    overlay.chooser._toggle_menu()
     settle(400)
     image = full_frame(compose(overlay))
     close_all()
@@ -218,8 +218,8 @@ def record(stage: Stage) -> QImage:
     scene = desk.build_scene()
     recordings_open_in_the_player()
     overlay = open_overlay(scene)
-    overlay._chooser.set_kind("record")
-    overlay._commit_selection(RECORD_SELECTION)
+    overlay.chooser.set_kind("record")
+    overlay.commit_selection(RECORD_SELECTION)
     place_recording_bar(overlay, QRectF(RECORD_SELECTION))
     settle(400)
     image = full_frame(compose(overlay))
@@ -256,7 +256,7 @@ def review(stage: Stage) -> QImage:
 
     scene = desk.build_scene()
     overlay = annotated_overlay(scene)
-    snip = overlay.rendered_image()
+    snip = overlay.delivery.rendered_image()
     close_all()
     path = save_demo_png(stage, snip, "Launch numbers.png")
     window = ReviewWindow(snip, saved_path=path)
@@ -285,7 +285,7 @@ def pin(stage: Stage) -> QImage:
     scene = desk.build_scene()
     overlay = annotated_overlay(scene)
     overlay.set_selection(desk.REVENUE.toRect())
-    snip = overlay.rendered_image()
+    snip = overlay.delivery.rendered_image()
     close_all()
     # Dragged off the spot it was cut from, over the editor, the way a pin
     # is used: kept in view beside the work it is for.
@@ -305,10 +305,10 @@ def history(stage: Stage) -> QImage:
 
     scene = desk.build_scene()
     overlay = annotated_overlay(scene)
-    snips = [overlay.rendered_image()]
+    snips = [overlay.delivery.rendered_image()]
     for rect in (RECORD_SELECTION, desk.CHAT.toRect()):
         overlay.set_selection(rect)
-        snips.append(overlay.rendered_image())
+        snips.append(overlay.delivery.rendered_image())
     close_all()
     copied = [
         output.CopiedItem("image", snips[0], DEMO_TIME),
