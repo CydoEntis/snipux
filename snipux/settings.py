@@ -167,6 +167,7 @@ class ShortcutRecorder(QWidget):
         row.addWidget(self._field, 1)
 
         self._button = SecondaryButton("Record")
+        self._button.setAccessibleDescription("Records a new snip shortcut")
         self._button.clicked.connect(self._toggle)
         row.addWidget(self._button)
 
@@ -339,7 +340,7 @@ class _RadioRing(QWidget):
         metric = tokens.WinMetric
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        ring = QColor(tokens.Color.ACCENT if self._selected else "#4a505b")
+        ring = QColor(tokens.Color.ACCENT if self._selected else tokens.Win.RADIO_RING)
         painter.setPen(ring)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(QRectF(self.rect()).adjusted(0.75, 0.75, -0.75, -0.75))
@@ -398,6 +399,8 @@ class RadioCard(QPushButton):
             text.addWidget(self._sub)
         row.addLayout(text, 1)
 
+        self.setAccessibleName(label)
+        self.setAccessibleDescription(note)
         self._unavailable_reason = ""
         self.setMinimumHeight(row.sizeHint().height())
         self.toggled.connect(lambda _checked: self._refresh())
@@ -415,6 +418,7 @@ class RadioCard(QPushButton):
         self._unavailable_reason = reason
         self.setChecked(False)
         self.setEnabled(False)
+        self.setAccessibleDescription(reason)
         if self._sub is not None:
             self._sub.setText(reason)
         self._refresh()
@@ -437,6 +441,7 @@ class RadioCard(QPushButton):
             f"QPushButton {{ text-align: left; border-radius: 9px;"
             f" background: {background}; border: 1px solid {border}; }}"
             f"QPushButton:hover {{ background: {tokens.Win.ROW_HOVER}; }}"
+            f"QPushButton:focus {{ border-color: {tokens.Win.ICON_IDLE}; }}"
         )
 
 
@@ -465,6 +470,8 @@ class SwitchRow(QWidget):
 
         self.switch = Switch()
         self.switch.setChecked(checked)
+        self.switch.setAccessibleName(label)
+        self.switch.setAccessibleDescription(note)
         row.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignTop)
 
 
@@ -506,6 +513,9 @@ class _ControlRow(QWidget):
         row.setAlignment(text, align)
 
         self.control = control
+        # The slider inside, where there is one: that is what takes focus.
+        named = getattr(control, "slider", control)
+        named.setAccessibleName(label)
         row.addWidget(control, 0, align)
 
 
@@ -519,6 +529,7 @@ def _dropdown_style(padding_left: int) -> str:
         f" border-radius: {metric.CONTROL_RADIUS}px; color: {win.TEXT_PRIMARY};"
         f" padding: 0 30px 0 {padding_left}px; }}"
         f"QPushButton:hover {{ border-color: {win.CONTROL_BORDER_HOVER}; }}"
+        f"QPushButton:focus {{ border-color: {win.ICON_IDLE}; }}"
     )
 
 
@@ -590,6 +601,7 @@ class Select(QPushButton):
             (label, glyph) for value, label, glyph in self._options if value == self._value
         )
         self.setText(label)
+        self.setAccessibleDescription(label)
         self.setIcon(design.icon(glyph, tokens.Win.TEXT_SECONDARY) if glyph else QIcon())
 
     def paintEvent(self, event) -> None:
@@ -663,12 +675,13 @@ class _Swatch(QPushButton):
         self.setFixedSize(24, 24)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(f"{name} · {colour.upper()}")
+        self.setAccessibleName(name)
         self.setStyleSheet("QPushButton { border: none; background: transparent; }")
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         _paint_dot(painter, QRectF(4, 4, 16, 16), [self.colour])
-        if self._selected or self.underMouse():
+        if self._selected or self.underMouse() or self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             ring = tokens.Win.ICON_ACTIVE if self._selected else tokens.Win.ICON_IDLE
             painter.setPen(QPen(QColor(ring), 1.5))
@@ -721,6 +734,7 @@ class _ColourPopup(QFrame):
 
         self.hex = QLineEdit(current.upper() if current else "")
         self.hex.setPlaceholderText("#RRGGBB")
+        self.hex.setAccessibleName("Colour as #RRGGBB")
         self.hex.setMaxLength(7)
         self.hex.setFont(_mono_font(12))
         self.hex.setFixedHeight(28)
@@ -814,6 +828,7 @@ class ColourPicker(QPushButton):
 
     def _refresh(self) -> None:
         self.setText(self._inherit_label if self._value is None else _swatch_name(self._value))
+        self.setAccessibleDescription(self.text())
         self.update()
 
     def paintEvent(self, event) -> None:
@@ -978,6 +993,8 @@ class SpinRow(QWidget):
         self.spin = _SpinBox()
         self.spin.setRange(minimum, maximum)
         self.spin.setValue(value)
+        self.spin.setAccessibleName(label)
+        self.spin.setAccessibleDescription(note)
         row.addWidget(self.spin, 0, Qt.AlignmentFlag.AlignTop)
 
 
@@ -1056,6 +1073,7 @@ def _field_style() -> str:
         f" border: 1px solid {win.FIELD_BORDER};"
         f" border-radius: {metric.CONTROL_RADIUS}px;"
         f" color: {win.TEXT_PRIMARY}; padding: 0 11px; }}"
+        f"QLineEdit:focus {{ border-color: {win.ICON_IDLE}; }}"
     )
 
 
@@ -1160,6 +1178,8 @@ class _EntryRow(QWidget):
         # A plain frame is not sent hover events unless it asks, and without
         # them its stylesheet's :hover never applies.
         self._frame.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self._frame.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self._frame.setAccessibleDescription("Enter to edit, Delete to remove")
         line = QHBoxLayout(self._frame)
         line.setContentsMargins(metric.ENTRY_TEXT_INSET, 0, metric.ENTRY_REMOVE_INSET, 0)
         line.setSpacing(metric.ENTRY_GAP)
@@ -1168,6 +1188,7 @@ class _EntryRow(QWidget):
         line.addWidget(self._text, 1)
 
         self._editor = _RowEditor()
+        self._editor.setAccessibleName("Entry")
         self._editor.setFont(_mono_font(12))
         self._editor.setStyleSheet(
             "QLineEdit { background: transparent; border: none; padding: 0;"
@@ -1188,8 +1209,10 @@ class _EntryRow(QWidget):
             "QPushButton { background: transparent; border: none;"
             f" border-radius: {metric.ENTRY_REMOVE_RADIUS}px; }}"
             f"QPushButton:hover {{ background: {win.CONTROL_BG_HOVER}; }}"
+            f"QPushButton:focus {{ border: 1px solid {win.ICON_IDLE}; }}"
         )
         self._remove.clicked.connect(self.remove_requested)
+        self._name_for(entry)
         line.addWidget(self._remove)
         column.addWidget(self._frame)
 
@@ -1206,8 +1229,13 @@ class _EntryRow(QWidget):
     def entry(self) -> str:
         return self._entry
 
+    def _name_for(self, entry: str) -> None:
+        self._frame.setAccessibleName(entry)
+        self._remove.setAccessibleName(f"Remove {entry}")
+
     def set_entry(self, entry: str) -> None:
         self._entry = entry
+        self._name_for(entry)
         self._text.set_full_text(entry)
 
     def is_editing(self) -> bool:
@@ -1230,6 +1258,21 @@ class _EntryRow(QWidget):
         self._editor.setFocus(Qt.FocusReason.MouseFocusReason)
         self._refresh()
 
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        # The frame's, passed up: the editor keeps its own.
+        if self._frame.hasFocus():
+            if event.key() in (
+                Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_F2,
+            ):
+                self.begin_edit()
+                event.accept()
+                return
+            if event.key() == Qt.Key.Key_Delete:
+                event.accept()
+                self.remove_requested.emit()
+                return
+        super().keyPressEvent(event)
+
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.begin_edit()
@@ -1246,6 +1289,10 @@ class _EntryRow(QWidget):
         # one that Escape just abandoned.
         self._editing = False
         text = self._editor.text()
+        if self._editor.hasFocus():
+            # Enter or Escape, not focus moving elsewhere: the row keeps the
+            # keyboard rather than it jumping to whatever comes next.
+            self._frame.setFocus(Qt.FocusReason.OtherFocusReason)
         self._editor.hide()
         self._text.show()
         self._refresh()
@@ -1264,6 +1311,7 @@ class _EntryRow(QWidget):
             ""
             if self._editing or self._problem
             else f"#entryRow:hover {{ border-color: {win.CONTROL_BORDER_HOVER}; }}"
+            f"#entryRow:focus {{ border-color: {win.ICON_IDLE}; }}"
         )
         self._frame.setStyleSheet(
             f"#entryRow {{ background: {fill}; border: 1px solid {border};"
@@ -1307,6 +1355,7 @@ class EntryList(QWidget):
         add_row.setSpacing(metric.ENTRY_GAP)
         self._add_field = QLineEdit()
         self._add_field.setPlaceholderText(placeholder)
+        self._add_field.setAccessibleName(placeholder)
         self._add_field.setFont(_mono_font(12))
         self._add_field.setFixedHeight(metric.CONTROL_H)
         self._add_field.setStyleSheet(_field_style())
@@ -1460,6 +1509,7 @@ class _HideListSection(QWidget):
         column.addWidget(self.rows)
 
         self.text = QPlainTextEdit()
+        self.text.setAccessibleName(title)
         self.text.setFont(_mono_font(12))
         self.text.setFixedHeight(metric.HIDE_TEXT_H)
         self.text.setStyleSheet(
@@ -1536,6 +1586,8 @@ class _NavRow(QPushButton):
             f" color: {colour}; border: none;"
             f" border-radius: {metric.NAV_ROW_RADIUS}px;"
             f" padding: {metric.NAV_ROW_PAD[0]}px {metric.NAV_ROW_PAD[1]}px; }}"
+            + f"QPushButton:focus {{ border: 1px solid {win.ICON_IDLE};"
+            f" padding: {metric.NAV_ROW_PAD[0] - 1}px {metric.NAV_ROW_PAD[1] - 1}px; }}"
             + (
                 ""
                 if checked
@@ -1629,6 +1681,7 @@ class SettingsWindow(WinWindow):
             # "&" in a button label is Qt's mnemonic marker: "Tray & startup"
             # renders as "Tray _startup" unless it is doubled.
             row = _NavRow(icon_name, label.replace("&", "&&"))
+            row.setAccessibleName(label)
             self._nav_group.addButton(row, index)
             column.addWidget(row)
         self._nav_group.idClicked.connect(self._show_pane)
@@ -1636,7 +1689,7 @@ class SettingsWindow(WinWindow):
         column.addStretch()
         self._version_label = QLabel(setup_desktop.version_line())
         self._version_label.setFont(_ui_font(11, 400))
-        self._version_label.setStyleSheet(f"color: {tokens.Win.TEXT_DISABLED};")
+        self._version_label.setStyleSheet(f"color: {tokens.Win.TEXT_FAINT};")
         # The rail's width is fixed (NAV_W); a version/Qt/session-type line
         # can run longer than that on some platforms, and this label has no
         # room to grow into. Wrap rather than let Qt silently clip it to a
@@ -1787,6 +1840,7 @@ class SettingsWindow(WinWindow):
         self._hide_file.setFont(_mono_font(12))
         self._hide_file.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._hide_file.setStyleSheet(_field_style())
+        self._hide_file.setAccessibleName("Hide list file")
         where = QLabel(
             "The same list as a plain text file -- edit it here, or by hand, "
             "or copy it to another machine."
@@ -1862,7 +1916,9 @@ class SettingsWindow(WinWindow):
         self._folder.setFont(_mono_font(12))
         self._folder.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._folder.setStyleSheet(_field_style())
+        self._folder.setAccessibleName("Folder")
         choose = SecondaryButton("Choose…")
+        choose.setAccessibleName("Choose the folder")
         choose.clicked.connect(self._choose_folder)
         folder_row.addWidget(self._folder, 1)
         folder_row.addWidget(choose)
@@ -1874,6 +1930,7 @@ class SettingsWindow(WinWindow):
         self._filename.setFont(_mono_font(12))
         self._filename.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._filename.setStyleSheet(_field_style())
+        self._filename.setAccessibleName("Filename")
         self._filename.textChanged.connect(self._refresh_preview)
 
         self._preview = QLabel()
@@ -1958,7 +2015,9 @@ class SettingsWindow(WinWindow):
         self._recording_folder.setFont(_mono_font(12))
         self._recording_folder.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._recording_folder.setStyleSheet(_field_style())
+        self._recording_folder.setAccessibleName("Recordings folder")
         choose_recording = SecondaryButton("Choose…")
+        choose_recording.setAccessibleName("Choose the recordings folder")
         choose_recording.clicked.connect(self._choose_recording_folder)
         recording_folder_row.addWidget(self._recording_folder, 1)
         recording_folder_row.addWidget(choose_recording)
@@ -1972,6 +2031,7 @@ class SettingsWindow(WinWindow):
         self._recording_filename.setFont(_mono_font(12))
         self._recording_filename.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._recording_filename.setStyleSheet(_field_style())
+        self._recording_filename.setAccessibleName("Recording filename")
         self._recording_filename.textChanged.connect(self._refresh_recording_preview)
 
         self._recording_preview = QLabel()
@@ -2234,6 +2294,7 @@ class SettingsWindow(WinWindow):
         self._watermark_text.setFont(_ui_font(12.5, 400))
         self._watermark_text.setFixedHeight(metric.CONTROL_H)
         self._watermark_text.setStyleSheet(_field_style())
+        self._watermark_text.setAccessibleName("Watermark text")
         # `textEdited`, not `textChanged`: only typing is an edit.
         self._watermark_text.textEdited.connect(self._on_watermark_text_edited)
         text_style = self._watermark_text_style_rows()
@@ -2247,6 +2308,7 @@ class SettingsWindow(WinWindow):
             f" border-radius: {metric.CONTROL_RADIUS}px; color: {win.TEXT_FAINT}; }}"
         )
         choose = SecondaryButton("Choose…")
+        choose.setAccessibleName("Choose the watermark image")
         choose.clicked.connect(lambda _checked=False: self._choose_watermark_image())
         self._watermark_remove = SecondaryButton("Remove")
         self._watermark_remove.clicked.connect(lambda _checked=False: self._remove_watermark_image())
@@ -2361,6 +2423,7 @@ class SettingsWindow(WinWindow):
             f"QComboBox QAbstractItemView {{ background: {win.FIELD_BG};"
             f" color: {win.TEXT_PRIMARY}; selection-background-color: {win.ROW_HOVER}; }}"
         )
+        self._watermark_font.setAccessibleName("Watermark font")
         self._watermark_font.addItem(tokens.WATERMARK_FONT_DEFAULT_LABEL, "")
         stored_font = setup_desktop.load_watermark_font(self._config_dir)
         families = sorted(

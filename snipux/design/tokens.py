@@ -394,11 +394,13 @@ class Win:
     CONTROL_BORDER  = "#2f333b"
     CONTROL_BORDER_HOVER = "#3a3f49"
     FIELD_BG        = Surface.CHROME   # text input, inset well
-    FIELD_BORDER    = "#2b2f36"
+    FIELD_BORDER    = "#454b56"
     SEGMENT_BORDER  = "#262a31"   # segmented-control well
     SELECTED_BG     = "#2c313c"   # active nav row, active segment
     ROW_HOVER       = "#20242b"
-    TOGGLE_OFF      = "#33383f"   # switch track, off
+    TOGGLE_OFF      = "#626874"   # switch track, off -- 3:1 on the pane
+    RADIO_RING      = "#6b7280"   # radio ring, not picked -- 3:1 as well
+    FOCUS_RING      = "#d3d8e1"   # what has the keyboard, on any ground here
     SCROLL_THUMB    = "#2f333b"   # scrollbar handle, idle -- same weight as a control border
     SCROLL_THUMB_HOVER = "#3a3f49"
     SCROLL_THUMB_ACTIVE = "#454b56"
@@ -414,10 +416,14 @@ class Win:
     TEXT_TITLE      = "#d6dae2"   # title-bar label
     TEXT_SECONDARY  = "#c3c9d4"
     TEXT_MUTED      = "#8a92a1"
-    TEXT_NOTE       = "#79808f"   # sub-label under a control
-    TEXT_FAINT      = "#6d7484"
-    TEXT_SECTION    = "#616876"   # uppercase group heading
-    TEXT_DISABLED   = "#5f6674"
+    # 4.5:1 or better on every ground each is used on, which is what small
+    # text needs to be read; `tests/test_design.py` holds them to it. What
+    # tells disabled from enabled is how far it is from TEXT_SECONDARY, not
+    # being too dark to make out.
+    TEXT_NOTE       = "#838b9a"   # sub-label under a control
+    TEXT_FAINT      = "#808998"
+    TEXT_SECTION    = "#7d8493"   # uppercase group heading
+    TEXT_DISABLED   = "#7f8695"
     ICON_IDLE       = "#8d94a3"
     ICON_ACTIVE     = "#f3f5f9"
     TITLEBAR_ICON   = "#7c8494"

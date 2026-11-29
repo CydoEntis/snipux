@@ -119,6 +119,13 @@ class Switch(QAbstractButton):
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedSize(tokens.WinMetric.SWITCH_W, tokens.WinMetric.SWITCH_H)
+        self._focus_shown = False
+
+    def focusInEvent(self, event) -> None:
+        # Reached with the keyboard, not clicked: a ring left behind by every
+        # click says nothing.
+        self._focus_shown = event.reason() != Qt.FocusReason.MouseFocusReason
+        super().focusInEvent(event)
 
     def sizeHint(self) -> QSize:
         return QSize(tokens.WinMetric.SWITCH_W, tokens.WinMetric.SWITCH_H)
@@ -142,6 +149,13 @@ class Switch(QAbstractButton):
         )
         painter.setBrush(QColor(tokens.Win.TOGGLE_KNOB))
         painter.drawEllipse(QRectF(x, metric.SWITCH_PAD, knob, knob))
+        if self.hasFocus() and self._focus_shown:
+            # Two lines, so it reads on the accent track as well as the grey.
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            for inset, colour in ((0.75, tokens.Win.FOCUS_RING), (2.25, tokens.Win.WINDOW_BG)):
+                painter.setPen(QPen(QColor(colour), 1.5))
+                ring = track.adjusted(inset, inset, -inset, -inset)
+                painter.drawRoundedRect(ring, ring.height() / 2, ring.height() / 2)
         painter.end()
 
 
@@ -161,6 +175,7 @@ class SecondaryButton(QPushButton):
             f" color: {win.TEXT_SECONDARY}; padding: 0 14px; }}"
             f"QPushButton:hover {{ background: {win.CONTROL_BG_HOVER};"
             f" border-color: {win.CONTROL_BORDER_HOVER}; }}"
+            f"QPushButton:focus {{ border-color: {win.ICON_IDLE}; }}"
             f"QPushButton:disabled {{ color: {win.TEXT_DISABLED}; }}"
         )
 
@@ -178,6 +193,8 @@ class AccentButton(QPushButton):
             f"QPushButton {{ background: {tokens.Color.ACCENT}; border: none;"
             f" border-radius: {metric.CONTROL_RADIUS}px;"
             f" color: {tokens.Color.ACCENT_FG}; padding: 0 16px; }}"
+            f"QPushButton:focus {{ border: 1px solid {tokens.Win.FOCUS_RING};"
+            f" padding: 0 15px; }}"
             f"QPushButton:disabled {{ background: {tokens.Win.CONTROL_BG};"
             f" color: {tokens.Win.TEXT_DISABLED}; }}"
         )
@@ -286,6 +303,7 @@ class ZoomBadge(QWidget):
         )
 
         self._minus = _ZoomStep("−", self)
+        self._minus.setAccessibleName("Zoom out")
         self._percent = QLabel(self)
         self._percent.setFont(_mono_font(11.5))
         self._percent.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -293,6 +311,7 @@ class ZoomBadge(QWidget):
             f"background: transparent; border: none; color: {tokens.Win.TEXT_SECONDARY};"
         )
         self._plus = _ZoomStep("+", self)
+        self._plus.setAccessibleName("Zoom in")
 
         row = QHBoxLayout(self)
         row.setContentsMargins(9, 5, 9, 5)
@@ -463,6 +482,15 @@ class _TitleBarButton(QPushButton):
     every GNOME title bar behaves.
     """
 
+    # What a screen reader says: a glyph has no words of its own.
+    _NAMES = {
+        "minimize": "Minimise",
+        "maximize": "Maximise",
+        "restore": "Restore",
+        "close": "Close",
+        "panel": "File list",
+    }
+
     def __init__(self, icon_name: str, danger: bool = False, parent=None):
         super().__init__(parent)
         metric = tokens.WinMetric
@@ -475,10 +503,12 @@ class _TitleBarButton(QPushButton):
             f"QPushButton {{ background: transparent; border: none;"
             f" border-radius: {metric.TITLEBAR_BTN_R}px; }}"
             f"QPushButton:hover {{ background: {hover}; }}"
+            f"QPushButton:focus {{ border: 1px solid {tokens.Win.ICON_IDLE}; }}"
         )
 
     def set_glyph(self, icon_name: str) -> None:
         self.glyph = icon_name
+        self.setAccessibleName(self._NAMES.get(icon_name, icon_name))
         self.setIcon(design.icon(icon_name, tokens.Win.TITLEBAR_ICON))
 
 
@@ -563,6 +593,10 @@ class WinWindow(QWidget):
         # never be got back out of. Subclasses with a real minimum (the
         # player's 980x640) set their own over the top of this.
         self.setMinimumSize(420, 300)
+        # Qt gives a new window's focus to the first thing Tab would reach,
+        # which is Minimise: Space would minimise it, and its focus ring
+        # would be the first thing seen. Tab still goes there from here.
+        self.setFocus()
         self._drag_origin: QPoint | None = None
         self._embedded = False
         self.setStyleSheet(scrollbar_style())

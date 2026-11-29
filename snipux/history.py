@@ -181,6 +181,9 @@ class _Card(QFrame):
         super().__init__(parent)
         win = tokens.Win
         self.setObjectName("card")
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(". ".join(filter(None, (text or placeholder, caption))))
+        self.setAccessibleDescription("Copies it again")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip("Click to copy")
         self.setStyleSheet(
@@ -188,6 +191,7 @@ class _Card(QFrame):
             f" border: 1px solid {win.CONTROL_BORDER}; border-radius: 9px; }}"
             f"QFrame#card:hover {{ background: {win.CONTROL_BG_HOVER};"
             f" border-color: {win.CONTROL_BORDER_HOVER}; }}"
+            f"QFrame#card:focus {{ border-color: {win.ICON_IDLE}; }}"
         )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(_CARD_PAD, _CARD_PAD, _CARD_PAD, _CARD_PAD)
@@ -246,11 +250,19 @@ class _Card(QFrame):
             self.open_button.setStyleSheet(
                 f"QPushButton {{ background: transparent; border: none;"
                 f" color: {win.TEXT_SECONDARY}; padding: 2px 6px; }}"
-                f"QPushButton:hover {{ color: {win.TEXT_PRIMARY}; }}"
+                f"QPushButton:hover, QPushButton:focus {{ color: {win.TEXT_PRIMARY}; }}"
+                f"QPushButton:focus {{ text-decoration: underline; }}"
             )
             self.open_button.clicked.connect(self.open_clicked)
             row.addWidget(self.open_button)
         layout.addLayout(row)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            event.accept()
+            self.clicked.emit()
+            return
+        super().keyPressEvent(event)
 
     def mouseReleaseEvent(self, event) -> None:
         super().mouseReleaseEvent(event)
@@ -304,10 +316,12 @@ class HistoryPanel(QWidget):
         self.close_button.setFixedSize(tokens.WinMetric.TITLEBAR_BTN, tokens.WinMetric.TITLEBAR_BTN)
         self.close_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.close_button.setToolTip("Close")
+        self.close_button.setAccessibleName("Close")
         self.close_button.setStyleSheet(
             f"QPushButton {{ background: transparent; border: none;"
             f" border-radius: {tokens.WinMetric.TITLEBAR_BTN_R}px; }}"
             f"QPushButton:hover {{ background: {win.CONTROL_BG_HOVER}; }}"
+            f"QPushButton:focus {{ border: 1px solid {win.ICON_IDLE}; }}"
         )
         self.close_button.clicked.connect(self.close)
         header.addWidget(self.close_button)
@@ -328,6 +342,7 @@ class HistoryPanel(QWidget):
                 f"QPushButton {{ background: {win.CHROME_BG}; color: {win.TEXT_MUTED};"
                 f" border: 1px solid {win.SEGMENT_BORDER}; border-radius: 8px; }}"
                 f"QPushButton:hover {{ color: {win.TEXT_SECONDARY}; }}"
+                f"QPushButton:focus {{ border-color: {win.ICON_IDLE}; }}"
                 f"QPushButton:checked {{ background: {win.SELECTED_BG};"
                 f" color: {win.TEXT_PRIMARY}; }}"
             )

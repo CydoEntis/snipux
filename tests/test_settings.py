@@ -12,7 +12,18 @@ import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSizeF, Qt
 from PyQt6.QtGui import QColor, QFocusEvent, QImage, QKeyEvent, QMouseEvent, QPalette
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel, QMessageBox
+from PyQt6.QtWidgets import (
+    QAbstractButton,
+    QAbstractSlider,
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QScrollBar,
+)
 
 from snipux import platform, player, settings, setup_desktop
 from snipux.design import tokens
@@ -23,11 +34,12 @@ from snipux.settings import (
     HotkeyEventFilter,
     SettingsWindow,
     ShortcutRecorder,
+    SwitchRow,
     _field_style,
     _rgba,
     accelerator_from_event,
 )
-from snipux.winchrome import SecondaryButton
+from snipux.winchrome import SecondaryButton, Switch
 
 # An internal tracker id (SNX-105, PROJ-42, ...) reads as a leaked note to
 # anyone outside the team maintaining this -- AC: none may appear in text a
@@ -2232,3 +2244,67 @@ class TestReportAProblem:
         window = SettingsWindow(config_dir=tmp_path)
 
         assert window.report_button.isHidden()
+
+
+class TestReachableWithoutAMouseOrAScreen:
+    """What a screen reader says and what Tab reaches."""
+
+    CONTROLS = (
+        QAbstractButton, QAbstractSlider, QAbstractSpinBox, QComboBox, QLineEdit, QPlainTextEdit,
+    )
+
+    def test_every_control_says_what_it_is(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        try:
+            unnamed = [
+                type(widget).__name__
+                for kind in self.CONTROLS
+                for widget in window.findChildren(kind)
+                # Qt's own pieces of a control are spoken as the control.
+                if not widget.objectName().startswith("qt_")
+                and not isinstance(widget, QScrollBar)
+                and not widget.accessibleName()
+                and not (isinstance(widget, QAbstractButton) and widget.text())
+            ]
+        finally:
+            window.close()
+
+        assert unnamed == []
+
+    def test_a_switch_is_named_by_its_row(self):
+        row = SwitchRow("Show a tray icon", "Where the menu is", True)
+
+        assert row.switch.accessibleName() == "Show a tray icon"
+        assert row.switch.accessibleDescription() == "Where the menu is"
+
+    def test_a_switch_shows_that_it_has_the_keyboard_and_not_a_click(self):
+        class Focused(Switch):
+            def hasFocus(self):
+                return True
+
+        switch = Focused()
+        pictures = {}
+        for reason in (Qt.FocusReason.MouseFocusReason, Qt.FocusReason.TabFocusReason):
+            switch.focusInEvent(QFocusEvent(QEvent.Type.FocusIn, reason))
+            pictures[reason] = switch.grab().toImage()
+
+        clicked, tabbed = pictures.values()
+        assert clicked != tabbed
+
+    def test_a_list_row_is_edited_and_removed_from_the_keyboard(self):
+        entries = EntryList("Add a word")
+        entries.set_entries(["one", "two"])
+        entries.show()
+        row = entries._rows[0]
+        row._frame.setFocus(Qt.FocusReason.TabFocusReason)
+        QApplication.processEvents()
+        if not row._frame.hasFocus():
+            pytest.skip("this platform gives an offscreen window no focus")
+
+        QTest.keyClick(row._frame, Qt.Key.Key_Return)
+        assert row.is_editing()
+        QTest.keyClick(row._editor, Qt.Key.Key_Escape)
+        assert not row.is_editing()
+        QTest.keyClick(row._frame, Qt.Key.Key_Delete)
+        assert entries.entries() == ["two"]
+        entries.close()

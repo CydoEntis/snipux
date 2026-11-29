@@ -20,6 +20,11 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Settings, the editor and the history work without a mouse and with a screen
+  reader**: every control says what it is, Tab shows where it is, and history
+  cards and hide-list rows answer Enter. Grey text and switches that are off are
+  a little lighter, so they can be read.
+
 - **Snipux Editor in the app menu** replaces Snipux Image Editor and Snipux
   Video Editor, and **Open editor** in the tray replaces "Edit an image" and
   "Edit a recording". Files already set to open with Snipux still do, and

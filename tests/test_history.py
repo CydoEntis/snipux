@@ -229,3 +229,18 @@ class TestHistoryPanel:
         QTest.keyClick(panel, Qt.Key.Key_Escape)
 
         assert not panel.isVisible()
+
+
+class TestHistoryFromTheKeyboard:
+    def test_a_card_is_reached_named_and_pressed(self):
+        panel = history.HistoryPanel([copied("text", "some words")], [])
+        chosen = []
+        panel.copy_requested.connect(chosen.append)
+        card = panel.findChildren(history._Card)[0]
+
+        assert card.focusPolicy() & Qt.FocusPolicy.TabFocus
+        assert card.accessibleName().startswith("some words")
+        QTest.keyClick(card, Qt.Key.Key_Return)
+
+        assert [item.value for item in chosen] == ["some words"]
+        panel.close()
