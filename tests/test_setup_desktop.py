@@ -1073,6 +1073,50 @@ class TestShortcutConfig:
         assert kept.read_text() == broken
         assert json.loads(path.read_text()) == {"last_region": [1, 2, 3, 4]}
 
+    def test_a_config_in_another_encoding_is_set_aside_not_raised(self, tmp_path):
+        path = setup_desktop.config_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        written = '{"save_folder": "/home/me/Bilder/Fünf"}'.encode("utf-16")
+        path.write_bytes(written)
+
+        assert setup_desktop.load_shortcut(tmp_path) == setup_desktop.DEFAULT_SHORTCUT
+        assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path)
+
+        assert path.with_name("config.json.unreadable").read_bytes() == written
+
+    def test_a_config_that_cannot_be_read_just_now_is_not_replaced(
+        self, tmp_path, monkeypatch
+    ):
+        # Every setting was dropped for the one being saved.
+        setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
+        path = setup_desktop.config_path(tmp_path)
+        before = path.read_bytes()
+
+        def refuse(self, *args, **kwargs):
+            raise PermissionError("not just now")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "read_text", refuse)
+            assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path) is False
+
+        assert path.read_bytes() == before
+        assert not path.with_name("config.json.unreadable").exists()
+
+    def test_one_that_cannot_be_set_aside_is_not_replaced_either(
+        self, tmp_path, monkeypatch
+    ):
+        path = setup_desktop.config_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{ this is not json")
+
+        def refuse(source, destination):
+            raise OSError("no")
+
+        monkeypatch.setattr(setup_desktop.os, "replace", refuse)
+
+        assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path) is False
+        assert path.read_text() == "{ this is not json"
+
     def test_a_readable_config_is_never_set_aside(self, tmp_path):
         setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
 

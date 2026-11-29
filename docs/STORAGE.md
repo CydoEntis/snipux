@@ -98,7 +98,8 @@ editor_sidebar                                          watermark_text
 - **A write never loses the file.** It goes to a temporary file beside
   `config.json` and is moved over it, and a `config.json` that exists but
   cannot be parsed is first renamed `config.json.unreadable` rather than
-  replaced by the one key being written.
+  replaced by the one key being written. One that cannot be read or set
+  aside just now is left alone, and the save fails.
 - **Reading never raises.** Missing file, unreadable file, bad JSON, a value
   of the wrong type -- each becomes the default. A hand-edited or truncated
   config must make snipux behave as if that setting were unset, never crash

@@ -639,9 +639,15 @@ def _read_config(config_dir: Path | None = None) -> dict:
     every install.
     """
     try:
-        document = json.loads(config_path(config_dir).read_text())
+        return _parsed_config(config_path(config_dir).read_text())
     except (OSError, ValueError):
         return {}
+
+
+def _parsed_config(text: str) -> dict:
+    """The document in `text`, or `{}` for one that is not an object.
+    Raises `ValueError` for one that is not JSON."""
+    document = json.loads(text)
     return document if isinstance(document, dict) else {}
 
 
@@ -654,11 +660,24 @@ def _write_config(key: str, value, config_dir: Path | None = None) -> bool:
     setting is never dropped by writing another.
     """
     path = config_path(config_dir)
-    document = _read_config(config_dir)
+    document: dict = {}
+    try:
+        document = _parsed_config(path.read_text())
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        # There is a file and it could not be read just now -- permissions,
+        # a disk error, a network home that is away. Writing what is known
+        # of it, which is nothing, would replace every setting with one.
+        log.note(f"Note: {path} could not be read, so {key} was not saved: {exc}")
+        return False
+    except ValueError:
+        # Not JSON, or not text at all: set aside below.
+        pass
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not document:
-            _set_aside_if_unreadable(path)
+        if not document and not _set_aside_if_unreadable(path):
+            return False
         document[key] = value
         # Written beside the file and moved over it, so a process killed
         # part-way leaves the old file rather than half of a new one --
@@ -675,9 +694,10 @@ def _write_config(key: str, value, config_dir: Path | None = None) -> bool:
     return True
 
 
-def _set_aside_if_unreadable(path: Path) -> None:
+def _set_aside_if_unreadable(path: Path) -> bool:
     """Keep a config file that exists but cannot be parsed, as
-    `config.json.unreadable`, before it is written over.
+    `config.json.unreadable`, before it is written over. False when it
+    could not be kept, and so must not be.
 
     `_read_config` answers `{}` for such a file, so the next write of any
     one key -- the last region, on every snip -- used to replace all of it
@@ -686,20 +706,25 @@ def _set_aside_if_unreadable(path: Path) -> None:
     from.
     """
     try:
-        text = path.read_text()
+        # Bytes: a file saved in another encoding is unreadable too, and
+        # decoding it to find that out raised from every setting saved.
+        contents = path.read_bytes()
+    except FileNotFoundError:
+        return True
     except OSError:
-        return
+        return False
+    if not contents.strip():
+        return True
     try:
-        if isinstance(json.loads(text), dict):
-            return
+        if isinstance(json.loads(contents.decode("utf-8")), dict):
+            return True
     except ValueError:
         pass
-    if not text.strip():
-        return
     try:
         os.replace(path, path.with_name(path.name + ".unreadable"))
     except OSError:
-        pass
+        return False
+    return True
 
 
 def version_line() -> str:

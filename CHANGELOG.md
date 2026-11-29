@@ -78,6 +78,8 @@ use it; the commit history has the detail.
   the frame before the one the trim was made on, and an export could start
   one late. "End here" now keeps the frame on screen.
 - **A GIF of a small clip is not blown up** to 640 pixels wide.
+- **Settings are not lost when they cannot be read for a moment**, and a
+  settings file saved in another encoding no longer stops every save.
 - **Snipux starts even when an old temporary recording cannot be deleted**,
   and two people on one computer no longer share that folder.
 
