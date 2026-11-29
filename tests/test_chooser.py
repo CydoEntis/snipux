@@ -21,17 +21,13 @@ from PyQt6.QtGui import QColor, QEnterEvent, QFontMetricsF, QHelpEvent, QImage, 
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QToolTip, QWidget
 
-from snipux import chooser as chooser_module
-from snipux.flowbars import reopenguard
-from snipux.chooser import (
-    _AFTER_ROWS,
-    _MenuRow,
-    _RECORD_AFTER_ROWS,
-    _RowSpec,
-    Chooser,
-    _font,
-)
+from snipux.chooser import Chooser
+from snipux.chooser.destinations import AFTER_ROWS, RECORD_AFTER_ROWS
+from snipux.chooser.menurow import _MenuRow
+from snipux.chooser.modes import RowSpec
+from snipux.chooser.painting import chooser_font
 from snipux.design import tokens
+from snipux.flowbars import reopenguard
 
 METRIC = tokens.BarMetric
 FONT = tokens.BarFont
@@ -503,7 +499,7 @@ class TestEachControlShowsItsState:
             assert (chip.label, chip.glyph) == (label, glyph)
 
     def test_the_destination_is_an_icon_its_tooltip_names_on_both_sides(self):
-        for kind, rows in (("stills", _AFTER_ROWS), ("record", _RECORD_AFTER_ROWS)):
+        for kind, rows in (("stills", AFTER_ROWS), ("record", RECORD_AFTER_ROWS)):
             chooser = Chooser(parent=None)
             chooser.set_kind(kind)
             for value, glyph, label, note in rows:
@@ -560,7 +556,7 @@ class TestEachControlShowsItsState:
 
         chooser.set_delay("10s")
 
-        measured = QFontMetricsF(_font(FONT.DELAY, mono=True)).horizontalAdvance("10s")
+        measured = QFontMetricsF(chooser_font(FONT.DELAY, mono=True)).horizontalAdvance("10s")
         assert 0 <= flag.width() - bare - METRIC.FLAG_GAP - measured < 1
 
     def test_the_delay_tooltip_says_what_is_set(self):
@@ -584,13 +580,13 @@ def _expected_row_width(label, delay="", hide=True):
     """
     chip = (
         2 * METRIC.BORDER + METRIC.CHIP_PAD_L + METRIC.CHIP_ICON + METRIC.CHIP_GAP
-        + QFontMetricsF(_font(FONT.CHIP)).horizontalAdvance(label)
+        + QFontMetricsF(chooser_font(FONT.CHIP)).horizontalAdvance(label)
         + METRIC.CHIP_GAP + METRIC.CHEVRON + METRIC.CHIP_PAD_R
     )
     delay_flag = 2 * METRIC.FLAG_PAD_H + METRIC.ICON
     if delay:
         delay_flag += METRIC.FLAG_GAP + QFontMetricsF(
-            _font(FONT.DELAY, mono=True)
+            chooser_font(FONT.DELAY, mono=True)
         ).horizontalAdvance(delay)
     flags = 2 * METRIC.WELL_PAD + delay_flag
     if hide:
@@ -905,7 +901,7 @@ class TestAGreyedModeRowCarriesItsReason:
             assert self._spec(chooser, mode).disabled is False, mode
 
     def test_a_greyed_row_paints_its_reason_under_its_label(self):
-        spec = _RowSpec(
+        spec = RowSpec(
             "Browser", "panel", "Browser", "B",
             subtitle=tokens.BROWSER_UNAVAILABLE, disabled=True,
         )
@@ -927,7 +923,7 @@ class TestAGreyedModeRowCarriesItsReason:
     def test_a_disabled_row_swallows_its_press_but_never_clicks(self):
         # SNX-108's fix still applies to a disabled row -- the press must not
         # reach the frame behind the menu -- but the release must not click.
-        row = _MenuRow(_RowSpec("Browser", "panel", "Browser", "B", subtitle="nope", disabled=True))
+        row = _MenuRow(RowSpec("Browser", "panel", "Browser", "B", subtitle="nope", disabled=True))
         row.resize(METRIC.MENU_W_MODE, row.height())
         clicked = []
         row.clicked.connect(clicked.append)
@@ -937,7 +933,7 @@ class TestAGreyedModeRowCarriesItsReason:
         assert clicked == []
 
     def test_an_enabled_row_still_clicks_for_comparison(self):
-        row = _MenuRow(_RowSpec("Region", "crop", "Region", "R"))
+        row = _MenuRow(RowSpec("Region", "crop", "Region", "R"))
         row.resize(METRIC.MENU_W_MODE, row.height())
         clicked = []
         row.clicked.connect(clicked.append)
@@ -954,11 +950,11 @@ class TestAGreyedModeRowCarriesItsReason:
         _pad_v, pad_h = METRIC.MENU_ROW_PAD
         right = width - pad_h - METRIC.MENU_TICK - METRIC.MENU_ROW_GAP
         left = right - math.ceil(
-            QFontMetricsF(_font(FONT.MENU_SHORTCUT, mono=True)).horizontalAdvance("W")
+            QFontMetricsF(chooser_font(FONT.MENU_SHORTCUT, mono=True)).horizontalAdvance("W")
         )
 
         def ink(disabled):
-            row = _MenuRow(_RowSpec("Window", "window", "Window", "W", disabled=disabled))
+            row = _MenuRow(RowSpec("Window", "window", "Window", "W", disabled=disabled))
             row.resize(width, row.height())
             image = QImage(row.size(), QImage.Format.Format_ARGB32)
             image.fill(QColor(tokens.BarColor.MENU_BG))
@@ -976,8 +972,8 @@ class TestAGreyedModeRowCarriesItsReason:
         # offscreen face this suite measures is narrower than some a user
         # has -- Segoe UI measured about half as wide again.
         _pad_v, pad_h = METRIC.MENU_ROW_PAD
-        shortcut_font = QFontMetricsF(_font(FONT.MENU_SHORTCUT, mono=True))
-        reason_font = QFontMetricsF(_font(FONT.MENU_NOTE))
+        shortcut_font = QFontMetricsF(chooser_font(FONT.MENU_SHORTCUT, mono=True))
+        reason_font = QFontMetricsF(chooser_font(FONT.MENU_NOTE))
         full = (
             METRIC.MENU_W_MODE - 2 * METRIC.MENU_PAD - 2 * pad_h - METRIC.MENU_ROW_ICON
             - METRIC.MENU_TICK - 3 * METRIC.MENU_ROW_GAP
@@ -1223,7 +1219,7 @@ class TestTheHideSensitiveFlag:
         # The pill sizes itself to its text, and the row is centred on one
         # monitor -- a hint wider than the narrowest sane screen would hang
         # off it.
-        metrics = QFontMetricsF(_font(FONT.HINT))
+        metrics = QFontMetricsF(chooser_font(FONT.HINT))
         for state, text in tokens.HIDE_SENSITIVE_HINT.items():
             width = metrics.horizontalAdvance(text)
             assert width <= 420, f"hide-sensitive hint for {state} is {width:.0f}px: {text!r}"
@@ -1383,16 +1379,16 @@ class TestFlippingKindDoesNotLeakTheDestination:
 
 class TestTheDestinationVocabularies:
     def test_stills_offers_instant_edit_save_and_review(self):
-        assert [value for value, *_rest in _AFTER_ROWS] == ["instant", "edit", "save", "review"]
+        assert [value for value, *_rest in AFTER_ROWS] == ["instant", "edit", "save", "review"]
 
     def test_record_offers_copy_save_open_and_gif(self):
-        assert [value for value, *_rest in _RECORD_AFTER_ROWS] == [
+        assert [value for value, *_rest in RECORD_AFTER_ROWS] == [
             "instant", "save", "open", "gif",
         ]
 
     def test_the_two_lists_agree_on_what_the_shared_ids_mean(self):
-        stills = {value for value, *_rest in _AFTER_ROWS}
-        record = {value for value, *_rest in _RECORD_AFTER_ROWS}
+        stills = {value for value, *_rest in AFTER_ROWS}
+        record = {value for value, *_rest in RECORD_AFTER_ROWS}
 
         assert stills & record == {"instant", "save"}
 
@@ -1402,7 +1398,7 @@ class TestTheDestinationVocabularies:
         # the default the moment it was read back.
         from snipux import setup_desktop
 
-        for identifier, *_rest in _AFTER_ROWS:
+        for identifier, *_rest in AFTER_ROWS:
             setup_desktop.save_after_capture(identifier)
             assert setup_desktop.load_after_capture() == identifier
 
