@@ -53,7 +53,11 @@ if TYPE_CHECKING:
 
 class LinuxPlatform(Platform):
     def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
-        return setup_desktop.run_setup(shortcut=shortcut)
+        self.shortcut_problem = None
+        return setup_desktop.run_setup(shortcut=shortcut, on_bound=self._on_bound)
+
+    def _on_bound(self, report: str) -> None:
+        self.shortcut_problem = setup_desktop.shortcut_problem(report)
 
     def install_editor_integration(self) -> int:
         return setup_desktop.install_editor_entries()

@@ -80,6 +80,46 @@ use it; the commit history has the detail.
   up while the picture was prepared for the clipboard -- a third of a
   second for a large one, and three seconds where `wl-copy` did not answer.
   That now happens after the overlay has closed.
+- **A recording that could not be saved is kept.** When stopping or saving
+  failed, or Snipux was killed while recording, the only copy was deleted
+  the next time Snipux started, and nothing said where it was. It goes to
+  your recordings folder now, or to `Videos/snipux/Recovered`, and the
+  notice gives the full path.
+- **Quitting while recording saves the recording.** It was lost, and the
+  recorder could go on running with nothing to stop it. The same goes for an
+  update, which now waits until you have finished, and for logging out.
+- **A GIF that cannot be made leaves you the recording**, saved as a video,
+  and finished GIFs are in Recent.
+- **A GNOME recording that ends by itself is noticed**, and what there is of
+  it saved, instead of the clock counting on. A pause that fails no longer
+  leaves the bar stuck, and a GNOME Shell that has stopped answering no
+  longer freezes Snipux with it.
+- **You are told when the sound is not being recorded** on GNOME, while
+  there is still time to start again. One part of a paused recording
+  without sound no longer costs the others theirs.
+- **A recording never replaces an earlier one.** With a name pattern without
+  the time in it, the second recording overwrote the first. It is saved as
+  "name (2)" now, as a snip is.
+- **Exporting works without ffmpeg again.** It failed, or left a file that
+  would not play. The sound cannot be exported without ffmpeg, and the menu
+  and the footer now say so instead of leaving you to find out.
+- **Exporting works with the ffmpeg Ubuntu 22.04 has**, which refused one of
+  the options it was given.
+- **A failed export leaves no broken file**, and closing a recording while
+  it is being exported asks first. An edit made during an export is no
+  longer marked as saved by it.
+- **Trims land on the frame you see.** Stepping with the arrow keys showed
+  the frame before the one the trim was made on, and an export could start
+  one late. "End here" now keeps the frame on screen.
+- **A GIF of a small clip is not blown up** to 640 pixels wide.
+- **Snipux can live in a folder with a space in its name.** On Linux the app
+  menu entry, starting at login and the shortcut all did nothing there.
+- **A shortcut that could not be set is not announced as working** the first
+  time Snipux starts; the notice says what was wrong.
+- **Settings are not lost when they cannot be read for a moment**, and a
+  settings file saved in another encoding no longer stops every save.
+- **Snipux starts even when an old temporary recording cannot be deleted**,
+  and two people on one computer no longer share that folder.
 
 ## 1.4.1 — 2026-11-23
 

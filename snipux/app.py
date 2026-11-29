@@ -27,9 +27,12 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import errno
 import gc
 import os
 import shutil
+import signal
+import stat
 import subprocess
 import sys
 import tempfile
@@ -37,7 +40,9 @@ import threading
 import time
 import traceback
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -216,6 +221,7 @@ class _RecorderStarter(QObject):
         self._options = options
         self.result: tuple | None = None
         self.error: Exception | None = None
+        self._finished = threading.Event()
 
     def run(self) -> None:
         """Worker thread. Never touches a widget."""
@@ -225,9 +231,18 @@ class _RecorderStarter(QObject):
             )
         except Exception as exc:  # noqa: BLE001 - handed back, not swallowed
             self.error = exc
+        finally:
+            self._finished.set()
         # Queued, because this object lives on the UI thread: the receiver
         # runs there, which is what makes the result safe to read.
         self.done.emit()
+
+
+    def wait_until_finished(self) -> None:
+        """Block until `start()` has returned, for the reason
+        `_RecorderStopper` gives. A recorder still starting when the app
+        leaves would otherwise be a child process nobody ever stops."""
+        self._finished.wait()
 
 
 class _RecorderStopper(QObject):
@@ -273,35 +288,248 @@ class _RecorderStopper(QObject):
         self._finished.wait()
 
 
+def _private_folder(folder: Path) -> bool:
+    """Make `folder` if need be, and say whether it is this user's alone.
+
+    The shared temp folder is anyone's to write in, so a name in it that is
+    already there may be somebody else's: a symlink, or a folder they own
+    and can look into while a recording is being written.
+    """
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not hasattr(os, "getuid"):
+        # Windows' temp folder is inside the user's own profile already.
+        return True
+    found = folder.lstat()
+    if not stat.S_ISDIR(found.st_mode) or found.st_uid != os.getuid():
+        return False
+    folder.chmod(0o700)
+    return True
+
+
 def _recording_temp_dir() -> Path:
     """The one dedicated subdirectory a recording's working file lives
     under while it is in progress (recording.md ticket 9) -- created on
     demand, not assumed to exist.
 
     Not the bare system temp dir a placeholder `NamedTemporaryFile` used to
-    land in directly: a dedicated subdirectory is what makes "delete every
-    file already here at startup" (see `AppController.__init__`) mean
+    land in directly: a dedicated subdirectory is what makes "everything
+    already here at startup" (see `_sweep_recording_temp_dir`) mean
     "recordings this app itself left behind", rather than every other
     application's litter in `/tmp`.
+
+    One per user, and readable by nobody else: a second person's snipux on
+    the same machine could neither write in nor tidy a folder the first
+    one's made. Raises `OSError` where none can be had.
     """
-    directory = Path(tempfile.gettempdir()) / "snipux-recording"
-    directory.mkdir(parents=True, exist_ok=True)
-    return directory
+    owner = f"-{os.getuid()}" if hasattr(os, "getuid") else ""
+    candidates = (
+        Path(tempfile.gettempdir()) / f"snipux-recording{owner}",
+        Path.home() / ".cache" / "snipux" / "recording",
+    )
+    refused: OSError | None = None
+    for directory in candidates:
+        try:
+            if _private_folder(directory):
+                return directory
+        except OSError as exc:
+            refused = exc
+    raise refused or OSError(f"no folder of its own to record into: {candidates[0]}")
 
 
-def _clean_up_crashed_recording_temp_files() -> None:
-    """Delete every file already present in `_recording_temp_dir()`.
+# Inside the folder above: what Copy put on the clipboard, which is a
+# reference to the file and so needs it kept until the next launch.
+_COPIED_FOLDER = "copied"
+# Beside a thrown-away take Windows would not delete while its recorder had
+# it open, so the next launch can tell it from one worth recovering.
+_DISCARDED_SUFFIX = ".discarded"
+# What joining a paused recording makes on the way. The pieces are still
+# there for as long as these are, so they are never worth recovering.
+_JOIN_LEFTOVERS = (".pieces.txt", ".av.webm", ".joined.webm")
+
+
+def _recovered_folder() -> Path:
+    """Where a recording that could not go where it was meant to is kept.
+
+    Beside the default recordings and not in the folder Settings names:
+    that folder is most often the one that just refused it.
+    """
+    return setup_desktop.default_recording_folder() / "Recovered"
+
+
+def _move_whole(source: Path, destination: Path) -> None:
+    """Move a finished recording, so that `destination` is all of it or
+    absent.
+
+    The folder recorded into and the one kept in are routinely on different
+    disks, and `shutil.move` copies straight to the real name -- so a full
+    disk left a stub there that looked like the recording. Copied under a
+    `.part` name and renamed instead, the same as a picture is written.
+    """
+    try:
+        os.rename(source, destination)
+        return
+    except OSError as exc:
+        if exc.errno != errno.EXDEV:
+            raise
+    part = destination.with_name(f"{destination.name}.part")
+    try:
+        shutil.copy2(source, part)
+        os.replace(part, destination)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
+    _remove_take(source)
+
+
+def _remove_take(path: Path) -> None:
+    """Delete a recording nobody wants any more, or mark it for the next
+    launch to delete where it cannot be deleted yet."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as exc:
+        log.note(f"Note: {path} could not be deleted yet: {exc}")
+        try:
+            path.with_name(path.name + _DISCARDED_SUFFIX).touch()
+        except OSError:
+            # The next launch will keep it, which is the safe way round.
+            pass
+
+
+def _unused_recording_path(folder: Path, extension: str) -> Path:
+    """A name in `folder` no recording has yet, from the Settings pattern."""
+    return output._unused_path(
+        folder,
+        setup_desktop.load_recording_filename_pattern(),
+        extension,
+        design.tokens.RECORDING_FILENAME_DEFAULT,
+    )
+
+
+def _keep_take(path: Path) -> Path | None:
+    """Put a recording that could not be finished or saved somewhere it will
+    be found, and return where it is -- or None when there is nothing to
+    keep. Never raises: this is what runs when everything else has failed.
+
+    The recordings folder, then the recovered one, then where it already
+    is, which the next launch tries again rather than deleting.
+    """
+    try:
+        if not path.is_file() or path.stat().st_size == 0:
+            return None
+    except OSError:
+        return None
+    extension = path.suffix.lstrip(".") or "mp4"
+    for folder in (setup_desktop.load_recording_folder, _recovered_folder):
+        try:
+            destination = _unused_recording_path(folder(), extension)
+            _move_whole(path, destination)
+            return destination
+        except (OSError, ValueError) as exc:
+            log.note(f"Note: {path} could not be kept in a recordings folder: {exc}")
+    return path
+
+
+def _sweep_recording_temp_dir() -> list[Path]:
+    """Delete what is certainly junk from `_recording_temp_dir()`, and return
+    the recordings left in it.
 
     Called once, at `AppController` construction, before anything else
     runs -- only one recording is ever active at a time and this process
     wasn't running a moment ago, so anything already there is necessarily
-    a crash leftover (the process died mid-recording, or between finishing
-    the backend and landing the file), not a live recording something else
-    still needs.
+    left over, not a live recording something else still needs. What is
+    left over is not all junk, though: a recording snipux died in the middle
+    of, or could not save, is the only copy of it there is. Those are
+    returned for `AppController.recover_leftover_takes`.
+
+    Never raises. It runs before there is a tray to say anything from, and a
+    file that will not go away is no reason for snipux not to start.
     """
-    for leftover in _recording_temp_dir().iterdir():
-        if leftover.is_file():
-            leftover.unlink(missing_ok=True)
+    kept: list[Path] = []
+    try:
+        directory = _recording_temp_dir()
+        leftovers = sorted(directory.iterdir())
+    except OSError as exc:
+        log.note(f"Note: the recording folder could not be tidied: {exc}")
+        return kept
+    try:
+        copied = sorted((directory / _COPIED_FOLDER).iterdir())
+    except OSError:
+        copied = []
+    for leftover in [*copied, *leftovers]:
+        try:
+            if not leftover.is_file():
+                continue
+            marker = leftover.with_name(leftover.name + _DISCARDED_SUFFIX)
+            if leftover.name.endswith(_DISCARDED_SUFFIX):
+                leftover.unlink(missing_ok=True)
+            elif (
+                leftover.parent.name == _COPIED_FOLDER
+                or marker.exists()
+                or leftover.stat().st_size == 0
+                or leftover.name.endswith(_JOIN_LEFTOVERS)
+            ):
+                leftover.unlink(missing_ok=True)
+            else:
+                kept.append(leftover)
+        except OSError as exc:
+            log.note(f"Note: {leftover} could not be deleted: {exc}")
+    return kept
+
+
+@dataclass
+class _GifLanding:
+    """One recording on its way to being a GIF, and what is left to say
+    when it is. `source` is the only copy of the recording until then."""
+
+    exporter: FfmpegExporter
+    source: Path
+    destination: Path
+    elapsed: str
+    reason: str | None
+
+
+class _TakeRecovery(QObject):
+    """Moves recordings a previous run left behind, off the UI thread: the
+    move is a copy whenever the two folders are on different disks, and
+    nothing at startup should wait for gigabytes."""
+
+    done = pyqtSignal(list)         # where each one was put
+
+    def __init__(self, leftovers: list[Path]):
+        super().__init__()
+        self._leftovers = leftovers
+
+    def start(self) -> None:
+        # Not a daemon: quitting waits for a copy in progress.
+        threading.Thread(target=self.run, name="snipux-recover").start()
+
+    def run(self) -> None:
+        """Worker thread. Never touches a widget."""
+        recovered = []
+        for path in self._leftovers:
+            try:
+                folder = _recovered_folder()
+                folder.mkdir(parents=True, exist_ok=True)
+                # Dated by when it was recorded, not by this launch, and
+                # never through the Settings pattern: a name that says
+                # nothing of where it came from would not be recognised.
+                recorded = datetime.datetime.fromtimestamp(path.stat().st_mtime)
+                stem = f"Recovered recording {recorded:%Y-%m-%d %H-%M-%S}"
+                destination = folder / f"{stem}{path.suffix}"
+                number = 2
+                while destination.exists():
+                    destination = folder / f"{stem} ({number}){path.suffix}"
+                    number += 1
+                _move_whole(path, destination)
+                recovered.append(destination)
+            except (OSError, ValueError, OverflowError) as exc:
+                # Left where it is, for the next launch to try again.
+                log.note(f"Note: {path} could not be recovered: {exc}")
+        try:
+            self.done.emit(recovered)
+        except RuntimeError:
+            # Quit while it ran; there is no one left to tell.
+            pass
 
 
 # design.PACKAGE_DIR (SNX-96) rather than a second Path(__file__)-based
@@ -1430,7 +1658,8 @@ class AppController:
         # mid-recording never gets a chance to have its leftover temp file
         # mistaken for a live one by anything constructed after this line
         # (recording.md ticket 9).
-        _clean_up_crashed_recording_temp_files()
+        self._leftover_takes = _sweep_recording_temp_dir()
+        self._take_recovery: _TakeRecovery | None = None
 
         # Must happen before any overlay window is ever shown. Without it,
         # Qt's default behavior quits the whole application the moment the
@@ -1584,7 +1813,14 @@ class AppController:
         # same as `player.py`'s own `self._exporter`, because a Qt parent
         # keeps the C++ side alive but not the Python wrapper carrying this
         # method's signal connections. See `_land_recording_as_gif`.
-        self._gif_exporter: FfmpegExporter | None = None
+        # More than one, because nothing stops a second recording while the
+        # first is still being converted.
+        self._gif_landings: list[_GifLanding] = []
+        # Set while what is being recorded must be saved and nothing else:
+        # the app is leaving, and a clipboard, a player or a conversion
+        # would not outlive it.
+        self._save_before_quitting = False
+        self._watching_for_termination = False
         # The red outline around what is being recorded. The overlay is
         # gone by then and took the frame with it, so without this there is
         # nothing on screen saying which region is live.
@@ -2035,8 +2271,43 @@ class AppController:
         QApplication.instance().aboutToQuit.connect(platform.current.unbind_shortcut)
 
         message = platform.current.bind_shortcut()
+        platform.current.shortcut_problem = None
         if platform.current.registered_shortcut is None:
+            platform.current.shortcut_problem = message
             self._report_shortcut(message)
+
+    def recover_leftover_takes(self) -> None:
+        """Move recordings a previous run never saved to where they can be
+        found, and say so.
+
+        From `_become_resident()` and not `__init__`, for the reason
+        `install_hotkey_listener` gives -- and because the tray that says
+        where they went has to exist by then.
+        """
+        leftovers, self._leftover_takes = self._leftover_takes, []
+        if not leftovers:
+            return
+        self._take_recovery = _TakeRecovery(leftovers)
+        # Queued: emitted from the worker, delivered here.
+        self._take_recovery.done.connect(
+            self._on_takes_recovered, Qt.ConnectionType.QueuedConnection
+        )
+        self._take_recovery.start()
+
+    def _on_takes_recovered(self, recovered: list) -> None:
+        self._take_recovery = None
+        if not recovered:
+            return
+        if len(recovered) == 1:
+            self._report_shortcut(
+                "Snipux closed before a recording was saved. What there is of "
+                f"it is at {recovered[0]}"
+            )
+            return
+        self._report_shortcut(
+            f"Snipux closed before recordings were saved. {len(recovered)} files "
+            f"are in {recovered[0].parent}"
+        )
 
     def run_first_launch_setup(self) -> None:
         """Install desktop integration once, the first time this process is
@@ -2094,6 +2365,14 @@ class AppController:
         setup_desktop.save_setup_complete(True)
         setup_desktop.save_integration_target(self._integration_target())
         setup_desktop.save_integration_revision(setup_desktop.INTEGRATION_REVISION)
+        problem = platform.current.shortcut_problem
+        if problem is not None:
+            # Announcing a shortcut that was never bound sent people looking
+            # for what was wrong with their keyboard.
+            self._report_shortcut(
+                f"Snipux is set up and starts at login, but its shortcut is not: {problem}"
+            )
+            return
         shortcut = setup_desktop.human_shortcut(setup_desktop.load_shortcut())
         self._report_shortcut(
             f"Snipux is set up: it starts at login, and {shortcut} starts a "
@@ -2135,7 +2414,16 @@ class AppController:
             return
         try:
             if moved:
+                # Windows bound it before this, and has said so already.
+                already_said = platform.current.shortcut_problem
                 platform.current.install_desktop_integration()
+                problem = platform.current.shortcut_problem
+                if problem is not None and problem != already_said:
+                    # The one thing here worth saying: the old binding names
+                    # a build that may be gone.
+                    self._report_shortcut(
+                        f"The shortcut could not be pointed at this Snipux: {problem}"
+                    )
             else:
                 # Only what is new. Rerunning all of it would put back a
                 # shortcut rebound in GNOME's own settings, or an autostart
@@ -2150,7 +2438,84 @@ class AppController:
         setup_desktop.save_integration_revision(setup_desktop.INTEGRATION_REVISION)
 
     def _quit(self) -> None:
+        # Here and not only in `aboutToQuit`, while there is still an event
+        # loop to keep the screen alive and a tray to say where it went.
+        self._save_running_recording()
+        # Closes every window first, so one with work to lose can refuse.
         QApplication.instance().quit()
+
+    def _finish_recording_work(self) -> None:
+        """`aboutToQuit`: leave nothing half-done. Quitting is settled by
+        now, however it came about -- a session ending goes through neither
+        `_quit` nor any window's close.
+
+        A recording being converted to a GIF is saved as the video it is,
+        and an export still running is stopped: the recording it is of is
+        already safe.
+        """
+        self._save_running_recording()
+        for landing in list(self._gif_landings):
+            landing.exporter.cancel()
+            self._land_instead_of_gif(landing, "Snipux closed before the GIF was made.")
+        for player in self._players:
+            player.cancel_export()
+
+    def _save_running_recording(self) -> None:
+        """Stop and save whatever is being recorded, because snipux is about
+        to go. Safe to call twice.
+
+        Not asked about: there is one sensible answer, and the process may
+        be gone before a question could be. Quitting used to leave the only
+        copy for the next launch to delete, and the recorder itself running
+        with nothing to stop it.
+        """
+        if self._starting_recording:
+            # There is nothing to stop yet. Quitting ends the wait for it,
+            # and `_start_armed_recording` acts on this.
+            if self._pending_start_request != "discard":
+                self._pending_start_request = "quit"
+        elif self._stopping_recording:
+            self._save_before_quitting = True
+        elif self._active_recording is not None:
+            self._save_before_quitting = True
+            self._stop_recording()
+
+    def _watch_for_termination(self) -> None:
+        """Save the recording when the session ends by asking the process to
+        go, which is how a Linux logout ends one.
+
+        Only while recording, and never over a handler somebody else set:
+        Python runs one between its own instructions, and an idle snipux
+        executes none for minutes -- it would have stopped being possible to
+        `kill` it at all. A recording ticks every second.
+        """
+        try:
+            if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
+                # Not from in here, which may be inside any Qt call.
+                signal.signal(
+                    signal.SIGTERM, lambda *_: QTimer.singleShot(0, self._quit)
+                )
+                self._watching_for_termination = True
+        except ValueError:
+            # Not the main thread.
+            pass
+
+    def _stop_watching_for_termination(self) -> None:
+        if self._watching_for_termination:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            self._watching_for_termination = False
+
+    def _busy_with_a_recording(self) -> str | None:
+        """Why snipux cannot be replaced by a new version just now."""
+        if (
+            self._starting_recording
+            or self._stopping_recording
+            or self._active_recording is not None
+        ):
+            return "A recording is running."
+        if self._gif_landings or any(player.is_exporting for player in self._players):
+            return "A recording is still being exported."
+        return None
 
     def _real_monitor_geometries(self) -> list[QRectF]:
         return [QRectF(screen.geometry()) for screen in QGuiApplication.screens()]
@@ -2740,6 +3105,10 @@ class AppController:
         `opener` and `temp_dir` are passed only by tests, which must reach
         neither the network nor the real temp directory.
         """
+        busy = self._busy_with_a_recording()
+        if busy is not None:
+            self._report_shortcut(f"{busy} Update Snipux when it is done.")
+            return
         if self._update_download is not None:
             # A second click while the first is still arriving: two
             # downloads would race to replace the same file.
@@ -2791,6 +3160,16 @@ class AppController:
                 return
             self._report_shortcut(
                 "Could not download the update. Try again when you are online."
+            )
+            return
+        # Asked here too, and before installing rather than before the
+        # restart: on Windows installing is what starts the program that
+        # closes this one.
+        busy = self._busy_with_a_recording()
+        if busy is not None:
+            self._report_shortcut(
+                f"{busy} The update was not installed; pick Update again when "
+                "it is done."
             )
             return
         try:
@@ -2930,14 +3309,18 @@ class AppController:
         # The real filename/save-folder convention only applies once the
         # recording lands (`_land_recording`) -- while it's in progress the
         # backend just needs somewhere to write, and that somewhere is the
-        # one dedicated subdirectory `_clean_up_crashed_recording_temp_files`
+        # one dedicated subdirectory `_sweep_recording_temp_dir`
         # knows to sweep on the next launch if this process dies first.
         # Reserved at arm time rather than at start so that a recording
         # which is armed and then cancelled leaves nothing behind but a
         # file this same sweep would collect anyway.
-        tmp = tempfile.NamedTemporaryFile(
-            suffix=".mp4", delete=False, dir=str(_recording_temp_dir())
-        )
+        try:
+            tmp = tempfile.NamedTemporaryFile(
+                suffix=".mp4", delete=False, dir=str(_recording_temp_dir())
+            )
+        except OSError as exc:
+            self._report_shortcut(f"Could not start recording: {exc}")
+            return False
         tmp.close()
 
         self._armed_recording = (rect, delay, after, tmp.name)
@@ -3690,6 +4073,9 @@ class AppController:
         pending, self._pending_start_request = self._pending_start_request, None
         if pending == "discard":
             self._discard_recording()
+        elif pending == "quit":
+            self._save_before_quitting = True
+            self._stop_recording()
         elif pending == "stop":
             # Asked for while the backend was still starting. Honoured now
             # rather than leaving a recording running that the user has
@@ -3745,6 +4131,7 @@ class AppController:
         try:
             QThreadPool.globalInstance().start(starter.run)
             loop.exec()
+            starter.wait_until_finished()
         finally:
             self._starting_recording = False
 
@@ -3903,6 +4290,7 @@ class AppController:
         self._recording_elapsed_timer.setInterval(1000)
         self._recording_elapsed_timer.timeout.connect(self._on_recording_tick)
         self._recording_elapsed_timer.start()
+        self._watch_for_termination()
 
         # Not gated on `self._tray_available`: every other piece of tray
         # state this class builds (`setContextMenu`, the icon itself) is
@@ -3976,6 +4364,7 @@ class AppController:
         `_report_shortcut` already uses for "no tray to hang a message on"
         (SNX-54), applied here so that combination is never silent.
         """
+        self._report_recorder_warning()
         # A recorder that has died is not recording, whatever the clock
         # says. Nothing used to look: the bar went on counting until Stop,
         # which then called the wreckage a saved recording.
@@ -4002,6 +4391,13 @@ class AppController:
             print(f"Snipux is recording -- {text}")
 
         self._check_recording_disk_space()
+
+    def _report_recorder_warning(self) -> None:
+        if self._active_recording is None:
+            return
+        warning = self._active_recording[0].take_warning()
+        if warning is not None:
+            self._report_shortcut(warning)
 
     def _check_recording_disk_space(self) -> None:
         """Stop the active recording if the filesystem its temp file is
@@ -4071,7 +4467,15 @@ class AppController:
             self._recording_paused_at = None
             self._recording_paused = False
         else:
-            if not backend.pause():
+            try:
+                paused = backend.pause()
+            except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                # On GNOME a pause ends a piece, and a screencast that has
+                # died cannot be ended. There is nothing left running.
+                self._report_shortcut(f"Pausing the recording failed: {exc}")
+                self._stop_recording()
+                return
+            if not paused:
                 # Qt's own `QMediaRecorder.pause()` is allowed to do
                 # nothing where the backend beneath it can't honour it --
                 # `WindowsRecorderBackend.pause()` already checked
@@ -4167,12 +4571,17 @@ class AppController:
             self._teardown_recording_ui(keep_bar=True)
             self._show_saving_bar()
             try:
-                self._stop_recorder_responsively(backend)
+                try:
+                    self._stop_recorder_responsively(backend)
+                finally:
+                    # Asked after the wait: Quit may have come during it.
+                    if self._save_before_quitting:
+                        after = "save"
             except RecordingPartsError as exc:
                 stopped = False
-                self._keep_recording_parts(exc.parts)
+                self._keep_recording_parts(exc)
             except Exception as exc:  # noqa: BLE001 - reported, not swallowed
-                self._report_shortcut(f"Stopping the recording failed: {exc}")
+                self._report_failed_take("Stopping the recording failed", exc, path)
                 stopped = False
             else:
                 # "gif" lands asynchronously (`_land_recording_as_gif` runs
@@ -4183,10 +4592,13 @@ class AppController:
                     try:
                         landed = self._land_recording(path, after, reason=reason)
                     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
-                        self._report_shortcut(f"Saving the recording failed: {exc}")
+                        self._report_failed_take("Saving the recording failed", exc, path)
+            self._report_recorder_warning()
         finally:
             self._active_recording = None
             self._stopping_recording = False
+            self._save_before_quitting = False
+            self._stop_watching_for_termination()
 
         if stopped and after == "gif":
             self._land_recording_as_gif(Path(path), elapsed, reason=reason)
@@ -4257,39 +4669,96 @@ class AppController:
         bar.layout().activate()
         bar.repaint()
 
-    def _keep_recording_parts(self, parts: list[str]) -> None:
-        """A paused recording whose pieces could not be joined: save each
-        into the recordings folder on its own, numbered, rather than lose
-        any. Each piece is a whole, playable recording of its stretch.
+    def _report_failed_take(self, what: str, exc: object, path) -> None:
+        """Say a recording went wrong and where what there is of it is now.
+
+        Both halves: a message without a path left the user with a
+        recording they could not find, in a folder that was emptied the
+        next time snipux started.
         """
-        folder = setup_desktop.load_recording_folder()
-        kept: list[Path] = []
-        try:
-            folder.mkdir(parents=True, exist_ok=True)
-            stem = Path(
-                setup_desktop.preview_filename(
-                    folder, setup_desktop.load_recording_filename_pattern(), extension="webm"
-                )
-            ).stem
-            for index, part in enumerate(parts, 1):
-                source = Path(part)
-                if not source.exists():
-                    continue
-                destination = folder / f"{stem} (part {index}){source.suffix}"
-                shutil.move(source, destination)
-                setup_desktop.add_recent_capture(destination)
-                kept.append(destination)
-        except OSError as exc:
-            self._report_shortcut(
-                f"The recording's pieces could not be joined or saved ({exc}). "
-                f"They are in {Path(parts[0]).parent}."
-            )
+        kept = _keep_take(Path(path))
+        if kept is None:
+            self._report_shortcut(f"{what}: {exc}")
             return
+        setup_desktop.add_recent_capture(kept)
         self._rebuild_recent_menu()
-        self._report_shortcut(
-            f"The recording's pieces could not be joined, so its {len(kept)} "
-            f"parts were saved separately in {folder}."
+        self._report_shortcut(f"{what}: {exc}. What was recorded is at {kept}")
+
+    def _keep_recording_parts(self, error: RecordingPartsError) -> None:
+        """A recording whose pieces could not be joined, or whose last one
+        could not be ended: save each into the recordings folder on its
+        own, numbered, rather than lose any. Each piece is a recording of
+        its stretch, and the sound recorded beside one is kept beside it.
+        """
+        pieces = [
+            (f"(part {index})" if len(error.parts) > 1 else "", Path(part))
+            for index, part in enumerate(error.parts, 1)
+        ]
+        pieces += [
+            (f"(sound {index})" if len(error.sound) > 1 else "(sound)", Path(part))
+            for index, part in enumerate(error.sound, 1)
+        ]
+        videos = {Path(part) for part in error.parts}
+        kept: list[Path] = []
+        stuck = [(tag, source) for tag, source in pieces if self._has_content(source)]
+        total = len(stuck)
+        for folder in (setup_desktop.load_recording_folder, _recovered_folder):
+            if not stuck:
+                break
+            try:
+                # One name for the set, so the parts sort together.
+                named = _unused_recording_path(folder(), "webm")
+            except (OSError, ValueError) as exc:
+                log.note(f"Note: the recording's parts could not be kept there: {exc}")
+                continue
+            pending, stuck = stuck, []
+            for tag, source in pending:
+                stem = f"{named.stem} {tag}".strip()
+                destination = named.with_name(f"{stem}{source.suffix}")
+                number = 2
+                while destination.exists():
+                    destination = named.with_name(f"{stem} ({number}){source.suffix}")
+                    number += 1
+                try:
+                    _move_whole(source, destination)
+                except OSError as exc:
+                    log.note(f"Note: {source} could not be moved: {exc}")
+                    stuck.append((tag, source))
+                    continue
+                if source in videos:
+                    setup_desktop.add_recent_capture(destination)
+                kept.append(destination)
+        self._rebuild_recent_menu()
+        if not total:
+            self._report_shortcut(f"Stopping the recording failed: {error}")
+            return
+        where = " and ".join(
+            str(folder)
+            for folder in sorted({*(path.parent for path in kept),
+                                  *(source.parent for _tag, source in stuck)})
         )
+        if stuck:
+            self._report_shortcut(
+                "The recording could not be finished, and not all of it could be "
+                f"moved. What there is of it is in {where}."
+            )
+        elif len(error.parts) == 1:
+            self._report_shortcut(
+                f"The recording could not be finished ({error}). What was recorded "
+                f"is at {kept[0]}"
+            )
+        else:
+            self._report_shortcut(
+                f"The recording's pieces could not be joined, so its {total} "
+                f"parts were saved separately in {where}."
+            )
+
+    @staticmethod
+    def _has_content(path: Path) -> bool:
+        try:
+            return path.stat().st_size > 0
+        except OSError:
+            return False
 
     def _land_recording(
         self, path: str, after: str, *, reason: str | None = None
@@ -4310,15 +4779,15 @@ class AppController:
         `setup_desktop.load_recording_filename_pattern()` -- recording's
         own folder and own pattern, not the stills ones it used to borrow.
 
-        **Instant** copies and does not move. The file stays in
-        `_recording_temp_dir()`, which is not a detail that can be tidied
-        away: `copy_file_to_clipboard` puts a *reference* on the clipboard,
-        not the video's bytes, so deleting the file would leave the user
-        holding a clipboard entry that pastes nothing. "No file is kept"
-        means none in the recordings folder; the temp copy is swept by
-        `_clean_up_crashed_recording_temp_files()` at the next startup,
-        which is the longest a clipboard reference could plausibly outlive
-        the session that made it anyway.
+        **Instant** copies and keeps nothing in the recordings folder. The
+        file stays under `_recording_temp_dir()`, which is not a detail that
+        can be tidied away: `copy_file_to_clipboard` puts a *reference* on
+        the clipboard, not the video's bytes, so deleting the file would
+        leave the user holding a clipboard entry that pastes nothing. It
+        goes into `_COPIED_FOLDER` there, which is how the next launch knows
+        to delete it rather than recover it as a recording that was lost --
+        and the next launch is the longest a clipboard reference could
+        plausibly outlive the session that made it anyway.
 
         `reason` is `_stop_recording()`'s low-disk message, when this call
         came from `_check_recording_disk_space()` -- folded into the one
@@ -4331,15 +4800,21 @@ class AppController:
         own no-encoder fallback, which only runs once that has already been
         true -- never from `_discard_recording()`, which deletes the temp
         file outright instead of landing it. Raises
-        `OSError` uncaught -- `shutil.move` into a nearly-full save folder
-        is exactly the failure ticket 9 needs reported, and `_stop_recording`
-        is what catches it and turns it into a toast; this method itself
-        makes no promise about the temp file's fate on that path (the
-        source of a failed cross-filesystem move is left where it is, for
-        the next crash-cleanup sweep to find).
+        `OSError` uncaught -- a move into a nearly-full save folder is
+        exactly the failure ticket 9 needs reported, and `_stop_recording`
+        is what catches it, keeps the recording (`_keep_take`) and says
+        where; on that path this method leaves it whole at `path`.
         """
         if after == "instant":
-            finish_recording(Path(path), after)
+            taken = Path(path)
+            path = self._move_aside_for_clipboard(taken)
+            try:
+                finish_recording(path, after)
+            except Exception:
+                # Where the caller looks for a recording that did not land.
+                if path != taken:
+                    os.replace(path, taken)
+                raise
             # The recording wording, not the stills one (locked capture-flow
             # handoff): a video goes on the clipboard as a file *reference*,
             # so it pastes into a file manager, a chat or an upload field and
@@ -4360,21 +4835,15 @@ class AppController:
             # destination most recordings actually use.
             return Path(path)
 
-        folder = setup_desktop.load_recording_folder()
-        folder.mkdir(parents=True, exist_ok=True)
         # The extension comes from the file that actually exists rather
         # than a fixed "mp4": the backend chose the container (GNOME writes
         # WebM whatever path it was handed), and landing VP8 under a .mp4
         # name misreports it to every player and file manager downstream.
         extension = Path(path).suffix.lstrip(".") or "mp4"
-        destination = Path(
-            setup_desktop.preview_filename(
-                folder,
-                setup_desktop.load_recording_filename_pattern(),
-                extension=extension,
-            )
+        destination = _unused_recording_path(
+            setup_desktop.load_recording_folder(), extension
         )
-        shutil.move(path, destination)
+        _move_whole(Path(path), destination)
         finish_recording(destination, after)
         # #85: "save" and "open" both leave a real file in the recordings
         # folder -- "instant" returned above before reaching here, since a
@@ -4389,6 +4858,21 @@ class AppController:
         else:
             self._report_shortcut(f"Recording saved to {destination}")
         return landed
+
+    @staticmethod
+    def _move_aside_for_clipboard(path: Path) -> Path:
+        """Put a copied recording where the next launch will not take it for
+        one that was lost. A rename within the folder; if even that fails
+        the file stays put, and the worst of it is being recovered once."""
+        try:
+            folder = path.parent / _COPIED_FOLDER
+            folder.mkdir(exist_ok=True)
+            moved = folder / path.name
+            os.replace(path, moved)
+            return moved
+        except OSError as exc:
+            log.note(f"Note: {path} could not be moved aside: {exc}")
+            return path
 
     def _land_recording_as_gif(
         self, source: Path, elapsed: str, *, reason: str | None
@@ -4415,61 +4899,84 @@ class AppController:
         take.
         """
         binary = system_ffmpeg()
-        if binary is None:
-            self._report_shortcut(f"{EXPORT_UNAVAILABLE['gif']}.")
+        destination = exporter = None
+        problem = f"{EXPORT_UNAVAILABLE['gif']}."
+        if binary is not None:
             try:
-                landed = self._land_recording(str(source), "save", reason=reason)
-            except OSError as exc:
-                self._report_shortcut(f"Saving the recording failed: {exc}")
-                self._close_recording_bar()
-                return
-            self._show_finished_bar(landed, elapsed)
+                destination = _unused_recording_path(
+                    setup_desktop.load_recording_folder(), "gif"
+                )
+                state = TrimState(
+                    duration=_GIF_LAND_DURATION_CAP_S,
+                    start=0.0,
+                    end=_GIF_LAND_DURATION_CAP_S,
+                )
+                exporter = FfmpegExporter(
+                    source, destination, state, "gif", muted=True, binary=binary
+                )
+            except (OSError, ValueError) as exc:
+                problem = f"Converting to GIF failed: {exc}."
+        landing = _GifLanding(exporter, source, destination, elapsed, reason)
+        if exporter is None:
+            self._land_instead_of_gif(landing, problem)
             return
-
-        folder = setup_desktop.load_recording_folder()
-        folder.mkdir(parents=True, exist_ok=True)
-        destination = Path(
-            setup_desktop.preview_filename(
-                folder, setup_desktop.load_recording_filename_pattern(), extension="gif"
-            )
-        )
-        state = TrimState(
-            duration=_GIF_LAND_DURATION_CAP_S, start=0.0, end=_GIF_LAND_DURATION_CAP_S
-        )
-        exporter = FfmpegExporter(source, destination, state, "gif", muted=True, binary=binary)
-        self._gif_exporter = exporter
-        exporter.finished.connect(
-            lambda _written: self._on_gif_landed(source, destination, elapsed, reason=reason)
-        )
-        exporter.failed.connect(self._on_gif_land_failed)
+        self._gif_landings.append(landing)
+        # Nothing is on disk under it until the GIF is finished.
+        output._promised_paths.add(destination)
+        exporter.finished.connect(partial(self._on_gif_landed, landing))
+        exporter.failed.connect(partial(self._on_gif_land_failed, landing))
         exporter.start()
 
-    def _on_gif_landed(
-        self, source: Path, destination: Path, elapsed: str, *, reason: str | None
-    ) -> None:
+    def _forget_gif(self, landing: _GifLanding) -> bool:
+        """Take `landing` off the list, and say whether the bar is still
+        its to change: a recording started since has the bar now."""
+        output._promised_paths.discard(landing.destination)
+        if landing in self._gif_landings:
+            self._gif_landings.remove(landing)
+        return (
+            self._armed_recording is None
+            and self._active_recording is None
+            and not self._starting_recording
+        )
+
+    def _on_gif_landed(self, landing: _GifLanding, written: str) -> None:
         """`_land_recording_as_gif`'s success path: the raw recording was
         only ever staging for the GIF, so it is discarded rather than
         landed alongside it -- landing both would defeat the point of a
         destination that skips the trip through the player.
         """
-        self._gif_exporter = None
-        source.unlink(missing_ok=True)
-        if reason is not None:
-            self._report_shortcut(f"{reason} Saved to {destination}")
+        owns_bar = self._forget_gif(landing)
+        destination = Path(written)
+        _remove_take(landing.source)
+        setup_desktop.add_recent_capture(destination)
+        self._rebuild_recent_menu()
+        if landing.reason is not None:
+            self._report_shortcut(f"{landing.reason} Saved to {destination}")
         else:
             self._report_shortcut(f"Recording saved to {destination}")
-        self._show_finished_bar(destination, elapsed)
+        if owns_bar:
+            self._show_finished_bar(destination, landing.elapsed)
 
-    def _on_gif_land_failed(self, why: str) -> None:
-        """`_land_recording_as_gif`'s failure path. The raw recording is
-        left at its temp path rather than landed as a fallback here, the
-        same "left for the next sweep" outcome `_land_recording` itself
-        leaves a failed move in -- `_clean_up_crashed_recording_temp_files()`
-        takes it on the next startup either way.
-        """
-        self._gif_exporter = None
-        self._report_shortcut(f"Converting to GIF failed: {why}")
-        self._close_recording_bar()
+    def _on_gif_land_failed(self, landing: _GifLanding, why: str) -> None:
+        self._land_instead_of_gif(landing, f"Converting to GIF failed: {why}.")
+
+    def _land_instead_of_gif(self, landing: _GifLanding, why: str) -> None:
+        """Save the recording itself where the GIF would have gone. It is
+        the only copy there is, and a conversion that failed is no reason
+        to lose it."""
+        owns_bar = self._forget_gif(landing)
+        said = why if landing.reason is None else f"{landing.reason} {why}"
+        try:
+            landed = self._land_recording(str(landing.source), "save", reason=said)
+        except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+            self._report_failed_take(
+                f"{said} Saving the recording failed", exc, landing.source
+            )
+            if owns_bar:
+                self._close_recording_bar()
+            return
+        if owns_bar:
+            self._show_finished_bar(landed, landing.elapsed)
 
     def _discard_recording(self) -> None:
         """Tray action (recording.md ticket 9): stop the in-progress
@@ -4506,11 +5013,18 @@ class AppController:
         finally:
             self._active_recording = None
             self._stopping_recording = False
+            self._save_before_quitting = False
+            self._stop_watching_for_termination()
         try:
             Path(path).unlink(missing_ok=True)
         except OSError as exc:
             # Windows will not delete a file its recorder still has open.
-            # The startup sweep of the recording temp folder takes it.
+            # Marked, so the startup sweep deletes it instead of recovering
+            # a take the user threw away.
+            try:
+                Path(f"{path}{_DISCARDED_SUFFIX}").touch()
+            except OSError as marker_exc:
+                log.note(f"Note: {path} could not be marked discarded: {marker_exc}")
             self._report_shortcut(
                 f"The discarded recording could not be removed yet ({exc}). "
                 "Snipux removes it the next time it starts."
@@ -4775,8 +5289,10 @@ def _become_resident(
 
     controller = AppController(registry, transport)
     report.append(controller._report_shortcut)
+    app.aboutToQuit.connect(controller._finish_recording_work)
     controller.install_hotkey_listener()
     controller.run_first_launch_setup()
+    controller.recover_leftover_takes()
     # Once a day, on the launch that becomes resident -- so at most one
     # request per day however many snips are taken, and none at all on a
     # day snipux is not opened. Says nothing unless there is something to

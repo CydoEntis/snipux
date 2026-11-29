@@ -16,10 +16,12 @@ install.sh put it back.
 import json
 import os
 import shutil
+import re
+import shlex
 import subprocess
 import sys
 from types import SimpleNamespace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import Mock
 
 import pytest
@@ -1072,6 +1074,50 @@ class TestShortcutConfig:
         kept = path.with_name("config.json.unreadable")
         assert kept.read_text() == broken
         assert json.loads(path.read_text()) == {"last_region": [1, 2, 3, 4]}
+
+    def test_a_config_in_another_encoding_is_set_aside_not_raised(self, tmp_path):
+        path = setup_desktop.config_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        written = '{"save_folder": "/home/me/Bilder/Fünf"}'.encode("utf-16")
+        path.write_bytes(written)
+
+        assert setup_desktop.load_shortcut(tmp_path) == setup_desktop.DEFAULT_SHORTCUT
+        assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path)
+
+        assert path.with_name("config.json.unreadable").read_bytes() == written
+
+    def test_a_config_that_cannot_be_read_just_now_is_not_replaced(
+        self, tmp_path, monkeypatch
+    ):
+        # Every setting was dropped for the one being saved.
+        setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
+        path = setup_desktop.config_path(tmp_path)
+        before = path.read_bytes()
+
+        def refuse(self, *args, **kwargs):
+            raise PermissionError("not just now")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "read_text", refuse)
+            assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path) is False
+
+        assert path.read_bytes() == before
+        assert not path.with_name("config.json.unreadable").exists()
+
+    def test_one_that_cannot_be_set_aside_is_not_replaced_either(
+        self, tmp_path, monkeypatch
+    ):
+        path = setup_desktop.config_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{ this is not json")
+
+        def refuse(source, destination):
+            raise OSError("no")
+
+        monkeypatch.setattr(setup_desktop.os, "replace", refuse)
+
+        assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path) is False
+        assert path.read_text() == "{ this is not json"
 
     def test_a_readable_config_is_never_set_aside(self, tmp_path):
         setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
@@ -2571,3 +2617,80 @@ class TestNoTestCanReachTheRealHome:
 
         self._outside_the_real_home(bindings, home)
         assert setup_desktop._HYPR_LUA_BEGIN not in bindings.read_text()
+
+
+class TestAPathThatNeedsQuoting:
+    """An AppImage kept in "~/My Apps (new)" was installed as a launcher, an
+    autostart entry and a shortcut that all did nothing."""
+
+    AWKWARD = [
+        "/home/me/My Apps (new)/Snipux.AppImage",
+        "/home/me/50% off/snipux",
+        "/home/me/it's/a \"quoted\" $HOME `x`/snipux",
+    ]
+
+    @staticmethod
+    def _argv(entry: str) -> list[list[str]]:
+        """Every `Exec=` in `entry` as a launcher would split it: the file's
+        escaping undone, then the shell-like quoting, then field codes."""
+        lines = [line[len("Exec="):] for line in entry.splitlines() if line.startswith("Exec=")]
+        commands = [
+            [
+                word.replace("%%", "%")
+                # shlex leaves \$ and \` inside double quotes alone, where a
+                # shell and GLib both read them as the bare character.
+                for word in shlex.split(
+                    re.sub(r"\\([$`])", r"\1", re.sub(r"\\(.)", r"\1", line))
+                )
+                if word != "%f"
+            ]
+            for line in lines
+        ]
+        return [words[1:] if words[0] == "env" else words for words in commands]
+
+    @pytest.mark.parametrize("path", AWKWARD)
+    def test_the_launcher_names_it(self, path):
+        commands = self._argv(setup_desktop.render_desktop_entry(PurePosixPath(path)))
+
+        assert commands and all(command[0] == path for command in commands)
+        assert ["--settings"] in [command[1:] for command in commands]
+
+    @pytest.mark.parametrize("path", AWKWARD)
+    def test_the_autostart_entry_names_it(self, path):
+        entry = setup_desktop.render_autostart_entry(PurePosixPath(path))
+
+        assert self._argv(entry) == [[path]]
+
+    def test_the_editors_file_argument_stays_outside_the_quotes(self):
+        entry = setup_desktop.render_desktop_entry(
+            PurePosixPath("/a b/snipux"), setup_desktop.PACKAGE_DIR / setup_desktop.EDITOR_ENTRY
+        )
+
+        assert 'Exec="/a b/snipux" --editor %f' in entry
+
+    def test_a_plain_path_is_written_plain(self):
+        entry = setup_desktop.render_desktop_entry(PurePosixPath("/usr/bin/snipux"))
+
+        assert "Exec=/usr/bin/snipux --settings\n" in entry
+
+    @pytest.mark.parametrize("path", AWKWARD)
+    def test_the_gnome_shortcut_runs_it(self, path, monkeypatch):
+        commands = []
+
+        def run(command, **_kwargs):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout="@as []\n")
+
+        monkeypatch.setattr(setup_desktop.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(setup_desktop.subprocess, "run", run)
+
+        report = setup_desktop.bind_gnome_shortcut(PurePosixPath(path), "Super+Shift+S")
+
+        (value,) = [command[-1] for command in commands if command[-2] == "command"]
+        if value.startswith('"'):
+            # gsettings takes the outer quotes off, and refuses a value that
+            # starts with a quote and does not end with it.
+            assert value.endswith('"')
+            value = re.sub(r"\\(.)", r"\1", value[1:-1])
+        assert shlex.split(value) == [path, "--snip"]
+        assert setup_desktop.shortcut_problem(report) is None

@@ -32,8 +32,12 @@ first one, so the export path must honour it.
 
 from __future__ import annotations
 
+import functools
+import os
+import re
 import shutil
 import subprocess
+import time
 from array import array
 from dataclasses import dataclass
 from pathlib import Path
@@ -77,9 +81,10 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from . import design, hostenv, output, setup_desktop
+from . import design, hostenv, log, output, setup_desktop
 from .design import tokens
 from .flowbars import FlowMenu, MenuReopenGuard
+from .recording import _mp4_is_finalised
 from .winchrome import (
     Badge,
     EmptyState,
@@ -1197,6 +1202,63 @@ def reset_ffmpeg_probe() -> None:
     """Forget the cached probe. For tests, which need both worlds."""
     global _ffmpeg_cache
     _ffmpeg_cache = _UNPROBED
+    _constant_rate_flag.cache_clear()
+
+
+def _ffmpeg_says_it_is(binary: str) -> str:
+    try:
+        return subprocess.run(
+            [binary, "-hide_banner", "-version"], capture_output=True, text=True, timeout=10
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# "ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright ..."
+_FFMPEG_VERSION = re.compile(r"^ffmpeg version n?(\d+)\.(\d+)")
+
+
+@functools.lru_cache(maxsize=None)
+def _constant_rate_flag(binary: str) -> str:
+    """What this ffmpeg calls the option that makes the output constant rate.
+
+    `-fps_mode` arrived in 5.1; before it -- Ubuntu 22.04 ships 4.4, which
+    refuses the new name outright -- it was `-vsync`, which newer ones are
+    dropping. A version that is not a number is a build from git, so new.
+    """
+    version = _FFMPEG_VERSION.match(_ffmpeg_says_it_is(binary))
+    if version is not None and (int(version[1]), int(version[2])) < (5, 1):
+        return "-vsync"
+    return "-fps_mode"
+
+
+def _part_path(destination: Path) -> Path:
+    """Where an export is written until it is whole. Beside the real name,
+    so the rename is instant, and keeping its suffix last, which is where
+    ffmpeg and Qt both read the container from."""
+    return destination.with_name(f"{destination.stem}.part{destination.suffix}")
+
+
+def _free_path(candidate: Path) -> Path:
+    """`candidate`, or "name 2", "name 3"... when it is taken."""
+    stem, index = candidate.stem, 2
+    while candidate.exists():
+        candidate = candidate.with_name(f"{stem} {index}{candidate.suffix}")
+        index += 1
+    return candidate
+
+
+def _frame_at(seconds: float, fps: float) -> int:
+    """The number of the frame on screen at `seconds`. The slack is for a
+    frame's own time, which is rarely a whole number of milliseconds."""
+    return max(0, int(seconds * fps + 0.1))
+
+
+def _mid_frame_ms(frame: int, fps: float) -> int:
+    """Where to seek to show `frame`. Its middle: a player counts whole
+    milliseconds, so a seek to a frame's first instant rounds to just
+    before it and shows the one ahead of it."""
+    return round((frame + 0.5) / fps * 1000)
 
 
 # What Qt ALONE can write, measured rather than assumed:
@@ -1283,8 +1345,7 @@ class FfmpegExporter(QObject):
         super().__init__(parent)
         self._source = source
         self._destination = destination
-        self._start = state.start
-        self._duration = max(0.05, state.kept)
+        self._part = _part_path(destination)
         self._format = format_id
         self._muted = muted
         self._binary = binary
@@ -1295,6 +1356,15 @@ class FfmpegExporter(QObject):
         # has to work around. Anything outside a plausible range is not a
         # frame rate, it is a timebase, and gets replaced.
         self._fps = fps if 1 <= fps <= 120 else float(tokens.PLAYER_FPS)
+        # Cut between frames: a little before the ones the range starts and
+        # ends on. Both are times rounded on their way here, and a cut a
+        # hair past a frame's own time leaves that frame out. Just under
+        # half a frame, because at half the constant-rate output cannot say
+        # which slot the first frame goes in, and fills two with it.
+        before = 0.4 / self._fps
+        self._seek = max(0.0, state.start - before)
+        end = state.end if state.end >= state.duration - before else state.end - before
+        self._duration = max(0.05, end - self._seek)
         # Nothing cut, and the container the recording is already in: every
         # video frame the export would hold is one the file already has.
         # Only then -- a copy can start and end on keyframes alone, so a
@@ -1307,6 +1377,7 @@ class FfmpegExporter(QObject):
             and not state.trimmed
         )
         self._process = None
+        self._done = False
         self._tail: list[str] = []
         self._diagnosis = ""
 
@@ -1320,7 +1391,7 @@ class FfmpegExporter(QObject):
         args += ["-an"] if self._muted else ["-c:a", "copy"]
         if self._format == "mp4":
             args += ["-movflags", "+faststart"]
-        return args + ["-progress", "pipe:1", "-nostats", str(self._destination)]
+        return args + ["-progress", "pipe:1", "-nostats", str(self._part)]
 
     def _arguments(self) -> list[str]:
         if self._copies_video:
@@ -1329,7 +1400,7 @@ class FfmpegExporter(QObject):
         # that follows is what makes the cut land on the exact frame, so
         # there is no accuracy to trade away here.
         args = ["-hide_banner", "-nostdin", "-y",
-                "-ss", f"{self._start:.3f}", "-i", str(self._source),
+                "-ss", f"{self._seek:.3f}", "-i", str(self._source),
                 "-t", f"{self._duration:.3f}"]
 
         if self._format == "mp4":
@@ -1359,7 +1430,9 @@ class FfmpegExporter(QObject):
             # most visible. 15fps and 640px wide because the menu's own note
             # says GIF is big above ten seconds and this is where that is
             # kept honest.
-            args += ["-vf", ("fps=15,scale=640:-1:flags=lanczos,split[a][b];"
+            # Never wider than the clip: a small snip blown up to 640 was
+            # both bigger and blurrier than what was recorded.
+            args += ["-vf", ("fps=15,scale='min(640,iw)':-1:flags=lanczos,split[a][b];"
                              "[a]palettegen=stats_mode=diff[p];"
                              "[b][p]paletteuse=dither=bayer:bayer_scale=5"),
                      "-loop", "0", "-an"]
@@ -1368,8 +1441,10 @@ class FfmpegExporter(QObject):
 
         if self._format != "gif":
             # GIF sets its own rate inside the filter graph.
-            args += ["-fps_mode", "cfr", "-r", f"{self._fps:g}"]
-        return args + ["-progress", "pipe:1", "-nostats", str(self._destination)]
+            args += [
+                _constant_rate_flag(self._binary), "cfr", "-r", f"{self._fps:g}"
+            ]
+        return args + ["-progress", "pipe:1", "-nostats", str(self._part)]
 
     def start(self) -> None:
         from PyQt6.QtCore import QProcess
@@ -1380,10 +1455,42 @@ class FfmpegExporter(QObject):
         self._process.readyReadStandardOutput.connect(self._read_progress)
         self._process.readyReadStandardError.connect(self._read_errors)
         self._process.finished.connect(self._on_finished)
-        self._process.errorOccurred.connect(
-            lambda *_: self.failed.emit("ffmpeg could not be started")
-        )
+        self._process.errorOccurred.connect(self._on_error)
         self._process.start(self._binary, self._arguments())
+
+    def _on_error(self, error) -> None:
+        # Only a start that failed: a crash is followed by `finished`, which
+        # reports it, and reporting it twice failed the export after it too.
+        from PyQt6.QtCore import QProcess
+
+        if error == QProcess.ProcessError.FailedToStart:
+            self._fail("ffmpeg could not be started")
+
+    def cancel(self) -> None:
+        """Stop writing and leave nothing behind. Emits nothing: whoever
+        cancelled knows."""
+        if self._done:
+            return
+        self._done = True
+        process = self._process
+        if process is not None:
+            process.kill()
+            # So that the file is closed, and can be deleted on Windows.
+            process.waitForFinished(2000)
+        self._remove_part()
+
+    def _remove_part(self) -> None:
+        try:
+            self._part.unlink(missing_ok=True)
+        except OSError as exc:
+            log.note(f"Note: {self._part} could not be deleted: {exc}")
+
+    def _fail(self, reason: str) -> None:
+        if self._done:
+            return
+        self._done = True
+        self._remove_part()
+        self.failed.emit(reason)
 
     def _read_progress(self) -> None:
         text = bytes(self._process.readAllStandardOutput()).decode("utf-8", "replace")
@@ -1413,16 +1520,28 @@ class FfmpegExporter(QObject):
                 self._diagnosis = self._diagnosis or line
             self._tail = (self._tail + [line])[-6:]
 
-    def _on_finished(self, code: int, _status) -> None:
-        if code == 0 and self._destination.exists() and self._destination.stat().st_size:
+    def _on_finished(self, code: int, status) -> None:
+        from PyQt6.QtCore import QProcess
+
+        if self._done:
+            return
+        crashed = status == QProcess.ExitStatus.CrashExit
+        if not crashed and code == 0 and self._part.exists() and self._part.stat().st_size:
+            try:
+                written = _free_path(self._destination)
+                os.replace(self._part, written)
+            except OSError as exc:
+                self._fail(f"could not write {self._destination.name}: {exc}")
+                return
+            self._done = True
             self.progressed.emit(1.0)
-            self.finished.emit(str(self._destination))
+            self.finished.emit(str(written))
             return
         reason = self._diagnosis or next(
             (line for line in reversed(self._tail) if line.strip()),
-            f"ffmpeg exited with {code}",
+            "ffmpeg stopped unexpectedly" if crashed else f"ffmpeg exited with {code}",
         )
-        self.failed.emit(reason.strip()[:160])
+        self._fail(reason.strip()[:160])
 
 
 class Exporter(QObject):
@@ -1435,8 +1554,10 @@ class Exporter(QObject):
     twenty seconds, which is why the window reports progress rather than
     freezing.
 
-    Muting means dropping the audio track, not silencing a monitor, so a
-    muted export simply never wires up an audio input.
+    Video only, muted or not: nothing here feeds an audio track (see
+    docs/design/player/divergences.md, 4), and one attached and never fed
+    stopped the recorder finishing the file. The window says the sound is
+    left out.
     """
 
     progressed = pyqtSignal(float)          # 0..1
@@ -1468,8 +1589,12 @@ class Exporter(QObject):
         self._start = state.start
         self._end = state.end
         self._muted = muted
-        self._done = False
-        self._fps = tokens.PLAYER_FPS
+        self._part = _part_path(destination)
+        self._done = False              # reported, or cancelled
+        self._stopping = False          # every frame sent; the file is closing
+        self._stop_requested = False
+        self._last_us = -1
+        self._fps = float(tokens.PLAYER_FPS)
         self._format_cache = None
         self._pending: list = []
         self._queue: list = []
@@ -1478,7 +1603,6 @@ class Exporter(QObject):
 
     def start(self) -> None:
         from PyQt6.QtMultimedia import (
-            QAudioBufferInput,
             QMediaCaptureSession,
             QMediaFormat,
             QMediaRecorder,
@@ -1489,18 +1613,12 @@ class Exporter(QObject):
         self._video_input = QVideoFrameInput(self)
         self._session.setVideoFrameInput(self._video_input)
 
-        self._audio_input = None
-        if not self._muted:
-            self._audio_input = QAudioBufferInput(self)
-            self._session.setAudioBufferInput(self._audio_input)
-
         self._recorder = QMediaRecorder(self)
         self._recorder.setVideoFrameRate(self._fps)
         media_format = QMediaFormat(QMediaFormat.FileFormat.MPEG4)
         media_format.setVideoCodec(QMediaFormat.VideoCodec.H264)
-        media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
         self._recorder.setMediaFormat(media_format)
-        self._recorder.setOutputLocation(QUrl.fromLocalFile(str(self._destination)))
+        self._recorder.setOutputLocation(QUrl.fromLocalFile(str(self._part)))
         self._session.setRecorder(self._recorder)
         # `errorOccurred` and `recorderStateChanged` cannot be connected from
         # PyQt6 at all -- this build has no converter registered for
@@ -1510,7 +1628,7 @@ class Exporter(QObject):
         # so the same fact is reachable without the enum.
         self._recorder.errorChanged.connect(self._on_recorder_error)
         self._recorder.actualLocationChanged.connect(self._on_location)
-        self._written: Path = self._destination
+        self._written: Path = self._part
 
         self._sink = QVideoSink(self)
         self._player = QMediaPlayer(self)
@@ -1612,7 +1730,11 @@ class Exporter(QObject):
         # is a few frames ahead of whatever is being handed over here, and
         # a trim cut against the wrong one lands early.
         position = frame.startTime() / 1_000_000
-        if position < self._start - 0.05:
+        # Half a frame's grace, for the same reason ffmpeg is given one --
+        # and no more: the frames before the in-point arrive first, all of
+        # them were laid on top of each other at zero, and the encoder
+        # refuses a timestamp that does not increase.
+        if position < self._start - 0.5 / self._fps:
             return
         if position > self._end:
             self._ended = True
@@ -1635,6 +1757,11 @@ class Exporter(QObject):
 
         while self._pending and not self._done:
             position, image = self._pending.pop(0)
+            offset_us = int(max(0.0, position - self._start) * 1_000_000)
+            if offset_us <= self._last_us:
+                # A seek delivers the frame it lands on twice over.
+                continue
+            self._last_us = offset_us
             frame = QVideoFrame(self._frame_format(image.size()))
             if not frame.map(QVideoFrame.MapMode.WriteOnly):
                 continue
@@ -1647,7 +1774,6 @@ class Exporter(QObject):
                 bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
             frame.unmap()
 
-            offset_us = int(max(0.0, position - self._start) * 1_000_000)
             frame.setStartTime(offset_us)
             frame.setEndTime(offset_us + int(1_000_000 / self._fps))
             self._queue.append(frame)
@@ -1655,41 +1781,103 @@ class Exporter(QObject):
             span = max(0.001, self._end - self._start)
             self.progressed.emit(min(1.0, (position - self._start) / span))
 
-        self._drain()
         if self._ended and not self._pending:
             self._stop()
+        self._drain()
 
     def _drain(self) -> None:
-        while self._queue:
+        while self._queue and not self._done:
             if not self._video_input.sendVideoFrame(self._queue[0]):
                 return          # back-pressure; readyToSendVideoFrame retries
             self._queue.pop(0)
+        # Only once every frame is in. Stopping with frames still queued
+        # left them out, and the end of the clip with them.
+        if self._stop_requested and not self._stopping and not self._done:
+            self._finish_writing()
 
     # -- finishing ------------------------------------------------------
 
     def _stop(self) -> None:
-        if self._done:
+        """Every frame there will be has been decoded."""
+        if self._done or self._stop_requested:
             return
-        self._done = True
+        self._stop_requested = True
         self._player.stop()
-        self._drain()
+
+    def _finish_writing(self) -> None:
+        if self._format_cache is None:
+            # No frame ever arrived, so `record()` was never called.
+            self._fail("there was nothing in that range to export")
+            return
+        self._stopping = True
         self._recorder.stop()
-        # The recorder finalises the container asynchronously; reporting the
-        # path before that lands would name a file that is not yet playable.
-        QTimer.singleShot(400, self._announce)
+        # The recorder finalises the container asynchronously, and for as
+        # long as a slow disk takes. Polled because PyQt6 cannot connect
+        # `recorderStateChanged` (see `start`).
+        self._give_up_at = time.monotonic() + _FINISH_TIMEOUT_S
+        self._finish_timer = QTimer(self)
+        self._finish_timer.setInterval(50)
+        self._finish_timer.timeout.connect(self._check_finished)
+        self._finish_timer.start()
+
+    def _check_finished(self) -> None:
+        from PyQt6.QtMultimedia import QMediaRecorder
+
+        if self._done:
+            self._finish_timer.stop()
+            return
+        stopped = self._recorder.recorderState() == QMediaRecorder.RecorderState.StoppedState
+        # A file with no index is one nothing plays, whatever the recorder
+        # says of itself.
+        if stopped and _mp4_is_finalised(str(self._written)):
+            self._finish_timer.stop()
+            self._announce()
+        elif time.monotonic() > self._give_up_at:
+            self._finish_timer.stop()
+            self._fail("the exported file was never finished")
 
     def _announce(self) -> None:
-        if self._written.exists() and self._written.stat().st_size > 0:
-            self.finished.emit(str(self._written))
-        else:
-            self.failed.emit("the export produced no file")
+        try:
+            written = _free_path(self._destination.with_suffix(self._written.suffix))
+            os.replace(self._written, written)
+        except OSError as exc:
+            self._fail(f"could not write {self._destination.name}: {exc}")
+            return
+        self._done = True
+        self.progressed.emit(1.0)
+        self.finished.emit(str(written))
 
-    def _fail(self, reason: str) -> None:
+    def cancel(self) -> None:
+        """Stop writing and leave nothing behind. Emits nothing: whoever
+        cancelled knows."""
         if self._done:
             return
         self._done = True
+        self._shut_down()
+
+    def _shut_down(self) -> None:
+        self._pending.clear()
+        self._queue.clear()
+        self._player.stop()
+        self._recorder.stop()
+        for path in {self._part, self._written}:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                log.note(f"Note: {path} could not be deleted: {exc}")
+
+    def _fail(self, reason: str) -> None:
+        # Not only while frames are arriving: a disk that fills as the file
+        # is being closed is an export that failed, and said it had worked.
+        if self._done:
+            return
+        self._done = True
+        self._shut_down()
         self.failed.emit(reason)
 
+
+# How long the recorder is given to close an exported file.
+_FINISH_TIMEOUT_S = 30.0
 
 
 def export_copy(source: Path, destination: Path) -> str:
@@ -1857,6 +2045,9 @@ class PlayerWindow(WinWindow):
         self._menu_guard = MenuReopenGuard()
         self._exporter = None
         self._export_busy = False
+        # The edit the export running is of, and whether it loses the sound.
+        self._exported_edit: tuple = ()
+        self._drops_sound = False
         self._source_fps: float = float(tokens.PLAYER_FPS)
         self._filmstrip: FilmstripProbe | None = None
         self._waveform: WaveformProbe | None = None
@@ -2082,10 +2273,23 @@ class PlayerWindow(WinWindow):
 
     @property
     def has_unsaved_work(self) -> bool:
-        return self.path is not None and not self._saved
+        """A trim that was never exported, or one still being exported."""
+        return self.path is not None and (not self._saved or self._export_busy)
+
+    @property
+    def is_exporting(self) -> bool:
+        return self._export_busy
 
     def discard_unsaved_work(self) -> None:
         self._saved = True
+        self.cancel_export()
+
+    def cancel_export(self) -> None:
+        exporter, self._exporter = self._exporter, None
+        self._export_busy = False
+        self._copy_when_exported = False
+        if exporter is not None:
+            exporter.cancel()
 
     @property
     def document_path(self) -> Path | None:
@@ -2214,7 +2418,7 @@ class PlayerWindow(WinWindow):
         if seconds >= self.state.end - 0.01:
             if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
                 if self._loop:
-                    self.player.setPosition(int(self.state.start * 1000))
+                    self._seek_to_start()
                     return
                 self.player.pause()
             seconds = min(seconds, self.state.end)
@@ -2232,9 +2436,13 @@ class PlayerWindow(WinWindow):
             self.player.pause()
         else:
             if self.state.position >= self.state.end - 0.05:
-                self.player.setPosition(int(self.state.start * 1000))
+                self._seek_to_start()
             self.player.play()
         self._sync_transport()
+
+    def _seek_to_start(self) -> None:
+        fps = self._source_fps
+        self.player.setPosition(_mid_frame_ms(_frame_at(self.state.start, fps), fps))
 
     def step_frame(self, direction: int) -> None:
         """One frame back or forward -- of *this* recording's frames.
@@ -2246,9 +2454,10 @@ class PlayerWindow(WinWindow):
         exactly the recordings someone would bother trimming precisely.
         """
         self.player.pause()
-        target = self.state.position + direction / self._source_fps
-        target = max(self.state.start, min(target, self.state.end))
-        self.player.setPosition(int(target * 1000))
+        fps = self._source_fps
+        frame = _frame_at(self.state.position, fps) + direction
+        target = max(self.state.start, min(frame / fps, self.state.end))
+        self.player.setPosition(_mid_frame_ms(_frame_at(target, fps), fps))
         self.state.position = target
         self.rail.sync()
         self._sync_transport()
@@ -2273,15 +2482,20 @@ class PlayerWindow(WinWindow):
         self._sync_transport()
 
     def mark_in(self) -> None:
+        # The frame on screen is the first one kept, so from where it starts.
+        fps = self._source_fps
         self.state.start = min(
-            self.state.position, self.state.end - _M.MIN_RANGE_S
+            _frame_at(self.state.position, fps) / fps, self.state.end - _M.MIN_RANGE_S
         )
         self.state.start = max(0.0, self.state.start)
         self._on_trim_changed()
 
     def mark_out(self) -> None:
+        # And here the last one kept, so to where it ends.
+        fps = self._source_fps
         self.state.end = max(
-            self.state.position, self.state.start + _M.MIN_RANGE_S
+            (_frame_at(self.state.position, fps) + 1) / fps,
+            self.state.start + _M.MIN_RANGE_S,
         )
         self.state.end = min(self.state.duration, self.state.end)
         self._on_trim_changed()
@@ -2487,7 +2701,7 @@ class PlayerWindow(WinWindow):
                 label, note = (
                     ("MP4 (H.264)", note)
                     if real_h264
-                    else ("MP4 (MPEG-4)", "No H.264 encoder here. Desktop players only.")
+                    else ("MP4 (MPEG-4)", "Desktop players only. No sound.")
                 )
             rows.append((fid, label, note, size, reason))
         self._menu = FlowMenu(
@@ -2548,9 +2762,10 @@ class PlayerWindow(WinWindow):
     def closeEvent(self, event) -> None:
         # The trim lives nowhere but this window, so closing over one that
         # was never exported asks first -- as opening another file does.
-        if self.path is not None and not self._saved and not self._confirm_discard():
+        if self.has_unsaved_work and not self._confirm_discard():
             event.ignore()
             return
+        self.cancel_export()
         # Stopped explicitly: a QMediaPlayer left playing keeps its decoder
         # and its audio device alive after the window is gone.
         self.player.stop()
@@ -2623,6 +2838,14 @@ class PlayerWindow(WinWindow):
         """The "Discard changes?" prompt Settings and the image editor show
         before throwing away unsaved work, here for an unexported trim.
         """
+        if self._export_busy:
+            answer = QMessageBox.question(
+                self,
+                "Stop exporting?",
+                "This recording is still being exported. Stop, and discard the export?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+            )
+            return answer == QMessageBox.StandardButton.Discard
         answer = QMessageBox.question(
             self,
             "Discard changes?",
@@ -2724,18 +2947,28 @@ class PlayerWindow(WinWindow):
             self._exporter = Exporter(
                 self.path, destination, self.state, muted=self._muted, parent=self
             )
-        self._exporter.progressed.connect(
-            lambda fraction: self._report(
-                f"Exporting… {int(fraction * 100)}%", ok=True, busy=True
-            )
+        # The sound an export without ffmpeg cannot carry, if it has any.
+        self._drops_sound = (
+            binary is None and not self._muted and bool(self.player.audioTracks())
         )
+        self._exporter.progressed.connect(self._on_export_progress)
         self._exporter.finished.connect(self._finish_export)
         self._exporter.failed.connect(self._fail_export)
         self._export_busy = True
+        self._exported_edit = self._edit()
         self._exporter.start()
+
+    def _edit(self) -> tuple:
+        """What an export of this recording would be, now."""
+        return (self.state.start, self.state.end, self._muted)
+
+    def _on_export_progress(self, fraction: float) -> None:
+        if self._export_busy:
+            self._report(f"Exporting… {int(fraction * 100)}%", ok=True, busy=True)
 
     def _fail_export(self, why: str) -> None:
         self._export_busy = False
+        self._exporter = None
         self._copy_when_exported = False
         self._report(why, ok=False)
 
@@ -2743,16 +2976,30 @@ class PlayerWindow(WinWindow):
         # A still is not the clip: exporting one frame does not mean the
         # trim has been written anywhere, so it must not clear the dirty
         # mark.
+        # And neither does a clip that has been edited since: what is on
+        # screen then is a trim that exists nowhere but in this window.
         self._export_busy = False
+        self._exporter = None
+        copy, self._copy_when_exported = self._copy_when_exported and mark_saved, False
+        outdated = mark_saved and self._edit() != self._exported_edit
+        mark_saved = mark_saved and not outdated
         if mark_saved:
             self._saved = True
             self._last_export = Path(written)
             self._elide_path()
         self._sync_chrome()
-        self._report(f"Saved to {Path(written).name}", ok=True)
+        said = f"Saved to {Path(written).name}"
+        if self._drops_sound:
+            said += ", without its sound"
+        if outdated:
+            said += (
+                ". Not copied: the edit has changed since"
+                if copy else ". The edit has changed since"
+            )
+        self._drops_sound = False
+        self._report(said, ok=True)
         self.exported.emit(written)
-        if mark_saved and self._copy_when_exported:
-            self._copy_when_exported = False
+        if mark_saved and copy:
             output.copy_file_to_clipboard(self._last_export)
             self._report(f"Saved and copied {self._last_export.name}", ok=True)
 

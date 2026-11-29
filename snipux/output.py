@@ -421,10 +421,18 @@ def save_image(
 _promised_paths: set[Path] = set()
 
 
-def _unused_path(directory: Path | str | None, pattern: str | None) -> Path:
+def _unused_path(
+    directory: Path | str | None,
+    pattern: str | None,
+    extension: str = "png",
+    fallback: str | None = None,
+) -> Path:
     """Where the next save into `directory` goes: the Settings pattern's
     name, or that name with " (2)", " (3)"... when it is taken. Makes the
-    folder, and so raises `OSError` where it cannot be made."""
+    folder, and so raises `OSError` where it cannot be made.
+
+    `fallback` is the pattern for a name strftime refuses: the snip's own
+    default unless the caller's kind of capture has another."""
     if directory is None:
         directory = Path.home() / "Pictures"
     directory = Path(directory)
@@ -435,11 +443,17 @@ def _unused_path(directory: Path | str | None, pattern: str | None) -> Path:
     if pattern is None:
         pattern = setup_desktop.load_filename_pattern()
     try:
-        path = Path(setup_desktop.preview_filename(directory, pattern))
+        path = Path(
+            setup_desktop.preview_filename(directory, pattern, extension=extension)
+        )
     except ValueError:
         # A pattern strftime refuses is not worth losing the snip over.
         path = Path(
-            setup_desktop.preview_filename(directory, setup_desktop.tokens.FILENAME_DEFAULT)
+            setup_desktop.preview_filename(
+                directory,
+                fallback or setup_desktop.tokens.FILENAME_DEFAULT,
+                extension=extension,
+            )
         )
     stem, number = path.stem, 2
     while path.exists() or path in _promised_paths:
