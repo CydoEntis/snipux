@@ -165,6 +165,11 @@ def _language_hint() -> str:
     }.get(_package_manager(), "")
 
 
+# Page, block, paragraph and line; and a word's order in it, box and text.
+_LineKey = tuple[int, int, int, int]
+_Word = tuple[int, QRectF, str]
+
+
 @dataclass(frozen=True)
 class _Band:
     """One horizontal slice of the sent image, all in sent-image pixels.
@@ -209,7 +214,6 @@ def recognize(
 
     run = runner if runner is not None else _run
     deadline = time.monotonic() + timeout
-    directory = None
     try:
         languages = _languages_to_read(_installed_languages(binary, run, timeout))
         if not languages:
@@ -218,40 +222,72 @@ def recognize(
             )
 
         scale = _scale_for(image.width(), image.height())
-        sent = image if scale == 1.0 else image.scaled(
-            max(1, round(image.width() * scale)),
-            max(1, round(image.height() * scale)),
-            Qt.AspectRatioMode.IgnoreAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
+        sent = _scaled(image, scale)
         bands = _bands_for(
             sent.height(), scale, processors if processors is not None else os.cpu_count() or 1
         )
-        directory = tempfile.mkdtemp(prefix="snipux-ocr-")
-        commands = []
-        for index, band in enumerate(bands):
-            path = os.path.join(directory, f"band-{index}.bmp")
-            piece = sent if len(bands) == 1 else sent.copy(
-                0, band.top, sent.width(), band.bottom - band.top
-            )
-            # BMP rather than PNG: these files live for one call, and
-            # encoding costs more than writing the pixels out.
-            if not piece.save(path, "BMP"):
-                raise RecognitionFailed(
-                    "the snip could not be written out for text recognition"
-                )
-            commands.append(_command_for(binary, path, languages))
-        results = run(commands, max(0.1, deadline - time.monotonic()))
+        results = _read(sent, bands, binary, languages, run, deadline)
     except subprocess.TimeoutExpired as exc:
         raise RecognitionFailed(
             f"text recognition took longer than {timeout:g} seconds"
         ) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise RecognitionFailed(f"text recognition could not start ({exc})") from exc
-    finally:
-        if directory is not None:
-            shutil.rmtree(directory, ignore_errors=True)
+    return _in_reading_order(bands, results, scale)
 
+
+def _scaled(image: QImage, scale: float) -> QImage:
+    if scale == 1.0:
+        return image
+    return image.scaled(
+        max(1, round(image.width() * scale)),
+        max(1, round(image.height() * scale)),
+        Qt.AspectRatioMode.IgnoreAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+
+
+def _read(
+    sent: QImage,
+    bands: list[_Band],
+    binary: str,
+    languages: list[str],
+    run,
+    deadline: float,
+) -> list[tuple[int, bytes]]:
+    """What tesseract answers for each band, in order."""
+    directory = tempfile.mkdtemp(prefix="snipux-ocr-")
+    try:
+        commands = [
+            _command_for(binary, path, languages)
+            for path in _write_bands(sent, bands, directory)
+        ]
+        return run(commands, max(0.1, deadline - time.monotonic()))
+    finally:
+        shutil.rmtree(directory, ignore_errors=True)
+
+
+def _write_bands(sent: QImage, bands: list[_Band], directory: str) -> list[str]:
+    """Each band's pixels as a file tesseract can read, in order."""
+    paths = []
+    for index, band in enumerate(bands):
+        path = os.path.join(directory, f"band-{index}.bmp")
+        piece = sent if len(bands) == 1 else sent.copy(
+            0, band.top, sent.width(), band.bottom - band.top
+        )
+        # BMP rather than PNG: these files live for one call, and encoding
+        # costs more than writing the pixels out.
+        if not piece.save(path, "BMP"):
+            raise RecognitionFailed(
+                "the snip could not be written out for text recognition"
+            )
+        paths.append(path)
+    return paths
+
+
+def _in_reading_order(
+    bands: list[_Band], results: list[tuple[int, bytes]], scale: float
+) -> list[list[RecognizedWord]]:
     lines: list[tuple[float, float, list[RecognizedWord]]] = []
     for band, (code, stdout) in zip(bands, results):
         if code != 0:
@@ -389,21 +425,10 @@ def _run(commands: list[list[str]], timeout: float) -> list[tuple[int, bytes]]:
             output.close()
 
 
-def _parse(stdout: bytes, band: _Band, scale: float) -> list[tuple[float, float, list[RecognizedWord]]]:
-    """The lines in one band's TSV, as (top, left, words) in the original
-    image's pixels.
-
-    A row is level, page, block, paragraph, line, word, left, top, width,
-    height, confidence, text; level 5 is a word, and the four numbers
-    before it say which line it belongs to. Boxes are in the band's own
-    pixels: `band.top` puts them back in the sent image and `scale` back
-    in the original. A row that does not parse is skipped rather than
-    failing the whole result.
-
-    A line is kept only when its middle is in the rows this band owns --
-    see the module docstring.
-    """
-    grouped: dict[tuple[int, int, int, int], list[tuple[int, QRectF, str]]] = {}
+def _words_by_line(stdout: bytes, band_top: int) -> dict[_LineKey, list[_Word]]:
+    """The words of every row that parses, in the sent image's pixels,
+    under the page, block, paragraph and line they are in."""
+    grouped: dict[_LineKey, list[_Word]] = {}
     for raw in stdout.decode("utf-8", errors="replace").splitlines():
         parts = raw.split("\t", 11)
         if len(parts) != 12 or parts[0] != "5":
@@ -420,10 +445,27 @@ def _parse(stdout: bytes, band: _Band, scale: float) -> list[tuple[float, float,
         if width <= 0 or height <= 0:
             continue
         grouped.setdefault(key, []).append(
-            (order, QRectF(left, top + band.top, width, height), text)
+            (order, QRectF(left, top + band_top, width, height), text)
         )
+    return grouped
 
+
+def _parse(stdout: bytes, band: _Band, scale: float) -> list[tuple[float, float, list[RecognizedWord]]]:
+    """The lines in one band's TSV, as (top, left, words) in the original
+    image's pixels.
+
+    A row is level, page, block, paragraph, line, word, left, top, width,
+    height, confidence, text; level 5 is a word, and the four numbers
+    before it say which line it belongs to. Boxes are in the band's own
+    pixels: `band.top` puts them back in the sent image and `scale` back
+    in the original. A row that does not parse is skipped rather than
+    failing the whole result.
+
+    A line is kept only when its middle is in the rows this band owns --
+    see the module docstring.
+    """
     lines = []
+    grouped = _words_by_line(stdout, band.top)
     for key in sorted(grouped):
         words = sorted(grouped[key], key=lambda word: word[0])
         top = min(rect.top() for _order, rect, _text in words)
