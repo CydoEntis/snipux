@@ -1991,6 +1991,15 @@ class TestTheWatermarkPage:
         )
         assert reds > 10
 
+    def test_the_preview_fits_the_page(self, tmp_path):
+        window = self._window(tmp_path)
+        label = window._watermark_preview
+
+        label.grab()  # lays out and resizes a window never shown
+
+        pixmap = label.pixmap()
+        assert round(pixmap.width() / pixmap.devicePixelRatio()) == label.width()
+
 
 class TestASaveThatCannotWrite:
     """Every `setup_desktop.save_*` returns False rather than raising when

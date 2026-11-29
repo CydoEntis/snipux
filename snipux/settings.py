@@ -998,6 +998,17 @@ class SpinRow(QWidget):
         row.addWidget(self.spin, 0, Qt.AlignmentFlag.AlignTop)
 
 
+class _PreviewLabel(QLabel):
+    """A label whose picture is painted to fit it, and so again on resize."""
+
+    resized = pyqtSignal()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self.resized.emit()
+
+
 class _ColorSwatch(QPushButton):
     """One colour on the watermark page's row: a rounded square, ringed
     while it is the picked one. Painted rather than styled, as the overlay's
@@ -2459,12 +2470,16 @@ class SettingsWindow(WinWindow):
             lambda _c: self._on_watermark_style_edited()
         )
 
-        self._watermark_preview = QLabel()
+        self._watermark_preview = _PreviewLabel()
         self._watermark_preview.setFixedHeight(mark.PREVIEW_H)
         self._watermark_preview.setMinimumWidth(2 * mark.THUMB_W)
+        # Ignored, or the picture painted for one width would hold the page to
+        # it; and repainted as the page gets its real one, which a label only
+        # has after the first layout.
         self._watermark_preview.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed
         )
+        self._watermark_preview.resized.connect(self._refresh_watermark_preview)
         self._watermark_text.textChanged.connect(lambda _t: self._refresh_watermark_preview())
 
         self._refresh_watermark_swatches()
