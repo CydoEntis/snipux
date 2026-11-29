@@ -160,6 +160,10 @@ use it; the commit history has the detail.
 - **Snipux can live in a folder with a space in its name.** On Linux the app
   menu entry, starting at login and the shortcut all did nothing there.
 - **A file that is gone is not listed in History**, under Copied either.
+- **The eyedropper works in the editor**: a click copies the colour under it.
+  It did nothing there.
+- **The editor shows a blur as it will be saved**, over the ink under it. That
+  ink looked untouched until you opened the file.
 - **Fields in Settings can be seen**: their outline is brighter.
 - **The watermark preview in Settings fits**, instead of being cut off at the
   right.

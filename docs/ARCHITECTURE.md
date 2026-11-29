@@ -36,6 +36,7 @@ views        editor.py  (holds review.py and player.py)
              pin.py  history.py  settings.py  winchrome.py  glass.py
              toolbar.py  popovers.py  watermark.py  overlaychrome.py
              selectionframe.py  inklayers.py  loupe.py  sensitivecheck.py
+             annotate.py
                |
 model        shapes.py  marks.py  sensitive.py  textsnap.py
                |
@@ -113,6 +114,7 @@ snipux/
   gif.py            a GIF encoder, where there is no system ffmpeg
   textsnap.py       snapping the highlighter to lines of text
   editor.py         the editor window: every open screenshot and recording
+  annotate.py       drawing on a document: the canvas and bar review and player share
   review.py         the image editor, a page of that window
   player.py         recording player, trim and export
   pin.py            a snip pinned on top of the screen

@@ -110,6 +110,8 @@ snipux/
   editor.py     the editor window: every open screenshot and recording, with
                 open and recent files as thumbnails beside them. Holds
                 review.py's and player.py's windows as embedded pages
+  annotate.py   drawing on a document in a window: the ink canvas and the bar
+                over it, which review.py and player.py both build
   review.py     the image editor, a page of that window; Edit reuses the bar
   player.py     the recording player/trim editor -- the `Open` destination for
                 a recording (docs/design/player/, and its divergences.md for

@@ -18,11 +18,12 @@ from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
+from snipux import annotate
 from snipux import output as output_module
 from snipux import review as review_module
 from snipux import setup_desktop, shapes
 from snipux.design import tokens
-from snipux.marks import session_styles
+from snipux.marks import MarkStore, session_styles
 from snipux.overlay import FloatingBar
 from snipux.review import ImageCanvas, ReviewWindow
 
@@ -2021,3 +2022,65 @@ class TestTwoSpotlightsPreviewAsTheySave:
         for point in ((70, 70), (230, 230), (150, 150)):
             assert shown.pixelColor(*point) == saved.pixelColor(*point)
         assert shown.pixelColor(70, 70) == QColor("#ffffff")
+
+
+class TestABlurPreviewsAsItSaves:
+    def test_it_covers_the_ink_under_it_and_not_the_ink_over_it(self):
+        image = make_image(300, 200)
+        image.fill(QColor("#ffffff"))
+        store = MarkStore()
+        for kind, start, end in (
+            (shapes.Blackout, (20, 20), (60, 60)),
+            (shapes.Blur, (10, 10), (120, 120)),
+            (shapes.Rectangle, (30, 80), (100, 110)),
+        ):
+            store.add(
+                kind(colour=QColor("#ff0000"), stroke_width=4,
+                     start=QPointF(*start), end=QPointF(*end))
+            )
+        canvas = ImageCanvas(image, store)
+        canvas.resize(396, 296)                 # shown pixel for pixel
+
+        shown = canvas.grab().toImage().scaled(396, 296)
+        saved = canvas.rendered_image()
+
+        left, top = canvas.image_rect().topLeft().toPoint().x(), canvas.image_rect().top()
+        for x, y in ((40, 40), (20, 60), (65, 110), (200, 150)):
+            got, want = shown.pixelColor(left + x, round(top) + y), saved.pixelColor(x, y)
+            assert all(
+                abs(a - b) < 12 for a, b in zip(got.getRgb(), want.getRgb())
+            ), (x, y)
+
+
+class TestTheEyedropper:
+    def _window(self):
+        image = make_image(300, 200)
+        image.fill(QColor("#336699"))
+        window = ReviewWindow(image)
+        window.resize(900, 600)
+        window._set_annotating(True)
+        window._canvas.resize(900, 500)
+        window._bar.select_tool("eyedropper")
+        return window
+
+    def test_a_click_copies_the_colour_under_it_and_draws_nothing(self, monkeypatch):
+        copied = []
+        monkeypatch.setattr(annotate.output, "copy_text_to_clipboard", copied.append)
+        window = self._window()
+        centre = window._canvas.image_rect().center()
+
+        window._canvas.mousePressEvent(_press(window._canvas, centre.x(), centre.y()))
+
+        assert copied == ["#336699"]
+        assert not window._store and not window.has_unsaved_work
+        assert "#336699" in window._toast._text_label.text()
+
+    def test_off_the_picture_there_is_no_colour(self, monkeypatch):
+        copied = []
+        monkeypatch.setattr(annotate.output, "copy_text_to_clipboard", copied.append)
+        window = self._window()
+        edge = window._canvas.image_rect().topLeft()
+
+        window._canvas.mousePressEvent(_press(window._canvas, edge.x() - 1, edge.y() + 5))
+
+        assert copied == []
