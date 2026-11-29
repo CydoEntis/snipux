@@ -66,7 +66,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.edit = Edit(path, self._store, self.canvas.crop, self)
         self.state = self.edit.trim
         self._build_body()
-        self._build_chrome()
+        self._build_player()
         self._build_parts()
         self._connect_parts()
         self._build_tools()
@@ -106,7 +106,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.rail = self.panel.rail
         column.addWidget(self.panel)
 
-    def _build_chrome(self) -> None:
+    def _build_player(self) -> None:
         row = self.title_bar.layout()
         self.pending_label = PendingLabel()
         row.insertWidget(row.count() - 4, self.pending_label)
