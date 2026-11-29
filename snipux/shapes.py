@@ -606,9 +606,9 @@ def _rounded_pixel_rect(rect: QRectF) -> QRect:
     return QRect(left, top, right - left, bottom - top)
 
 
-def _clamped_pixel_rect(start: QPointF, end: QPointF, image: QImage) -> QRect | None:
+def _clamped_pixel_rect(start: QPointF, end: QPointF, bounds: QRect) -> QRect | None:
     """The image-pixel rect an obscuring shape should sample/replace, or
-    None if there's nothing to do.
+    None if there's nothing to do. `bounds` is the image's own rect.
 
     None covers two cases: a degenerate rect (start == end, or any zero
     width/height), which happens on every paintEvent of a fresh in-progress
@@ -620,7 +620,7 @@ def _clamped_pixel_rect(start: QPointF, end: QPointF, image: QImage) -> QRect | 
     rect = _rect_from_corners(start, end)
     if rect.width() <= 0 or rect.height() <= 0:
         return None
-    pixel_rect = _rounded_pixel_rect(rect).intersected(image.rect())
+    pixel_rect = _rounded_pixel_rect(rect).intersected(bounds)
     if pixel_rect.width() <= 0 or pixel_rect.height() <= 0:
         return None
     return pixel_rect
@@ -663,6 +663,18 @@ class ObscuringShape(Shape):
     # field — it's a per-type constant, not shape state.
     _upscale_mode: ClassVar[Qt.TransformationMode] = Qt.TransformationMode.SmoothTransformation
 
+    def pixel_rect(self, bounds: QRect) -> QRect | None:
+        """The pixels this obscures of an image whose own are `bounds`, or
+        None when there are none."""
+        return _clamped_pixel_rect(self.start, self.end, bounds)
+
+    def sample_size(self, pixel_rect: QRect) -> tuple[int, int]:
+        """How few pixels what is under `pixel_rect` is averaged down to."""
+        return (
+            max(1, pixel_rect.width() // self.strength),
+            max(1, pixel_rect.height() // self.strength),
+        )
+
     def apply(self, image: QImage) -> QImage:
         """Return a new QImage: `image` with this shape's rect replaced by
         an obscured version. Does not mutate `image` in place, matching
@@ -679,14 +691,13 @@ class ObscuringShape(Shape):
         no manual convolution and no numpy/Pillow/OpenCV dependency, per
         CLAUDE.md.
         """
-        pixel_rect = _clamped_pixel_rect(self.start, self.end, image)
+        pixel_rect = self.pixel_rect(image.rect())
         if pixel_rect is None:
             return image  # degenerate/out-of-bounds rect: no-op
 
         patch = image.copy(pixel_rect)
         small = patch.scaled(
-            max(1, pixel_rect.width() // self.strength),
-            max(1, pixel_rect.height() // self.strength),
+            *self.sample_size(pixel_rect),
             Qt.AspectRatioMode.IgnoreAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         )
@@ -755,7 +766,7 @@ class Redact(ObscuringShape):
     _FILL = QColor("#000000")
 
     def apply(self, image: QImage) -> QImage:
-        pixel_rect = _clamped_pixel_rect(self.start, self.end, image)
+        pixel_rect = _clamped_pixel_rect(self.start, self.end, image.rect())
         if pixel_rect is None:
             return image
 
@@ -859,7 +870,7 @@ class Spotlight(ObscuringShape):
         holes = QRegion()
         alpha = 0.0
         for spot in spotlights:
-            pixel_rect = _clamped_pixel_rect(spot.start, spot.end, image)
+            pixel_rect = _clamped_pixel_rect(spot.start, spot.end, image.rect())
             if pixel_rect is None:
                 continue
             holes = holes.united(QRegion(pixel_rect))

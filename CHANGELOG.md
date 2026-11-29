@@ -7,6 +7,10 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Draw on a recording.** The player has the same Edit button and the same
+  tools the image editor has: arrows, boxes, text, steps, blur, pixelate,
+  blackout and spotlight. What you draw is on the whole clip, and in whatever
+  you export from it -- MP4, WebM, GIF or a single frame.
 - **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
   on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same
@@ -160,6 +164,10 @@ use it; the commit history has the detail.
 - **Snipux can live in a folder with a space in its name.** On Linux the app
   menu entry, starting at login and the shortcut all did nothing there.
 - **A file that is gone is not listed in History**, under Copied either.
+- **The eyedropper works in the editor**: a click copies the colour under it.
+  It did nothing there.
+- **The editor shows a blur as it will be saved**, over the ink under it. That
+  ink looked untouched until you opened the file.
 - **Fields in Settings can be seen**: their outline is brighter.
 - **The watermark preview in Settings fits**, instead of being cut off at the
   right.

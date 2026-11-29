@@ -10755,10 +10755,12 @@ class TestCheckingForUpdates:
         payload = json.dumps({"tag_name": f"v{app.__version__}", "assets": []}).encode()
 
         controller.check_for_updates(opener=lambda _url: payload)
-        loop_guard = 0
-        while len(said) < 2 and loop_guard < 200:
+        # A deadline and not a count: a busy machine can go through any
+        # number of turns before it gives the worker its first.
+        deadline = time.monotonic() + 10
+        while len(said) < 2 and time.monotonic() < deadline:
             QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 10)
-            loop_guard += 1
+            time.sleep(0.005)
 
         assert said[0].startswith("Checking")
         assert len(said) == 2 and "newest" in said[1]
