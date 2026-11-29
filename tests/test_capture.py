@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QApplication
 import pytest
 
 import snipux.capture as capture
-from snipux import app
+from snipux.app import registries
 from snipux.capture import (
     BackendRegistry,
     CaptureBackend,
@@ -1868,7 +1868,7 @@ class TestXwininfoWindowGeometryProvider:
 class TestBuildLinuxRegistry:
     """SNX-86: `platform.linux.LinuxPlatform.build_capture_registry()`
     forwards here -- this is where the session-type branching that used to
-    live in `app.build_default_registry()` actually lives now.
+    live in `registries.build_default_registry()` actually lives now.
     """
 
     def test_returns_wayland_registry_on_a_wayland_session(self, monkeypatch):
@@ -2822,7 +2822,7 @@ class TestGeometryProviderSurface:
 
     # The list the app really picks from, so a provider added there is held
     # to this without anyone adding it here as well.
-    PROVIDERS = app.geometry_provider_classes()
+    PROVIDERS = registries.geometry_provider_classes()
 
     @staticmethod
     def _overlay_calls() -> list[str]:

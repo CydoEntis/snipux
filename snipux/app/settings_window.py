@@ -1,0 +1,38 @@
+"""Opening Settings."""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from snipux import log, report
+from snipux.app.crashlog import crash_log_path
+from snipux.app.shortcut import CaptureShortcut
+from snipux.app.windows import present
+from snipux.settings import SettingsDialog
+
+
+def report_problem() -> None:
+    report.open_report(crash_log_path(), log.notes_path())
+
+
+class SettingsWindow:
+    """The one Settings window, while it is open.
+
+    Held because a parentless widget is fair game for Python's GC to collect
+    out from under a window still on screen. Non-modal, so a snip can still
+    be taken while it is open.
+    """
+
+    def __init__(self, shortcut: CaptureShortcut, on_saved: Callable[[], None]):
+        self._shortcut = shortcut
+        self._on_saved = on_saved
+        self.dialog: SettingsDialog | None = None
+
+    def open(self) -> None:
+        """Show the Settings window, or raise the one already open."""
+        if self.dialog is None or not self.dialog.isVisible():
+            self._shortcut.note_what_is_bound()
+            self.dialog = SettingsDialog(
+                on_saved=self._on_saved, on_report_problem=report_problem
+            )
+        present(self.dialog)

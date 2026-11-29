@@ -36,35 +36,48 @@ from PyQt6.QtCore import (
     QUrl,
     pyqtSignal,
 )
-from PyQt6.QtGui import QGuiApplication, QImage, qRgb
+from PyQt6.QtGui import QDesktopServices, QGuiApplication, QImage, qRgb
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PyQt6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
 from conftest import disconnect_quit_time_unbind, skip_on_windows
-from snipux import app
-from snipux import handoff
-from snipux import overlay as overlay_module
-from snipux import updates
-from snipux import __version__, setup_desktop
-from snipux.design import tokens
-from snipux.app import (
-    AppController,
-    QLocalSocketTransport,
-    Transport,
-    _place_recording_hud,
-    build_default_geometry_provider,
-    build_default_registry,
-    cli,
-    copy_file_to_clipboard,
-    install_crash_log,
-    copy_image_to_clipboard,
-    copy_text_to_clipboard,
-    finish_recording,
-    main,
-    run_resident_app,
-    save_image,
+from snipux import (
+    __version__,
+    app,
+    handoff,
+    history,
+    log,
+    output,
+    platform,
+    report,
+    setup_desktop,
+    updates,
 )
+from snipux import overlay as overlay_module
+from snipux.app import commands, crashlog, delivery, entry, first_launch, registries, resident
+from snipux.app import screens as screens_module
+from snipux.app.commands import main
+from snipux.app.controller import AppController
+from snipux.app.crashlog import install_crash_log
+from snipux.app.entry import cli, gui
+from snipux.app.first_launch import integration_target
+from snipux.app.local_socket import QLocalSocketTransport, _cannot_listen_message, _Handlers
+from snipux.app.recorder import gif, menus, takes, workers
+from snipux.app.recorder.chrome import _STARTING_LABEL
+from snipux.app.recorder.landing import finish_recording
+from snipux.app.recorder.placement import place_recording_hud, usable_area_for
+from snipux.app.recorder.state import ActiveRecording
+from snipux.app.recorder.workers import RecorderStopper
+from snipux.app.registries import build_default_geometry_provider, build_default_registry
+from snipux.app.resident import ensure_qapplication, run_resident_app
+from snipux.app.snip import flow as snip_flow
+from snipux.app.snip import timing
+from snipux.app.transport import ClaimError, Delivery, Transport
+from snipux.app.tray import artwork
+from snipux.app.tray.artwork import load_app_icon
+from snipux.app.tray.clicks import TrayClicks
+from snipux.app.update_command import UPDATE_TARGET, run_update
 from snipux.capture import (
     HyprlandWindowGeometryProvider,
     XwininfoWindowGeometryProvider,
@@ -74,17 +87,25 @@ from snipux.capture import (
     WindowsWindowGeometryProvider,
     X11WindowGeometryProvider,
 )
+from snipux.design import tokens
+from snipux.editor import EditorWindow
+from snipux.flowbars import FlowMenu, RecordingBar
+from snipux.output import (
+    copy_file_to_clipboard,
+    copy_image_to_clipboard,
+    copy_text_to_clipboard,
+    save_image,
+)
 from snipux.overlay import GeometryProvider, OverlayWindow, UnsupportedGeometryProvider
 from snipux.platform import windows as windows_platform
-from snipux.flowbars import FlowMenu, RecordingBar
+from snipux.platform.windows import HotkeyEventFilter
+from snipux.player import PlayerWindow
 from snipux.recording import (
     RecorderRegistry,
     RecordingBackend,
     RecordingError,
     RecordingPartsError,
 )
-from snipux.player import PlayerWindow
-from snipux.review import ReviewWindow
 from snipux.settings import SettingsDialog
 
 FILL_COLOR = qRgb(10, 20, 30)
@@ -119,7 +140,7 @@ def _assume_setup_already_ran(monkeypatch):
     `TestRunResidentApp`'s own first-launch test override this per-test to
     exercise the real "nothing has run yet" branch.
     """
-    monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+    monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
 
 
 @pytest.fixture(autouse=True)
@@ -140,7 +161,7 @@ def _assume_updates_checked_today(monkeypatch):
     with an opener of its own.
     """
     monkeypatch.setattr(
-        app.setup_desktop, "load_update_checked_on",
+        setup_desktop, "load_update_checked_on",
         lambda cd=None: datetime.date.today().isoformat(),
     )
 
@@ -159,14 +180,14 @@ def _assume_integration_points_here(monkeypatch):
     below override it with a target of their own.
     """
     monkeypatch.setattr(
-        app.setup_desktop,
+        setup_desktop,
         "load_integration_target",
-        lambda cd=None: app.AppController._integration_target(),
+        lambda cd=None: integration_target(),
     )
     monkeypatch.setattr(
-        app.setup_desktop,
+        setup_desktop,
         "load_integration_revision",
-        lambda cd=None: app.setup_desktop.INTEGRATION_REVISION,
+        lambda cd=None: setup_desktop.INTEGRATION_REVISION,
     )
 
 
@@ -177,7 +198,7 @@ def _windows_land_where_they_are_put(monkeypatch):
     session type happens to be: a CI runner has none, and would read as
     Wayland-like. The Wayland path is its own tests, which say so
     (`TestRecordingWhereWindowsCannotBePlaced`)."""
-    monkeypatch.setattr(app.platform.current, "places_windows", lambda: True)
+    monkeypatch.setattr(platform.current, "places_windows", lambda: True)
 
 
 @pytest.fixture(autouse=True)
@@ -189,13 +210,13 @@ def _recordings_land_in_a_temp_folder(monkeypatch, tmp_path):
     `run_first_launch_setup`. Tests that care about the landed path
     override this back with their own explicit folder.
     """
-    monkeypatch.setattr(app.setup_desktop, "load_save_folder", lambda cd=None: tmp_path)
+    monkeypatch.setattr(setup_desktop, "load_save_folder", lambda cd=None: tmp_path)
     # Recordings have their own folder now (~/Videos/snipux, not the stills
     # ~/Pictures/snipux they used to borrow), so isolating only the stills
     # one would let a landed recording escape into this developer's real
     # home directory.
     monkeypatch.setattr(
-        app.setup_desktop, "load_recording_folder", lambda cd=None: tmp_path
+        setup_desktop, "load_recording_folder", lambda cd=None: tmp_path
     )
 
 
@@ -319,7 +340,7 @@ class TestBuildDefaultRegistry:
     def test_delegates_to_the_current_platforms_build_capture_registry(self, monkeypatch):
         sentinel = BackendRegistry([FakeBackend("sentinel", True)])
         monkeypatch.setattr(
-            app.platform.current, "build_capture_registry", lambda: sentinel
+            platform.current, "build_capture_registry", lambda: sentinel
         )
 
         assert build_default_registry() is sentinel
@@ -341,14 +362,14 @@ class TestBuildDefaultGeometryProvider:
             def is_available(self):
                 return False
 
-        monkeypatch.setattr(app, "HyprlandWindowGeometryProvider", NoHyprland)
+        monkeypatch.setattr(registries, "HyprlandWindowGeometryProvider", NoHyprland)
 
     def _force_windows_provider_unavailable(self, monkeypatch):
         class NoWindows(WindowsWindowGeometryProvider):
             def is_available(self):
                 return False
 
-        monkeypatch.setattr(app, "WindowsWindowGeometryProvider", NoWindows)
+        monkeypatch.setattr(registries, "WindowsWindowGeometryProvider", NoWindows)
 
     def test_returns_x11_window_geometry_provider_when_it_reports_available(
         self, monkeypatch
@@ -362,7 +383,7 @@ class TestBuildDefaultGeometryProvider:
             def is_available(self):
                 return True
 
-        monkeypatch.setattr(app, "X11WindowGeometryProvider", AvailableProvider)
+        monkeypatch.setattr(registries, "X11WindowGeometryProvider", AvailableProvider)
 
         provider = build_default_geometry_provider()
 
@@ -379,8 +400,8 @@ class TestBuildDefaultGeometryProvider:
             def is_available(self):
                 return True
 
-        monkeypatch.setattr(app, "X11WindowGeometryProvider", NoWmctrl)
-        monkeypatch.setattr(app, "XwininfoWindowGeometryProvider", HasXwininfo)
+        monkeypatch.setattr(registries, "X11WindowGeometryProvider", NoWmctrl)
+        monkeypatch.setattr(registries, "XwininfoWindowGeometryProvider", HasXwininfo)
 
         assert isinstance(build_default_geometry_provider(), HasXwininfo)
 
@@ -402,9 +423,9 @@ class TestBuildDefaultGeometryProvider:
             def is_available(self):
                 return True
 
-        monkeypatch.setattr(app, "X11WindowGeometryProvider", NoWmctrl)
-        monkeypatch.setattr(app, "XwininfoWindowGeometryProvider", NoXwininfo)
-        monkeypatch.setattr(app, "WindowsWindowGeometryProvider", AvailableWindows)
+        monkeypatch.setattr(registries, "X11WindowGeometryProvider", NoWmctrl)
+        monkeypatch.setattr(registries, "XwininfoWindowGeometryProvider", NoXwininfo)
+        monkeypatch.setattr(registries, "WindowsWindowGeometryProvider", AvailableWindows)
 
         provider = build_default_geometry_provider()
 
@@ -424,8 +445,8 @@ class TestBuildDefaultGeometryProvider:
             def is_available(self):
                 return False
 
-        monkeypatch.setattr(app, "XwininfoWindowGeometryProvider", NoXwininfo)
-        monkeypatch.setattr(app, "X11WindowGeometryProvider", UnavailableProvider)
+        monkeypatch.setattr(registries, "XwininfoWindowGeometryProvider", NoXwininfo)
+        monkeypatch.setattr(registries, "X11WindowGeometryProvider", UnavailableProvider)
         self._force_windows_provider_unavailable(monkeypatch)
 
         provider = build_default_geometry_provider()
@@ -450,7 +471,7 @@ class TestLoadAppIcon:
     """
 
     def test_uses_the_vendored_artwork(self):
-        icon = app.load_app_icon()
+        icon = load_app_icon()
 
         assert not icon.isNull()
 
@@ -459,23 +480,23 @@ class TestLoadAppIcon:
         # so a corrupt or renamed logo size fails a test instead of only
         # surfacing as a blurry tray icon at runtime.
         expected_sizes = set()
-        for path in app._LOGO_DIR.glob("snipux-*.png"):
+        for path in artwork._LOGO_DIR.glob("snipux-*.png"):
             match = re.fullmatch(r"snipux-(\d+)\.png", path.name)
             if match:
                 size = int(match.group(1))
                 expected_sizes.add(QSize(size, size))
         assert expected_sizes, "expected at least one vendored logo size"
 
-        icon = app.load_app_icon()
+        icon = load_app_icon()
 
         assert set(icon.availableSizes()) == expected_sizes
 
     def test_falls_back_to_a_placeholder_when_the_logo_directory_is_missing(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app, "_LOGO_DIR", tmp_path / "no-such-dir")
+        monkeypatch.setattr(artwork, "_LOGO_DIR", tmp_path / "no-such-dir")
 
-        icon = app.load_app_icon()  # must not raise
+        icon = load_app_icon()  # must not raise
 
         assert not icon.isNull()
 
@@ -483,9 +504,9 @@ class TestLoadAppIcon:
         self, monkeypatch, tmp_path
     ):
         (tmp_path / "snipux-32.png").write_bytes(b"not a real png")
-        monkeypatch.setattr(app, "_LOGO_DIR", tmp_path)
+        monkeypatch.setattr(artwork, "_LOGO_DIR", tmp_path)
 
-        icon = app.load_app_icon()  # must not raise
+        icon = load_app_icon()  # must not raise
 
         assert not icon.isNull()
 
@@ -542,14 +563,14 @@ class TestTheClipboardIsSettledBeforeTheOverlayCloses:
 def _copy_kept() -> None:
     """Let a copy finish its way to `wl-copy`, which is a worker's job."""
     deadline = time.monotonic() + 10
-    while app.output.copies_in_flight():
+    while output.copies_in_flight():
         assert time.monotonic() < deadline, "the copy never finished"
         QTest.qWait(1)
 
 
 class TestCopyImageToClipboard:
     def test_always_places_the_image_on_the_qt_clipboard(self, monkeypatch):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         image = make_image()
 
         copy_image_to_clipboard(image)
@@ -558,13 +579,13 @@ class TestCopyImageToClipboard:
         assert QGuiApplication.clipboard().image() == image
 
     def test_pipes_to_wl_copy_when_present_on_path(self, monkeypatch):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         calls = []
 
         def fake_run(argv, input=None, check=None, timeout=None):
             calls.append((argv, input))
 
-        monkeypatch.setattr(app.subprocess, "run", fake_run)
+        monkeypatch.setattr(subprocess, "run", fake_run)
         image = make_image(fill_color=qRgb(1, 2, 3))
 
         copy_image_to_clipboard(image)
@@ -589,10 +610,10 @@ class TestCopyImageToClipboard:
     def test_does_not_raise_and_falls_back_to_qt_clipboard_when_wl_copy_absent(
         self, monkeypatch
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         calls = []
         monkeypatch.setattr(
-            app.subprocess, "run", lambda *a, **k: calls.append((a, k))
+            subprocess, "run", lambda *a, **k: calls.append((a, k))
         )
         image = make_image(fill_color=qRgb(4, 5, 6))
 
@@ -604,12 +625,12 @@ class TestCopyImageToClipboard:
 
     def test_does_not_raise_when_wl_copy_binary_vanishes_before_running(self, monkeypatch):
         # A TOCTOU race: shutil.which found it, but the run itself fails.
-        monkeypatch.setattr(app.shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
 
         def raising_run(*args, **kwargs):
             raise FileNotFoundError("wl-copy")
 
-        monkeypatch.setattr(app.subprocess, "run", raising_run)
+        monkeypatch.setattr(subprocess, "run", raising_run)
         image = make_image()
 
         copy_image_to_clipboard(image)  # must not raise
@@ -620,7 +641,7 @@ class TestCopyImageToClipboard:
 
 class TestCopyTextToClipboard:
     def test_always_places_the_text_on_the_qt_clipboard(self, monkeypatch):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
 
         copy_text_to_clipboard("Hello, world.")
         _copy_kept()
@@ -628,13 +649,13 @@ class TestCopyTextToClipboard:
         assert QGuiApplication.clipboard().text() == "Hello, world."
 
     def test_pipes_to_wl_copy_when_present_on_path(self, monkeypatch):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         calls = []
 
         def fake_run(argv, input=None, check=None, timeout=None):
             calls.append((argv, input))
 
-        monkeypatch.setattr(app.subprocess, "run", fake_run)
+        monkeypatch.setattr(subprocess, "run", fake_run)
 
         copy_text_to_clipboard("Hello, world.")
         _copy_kept()
@@ -644,10 +665,10 @@ class TestCopyTextToClipboard:
     def test_does_not_raise_and_falls_back_to_qt_clipboard_when_wl_copy_absent(
         self, monkeypatch
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         calls = []
         monkeypatch.setattr(
-            app.subprocess, "run", lambda *a, **k: calls.append((a, k))
+            subprocess, "run", lambda *a, **k: calls.append((a, k))
         )
 
         copy_text_to_clipboard("Second line.")  # must not raise
@@ -658,12 +679,12 @@ class TestCopyTextToClipboard:
 
     def test_does_not_raise_when_wl_copy_binary_vanishes_before_running(self, monkeypatch):
         # A TOCTOU race: shutil.which found it, but the run itself fails.
-        monkeypatch.setattr(app.shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
 
         def raising_run(*args, **kwargs):
             raise FileNotFoundError("wl-copy")
 
-        monkeypatch.setattr(app.subprocess, "run", raising_run)
+        monkeypatch.setattr(subprocess, "run", raising_run)
 
         copy_text_to_clipboard("Still here.")  # must not raise
         _copy_kept()
@@ -680,7 +701,7 @@ class TestCopyFileToClipboard:
     """
 
     def test_puts_a_file_url_on_the_qt_clipboard(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"fake video bytes")
 
@@ -693,7 +714,7 @@ class TestCopyFileToClipboard:
     def test_sets_the_gnome_special_flavour_alongside_the_url_list(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         # A space in the directory name is what forces percent-encoding,
         # and it is not a corner case: the default filename pattern
         # ("Screenshot from %Y-%m-%d %H-%M-%S") always contains spaces, so
@@ -724,13 +745,13 @@ class TestCopyFileToClipboard:
     def test_pipes_the_uri_list_to_wl_copy_when_present_on_path(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         calls = []
 
         def fake_run(argv, input=None, check=None, timeout=None):
             calls.append((argv, input))
 
-        monkeypatch.setattr(app.subprocess, "run", fake_run)
+        monkeypatch.setattr(subprocess, "run", fake_run)
         directory = tmp_path / "a b"
         directory.mkdir()
         path = directory / "clip.mp4"
@@ -750,12 +771,12 @@ class TestCopyFileToClipboard:
     def test_does_not_raise_when_wl_copy_binary_vanishes_before_running(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: f"/usr/bin/{binary}")
+        monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
 
         def raising_run(*args, **kwargs):
             raise FileNotFoundError("wl-copy")
 
-        monkeypatch.setattr(app.subprocess, "run", raising_run)
+        monkeypatch.setattr(subprocess, "run", raising_run)
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"fake video bytes")
 
@@ -768,10 +789,10 @@ class TestCopyFileToClipboard:
     def test_does_not_raise_and_falls_back_to_qt_clipboard_when_wl_copy_absent(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         calls = []
         monkeypatch.setattr(
-            app.subprocess, "run", lambda *a, **k: calls.append((a, k))
+            subprocess, "run", lambda *a, **k: calls.append((a, k))
         )
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"fake video bytes")
@@ -793,7 +814,7 @@ class TestFinishRecording:
     def test_instant_copies_the_finished_file_to_the_clipboard(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(shutil, "which", lambda binary: None)
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"fake video bytes")
 
@@ -834,7 +855,7 @@ class TestSaveImage:
     def test_default_directory_is_pictures_under_home_and_is_created(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         image = make_image()
 
         path = save_image(image)
@@ -871,29 +892,29 @@ class FakeTransport(Transport):
         if primary_on_settings_request is not None:
             primary_on_settings_request()
 
-    def send_open_request(self, path: Path) -> "app.Delivery":
+    def send_open_request(self, path: Path) -> "Delivery":
         self._state["forwarded_open_paths"].append(path)
         primary_on_open_request = self._state["primary_on_open_request"]
         if primary_on_open_request is not None:
             primary_on_open_request(path)
         return self._state["acknowledges"]
 
-    def send_editor_request(self, editor: str) -> "app.Delivery":
+    def send_editor_request(self, editor: str) -> "Delivery":
         self._state["forwarded_editor_requests"].append(editor)
         primary_on_editor_request = self._state["primary_on_editor_request"]
         if primary_on_editor_request is not None:
             primary_on_editor_request(editor)
         return self._state["acknowledges"]
 
-    def send_history_request(self) -> "app.Delivery":
+    def send_history_request(self) -> "Delivery":
         return self._forward("primary_on_history_request")
 
-    def send_quit_request(self) -> "app.Delivery":
+    def send_quit_request(self) -> "Delivery":
         return self._forward("primary_on_quit_request")
 
-    def _forward(self, handler) -> "app.Delivery":
+    def _forward(self, handler) -> "Delivery":
         if not self._state["claimed"]:
-            return app.Delivery.UNREACHABLE
+            return Delivery.UNREACHABLE
         if self._state[handler] is not None:
             self._state[handler]()
         return self._state["acknowledges"]
@@ -918,7 +939,7 @@ def make_transport_state() -> dict:
         "forwarded_open_paths": [],
         "forwarded_editor_requests": [],
         # Delivery.IGNORED models a resident from before the editors.
-        "acknowledges": app.Delivery.ACKNOWLEDGED,
+        "acknowledges": Delivery.ACKNOWLEDGED,
         "primary_on_request": None,
         "primary_on_history_request": None,
         "primary_on_quit_request": None,
@@ -959,7 +980,7 @@ class TestSnipFlag:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         state = make_transport_state()  # fresh: nothing resident yet
 
@@ -978,12 +999,12 @@ class TestSnipFlag:
             # And the overlay opened immediately -- the whole point of
             # pressing the key -- rather than only reaching an idle tray
             # icon that a Snip request would still have to be forwarded to.
-            assert isinstance(created[0]._overlay, OverlayWindow)
+            assert isinstance(created[0].overlay.window, OverlayWindow)
         finally:
-            if created and created[0]._overlay is not None:
-                created[0]._overlay.close()
+            if created and created[0].overlay.window is not None:
+                created[0].overlay.window.close()
             if created:
-                created[0]._tray_icon.hide()
+                created[0].tray.qt.hide()
 
     def test_reports_a_failed_capture_through_the_tray_rather_than_exiting_silently(
         self, monkeypatch
@@ -1012,12 +1033,12 @@ class TestSnipFlag:
         # TestInstallHotkeyListener's own tests for this same pattern)
         # keeps this test about the capture-failure message alone.
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "bind_shortcut",
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            app.platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
         )
         calls = []
         monkeypatch.setattr(
@@ -1032,7 +1053,7 @@ class TestSnipFlag:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
         registry = BackendRegistry([FailingCaptureBackend()])
         state = make_transport_state()  # fresh: nothing resident yet
 
@@ -1044,10 +1065,10 @@ class TestSnipFlag:
             assert exit_code == 0
             assert len(calls) == 1
             assert "capture failed" in calls[0][1]
-            assert created[0]._overlay is None
+            assert created[0].overlay.window is None
         finally:
             if created:
-                created[0]._tray_icon.hide()
+                created[0].tray.qt.hide()
 
     def test_mutually_exclusive_with_list_backends(self):
         with pytest.raises(SystemExit) as excinfo:
@@ -1061,22 +1082,20 @@ class TestClickingTheTrayIcon:
     nothing -- and the menu's Settings item is a right-click plus a click
     away. One click opens the history panel; two open Settings."""
 
-    def _controller(self):
-        # Built without running __init__: this is about one signal handler,
-        # not about a tray, a hotkey or a capture registry.
-        controller = AppController.__new__(AppController)
+    def _clicks(self):
         opened = []
-        controller.open_settings = lambda: opened.append("settings")
-        controller.open_history = lambda: opened.append("history")
-        return controller, opened
+        clicks = TrayClicks()
+        clicks.doubleClicked.connect(lambda: opened.append("settings"))
+        clicks.clicked.connect(lambda: opened.append("history"))
+        return clicks, opened
 
     def _wait_out_double_click(self):
         QTest.qWait(QGuiApplication.styleHints().mouseDoubleClickInterval() + 50)
 
     def test_a_click_opens_history_once_it_is_not_a_double_click(self):
-        controller, opened = self._controller()
+        clicks, opened = self._clicks()
 
-        controller._on_tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        clicks.on_activated(QSystemTrayIcon.ActivationReason.Trigger)
         assert opened == []
         self._wait_out_double_click()
 
@@ -1085,10 +1104,10 @@ class TestClickingTheTrayIcon:
     def test_a_double_click_opens_settings_and_not_history(self):
         # How Windows reports it: Trigger for the first click, then
         # DoubleClick.
-        controller, opened = self._controller()
+        clicks, opened = self._clicks()
 
-        controller._on_tray_activated(QSystemTrayIcon.ActivationReason.Trigger)
-        controller._on_tray_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
+        clicks.on_activated(QSystemTrayIcon.ActivationReason.Trigger)
+        clicks.on_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
         self._wait_out_double_click()
 
         assert opened == ["settings"]
@@ -1099,9 +1118,9 @@ class TestClickingTheTrayIcon:
         QSystemTrayIcon.ActivationReason.Unknown,
     ])
     def test_other_gestures_are_left_alone(self, reason):
-        controller, opened = self._controller()
+        clicks, opened = self._clicks()
 
-        controller._on_tray_activated(reason)
+        clicks.on_activated(reason)
 
         assert opened == []
 
@@ -1115,23 +1134,23 @@ class TestClickingTheTrayIcon:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
 
         try:
             main(["--settings"], registry=registry, transport=FakeTransport(make_transport_state()))
             controller = created[0]
-            controller._settings.close()
-            controller._settings = None
+            controller.settings.dialog.close()
+            controller.settings.dialog = None
 
-            controller._tray_icon.activated.emit(QSystemTrayIcon.ActivationReason.DoubleClick)
+            controller.tray.qt.activated.emit(QSystemTrayIcon.ActivationReason.DoubleClick)
 
-            assert isinstance(controller._settings, SettingsDialog)
+            assert isinstance(controller.settings.dialog, SettingsDialog)
         finally:
-            if created and created[0]._settings is not None:
-                created[0]._settings.close()
+            if created and created[0].settings.dialog is not None:
+                created[0].settings.dialog.close()
             if created:
-                created[0]._tray_icon.hide()
+                created[0].tray.qt.hide()
 
 
 class TestSettingsFlag:
@@ -1165,7 +1184,7 @@ class TestSettingsFlag:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         state = make_transport_state()  # fresh: nothing resident yet
 
@@ -1184,14 +1203,14 @@ class TestSettingsFlag:
             # And Settings opened immediately, the whole point of running
             # the flag, rather than only reaching an idle tray a Settings
             # request would still have to be forwarded to.
-            assert isinstance(created[0]._settings, SettingsDialog)
+            assert isinstance(created[0].settings.dialog, SettingsDialog)
             # No overlay: --settings must not also start a capture.
-            assert created[0]._overlay is None
+            assert created[0].overlay.window is None
         finally:
-            if created and created[0]._settings is not None:
-                created[0]._settings.close()
+            if created and created[0].settings.dialog is not None:
+                created[0].settings.dialog.close()
             if created:
-                created[0]._tray_icon.hide()
+                created[0].tray.qt.hide()
 
     def test_mutually_exclusive_with_snip(self):
         with pytest.raises(SystemExit) as excinfo:
@@ -1252,20 +1271,20 @@ class TestEditorFlags:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         state = make_transport_state()
 
         try:
             assert main([flag], registry=registry, transport=FakeTransport(state)) == 0
-            assert created[0]._editor.isVisible()
-            assert created[0]._editor.pages == []
+            assert created[0].editors.window.isVisible()
+            assert created[0].editors.window.pages == []
             assert state["primary_on_editor_request"] is not None
-            assert created[0]._overlay is None
+            assert created[0].overlay.window is None
         finally:
             if created:
                 close_editor(created[0])
-                created[0]._tray_icon.hide()
+                created[0].tray.qt.hide()
 
     def test_the_two_editors_are_mutually_exclusive(self):
         with pytest.raises(SystemExit) as excinfo:
@@ -1290,7 +1309,7 @@ class TestAResidentFromBeforeTheEditors:
         monkeypatch.setattr(QApplication, "exec", lambda self: 0)
         monkeypatch.setattr(QApplication, "setQuitOnLastWindowClosed", lambda self, on: None)
         shown = []
-        monkeypatch.setattr(app.EditorWindow, "show", lambda self: shown.append(self))
+        monkeypatch.setattr(EditorWindow, "show", lambda self: shown.append(self))
         yield shown
         for window in shown:
             window.close()
@@ -1299,7 +1318,7 @@ class TestAResidentFromBeforeTheEditors:
     def test_an_unacknowledged_editor_opens_here(self, opened_here, capsys, flag):
         state = make_transport_state()
         state["claimed"] = True
-        state["acknowledges"] = app.Delivery.IGNORED
+        state["acknowledges"] = Delivery.IGNORED
 
         assert main([flag], transport=FakeTransport(state)) == 0
         assert [window.pages for window in opened_here] == [[]]
@@ -1310,7 +1329,7 @@ class TestAResidentFromBeforeTheEditors:
     ):
         state = make_transport_state()
         state["claimed"] = True
-        state["acknowledges"] = app.Delivery.IGNORED
+        state["acknowledges"] = Delivery.IGNORED
         target = tmp_path / "clip.webm"
         target.write_bytes(b"")
 
@@ -1324,7 +1343,7 @@ class TestAResidentFromBeforeTheEditors:
         # It has the request, and acts on it once its event loop is free.
         state = make_transport_state()
         state["claimed"] = True
-        state["acknowledges"] = app.Delivery.NO_ANSWER
+        state["acknowledges"] = Delivery.NO_ANSWER
 
         assert main(["--image-editor"], transport=FakeTransport(state)) == 0
         assert opened_here == []
@@ -1336,7 +1355,7 @@ class TestAResidentFromBeforeTheEditors:
     ):
         state = make_transport_state()
         state["claimed"] = True
-        state["acknowledges"] = app.Delivery.UNREACHABLE
+        state["acknowledges"] = Delivery.UNREACHABLE
 
         assert main(["--video-editor"], transport=FakeTransport(state)) == 0
         assert len(opened_here) == 1
@@ -1367,7 +1386,7 @@ class TestHistoryAndQuitFlags:
 
     def test_quit_with_none_running_starts_none(self, monkeypatch, capsys):
         monkeypatch.setattr(
-            app, "_become_resident", lambda *a, **k: pytest.fail("started a resident to quit")
+            commands, "become_resident", lambda *a, **k: pytest.fail("started a resident to quit")
         )
         state = make_transport_state()
 
@@ -1379,7 +1398,7 @@ class TestHistoryAndQuitFlags:
     def test_an_older_resident_is_named_rather_than_silently_ignored(self, flag, capsys):
         state = make_transport_state()
         state["claimed"] = True
-        state["acknowledges"] = app.Delivery.IGNORED
+        state["acknowledges"] = Delivery.IGNORED
 
         assert main([flag], transport=FakeTransport(state)) == 1
         assert "older version" in capsys.readouterr().err
@@ -1396,7 +1415,7 @@ class TestHistoryAndQuitFlags:
     def test_history_starts_one_showing_it_when_none_runs(self, monkeypatch):
         started = []
         monkeypatch.setattr(
-            app, "_become_resident", lambda *a, **kwargs: started.append(kwargs) or 0
+            commands, "become_resident", lambda *a, **kwargs: started.append(kwargs) or 0
         )
 
         assert main(
@@ -1409,7 +1428,7 @@ class TestHistoryAndQuitFlags:
         controller = make_controller(BackendRegistry(), FakeTransport(state))
 
         assert state["primary_on_history_request"] == controller.open_history
-        assert state["primary_on_quit_request"] == controller._quit
+        assert state["primary_on_quit_request"] == controller.quit
 
 
 class TestWhatTheResidentAcks:
@@ -1422,12 +1441,12 @@ class TestWhatTheResidentAcks:
          (b"H", True), (b"Q", True), (b"Qx", False), (b"Hx", False)],
     )
     def test_only_a_recognised_request_is_handled(self, received, acted):
-        transport = app.QLocalSocketTransport("snipux-unused")
+        transport = QLocalSocketTransport("snipux-unused")
 
-        handle = transport._recognise(
-            received, lambda: None, lambda: None, lambda path: None, lambda editor: None,
+        handle = transport._recognise(received, _Handlers(
+            lambda: None, lambda: None, lambda path: None, lambda editor: None,
             lambda: None, lambda: None,
-        )
+        ))
 
         assert (handle is not None) is acted
 
@@ -1457,9 +1476,9 @@ class TestTheAckAgainstARealResident:
     def test_a_slow_ack_opens_nothing_here_and_sends_once(self, tmp_path, monkeypatch):
         name, process = self._standin(tmp_path, "slow")
         opened = []
-        monkeypatch.setattr(app, "_open_editor_here", lambda **kwargs: opened.append(kwargs) or 0)
+        monkeypatch.setattr(delivery, "_open_editor_here", lambda **kwargs: opened.append(kwargs) or 0)
         try:
-            exit_code = main(["--image-editor"], transport=app.QLocalSocketTransport(name))
+            exit_code = main(["--image-editor"], transport=QLocalSocketTransport(name))
         finally:
             payloads = self._payloads(process)
 
@@ -1470,10 +1489,10 @@ class TestTheAckAgainstARealResident:
     def test_a_hang_up_opens_the_editor_here(self, tmp_path, monkeypatch):
         name, process = self._standin(tmp_path, "old")
         opened = []
-        monkeypatch.setattr(app, "_open_editor_here", lambda **kwargs: opened.append(kwargs) or 0)
+        monkeypatch.setattr(delivery, "_open_editor_here", lambda **kwargs: opened.append(kwargs) or 0)
         try:
             started = time.monotonic()
-            exit_code = main(["--video-editor"], transport=app.QLocalSocketTransport(name))
+            exit_code = main(["--video-editor"], transport=QLocalSocketTransport(name))
             waited = time.monotonic() - started
         finally:
             payloads = self._payloads(process)
@@ -1531,7 +1550,7 @@ class TestOpenPathArgument:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         state = make_transport_state()  # fresh: nothing resident yet
         target = tmp_path / "shot.png"
@@ -1549,15 +1568,15 @@ class TestOpenPathArgument:
             # test -- the *next* PATH (or --snip, or --settings) is
             # forwarded to it rather than this whole dance repeating.
             assert state["primary_on_open_request"] is not None
-            assert len(created[0]._reviews) == 1
-            assert created[0]._reviews[0].title_label.text() == "shot.png"
-            assert created[0]._reviews[0].title_detail.text() == "64 × 48"
+            assert len(created[0].editors.reviews) == 1
+            assert created[0].editors.reviews[0].title_label.text() == "shot.png"
+            assert created[0].editors.reviews[0].title_detail.text() == "64 × 48"
             # No overlay: opening a file must not also start a capture.
-            assert created[0]._overlay is None
+            assert created[0].overlay.window is None
         finally:
             if created:
                 close_editor(created[0])
-                created[0]._tray_icon.hide()
+                created[0].tray.qt.hide()
 
     def test_a_recording_is_forwarded_too(self, tmp_path):
         state = make_transport_state()
@@ -1628,7 +1647,7 @@ class TestSetupFlag:
     ):
         calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_desktop_integration",
             lambda **kwargs: calls.append("called") or 0,
         )
@@ -1640,7 +1659,7 @@ class TestSetupFlag:
 
     def test_propagates_a_nonzero_exit_code_from_install_desktop_integration(self, monkeypatch):
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", lambda **kwargs: 1
+            platform.current, "install_desktop_integration", lambda **kwargs: 1
         )
 
         assert main(["--setup"]) == 1
@@ -1650,13 +1669,13 @@ class TestSetupFlag:
         # capture backends it has no use for; build_default_registry raising
         # proves it's never called on this path.
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", lambda **kwargs: 0
+            platform.current, "install_desktop_integration", lambda **kwargs: 0
         )
 
         def must_not_be_called():
             raise AssertionError("build_default_registry() must not run for --setup")
 
-        monkeypatch.setattr(app, "build_default_registry", must_not_be_called)
+        monkeypatch.setattr(commands, "build_default_registry", must_not_be_called)
 
         main(["--setup"])
 
@@ -1688,7 +1707,7 @@ class TestRemoveFlag:
     ):
         calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "remove_desktop_integration",
             lambda: calls.append("called") or 0,
         )
@@ -1699,7 +1718,7 @@ class TestRemoveFlag:
         assert calls == ["called"]
 
     def test_propagates_a_nonzero_exit_code_from_remove_desktop_integration(self, monkeypatch):
-        monkeypatch.setattr(app.platform.current, "remove_desktop_integration", lambda: 1)
+        monkeypatch.setattr(platform.current, "remove_desktop_integration", lambda: 1)
 
         assert main(["--remove"]) == 1
 
@@ -1707,12 +1726,12 @@ class TestRemoveFlag:
         # A registry built here would mean --remove pays for probing real
         # capture backends it has no use for; build_default_registry raising
         # proves it's never called on this path.
-        monkeypatch.setattr(app.platform.current, "remove_desktop_integration", lambda: 0)
+        monkeypatch.setattr(platform.current, "remove_desktop_integration", lambda: 0)
 
         def must_not_be_called():
             raise AssertionError("build_default_registry() must not run for --remove")
 
-        monkeypatch.setattr(app, "build_default_registry", must_not_be_called)
+        monkeypatch.setattr(commands, "build_default_registry", must_not_be_called)
 
         main(["--remove"])
 
@@ -1769,7 +1788,7 @@ class TestQLocalSocketTransportRace:
         name = f"snipux-test-deaf-{id(self)}"
         transport = QLocalSocketTransport(name)
 
-        with pytest.raises(app.ClaimError) as raised:
+        with pytest.raises(ClaimError) as raised:
             transport.try_claim()
 
         assert handoff.listening_place(name) in str(raised.value)
@@ -1780,18 +1799,18 @@ class TestTheCannotListenMessage:
     def test_a_socket_path_names_its_folder_to_check(self, monkeypatch):
         folder = os.path.join("some", "deep", "tmp")
         monkeypatch.setattr(
-            app.handoff, "listening_place", lambda name: os.path.join(folder, name)
+            handoff, "listening_place", lambda name: os.path.join(folder, name)
         )
 
-        message = app._cannot_listen_message("snipux-resident")
+        message = _cannot_listen_message("snipux-resident")
 
         assert os.path.join(folder, "snipux-resident") in message
         assert f"Check that {folder} exists" in message
 
     def test_a_named_pipe_has_no_folder_to_check(self, monkeypatch):
-        monkeypatch.setattr(app.handoff, "listening_place", lambda name: name)
+        monkeypatch.setattr(handoff, "listening_place", lambda name: name)
 
-        message = app._cannot_listen_message("snipux-resident")
+        message = _cannot_listen_message("snipux-resident")
 
         assert "snipux-resident" in message
         assert "Check that" not in message
@@ -1916,17 +1935,17 @@ def _stub_dispatch(monkeypatch, argv, *, relaunched=False):
     was given, since whether a launch joins its parent's console is half of
     what #52 decides.
     """
-    monkeypatch.setattr(app.sys, "argv", argv)
+    monkeypatch.setattr(sys, "argv", argv)
     calls = []
     monkeypatch.setattr(
-        app, "reattach_console", lambda **kwargs: calls.append(("reattach", kwargs))
+        entry, "reattach_console", lambda **kwargs: calls.append(("reattach", kwargs))
     )
-    monkeypatch.setattr(app, "main", lambda: calls.append("main") or 0)
+    monkeypatch.setattr(entry, "main", lambda: calls.append("main") or 0)
     monkeypatch.setattr(
-        app, "run_resident_app", lambda: calls.append("run_resident_app") or 0
+        entry, "run_resident_app", lambda: calls.append("run_resident_app") or 0
     )
     monkeypatch.setattr(
-        app.platform.current,
+        platform.current,
         "relaunch_without_console",
         lambda: calls.append("relaunch") or relaunched,
     )
@@ -1963,7 +1982,7 @@ class TestCli:
         calls = _stub_dispatch(monkeypatch, ["snipux", "--list-backends"])
         handed = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "hand_off_to_stable_install",
             lambda arguments: handed.append(arguments) or 3,
         )
@@ -1975,7 +1994,7 @@ class TestCli:
     def test_a_launch_that_is_not_handed_off_carries_on(self, monkeypatch):
         calls = _stub_dispatch(monkeypatch, ["snipux", "--list-backends"])
         monkeypatch.setattr(
-            app.platform.current, "hand_off_to_stable_install", lambda arguments: None
+            platform.current, "hand_off_to_stable_install", lambda arguments: None
         )
 
         assert cli() == 0
@@ -2004,12 +2023,12 @@ class TestCli:
         _stub_dispatch(monkeypatch, ["snipux"])
 
         def cannot_claim():
-            raise app.ClaimError("Snipux can't start: it could not listen at /x/snipux.")
+            raise ClaimError("Snipux can't start: it could not listen at /x/snipux.")
 
-        monkeypatch.setattr(app, "run_resident_app", cannot_claim)
+        monkeypatch.setattr(entry, "run_resident_app", cannot_claim)
         shown = []
         monkeypatch.setattr(
-            app.QMessageBox, "warning", lambda parent, title, text: shown.append(text)
+            QMessageBox, "warning", lambda parent, title, text: shown.append(text)
         )
 
         assert cli() == 1
@@ -2046,7 +2065,7 @@ class TestGui:
     def test_dispatches_like_cli_when_given_arguments(self, monkeypatch):
         calls = _stub_dispatch(monkeypatch, ["snipuxw", "--list-backends"])
 
-        app.gui()
+        gui()
 
         assert calls == [("reattach", {"attach": True}), "main"]
 
@@ -2055,7 +2074,7 @@ class TestGui:
         # only start another copy of itself, forever.
         calls = _stub_dispatch(monkeypatch, ["snipuxw"], relaunched=True)
 
-        app.gui()
+        gui()
 
         assert calls == [("reattach", {"attach": False}), "run_resident_app"]
 
@@ -2104,7 +2123,7 @@ class TestHandoff:
 
     def _resident(self, tmp_path):
         name = f"snipux-handoff-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         # Held for the whole test. Nothing else references it except a cycle
         # through its own signal connections, so it lived only until the next
@@ -2177,11 +2196,11 @@ class TestHandoff:
         # protocol: a path carried as os.fsencode/os.fsdecode bytes, not
         # text, arrives unchanged whatever OS's shape it has.
         name = f"snipux-handoff-windows-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         heard = []
         server.listen(lambda: None, lambda: None, lambda path: heard.append(path), lambda editor: None)
-        client = app.QLocalSocketTransport(name)
+        client = QLocalSocketTransport(name)
         windows_path = Path(r"C:\Users\Cody\My Pictures\shot from a friend.png")
 
         client.send_open_request(windows_path)
@@ -2445,7 +2464,7 @@ class TestCrashLog:
     def test_a_log_past_the_limit_keeps_only_whole_recent_entries(
         self, tmp_path, monkeypatch
     ):
-        monkeypatch.setattr(app, "_CRASH_LOG_LIMIT_BYTES", 4000)
+        monkeypatch.setattr(crashlog, "_CRASH_LOG_LIMIT_BYTES", 4000)
         log = tmp_path / "crash.log"
         install_crash_log(lambda: log)
 
@@ -2516,7 +2535,7 @@ class TestCrashLog:
         monkeypatch.setattr(QApplication, "exec", lambda self: 0)
         installed = []
         monkeypatch.setattr(
-            app, "install_crash_log", lambda **_kwargs: installed.append(True)
+            resident, "install_crash_log", lambda **_kwargs: installed.append(True)
         )
         created = []
 
@@ -2525,7 +2544,7 @@ class TestCrashLog:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
 
         try:
             run_resident_app(
@@ -2535,7 +2554,7 @@ class TestCrashLog:
 
             assert installed == [True]
         finally:
-            created[0]._tray_icon.hide()
+            created[0].tray.qt.hide()
 
 
 class FakeCaptureBackend(CaptureBackend):
@@ -2649,7 +2668,7 @@ class TestTransportSingleInstance:
 def close_editor(controller) -> None:
     """Close the controller's editor window, whatever is open in it and
     however unsaved."""
-    window = controller._editor
+    window = controller.editors.window
     if window is None:
         return
     for page in window.pages:
@@ -2660,16 +2679,16 @@ def close_editor(controller) -> None:
 # The real ones, for the tests that are about them: every other test gets a
 # folder of its own, so that no test run sweeps -- or recovers into the home
 # folder -- what another run or a real recording has there.
-_REAL_RECORDING_TEMP_DIR = app._recording_temp_dir
-_REAL_RECOVERED_FOLDER = app._recovered_folder
+_REAL_RECORDING_TEMP_DIR = takes.recording_temp_dir
+_REAL_RECOVERED_FOLDER = takes.recovered_folder
 
 
 @pytest.fixture(autouse=True)
 def _recording_folders_of_their_own(monkeypatch, tmp_path_factory):
     working = tmp_path_factory.mktemp("recording-temp")
     recovered = tmp_path_factory.mktemp("videos") / "Recovered"
-    monkeypatch.setattr(app, "_recording_temp_dir", lambda: working)
-    monkeypatch.setattr(app, "_recovered_folder", lambda: recovered)
+    monkeypatch.setattr(takes, "recording_temp_dir", lambda: working)
+    monkeypatch.setattr(takes, "recovered_folder", lambda: recovered)
 
 
 @pytest.fixture
@@ -2708,21 +2727,19 @@ def make_controller():
     yield _make
 
     for controller in controllers:
-        if controller._overlay is not None:
-            controller._overlay.close()
+        if controller.overlay.window is not None:
+            controller.overlay.window.close()
         close_editor(controller)
         # Same leak controllers gives overlays: a test that starts a
         # recording and never explicitly stops it would otherwise leave a
         # real top-level widget (the HUD) and a live QTimer behind for
         # whatever test runs next.
-        controller._stop_watching_for_termination()
-        if controller._recording_hud is not None:
-            controller._recording_hud.close()
-        if controller._recording_elapsed_timer is not None:
-            controller._recording_elapsed_timer.stop()
-        if controller._recording_delay_timer is not None:
-            controller._recording_delay_timer.stop()
-        controller._tray_icon.hide()
+        controller.recording.termination.stop()
+        if controller.recording.bar.widget is not None:
+            controller.recording.bar.widget.close()
+        if controller.recording.live.timer is not None:
+            controller.recording.live.timer.stop()
+        controller.tray.qt.hide()
 
 
 class TestAppControllerCapture:
@@ -2739,7 +2756,7 @@ class TestAppControllerCapture:
         # per monitor -- the new overlay's own capture-mode popover is what
         # picks Region/Window/Full screen/Browser now, so nothing here
         # constructs the old editor.py window either.
-        assert isinstance(controller._overlay, OverlayWindow)
+        assert isinstance(controller.overlay.window, OverlayWindow)
 
     def test_warming_the_first_snip_shows_nothing_and_captures_nothing(
         self, make_controller
@@ -2756,7 +2773,7 @@ class TestAppControllerCapture:
         controller.warm_first_snip()
 
         assert captures == []
-        assert controller._overlay is None
+        assert controller.overlay.window is None
         opened = [
             widget
             for widget in set(QApplication.topLevelWidgets()) - before
@@ -2771,41 +2788,41 @@ class TestAppControllerCapture:
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
         controller.start_capture()
-        overlay = controller._overlay
+        overlay = controller.overlay.window
 
         controller.warm_first_snip()
 
-        assert controller._overlay is overlay
+        assert controller.overlay.window is overlay
         assert overlay.isVisible()
 
     def test_a_snip_that_opens_quickly_is_timed_but_not_logged(
         self, make_controller, monkeypatch
     ):
         notes = []
-        monkeypatch.setattr(app.log, "note", lambda message, **_: notes.append(message))
+        monkeypatch.setattr(log, "note", lambda message, **_: notes.append(message))
         controller = make_controller(
             BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
             FakeTransport(make_transport_state()),
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
-        monkeypatch.setattr(controller, "_SLOW_SNIP_MS", 60_000)
+        monkeypatch.setattr(timing, "_SLOW_SNIP_MS", 60_000)
 
         controller.start_capture()
 
-        assert set(controller.last_snip_timing_ms) == {"capture", "overlay"}
+        assert set(controller.snips.timing.last_ms) == {"capture", "overlay"}
         assert [note for note in notes if "slow snip" in note] == []
 
     def test_a_slow_snip_is_logged_with_where_the_time_went(
         self, make_controller, monkeypatch
     ):
         notes = []
-        monkeypatch.setattr(app.log, "note", lambda message, **_: notes.append(message))
+        monkeypatch.setattr(log, "note", lambda message, **_: notes.append(message))
         controller = make_controller(
             BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
             FakeTransport(make_transport_state()),
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
-        monkeypatch.setattr(controller, "_SLOW_SNIP_MS", 0)
+        monkeypatch.setattr(timing, "_SLOW_SNIP_MS", 0)
 
         controller.start_capture()
 
@@ -2820,7 +2837,7 @@ class TestAppControllerCapture:
         # effect on the very next snip, the same "read fresh, not cached at
         # startup" rule `_on_captured`'s own `load_review_window()` call
         # already follows for the after-capture behaviour.
-        monkeypatch.setattr(app.setup_desktop, "load_hints_enabled", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_hints_enabled", lambda cd=None: True)
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         controller = make_controller(
             registry,
@@ -2830,7 +2847,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay.hints_enabled is True
+        assert controller.overlay.window.hints_enabled is True
 
     def test_start_capture_passes_the_controllers_geometry_provider_to_the_overlay(
         self, make_controller
@@ -2848,7 +2865,7 @@ class TestAppControllerCapture:
 
         # Identity, not just type: proves the *injected* provider reached
         # the overlay rather than some default of OverlayWindow's own.
-        assert controller._overlay._geometry_provider is provider
+        assert controller.overlay.window._geometry_provider is provider
 
     def test_start_capture_prefetches_desktop_state_beside_the_screenshot(
         self, make_controller, monkeypatch
@@ -2865,7 +2882,7 @@ class TestAppControllerCapture:
                 order.append(("capture", None))
                 return super().capture()
 
-        monkeypatch.setattr(app.platform.current, "prefetch_snip_state", prefetch)
+        monkeypatch.setattr(platform.current, "prefetch_snip_state", prefetch)
         provider = FakeGeometryProvider()
         controller = make_controller(
             BackendRegistry([OrderedBackend(make_capture_frame())]),
@@ -2901,7 +2918,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay._geometry_provider is controller._geometry_provider
+        assert controller.overlay.window._geometry_provider is controller.snips._geometry_provider
 
     def test_start_capture_passes_the_controllers_registry_to_the_overlay(self, make_controller):
         # OverlayWindow re-grabs through this same registry for its own
@@ -2916,7 +2933,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay._registry is registry
+        assert controller.overlay.window._registry is registry
 
     def test_start_capture_is_a_noop_while_the_overlay_is_already_open(self, make_controller):
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
@@ -2926,11 +2943,11 @@ class TestAppControllerCapture:
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
         controller.start_capture()
-        first_overlay = controller._overlay
+        first_overlay = controller.overlay.window
 
         controller.start_capture()
 
-        assert controller._overlay is first_overlay
+        assert controller.overlay.window is first_overlay
 
     def test_start_capture_opens_a_new_overlay_once_the_previous_one_is_closed(
         self, make_controller
@@ -2945,13 +2962,13 @@ class TestAppControllerCapture:
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
         controller.start_capture()
-        first_overlay = controller._overlay
+        first_overlay = controller.overlay.window
         first_overlay.close()
 
         controller.start_capture()
 
-        assert controller._overlay is not first_overlay
-        assert isinstance(controller._overlay, OverlayWindow)
+        assert controller.overlay.window is not first_overlay
+        assert isinstance(controller.overlay.window, OverlayWindow)
 
     def test_failed_capture_leaves_controller_idle(self, make_controller):
         registry = BackendRegistry([FailingCaptureBackend()])
@@ -2963,7 +2980,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay is None
+        assert controller.overlay.window is None
 
     def test_failed_capture_reports_it_through_the_tray_icon(self, make_controller, monkeypatch):
         # Forces the "tray exists" branch regardless of what the machine
@@ -2982,7 +2999,7 @@ class TestAppControllerCapture:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
         controller.start_capture()
@@ -2997,13 +3014,13 @@ class TestAppControllerCapture:
 
         # The tray icon (and thus the resident process) is still alive and
         # usable after the failure, not torn down by it.
-        assert controller.snip_action.text() == "Snip"
+        assert controller.menu.snip_action.text() == "Snip"
         controller.start_capture()  # must not raise a second time
 
 
 class TestPlaceRecordingHud:
     """SNX-123 ticket 8, reshaped by the recording-flow fixes:
-    `_place_recording_hud` is a pure function of plain `QRectF`/`QSize`
+    `place_recording_hud` is a pure function of plain `QRectF`/`QSize`
     values, unit-tested directly the same way test_recording.py tests
     `_rect_to_screen_pixels` -- no `QApplication` widgets involved.
     """
@@ -3016,7 +3033,7 @@ class TestPlaceRecordingHud:
     def test_sits_centred_under_the_region_like_the_stills_bar(self):
         rect = QRectF(100, 300, 200, 150)
 
-        result = _place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
+        result = place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
 
         assert result is not None
         assert result.top() == round(rect.bottom() + self.GAP)
@@ -3026,10 +3043,10 @@ class TestPlaceRecordingHud:
         # It sat top-centre whatever the region, and was reported as the
         # thing to fix: "the controls should follow the region no like how
         # screenshotting works?"
-        first = _place_recording_hud(
+        first = place_recording_hud(
             QRectF(300, 100, 200, 200), [self.SCREEN], self.HUD_SIZE
         )
-        second = _place_recording_hud(
+        second = place_recording_hud(
             QRectF(600, 300, 250, 200), [self.SCREEN], self.HUD_SIZE
         )
 
@@ -3040,7 +3057,7 @@ class TestPlaceRecordingHud:
     def test_a_region_against_an_edge_keeps_its_bar_on_the_screen(self):
         rect = QRectF(0, 300, 50, 50)
 
-        result = _place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
+        result = place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
 
         assert result is not None
         assert result.left() == 12
@@ -3048,7 +3065,7 @@ class TestPlaceRecordingHud:
     def test_no_room_below_falls_back_to_top_centre(self):
         rect = QRectF(100, 600, 200, 190)
 
-        result = _place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
+        result = place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
 
         assert result is not None
         assert result.top() == round(self.SCREEN.top() + 12.0)
@@ -3060,7 +3077,7 @@ class TestPlaceRecordingHud:
         # a full-screen recording as much as any other, so that rule moved
         # to `_start_recording_ui`, which takes the pill down at the moment
         # recording actually begins.
-        result = _place_recording_hud(None, [self.SCREEN], self.HUD_SIZE)
+        result = place_recording_hud(None, [self.SCREEN], self.HUD_SIZE)
 
         assert result is not None
         assert result.top() == round(self.SCREEN.top() + 12.0)
@@ -3068,7 +3085,7 @@ class TestPlaceRecordingHud:
     def test_moves_below_a_region_that_covers_the_top_of_the_screen(self):
         rect = QRectF(0, 0, 1000, 200)
 
-        result = _place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
+        result = place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
 
         assert result is not None
         assert result.top() == round(rect.bottom() + self.GAP)
@@ -3084,7 +3101,7 @@ class TestPlaceRecordingHud:
             QRectF(450, 30, 100, 500),
             QRectF(100, 300, 200, 150),
         ):
-            result = _place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
+            result = place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE)
             assert result is not None, rect
             assert not QRectF(result).intersects(rect), rect
 
@@ -3096,14 +3113,14 @@ class TestPlaceRecordingHud:
         # and the platform is actually asked.
         screen = QRectF(0, 0, 500, 500)
         rect = QRectF(0, 0, 500, 420)
-        monkeypatch.setattr(app.platform.current, "reserved_margins", lambda found: QMargins())
-        assert _place_recording_hud(rect, [screen], self.HUD_SIZE) is not None
+        monkeypatch.setattr(platform.current, "reserved_margins", lambda found: QMargins())
+        assert place_recording_hud(rect, [screen], self.HUD_SIZE) is not None
 
         monkeypatch.setattr(
-            app.platform.current, "reserved_margins", lambda found: QMargins(0, 0, 0, 71)
+            platform.current, "reserved_margins", lambda found: QMargins(0, 0, 0, 71)
         )
 
-        assert _place_recording_hud(rect, [screen], self.HUD_SIZE) is None
+        assert place_recording_hud(rect, [screen], self.HUD_SIZE) is None
 
     def test_a_whole_monitor_recording_puts_the_bar_on_another_monitor(self):
         # The bar is the only visible Stop. Recording a whole monitor
@@ -3114,7 +3131,7 @@ class TestPlaceRecordingHud:
         second = QRectF(1000, 0, 1000, 800)
         recorded = self.SCREEN
 
-        result = _place_recording_hud(recorded, [self.SCREEN, second], self.HUD_SIZE)
+        result = place_recording_hud(recorded, [self.SCREEN, second], self.HUD_SIZE)
 
         assert result is not None
         assert not QRectF(result).intersects(recorded)
@@ -3126,7 +3143,7 @@ class TestPlaceRecordingHud:
         near = QRectF(1000, 0, 1000, 800)
         far = QRectF(9000, 0, 1000, 800)
 
-        result = _place_recording_hud(
+        result = place_recording_hud(
             self.SCREEN, [self.SCREEN, far, near], self.HUD_SIZE
         )
 
@@ -3139,7 +3156,7 @@ class TestPlaceRecordingHud:
         second = QRectF(1000, 0, 1000, 800)
         spanning = QRectF(500, 0, 1200, 800)
 
-        result = _place_recording_hud(
+        result = place_recording_hud(
             spanning, [self.SCREEN, second], self.HUD_SIZE
         )
 
@@ -3149,10 +3166,10 @@ class TestPlaceRecordingHud:
     def test_none_when_the_region_leaves_nowhere_to_put_it(self):
         rect = QRectF(0, 0, 1000, 800)
 
-        assert _place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE) is None
+        assert place_recording_hud(rect, [self.SCREEN], self.HUD_SIZE) is None
 
     def test_none_without_any_monitor_geometry(self):
-        assert _place_recording_hud(QRectF(0, 0, 10, 10), [], self.HUD_SIZE) is None
+        assert place_recording_hud(QRectF(0, 0, 10, 10), [], self.HUD_SIZE) is None
 
     def test_uses_the_monitor_the_recording_is_actually_on(self):
         # Including one at negative coordinates, the arrangement this
@@ -3160,7 +3177,7 @@ class TestPlaceRecordingHud:
         left_monitor = QRectF(-1920, 0, 1920, 1080)
         rect = QRectF(-1500, 400, 300, 200)
 
-        result = _place_recording_hud(
+        result = place_recording_hud(
             rect, [self.SCREEN, left_monitor], self.HUD_SIZE
         )
 
@@ -3175,7 +3192,7 @@ class TestPlaceRecordingHud:
         right_monitor = QRectF(1200, 0, 1000, 800)
         rect = QRectF(1000, 100, 200, 200)
 
-        result = _place_recording_hud(
+        result = place_recording_hud(
             rect, [self.SCREEN, right_monitor], self.HUD_SIZE
         )
 
@@ -3253,10 +3270,10 @@ def _record(controller, rect, delay="No delay", after=None):
     directly instead.
     """
     if after is None:
-        controller._on_recording_requested(rect, delay)
+        controller.recording.request(rect, delay)
     else:
-        controller._on_recording_requested(rect, delay, after)
-    controller._begin_armed_recording()
+        controller.recording.request(rect, delay, after)
+    controller.recording.begin()
 
 
 class TestAppControllerRecordingAudio:
@@ -3272,7 +3289,7 @@ class TestAppControllerRecordingAudio:
 
     def _platform_reasons(self, monkeypatch, reasons):
         monkeypatch.setattr(
-            app.platform.current, "audio_source_unavailable_reason",
+            platform.current, "audio_source_unavailable_reason",
             lambda source: reasons.get(source, ""),
         )
 
@@ -3285,11 +3302,11 @@ class TestAppControllerRecordingAudio:
                 opened.append(rows)
                 super().__init__(rows, *args, **kwargs)
 
-        monkeypatch.setattr(app, "FlowMenu", RecordingFlowMenu)
+        monkeypatch.setattr(menus, "FlowMenu", RecordingFlowMenu)
         controller = self._controller(make_controller, FakeRecordingBackend())
-        controller._on_recording_requested(QRectF(10, 20, 300, 200), "No delay")
+        controller.recording.request(QRectF(10, 20, 300, 200), "No delay")
 
-        controller._open_audio_menu()
+        controller.recording.menus.open_audio()
 
         reasons = {row[0]: row[4] for row in opened[0]}
         assert reasons == {"system": "no desktop sound", "mic": "", "off": ""}
@@ -3298,10 +3315,10 @@ class TestAppControllerRecordingAudio:
         self._platform_reasons(monkeypatch, {})
         backend = FakeRecordingBackend()
         controller = self._controller(make_controller, backend)
-        controller._on_recording_requested(QRectF(10, 20, 300, 200), "No delay")
-        controller._recording_audio = "mic"
+        controller.recording.request(QRectF(10, 20, 300, 200), "No delay")
+        controller.recording.audio.source = "mic"
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
         assert backend.audio_source == "mic"
 
@@ -3311,10 +3328,10 @@ class TestAppControllerRecordingAudio:
         self._platform_reasons(monkeypatch, {"mic": "No microphone found"})
         backend = FakeRecordingBackend()
         controller = self._controller(make_controller, backend)
-        controller._on_recording_requested(QRectF(10, 20, 300, 200), "No delay")
-        controller._recording_audio = "mic"
+        controller.recording.request(QRectF(10, 20, 300, 200), "No delay")
+        controller.recording.audio.source = "mic"
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
         assert len(backend.start_calls) == 1
         assert backend.audio_source == "off"
@@ -3328,14 +3345,14 @@ class TestAppControllerRecordingAudio:
         # Whether this machine can record sound at all is the platform's
         # answer too (on Linux: is ffmpeg installed), so it is faked with
         # the per-source one rather than left to the runner.
-        monkeypatch.setattr(app.platform.current, "records_audio", lambda: True)
+        monkeypatch.setattr(platform.current, "records_audio", lambda: True)
         controller = self._controller(make_controller, FakeRecordingBackend())
-        controller._recording_audio = "system"
+        controller.recording.audio.source = "system"
 
-        controller._on_recording_requested(QRectF(10, 20, 300, 200), "No delay")
+        controller.recording.request(QRectF(10, 20, 300, 200), "No delay")
 
-        assert controller._recording_audio == "system"
-        assert controller._recording_hud.audio_control().toolTip() == "Audio: System"
+        assert controller.recording.audio.source == "system"
+        assert controller.recording.bar.widget.audio_control().toolTip() == "Audio: System"
 
     def test_choosing_a_source_is_remembered_across_restarts(
         self, make_controller, monkeypatch
@@ -3343,7 +3360,7 @@ class TestAppControllerRecordingAudio:
         self._platform_reasons(monkeypatch, {})
         chosen = []
 
-        class ChoosingFlowMenu(app.FlowMenu):
+        class ChoosingFlowMenu(FlowMenu):
             def __init__(self, *args, **kwargs):
                 super().__init__(*args, **kwargs)
                 chosen.append(self)
@@ -3351,29 +3368,29 @@ class TestAppControllerRecordingAudio:
             def open_clear_of(self, *args, **kwargs):
                 pass
 
-        monkeypatch.setattr(app, "FlowMenu", ChoosingFlowMenu)
+        monkeypatch.setattr(menus, "FlowMenu", ChoosingFlowMenu)
         controller = self._controller(make_controller, FakeRecordingBackend())
-        assert controller._recording_audio == "off"
-        controller._on_recording_requested(QRectF(10, 20, 300, 200), "No delay")
-        controller._open_audio_menu()
+        assert controller.recording.audio.source == "off"
+        controller.recording.request(QRectF(10, 20, 300, 200), "No delay")
+        controller.recording.menus.open_audio()
 
         chosen[0].chosen.emit("system")
 
         assert setup_desktop.load_recording_audio() == "system"
         assert self._controller(
             make_controller, FakeRecordingBackend()
-        )._recording_audio == "system"
+        ).recording.audio.source == "system"
 
     def test_a_remembered_source_that_went_away_shows_as_muted(
         self, make_controller, monkeypatch
     ):
         self._platform_reasons(monkeypatch, {"mic": "No microphone found"})
         controller = self._controller(make_controller, FakeRecordingBackend())
-        controller._recording_audio = "mic"
+        controller.recording.audio.source = "mic"
 
-        controller._on_recording_requested(QRectF(10, 20, 300, 200), "No delay")
+        controller.recording.request(QRectF(10, 20, 300, 200), "No delay")
 
-        assert controller._recording_audio == "off"
+        assert controller.recording.audio.source == "off"
 
     def test_a_stored_source_nobody_knows_is_muted(self):
         setup_desktop._write_config("recording_audio", "loopback")
@@ -3401,17 +3418,17 @@ class TestAppControllerRecording:
         )
         rect = QRectF(10, 20, 300, 200)
 
-        controller._on_recording_requested(rect, "No delay")
+        controller.recording.request(rect, "No delay")
 
         # Committing a selection only arms: nothing is recording yet, and
         # the pill is offering to start. This gap is the whole point --
         # there used to be no moment between choosing and recording, so
         # every recording opened with the user getting ready.
         assert backend.start_calls == []
-        assert controller._armed_recording is not None
-        assert controller._recording_hud.state() == RecordingBar.READY
+        assert controller.recording.state.armed is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.READY
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
         assert len(backend.start_calls) == 1
         started_rect, path = backend.start_calls[0]
@@ -3420,10 +3437,10 @@ class TestAppControllerRecording:
         # alongside the path it's writing to, for a later `.stop()`.
         # ticket 9 adds the third element: `after`, defaulted here since
         # this call only passed (rect, delay) -- see `_on_recording_requested`.
-        assert controller._active_recording == (
+        assert controller.recording.state.active == (
             backend,
             path,
-            app.design.tokens.RECORD_AFTER_DEFAULT,
+            tokens.RECORD_AFTER_DEFAULT,
         )
 
     def test_a_non_off_delay_counts_down_on_the_pill_before_starting(
@@ -3437,28 +3454,28 @@ class TestAppControllerRecording:
             recorder_registry=registry,
         )
 
-        controller._on_recording_requested(QRectF(0, 0, 100, 100), "3s")
+        controller.recording.request(QRectF(0, 0, 100, 100), "3s")
 
         # Armed, but not counting: the countdown belongs to Start, not to
         # committing the selection.
         assert backend.start_calls == []
-        assert controller._countdown_timer is None
+        assert controller.recording.countdown._timer is None
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
         assert backend.start_calls == []
-        assert controller._countdown_timer is not None
-        assert controller._recording_hud.state() == RecordingBar.COUNTING
+        assert controller.recording.countdown._timer is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.COUNTING
 
         # Mirrors test_overlay.py's own `overlay._delay_timer.timeout.emit()`
         # convention for SNX-50's delayed capture -- firing the signal
         # directly rather than waiting out 3 real seconds.
-        timer = controller._countdown_timer
+        timer = controller.recording.countdown._timer
         for _ in range(3):
             timer.timeout.emit()
 
         assert len(backend.start_calls) == 1
-        assert controller._recording_hud.state() == RecordingBar.LIVE
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
 
     def test_a_recording_error_is_reported_through_the_tray(
         self, make_controller, monkeypatch
@@ -3475,14 +3492,14 @@ class TestAppControllerRecording:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
 
         assert len(calls) == 1
         assert "boom" in calls[0][1]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
     def test_a_recording_error_prints_on_stdout_with_no_tray_available(
         self, make_controller, monkeypatch, capsys
@@ -3536,17 +3553,17 @@ class TestAppControllerRecording:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
-        controller._on_recording_requested(QRectF(0, 0, 100, 100), "3s")
-        controller._begin_armed_recording()
-        first_timer = controller._countdown_timer
+        controller.recording.request(QRectF(0, 0, 100, 100), "3s")
+        controller.recording.begin()
+        first_timer = controller.recording.countdown._timer
         _record(controller, QRectF(0, 0, 50, 50), "No delay")
 
         # The second request must not have clobbered the first countdown,
         # nor started a recording of its own.
-        assert controller._countdown_timer is first_timer
+        assert controller.recording.countdown._timer is first_timer
         assert backend.start_calls == []
         assert len(calls) == 1
 
@@ -3556,7 +3573,7 @@ class TestAppControllerRecording:
         assert len(backend.start_calls) == 1
         assert backend.start_calls[0][0] == QRectF(0, 0, 100, 100)
         # The guard released once the countdown actually fired.
-        assert controller._countdown_timer is None
+        assert controller.recording.countdown._timer is None
 
     def test_a_second_commit_to_record_while_one_is_active_is_refused(
         self, make_controller, monkeypatch
@@ -3573,15 +3590,15 @@ class TestAppControllerRecording:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
-        active = controller._active_recording
+        active = controller.recording.state.active
         _record(controller, QRectF(0, 0, 50, 50), "No delay")
 
         assert len(backend.start_calls) == 1
-        assert controller._active_recording is active
+        assert controller.recording.state.active is active
         assert len(calls) == 1
 
 
@@ -3610,38 +3627,38 @@ class TestAppControllerArmingARecording:
     ):
         controller, backend = self._controller(make_controller, monkeypatch)
 
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
 
         assert backend.start_calls == []
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.state() == RecordingBar.READY
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.READY
         # Legible without being told: the label says what a click does.
-        assert "Record" in controller._recording_hud._action._label
+        assert "Record" in controller.recording.bar.widget._action._label
 
     def test_reselecting_removes_only_the_ready_recording(self, make_controller, monkeypatch):
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-        path = Path(controller._armed_recording[3])
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
+        path = Path(controller.recording.state.armed[3])
         assert path.exists()
 
-        controller._on_recording_reselect()
+        controller.recording.reselect()
 
         assert backend.start_calls == []
-        assert controller._armed_recording is None
-        assert controller._recording_hud is None
+        assert controller.recording.state.armed is None
+        assert controller.recording.bar.widget is None
         assert not path.exists()
 
     def test_clicking_the_pill_starts_an_armed_recording(
         self, make_controller, monkeypatch
     ):
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert len(backend.start_calls) == 1
-        assert controller._recording_hud.state() == RecordingBar.LIVE
-        assert "Stop" in controller._recording_hud._action._label
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
+        assert "Stop" in controller.recording.bar.widget._action._label
 
     def test_the_capture_hotkey_abandons_an_armed_recording_for_a_new_snip(
         self, make_controller, monkeypatch
@@ -3651,45 +3668,45 @@ class TestAppControllerArmingARecording:
         # this shortcut means "give me a new snip" everywhere else, and a
         # user who drew the wrong region reaches for it to draw another.
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
 
         controller.start_capture()
 
         assert backend.start_calls == []
-        assert controller._armed_recording is None
+        assert controller.recording.state.armed is None
         # And it does what it always means: a fresh snip is open.
-        assert controller._overlay is not None
+        assert controller.overlay.window is not None
 
     def test_the_countdown_pill_counts_down_and_names_the_action(
         self, make_controller, monkeypatch
     ):
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "3s")
+        controller.recording.request(QRectF(50, 50, 200, 150), "3s")
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
-        assert controller._recording_hud.state() == RecordingBar.COUNTING
-        assert "3" in controller._recording_hud._action._label
-        assert controller._countdown_numeral is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.COUNTING
+        assert "3" in controller.recording.bar.widget._action._label
+        assert controller.recording.countdown._numeral is not None
 
-        controller._countdown_timer.timeout.emit()
+        controller.recording.countdown._timer.timeout.emit()
 
-        assert "2" in controller._recording_hud._action._label
+        assert "2" in controller.recording.bar.widget._action._label
 
     def test_clicking_during_the_countdown_cancels_without_recording(
         self, make_controller, monkeypatch
     ):
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "3s")
-        controller._begin_armed_recording()
-        _rect, _delay, _after, path = controller._armed_recording
+        controller.recording.request(QRectF(50, 50, 200, 150), "3s")
+        controller.recording.begin()
+        _rect, _delay, _after, path = controller.recording.state.armed
 
-        controller._recording_hud.cancelClicked.emit()
+        controller.recording.bar.widget.cancelClicked.emit()
 
         assert backend.start_calls == []
-        assert controller._armed_recording is None
-        assert controller._countdown_timer is None
-        assert controller._recording_hud is None
+        assert controller.recording.state.armed is None
+        assert controller.recording.countdown._timer is None
+        assert controller.recording.bar.widget is None
         # The reserved temp file goes with it -- the next crash sweep
         # could not tell an abandoned reservation from a recording that
         # was genuinely cut short.
@@ -3699,15 +3716,15 @@ class TestAppControllerArmingARecording:
         self, make_controller, monkeypatch
     ):
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "3s")
-        controller._begin_armed_recording()
+        controller.recording.request(QRectF(50, 50, 200, 150), "3s")
+        controller.recording.begin()
 
         controller.start_capture()
 
         assert backend.start_calls == []
-        assert controller._armed_recording is None
-        assert controller._countdown_timer is None
-        assert controller._overlay is not None
+        assert controller.recording.state.armed is None
+        assert controller.recording.countdown._timer is None
+        assert controller.overlay.window is not None
 
     def test_dismissing_the_overlay_abandons_the_armed_recording(
         self, make_controller, monkeypatch
@@ -3717,49 +3734,49 @@ class TestAppControllerArmingARecording:
         # armed left a bar offering to Record a region no longer on screen,
         # and a Record button that would have filmed it anyway.
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-        assert controller._recording_hud is not None
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
+        assert controller.recording.bar.widget is not None
 
-        controller._on_overlay_dismissed()
+        controller.snips._on_dismissed()
 
-        assert controller._armed_recording is None
-        assert controller._recording_hud is None
+        assert controller.recording.state.armed is None
+        assert controller.recording.bar.widget is None
         assert backend.start_calls == []
 
     def test_a_second_start_press_does_not_stack_a_second_countdown(
         self, make_controller, monkeypatch
     ):
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "3s")
-        controller._begin_armed_recording()
-        first_timer = controller._countdown_timer
+        controller.recording.request(QRectF(50, 50, 200, 150), "3s")
+        controller.recording.begin()
+        first_timer = controller.recording.countdown._timer
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
         # A second timer would strand the first, still counting towards a
         # recording nothing holds a handle to.
-        assert controller._countdown_timer is first_timer
+        assert controller.recording.countdown._timer is first_timer
 
     def test_a_full_screen_recording_shows_the_pill_to_arm_then_hides_it(
         self, make_controller, monkeypatch
     ):
         controller, backend = self._controller(make_controller, monkeypatch)
 
-        controller._on_recording_requested(None, "No delay")
+        controller.recording.request(None, "No delay")
 
         # Nothing is being captured yet, so a Start control is safe here --
         # and without one there would be no way to begin a full-screen
         # recording at all.
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.state() == RecordingBar.READY
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.READY
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
         # The moment it could film itself, it goes; the tray tooltip
         # carries elapsed time from here, as it always did for this case.
         assert len(backend.start_calls) == 1
-        assert controller._recording_hud is None
-        assert controller._tray_icon.toolTip() == "00:00"
+        assert controller.recording.bar.widget is None
+        assert controller.tray.qt.toolTip() == "00:00"
 
 
 class TestTheReadyBarPicksTheEnding:
@@ -3773,12 +3790,12 @@ class TestTheReadyBarPicksTheEnding:
     def _no_real_ffmpeg(self, monkeypatch):
         # The GIF row asks whether a system ffmpeg exists; a test must never
         # run a real one.
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
 
     @staticmethod
     def _open_destination_menu(controller):
-        controller._recording_hud.destinationMenuRequested.emit()
-        menu = controller._flow_menu
+        controller.recording.bar.widget.destinationMenuRequested.emit()
+        menu = controller.recording.menus._menu
         assert menu is not None
         return menu
 
@@ -3787,19 +3804,19 @@ class TestTheReadyBarPicksTheEnding:
     ):
         controller, _backend = self._controller(make_controller, monkeypatch)
 
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay", "save")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay", "save")
 
-        assert controller._recording_hud.destination() == "save"
-        assert controller._recording_hud._destination_chip.label() == "Save"
+        assert controller.recording.bar.widget.destination() == "save"
+        assert controller.recording.bar.widget._destination_chip.label() == "Save"
 
     def test_the_chip_offers_every_ending(self, make_controller, monkeypatch):
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
 
         menu = self._open_destination_menu(controller)
         try:
             offered = [row[0] for row in menu._rows]
-            assert offered == [row[0] for row in app.design.tokens.RECORD_DESTINATIONS]
+            assert offered == [row[0] for row in tokens.RECORD_DESTINATIONS]
             assert all(not row[4] for row in menu._rows)
         finally:
             menu.close()
@@ -3808,32 +3825,32 @@ class TestTheReadyBarPicksTheEnding:
         self, make_controller, monkeypatch
     ):
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
         stored = setup_desktop.load_recording_after()
 
         menu = self._open_destination_menu(controller)
         menu.chosen.emit("open")
         menu.close()
 
-        assert controller._armed_recording[2] == "open"
-        assert controller._recording_hud._destination_chip.label() == "Open"
+        assert controller.recording.state.armed[2] == "open"
+        assert controller.recording.bar.widget._destination_chip.label() == "Open"
         # A per-recording override, never the user's setting.
         assert setup_desktop.load_recording_after() == stored
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert len(backend.start_calls) == 1
-        assert controller._active_recording[2] == "open"
+        assert controller.recording.state.active[2] == "open"
 
     def test_every_ending_fits_its_menu(self, make_controller, monkeypatch):
         # Measured in the font actually in use, per CLAUDE.md: a note that
         # overruns is clipped mid-word rather than wrapped.
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
 
         menu = self._open_destination_menu(controller)
         try:
-            assert app.FlowMenu.fitting_width(menu._rows, 0) <= menu.width()
+            assert FlowMenu.fitting_width(menu._rows, 0) <= menu.width()
         finally:
             menu.close()
 
@@ -3841,34 +3858,34 @@ class TestTheReadyBarPicksTheEnding:
         self, make_controller, monkeypatch
     ):
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "3s")
-        assert controller._recording_hud._delay.value() == "3s"
+        controller.recording.request(QRectF(50, 50, 200, 150), "3s")
+        assert controller.recording.bar.widget._delay.value() == "3s"
 
-        controller._recording_hud.delayClicked.emit()
-        menu = controller._flow_menu
+        controller.recording.bar.widget.delayClicked.emit()
+        menu = controller.recording.menus._menu
         menu.chosen.emit("10s")
         menu.close()
 
-        assert controller._armed_recording[1] == "10s"
-        assert controller._recording_hud._delay.value() == "10s"
+        assert controller.recording.state.armed[1] == "10s"
+        assert controller.recording.bar.widget._delay.value() == "10s"
 
     def test_the_bar_is_glass_over_the_overlay_only_while_it_is_up(
         self, make_controller, monkeypatch
     ):
         controller, _backend = self._controller(make_controller, monkeypatch)
         controller.start_capture()
-        overlay = controller._overlay
+        overlay = controller.overlay.window
         assert overlay is not None and overlay.isVisible()
 
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-        assert controller._recording_hud.glass.host() is overlay
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
+        assert controller.recording.bar.widget.glass.host() is overlay
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         # Recording closed the overlay; what is behind the bar now is the
         # live desktop, not the frame it was blurring.
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.glass.host() is None
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.glass.host() is None
 
 
 class TestTheReadyBarFollowsTheRegion:
@@ -3881,23 +3898,23 @@ class TestTheReadyBarFollowsTheRegion:
     def test_arming_puts_the_bar_under_the_region(self, make_controller, monkeypatch):
         controller, _backend = self._controller(make_controller, monkeypatch)
 
-        controller._on_recording_requested(QRectF(250, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(250, 50, 200, 150), "No delay")
 
-        bar = controller._recording_hud
+        bar = controller.recording.bar.widget
         assert bar.geometry().top() == 200 + self.GAP
         assert abs(bar.geometry().center().x() - 350) <= 1
 
     def test_reframing_takes_the_bar_with_it(self, make_controller, monkeypatch):
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
 
-        controller._on_recording_reframed(QRectF(300, 200, 200, 150))
+        controller.recording.reframe(QRectF(300, 200, 200, 150))
 
-        bar = controller._recording_hud
+        bar = controller.recording.bar.widget
         assert bar.geometry().top() == 350 + self.GAP
         assert abs(bar.geometry().center().x() - 400) <= 1
         # And the reframed region is the one armed.
-        assert controller._armed_recording[0] == QRectF(300, 200, 200, 150)
+        assert controller.recording.state.armed[0] == QRectF(300, 200, 200, 150)
 
     def test_a_reframe_with_nowhere_clear_to_go_leaves_the_bar_be(
         self, make_controller, monkeypatch
@@ -3905,13 +3922,13 @@ class TestTheReadyBarFollowsTheRegion:
         # Mid-drag, a bar that vanished whenever the region briefly covered
         # everything would flicker; it waits where it was.
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-        before = controller._recording_hud.geometry()
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
+        before = controller.recording.bar.widget.geometry()
 
-        controller._on_recording_reframed(QRectF(0, 0, 800, 600))
+        controller.recording.reframe(QRectF(0, 0, 800, 600))
 
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.geometry() == before
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.geometry() == before
 
     def test_recording_a_region_the_bar_cannot_clear_takes_the_bar_down(
         self, make_controller, monkeypatch
@@ -3920,23 +3937,23 @@ class TestTheReadyBarFollowsTheRegion:
         # is filmed is the region at Record. A bar inside that would be in
         # the recording, so it goes, and the tray note says how to stop.
         controller, backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-        controller._on_recording_reframed(QRectF(0, 0, 800, 600))
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
+        controller.recording.reframe(QRectF(0, 0, 800, 600))
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert len(backend.start_calls) == 1
-        assert controller._recording_hud is None
+        assert controller.recording.bar.widget is None
 
     def test_the_bar_stays_put_from_ready_to_live(self, make_controller, monkeypatch):
         # Rule 1: a bar must not shift sideways between stages.
         controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-        ready = controller._recording_hud.geometry()
+        controller.recording.request(QRectF(50, 50, 200, 150), "No delay")
+        ready = controller.recording.bar.widget.geometry()
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
-        live = controller._recording_hud.geometry()
+        live = controller.recording.bar.widget.geometry()
         assert abs(live.center().x() - ready.center().x()) <= 1
         assert live.top() == ready.top()
 
@@ -3951,29 +3968,29 @@ class TestRecordingWhereWindowsCannotBePlaced:
 
     @pytest.fixture(autouse=True)
     def _wayland(self, monkeypatch):
-        monkeypatch.setattr(app.platform.current, "places_windows", lambda: False)
+        monkeypatch.setattr(platform.current, "places_windows", lambda: False)
         monkeypatch.setattr(
-            app.platform.current, "show_recording_frame", lambda widgets: False
+            platform.current, "show_recording_frame", lambda widgets: False
         )
 
     def _armed(self, make_controller, monkeypatch, delay="No delay"):
         controller, backend = self._controller(make_controller, monkeypatch)
         controller.start_capture()
-        assert controller._overlay is not None and controller._overlay.isVisible()
-        controller._on_recording_requested(QRectF(250, 50, 200, 150), delay)
+        assert controller.overlay.window is not None and controller.overlay.window.isVisible()
+        controller.recording.request(QRectF(250, 50, 200, 150), delay)
         return controller, backend
 
     def test_the_ready_bar_is_inside_the_overlay(self, make_controller, monkeypatch):
         controller, _backend = self._armed(make_controller, monkeypatch)
 
-        assert controller._recording_hud.parentWidget() is controller._overlay
+        assert controller.recording.bar.widget.parentWidget() is controller.overlay.window
 
     def test_it_sits_under_the_region_in_the_overlays_own_coordinates(
         self, make_controller, monkeypatch
     ):
         controller, _backend = self._armed(make_controller, monkeypatch)
-        bar = controller._recording_hud
-        local = controller._overlay.to_local_point(QPointF(350, 200 + tokens.FlowMetric.BAR_OFFSET_Y))
+        bar = controller.recording.bar.widget
+        local = controller.overlay.window.to_local_point(QPointF(350, 200 + tokens.FlowMetric.BAR_OFFSET_Y))
 
         assert abs(bar.geometry().center().x() - local.x()) <= 1
         assert bar.geometry().top() == round(local.y())
@@ -3983,13 +4000,13 @@ class TestRecordingWhereWindowsCannotBePlaced:
     ):
         controller, backend = self._armed(make_controller, monkeypatch)
         reports = []
-        monkeypatch.setattr(controller, "_report_shortcut", reports.append)
+        monkeypatch.setattr(controller.notices, "say", reports.append)
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert len(backend.start_calls) == 1
-        assert controller._recording_hud is None
-        assert not controller._region_frame.is_showing()
+        assert controller.recording.bar.widget is None
+        assert not controller.recording.chrome.region_frame.is_showing()
         assert any("tray" in r for r in reports)
 
     def test_hyprland_promotes_the_embedded_bar_to_live_controls(
@@ -3997,22 +4014,22 @@ class TestRecordingWhereWindowsCannotBePlaced:
     ):
         placements = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "place_recording_controls",
             lambda widget, point, size: (
                 placements.append((widget, QPoint(point), QSize(size))) or True
             ),
         )
         controller, backend = self._armed(make_controller, monkeypatch)
-        embedded = controller._recording_hud
+        embedded = controller.recording.bar.widget
 
         embedded.startClicked.emit()
 
         assert len(backend.start_calls) == 1
-        assert controller._recording_hud is not None
-        assert controller._recording_hud is not embedded
-        assert controller._recording_hud.parentWidget() is None
-        assert controller._recording_hud.state() == RecordingBar.LIVE
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget is not embedded
+        assert controller.recording.bar.widget.parentWidget() is None
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
         assert placements
         assert placements[-1][1].y() >= 0
         assert placements[-1][2].height() > 0
@@ -4024,63 +4041,63 @@ class TestRecordingWhereWindowsCannotBePlaced:
 
         def place(widget, point, size):
             overlay_visible_at_placement.append(
-                controller._overlay is not None
-                and controller._overlay.isVisible()
+                controller.overlay.window is not None
+                and controller.overlay.window.isVisible()
             )
             return True
 
         monkeypatch.setattr(
-            app.platform.current, "place_recording_controls", place
+            platform.current, "place_recording_controls", place
         )
         controller, _backend = self._armed(make_controller, monkeypatch)
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert overlay_visible_at_placement[0] is True
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.isVisible()
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.isVisible()
 
     def test_hyprland_keeps_one_stable_boundary_while_recording(
         self, make_controller, monkeypatch
     ):
         frames = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "place_recording_controls",
             lambda widget, point, size: True,
         )
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "show_recording_frame",
             lambda widgets: frames.append(list(widgets)) or True,
         )
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "uses_single_recording_frame_window",
             lambda: True,
         )
         controller, backend = self._armed(make_controller, monkeypatch)
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert len(backend.start_calls) == 1
         assert len(frames) == 1
         assert len(frames[0]) == 1
         assert all(edge._colour.alpha() > 0 for edge in frames[0])
-        assert controller._region_frame.is_showing()
+        assert controller.recording.chrome.region_frame.is_showing()
 
     def test_hyprland_live_stop_reaches_the_backend(
         self, make_controller, monkeypatch
     ):
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "place_recording_controls",
             lambda widget, point, size: True,
         )
         controller, backend = self._armed(make_controller, monkeypatch)
 
-        controller._recording_hud.startClicked.emit()
-        controller._recording_hud.stopClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
+        controller.recording.bar.widget.stopClicked.emit()
 
         assert backend.stop_calls == [True]
 
@@ -4090,11 +4107,11 @@ class TestRecordingWhereWindowsCannotBePlaced:
         left = QRectF(0, 0, 800, 600)
         right = QRectF(800, 0, 800, 600)
         monkeypatch.setattr(
-            app.platform.current, "active_screen_geometry", lambda: left.toRect()
+            platform.current, "active_screen_geometry", lambda: left.toRect()
         )
         placements = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "place_recording_controls",
             lambda widget, point, size: placements.append(QPoint(point)) or True,
         )
@@ -4102,23 +4119,23 @@ class TestRecordingWhereWindowsCannotBePlaced:
             make_controller, monkeypatch, geometries=[left, right]
         )
         controller.start_capture()
-        controller._on_recording_requested(None, "No delay")
+        controller.recording.request(None, "No delay")
 
-        controller._recording_hud.startClicked.emit()
+        controller.recording.bar.widget.startClicked.emit()
 
         assert len(backend.start_calls) == 1
         assert backend.start_calls[0][0] is None
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.state() == RecordingBar.LIVE
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
         assert placements[-1].x() >= right.left()
 
     def test_the_countdown_is_the_bars_alone(self, make_controller, monkeypatch):
         controller, _backend = self._armed(make_controller, monkeypatch, delay="3s")
 
-        controller._begin_armed_recording()
+        controller.recording.begin()
 
-        assert controller._countdown_numeral is None
-        assert "3" in controller._recording_hud._action._label
+        assert controller.recording.countdown._numeral is None
+        assert "3" in controller.recording.bar.widget._action._label
 
 
 class TestAppControllerRecordingHud:
@@ -4161,8 +4178,8 @@ class TestAppControllerRecordingHud:
         controller.start_capture()
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
-        assert controller._overlay is None
+        assert controller.recording.state.active is None
+        assert controller.overlay.window is None
 
     def test_a_second_hotkey_press_mid_stop_is_a_noop(self, make_controller, monkeypatch):
         controller, backend = self._start_a_recording(
@@ -4176,12 +4193,12 @@ class TestAppControllerRecordingHud:
         # a real Windows backend's `stop()` pumps `processEvents()` while
         # it blocks, but nothing here needs a real Windows build to
         # reproduce the same re-entrant shape.
-        controller._stopping_recording = True
+        controller.recording.state.stopping = True
 
         controller.start_capture()
 
         assert backend.stop_calls == []
-        assert controller._overlay is None
+        assert controller.overlay.window is None
 
     def test_a_second_hud_click_mid_stop_is_a_noop(self, make_controller, monkeypatch):
         controller, backend = self._start_a_recording(
@@ -4201,10 +4218,10 @@ class TestAppControllerRecordingHud:
         # this test called `mousePressEvent(None)`, which the pill got away
         # with only because it ignored its event argument. A real QWidget
         # dereferences it.
-        assert controller._recording_hud is not None
-        controller._stopping_recording = True
+        assert controller.recording.bar.widget is not None
+        controller.recording.state.stopping = True
 
-        controller._recording_hud.stopClicked.emit()
+        controller.recording.bar.widget.stopClicked.emit()
 
         assert backend.stop_calls == []
 
@@ -4227,7 +4244,7 @@ class TestAppControllerRecordingHud:
         controller.start_capture()
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
     def test_tray_icon_switches_to_the_recording_state_and_back(
         self, make_controller, monkeypatch
@@ -4238,18 +4255,18 @@ class TestAppControllerRecordingHud:
             QRectF(50, 50, 200, 150),
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
-        idle_key = controller._idle_tray_icon.cacheKey()
-        recording_key = controller._recording_tray_icon.cacheKey()
+        idle_key = controller.tray._idle_artwork.cacheKey()
+        recording_key = controller.tray._recording_artwork.cacheKey()
         # The two icons must actually be distinct artwork, not the same
         # pixmap reused -- otherwise the assertions below would pass
         # vacuously.
         assert idle_key != recording_key
 
-        assert controller._tray_icon.icon().cacheKey() == recording_key
+        assert controller.tray.qt.icon().cacheKey() == recording_key
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        assert controller._tray_icon.icon().cacheKey() == idle_key
+        assert controller.tray.qt.icon().cacheKey() == idle_key
         assert backend.stop_calls == [True]
 
     def test_elapsed_time_updates_the_tray_tooltip_and_hud_label(
@@ -4272,21 +4289,21 @@ class TestAppControllerRecordingHud:
         # nothing), and a third is the explicit tick below -- 65 real
         # seconds later.
         clock = iter([100.0, 100.0, 165.0])
-        monkeypatch.setattr(app.time, "monotonic", lambda: next(clock))
+        monkeypatch.setattr(time, "monotonic", lambda: next(clock))
 
         _record(controller, QRectF(50, 50, 200, 150), "No delay")
 
-        assert controller._tray_icon.toolTip() == "00:00"
-        assert controller._recording_hud is not None
+        assert controller.tray.qt.toolTip() == "00:00"
+        assert controller.recording.bar.widget is not None
         # The pill names the action, not just the time -- clicking it
         # stops the recording, and nothing used to say so.
-        assert controller._recording_hud._clock.text() == "00:00"
-        assert controller._recording_hud.state() == RecordingBar.LIVE
+        assert controller.recording.bar.widget._clock.text() == "00:00"
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
 
-        controller._on_recording_tick()
+        controller.recording.live.tick()
 
-        assert controller._tray_icon.toolTip() == "01:05"
-        assert controller._recording_hud._clock.text() == "01:05"
+        assert controller.tray.qt.toolTip() == "01:05"
+        assert controller.recording.bar.widget._clock.text() == "01:05"
 
     def test_no_hud_for_a_full_screen_recording(self, make_controller, monkeypatch):
         controller, _backend = self._start_a_recording(
@@ -4296,7 +4313,7 @@ class TestAppControllerRecordingHud:
             monitor_geometries=[QRectF(0, 0, 1000, 800)],
         )
 
-        assert controller._recording_hud is None
+        assert controller.recording.bar.widget is None
 
     def test_no_hud_when_there_is_no_room_for_one(self, make_controller, monkeypatch):
         # A tiny desktop with the recorded rect filling it entirely: no
@@ -4308,7 +4325,7 @@ class TestAppControllerRecordingHud:
             monitor_geometries=[QRectF(0, 0, 100, 100)],
         )
 
-        assert controller._recording_hud is None
+        assert controller.recording.bar.widget is None
 
     def test_elapsed_time_falls_back_to_stdout_with_no_tray_and_no_hud_room(
         self, make_controller, monkeypatch, capsys
@@ -4331,11 +4348,11 @@ class TestAppControllerRecordingHud:
             monitor_geometries=[QRectF(0, 0, 100, 100)],
         )
         clock = iter([100.0, 100.0])
-        monkeypatch.setattr(app.time, "monotonic", lambda: next(clock))
+        monkeypatch.setattr(time, "monotonic", lambda: next(clock))
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
 
-        assert controller._recording_hud is None
+        assert controller.recording.bar.widget is None
         assert "0:00" in capsys.readouterr().out
 
     def test_hud_is_placed_outside_the_recorded_rect(self, make_controller, monkeypatch):
@@ -4347,8 +4364,8 @@ class TestAppControllerRecordingHud:
             monitor_geometries=[QRectF(0, 0, 1000, 800)],
         )
 
-        assert controller._recording_hud is not None
-        hud_rect = QRectF(controller._recording_hud.geometry())
+        assert controller.recording.bar.widget is not None
+        hud_rect = QRectF(controller.recording.bar.widget.geometry())
         assert not hud_rect.intersects(rect)
 
     def test_stop_recording_ends_the_live_chrome_but_leaves_the_bar(
@@ -4360,25 +4377,25 @@ class TestAppControllerRecordingHud:
             QRectF(50, 50, 200, 150),
             monitor_geometries=[QRectF(0, 0, 1000, 800)],
         )
-        hud = controller._recording_hud
-        timer = controller._recording_elapsed_timer
+        hud = controller.recording.bar.widget
+        timer = controller.recording.live.timer
         assert hud is not None
         assert timer is not None
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # Everything that says "recording" stops: the clock, the tray
         # tooltip, the red outline round the region.
-        assert controller._recording_elapsed_timer is None
+        assert controller.recording.live.timer is None
         assert not timer.isActive()
-        assert controller._tray_icon.toolTip() == ""
-        assert controller._region_frame.is_showing() is False
+        assert controller.tray.qt.toolTip() == ""
+        assert controller.recording.chrome.region_frame.is_showing() is False
 
         # The bar itself stays, saying what was produced and offering to
         # bin it -- see `_show_finished_bar`. It used to vanish here, which
         # left nothing on screen between "stop" and a toast that had
         # already gone.
-        assert controller._recording_hud is hud
+        assert controller.recording.bar.widget is hud
         assert hud.state() == RecordingBar.DONE
         assert backend.stop_calls == [True]
 
@@ -4395,7 +4412,7 @@ class TestAppControllerRecordingHud:
             QRectF(50, 50, 200, 150),
             monitor_geometries=[QRectF(0, 0, 1000, 800)],
         )
-        hud = controller._recording_hud
+        hud = controller.recording.bar.widget
         painted = []
         real_paint = RecordingBar.paintEvent
 
@@ -4411,7 +4428,7 @@ class TestAppControllerRecordingHud:
             lambda: seen_when_stop_began.append((list(painted), hud._summary.text())),
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         [(painted_before_stop, text)] = seen_when_stop_began
         assert RecordingBar.SAVING in painted_before_stop
@@ -4435,17 +4452,17 @@ class TestAppControllerRecordingHud:
         _record(controller, QRectF(50, 50, 200, 150), "No delay")
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert len(calls) == 1
         assert "boom" in calls[0][1]
         # Cleared even though the backend call failed -- the visible state
         # and the backend's actual state are reported independently.
-        assert controller._active_recording is None
-        assert controller._stopping_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.stopping is False
 
     def test_stopping_with_nothing_recording_is_a_noop(self, make_controller):
         controller = make_controller(
@@ -4454,9 +4471,9 @@ class TestAppControllerRecordingHud:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
 
-        controller._stop_recording()  # must not raise
+        controller.recording.stop()  # must not raise
 
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
 
 class _FakeClock:
@@ -4503,7 +4520,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=False
         )
 
-        assert controller._recording_hud.pause_control()._enabled is False
+        assert controller.recording.bar.widget.pause_control()._enabled is False
 
     def test_the_control_is_live_when_the_backend_can_pause(
         self, make_controller, monkeypatch
@@ -4512,7 +4529,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True
         )
 
-        assert controller._recording_hud.pause_control()._enabled is True
+        assert controller.recording.bar.widget.pause_control()._enabled is True
 
     def test_clicking_pause_pauses_and_clicking_again_resumes(
         self, make_controller, monkeypatch
@@ -4521,20 +4538,20 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True
         )
 
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
         assert backend.pause_calls == [True]
-        assert controller._recording_paused is True
+        assert controller.recording.live.clock.is_paused is True
         # Still LIVE -- Pause is a control within the live state, not a
         # fifth one of its own.
-        assert controller._recording_hud.state() == RecordingBar.LIVE
-        assert controller._recording_hud._pause._label.startswith("Resume")
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
+        assert controller.recording.bar.widget._pause._label.startswith("Resume")
 
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
         assert backend.resume_calls == [True]
-        assert controller._recording_paused is False
-        assert controller._recording_hud._pause._label == "Pause"
+        assert controller.recording.live.clock.is_paused is False
+        assert controller.recording.bar.widget._pause._label == "Pause"
 
     def test_a_backend_that_silently_ignores_pause_reports_a_toast_and_stays_live(
         self, make_controller, monkeypatch
@@ -4548,14 +4565,14 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True, pause_result=False
         )
         messages = []
-        monkeypatch.setattr(controller, "_report_shortcut", messages.append)
+        monkeypatch.setattr(controller.notices, "say", messages.append)
 
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
         assert backend.pause_calls == [True]
-        assert controller._recording_paused is False
-        assert controller._recording_hud._pause._label == "Pause"
-        assert controller._recording_hud.state() == RecordingBar.LIVE
+        assert controller.recording.live.clock.is_paused is False
+        assert controller.recording.bar.widget._pause._label == "Pause"
+        assert controller.recording.bar.widget.state() == RecordingBar.LIVE
         assert messages == ["This recording can't be paused."]
 
     def test_a_click_with_nothing_recording_is_a_noop(self, make_controller):
@@ -4565,9 +4582,9 @@ class TestAppControllerPauseRecording:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
 
-        controller._on_pause_clicked()  # must not raise
+        controller.recording.live.toggle_pause()  # must not raise
 
-        assert controller._recording_paused is False
+        assert controller.recording.live.clock.is_paused is False
 
     def test_stopping_while_paused_behaves_exactly_as_it_does_while_live(
         self, make_controller, monkeypatch
@@ -4575,12 +4592,12 @@ class TestAppControllerPauseRecording:
         controller, backend = self._start_a_recording(
             make_controller, monkeypatch, can_pause=True
         )
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
     def test_discarding_while_paused_behaves_exactly_as_it_does_while_live(
         self, make_controller, monkeypatch
@@ -4588,12 +4605,12 @@ class TestAppControllerPauseRecording:
         controller, backend = self._start_a_recording(
             make_controller, monkeypatch, can_pause=True
         )
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
-        controller._discard_recording()
+        controller.recording.discard()
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
 
 class _PiecesBackend(FakeRecordingBackend):
@@ -4652,23 +4669,23 @@ class TestARecordingInPieces:
     ):
         controller, _backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller, "_report_shortcut", reports.append)
+        monkeypatch.setattr(controller.notices, "say", reports.append)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         kept = sorted(p.name for p in tmp_path.iterdir() if p.suffix == ".webm")
         assert len(kept) == 2
         assert kept[0].endswith("(part 1).webm") and kept[1].endswith("(part 2).webm")
         assert "saved separately" in reports[-1]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
     def test_discard_asks_the_recorder_to_throw_away_everything(
         self, make_controller, monkeypatch, tmp_path
     ):
         controller, backend = self._start(make_controller, monkeypatch, tmp_path)
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
-        controller._discard_recording()
+        controller.recording.discard()
 
         assert backend.discard_calls == [True]
         assert backend.stop_calls == []
@@ -4678,15 +4695,15 @@ class TestARecordingInPieces:
     ):
         controller, backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller, "_report_shortcut", reports.append)
-        controller._recording_hud.pauseClicked.emit()
+        monkeypatch.setattr(controller.notices, "say", reports.append)
+        controller.recording.bar.widget.pauseClicked.emit()
         backend.resume_error = RuntimeError("Shell refused")
 
-        controller._recording_hud.pauseClicked.emit()
+        controller.recording.bar.widget.pauseClicked.emit()
 
         assert any("Resuming the recording failed" in r for r in reports)
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
 
 class TestAppControllerElapsedTimeExcludesPausedTime:
@@ -4705,19 +4722,19 @@ class TestAppControllerElapsedTimeExcludesPausedTime:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         clock = _FakeClock(100.0)
-        monkeypatch.setattr(app.time, "monotonic", clock)
+        monkeypatch.setattr(time, "monotonic", clock)
 
         _record(controller, QRectF(50, 50, 200, 150), "No delay")
         clock.now = 110.0  # 10s of real recording
-        assert controller._elapsed_text() == "00:10"
+        assert controller.recording.live.clock.elapsed_text() == "00:10"
 
-        controller._on_pause_clicked()
+        controller.recording.live.toggle_pause()
         clock.now = 114.0  # 4s pass while paused
-        assert controller._elapsed_text() == "00:10"  # stopped, not moving
+        assert controller.recording.live.clock.elapsed_text() == "00:10"  # stopped, not moving
 
-        controller._on_pause_clicked()  # resume
+        controller.recording.live.toggle_pause()  # resume
         clock.now = 120.0  # 6s more recording
-        assert controller._elapsed_text() == "00:16"  # 10 + 6, the 4 excluded
+        assert controller.recording.live.clock.elapsed_text() == "00:16"  # 10 + 6, the 4 excluded
 
         assert backend.pause_calls == [True]
         assert backend.resume_calls == [True]
@@ -4737,20 +4754,20 @@ class TestAppControllerElapsedTimeExcludesPausedTime:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         clock = _FakeClock(0.0)
-        monkeypatch.setattr(app.time, "monotonic", clock)
+        monkeypatch.setattr(time, "monotonic", clock)
 
         _record(controller, QRectF(50, 50, 200, 150), "No delay")
         clock.now = 5.0
-        controller._on_pause_clicked()  # pause #1 at 5s recorded
+        controller.recording.live.toggle_pause()  # pause #1 at 5s recorded
         clock.now = 8.0  # 3s paused
-        controller._on_pause_clicked()  # resume
+        controller.recording.live.toggle_pause()  # resume
         clock.now = 13.0  # 5s more recording -- 10s recorded
-        controller._on_pause_clicked()  # pause #2
+        controller.recording.live.toggle_pause()  # pause #2
         clock.now = 20.0  # 7s paused
-        controller._on_pause_clicked()  # resume
+        controller.recording.live.toggle_pause()  # resume
         clock.now = 24.0  # 4s more recording -- 14s recorded
 
-        assert controller._elapsed_text() == "00:14"
+        assert controller.recording.live.clock.elapsed_text() == "00:14"
 
 
 class TestAppControllerRecorderUnavailable:
@@ -4762,11 +4779,11 @@ class TestAppControllerRecorderUnavailable:
     """
 
     def _raise_unimplemented(self):
-        raise app.platform.UnimplementedPlatformError("macOS", "build_recording_registry")
+        raise platform.UnimplementedPlatformError("macOS", "build_recording_registry")
 
     def test_construction_survives_an_unimplemented_recording_seam(self, monkeypatch):
         monkeypatch.setattr(
-            app.platform.current, "build_recording_registry", self._raise_unimplemented
+            platform.current, "build_recording_registry", self._raise_unimplemented
         )
 
         controller = AppController(
@@ -4774,13 +4791,13 @@ class TestAppControllerRecorderUnavailable:
             FakeTransport(make_transport_state()),
         )
         try:
-            assert controller._recorder_registry is None
+            assert controller.recording.recorders is None
         finally:
-            controller._tray_icon.hide()
+            controller.tray.qt.hide()
 
     def test_a_later_commit_to_record_reports_the_remembered_message(self, monkeypatch):
         monkeypatch.setattr(
-            app.platform.current, "build_recording_registry", self._raise_unimplemented
+            platform.current, "build_recording_registry", self._raise_unimplemented
         )
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
@@ -4791,7 +4808,7 @@ class TestAppControllerRecorderUnavailable:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
         try:
             _record(controller, QRectF(0, 0, 100, 100), "No delay")
@@ -4800,7 +4817,7 @@ class TestAppControllerRecorderUnavailable:
             assert "macOS" in calls[0][1]
             assert "build_recording_registry" in calls[0][1]
         finally:
-            controller._tray_icon.hide()
+            controller.tray.qt.hide()
 
 
 class TestAppControllerLandingRecording:
@@ -4842,7 +4859,7 @@ class TestAppControllerLandingRecording:
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         _rect, temp_path = backend.start_calls[0]
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert not Path(temp_path).exists()
         # Filtered to files: landing now also writes the Recent list (#85)
@@ -4873,10 +4890,10 @@ class TestAppControllerLandingRecording:
             produced.append(answer)
             return answer
 
-        monkeypatch.setattr(app.setup_desktop, "preview_filename", spy)
+        monkeypatch.setattr(setup_desktop, "preview_filename", spy)
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # The actual recording, not config.json's own directory -- see the
         # note on test_stopping_moves_the_temp_file_into_the_save_folder.
@@ -4897,9 +4914,9 @@ class TestAppControllerLandingRecording:
         )
         _rect, temp_path = backend.start_calls[0]
         copied = []
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: copied.append(path))
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: copied.append(path))
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert [path.name for path in copied] == [Path(temp_path).name]
         assert copied[0].exists()
@@ -4917,13 +4934,13 @@ class TestAppControllerLandingRecording:
         controller, backend = self._start_a_recording(
             make_controller, monkeypatch, after="instant"
         )
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *a, **k: calls.append(a)
+            controller.tray.qt, "showMessage", lambda *a, **k: calls.append(a)
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert len(calls) == 1
         message = calls[0][1]
@@ -4944,9 +4961,9 @@ class TestAppControllerLandingRecording:
         )
         _rect, temp_path = backend.start_calls[0]
         copied = []
-        monkeypatch.setattr(app, "copy_file_to_clipboard", copied.append)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert copied[0].exists()
         assert copied[0].parent.parent == Path(temp_path).parent
@@ -4954,9 +4971,9 @@ class TestAppControllerLandingRecording:
     def test_save_performs_no_clipboard_action(self, make_controller, monkeypatch, tmp_path):
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         copied = []
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: copied.append(path))
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: copied.append(path))
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert copied == []
         # Filtered to files -- see the same note on
@@ -4969,10 +4986,10 @@ class TestAppControllerLandingRecording:
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert len(calls) == 1
         # The actual recording, not config.json's own directory -- see the
@@ -4989,19 +5006,19 @@ class TestAppControllerLandingRecording:
         # handler, or the disk-space tick itself).
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         monkeypatch.setattr(
-            app, "_move_whole", lambda *a, **k: (_ for _ in ()).throw(OSError("No space left on device"))
+            takes, "move_whole", lambda *a, **k: (_ for _ in ()).throw(OSError("No space left on device"))
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
-        controller._stop_recording()  # must not raise
+        controller.recording.stop()  # must not raise
 
         assert len(calls) == 1
         assert "failed" in calls[0][1].lower()
-        assert controller._active_recording is None
-        assert controller._stopping_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.stopping is False
 
 
 class TestARecordingThatCouldNotLand:
@@ -5020,10 +5037,10 @@ class TestARecordingThatCouldNotLand:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", after)
-        _backend, path, _after = controller._active_recording
+        _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, Path(path), said
 
     def test_a_failed_stop_keeps_the_file_in_the_recordings_folder(
@@ -5032,7 +5049,7 @@ class TestARecordingThatCouldNotLand:
         backend = FakeRecordingBackend(stop_error=RuntimeError("it died"))
         controller, temp, said = self._recording(make_controller, monkeypatch, backend)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         (kept,) = tmp_path.glob("*.mp4")
         assert kept.read_bytes() == b"the take"
@@ -5045,13 +5062,13 @@ class TestARecordingThatCouldNotLand:
         blocked = tmp_path / "a-file"
         blocked.write_text("not a folder")
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
+            setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
         )
         controller, temp, said = self._recording(make_controller, monkeypatch)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        (kept,) = app._recovered_folder().iterdir()
+        (kept,) = takes.recovered_folder().iterdir()
         assert kept.read_bytes() == b"the take"
         assert len(said) == 1 and str(kept) in said[0]
 
@@ -5060,11 +5077,11 @@ class TestARecordingThatCouldNotLand:
     ):
         controller, temp, said = self._recording(make_controller, monkeypatch)
         monkeypatch.setattr(
-            app, "_move_whole",
+            takes, "move_whole",
             lambda *a: (_ for _ in ()).throw(OSError("no space left")),
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert temp.read_bytes() == b"the take"
         assert len(said) == 1 and str(temp) in said[0]
@@ -5077,9 +5094,9 @@ class TestARecordingThatCouldNotLand:
         )
         def refuse(path):
             raise RuntimeError("no clipboard")
-        monkeypatch.setattr(app, "copy_file_to_clipboard", refuse)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", refuse)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         (kept,) = tmp_path.glob("*.mp4")
         assert kept.read_bytes() == b"the take"
@@ -5089,12 +5106,12 @@ class TestARecordingThatCouldNotLand:
         self, make_controller, monkeypatch, tmp_path
     ):
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_filename_pattern", lambda: "clip"
+            setup_desktop, "load_recording_filename_pattern", lambda: "clip"
         )
         for content in (b"first", b"second"):
             controller, temp, _said = self._recording(make_controller, monkeypatch)
             temp.write_bytes(content)
-            controller._stop_recording()
+            controller.recording.stop()
 
         assert (tmp_path / "clip.mp4").read_bytes() == b"first"
         assert (tmp_path / "clip (2).mp4").read_bytes() == b"second"
@@ -5103,11 +5120,11 @@ class TestARecordingThatCouldNotLand:
         self, make_controller, monkeypatch, tmp_path
     ):
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_filename_pattern", lambda: "week/clip"
+            setup_desktop, "load_recording_filename_pattern", lambda: "week/clip"
         )
         controller, _temp, _said = self._recording(make_controller, monkeypatch)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert (tmp_path / "week" / "clip.mp4").read_bytes() == b"the take"
 
@@ -5121,13 +5138,13 @@ class TestARecordingThatCouldNotLand:
                 raise ValueError("Invalid format string")
             return real(folder, pattern, extension=extension)
 
-        monkeypatch.setattr(app.setup_desktop, "preview_filename", windows)
+        monkeypatch.setattr(setup_desktop, "preview_filename", windows)
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_filename_pattern", lambda: "%!"
+            setup_desktop, "load_recording_filename_pattern", lambda: "%!"
         )
         controller, _temp, _said = self._recording(make_controller, monkeypatch)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         (kept,) = tmp_path.glob("*.mp4")
         assert kept.name.startswith("Recording")
@@ -5144,15 +5161,15 @@ class TestARecordingThatCouldNotLand:
             Path(target).write_bytes(b"th")
             raise OSError(errno.ENOSPC, "no space left")
 
-        monkeypatch.setattr(app.os, "rename", across)
+        monkeypatch.setattr(os, "rename", across)
         with monkeypatch.context() as patch:
-            patch.setattr(app.shutil, "copy2", full)
+            patch.setattr(shutil, "copy2", full)
             with pytest.raises(OSError):
-                app._move_whole(source, destination)
+                takes.move_whole(source, destination)
         assert source.read_bytes() == b"the take"
         assert [path.name for path in tmp_path.iterdir()] == ["take.mp4"]
 
-        app._move_whole(source, destination)
+        takes.move_whole(source, destination)
         assert destination.read_bytes() == b"the take"
         assert not source.exists()
 
@@ -5212,13 +5229,13 @@ class TestAppControllerLandingRecordingAsGif:
     def test_the_conversion_goes_through_the_players_own_exporter(
         self, make_controller, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        monkeypatch.setattr(app, "FfmpegExporter", _FakeFfmpegExporter)
+        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(gif, "FfmpegExporter", _FakeFfmpegExporter)
         controller, temp_path = self._start_a_gif_recording(
             make_controller, monkeypatch, tmp_path
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # Files only: the Recent list is kept in a folder in here too.
         landed = next(p for p in tmp_path.iterdir() if p.is_file())
@@ -5234,8 +5251,8 @@ class TestAppControllerLandingRecordingAsGif:
         # Same AC as `save`'s own naming test: the real filename is the one
         # computation `preview_filename` does, not a second guess at it,
         # watched rather than recomputed for the reason that test explains.
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        monkeypatch.setattr(app, "FfmpegExporter", _FakeFfmpegExporter)
+        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(gif, "FfmpegExporter", _FakeFfmpegExporter)
         produced = []
         real_preview_filename = setup_desktop.preview_filename
 
@@ -5244,12 +5261,12 @@ class TestAppControllerLandingRecordingAsGif:
             produced.append(answer)
             return answer
 
-        monkeypatch.setattr(app.setup_desktop, "preview_filename", spy)
+        monkeypatch.setattr(setup_desktop, "preview_filename", spy)
         controller, _temp_path = self._start_a_gif_recording(
             make_controller, monkeypatch, tmp_path
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # Files only: the Recent list is kept in a folder in here too.
         landed = next(p for p in tmp_path.iterdir() if p.is_file())
@@ -5260,9 +5277,9 @@ class TestAppControllerLandingRecordingAsGif:
     def test_without_ffmpeg_it_is_made_all_the_same(
         self, make_controller, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: None)
+        monkeypatch.setattr(gif, "system_ffmpeg", lambda: None)
         monkeypatch.setattr(
-            app, "GifExporter",
+            gif, "GifExporter",
             lambda source, destination, state: _FakeFfmpegExporter(
                 source, destination, state, "gif", muted=True, binary=""
             ),
@@ -5271,7 +5288,7 @@ class TestAppControllerLandingRecordingAsGif:
             make_controller, monkeypatch, tmp_path
         )
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # Files only: the Recent list is kept in a folder in here too.
         landed = next(p for p in tmp_path.iterdir() if p.is_file())
@@ -5298,8 +5315,8 @@ class TestAGifThatIsNotMade:
     @pytest.fixture(autouse=True)
     def _ffmpeg(self, monkeypatch):
         _SlowFfmpegExporter.made = []
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        monkeypatch.setattr(app, "FfmpegExporter", _SlowFfmpegExporter)
+        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(gif, "FfmpegExporter", _SlowFfmpegExporter)
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
         )
@@ -5312,11 +5329,11 @@ class TestAGifThatIsNotMade:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "gif")
-        _backend, path, _after = controller._active_recording
+        _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
-        controller._stop_recording()
+        monkeypatch.setattr(controller.notices, "say", said.append)
+        controller.recording.stop()
         return controller, Path(path), said
 
     def test_a_failed_conversion_saves_the_recording_instead(
@@ -5329,7 +5346,7 @@ class TestAGifThatIsNotMade:
         (kept,) = tmp_path.glob("*.mp4")
         assert kept.read_bytes() == b"the take"
         assert len(said) == 1 and "it broke" in said[0] and str(kept) in said[0]
-        assert controller._gif_landings == []
+        assert controller.recording.gifs._landings == []
 
     def test_a_folder_that_cannot_be_made_does_not_leave_the_bar_saving(
         self, make_controller, monkeypatch, tmp_path
@@ -5337,13 +5354,13 @@ class TestAGifThatIsNotMade:
         blocked = tmp_path / "a-file"
         blocked.write_text("not a folder")
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
+            setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
         )
 
         controller, _temp, said = self._stopped(make_controller, monkeypatch)
 
-        assert controller._recording_hud is None
-        (kept,) = app._recovered_folder().iterdir()
+        assert controller.recording.bar.widget is None
+        (kept,) = takes.recovered_folder().iterdir()
         assert kept.read_bytes() == b"the take"
         assert str(kept) in said[0]
 
@@ -5361,7 +5378,7 @@ class TestAGifThatIsNotMade:
         self, make_controller, monkeypatch, tmp_path
     ):
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_filename_pattern", lambda: "clip"
+            setup_desktop, "load_recording_filename_pattern", lambda: "clip"
         )
         controller, _temp, _said = self._stopped(make_controller, monkeypatch)
         self._stopped(make_controller, monkeypatch, controller)
@@ -5372,14 +5389,14 @@ class TestAGifThatIsNotMade:
             exporter.destination.write_bytes(b"gif")
             exporter.finished.emit(str(exporter.destination))
         assert len(list(tmp_path.glob("*.gif"))) == 2
-        assert app.output._promised_paths == set()
+        assert output._promised_paths == set()
 
     def test_quitting_meanwhile_saves_the_recording(
         self, make_controller, monkeypatch, tmp_path
     ):
         controller, _temp, said = self._stopped(make_controller, monkeypatch)
 
-        controller._finish_recording_work()
+        controller.finish_recording_work()
 
         assert _SlowFfmpegExporter.made[0].cancelled
         (kept,) = tmp_path.glob("*.mp4")
@@ -5416,10 +5433,10 @@ class TestARecorderInTrouble:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
-        _backend, path, _after = controller._active_recording
+        _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, said
 
     def test_a_pause_that_raises_stops_and_keeps_the_recording(
@@ -5430,10 +5447,10 @@ class TestARecorderInTrouble:
         backend = _TroubledBackend(pause_error=RuntimeError("Shell said no"))
         controller, said = self._recording(make_controller, monkeypatch, backend)
 
-        controller._on_pause_clicked()
+        controller.recording.live.toggle_pause()
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
         assert len(list(tmp_path.glob("*.mp4"))) == 1
         assert "Shell said no" in said[0]
 
@@ -5442,8 +5459,8 @@ class TestARecorderInTrouble:
         controller, said = self._recording(make_controller, monkeypatch, backend)
         backend.warnings = ["The sound stopped."]
 
-        controller._on_recording_tick()
-        controller._on_recording_tick()
+        controller.recording.live.tick()
+        controller.recording.live.tick()
 
         assert said == ["The sound stopped."]
 
@@ -5452,7 +5469,7 @@ class TestARecorderInTrouble:
         controller, said = self._recording(make_controller, monkeypatch, backend)
         backend.warnings = ["The recording is silent."]
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert "The recording is silent." in said
 
@@ -5467,7 +5484,7 @@ class TestARecorderInTrouble:
         backend = _TroubledBackend(parts=[str(video)], sound=[str(sound)])
         controller, said = self._recording(make_controller, monkeypatch, backend)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         (kept,) = tmp_path.glob("*.webm")
         (heard,) = tmp_path.glob("*.mka")
@@ -5482,7 +5499,7 @@ class TestARecorderInTrouble:
         blocked = tmp_path / "a-file"
         blocked.write_text("not a folder")
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
+            setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
         )
         pieces = tmp_path / "pieces"
         pieces.mkdir()
@@ -5492,17 +5509,17 @@ class TestARecorderInTrouble:
         backend = _TroubledBackend(parts=[str(part) for part in parts])
         controller, said = self._recording(make_controller, monkeypatch, backend)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        kept = sorted(path.read_bytes() for path in app._recovered_folder().iterdir())
+        kept = sorted(path.read_bytes() for path in takes.recovered_folder().iterdir())
         assert kept == [b"one.webm", b"two.webm"]
-        assert str(app._recovered_folder()) in said[0]
+        assert str(takes.recovered_folder()) in said[0]
 
     def test_pieces_do_not_replace_those_of_an_earlier_recording(
         self, make_controller, monkeypatch, tmp_path
     ):
         monkeypatch.setattr(
-            app.setup_desktop, "load_recording_filename_pattern", lambda: "clip"
+            setup_desktop, "load_recording_filename_pattern", lambda: "clip"
         )
         (tmp_path / "clip (part 1).webm").write_bytes(b"earlier")
         pieces = tmp_path / "pieces"
@@ -5513,7 +5530,7 @@ class TestARecorderInTrouble:
         backend = _TroubledBackend(parts=[str(part) for part in parts])
         controller, _said = self._recording(make_controller, monkeypatch, backend)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert (tmp_path / "clip (part 1).webm").read_bytes() == b"earlier"
         assert (tmp_path / "clip (part 1) (2).webm").read_bytes() == b"new"
@@ -5530,7 +5547,7 @@ class TestQuittingWhileRecording:
         )
         self.quits = []
         monkeypatch.setattr(
-            app.QApplication, "quit", lambda *_: self.quits.append(True), raising=False
+            QApplication, "quit", lambda *_: self.quits.append(True), raising=False
         )
 
     def _recording(self, make_controller, monkeypatch, after="save", backend=None):
@@ -5542,10 +5559,10 @@ class TestQuittingWhileRecording:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", after)
-        _backend, path, _after = controller._active_recording
+        _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, backend, said
 
     @pytest.mark.parametrize("after", ["save", "instant", "open", "gif"])
@@ -5555,15 +5572,15 @@ class TestQuittingWhileRecording:
         # Whatever it was for: a clipboard, a player and a conversion all
         # end with the process.
         copied = []
-        monkeypatch.setattr(app, "copy_file_to_clipboard", copied.append)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
         controller, backend, said = self._recording(make_controller, monkeypatch, after)
 
-        controller._quit()
+        controller.quit()
 
         assert backend.stop_calls == [True]
         (kept,) = tmp_path.glob("*.mp4")
         assert kept.read_bytes() == b"the take"
-        assert copied == [] and controller._players == []
+        assert copied == [] and controller.editors.players == []
         assert self.quits == [True]
 
     def test_the_session_ending_saves_it_too_and_only_once(
@@ -5571,8 +5588,8 @@ class TestQuittingWhileRecording:
     ):
         controller, backend, _said = self._recording(make_controller, monkeypatch)
 
-        controller._finish_recording_work()
-        controller._finish_recording_work()
+        controller.finish_recording_work()
+        controller.finish_recording_work()
 
         assert backend.stop_calls == [True]
         assert len(list(tmp_path.glob("*.mp4"))) == 1
@@ -5582,12 +5599,12 @@ class TestQuittingWhileRecording:
     ):
         # Quit can be refused, by a window with work to lose.
         controller, _backend, _said = self._recording(make_controller, monkeypatch)
-        controller._quit()
+        controller.quit()
         copied = []
-        monkeypatch.setattr(app, "copy_file_to_clipboard", copied.append)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "instant")
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert len(copied) == 1
 
@@ -5620,7 +5637,7 @@ class TestQuittingWhileRecording:
             if not backend.entered.is_set():
                 return
             poll.stop()
-            controller._quit()
+            controller.quit()
             # What the real quit() does to the loop waiting on the worker.
             # Not `exit()`: it also ends every loop any later test starts.
             loops[-1].quit()
@@ -5634,7 +5651,7 @@ class TestQuittingWhileRecording:
                 loops.append(self)
 
         # A class, so the flags read off it are still there.
-        monkeypatch.setattr(app, "QEventLoop", _Loop)
+        monkeypatch.setattr(workers, "QEventLoop", _Loop)
 
         poll = QTimer()
         poll.setInterval(5)
@@ -5663,22 +5680,22 @@ class TestQuittingWhileRecording:
         controller, _backend, said = self._recording(make_controller, monkeypatch)
         installed = []
         monkeypatch.setattr(
-            app.platform.current, "install_update", installed.append, raising=False
+            platform.current, "install_update", installed.append, raising=False
         )
         update = tmp_path / "Snipux.AppImage"
 
-        controller._on_update_downloaded(update)
-        controller._install_waiting_update()
-        controller.install_available_update()
+        controller.update_installer.on_downloaded(update)
+        controller.update_installer._install_waiting()
+        controller.update_installer.install_available()
 
-        assert installed == [] and controller._update_timer.isActive()
+        assert installed == [] and controller.update_installer._timer.isActive()
         assert len(said) == 2 and all("recording is running" in line for line in said)
 
-        controller._stop_recording()
-        controller._close_recording_bar()
-        controller._install_waiting_update()
+        controller.recording.stop()
+        controller.recording.finished.close()
+        controller.update_installer._install_waiting()
 
-        assert installed == [update] and not controller._update_timer.isActive()
+        assert installed == [update] and not controller.update_installer._timer.isActive()
 
     def test_a_waiting_update_lets_the_editor_be(
         self, make_controller, monkeypatch, tmp_path
@@ -5686,17 +5703,17 @@ class TestQuittingWhileRecording:
         controller, _backend, _said = self._recording(make_controller, monkeypatch)
         installed = []
         monkeypatch.setattr(
-            app.platform.current, "install_update", installed.append, raising=False
+            platform.current, "install_update", installed.append, raising=False
         )
-        controller._on_update_downloaded(tmp_path / "Snipux.AppImage")
-        controller._stop_recording()
-        controller._close_recording_bar()
+        controller.update_installer.on_downloaded(tmp_path / "Snipux.AppImage")
+        controller.recording.stop()
+        controller.recording.finished.close()
         controller.open_editor()
 
-        controller._install_waiting_update()
+        controller.update_installer._install_waiting()
         assert installed == []
 
-        controller.install_available_update()
+        controller.update_installer.install_available()
         assert len(installed) == 1, "asked for again, it does not wait"
         close_editor(controller)
 
@@ -5725,9 +5742,9 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
-        _backend, path, _after = controller._active_recording
+        _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"x" * 2_200_000)  # so the summary has a size
-        controller._stop_recording()
+        controller.recording.stop()
         return controller, backend
 
     def test_the_file_still_lands_without_a_second_click(
@@ -5739,7 +5756,7 @@ class TestTheBarStaysUpAfterARecordingLands:
 
         landed = list(tmp_path.glob("*.mp4")) + list(tmp_path.glob("*.webm"))
         assert landed, f"nothing landed in {tmp_path}"
-        assert controller._landed_recording is not None
+        assert controller.recording.finished.landed is not None
 
     def test_the_bar_appears_for_copy_too_not_just_save(
         self, make_controller, monkeypatch, tmp_path
@@ -5751,7 +5768,7 @@ class TestTheBarStaysUpAfterARecordingLands:
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
         )
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
         backend = FakeRecordingBackend()
         controller = make_controller(
             BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
@@ -5760,14 +5777,14 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "instant")
-        _b, path, _a = controller._active_recording
+        _b, path, _a = controller.recording.state.active
         Path(path).write_bytes(b"x" * 1_048_576)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.state() == RecordingBar.DONE
-        summary = controller._recording_hud._summary.text()
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.DONE
+        summary = controller.recording.bar.widget._summary.text()
         # "copied", not a container: the file is in the temp dir and the
         # clipboard holds a reference, so naming a folder the user could go
         # and look in would be a lie.
@@ -5793,14 +5810,14 @@ class TestTheBarStaysUpAfterARecordingLands:
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
 
-        assert controller._region_frame.is_showing() is True
+        assert controller.recording.chrome.region_frame.is_showing() is True
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # Gone even though the bar stays: an outline round nothing until
         # the bar times out is worse than none at all.
-        assert controller._region_frame.is_showing() is False
-        assert controller._recording_hud is not None
+        assert controller.recording.chrome.region_frame.is_showing() is False
+        assert controller.recording.bar.widget is not None
 
     def test_a_full_screen_recording_says_how_to_stop_it(
         self, make_controller, monkeypatch, tmp_path
@@ -5819,7 +5836,7 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         messages = []
-        monkeypatch.setattr(controller, "_report_shortcut", messages.append)
+        monkeypatch.setattr(controller.notices, "say", messages.append)
 
         _record(controller, None, "No delay", "save")
 
@@ -5841,7 +5858,7 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         messages = []
-        monkeypatch.setattr(controller, "_report_shortcut", messages.append)
+        monkeypatch.setattr(controller.notices, "say", messages.append)
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
 
@@ -5863,7 +5880,7 @@ class TestTheBarStaysUpAfterARecordingLands:
         )
         _record(controller, None, "No delay", "save")
 
-        assert controller._region_frame.is_showing() is False
+        assert controller.recording.chrome.region_frame.is_showing() is False
 
     def test_the_bar_stays_up_saying_what_was_produced(
         self, make_controller, monkeypatch, tmp_path
@@ -5872,9 +5889,9 @@ class TestTheBarStaysUpAfterARecordingLands:
             make_controller, monkeypatch, tmp_path
         )
 
-        assert controller._recording_hud is not None
-        assert controller._recording_hud.state() == RecordingBar.DONE
-        summary = controller._recording_hud._summary.text()
+        assert controller.recording.bar.widget is not None
+        assert controller.recording.bar.widget.state() == RecordingBar.DONE
+        summary = controller.recording.bar.widget._summary.text()
         # Duration, size and container -- the three things you would
         # otherwise open a file manager to find out.
         assert "00:00" in summary
@@ -5888,8 +5905,8 @@ class TestTheBarStaysUpAfterARecordingLands:
             make_controller, monkeypatch, tmp_path
         )
 
-        bar = controller._recording_hud
-        usable = app._usable_area_for(QRectF(0, 0, 800, 600))
+        bar = controller.recording.bar.widget
+        usable = usable_area_for(QRectF(0, 0, 800, 600))
         assert abs(bar.geometry().center().x() - usable.center().x()) <= 1
         assert bar.geometry().top() == round(usable.top() + 12)
 
@@ -5901,24 +5918,24 @@ class TestTheBarStaysUpAfterARecordingLands:
         controller, _backend = self._stopped_recording(
             make_controller, monkeypatch, tmp_path
         )
-        landed = controller._landed_recording
-        assert controller._recording_hud is not None
+        landed = controller.recording.finished.landed
+        assert controller.recording.bar.widget is not None
         seen = []
-        capture = controller._registry.capture
+        capture = controller.snips._registry.capture
 
         def capturing():
-            seen.append(controller._recording_hud)
+            seen.append(controller.recording.bar.widget)
             return capture()
 
-        monkeypatch.setattr(controller._registry, "capture", capturing)
+        monkeypatch.setattr(controller.snips._registry, "capture", capturing)
 
         controller.start_capture()
 
         assert seen == [None]
-        assert controller._done_timer is None
+        assert controller.recording.finished._linger is None
         # Taken down, not discarded: the recording it described is kept.
         assert landed.exists()
-        controller._overlay.close()
+        controller.overlay.window.close()
 
     def test_a_bar_that_has_not_moved_is_not_placed_again(
         self, make_controller, monkeypatch, tmp_path
@@ -5930,19 +5947,19 @@ class TestTheBarStaysUpAfterARecordingLands:
             make_controller, monkeypatch, tmp_path
         )
         placed = []
-        monkeypatch.setattr(app.platform.current, "places_windows", lambda: False)
+        monkeypatch.setattr(platform.current, "places_windows", lambda: False)
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "place_recording_controls",
             lambda bar, top_left, size: placed.append((top_left, size)) or True,
         )
 
-        controller._reposition_recording_bar()
-        controller._reposition_recording_bar()
+        controller.recording.bar.reposition()
+        controller.recording.bar.reposition()
         assert len(placed) == 1
 
-        controller._recording_bar_anchor = controller._recording_bar_anchor + QPointF(40, 0)
-        controller._reposition_recording_bar()
+        controller.recording.bar.anchor = controller.recording.bar.anchor + QPointF(40, 0)
+        controller.recording.bar.reposition()
         assert len(placed) == 2
 
     def test_open_uses_the_editor_as_the_only_finished_ui(
@@ -5958,18 +5975,18 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
+        monkeypatch.setattr(controller.editors, "open_player", opened.append)
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "open")
-        _backend, path, _after = controller._active_recording
+        _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"video")
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert len(opened) == 1
         assert opened[0].exists()
-        assert controller._recording_hud is None
-        assert controller._done_timer is None
-        assert controller._landed_recording is None
+        assert controller.recording.bar.widget is None
+        assert controller.recording.finished._linger is None
+        assert controller.recording.finished.landed is None
 
     def test_discard_after_landing_removes_the_file_it_named(
         self, make_controller, monkeypatch, tmp_path
@@ -5977,13 +5994,13 @@ class TestTheBarStaysUpAfterARecordingLands:
         controller, backend = self._stopped_recording(
             make_controller, monkeypatch, tmp_path
         )
-        landed = controller._landed_recording
+        landed = controller.recording.finished.landed
         assert landed.exists()
 
-        controller._recording_hud.discardClicked.emit()
+        controller.recording.bar.widget.discardClicked.emit()
 
         assert not landed.exists()
-        assert controller._recording_hud is None
+        assert controller.recording.bar.widget is None
         # Nothing to stop by then, so Discard must not reach for the
         # backend a second time.
         assert backend.stop_calls == [True]
@@ -5994,12 +6011,12 @@ class TestTheBarStaysUpAfterARecordingLands:
         controller, _backend = self._stopped_recording(
             make_controller, monkeypatch, tmp_path
         )
-        landed = controller._landed_recording
-        assert controller._done_timer is not None
+        landed = controller.recording.finished.landed
+        assert controller.recording.finished._linger is not None
 
-        controller._done_timer.timeout.emit()
+        controller.recording.finished._linger.timeout.emit()
 
-        assert controller._recording_hud is None
+        assert controller.recording.bar.widget is None
         # Left alone means kept: the timer is a dismissal, not a discard.
         assert landed.exists()
 
@@ -6018,13 +6035,13 @@ class TestTheBarStaysUpAfterARecordingLands:
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # Nothing landed, so there is nothing to summarise -- a bar reading
         # "0:00 - 0.0 MB - webm" over a recording that failed would be the
         # toast naming a file nobody wrote, one screen further on.
-        assert controller._recording_hud is None
-        assert controller._landed_recording is None
+        assert controller.recording.bar.widget is None
+        assert controller.recording.finished.landed is None
 
 
 class TestAppControllerDiscardRecording:
@@ -6053,20 +6070,20 @@ class TestAppControllerDiscardRecording:
     ):
         controller, _backend = self._start_a_recording(make_controller, monkeypatch)
 
-        assert controller.discard_action.isEnabled() is True
+        assert controller.menu.discard_action.isEnabled() is True
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        assert controller.discard_action.isEnabled() is False
+        assert controller.menu.discard_action.isEnabled() is False
 
     def test_snip_reads_stop_recording_while_recording(self, make_controller, monkeypatch):
         controller, _backend = self._start_a_recording(make_controller, monkeypatch)
 
-        assert controller.snip_action.text() == "Stop recording"
+        assert controller.menu.snip_action.text() == "Stop recording"
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        assert controller.snip_action.text() == "Snip"
+        assert controller.menu.snip_action.text() == "Snip"
 
     def test_discard_stops_the_backend_and_deletes_the_temp_file(
         self, make_controller, monkeypatch, tmp_path
@@ -6074,7 +6091,7 @@ class TestAppControllerDiscardRecording:
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         _rect, temp_path = backend.start_calls[0]
 
-        controller._discard_recording()
+        controller.recording.discard()
 
         assert backend.stop_calls == [True]
         assert not Path(temp_path).exists()
@@ -6085,9 +6102,9 @@ class TestAppControllerDiscardRecording:
     def test_discard_performs_no_clipboard_action(self, make_controller, monkeypatch):
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         copied = []
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: copied.append(path))
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: copied.append(path))
 
-        controller._discard_recording()
+        controller.recording.discard()
 
         assert copied == []
 
@@ -6097,10 +6114,10 @@ class TestAppControllerDiscardRecording:
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
-        controller._discard_recording()
+        controller.recording.discard()
 
         assert len(calls) == 1
         assert "discard" in calls[0][1].lower()
@@ -6112,9 +6129,9 @@ class TestAppControllerDiscardRecording:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
 
-        controller._discard_recording()  # must not raise
+        controller.recording.discard()  # must not raise
 
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
 
     def test_a_discard_that_cannot_delete_the_file_says_so(
         self, make_controller, monkeypatch
@@ -6134,15 +6151,15 @@ class TestAppControllerDiscardRecording:
         monkeypatch.setattr(Path, "unlink", unlink)
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
-        controller._discard_recording()  # must not raise
+        controller.recording.discard()  # must not raise
 
         assert len(calls) == 1
         assert "could not be removed" in calls[0][1]
-        assert controller._active_recording is None
-        assert controller._stopping_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.stopping is False
 
 
 class TestAppControllerRecordingTempFileCleanup:
@@ -6160,30 +6177,30 @@ class TestAppControllerRecordingTempFileCleanup:
 
     def _recover(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         controller.recover_leftover_takes()
-        while controller._take_recovery is not None:
+        while controller.leftover_takes.recovery is not None:
             QApplication.processEvents()
         return said
 
     def test_a_recording_that_never_landed_is_kept_and_announced(
         self, make_controller, monkeypatch
     ):
-        leftover = app._recording_temp_dir() / "crashed-recording.mp4"
+        leftover = takes.recording_temp_dir() / "crashed-recording.mp4"
         leftover.write_bytes(b"the only copy")
 
         controller = self._launch(make_controller)
         assert leftover.exists(), "a launch deleted the only copy of a recording"
         said = self._recover(controller, monkeypatch)
 
-        (recovered,) = app._recovered_folder().iterdir()
+        (recovered,) = takes.recovered_folder().iterdir()
         assert recovered.read_bytes() == b"the only copy"
         assert recovered.suffix == ".mp4"
         assert not leftover.exists()
         assert len(said) == 1 and str(recovered) in said[0]
 
     def test_junk_is_deleted(self, make_controller, monkeypatch):
-        folder = app._recording_temp_dir()
+        folder = takes.recording_temp_dir()
         (folder / "copied").mkdir()
         copied = folder / "copied" / "on-the-clipboard.mp4"
         copied.write_bytes(b"pasted yesterday")
@@ -6205,7 +6222,7 @@ class TestAppControllerRecordingTempFileCleanup:
     def test_a_leftover_that_cannot_be_deleted_does_not_stop_the_launch(
         self, make_controller, monkeypatch
     ):
-        (app._recording_temp_dir() / "reserved.mp4").touch()
+        (takes.recording_temp_dir() / "reserved.mp4").touch()
 
         def refuse(self, missing_ok=False):
             raise PermissionError("in use")
@@ -6220,16 +6237,16 @@ class TestAppControllerRecordingTempFileCleanup:
         def refuse():
             raise PermissionError("somebody else's")
 
-        monkeypatch.setattr(app, "_recording_temp_dir", refuse)
+        monkeypatch.setattr(takes, "recording_temp_dir", refuse)
         self._launch(make_controller)  # must not raise
 
     def test_a_take_that_cannot_be_recovered_is_left_for_the_next_launch(
         self, make_controller, monkeypatch
     ):
-        leftover = app._recording_temp_dir() / "crashed-recording.mp4"
+        leftover = takes.recording_temp_dir() / "crashed-recording.mp4"
         leftover.write_bytes(b"the only copy")
         monkeypatch.setattr(
-            app, "_move_whole",
+            takes, "move_whole",
             lambda *a: (_ for _ in ()).throw(OSError("no space left")),
         )
 
@@ -6241,7 +6258,7 @@ class TestAppControllerRecordingTempFileCleanup:
 
     @pytest.mark.skipif(not hasattr(os, "getuid"), reason="POSIX ownership")
     def test_the_working_folder_is_this_users_alone(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(app.tempfile, "gettempdir", lambda: str(tmp_path))
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
 
         folder = _REAL_RECORDING_TEMP_DIR()
 
@@ -6255,7 +6272,7 @@ class TestAppControllerRecordingTempFileCleanup:
         elsewhere.mkdir()
         (tmp_path / f"snipux-recording-{os.getuid()}").symlink_to(elsewhere)
         home = tmp_path / "home"
-        monkeypatch.setattr(app.tempfile, "gettempdir", lambda: str(tmp_path))
+        monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path))
         monkeypatch.setattr(Path, "home", lambda: home)
 
         folder = _REAL_RECORDING_TEMP_DIR()
@@ -6282,7 +6299,7 @@ class TestAppControllerRecordingTempFileCleanup:
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
 
         _rect, path = backend.start_calls[0]
-        assert Path(path).parent == app._recording_temp_dir()
+        assert Path(path).parent == takes.recording_temp_dir()
 
 
 class TestATrayThatArrivesLate:
@@ -6305,25 +6322,25 @@ class TestATrayThatArrivesLate:
         available = [False]
         controller = self._controller(make_controller, monkeypatch, available)
         shown = []
-        monkeypatch.setattr(controller._tray_icon, "show", lambda: shown.append(True))
+        monkeypatch.setattr(controller.tray.qt, "show", lambda: shown.append(True))
         said = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: said.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: said.append(args)
         )
 
-        controller._look_for_the_tray()
+        controller.tray._look_for_the_tray()
 
         assert shown == []
-        assert controller._tray_watch.isActive()
+        assert controller.tray._watch.isActive()
 
         available[0] = True
-        controller._look_for_the_tray()
+        controller.tray._look_for_the_tray()
 
         assert shown == [True]
-        assert controller._tray_available is True
-        assert not controller._tray_watch.isActive()
+        assert controller.tray.available is True
+        assert not controller.tray._watch.isActive()
         capsys.readouterr()
-        controller._report_shortcut("Copied to clipboard")
+        controller.notices.say("Copied to clipboard")
         assert [args[1] for args in said] == ["Copied to clipboard"]
         assert "Copied" not in capsys.readouterr().out
 
@@ -6332,7 +6349,7 @@ class TestATrayThatArrivesLate:
     ):
         controller = self._controller(make_controller, monkeypatch, [True])
 
-        assert not hasattr(controller, "_tray_watch")
+        assert not hasattr(controller.tray, "_watch")
 
 
 class TestARecorderThatDiesIsNoticed:
@@ -6354,16 +6371,16 @@ class TestARecorderThatDiesIsNoticed:
         )
         said = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: said.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: said.append(args)
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
-        assert controller._active_recording is not None
+        assert controller.recording.state.active is not None
 
         alive[0] = False
-        controller._on_recording_tick()
+        controller.recording.live.tick()
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
         assert any("stopped by itself" in call[1] for call in said)
 
     def test_a_paused_recording_says_so_on_the_tray(self, make_controller, monkeypatch):
@@ -6376,17 +6393,17 @@ class TestARecorderThatDiesIsNoticed:
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
 
-        controller._on_pause_clicked()
-        controller._on_recording_tick()
+        controller.recording.live.toggle_pause()
+        controller.recording.live.tick()
 
-        assert controller._tray_icon.toolTip().startswith("Paused")
-        assert controller._recording_hud.is_paused()
+        assert controller.tray.qt.toolTip().startswith("Paused")
+        assert controller.recording.bar.widget.is_paused()
 
-        controller._on_pause_clicked()
-        controller._on_recording_tick()
+        controller.recording.live.toggle_pause()
+        controller.recording.live.tick()
 
-        assert not controller._tray_icon.toolTip().startswith("Paused")
-        assert not controller._recording_hud.is_paused()
+        assert not controller.tray.qt.toolTip().startswith("Paused")
+        assert not controller.recording.bar.widget.is_paused()
 
 
 class TestAppControllerRecordingDiskSpace:
@@ -6415,7 +6432,7 @@ class TestAppControllerRecordingDiskSpace:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
         # `_start_recording_ui` fires the elapsed-time tick once immediately
@@ -6426,7 +6443,7 @@ class TestAppControllerRecordingDiskSpace:
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
 
         assert backend.stop_calls == [True]
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
         assert any("disk" in call[1].lower() for call in calls)
 
     def test_low_disk_stop_shows_one_toast_naming_where_it_landed(
@@ -6456,7 +6473,7 @@ class TestAppControllerRecordingDiskSpace:
         )
         calls = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args, **kwargs: calls.append(args)
+            controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
@@ -6519,10 +6536,10 @@ class TestAppControllerRecordingDiskSpace:
         )
         _record(controller, QRectF(0, 0, 100, 100), "No delay")
 
-        controller._on_recording_tick()
+        controller.recording.live.tick()
 
         assert backend.stop_calls == []
-        assert controller._active_recording is not None
+        assert controller.recording.state.active is not None
 
 
 class TestAppControllerOverlayDismissal:
@@ -6546,7 +6563,7 @@ class TestAppControllerOverlayDismissal:
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
         controller.start_capture()
-        overlay = controller._overlay
+        overlay = controller.overlay.window
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(0, 0, 200, 200))
         return controller, overlay
@@ -6554,7 +6571,7 @@ class TestAppControllerOverlayDismissal:
     def test_copy_dismisses_the_overlay_and_a_later_snip_is_not_refused(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app, "copy_image_to_clipboard", lambda image: None)
+        monkeypatch.setattr(output, "copy_image_to_clipboard", lambda image: None)
         controller, first_overlay = self._start_capture_with_selection(make_controller)
 
         # The overlay's bar leads with a split action now, not a pair of
@@ -6563,27 +6580,27 @@ class TestAppControllerOverlayDismissal:
 
         # The bug: this used to still be `first_overlay`, still isVisible(),
         # forever -- so the request below was silently swallowed.
-        assert controller._overlay is None
+        assert controller.overlay.window is None
 
         controller.start_capture()
 
-        assert controller._overlay is not None
-        assert controller._overlay is not first_overlay
+        assert controller.overlay.window is not None
+        assert controller.overlay.window is not first_overlay
 
     def test_save_dismisses_the_overlay_and_a_later_snip_is_not_refused(
         self, make_controller, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         controller, first_overlay = self._start_capture_with_selection(make_controller)
 
         first_overlay._bar._action.activated.emit("Save")
 
-        assert controller._overlay is None
+        assert controller.overlay.window is None
 
         controller.start_capture()
 
-        assert controller._overlay is not None
-        assert controller._overlay is not first_overlay
+        assert controller.overlay.window is not None
+        assert controller.overlay.window is not first_overlay
 
 
 class TestAppControllerTrayMenu:
@@ -6595,8 +6612,8 @@ class TestAppControllerTrayMenu:
         # The old per-mode items are gone: OverlayWindow's own
         # capture-mode popover is what picks Region/Window/Full screen/
         # Browser once the overlay is open, per the ticket.
-        assert controller.snip_action.text() == "Snip"
-        assert controller.quit_action.text() == "Quit"
+        assert controller.menu.snip_action.text() == "Snip"
+        assert controller.menu.quit_action.text() == "Quit"
         # Settings sits between them: it is the second thing anyone opens a
         # tray menu for, and it must not be below Quit. Discard recording
         # (recording.md ticket 9) sits after it, disabled until a
@@ -6606,7 +6623,7 @@ class TestAppControllerTrayMenu:
         # the snip in front of you, so it belongs at the bottom -- but
         # above Quit, which stays last. The editor sits under Snip,
         # set off from Settings and below by a separator (the "" row).
-        assert [action.text() for action in controller._tray_icon.contextMenu().actions()] == [
+        assert [action.text() for action in controller.tray.qt.contextMenu().actions()] == [
             "Snip",
             "Show history",
             "Open editor",
@@ -6621,49 +6638,49 @@ class TestAppControllerTrayMenu:
     def test_report_a_problem_opens_a_prefilled_issue(self, make_controller, monkeypatch):
         opened = []
         monkeypatch.setattr(
-            app.report.QDesktopServices, "openUrl",
+            report.QDesktopServices, "openUrl",
             lambda url: not opened.append(bytes(url.toEncoded()).decode()),
         )
-        monkeypatch.setattr(app.report, "environment", lambda: "ENVIRONMENT")
+        monkeypatch.setattr(report, "environment", lambda: "ENVIRONMENT")
         # A controller built with no tray has already noted that in
         # snipux.log, so there is a log to be asked about.
-        monkeypatch.setattr(app.report, "ask_to_include_log", lambda: False)
+        monkeypatch.setattr(report, "ask_to_include_log", lambda: False)
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        controller.report_action.trigger()
+        controller.menu.report_action.trigger()
 
-        assert opened == [app.report.issue_url("ENVIRONMENT")]
+        assert opened == [report.issue_url("ENVIRONMENT")]
 
     def test_settings_report_a_problem_opens_the_same_issue(self, make_controller, monkeypatch):
         opened = []
         monkeypatch.setattr(
-            app.report.QDesktopServices, "openUrl",
+            report.QDesktopServices, "openUrl",
             lambda url: not opened.append(bytes(url.toEncoded()).decode()),
         )
-        monkeypatch.setattr(app.report, "environment", lambda: "ENVIRONMENT")
+        monkeypatch.setattr(report, "environment", lambda: "ENVIRONMENT")
         # A controller built with no tray has already noted that in
         # snipux.log, so there is a log to be asked about.
-        monkeypatch.setattr(app.report, "ask_to_include_log", lambda: False)
+        monkeypatch.setattr(report, "ask_to_include_log", lambda: False)
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
         controller.open_settings()
 
         try:
-            controller._settings.report_button.click()
+            controller.settings.dialog.report_button.click()
         finally:
-            controller._settings.close()
+            controller.settings.dialog.close()
 
-        assert opened == [app.report.issue_url("ENVIRONMENT")]
+        assert opened == [report.issue_url("ENVIRONMENT")]
 
     def test_discard_action_starts_disabled(self, make_controller):
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        assert controller.discard_action.isEnabled() is False
+        assert controller.menu.discard_action.isEnabled() is False
 
     def test_snip_action_starts_a_capture(self, make_controller):
         # Asserts on the real effect of triggering the action, not on
@@ -6678,9 +6695,9 @@ class TestAppControllerTrayMenu:
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
 
-        controller.snip_action.trigger()
+        controller.menu.snip_action.trigger()
 
-        assert isinstance(controller._overlay, OverlayWindow)
+        assert isinstance(controller.overlay.window, OverlayWindow)
 
     def test_quit_action_does_not_raise_with_no_running_event_loop(self, make_controller):
         # No test in this file ever calls .exec(), so QApplication.quit()
@@ -6690,7 +6707,7 @@ class TestAppControllerTrayMenu:
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        controller.quit_action.trigger()
+        controller.menu.quit_action.trigger()
 
 
 class TestAppControllerCopyHistory:
@@ -6699,7 +6716,7 @@ class TestAppControllerCopyHistory:
 
     @pytest.fixture(autouse=True)
     def _no_wl_copy(self, monkeypatch):
-        monkeypatch.setattr(app.output.shutil, "which", lambda name: None)
+        monkeypatch.setattr(output.shutil, "which", lambda name: None)
 
     def _make(self, make_controller):
         return make_controller(
@@ -6708,51 +6725,51 @@ class TestAppControllerCopyHistory:
 
     def _rows(self, controller):
         return [
-            action for action in controller._copy_history_menu.actions()
+            action for action in controller.copies_menu.qt.actions()
             if not action.isSeparator()
         ]
 
     def test_hidden_until_something_is_copied(self, make_controller):
         controller = self._make(make_controller)
 
-        assert controller._copy_history_menu.menuAction() not in controller._tray_menu.actions()
+        assert controller.copies_menu.qt.menuAction() not in controller.menu.qt.actions()
 
     def test_a_copy_anywhere_shows_up_without_the_menu_asking(self, make_controller):
         controller = self._make(make_controller)
 
-        app.output.copy_text_to_clipboard("some recognised text")
-        app.output.copy_image_to_clipboard(make_image())
+        output.copy_text_to_clipboard("some recognised text")
+        output.copy_image_to_clipboard(make_image())
 
         texts = [action.text() for action in self._rows(controller)]
         assert texts[0].startswith("Picture ")
         assert "some recognised text" in texts[1]
         assert texts[2] == "Clear history"
-        assert controller._copy_history_menu.menuAction() in controller._tray_menu.actions()
+        assert controller.copies_menu.qt.menuAction() in controller.menu.qt.actions()
 
     def test_it_sits_below_recent_and_above_the_editors(self, make_controller, tmp_path):
         controller = self._make(make_controller)
         path = tmp_path / "snip.png"
         path.write_bytes(b"x")
-        app.output.copy_text_to_clipboard("copied")
-        controller._on_captured(make_image(), path)
+        output.copy_text_to_clipboard("copied")
+        controller.captured.on_captured(make_image(), path)
 
-        actions = controller._tray_menu.actions()
-        recent = actions.index(controller._recent_menu.menuAction())
-        history = actions.index(controller._copy_history_menu.menuAction())
+        actions = controller.menu.qt.actions()
+        recent = actions.index(controller.saves_menu.qt.menuAction())
+        history = actions.index(controller.copies_menu.qt.menuAction())
         assert recent + 1 == history
-        assert actions[history + 1] is controller.editor_action
+        assert actions[history + 1] is controller.menu.editor_action
 
     def test_long_text_is_cut_short_in_its_row(self, make_controller):
         controller = self._make(make_controller)
 
-        app.output.copy_text_to_clipboard("word " * 50)
+        output.copy_text_to_clipboard("word " * 50)
 
         assert "…" in self._rows(controller)[0].text()
 
     def test_clicking_a_row_copies_it_again(self, make_controller, qapp):
         controller = self._make(make_controller)
-        app.output.copy_text_to_clipboard("the one I wanted")
-        app.output.copy_text_to_clipboard("something later")
+        output.copy_text_to_clipboard("the one I wanted")
+        output.copy_text_to_clipboard("something later")
 
         self._rows(controller)[1].trigger()
 
@@ -6761,12 +6778,12 @@ class TestAppControllerCopyHistory:
 
     def test_clear_history_empties_and_hides_it(self, make_controller):
         controller = self._make(make_controller)
-        app.output.copy_text_to_clipboard("gone")
+        output.copy_text_to_clipboard("gone")
 
         self._rows(controller)[-1].trigger()
 
-        assert app.output.copy_history() == []
-        assert controller._copy_history_menu.menuAction() not in controller._tray_menu.actions()
+        assert output.copy_history() == []
+        assert controller.copies_menu.qt.menuAction() not in controller.menu.qt.actions()
 
 
 class TestAppControllerHistoryPanel:
@@ -6775,7 +6792,7 @@ class TestAppControllerHistoryPanel:
 
     @pytest.fixture(autouse=True)
     def _no_wl_copy(self, monkeypatch):
-        monkeypatch.setattr(app.output.shutil, "which", lambda name: None)
+        monkeypatch.setattr(output.shutil, "which", lambda name: None)
 
     def _make(self, make_controller):
         return make_controller(
@@ -6791,14 +6808,14 @@ class TestAppControllerHistoryPanel:
 
     def test_show_history_opens_one_panel_with_both_lists(self, make_controller, tmp_path):
         controller = self._make(make_controller)
-        app.output.copy_text_to_clipboard("copied text")
-        controller._on_captured(make_image(), self._saved(tmp_path))
+        output.copy_text_to_clipboard("copied text")
+        controller.captured.on_captured(make_image(), self._saved(tmp_path))
 
-        controller.history_action.trigger()
-        first = controller._history_panel
-        controller.history_action.trigger()
+        controller.menu.history_action.trigger()
+        first = controller.history.panel
+        controller.menu.history_action.trigger()
 
-        assert controller._history_panel is first
+        assert controller.history.panel is first
         assert len(first.cards) == 1
         first.show_tab("Saved")
         assert len(first.cards) == 1
@@ -6808,40 +6825,40 @@ class TestAppControllerHistoryPanel:
         controller = self._make(make_controller)
         controller.open_history()
 
-        app.output.copy_text_to_clipboard("arrived later")
+        output.copy_text_to_clipboard("arrived later")
 
-        assert controller._history_panel.cards[0].preview.text() == "arrived later"
-        controller._history_panel.close()
+        assert controller.history.panel.cards[0].preview.text() == "arrived later"
+        controller.history.panel.close()
 
     def test_clicking_a_saved_image_copies_its_picture(self, make_controller, qapp, tmp_path):
         controller = self._make(make_controller)
         path = self._saved(tmp_path)
         controller.open_history()
 
-        controller._history_panel.copy_requested.emit(path)
+        controller.history.panel.copy_requested.emit(path)
 
         assert qapp.clipboard().image().pixel(0, 0) == 0xFF00FF00
-        assert controller._history_panel is None or not controller._history_panel.isVisible()
+        assert controller.history.panel is None or not controller.history.panel.isVisible()
 
     def test_clicking_a_saved_recording_copies_the_file(self, make_controller, monkeypatch, tmp_path):
         controller = self._make(make_controller)
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
         copied = []
-        monkeypatch.setattr(app.output, "copy_file_to_clipboard", copied.append)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
         controller.open_history()
 
-        controller._history_panel.copy_requested.emit(path)
+        controller.history.panel.copy_requested.emit(path)
 
         assert copied == [path]
 
     def test_clicking_a_copy_puts_it_back(self, make_controller, qapp):
         controller = self._make(make_controller)
-        app.output.copy_text_to_clipboard("wanted")
-        app.output.copy_text_to_clipboard("later")
+        output.copy_text_to_clipboard("wanted")
+        output.copy_text_to_clipboard("later")
         controller.open_history()
 
-        controller._history_panel.copy_requested.emit(app.output.copy_history()[1])
+        controller.history.panel.copy_requested.emit(output.copy_history()[1])
 
         assert qapp.clipboard().text() == "wanted"
 
@@ -6853,10 +6870,10 @@ class TestAppControllerHistoryPanel:
         raised = []
         monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
         controller = self._make(make_controller)
-        app.output.copy_text_to_clipboard("wanted")
-        app.output.copy_text_to_clipboard("later")
+        output.copy_text_to_clipboard("wanted")
+        output.copy_text_to_clipboard("later")
         controller.open_history()
-        card = controller._history_panel.cards[1]
+        card = controller.history.panel.cards[1]
 
         QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))
         qapp.processEvents()
@@ -6868,32 +6885,32 @@ class TestAppControllerHistoryPanel:
         self, make_controller, tmp_path
     ):
         controller = self._make(make_controller)
-        app.output.copy_text_to_clipboard("still here")
+        output.copy_text_to_clipboard("still here")
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
-        app.output.copy_file_to_clipboard(path)
+        output.copy_file_to_clipboard(path)
         controller.open_history()
-        assert len(controller._history_panel.cards) == 2
+        assert len(controller.history.panel.cards) == 2
 
         path.unlink()
-        controller._history_panel.copy_requested.emit(app.output.copy_history()[0])
+        controller.history.panel.copy_requested.emit(output.copy_history()[0])
 
-        assert len(controller._history_panel.cards) == 1
+        assert len(controller.history.panel.cards) == 1
 
     def test_a_copied_recording_that_is_gone_says_so(self, make_controller, monkeypatch, tmp_path):
         controller = self._make(make_controller)
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
-        app.output.copy_file_to_clipboard(path)
+        output.copy_file_to_clipboard(path)
         path.unlink()
         said, recopied = [], []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
-        monkeypatch.setattr(app.output, "recopy", recopied.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(output, "recopy", recopied.append)
         controller.open_history()
 
-        controller._history_panel.copy_requested.emit(app.output.copy_history()[0])
-        controller._copy_history_menu.actions()[0].trigger()
-        controller._history_panel.close()
+        controller.history.panel.copy_requested.emit(output.copy_history()[0])
+        controller.copies_menu.qt.actions()[0].trigger()
+        controller.history.panel.close()
 
         assert recopied == []
         assert len(said) == 2 and all("clip.mp4 is gone" in message for message in said)
@@ -6902,10 +6919,10 @@ class TestAppControllerHistoryPanel:
         controller = self._make(make_controller)
         path = self._saved(tmp_path)
         opened = []
-        monkeypatch.setattr(app.QDesktopServices, "openUrl", lambda url: opened.append(url))
+        monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
         controller.open_history()
 
-        controller._history_panel.open_requested.emit(path)
+        controller.history.panel.open_requested.emit(path)
 
         assert [Path(url.toLocalFile()) for url in opened] == [path]
 
@@ -6922,14 +6939,14 @@ class TestReportingWithNoTray:
         )
         shown, sent, noted = [], [], []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args: shown.append(args[:2])
+            controller.tray.qt, "showMessage", lambda *args: shown.append(args[:2])
         )
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "notify",
             lambda title, message: sent.append((title, message)) or notifies,
         )
-        monkeypatch.setattr(app.log, "note", lambda line, **kwargs: noted.append(line))
+        monkeypatch.setattr(log, "note", lambda line, **kwargs: noted.append(line))
         return controller, shown, sent, noted
 
     def test_a_failed_snip_is_a_desktop_notification_and_is_logged(
@@ -6943,11 +6960,11 @@ class TestReportingWithNoTray:
         assert [title for title, _message in sent] == ["Snip failed"]
         assert noted[-1].startswith("Snip failed: ")
 
-    @pytest.mark.parametrize("say", ["_report_shortcut", "_warn"])
+    @pytest.mark.parametrize("say", ["say", "warn"])
     def test_every_other_report_goes_the_same_way(self, make_controller, monkeypatch, say):
         controller, _shown, sent, _noted = self._make(make_controller, monkeypatch, tray=False)
 
-        getattr(controller, say)("something happened")
+        getattr(controller.notices, say)("something happened")
 
         assert sent == [("Snipux", "something happened")]
 
@@ -6956,14 +6973,14 @@ class TestReportingWithNoTray:
             make_controller, monkeypatch, tray=False, notifies=False
         )
 
-        controller._report_shortcut("something happened")
+        controller.notices.say("something happened")
 
         assert noted[-1] == "something happened"
 
     def test_a_tray_icon_keeps_its_own_balloon(self, make_controller, monkeypatch):
         controller, shown, sent, _noted = self._make(make_controller, monkeypatch, tray=True)
 
-        controller._warn("something happened")
+        controller.notices.warn("something happened")
 
         assert shown == [("Snipux", "something happened")]
         assert sent == []
@@ -6971,7 +6988,7 @@ class TestReportingWithNoTray:
 
 class TestTheTrayToggles:
     def _make(self, make_controller, monkeypatch, *, host=True, **toggles):
-        app.setup_desktop.save_tray_toggles(toggles)
+        setup_desktop.save_tray_toggles(toggles)
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: host)
         )
@@ -6982,7 +6999,7 @@ class TestTheTrayToggles:
     def test_the_icon_is_not_shown_when_turned_off(self, make_controller, monkeypatch):
         controller = self._make(make_controller, monkeypatch, tray=False)
 
-        assert not controller._tray_icon.isVisible()
+        assert not controller.tray.qt.isVisible()
 
     def test_a_tray_that_turns_up_later_does_not_show_it_either(
         self, make_controller, monkeypatch
@@ -6992,22 +7009,22 @@ class TestTheTrayToggles:
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
         )
 
-        controller._look_for_the_tray()
+        controller.tray._look_for_the_tray()
 
-        assert not controller._tray_icon.isVisible()
+        assert not controller.tray.qt.isVisible()
 
     def test_saving_settings_applies_it_at_once(self, make_controller, monkeypatch):
         controller = self._make(make_controller, monkeypatch)
-        controller._bound_shortcut = app.setup_desktop.load_shortcut()
-        assert controller._tray_icon.isVisible()
+        controller.shortcut.bound = setup_desktop.load_shortcut()
+        assert controller.tray.qt.isVisible()
 
-        app.setup_desktop.save_tray_toggles({"tray": False})
+        setup_desktop.save_tray_toggles({"tray": False})
         controller._on_settings_saved()
-        assert not controller._tray_icon.isVisible()
+        assert not controller.tray.qt.isVisible()
 
-        app.setup_desktop.save_tray_toggles({"tray": True})
+        setup_desktop.save_tray_toggles({"tray": True})
         controller._on_settings_saved()
-        assert controller._tray_icon.isVisible()
+        assert controller.tray.qt.isVisible()
 
     def test_a_hidden_icon_shows_no_balloon_where_the_desktop_notifies(
         self, make_controller, monkeypatch
@@ -7015,13 +7032,13 @@ class TestTheTrayToggles:
         controller = self._make(make_controller, monkeypatch, tray=False)
         sent = []
         monkeypatch.setattr(
-            app.platform.current, "notify", lambda *args: sent.append(args) or True
+            platform.current, "notify", lambda *args: sent.append(args) or True
         )
 
-        controller._warn("something happened")
+        controller.notices.warn("something happened")
 
         assert sent == [("Snipux", "something happened")]
-        assert not controller._tray_icon.isVisible()
+        assert not controller.tray.qt.isVisible()
 
     def test_where_it_does_not_the_icon_is_up_for_the_balloon_only(
         self, make_controller, monkeypatch
@@ -7029,29 +7046,29 @@ class TestTheTrayToggles:
         controller = self._make(make_controller, monkeypatch, tray=False)
         shown = []
         monkeypatch.setattr(
-            controller._tray_icon, "showMessage", lambda *args: shown.append(args)
+            controller.tray.qt, "showMessage", lambda *args: shown.append(args)
         )
 
-        controller._warn("something happened")
-        assert shown and controller._tray_icon.isVisible()
+        controller.notices.warn("something happened")
+        assert shown and controller.tray.qt.isVisible()
 
-        controller._balloon_timer.timeout.emit()
-        assert not controller._tray_icon.isVisible()
+        controller.tray._balloon_timer.timeout.emit()
+        assert not controller.tray.qt.isVisible()
 
     def test_recent_saves_can_be_left_out_of_the_menu(
         self, make_controller, monkeypatch, tmp_path
     ):
         path = tmp_path / "snip.png"
         path.write_bytes(b"x")
-        app.setup_desktop.add_recent_capture(path)
+        setup_desktop.add_recent_capture(path)
         controller = self._make(make_controller, monkeypatch, recent=False)
-        rows = lambda: [action.text() for action in controller._tray_menu.actions()]  # noqa: E731
+        rows = lambda: [action.text() for action in controller.menu.qt.actions()]  # noqa: E731
         assert "Recent saves" not in rows()
         # Out of the menu, not forgotten.
-        assert app.setup_desktop.load_recent_captures() == [path]
+        assert setup_desktop.load_recent_captures() == [path]
 
-        app.setup_desktop.save_tray_toggles({"recent": True})
-        controller._bound_shortcut = app.setup_desktop.load_shortcut()
+        setup_desktop.save_tray_toggles({"recent": True})
+        controller.shortcut.bound = setup_desktop.load_shortcut()
         controller._on_settings_saved()
         assert "Recent saves" in rows()
 
@@ -7068,19 +7085,19 @@ class TestAppControllerTrayEditor:
     def test_it_opens_the_editor_window(self, make_controller):
         controller = self._make(make_controller)
 
-        controller.editor_action.trigger()
+        controller.menu.editor_action.trigger()
 
-        assert controller._editor.isVisible()
-        assert controller._editor.pages == []
+        assert controller.editors.window.isVisible()
+        assert controller.editors.window.pages == []
 
     def test_a_second_click_raises_the_one_already_open(self, make_controller):
         controller = self._make(make_controller)
-        controller.editor_action.trigger()
-        first = controller._editor
+        controller.menu.editor_action.trigger()
+        first = controller.editors.window
 
-        controller.editor_action.trigger()
+        controller.menu.editor_action.trigger()
 
-        assert controller._editor is first
+        assert controller.editors.window is first
 
 
 class TestAppControllerRecentCaptures:
@@ -7094,7 +7111,7 @@ class TestAppControllerRecentCaptures:
         )
 
     def _recent_texts(self, controller):
-        return [action.text() for action in controller._recent_menu.actions()]
+        return [action.text() for action in controller.saves_menu.qt.actions()]
 
     def _start_a_recording(self, make_controller, monkeypatch, after="save"):
         # Duplicated from TestAppControllerLandingRecording's own helper,
@@ -7118,7 +7135,7 @@ class TestAppControllerRecentCaptures:
     def test_nothing_appears_in_the_tray_menu_with_an_empty_list(self, make_controller):
         controller = self._make(make_controller)
 
-        assert controller._recent_menu.menuAction() not in controller._tray_menu.actions()
+        assert controller.saves_menu.qt.menuAction() not in controller.menu.qt.actions()
         assert self._recent_texts(controller) == []
 
     def test_a_still_with_a_file_is_added_newest_first(self, make_controller, tmp_path):
@@ -7128,11 +7145,11 @@ class TestAppControllerRecentCaptures:
         second = tmp_path / "Screenshot from 2026-09-16 10-05-00.png"
         second.write_bytes(b"two")
 
-        controller._on_captured(make_image(), first)
-        controller._on_captured(make_image(), second)
+        controller.captured.on_captured(make_image(), first)
+        controller.captured.on_captured(make_image(), second)
 
         assert self._recent_texts(controller) == [second.name, first.name]
-        assert controller._recent_menu.menuAction() in controller._tray_menu.actions()
+        assert controller.saves_menu.qt.menuAction() in controller.menu.qt.actions()
 
     def test_starting_up_lists_recent_saves_without_decoding_them(
         self, make_controller, tmp_path, monkeypatch
@@ -7144,7 +7161,7 @@ class TestAppControllerRecentCaptures:
         setup_desktop.save_recent_captures([saved])
         decoded = []
         monkeypatch.setattr(
-            app.history, "saved_thumbnail", lambda path: decoded.append(path)
+            history, "saved_thumbnail", lambda path: decoded.append(path)
         )
 
         controller = self._make(make_controller)
@@ -7160,9 +7177,9 @@ class TestAppControllerRecentCaptures:
         setup_desktop.save_recent_captures([saved])
         controller = self._make(make_controller)
 
-        controller._tray_menu.aboutToShow.emit()
+        controller.menu.qt.aboutToShow.emit()
 
-        assert not controller._recent_menu.actions()[0].icon().isNull()
+        assert not controller.saves_menu.qt.actions()[0].icon().isNull()
 
     def test_a_snip_just_saved_is_not_decoded_again_for_its_row(
         self, make_controller, tmp_path, monkeypatch
@@ -7175,18 +7192,18 @@ class TestAppControllerRecentCaptures:
         def never(*_args):
             raise AssertionError("the saved file was read back")
 
-        monkeypatch.setattr(app.history, "QImageReader", never)
-        controller._on_captured(image, saved)
+        monkeypatch.setattr(history, "QImageReader", never)
+        controller.captured.on_captured(image, saved)
 
-        assert not controller._recent_menu.actions()[0].icon().isNull()
+        assert not controller.saves_menu.qt.actions()[0].icon().isNull()
 
     def test_a_clipboard_only_still_adds_nothing(self, make_controller):
         controller = self._make(make_controller)
 
-        controller._on_captured(make_image(), None)
+        controller.captured.on_captured(make_image(), None)
 
         assert self._recent_texts(controller) == []
-        assert controller._recent_menu.menuAction() not in controller._tray_menu.actions()
+        assert controller.saves_menu.qt.menuAction() not in controller.menu.qt.actions()
 
     def test_a_row_names_the_filename_not_the_full_path(self, make_controller, tmp_path):
         controller = self._make(make_controller)
@@ -7195,7 +7212,7 @@ class TestAppControllerRecentCaptures:
         path = nested / "snip.png"
         path.write_bytes(b"x")
 
-        controller._on_captured(make_image(), path)
+        controller.captured.on_captured(make_image(), path)
 
         assert self._recent_texts(controller) == ["snip.png"]
 
@@ -7206,7 +7223,7 @@ class TestAppControllerRecentCaptures:
             path = tmp_path / f"snip-{index}.png"
             path.write_bytes(b"x")
             paths.append(path)
-            controller._on_captured(make_image(), path)
+            controller.captured.on_captured(make_image(), path)
 
         newest_first = list(reversed(paths[-setup_desktop.RECENT_CAPTURES_MAX :]))
         assert self._recent_texts(controller) == [p.name for p in newest_first]
@@ -7217,11 +7234,11 @@ class TestAppControllerRecentCaptures:
         controller = self._make(make_controller)
         path = tmp_path / "snip.png"
         path.write_bytes(b"x")
-        controller._on_captured(make_image(), path)
+        controller.captured.on_captured(make_image(), path)
         opened = []
-        monkeypatch.setattr(app.QDesktopServices, "openUrl", lambda url: opened.append(url))
+        monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
 
-        controller._recent_menu.actions()[0].trigger()
+        controller.saves_menu.qt.actions()[0].trigger()
 
         assert len(opened) == 1
         # As paths, not strings: Qt spells a Windows path with forward
@@ -7234,16 +7251,16 @@ class TestAppControllerRecentCaptures:
         controller = self._make(make_controller)
         path = tmp_path / "snip.png"
         path.write_bytes(b"x")
-        controller._on_captured(make_image(), path)
+        controller.captured.on_captured(make_image(), path)
         path.unlink()
 
         # aboutToShow, not another capture landing -- see the ticket's own
         # Context note on why the rebuild can't rely on this signal alone,
         # covered separately by the "capture lands" tests above.
-        controller._tray_menu.aboutToShow.emit()
+        controller.menu.qt.aboutToShow.emit()
 
         assert self._recent_texts(controller) == []
-        assert controller._recent_menu.menuAction() not in controller._tray_menu.actions()
+        assert controller.saves_menu.qt.menuAction() not in controller.menu.qt.actions()
         assert setup_desktop.load_recent_captures() == []
 
     def test_clicking_a_row_whose_file_vanished_since_the_last_rebuild_removes_it_with_a_toast(
@@ -7252,13 +7269,13 @@ class TestAppControllerRecentCaptures:
         controller = self._make(make_controller)
         path = tmp_path / "snip.png"
         path.write_bytes(b"x")
-        controller._on_captured(make_image(), path)
-        action = controller._recent_menu.actions()[0]
+        controller.captured.on_captured(make_image(), path)
+        action = controller.saves_menu.qt.actions()[0]
         path.unlink()  # vanished after the rebuild, before the click
         opened = []
-        monkeypatch.setattr(app.QDesktopServices, "openUrl", lambda url: opened.append(url))
+        monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
 
         action.trigger()
 
@@ -7273,7 +7290,7 @@ class TestAppControllerRecentCaptures:
     ):
         controller, _backend = self._start_a_recording(make_controller, monkeypatch, after="save")
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         # The actual recording, not config.json's own directory (the Recent
         # list this test is exercising lives there too).
@@ -7287,9 +7304,9 @@ class TestAppControllerRecentCaptures:
         # Never the real player: it would load the fake recording's bytes into
         # a media backend, which on Windows takes the test process down.
         opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
+        monkeypatch.setattr(controller.editors, "open_player", opened.append)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         landed = next(p for p in tmp_path.iterdir() if p.is_file())
         assert opened == [landed]
@@ -7301,9 +7318,9 @@ class TestAppControllerRecentCaptures:
         controller, _backend = self._start_a_recording(
             make_controller, monkeypatch, after="instant"
         )
-        monkeypatch.setattr(app, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: None, lambda editor: None)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert self._recent_texts(controller) == []
         assert list(tmp_path.iterdir()) == []
@@ -7312,7 +7329,7 @@ class TestAppControllerRecentCaptures:
         controller = self._make(make_controller)
         path = tmp_path / "snip.png"
         path.write_bytes(b"x")
-        controller._on_captured(make_image(), path)
+        controller.captured.on_captured(make_image(), path)
 
         fresh = self._make(make_controller)
 
@@ -7334,7 +7351,7 @@ class TestAppControllerIcon:
         # The old placeholder was a single 32x32 solid-colour QPixmap --
         # more than one available size only happens once real multi-size
         # artwork has been loaded.
-        assert len(controller._tray_icon.icon().availableSizes()) > 1
+        assert len(controller.tray.qt.icon().availableSizes()) > 1
 
     def test_sets_the_applications_window_icon_from_the_same_artwork(
         self, make_controller
@@ -7345,21 +7362,21 @@ class TestAppControllerIcon:
 
         window_icon = QApplication.instance().windowIcon()
         assert not window_icon.isNull()
-        assert window_icon.cacheKey() == controller._tray_icon.icon().cacheKey()
+        assert window_icon.cacheKey() == controller.tray.qt.icon().cacheKey()
 
     def test_tray_still_starts_when_the_artwork_cannot_be_loaded(
         self, make_controller, monkeypatch, tmp_path
     ):
         # AC: a broken/missing icon must not stop the tray -- and the whole
         # resident process -- from starting.
-        monkeypatch.setattr(app, "_LOGO_DIR", tmp_path / "no-such-dir")
+        monkeypatch.setattr(artwork, "_LOGO_DIR", tmp_path / "no-such-dir")
 
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        assert not controller._tray_icon.icon().isNull()
-        assert controller.snip_action.text() == "Snip"
+        assert not controller.tray.qt.icon().isNull()
+        assert controller.menu.snip_action.text() == "Snip"
 
 
 class TestNoSystemTray:
@@ -7382,7 +7399,7 @@ class TestNoSystemTray:
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        assert controller._tray_icon.isVisible() is True
+        assert controller.tray.qt.isVisible() is True
 
     def test_tray_icon_is_not_shown_when_no_tray_is_available(self, make_controller, monkeypatch):
         monkeypatch.setattr(
@@ -7393,7 +7410,7 @@ class TestNoSystemTray:
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        assert controller._tray_icon.isVisible() is False
+        assert controller.tray.qt.isVisible() is False
 
     def test_prints_once_on_stdout_when_no_tray_is_available(
         self, make_controller, monkeypatch, capsys
@@ -7440,7 +7457,7 @@ class TestNoSystemTray:
 
         controller.start_capture()
 
-        assert isinstance(controller._overlay, OverlayWindow)
+        assert isinstance(controller.overlay.window, OverlayWindow)
 
     def test_capture_failure_is_still_reported_on_stdout_with_no_tray_available(
         self, make_controller, monkeypatch, capsys
@@ -7461,7 +7478,7 @@ class TestNoSystemTray:
         capsys.readouterr()  # discard the "no tray available" notice from __init__
         show_message_calls = []
         monkeypatch.setattr(
-            controller._tray_icon,
+            controller.tray.qt,
             "showMessage",
             lambda *args, **kwargs: show_message_calls.append(args),
         )
@@ -7520,7 +7537,7 @@ class TestRunResidentApp:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
 
         state = make_transport_state()
         transport = FakeTransport(state)
@@ -7535,7 +7552,7 @@ class TestRunResidentApp:
             # rather than just returning app.exec()'s value by coincidence.
             assert state["primary_on_request"] is not None
         finally:
-            created[0]._tray_icon.hide()
+            created[0].tray.qt.hide()
 
     def test_running_resident_for_the_first_time_runs_first_launch_setup(self, monkeypatch):
         # AC: "the first launch installs the desktop integration and binds
@@ -7556,7 +7573,7 @@ class TestRunResidentApp:
             def run_first_launch_setup(self):
                 calls.append(True)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
 
         state = make_transport_state()
         transport = FakeTransport(state)
@@ -7567,7 +7584,7 @@ class TestRunResidentApp:
             assert result == 0
             assert calls == [True]
         finally:
-            created[0]._tray_icon.hide()
+            created[0].tray.qt.hide()
 
     def test_running_resident_calls_ensure_stable_install(self, monkeypatch):
         # SNX-103: proves _become_resident() reaches
@@ -7581,7 +7598,7 @@ class TestRunResidentApp:
 
         calls = []
         monkeypatch.setattr(
-            app.platform.current, "ensure_stable_install", lambda: calls.append(True) or None
+            platform.current, "ensure_stable_install", lambda: calls.append(True) or None
         )
 
         created = []
@@ -7591,7 +7608,7 @@ class TestRunResidentApp:
                 super().__init__(*args, **kwargs)
                 created.append(self)
 
-        monkeypatch.setattr(app, "AppController", TrackingAppController)
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
 
         state = make_transport_state()
         transport = FakeTransport(state)
@@ -7602,7 +7619,7 @@ class TestRunResidentApp:
             assert result == 0
             assert calls == [True]
         finally:
-            created[0]._tray_icon.hide()
+            created[0].tray.qt.hide()
 
 
 class TestShortcutFlag:
@@ -7611,7 +7628,7 @@ class TestShortcutFlag:
     def test_is_passed_through_to_install_desktop_integration(self, monkeypatch):
         seen = {}
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_desktop_integration",
             lambda **kwargs: seen.update(kwargs) or 0,
         )
@@ -7622,7 +7639,7 @@ class TestShortcutFlag:
     def test_setup_alone_passes_none_so_the_stored_value_wins(self, monkeypatch):
         seen = {}
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_desktop_integration",
             lambda **kwargs: seen.update(kwargs) or 0,
         )
@@ -7649,14 +7666,14 @@ class TestTheQuitTimeUnbindDoesNotOutliveItsTest:
     def test_a_later_quit_does_not_run_it(self, make_controller, monkeypatch):
         ran = []
         monkeypatch.setattr(
-            type(app.platform.current), "unbind_shortcut",
+            type(platform.current), "unbind_shortcut",
             lambda self: ran.append(1) or "", raising=False,
         )
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
-        monkeypatch.setattr(app.platform.current, "bind_shortcut", lambda shortcut=None: "")
+        monkeypatch.setattr(platform.current, "bind_shortcut", lambda shortcut=None: "")
         monkeypatch.setattr(
-            app.platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         controller.install_hotkey_listener()
@@ -7686,7 +7703,7 @@ class TestWindowsHotkeyIntegration:
     """
 
     def test_is_a_no_op_when_unavailable(self, make_controller, monkeypatch):
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
         install_calls = []
         monkeypatch.setattr(
             QApplication, "installNativeEventFilter", lambda self, f: install_calls.append(f)
@@ -7695,33 +7712,33 @@ class TestWindowsHotkeyIntegration:
 
         controller.install_hotkey_listener()
 
-        assert controller.hotkey_filter is None
+        assert controller.shortcut.hotkey_filter is None
         assert install_calls == []
 
     def test_installs_a_filter_and_registers_the_default_shortcut(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         install_calls = []
         monkeypatch.setattr(
             QApplication, "installNativeEventFilter", lambda self, f: install_calls.append(f)
         )
         bind_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "bind_shortcut",
             lambda shortcut=None: bind_calls.append(shortcut)
             or "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            app.platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
         controller.install_hotkey_listener()
 
-        assert isinstance(controller.hotkey_filter, app.HotkeyEventFilter)
-        assert install_calls == [controller.hotkey_filter]
+        assert isinstance(controller.shortcut.hotkey_filter, HotkeyEventFilter)
+        assert install_calls == [controller.shortcut.hotkey_filter]
         # No shortcut passed explicitly -- bind_shortcut()'s own default
         # (fall back to setup_desktop.load_shortcut(), Control+Alt+S the
         # first time) must reach it untouched, the same contract
@@ -7731,16 +7748,16 @@ class TestWindowsHotkeyIntegration:
     def test_a_clash_at_startup_is_reported_through_the_tray_by_name(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
         clash_message = (
             "Control+Alt+S is already in use by another application -- "
             "snipux cannot use it too."
         )
         monkeypatch.setattr(
-            app.platform.current, "bind_shortcut", lambda shortcut=None: clash_message
+            platform.current, "bind_shortcut", lambda shortcut=None: clash_message
         )
-        monkeypatch.setattr(app.platform.current, "registered_shortcut", None, raising=False)
+        monkeypatch.setattr(platform.current, "registered_shortcut", None, raising=False)
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
         )
@@ -7763,15 +7780,15 @@ class TestWindowsHotkeyIntegration:
         # bind at every startup is not worth a balloon every time -- see
         # TestSnipFlag's own tray-message assertions, which this would
         # otherwise silently inflate.
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "bind_shortcut",
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            app.platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
         )
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
@@ -7793,15 +7810,15 @@ class TestWindowsHotkeyIntegration:
         # is no window/focus concept anywhere in reaching start_capture()
         # this way, which is the whole point of a WM_HOTKEY thread message
         # rather than a window event.
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "bind_shortcut",
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            app.platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
         )
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         controller = make_controller(
@@ -7812,9 +7829,9 @@ class TestWindowsHotkeyIntegration:
         controller.install_hotkey_listener()
         msg = windows_platform._MSG(message=windows_platform._WM_HOTKEY)
 
-        controller.hotkey_filter.nativeEventFilter(b"windows_generic_MSG", ctypes.addressof(msg))
+        controller.shortcut.hotkey_filter.nativeEventFilter(b"windows_generic_MSG", ctypes.addressof(msg))
 
-        assert isinstance(controller._overlay, OverlayWindow)
+        assert isinstance(controller.overlay.window, OverlayWindow)
 
     def test_settings_saved_rebinds_through_the_platform_seam_on_windows(
         self, make_controller, monkeypatch
@@ -7823,17 +7840,17 @@ class TestWindowsHotkeyIntegration:
         # app -- via platform.current.bind_shortcut(), not the Linux-only
         # setup_desktop.bind_gnome_shortcut() path _on_settings_saved()
         # otherwise takes.
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: True))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         bind_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "bind_shortcut",
             lambda shortcut=None: bind_calls.append(shortcut)
             or "Bound Control+Alt+X to start a snip.",
         )
         gnome_calls = []
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "bind_gnome_shortcut",
             lambda *a, **k: gnome_calls.append(a) or "unused",
         )
@@ -7847,16 +7864,16 @@ class TestWindowsHotkeyIntegration:
     def test_settings_saved_rebinds_through_the_platform_seam_on_linux(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
         bind_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "bind_shortcut",
             lambda shortcut=None: bind_calls.append(shortcut)
             or "Bound Control+Alt+S in Hyprland.",
         )
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "bind_gnome_shortcut",
             lambda *a, **k: pytest.fail("Settings bypassed the platform seam"),
         )
@@ -7873,10 +7890,10 @@ class TestWindowsHotkeyIntegration:
     ):
         # Rebinding on every Save put back a shortcut changed since in
         # GNOME's own settings. One that failed to take is tried again.
-        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+        monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
         bound = []
         monkeypatch.setattr(
-            app.platform.current, "bind_shortcut", lambda shortcut=None: bound.append(1) or reports
+            platform.current, "bind_shortcut", lambda shortcut=None: bound.append(1) or reports
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         controller.open_settings()
@@ -7884,15 +7901,15 @@ class TestWindowsHotkeyIntegration:
         controller._on_settings_saved()
         assert bound == []
 
-        app.setup_desktop.save_shortcut("Control+Alt+K")
+        setup_desktop.save_shortcut("Control+Alt+K")
         controller._on_settings_saved()
         controller._on_settings_saved()
-        controller._settings.close()
+        controller.settings.dialog.close()
         controller.open_settings()
         controller._on_settings_saved()
 
         assert len(bound) == (1 if reports.startswith("Bound") else 3)
-        controller._settings.close()
+        controller.settings.dialog.close()
 
 
 class TestRunFirstLaunchSetup:
@@ -7908,7 +7925,7 @@ class TestRunFirstLaunchSetup:
     def test_skips_and_touches_nothing_once_already_recorded_complete(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
 
         def install_must_not_be_called(**kwargs):
             raise AssertionError(
@@ -7916,7 +7933,7 @@ class TestRunFirstLaunchSetup:
             )
 
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", install_must_not_be_called
+            platform.current, "install_desktop_integration", install_must_not_be_called
         )
 
         def save_must_not_be_called(enabled, cd=None):
@@ -7924,10 +7941,10 @@ class TestRunFirstLaunchSetup:
                 "save_setup_complete() must not rewrite an already-complete record"
             )
 
-        monkeypatch.setattr(app.setup_desktop, "save_setup_complete", save_must_not_be_called)
+        monkeypatch.setattr(setup_desktop, "save_setup_complete", save_must_not_be_called)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         report_calls = []
-        monkeypatch.setattr(controller, "_report_shortcut", lambda message: report_calls.append(message))
+        monkeypatch.setattr(controller.notices, "say", lambda message: report_calls.append(message))
 
         controller.run_first_launch_setup()  # must not raise
 
@@ -7936,18 +7953,18 @@ class TestRunFirstLaunchSetup:
     def test_a_shortcut_that_was_not_bound_is_not_announced(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
 
-        monkeypatch.setattr(app.platform.current, "shortcut_problem", None)
+        monkeypatch.setattr(platform.current, "shortcut_problem", None)
 
         def install(**kwargs):
-            app.platform.current.shortcut_problem = "it is already taken"
+            platform.current.shortcut_problem = "it is already taken"
             return 0
 
-        monkeypatch.setattr(app.platform.current, "install_desktop_integration", install)
+        monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
 
         controller.run_first_launch_setup()
 
@@ -7957,16 +7974,16 @@ class TestRunFirstLaunchSetup:
     def test_a_setup_that_failed_is_not_announced_as_done(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
-        monkeypatch.setattr(app.platform.current, "shortcut_problem", None)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(platform.current, "shortcut_problem", None)
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", lambda **kwargs: 1
+            platform.current, "install_desktop_integration", lambda **kwargs: 1
         )
         targets = []
-        monkeypatch.setattr(app.setup_desktop, "save_integration_target", targets.append)
+        monkeypatch.setattr(setup_desktop, "save_integration_target", targets.append)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
 
         controller.run_first_launch_setup()
 
@@ -7976,21 +7993,21 @@ class TestRunFirstLaunchSetup:
     def test_an_upgrade_that_cannot_rebind_the_shortcut_says_so(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
         monkeypatch.setattr(
-            app.AppController, "_integration_target", staticmethod(lambda: "/new/snipux")
+            first_launch, "integration_target", lambda: "/new/snipux"
         )
-        monkeypatch.setattr(app.setup_desktop, "load_integration_target", lambda cd=None: "/old")
-        monkeypatch.setattr(app.platform.current, "shortcut_problem", None)
+        monkeypatch.setattr(setup_desktop, "load_integration_target", lambda cd=None: "/old")
+        monkeypatch.setattr(platform.current, "shortcut_problem", None)
 
         def install(**kwargs):
-            app.platform.current.shortcut_problem = "gsettings not found"
+            platform.current.shortcut_problem = "gsettings not found"
             return 0
 
-        monkeypatch.setattr(app.platform.current, "install_desktop_integration", install)
+        monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
 
         controller.run_first_launch_setup()
 
@@ -8003,16 +8020,16 @@ class TestRunFirstLaunchSetup:
     def test_installs_desktop_integration_and_records_completion_on_first_run(
         self, make_controller, monkeypatch
     ):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
         install_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_desktop_integration",
             lambda **kwargs: install_calls.append(kwargs) or 0,
         )
         save_calls = []
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "save_setup_complete",
             lambda enabled, cd=None: save_calls.append(enabled) or True,
         )
@@ -8020,12 +8037,12 @@ class TestRunFirstLaunchSetup:
 
         recorded = []
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "save_integration_target",
             lambda target, cd=None: recorded.append(target) or True,
         )
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/opt/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/opt/snipux")
         )
 
         controller.run_first_launch_setup()
@@ -8037,10 +8054,10 @@ class TestRunFirstLaunchSetup:
         assert recorded == [str(Path("/opt/snipux"))]
 
     def test_reports_what_it_set_up_and_how_to_change_it(self, make_controller, monkeypatch):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
-        monkeypatch.setattr(app.platform.current, "install_desktop_integration", lambda **kwargs: 0)
-        monkeypatch.setattr(app.setup_desktop, "save_setup_complete", lambda enabled, cd=None: True)
-        monkeypatch.setattr(app.setup_desktop, "load_shortcut", lambda cd=None: "Control+Alt+S")
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(platform.current, "install_desktop_integration", lambda **kwargs: 0)
+        monkeypatch.setattr(setup_desktop, "save_setup_complete", lambda enabled, cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_shortcut", lambda cd=None: "Control+Alt+S")
         monkeypatch.setattr(QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True))
         calls = []
         monkeypatch.setattr(
@@ -8065,17 +8082,17 @@ class TestRunFirstLaunchSetup:
         # from starting" -- macOS (SNX-85) has nothing behind the seam yet,
         # and any future platform in the same state must behave the same
         # way: reported, not fatal.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
 
         def raise_unimplemented(**kwargs):
-            raise app.platform.UnimplementedPlatformError("macOS", "install_desktop_integration")
+            raise platform.UnimplementedPlatformError("macOS", "install_desktop_integration")
 
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", raise_unimplemented
+            platform.current, "install_desktop_integration", raise_unimplemented
         )
         save_calls = []
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "save_setup_complete",
             lambda enabled, cd=None: save_calls.append(enabled) or True,
         )
@@ -8106,28 +8123,28 @@ class TestRunFirstLaunchSetup:
         # runs -- so the next login silently brings back the version the
         # user just replaced. Setup has run, so the "already complete"
         # record alone can never notice.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
         monkeypatch.setattr(
-            app.setup_desktop, "load_integration_target", lambda cd=None: str(Path("/old/snipux"))
+            setup_desktop, "load_integration_target", lambda cd=None: str(Path("/old/snipux"))
         )
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/new/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/new/snipux")
         )
         install_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_desktop_integration",
             lambda **kwargs: install_calls.append(kwargs) or 0,
         )
         recorded = []
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "save_integration_target",
             lambda target, cd=None: recorded.append(target) or True,
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         report_calls = []
-        monkeypatch.setattr(controller, "_report_shortcut", report_calls.append)
+        monkeypatch.setattr(controller.notices, "say", report_calls.append)
 
         controller.run_first_launch_setup()
 
@@ -8142,19 +8159,19 @@ class TestRunFirstLaunchSetup:
         # Everyone upgrading from a build that predates this record has an
         # empty one, and no way to know whether their entries are stale --
         # so they get the one rewrite that makes them right, once.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
-        monkeypatch.setattr(app.setup_desktop, "load_integration_target", lambda cd=None: "")
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_integration_target", lambda cd=None: "")
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/new/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/new/snipux")
         )
         install_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_desktop_integration",
             lambda **kwargs: install_calls.append(kwargs) or 0,
         )
         monkeypatch.setattr(
-            app.setup_desktop, "save_integration_target", lambda target, cd=None: True
+            setup_desktop, "save_integration_target", lambda target, cd=None: True
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
@@ -8168,19 +8185,19 @@ class TestRunFirstLaunchSetup:
         # The overwhelmingly common launch. Rewriting shortcuts and icons on
         # every startup would be work nobody asked for, on the path that
         # decides how fast snipux is there after login.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/here/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/here/snipux")
         )
         monkeypatch.setattr(
-            app.setup_desktop, "load_integration_target", lambda cd=None: str(Path("/here/snipux"))
+            setup_desktop, "load_integration_target", lambda cd=None: str(Path("/here/snipux"))
         )
 
         def install_must_not_be_called(**kwargs):
             raise AssertionError("install_desktop_integration() must not re-run for the same build")
 
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", install_must_not_be_called
+            platform.current, "install_desktop_integration", install_must_not_be_called
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
@@ -8192,29 +8209,29 @@ class TestRunFirstLaunchSetup:
         # the first launch, with nobody having to run --setup again -- and
         # nothing else is rewritten, so a shortcut rebound in GNOME or an
         # autostart entry the user deleted stays the way they left it.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/here/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/here/snipux")
         )
         monkeypatch.setattr(
-            app.setup_desktop, "load_integration_target", lambda cd=None: str(Path("/here/snipux"))
+            setup_desktop, "load_integration_target", lambda cd=None: str(Path("/here/snipux"))
         )
-        monkeypatch.setattr(app.setup_desktop, "load_integration_revision", lambda cd=None: 1)
+        monkeypatch.setattr(setup_desktop, "load_integration_revision", lambda cd=None: 1)
         def full_setup_must_not_run(**kwargs):
             raise AssertionError("a revision-only upgrade must not redo the shortcut or autostart")
 
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", full_setup_must_not_run
+            platform.current, "install_desktop_integration", full_setup_must_not_run
         )
         editor_calls = []
         monkeypatch.setattr(
-            app.platform.current,
+            platform.current,
             "install_editor_integration",
             lambda: editor_calls.append(True) or 0,
         )
         revisions = []
         monkeypatch.setattr(
-            app.setup_desktop,
+            setup_desktop,
             "save_integration_revision",
             lambda revision, cd=None: revisions.append(revision) or True,
         )
@@ -8223,23 +8240,23 @@ class TestRunFirstLaunchSetup:
         controller.run_first_launch_setup()
 
         assert editor_calls == [True]
-        assert revisions == [app.setup_desktop.INTEGRATION_REVISION]
+        assert revisions == [setup_desktop.INTEGRATION_REVISION]
 
     def test_a_failed_editor_setup_is_tried_again_next_launch(self, make_controller, monkeypatch):
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/here/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/here/snipux")
         )
         monkeypatch.setattr(
-            app.setup_desktop, "load_integration_target", lambda cd=None: str(Path("/here/snipux"))
+            setup_desktop, "load_integration_target", lambda cd=None: str(Path("/here/snipux"))
         )
-        monkeypatch.setattr(app.setup_desktop, "load_integration_revision", lambda cd=None: 1)
-        monkeypatch.setattr(app.platform.current, "install_editor_integration", lambda: 1)
+        monkeypatch.setattr(setup_desktop, "load_integration_revision", lambda cd=None: 1)
+        monkeypatch.setattr(platform.current, "install_editor_integration", lambda: 1)
 
         def must_not_record(revision, cd=None):
             raise AssertionError("a failed setup must not be recorded as done")
 
-        monkeypatch.setattr(app.setup_desktop, "save_integration_revision", must_not_record)
+        monkeypatch.setattr(setup_desktop, "save_integration_revision", must_not_record)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
         controller.run_first_launch_setup()  # must not raise
@@ -8251,17 +8268,17 @@ class TestRunFirstLaunchSetup:
         # this build lives -- which is not evidence that the entries are
         # wrong, and rewriting them with a guess would be worse than the
         # stale entry it is trying to fix.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
-        monkeypatch.setattr(app.setup_desktop, "find_console_script", lambda name="snipux": None)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "find_console_script", lambda name="snipux": None)
         monkeypatch.setattr(
-            app.setup_desktop, "load_integration_target", lambda cd=None: str(Path("/old/snipux"))
+            setup_desktop, "load_integration_target", lambda cd=None: str(Path("/old/snipux"))
         )
 
         def install_must_not_be_called(**kwargs):
             raise AssertionError("install_desktop_integration() must not run on a guess")
 
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", install_must_not_be_called
+            platform.current, "install_desktop_integration", install_must_not_be_called
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
@@ -8274,25 +8291,25 @@ class TestRunFirstLaunchSetup:
         # record must not turn that into a crash on the resident launch --
         # the same "a step that cannot run does not stop the app" rule the
         # first-run branch above already follows.
-        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: True)
         monkeypatch.setattr(
-            app.setup_desktop, "find_console_script", lambda name="snipux": Path("/new/snipux")
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/new/snipux")
         )
         monkeypatch.setattr(
-            app.setup_desktop, "load_integration_target", lambda cd=None: str(Path("/old/snipux"))
+            setup_desktop, "load_integration_target", lambda cd=None: str(Path("/old/snipux"))
         )
 
         def raise_unimplemented(**kwargs):
-            raise app.platform.UnimplementedPlatformError("macOS", "install_desktop_integration")
+            raise platform.UnimplementedPlatformError("macOS", "install_desktop_integration")
 
         monkeypatch.setattr(
-            app.platform.current, "install_desktop_integration", raise_unimplemented
+            platform.current, "install_desktop_integration", raise_unimplemented
         )
 
         def save_must_not_be_called(target, cd=None):
             raise AssertionError("nothing was re-pointed, so there is nothing to record")
 
-        monkeypatch.setattr(app.setup_desktop, "save_integration_target", save_must_not_be_called)
+        monkeypatch.setattr(setup_desktop, "save_integration_target", save_must_not_be_called)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
         controller.run_first_launch_setup()  # must not raise
@@ -8317,7 +8334,7 @@ class TestACaptureIsConfirmed:
 
     def _reported(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return said
 
     def test_a_copy_says_so(self, make_controller, monkeypatch):
@@ -8327,9 +8344,9 @@ class TestACaptureIsConfirmed:
         controller = self._controller(make_controller)
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
         assert said == ["Copied to clipboard"]
 
@@ -8348,15 +8365,15 @@ class TestACaptureIsConfirmed:
         controller = self._controller(make_controller)
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
         QGuiApplication.clipboard().clear()
 
-        controller._overlay.save()
+        controller.overlay.window.save()
 
         assert len(said) == 1
         assert "Could not save" in said[0] and "access denied" in said[0]
         assert QGuiApplication.clipboard().image().size() == QSize(100, 80)
-        for review in controller._reviews:
+        for review in controller.editors.reviews:
             review.discard_unsaved_work()
             review.close()
 
@@ -8375,13 +8392,13 @@ class TestACaptureIsConfirmed:
         controller = self._controller(make_controller)
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.save()
+        controller.overlay.window.save()
 
         assert any("Could not save" in line for line in said)
-        assert len(controller._reviews) == 1
-        for review in controller._reviews:
+        assert len(controller.editors.reviews) == 1
+        for review in controller.editors.reviews:
             review.discard_unsaved_work()
             review.close()
 
@@ -8395,7 +8412,7 @@ class TestACaptureIsConfirmed:
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
 
-        controller._overlay._commit_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window._commit_selection(QRect(10, 10, 100, 80))
 
         assert said == ["Copied to clipboard"]
 
@@ -8403,13 +8420,13 @@ class TestACaptureIsConfirmed:
         monkeypatch.setattr(
             overlay_module.setup_desktop, "load_after_capture", lambda cd=None: "save"
         )
-        monkeypatch.setattr(app.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         controller = self._controller(make_controller)
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.save()
+        controller.overlay.window.save()
 
         assert len(said) == 1
         # The configured save folder -- `_recordings_land_in_a_temp_folder`
@@ -8426,9 +8443,9 @@ class TestACaptureIsConfirmed:
         controller = self._controller(make_controller)
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.close()
+        controller.overlay.window.close()
 
         assert said == []
 
@@ -8443,11 +8460,11 @@ class TestACaptureIsConfirmed:
         controller = self._controller(make_controller)
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
-        assert len(controller._reviews) == 1
+        assert len(controller.editors.reviews) == 1
         assert said == []
 
 
@@ -8494,8 +8511,8 @@ class TestASaveLandsAfterItsOverlayHasGone:
         )
         controller.start_capture()
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
-        overlay = controller._overlay
+        monkeypatch.setattr(controller.notices, "say", said.append)
+        overlay = controller.overlay.window
         overlay.set_selection(QRect(10, 10, 100, 80))
         return overlay, said
 
@@ -8507,7 +8524,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
 
         overlay._bar.saveRequested.emit()
 
-        assert controller._overlay is None
+        assert controller.overlay.window is None
         assert said == []
         assert setup_desktop.load_recent_captures() == []
         writing.go.set()
@@ -8529,7 +8546,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         writing.go.set()
         self._landed()
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         assert len(said) == 1 and said[0].startswith("Saved to ")
 
     def test_open_shows_the_review_window_with_the_written_file(
@@ -8540,11 +8557,11 @@ class TestASaveLandsAfterItsOverlayHasGone:
         overlay, _said = self._snip(controller, monkeypatch, "edit")
 
         overlay._bar.openRequested.emit()
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         writing.go.set()
         self._landed()
 
-        [review] = controller._reviews
+        [review] = controller.editors.reviews
         [path] = writing.folder.iterdir()
         assert path.is_file()
         review.close()
@@ -8562,7 +8579,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         writing.go.set()
         self._landed()
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         newer.close()
 
     def test_a_write_that_fails_says_so_and_keeps_the_snip(
@@ -8582,7 +8599,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         # A closed overlay's copy may never reach a Wayland clipboard: the
         # snip is in a window of its own, and nothing claims it was copied.
         assert "clipboard" not in said[0]
-        [review] = controller._reviews
+        [review] = controller.editors.reviews
         assert review._canvas.rendered_image().size() == QSize(100, 80)
         # The only place it is, so closing it asks.
         assert review.has_unsaved_work
@@ -8607,21 +8624,21 @@ class TestReviewWindowIntegration:
         monkeypatch.setattr(overlay_module.setup_desktop, "load_after_capture", lambda cd=None: "clip")
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
 
     def test_a_window_opens_when_the_setting_is_on(self, make_controller, monkeypatch):
         monkeypatch.setattr(overlay_module.setup_desktop, "load_after_capture", lambda cd=None: "review")
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
-        assert len(controller._reviews) == 1
+        assert len(controller.editors.reviews) == 1
 
     def test_cancelling_a_snip_opens_nothing(self, make_controller, monkeypatch):
         # Esc is not a capture. _on_captured fires from copy()/save() only,
@@ -8629,11 +8646,11 @@ class TestReviewWindowIntegration:
         monkeypatch.setattr(overlay_module.setup_desktop, "load_after_capture", lambda cd=None: "review")
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.close()
+        controller.overlay.window.close()
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
 
     def test_the_setting_is_read_fresh_for_each_snip(self, make_controller, monkeypatch):
         # Toggling it in Settings should take effect on the next snip, not
@@ -8643,44 +8660,44 @@ class TestReviewWindowIntegration:
                             lambda cd=None: "review" if enabled[0] else "clip")
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
-        controller._overlay.copy()
-        assert controller._reviews == []
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.copy()
+        assert controller.editors.reviews == []
 
         enabled[0] = True
         # A whole new snip, not another copy off the stale overlay: the
         # chooser reads the setting when it opens, so that is the moment
         # the toggle has to be picked up. The first session has to end
         # first or start_capture just surfaces the overlay already open.
-        controller._overlay.close()
+        controller.overlay.window.close()
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
-        controller._overlay.copy()
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.copy()
 
-        assert len(controller._reviews) == 1
+        assert len(controller.editors.reviews) == 1
 
     def test_several_snips_leave_several_windows_open(self, make_controller, monkeypatch):
         monkeypatch.setattr(overlay_module.setup_desktop, "load_after_capture", lambda cd=None: "review")
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
-        controller._overlay.copy()
+        controller.overlay.window.copy()
+        controller.overlay.window.copy()
 
-        assert len(controller._reviews) == 2
+        assert len(controller.editors.reviews) == 2
 
     def test_a_closed_window_is_forgotten(self, make_controller, monkeypatch):
         # Otherwise a long session accumulates every snip it ever took.
         monkeypatch.setattr(overlay_module.setup_desktop, "load_after_capture", lambda cd=None: "review")
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
-        controller._overlay.copy()
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.copy()
 
-        controller._reviews[0].close()
+        controller.editors.reviews[0].close()
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
 
 
 class TestClosedWindowsAreReleased:
@@ -8715,11 +8732,11 @@ class TestClosedWindowsAreReleased:
 
     def test_a_closed_pin_is_gone(self, make_controller):
         controller = self._controller(make_controller)
-        controller._on_pin_requested(make_image(), QRect(10, 10, 100, 80))
+        controller.pins.show(make_image(), QRect(10, 10, 100, 80))
 
-        gone = self._close_and_let_the_loop_turn(controller._pins)
+        gone = self._close_and_let_the_loop_turn(controller.pins.windows)
 
-        assert controller._pins == []
+        assert controller.pins.windows == []
         assert gone() is None
 
     def test_a_closed_screenshot_is_gone(self, make_controller, tmp_path):
@@ -8728,11 +8745,11 @@ class TestClosedWindowsAreReleased:
         QImage(16, 9, QImage.Format.Format_RGB32).save(str(target), "PNG")
         controller.open_path(target)
 
-        gone = self._close_and_let_the_loop_turn(controller._reviews)
+        gone = self._close_and_let_the_loop_turn(controller.editors.reviews)
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         # The window is still open, so it must not be what is holding it.
-        assert controller._editor is not None
+        assert controller.editors.window is not None
         assert gone() is None
 
     def test_a_closed_recording_is_gone(self, make_controller, tmp_path):
@@ -8741,9 +8758,9 @@ class TestClosedWindowsAreReleased:
         target.write_bytes(b"")
         controller.open_path(target)
 
-        gone = self._close_and_let_the_loop_turn(controller._players)
+        gone = self._close_and_let_the_loop_turn(controller.editors.players)
 
-        assert controller._players == []
+        assert controller.editors.players == []
         assert gone() is None
 
     def test_a_closed_editor_window_takes_what_was_open_in_it(self, make_controller, tmp_path):
@@ -8751,14 +8768,14 @@ class TestClosedWindowsAreReleased:
         target = tmp_path / "shot.png"
         QImage(16, 9, QImage.Format.Format_RGB32).save(str(target), "PNG")
         controller.open_path(target)
-        page = weakref.ref(controller._reviews[0])
-        window = weakref.ref(controller._editor)
+        page = weakref.ref(controller.editors.reviews[0])
+        window = weakref.ref(controller.editors.window)
 
-        controller._editor.close()
+        controller.editors.window.close()
         QCoreApplication.processEvents()
         QCoreApplication.processEvents()
 
-        assert controller._editor is None
+        assert controller.editors.window is None
         assert (page(), window()) == (None, None)
 
 
@@ -8788,19 +8805,19 @@ class TestOpenImagePath:
         target = tmp_path / "photo.png"
         self._write_png(target, 300, 150)
 
-        controller.open_image_path(target)
+        controller.editors.open_image(target)
 
-        assert len(controller._reviews) == 1
-        assert controller._reviews[0].title_detail.text() == "300 × 150"
+        assert len(controller.editors.reviews) == 1
+        assert controller.editors.reviews[0].title_detail.text() == "300 × 150"
 
     def test_titles_the_window_with_the_filename(self, make_controller, tmp_path):
         controller = self._controller(make_controller)
         target = tmp_path / "photo from a friend.png"
         self._write_png(target, 20, 20)
 
-        controller.open_image_path(target)
+        controller.editors.open_image(target)
 
-        assert controller._reviews[0].title_label.text() == "photo from a friend.png"
+        assert controller.editors.reviews[0].title_label.text() == "photo from a friend.png"
 
     def test_several_paths_leave_several_windows_open(self, make_controller, tmp_path):
         controller = self._controller(make_controller)
@@ -8809,10 +8826,10 @@ class TestOpenImagePath:
         self._write_png(first, 10, 10)
         self._write_png(second, 10, 10)
 
-        controller.open_image_path(first)
-        controller.open_image_path(second)
+        controller.editors.open_image(first)
+        controller.editors.open_image(second)
 
-        assert len(controller._reviews) == 2
+        assert len(controller.editors.reviews) == 2
 
     def test_a_non_image_file_is_rejected_with_its_message_and_opens_nothing(
         self, make_controller, monkeypatch, tmp_path
@@ -8833,9 +8850,9 @@ class TestOpenImagePath:
         target = tmp_path / "notes.txt"
         target.write_text("this is not an image")
 
-        controller.open_image_path(target)
+        controller.editors.open_image(target)
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         assert len(calls) == 1
         assert "notes.txt" in calls[0]
 
@@ -8854,9 +8871,9 @@ class TestOpenImagePath:
         controller = self._controller(make_controller)
         target = tmp_path / "does-not-exist.png"
 
-        controller.open_image_path(target)
+        controller.editors.open_image(target)
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         assert len(calls) == 1
         assert "does-not-exist.png" in calls[0]
 
@@ -8869,9 +8886,9 @@ class TestOpenImagePath:
         controller = self._controller(make_controller)
         target = tmp_path / "does-not-exist.png"
 
-        controller.open_image_path(target)
+        controller.editors.open_image(target)
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         assert "does-not-exist.png" in capsys.readouterr().out
 
 
@@ -8891,26 +8908,26 @@ class TestOpenPathRoutesByType:
     def test_a_recording_opens_in_the_player(self, make_controller, monkeypatch, tmp_path, name):
         controller = self._controller(make_controller)
         opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
+        monkeypatch.setattr(controller.editors, "open_player", opened.append)
         target = tmp_path / name
         target.write_bytes(b"")
 
         controller.open_path(target)
 
         assert opened == [target]
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
 
     def test_an_image_opens_in_the_review_window(self, make_controller, monkeypatch, tmp_path):
         controller = self._controller(make_controller)
         monkeypatch.setattr(
-            controller, "_open_player", lambda path: pytest.fail("not a recording")
+            controller.editors, "open_player", lambda path: pytest.fail("not a recording")
         )
         target = tmp_path / "shot.png"
         QImage(12, 10, QImage.Format.Format_RGB32).save(str(target), "PNG")
 
         controller.open_path(target)
 
-        assert [review.title_label.text() for review in controller._reviews] == ["shot.png"]
+        assert [review.title_label.text() for review in controller.editors.reviews] == ["shot.png"]
 
     def test_a_forwarded_recording_opens_in_the_player(self, make_controller, monkeypatch, tmp_path):
         state = make_transport_state()
@@ -8919,7 +8936,7 @@ class TestOpenPathRoutesByType:
             FakeTransport(state),
         )
         opened = []
-        monkeypatch.setattr(controller, "_open_player", opened.append)
+        monkeypatch.setattr(controller.editors, "open_player", opened.append)
         target = tmp_path / "clip.webm"
         target.write_bytes(b"")
         state["claimed"] = True
@@ -8942,12 +8959,12 @@ class TestOpenPathRoutesByType:
         )
         controller = self._controller(make_controller)
         monkeypatch.setattr(
-            controller, "_open_player", lambda path: pytest.fail("nothing to play")
+            controller.editors, "open_player", lambda path: pytest.fail("nothing to play")
         )
 
         controller.open_path(tmp_path / "gone.mp4")
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
         assert len(calls) == 1
         assert "gone.mp4" in calls[0]
 
@@ -8988,7 +9005,7 @@ class TestOpenEditor:
 
         FakeTransport(state).send_editor_request(editor)
 
-        assert controller._editor.isVisible()
+        assert controller.editors.window.isVisible()
 
     def test_a_screenshot_and_a_recording_share_one_window(self, make_controller, tmp_path):
         controller = self._controller(make_controller)
@@ -8998,12 +9015,12 @@ class TestOpenEditor:
         clip.write_bytes(b"")
 
         controller.open_path(shot)
-        window = controller._editor
+        window = controller.editors.window
         controller.open_path(clip)
 
-        assert controller._editor is window
+        assert controller.editors.window is window
         assert [page.document_path for page in window.pages] == [shot, clip]
-        assert window.current_page is controller._players[0]
+        assert window.current_page is controller.editors.players[0]
 
     def test_a_file_already_open_is_shown_rather_than_opened_twice(
         self, make_controller, tmp_path
@@ -9016,8 +9033,8 @@ class TestOpenEditor:
 
         controller.open_path(paths[0])
 
-        assert len(controller._reviews) == 2
-        assert controller._editor.current_page is controller._reviews[0]
+        assert len(controller.editors.reviews) == 2
+        assert controller.editors.window.current_page is controller.editors.reviews[0]
 
     def test_a_dropped_file_opens_beside_what_is_open(self, make_controller, tmp_path):
         controller = self._controller(make_controller)
@@ -9027,19 +9044,19 @@ class TestOpenEditor:
         clip = tmp_path / "clip.mp4"
         clip.write_bytes(b"")
 
-        controller._editor.dropEvent(_FakeFileDrop(shot))
-        controller._editor.dropEvent(_FakeFileDrop(clip))
+        controller.editors.window.dropEvent(_FakeFileDrop(shot))
+        controller.editors.window.dropEvent(_FakeFileDrop(clip))
 
-        assert [review.title_label.text() for review in controller._reviews] == ["shot.png"]
-        assert [player.path for player in controller._players] == [clip]
+        assert [review.title_label.text() for review in controller.editors.reviews] == ["shot.png"]
+        assert [player.path for player in controller.editors.players] == [clip]
 
     def test_closing_it_lets_it_go(self, make_controller):
         controller = self._controller(make_controller)
         controller.open_editor()
 
-        controller._editor.close()
+        controller.editors.window.close()
 
-        assert controller._editor is None
+        assert controller.editors.window is None
 
     def test_a_clip_exported_from_it_joins_recent(
         self, make_controller, monkeypatch, tmp_path
@@ -9047,15 +9064,15 @@ class TestOpenEditor:
         # The only trace of a trimmed clip was a status line that faded.
         controller = self._controller(make_controller)
         added = []
-        monkeypatch.setattr(app.setup_desktop, "add_recent_capture", added.append)
+        monkeypatch.setattr(setup_desktop, "add_recent_capture", added.append)
         rebuilt = []
-        monkeypatch.setattr(controller, "_rebuild_recent_menu", lambda: rebuilt.append(True))
+        controller.saves_menu.rebuilt.connect(lambda: rebuilt.append(True))
         clip = tmp_path / "clip.mp4"
         clip.write_bytes(b"")
         controller.open_path(clip)
         trimmed = tmp_path / "clip (trimmed).mp4"
 
-        controller._players[0].exported.emit(str(trimmed))
+        controller.editors.players[0].exported.emit(str(trimmed))
 
         assert added == [trimmed]
         assert rebuilt == [True]
@@ -9066,9 +9083,9 @@ class TestOpenEditor:
         path = tmp_path / "snip.png"
         make_image().save(str(path), "PNG")
 
-        controller._on_captured(make_image(), path, outcome="edit")
+        controller.captured.on_captured(make_image(), path, outcome="edit")
 
-        assert list(controller._editor._recent_tiles) == [path]
+        assert list(controller.editors.window._recent_tiles) == [path]
 
 
 class TestChooserKindIntegration:
@@ -9092,19 +9109,19 @@ class TestChooserKindIntegration:
 
         controller.start_capture()
 
-        assert controller._overlay._chooser.kind == "stills"
+        assert controller.overlay.window._chooser.kind == "stills"
 
     def test_the_snip_after_a_recording_one_opens_on_stills_again(self, make_controller):
         # The side is deliberately not remembered: a snip that starts filming
         # because the session before was a recording is the bug this stops.
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay._chooser.set_kind("record")
-        controller._overlay.close()
+        controller.overlay.window._chooser.set_kind("record")
+        controller.overlay.window.close()
 
         controller.start_capture()
 
-        assert controller._overlay._chooser.kind == "stills"
+        assert controller.overlay.window._chooser.kind == "stills"
 
 
 class TestQApplicationLifetime:
@@ -9124,22 +9141,22 @@ class TestQApplicationLifetime:
         # built one and returned it, run_resident_app discarded the return
         # value, and PyQt collected it before try_claim() ran -- the same
         # foot-gun this file documents for parentless widgets.
-        returned = app._ensure_qapplication()
+        returned = ensure_qapplication()
 
-        assert app._QAPPLICATION is returned
+        assert resident._QAPPLICATION is returned
         assert QApplication.instance() is returned
 
     def test_it_survives_a_garbage_collection_between_use_sites(self):
         import gc
 
-        app._ensure_qapplication()
+        ensure_qapplication()
         gc.collect()
 
         assert QApplication.instance() is not None
 
     def test_it_reuses_an_existing_instance(self):
-        first = app._ensure_qapplication()
-        second = app._ensure_qapplication()
+        first = ensure_qapplication()
+        second = ensure_qapplication()
 
         assert first is second
 
@@ -9155,12 +9172,12 @@ class TestSnipRequestProtocol:
         # --snip's own probe moments before its real request, which is why
         # one keypress delivered two.
         name = f"snipux-test-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         fired = []
         server.listen(lambda: fired.append(True), lambda: None, lambda path: None, lambda editor: None)
 
-        probe = app.QLocalSocketTransport(name)
+        probe = QLocalSocketTransport(name)
         assert probe.try_claim() is False  # the probe connects, then gives up
         QApplication.processEvents()
         QTest.qWait(50)
@@ -9178,12 +9195,12 @@ class TestSnipRequestProtocol:
     )
     def test_a_real_request_is_delivered(self, tmp_path):
         name = f"snipux-test-req-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         fired = []
         server.listen(lambda: fired.append(True), lambda: None, lambda path: None, lambda editor: None)
 
-        client = app.QLocalSocketTransport(name)
+        client = QLocalSocketTransport(name)
         client.send_snip_request()
         for _ in range(20):
             QApplication.processEvents()
@@ -9206,7 +9223,7 @@ class TestSnipRequestProtocol:
         # callback, is what proves the dispatch (not just the byte) is
         # correct.
         name = f"snipux-test-settings-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         snip_fired, settings_fired = [], []
         server.listen(
@@ -9216,7 +9233,7 @@ class TestSnipRequestProtocol:
             lambda editor: None,
         )
 
-        client = app.QLocalSocketTransport(name)
+        client = QLocalSocketTransport(name)
         client.send_settings_request()
         for _ in range(20):
             QApplication.processEvents()
@@ -9235,7 +9252,7 @@ class TestSnipRequestProtocol:
     )
     def test_an_open_request_is_delivered_and_never_fires_a_snip_or_settings(self, tmp_path):
         name = f"snipux-test-open-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         snip_fired, settings_fired, opened = [], [], []
         server.listen(
@@ -9245,7 +9262,7 @@ class TestSnipRequestProtocol:
             lambda editor: None,
         )
 
-        client = app.QLocalSocketTransport(name)
+        client = QLocalSocketTransport(name)
         target = tmp_path / "shot.png"
         client.send_open_request(target)
         for _ in range(20):
@@ -9263,7 +9280,7 @@ class TestSnipRequestProtocol:
         # From a second process, so this one's event loop can run the
         # resident's side while the client waits for the ack.
         name = f"snipux-test-ack-{editor}-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         heard = []
         server.listen(lambda: None, lambda: None, lambda path: None, heard.append)
@@ -9271,8 +9288,8 @@ class TestSnipRequestProtocol:
         code = (
             f"import sys; sys.path.insert(0, {str(root)!r}); "
             "from PyQt6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
-            "from snipux import app; "
-            f"print(app.QLocalSocketTransport({name!r}).send_editor_request({editor!r}))"
+            "from snipux.app.local_socket import QLocalSocketTransport; "
+            f"print(QLocalSocketTransport({name!r}).send_editor_request({editor!r}))"
         )
         client = subprocess.Popen(
             [sys.executable, "-c", code], cwd=root, stdout=subprocess.PIPE, text=True
@@ -9289,7 +9306,7 @@ class TestSnipRequestProtocol:
         # A resident that hangs up first takes the ack with it on Windows,
         # so the launcher is the one that does.
         name = f"snipux-test-slow-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         heard = []
         server.listen(lambda: None, lambda: None, lambda path: None, heard.append)
@@ -9297,8 +9314,9 @@ class TestSnipRequestProtocol:
         code = (
             f"import sys, time; sys.path.insert(0, {str(root)!r}); "
             "from PyQt6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
-            "from snipux import app, handoff; "
-            f"s = app.QLocalSocketTransport({name!r})._connect(); "
+            "from snipux import handoff; "
+            "from snipux.app.local_socket import QLocalSocketTransport; "
+            f"s = QLocalSocketTransport({name!r})._connect(); "
             "s.write(handoff.EDITOR_REQUESTS['image']); s.waitForBytesWritten(1000); "
             "time.sleep(1); "
             "print(s.state() == s.LocalSocketState.ConnectedState, "
@@ -9324,7 +9342,7 @@ class TestSnipRequestProtocol:
     @pytest.mark.parametrize("editor", ["image", "video"])
     def test_an_editor_request_is_delivered_and_nothing_else(self, tmp_path, editor):
         name = f"snipux-test-editor-{editor}-{tmp_path.name}"
-        server = app.QLocalSocketTransport(name)
+        server = QLocalSocketTransport(name)
         assert server.try_claim()
         heard = []
         server.listen(
@@ -9337,7 +9355,7 @@ class TestSnipRequestProtocol:
         # Its ack cannot arrive while this one thread is blocked waiting
         # for it -- `test_a_resident_acknowledges_an_editor_request` waits
         # from a second process instead.
-        app.QLocalSocketTransport(name).send_editor_request(editor)
+        QLocalSocketTransport(name).send_editor_request(editor)
         for _ in range(20):
             QApplication.processEvents()
             QTest.qWait(20)
@@ -9366,33 +9384,33 @@ class TestASecondRequestSurfacesTheOverlay:
     def test_it_does_not_open_a_second_overlay(self, make_controller):
         controller = self._controller(make_controller)
         controller.start_capture()
-        first = controller._overlay
+        first = controller.overlay.window
 
         controller.start_capture()
 
-        assert controller._overlay is first
+        assert controller.overlay.window is first
 
     def test_it_reveals_an_overlay_still_inside_its_opacity_delay(self, make_controller):
         # Raising something still transparent would look like nothing
         # happening, which is the whole complaint.
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay.setWindowOpacity(0.0)
+        controller.overlay.window.setWindowOpacity(0.0)
 
         controller.start_capture()
 
-        assert controller._overlay.windowOpacity() == 1.0
+        assert controller.overlay.window.windowOpacity() == 1.0
 
     def test_a_request_after_it_closes_opens_a_fresh_one(self, make_controller):
         controller = self._controller(make_controller)
         controller.start_capture()
-        first = controller._overlay
+        first = controller.overlay.window
         first.close()
 
         controller.start_capture()
 
-        assert controller._overlay is not None
-        assert controller._overlay is not first
+        assert controller.overlay.window is not None
+        assert controller.overlay.window is not first
 
 
 class TestTheHotkeyCannotBeLeftDead:
@@ -9410,32 +9428,32 @@ class TestTheHotkeyCannotBeLeftDead:
     def test_a_snip_left_hidden_is_replaced_by_the_next_press(self, make_controller):
         controller = self._controller(make_controller)
         controller.start_capture()
-        stuck = controller._overlay
+        stuck = controller.overlay.window
         stuck.hide()
 
         controller.start_capture()
 
-        assert controller._overlay is not None
-        assert controller._overlay is not stuck
-        assert controller._overlay.isVisible()
+        assert controller.overlay.window is not None
+        assert controller.overlay.window is not stuck
+        assert controller.overlay.window.isVisible()
 
     def test_a_snip_hidden_for_its_delay_is_left_counting(self, make_controller, monkeypatch):
         controller = self._controller(make_controller)
         controller.start_capture()
-        waiting = controller._overlay
+        waiting = controller.overlay.window
         waiting.hide()
         monkeypatch.setattr(type(waiting), "counting_down", property(lambda self: True))
 
         controller.start_capture()
 
-        assert controller._overlay is waiting
+        assert controller.overlay.window is waiting
 
     def test_a_delayed_snip_that_fails_to_reopen_ends_the_session(
         self, make_controller, monkeypatch
     ):
         controller = self._controller(make_controller)
         controller.start_capture()
-        overlay = controller._overlay
+        overlay = controller.overlay.window
         overlay.hide()
 
         def broken(*_args, **_kwargs):
@@ -9446,14 +9464,14 @@ class TestTheHotkeyCannotBeLeftDead:
         with pytest.raises(ValueError):
             overlay._finish_delayed_capture()
 
-        assert controller._overlay is None
+        assert controller.overlay.window is None
 
     def test_a_stop_that_fails_unexpectedly_still_frees_the_hotkey(
         self, make_controller, monkeypatch
     ):
         controller = self._controller(make_controller)
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
 
         class Backend:
             stops_off_thread = False
@@ -9467,13 +9485,13 @@ class TestTheHotkeyCannotBeLeftDead:
         def broken_landing(*_args, **_kwargs):
             raise ValueError("the player would not open")
 
-        monkeypatch.setattr(controller, "_land_recording", broken_landing)
-        controller._active_recording = (Backend(), "/tmp/rec.mp4", "open")
+        monkeypatch.setattr(controller.recording.lander, "land", broken_landing)
+        controller.recording.state.active = ActiveRecording(Backend(), "/tmp/rec.mp4", "open")
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        assert controller._active_recording is None
-        assert controller._stopping_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.stopping is False
         assert any("the player would not open" in line for line in said)
 
 
@@ -9493,29 +9511,29 @@ class TestTheChoosersOutcomeWins:
             monitor_geometries=[QRectF(0, 0, 400, 300)],
         )
         controller.start_capture()
-        controller._overlay.set_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
         return controller
 
     def test_review_opens_a_window_even_when_the_setting_says_otherwise(
         self, make_controller, monkeypatch
     ):
         controller = self._controller(make_controller, monkeypatch, stored_review=False)
-        controller._overlay._chooser.set_after("review")
+        controller.overlay.window._chooser.set_after("review")
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
-        assert len(controller._reviews) == 1
+        assert len(controller.editors.reviews) == 1
 
     @pytest.mark.parametrize("outcome", ["clip", "file"])
     def test_the_other_outcomes_open_nothing(
         self, make_controller, monkeypatch, outcome
     ):
         controller = self._controller(make_controller, monkeypatch, stored_review=True)
-        controller._overlay._chooser.set_after(outcome)
+        controller.overlay.window._chooser.set_after(outcome)
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
-        assert controller._reviews == []
+        assert controller.editors.reviews == []
 
     def test_an_untouched_chooser_carries_what_settings_said(
         self, make_controller, monkeypatch
@@ -9524,11 +9542,11 @@ class TestTheChoosersOutcomeWins:
         # and "agrees with Settings" are the same state.
         controller = self._controller(make_controller, monkeypatch, stored_review=True)
 
-        assert controller._overlay.outcome == "review"
+        assert controller.overlay.window.outcome == "review"
 
-        controller._overlay.copy()
+        controller.overlay.window.copy()
 
-        assert len(controller._reviews) == 1
+        assert len(controller.editors.reviews) == 1
 
 
 class _FakeScreen:
@@ -9584,10 +9602,10 @@ class TestRealMonitorGeometries:
             _FakeScreen(QRect(2560, 0, 2560, 1440)),
             _FakeScreen(QRect(1164, -1440, 2560, 1440)),
         ]
-        monkeypatch.setattr(app, "QGuiApplication", _FakeQGuiApplication(screens))
+        monkeypatch.setattr(screens_module, "QGuiApplication", _FakeQGuiApplication(screens))
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
-        geometries = controller._real_monitor_geometries()
+        geometries = controller.snips._screens.geometries()
 
         assert geometries == [
             QRectF(0, 0, 2560, 1440),
@@ -9607,10 +9625,10 @@ class TestRealMonitorGeometries:
             _FakeScreen(QRect(0, 0, 1920, 1080)),  # 100% scale
             _FakeScreen(QRect(1920, 0, 960, 540)),  # 200% scale, same panel size
         ]
-        monkeypatch.setattr(app, "QGuiApplication", _FakeQGuiApplication(screens))
+        monkeypatch.setattr(screens_module, "QGuiApplication", _FakeQGuiApplication(screens))
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
-        geometries = controller._real_monitor_geometries()
+        geometries = controller.snips._screens.geometries()
 
         assert geometries == [QRectF(0, 0, 1920, 1080), QRectF(1920, 0, 960, 540)]
 
@@ -9645,7 +9663,7 @@ class TestWindowsShapedMultiMonitorSelection:
 
     @pytest.fixture(autouse=True)
     def _windows_uses_one_virtual_desktop_surface(self, monkeypatch):
-        monkeypatch.setattr(app, "detect_session_type", lambda: "x11")
+        monkeypatch.setattr(snip_flow, "detect_session_type", lambda: "x11")
 
     def test_selection_on_a_negative_origin_monitor_does_not_drift(self, make_controller):
         # Same three-monitor layout as TestRealMonitorGeometries above and
@@ -9667,7 +9685,7 @@ class TestWindowsShapedMultiMonitorSelection:
             monitor_geometries=monitor_geometries,
         )
         controller.start_capture()
-        overlay = controller._overlay
+        overlay = controller.overlay.window
 
         # A selection entirely on the negative-origin monitor: absolute
         # QRectF(1300, -1200, 400, 300), which in this window's own
@@ -9718,7 +9736,7 @@ class TestWindowsShapedMultiMonitorSelection:
             monitor_geometries=[monitor_a, monitor_b],
         )
         controller.start_capture()
-        overlay = controller._overlay
+        overlay = controller.overlay.window
 
         # Entirely on A, close to the shared boundary.
         overlay.set_selection(QRect(1800, 100, 100, 100))
@@ -9771,11 +9789,11 @@ class TestTheOutlineIsUpBeforeTheRecorderStarts:
         backend.start = start
 
         controller = self._controller(make_controller, backend)
-        original_chrome = controller._show_recording_chrome
+        original_chrome = controller.recording.chrome.show
         def chrome(rect):
             order.append("chrome")
             return original_chrome(rect)
-        controller._show_recording_chrome = chrome
+        controller.recording.chrome.show = chrome
 
         _record(controller, QRectF(50, 50, 200, 150))
 
@@ -9793,16 +9811,16 @@ class TestTheOutlineIsUpBeforeTheRecorderStarts:
         controller = self._controller(make_controller, backend)
         original = backend.start
         def start(rect, path):
-            hud = controller._recording_hud
+            hud = controller.recording.bar.widget
             seen["label"] = hud.clock_text() if hud is not None else None
             return original(rect, path)
         backend.start = start
 
         _record(controller, QRectF(50, 50, 200, 150))
 
-        assert seen["label"] == app._STARTING_LABEL
+        assert seen["label"] == _STARTING_LABEL
         # And once it really is recording, the clock is a clock again.
-        assert controller._recording_hud.clock_text() != app._STARTING_LABEL
+        assert controller.recording.bar.widget.clock_text() != _STARTING_LABEL
 
     def test_the_clock_starts_after_the_backend_not_before(
         self, make_controller
@@ -9816,15 +9834,15 @@ class TestTheOutlineIsUpBeforeTheRecorderStarts:
         controller = self._controller(make_controller, backend)
         original = backend.start
         def start(rect, path):
-            seen["clock_at_start"] = controller._recording_started_at
+            seen["clock_at_start"] = controller.recording.live.clock._started_at
             return original(rect, path)
         backend.start = start
 
-        controller._recording_started_at = None
+        controller.recording.live.clock._started_at = None
         _record(controller, QRectF(50, 50, 200, 150))
 
         assert seen["clock_at_start"] is None
-        assert controller._recording_started_at is not None
+        assert controller.recording.live.clock._started_at is not None
 
     def test_a_failed_start_leaves_no_outline_behind(
         self, make_controller
@@ -9839,8 +9857,8 @@ class TestTheOutlineIsUpBeforeTheRecorderStarts:
 
         _record(controller, QRectF(50, 50, 200, 150))
 
-        assert controller._active_recording is None
-        assert controller._region_frame.is_exposed() is False
+        assert controller.recording.state.active is None
+        assert controller.recording.chrome.region_frame.is_exposed() is False
 
 
 class TestRegionFrameExposure:
@@ -9961,8 +9979,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
 
         _record(controller, QRectF(50, 50, 200, 150))
 
-        assert controller._active_recording is not None
-        assert controller._starting_recording is False
+        assert controller.recording.state.active is not None
+        assert controller.recording.state.starting is False
 
     def test_stop_during_start_up_is_recorded_rather_than_ignored(
         self, make_controller
@@ -9972,11 +9990,11 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
         # "no active recording" guard and vanishing.
         backend = FakeRecordingBackend()
         controller = self._controller(make_controller, backend)
-        controller._starting_recording = True
+        controller.recording.state.starting = True
 
-        controller._stop_recording()
+        controller.recording.stop()
 
-        assert controller._pending_start_request == "stop"
+        assert controller.recording.state.pending_request == "stop"
         assert not backend.stop_calls
 
     def test_discard_during_start_up_is_recorded_as_a_discard(
@@ -9985,11 +10003,11 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
         # The two mean different things once the file exists, so the
         # request has to remember which was asked for.
         controller = self._controller(make_controller, FakeRecordingBackend())
-        controller._starting_recording = True
+        controller.recording.state.starting = True
 
-        controller._discard_recording()
+        controller.recording.discard()
 
-        assert controller._pending_start_request == "discard"
+        assert controller.recording.state.pending_request == "discard"
 
     def test_the_shortcut_during_start_up_means_stop_not_a_new_snip(
         self, make_controller
@@ -9998,12 +10016,12 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
         # a few hundred milliseconds from running is the same answer, not
         # an invitation to overlay it.
         controller = self._controller(make_controller, FakeRecordingBackend())
-        controller._starting_recording = True
+        controller.recording.state.starting = True
 
         controller.start_capture()
 
-        assert controller._overlay is None
-        assert controller._pending_start_request == "stop"
+        assert controller.overlay.window is None
+        assert controller.recording.state.pending_request == "stop"
 
     def test_a_stop_asked_for_mid_start_really_stops_the_recording(
         self, make_controller
@@ -10012,13 +10030,13 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
         # start, comfortably clear of the repaint pump that runs before it.
         backend = self._slow_backend(delay=0.4)
         controller = self._controller(make_controller, backend)
-        QTimer.singleShot(150, controller._stop_recording)
+        QTimer.singleShot(150, controller.recording.stop)
 
         _record(controller, QRectF(50, 50, 200, 150))
 
-        assert controller._active_recording is None
+        assert controller.recording.state.active is None
         assert backend.stop_calls, "the backend was never stopped"
-        assert controller._pending_start_request is None
+        assert controller.recording.state.pending_request is None
 
     def test_a_backend_that_has_not_opted_in_starts_on_the_ui_thread(
         self, make_controller
@@ -10067,8 +10085,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
         # Read by the controller at each start, so a change in Settings
         # takes effect on the next recording, and handed to the recorder
         # rather than left for it to look up.
-        monkeypatch.setattr(app.setup_desktop, "load_recording_frame_rate", lambda: 15)
-        monkeypatch.setattr(app.setup_desktop, "load_recording_draw_cursor", lambda: False)
+        monkeypatch.setattr(setup_desktop, "load_recording_frame_rate", lambda: 15)
+        monkeypatch.setattr(setup_desktop, "load_recording_draw_cursor", lambda: False)
         backend = FakeRecordingBackend()
         controller = self._controller(make_controller, backend)
 
@@ -10088,8 +10106,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStarts:
 
         _record(controller, QRectF(50, 50, 200, 150))
 
-        assert controller._active_recording is None
-        assert controller._starting_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.starting is False
 
 
 class _HeldStopBackend(FakeRecordingBackend):
@@ -10149,7 +10167,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         # included.
         folder = tmp_path / "recording-temp"
         folder.mkdir()
-        monkeypatch.setattr(app, "_recording_temp_dir", lambda: folder)
+        monkeypatch.setattr(takes, "recording_temp_dir", lambda: folder)
 
     def _recording(self, make_controller, monkeypatch, backend, after="save"):
         controller = make_controller(
@@ -10160,7 +10178,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         )
         _record(controller, QRectF(50, 50, 200, 150), "No delay", after)
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, said
 
     @staticmethod
@@ -10175,7 +10193,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
                 backend.release.set()
 
         QTimer.singleShot(0, meanwhile)
-        controller._stop_recording()
+        controller.recording.stop()
 
     def test_an_opted_in_backend_stops_off_the_ui_thread(
         self, make_controller, monkeypatch
@@ -10204,7 +10222,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         backend.stop = stop
         controller, _said = self._recording(make_controller, monkeypatch, backend)
 
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert threads == [threading.main_thread()]
 
@@ -10224,7 +10242,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         heartbeat.timeout.connect(tick)
         heartbeat.start()
 
-        controller._stop_recording()
+        controller.recording.stop()
         heartbeat.stop()
 
         assert ticks, "the UI thread was blocked for the whole stop"
@@ -10240,8 +10258,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         def look():
             seen["temp file still there"] = Path(temp_path).exists()
             seen["landed"] = list(tmp_path.glob("*.mp4"))
-            seen["still the active recording"] = controller._active_recording is not None
-            seen["bar"] = controller._recording_hud.state()
+            seen["still the active recording"] = controller.recording.state.active is not None
+            seen["bar"] = controller.recording.bar.widget.state()
 
         self._stop_and_meanwhile(controller, backend, look)
 
@@ -10253,8 +10271,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         }
         assert len(list(tmp_path.glob("*.mp4"))) == 1
         assert not Path(temp_path).exists()
-        assert controller._active_recording is None
-        assert controller._stopping_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.stopping is False
 
     def test_a_second_stop_during_the_stop_does_not_stop_it_twice(
         self, make_controller, monkeypatch, tmp_path
@@ -10262,7 +10280,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         backend = _HeldStopBackend()
         controller, said = self._recording(make_controller, monkeypatch, backend)
 
-        self._stop_and_meanwhile(controller, backend, controller._stop_recording)
+        self._stop_and_meanwhile(controller, backend, controller.recording.stop)
 
         assert backend.stop_calls == [True]
         assert len(list(tmp_path.glob("*.mp4"))) == 1
@@ -10276,7 +10294,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
 
         self._stop_and_meanwhile(controller, backend, controller.start_capture)
 
-        assert controller._overlay is None
+        assert controller.overlay.window is None
         assert backend.stop_calls == [True]
 
     def test_discard_during_the_stop_leaves_the_recording_to_be_saved(
@@ -10287,7 +10305,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         backend = _HeldStopBackend()
         controller, said = self._recording(make_controller, monkeypatch, backend)
 
-        self._stop_and_meanwhile(controller, backend, controller._on_discard_clicked)
+        self._stop_and_meanwhile(controller, backend, controller.recording.on_discard_clicked)
 
         assert len(list(tmp_path.glob("*.mp4"))) == 1
         assert "Recording discarded." not in said
@@ -10300,7 +10318,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         backend = _HeldStopBackend(can_pause=True)
         controller, _said = self._recording(make_controller, monkeypatch, backend)
 
-        self._stop_and_meanwhile(controller, backend, controller._on_pause_clicked)
+        self._stop_and_meanwhile(controller, backend, controller.recording.live.toggle_pause)
 
         assert backend.pause_calls == []
 
@@ -10319,8 +10337,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
             "did not stop cleanly; the video may be incomplete"
         ]
         assert list(tmp_path.glob("*.mp4")) == []
-        assert controller._active_recording is None
-        assert controller._stopping_recording is False
+        assert controller.recording.state.active is None
+        assert controller.recording.state.stopping is False
 
     def test_pieces_that_could_not_be_joined_off_thread_are_still_kept(
         self, make_controller, monkeypatch, tmp_path
@@ -10347,20 +10365,20 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         backend = _HeldStopBackend()
         controller, _said = self._recording(make_controller, monkeypatch, backend)
         finished_when_waited_on = []
-        wait = app._RecorderStopper.wait_until_finished
+        wait = RecorderStopper.wait_until_finished
         def release_then_wait(stopper):
             finished_when_waited_on.append(backend.finished)
             backend.release.set()
             wait(stopper)
         monkeypatch.setattr(
-            app._RecorderStopper, "wait_until_finished", release_then_wait
+            RecorderStopper, "wait_until_finished", release_then_wait
         )
         def quit_mid_stop():
             assert backend.entered.wait(backend._GIVE_UP_AFTER_S)
             QCoreApplication.exit(0)
 
         QTimer.singleShot(0, quit_mid_stop)
-        controller._stop_recording()
+        controller.recording.stop()
 
         assert finished_when_waited_on == [False]
         assert backend.finished
@@ -10389,7 +10407,7 @@ class TestTheUpdateCommand:
         # success and upgrade nothing the user is running.
         calls, runner = self._ran(monkeypatch)
 
-        assert app.run_update(runner=runner) == 0
+        assert run_update(runner=runner) == 0
 
         assert calls[0][:4] == [sys.executable, "-m", "pip", "install"]
 
@@ -10399,7 +10417,7 @@ class TestTheUpdateCommand:
         # every update.
         calls, runner = self._ran(monkeypatch)
 
-        app.run_update(runner=runner)
+        run_update(runner=runner)
 
         assert "--upgrade" in calls[0]
         assert "--force-reinstall" not in calls[0]
@@ -10407,18 +10425,18 @@ class TestTheUpdateCommand:
     def test_it_installs_from_the_documented_url(self, monkeypatch):
         calls, runner = self._ran(monkeypatch)
 
-        app.run_update(runner=runner)
+        run_update(runner=runner)
 
-        assert calls[0][-1] == app.UPDATE_TARGET
+        assert calls[0][-1] == UPDATE_TARGET
         # The package name, not a URL: pip resolves the newest release from
         # PyPI, and can tell an already-current install from an old one.
-        assert app.UPDATE_TARGET == "snipux"
-        assert "://" not in app.UPDATE_TARGET
+        assert UPDATE_TARGET == "snipux"
+        assert "://" not in UPDATE_TARGET
 
     def test_success_says_what_to_restart(self, monkeypatch, capsys):
         _calls, runner = self._ran(monkeypatch)
 
-        app.run_update(runner=runner)
+        run_update(runner=runner)
 
         assert "Quit Snipux" in capsys.readouterr().out
 
@@ -10427,14 +10445,14 @@ class TestTheUpdateCommand:
     ):
         _calls, runner = self._ran(monkeypatch, code=2)
 
-        assert app.run_update(runner=runner) == 2
+        assert run_update(runner=runner) == 2
         assert "Update failed" in capsys.readouterr().out
 
     def test_no_pip_at_all_is_a_note_not_a_traceback(self, capsys):
         def boom(_command):
             raise OSError("pip is not installed")
 
-        assert app.run_update(runner=boom) == 1
+        assert run_update(runner=boom) == 1
         assert "Could not run pip" in capsys.readouterr().out
 
     def test_a_frozen_build_refuses_and_says_why(self, monkeypatch, capsys):
@@ -10444,7 +10462,7 @@ class TestTheUpdateCommand:
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         calls, runner = self._ran(monkeypatch)
 
-        assert app.run_update(runner=runner) == 1
+        assert run_update(runner=runner) == 1
         assert calls == [], "pip must not be run in a frozen build"
         assert "standalone build" in capsys.readouterr().out
 
@@ -10457,7 +10475,7 @@ class TestTheUpdateCommand:
         monkeypatch.setenv("APPIMAGE", "/home/someone/Snipux-1.0.0-x86_64.AppImage")
         calls, runner = self._ran(monkeypatch)
 
-        assert app.run_update(runner=runner) == 1
+        assert run_update(runner=runner) == 1
         assert calls == []
         out = capsys.readouterr().out
         assert "AppImage" in out
@@ -10471,7 +10489,7 @@ class TestTheUpdateCommand:
         monkeypatch.delenv("APPIMAGE", raising=False)
         calls, runner = self._ran(monkeypatch)
 
-        assert app.run_update(runner=runner) == 1
+        assert run_update(runner=runner) == 1
         assert calls == []
         out = capsys.readouterr().out
         assert ".deb" in out
@@ -10483,7 +10501,7 @@ class TestTheUpdateCommand:
         monkeypatch.delenv("APPIMAGE", raising=False)
         calls, runner = self._ran(monkeypatch)
 
-        assert app.run_update(runner=runner) == 1
+        assert run_update(runner=runner) == 1
         assert calls == []
         assert "snipux.exe" in capsys.readouterr().out
 
@@ -10503,17 +10521,17 @@ class TestTheUpdateCommandFromAnAppImage:
         """A platform that says this is a replaceable AppImage, recording
         what it is asked to install."""
         installed = []
-        monkeypatch.setattr(app.platform, "is_linux", lambda: True)
+        monkeypatch.setattr(platform, "is_linux", lambda: True)
         monkeypatch.setattr(
-            app.platform.current, "update_asset_name",
+            platform.current, "update_asset_name",
             lambda version: f"Snipux-{version}-x86_64.AppImage",
         )
         monkeypatch.setattr(
-            app.platform.current, "install_update",
+            platform.current, "install_update",
             lambda path: installed.append(Path(path).read_bytes()) or True,
         )
         monkeypatch.setattr(
-            app.platform.current, "manual_update_hint", lambda version: "Do it by hand."
+            platform.current, "manual_update_hint", lambda version: "Do it by hand."
         )
         return installed
 
@@ -10541,7 +10559,7 @@ class TestTheUpdateCommandFromAnAppImage:
     def test_it_downloads_checks_and_installs(self, appimage, tmp_path, capsys):
         opener, asked = self._opener()
 
-        assert app.run_update(opener=opener, temp_dir=tmp_path) == 0
+        assert run_update(opener=opener, temp_dir=tmp_path) == 0
 
         assert asked == [updates.LATEST_RELEASE_URL, self.URL]
         assert appimage == [self.BODY]
@@ -10554,7 +10572,7 @@ class TestTheUpdateCommandFromAnAppImage:
         opener, _asked = self._opener()
         ran = []
 
-        app.run_update(runner=lambda c: ran.append(c) or 0, opener=opener, temp_dir=tmp_path)
+        run_update(runner=lambda c: ran.append(c) or 0, opener=opener, temp_dir=tmp_path)
 
         assert ran == []
 
@@ -10563,7 +10581,7 @@ class TestTheUpdateCommandFromAnAppImage:
     ):
         opener, _asked = self._opener(body=b"something else entirely")
 
-        assert app.run_update(opener=opener, temp_dir=tmp_path) == 1
+        assert run_update(opener=opener, temp_dir=tmp_path) == 1
 
         assert appimage == []
         assert "not the file Snipux published" in capsys.readouterr().out
@@ -10573,7 +10591,7 @@ class TestTheUpdateCommandFromAnAppImage:
     def test_a_release_with_no_digest_is_not_downloaded(self, appimage, tmp_path, capsys):
         opener, asked = self._opener(digest="")
 
-        assert app.run_update(opener=opener, temp_dir=tmp_path) == 1
+        assert run_update(opener=opener, temp_dir=tmp_path) == 1
 
         assert asked == [updates.LATEST_RELEASE_URL]
         assert appimage == []
@@ -10583,7 +10601,7 @@ class TestTheUpdateCommandFromAnAppImage:
         def offline(url):
             raise OSError("Network is unreachable")
 
-        assert app.run_update(opener=offline, temp_dir=tmp_path) == 1
+        assert run_update(opener=offline, temp_dir=tmp_path) == 1
 
         assert appimage == []
         assert "Try again when you are online" in capsys.readouterr().out
@@ -10596,7 +10614,7 @@ class TestTheUpdateCommandFromAnAppImage:
                 return opener(url)
             raise OSError("Connection reset by peer")
 
-        assert app.run_update(opener=cut_off, temp_dir=tmp_path) == 1
+        assert run_update(opener=cut_off, temp_dir=tmp_path) == 1
 
         assert appimage == []
         assert "Could not download the update" in capsys.readouterr().out
@@ -10604,7 +10622,7 @@ class TestTheUpdateCommandFromAnAppImage:
     def test_already_newest_downloads_nothing(self, appimage, tmp_path, capsys):
         opener, asked = self._opener(version=__version__)
 
-        assert app.run_update(opener=opener, temp_dir=tmp_path) == 0
+        assert run_update(opener=opener, temp_dir=tmp_path) == 0
 
         assert asked == [updates.LATEST_RELEASE_URL]
         assert "is the newest version" in capsys.readouterr().out
@@ -10614,7 +10632,7 @@ class TestTheUpdateCommandFromAnAppImage:
     ):
         opener, asked = self._opener(assets=False)
 
-        assert app.run_update(opener=opener, temp_dir=tmp_path) == 1
+        assert run_update(opener=opener, temp_dir=tmp_path) == 1
 
         assert asked == [updates.LATEST_RELEASE_URL]
         out = capsys.readouterr().out
@@ -10626,18 +10644,18 @@ class TestTheUpdateCommandFromAnAppImage:
         opener, _asked = self._opener()
 
         def full(path):
-            raise app.platform.UpdateError("Not enough free space. Free some.")
+            raise platform.UpdateError("Not enough free space. Free some.")
 
-        monkeypatch.setattr(app.platform.current, "install_update", full)
+        monkeypatch.setattr(platform.current, "install_update", full)
 
-        assert app.run_update(opener=opener, temp_dir=tmp_path) == 1
+        assert run_update(opener=opener, temp_dir=tmp_path) == 1
         assert "Not enough free space. Free some." in capsys.readouterr().out
 
     def test_the_flag_reaches_it(self, monkeypatch):
         seen = []
-        monkeypatch.setattr(app, "run_update", lambda: seen.append(1) or 0)
+        monkeypatch.setattr(commands, "run_update", lambda: seen.append(1) or 0)
 
-        assert app.main(["--update"]) == 0
+        assert main(["--update"]) == 0
 
         assert seen == [1]
 
@@ -10645,7 +10663,7 @@ class TestTheUpdateCommandFromAnAppImage:
         # Every action is mutually exclusive; --update joining them must
         # not quietly become the exception.
         with pytest.raises(SystemExit):
-            app.main(["--update", "--setup"])
+            main(["--update", "--setup"])
 
 
 class TestAFailedStartAlwaysClearsTheChrome:
@@ -10671,9 +10689,9 @@ class TestAFailedStartAlwaysClearsTheChrome:
         def boom(_rect, _path):
             raise error
 
-        monkeypatch.setattr(controller, "_start_recorder_responsively", boom)
+        monkeypatch.setattr(controller.recording.starting, "_start_backend", boom)
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return said
 
     def test_an_unexpected_error_still_takes_the_outline_down(
@@ -10682,11 +10700,11 @@ class TestAFailedStartAlwaysClearsTheChrome:
         controller = self._controller(make_controller)
         said = self._fail_with(controller, monkeypatch, RuntimeError("the encoder died"))
 
-        controller._on_recording_requested(QRectF(10, 20, 120, 90), "No delay")
-        controller._start_armed_recording()
+        controller.recording.request(QRectF(10, 20, 120, 90), "No delay")
+        controller.recording.start_armed()
 
-        assert not controller._region_frame.is_exposed(), "the red outline was left up"
-        assert controller._recording_hud is None, "the Starting pill was left up"
+        assert not controller.recording.chrome.region_frame.is_exposed(), "the red outline was left up"
+        assert controller.recording.bar.widget is None, "the Starting pill was left up"
         assert said and "the encoder died" in said[0]
 
     def test_a_recording_error_still_reads_as_its_own_message(
@@ -10697,8 +10715,8 @@ class TestAFailedStartAlwaysClearsTheChrome:
             controller, monkeypatch, RecordingError("the display is locked")
         )
 
-        controller._on_recording_requested(QRectF(10, 20, 120, 90), "No delay")
-        controller._start_armed_recording()
+        controller.recording.request(QRectF(10, 20, 120, 90), "No delay")
+        controller.recording.start_armed()
 
         # A RecordingError is already a sentence written for the user, so it
         # is reported as-is rather than wrapped in "Could not start".
@@ -10718,7 +10736,7 @@ class TestCheckingForUpdates:
             FakeTransport(make_transport_state()),
         )
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, said
 
     def _answer(self, controller, said, latest):
@@ -10729,7 +10747,7 @@ class TestCheckingForUpdates:
         release carries for this build.
         """
         release = updates.Release(version=latest) if latest is not None else None
-        controller._on_update_checked(release)
+        controller.update_checker.on_checked(release)
         return said[-1]
 
     def test_a_newer_version_says_how_to_get_it(self, make_controller, monkeypatch):
@@ -10755,9 +10773,9 @@ class TestCheckingForUpdates:
     def test_being_up_to_date_says_so(self, make_controller, monkeypatch):
         controller, said = self._controller(make_controller, monkeypatch)
 
-        message = self._answer(controller, said, app.__version__)
+        message = self._answer(controller, said, __version__)
 
-        assert app.__version__ in message
+        assert __version__ in message
         assert "newest" in message
 
     def test_an_older_release_is_not_reported_as_an_update(self, make_controller, monkeypatch):
@@ -10782,9 +10800,9 @@ class TestCheckingForUpdates:
         from PyQt6.QtCore import QCoreApplication, QEventLoop
 
         controller, said = self._controller(make_controller, monkeypatch)
-        payload = json.dumps({"tag_name": f"v{app.__version__}", "assets": []}).encode()
+        payload = json.dumps({"tag_name": f"v{__version__}", "assets": []}).encode()
 
-        controller.check_for_updates(opener=lambda _url: payload)
+        controller.update_checker.check(opener=lambda _url: payload)
         # A deadline and not a count: a busy machine can go through any
         # number of turns before it gives the worker its first.
         deadline = time.monotonic() + 10
@@ -10797,7 +10815,7 @@ class TestCheckingForUpdates:
 
     def test_the_tray_item_is_wired_to_it(self, make_controller, monkeypatch):
         controller, _said = self._controller(make_controller, monkeypatch)
-        action = getattr(controller, "update_action", None)
+        action = getattr(controller.menu, "update_action", None)
         if action is None:
             # No system tray on this machine, so there is no menu at all --
             # the same condition every other tray test here skips on.
@@ -10820,7 +10838,7 @@ class TestCheckingForUpdates:
             def start(self):
                 pass
 
-        monkeypatch.setattr(app.updates, "UpdateCheck", FakeCheck)
+        monkeypatch.setattr(updates, "UpdateCheck", FakeCheck)
 
         action.trigger()
 
@@ -10852,10 +10870,10 @@ class TestCheckingForUpdates:
                 pass
 
         FakeCheck.finished = _Signal()
-        monkeypatch.setattr(app.updates, "UpdateCheck", FakeCheck)
+        monkeypatch.setattr(updates, "UpdateCheck", FakeCheck)
         sentinel = lambda _url: b"{}"
 
-        controller.check_for_updates(opener=sentinel)
+        controller.update_checker.check(opener=sentinel)
 
         assert started == [sentinel]
         assert said[0].startswith("Checking")
@@ -10874,14 +10892,14 @@ class TestTheDailyCheck:
             FakeTransport(make_transport_state()),
         )
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, said
 
     def _checked_on(self, monkeypatch, day):
         written = []
-        monkeypatch.setattr(app.setup_desktop, "load_update_checked_on", lambda cd=None: day)
+        monkeypatch.setattr(setup_desktop, "load_update_checked_on", lambda cd=None: day)
         monkeypatch.setattr(
-            app.setup_desktop, "save_update_checked_on",
+            setup_desktop, "save_update_checked_on",
             lambda value, cd=None: written.append(value) or True,
         )
         return written
@@ -10901,12 +10919,12 @@ class TestTheDailyCheck:
             def start(self):
                 pass
 
-        monkeypatch.setattr(app.updates, "UpdateCheck", FakeCheck)
+        monkeypatch.setattr(updates, "UpdateCheck", FakeCheck)
         # The daily check also tidies up after earlier updates, and a test
         # must not do that to this machine's real temp directory.
         self.tidied = []
         monkeypatch.setattr(
-            app.updates, "remove_old_downloads",
+            updates, "remove_old_downloads",
             lambda temp_dir=None: self.tidied.append(temp_dir), raising=False,
         )
         return started
@@ -10916,7 +10934,7 @@ class TestTheDailyCheck:
         self._checked_on(monkeypatch, "2020-01-01")
         started = self._never_reaches_the_network(monkeypatch)
 
-        assert controller.check_for_updates_daily() is True
+        assert controller.update_checker.check_daily() is True
         assert started, "the check never ran"
 
     def test_the_day_is_only_used_up_by_a_check_that_got_an_answer(
@@ -10928,13 +10946,13 @@ class TestTheDailyCheck:
         written = self._checked_on(monkeypatch, "2020-01-01")
         self._never_reaches_the_network(monkeypatch)
 
-        controller.check_for_updates_daily()
+        controller.update_checker.check_daily()
         assert written == []
 
-        controller._on_update_checked(None, quiet=True)
+        controller.update_checker.on_checked(None, quiet=True)
         assert written == []
 
-        controller._on_update_checked(updates.Release(version=app.__version__), quiet=True)
+        controller.update_checker.on_checked(updates.Release(version=__version__), quiet=True)
         assert written == [datetime.date.today().isoformat()]
 
     def test_it_clears_out_what_earlier_updates_downloaded(self, make_controller, monkeypatch):
@@ -10942,7 +10960,7 @@ class TestTheDailyCheck:
         self._checked_on(monkeypatch, "2020-01-01")
         self._never_reaches_the_network(monkeypatch)
 
-        controller.check_for_updates_daily()
+        controller.update_checker.check_daily()
 
         assert self.tidied == [None]
 
@@ -10951,7 +10969,7 @@ class TestTheDailyCheck:
         self._checked_on(monkeypatch, datetime.date.today().isoformat())
         started = self._never_reaches_the_network(monkeypatch)
 
-        assert controller.check_for_updates_daily() is False
+        assert controller.update_checker.check_daily() is False
         assert started == []
 
     def test_it_says_nothing_when_there_is_nothing_to_say(self, make_controller, monkeypatch):
@@ -10959,21 +10977,21 @@ class TestTheDailyCheck:
         # useful notice becomes one people dismiss unread.
         controller, said = self._controller(make_controller, monkeypatch)
 
-        controller._on_update_checked(updates.Release(version=app.__version__), quiet=True)
+        controller.update_checker.on_checked(updates.Release(version=__version__), quiet=True)
 
         assert said == []
 
     def test_a_quiet_check_that_fails_stays_quiet(self, make_controller, monkeypatch):
         controller, said = self._controller(make_controller, monkeypatch)
 
-        controller._on_update_checked(None, quiet=True)
+        controller.update_checker.on_checked(None, quiet=True)
 
         assert said == []
 
     def test_but_a_new_version_is_always_worth_saying(self, make_controller, monkeypatch):
         controller, said = self._controller(make_controller, monkeypatch)
 
-        controller._on_update_checked(updates.Release(version="99.0.0"), quiet=True)
+        controller.update_checker.on_checked(updates.Release(version="99.0.0"), quiet=True)
 
         assert said and "99.0.0" in said[0]
 
@@ -10991,9 +11009,9 @@ class TestOneClickUpdate:
             FakeTransport(make_transport_state()),
         )
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         monkeypatch.setattr(
-            app.platform.current, "update_asset_name", lambda version: asset
+            platform.current, "update_asset_name", lambda version: asset
         )
         assets = {asset: url} if asset and url else {}
         release = updates.Release(version="99.0.0", assets=assets)
@@ -11007,11 +11025,11 @@ class TestOneClickUpdate:
             asset="snipux-setup-99.0.0.exe", url="https://example/setup.exe",
         )
 
-        controller._on_update_checked(release)
+        controller.update_checker.on_checked(release)
 
         assert "pick Update in the tray menu" in said[0]
-        if controller.update_action is not None:
-            assert controller.update_action.text() == "Update to 99.0.0"
+        if controller.menu.update_action is not None:
+            assert controller.menu.update_action.text() == "Update to 99.0.0"
 
     def test_a_build_that_cannot_is_told_where_to_go_instead(
         self, make_controller, monkeypatch
@@ -11020,7 +11038,7 @@ class TestOneClickUpdate:
         # all, so for those the honest answer is the page or `--update`.
         controller, said, release = self._controller(make_controller, monkeypatch)
 
-        controller._on_update_checked(release)
+        controller.update_checker.on_checked(release)
 
         assert "--update" in said[0] or "Releases page" in said[0]
 
@@ -11031,13 +11049,13 @@ class TestOneClickUpdate:
             make_controller, monkeypatch,
             asset="snipux-setup-99.0.0.exe", url="https://example/setup.exe",
         )
-        controller._on_update_checked(release)
+        controller.update_checker.on_checked(release)
         asked = []
         monkeypatch.setattr(
-            controller, "install_available_update", lambda: asked.append(1)
+            controller.update_installer, "install_available", lambda: asked.append(1)
         )
 
-        controller._on_update_action()
+        controller.update_installer.on_menu_item()
 
         assert asked == [1]
 
@@ -11062,7 +11080,7 @@ class TestOneClickUpdate:
             def start(self):
                 pass
 
-        monkeypatch.setattr(app.updates, "Download", FakeDownload)
+        monkeypatch.setattr(updates, "Download", FakeDownload)
         return asked
 
     def test_the_download_is_checked_against_the_published_sha256(
@@ -11073,10 +11091,10 @@ class TestOneClickUpdate:
             asset="snipux-setup-99.0.0.exe", url="https://example/setup.exe",
         )
         release.digests["snipux-setup-99.0.0.exe"] = f"sha256:{self.SHA256}"
-        controller._available_update = release
+        controller.update_checker.available = release
         asked = self._downloads(monkeypatch)
 
-        controller.install_available_update(temp_dir=tmp_path)
+        controller.update_installer.install_available(temp_dir=tmp_path)
 
         assert [(url, sha256) for url, _destination, sha256 in asked] == [
             ("https://example/setup.exe", self.SHA256)
@@ -11090,12 +11108,12 @@ class TestOneClickUpdate:
             asset="snipux-setup-99.0.0.exe", url="https://example/setup.exe",
         )
         release.digests["snipux-setup-99.0.0.exe"] = f"sha256:{self.SHA256}"
-        controller._available_update = release
+        controller.update_checker.available = release
         asked = self._downloads(monkeypatch)
         left_behind = tmp_path / "snipux-setup-98.0.0.exe"
         left_behind.write_bytes(b"the last update's installer")
 
-        controller.install_available_update(temp_dir=tmp_path)
+        controller.update_installer.install_available(temp_dir=tmp_path)
 
         destination = asked[0][1]
         assert destination.name == "snipux-setup-99.0.0.exe"
@@ -11111,12 +11129,12 @@ class TestOneClickUpdate:
             make_controller, monkeypatch,
             asset="snipux-setup-99.0.0.exe", url="https://example/setup.exe",
         )
-        controller._available_update = release
+        controller.update_checker.available = release
         asked = self._downloads(monkeypatch)
         temp_dir = tmp_path / "temp"
         temp_dir.mkdir()
 
-        controller.install_available_update(temp_dir=temp_dir)
+        controller.update_installer.install_available(temp_dir=temp_dir)
 
         assert asked == []
         assert "cannot be verified" in said[-1] and "Releases page" in said[-1]
@@ -11128,16 +11146,16 @@ class TestOneClickUpdate:
         controller, said, _release = self._controller(make_controller, monkeypatch)
         ran = []
         monkeypatch.setattr(
-            app.platform.current, "install_update", lambda path: ran.append(path) or True
+            platform.current, "install_update", lambda path: ran.append(path) or True
         )
         quit_calls = []
-        monkeypatch.setattr(controller, "_quit", lambda: quit_calls.append(1))
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: quit_calls.append(1))
 
         class Mismatched:
             result = updates.DownloadResult.MISMATCHED
 
-        controller._update_download = Mismatched()
-        controller._on_update_downloaded(None)
+        controller.update_installer._download = Mismatched()
+        controller.update_installer.on_downloaded(None)
 
         assert ran == [] and quit_calls == []
         assert "not the file Snipux published" in said[-1]
@@ -11149,15 +11167,15 @@ class TestOneClickUpdate:
             make_controller, monkeypatch,
             asset="snipux-setup-99.0.0.exe", url="https://example/setup.exe",
         )
-        controller._available_update = release
+        controller.update_checker.available = release
         applied = []
         monkeypatch.setattr(
-            app.platform.current, "install_update",
+            platform.current, "install_update",
             lambda path: applied.append(path) or True,
         )
-        monkeypatch.setattr(controller, "_quit", lambda: None)
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: None)
 
-        controller._on_update_downloaded(str(tmp_path / "setup.exe"))
+        controller.update_installer.on_downloaded(str(tmp_path / "setup.exe"))
 
         assert applied == [tmp_path / "setup.exe"]
 
@@ -11165,11 +11183,11 @@ class TestOneClickUpdate:
         self, make_controller, monkeypatch, tmp_path
     ):
         controller, _said, _release = self._controller(make_controller, monkeypatch)
-        monkeypatch.setattr(app.platform.current, "install_update", lambda path: True)
+        monkeypatch.setattr(platform.current, "install_update", lambda path: True)
         quit_calls = []
-        monkeypatch.setattr(controller, "_quit", lambda: quit_calls.append(1))
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: quit_calls.append(1))
 
-        controller._on_update_downloaded(str(tmp_path / "setup.exe"))
+        controller.update_installer.on_downloaded(str(tmp_path / "setup.exe"))
 
         assert quit_calls == [1], "an installer cannot write over a running exe"
 
@@ -11178,9 +11196,9 @@ class TestOneClickUpdate:
     ):
         controller, said, _release = self._controller(make_controller, monkeypatch)
         quit_calls = []
-        monkeypatch.setattr(controller, "_quit", lambda: quit_calls.append(1))
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: quit_calls.append(1))
 
-        controller._on_update_downloaded(None)
+        controller.update_installer.on_downloaded(None)
 
         assert "Could not download" in said[-1]
         assert quit_calls == []
@@ -11189,11 +11207,11 @@ class TestOneClickUpdate:
         self, make_controller, monkeypatch, tmp_path
     ):
         controller, said, _release = self._controller(make_controller, monkeypatch)
-        monkeypatch.setattr(app.platform.current, "install_update", lambda path: False)
+        monkeypatch.setattr(platform.current, "install_update", lambda path: False)
         quit_calls = []
-        monkeypatch.setattr(controller, "_quit", lambda: quit_calls.append(1))
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: quit_calls.append(1))
 
-        controller._on_update_downloaded(str(tmp_path / "setup.exe"))
+        controller.update_installer.on_downloaded(str(tmp_path / "setup.exe"))
 
         assert "Could not start the update" in said[-1]
         assert quit_calls == [], "nothing was replaced, so nothing should close"
@@ -11206,13 +11224,13 @@ class TestOneClickUpdate:
         controller, said, _release = self._controller(make_controller, monkeypatch)
 
         def full(path):
-            raise app.platform.UpdateError("There is not enough free space. Free some.")
+            raise platform.UpdateError("There is not enough free space. Free some.")
 
-        monkeypatch.setattr(app.platform.current, "install_update", full)
+        monkeypatch.setattr(platform.current, "install_update", full)
         quit_calls = []
-        monkeypatch.setattr(controller, "_quit", lambda: quit_calls.append(1))
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: quit_calls.append(1))
 
-        controller._on_update_downloaded(str(tmp_path / "Snipux.AppImage"))
+        controller.update_installer.on_downloaded(str(tmp_path / "Snipux.AppImage"))
 
         assert said[-1] == "There is not enough free space. Free some."
         assert quit_calls == []
@@ -11224,13 +11242,13 @@ class TestOneClickUpdate:
             make_controller, monkeypatch,
             asset="Snipux-99.0.0-x86_64.AppImage", url="https://example/a.AppImage",
         )
-        controller._available_update = release
-        controller._update_download = object()   # one already on its way
+        controller.update_checker.available = release
+        controller.update_installer._download = object()   # one already on its way
         asked = []
         temp_dir = tmp_path / "temp"
         temp_dir.mkdir()
 
-        controller.install_available_update(
+        controller.update_installer.install_available(
             opener=lambda url: asked.append(url) or b"", temp_dir=temp_dir
         )
 
@@ -11243,11 +11261,11 @@ class TestOneClickUpdate:
     ):
         controller, said, release = self._controller(make_controller, monkeypatch)
         monkeypatch.setattr(
-            app.platform.current, "manual_update_hint",
+            platform.current, "manual_update_hint",
             lambda version: f"Run `pipx upgrade snipux` for {version}.",
         )
 
-        controller._on_update_checked(release)
+        controller.update_checker.on_checked(release)
 
         assert said[0] == (
             "Snipux 99.0.0 is available. Run `pipx upgrade snipux` for 99.0.0."
@@ -11266,9 +11284,9 @@ class TestRestartingIntoTheUpdate:
             FakeTransport(state),
         )
         events = []
-        monkeypatch.setattr(controller, "_report_shortcut", lambda m: events.append(("said", m)))
-        monkeypatch.setattr(controller, "_quit", lambda: events.append(("quit",)))
-        monkeypatch.setattr(app.platform.current, "install_update", lambda path: True)
+        monkeypatch.setattr(controller.notices, "say", lambda m: events.append(("said", m)))
+        monkeypatch.setattr(controller.update_restart, "_quit", lambda: events.append(("quit",)))
+        monkeypatch.setattr(platform.current, "install_update", lambda path: True)
         monkeypatch.setattr(
             controller._transport, "release", lambda: events.append(("released",))
         )
@@ -11277,8 +11295,8 @@ class TestRestartingIntoTheUpdate:
             events.append(("relaunched",))
             return relaunched
 
-        monkeypatch.setattr(app.platform.current, "relaunch_after_update", relaunch)
-        controller._available_update = updates.Release(version="99.0.0")
+        monkeypatch.setattr(platform.current, "relaunch_after_update", relaunch)
+        controller.update_checker.available = updates.Release(version="99.0.0")
         return controller, events
 
     def test_it_stops_listening_before_the_new_one_starts(
@@ -11289,7 +11307,7 @@ class TestRestartingIntoTheUpdate:
         # quits a moment later.
         controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
 
-        controller._on_update_downloaded(str(tmp_path / "Snipux.AppImage"))
+        controller.update_installer.on_downloaded(str(tmp_path / "Snipux.AppImage"))
 
         assert events == [
             ("released",),
@@ -11305,17 +11323,17 @@ class TestRestartingIntoTheUpdate:
         # gone by then: nothing could reach this process again.
         controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
         monkeypatch.setattr(
-            app.QMessageBox, "question", lambda *a, **k: app.QMessageBox.StandardButton.Cancel
+            QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Cancel
         )
         controller.open_settings()
-        controller._settings._mark_dirty()
+        controller.settings.dialog._mark_dirty()
 
-        controller._on_update_downloaded(str(tmp_path / "Snipux.AppImage"))
+        controller.update_installer.on_downloaded(str(tmp_path / "Snipux.AppImage"))
 
         assert [event[0] for event in events] == ["said"]
         assert "Quit Snipux" in events[0][1]
-        controller._settings._dirty = False
-        controller._settings.close()
+        controller.settings.dialog._dirty = False
+        controller.settings.dialog.close()
 
     def test_an_editor_kept_open_leaves_this_one_listening(
         self, make_controller, monkeypatch, tmp_path
@@ -11329,10 +11347,10 @@ class TestRestartingIntoTheUpdate:
             def close(self):
                 return False
 
-        monkeypatch.setattr(controller, "_editor", KeptOpen())
+        monkeypatch.setattr(controller.editors, "window", KeptOpen())
 
-        controller._restart_into_update()
-        controller._editor = None
+        controller.update_restart.restart()
+        controller.editors.window = None
 
         assert [event[0] for event in events] == ["said"]
         assert "Quit Snipux" in events[0][1]
@@ -11342,7 +11360,7 @@ class TestRestartingIntoTheUpdate:
     ):
         controller, events = self._installed(make_controller, monkeypatch, relaunched=None)
 
-        controller._on_update_downloaded(str(tmp_path / "setup.exe"))
+        controller.update_installer.on_downloaded(str(tmp_path / "setup.exe"))
 
         assert events[-2:] == [("said", "Updating Snipux…"), ("quit",)]
 
@@ -11358,7 +11376,7 @@ class TestRestartingIntoTheUpdate:
             controller._transport, "listen", lambda *callbacks: reclaimed.append(callbacks)
         )
 
-        controller._on_update_downloaded(str(tmp_path / "Snipux.AppImage"))
+        controller.update_installer.on_downloaded(str(tmp_path / "Snipux.AppImage"))
 
         assert ("quit",) not in events
         assert reclaimed[0] == "claim"
@@ -11366,23 +11384,23 @@ class TestRestartingIntoTheUpdate:
         assert reclaimed[1] == (
             controller.start_capture, controller.open_settings,
             controller.open_path, controller.open_editor,
-            controller.open_history, controller._quit,
+            controller.open_history, controller.quit,
         )
         said = events[-1][1]
         assert "99.0.0 is installed" in said and "Quit Snipux" in said
         # The update is done; the menu must not offer to install it again.
-        assert controller._available_update is None
+        assert controller.update_checker.available is None
 
     def test_releasing_the_real_socket_lets_the_next_launch_claim_it(self, qapp):
         name = f"snipux-test-release-{os.getpid()}-{id(self)}"
-        old = app.QLocalSocketTransport(name)
+        old = QLocalSocketTransport(name)
         assert old.try_claim()
         try:
-            assert not app.QLocalSocketTransport(name).try_claim()
+            assert not QLocalSocketTransport(name).try_claim()
 
             old.release()
 
-            new = app.QLocalSocketTransport(name)
+            new = QLocalSocketTransport(name)
             try:
                 assert new.try_claim(), "the released name must be free to claim"
             finally:
@@ -11392,7 +11410,7 @@ class TestRestartingIntoTheUpdate:
             QLocalServer.removeServer(name)
 
     def test_releasing_twice_is_harmless(self, qapp):
-        transport = app.QLocalSocketTransport(f"snipux-test-release-twice-{os.getpid()}")
+        transport = QLocalSocketTransport(f"snipux-test-release-twice-{os.getpid()}")
 
         transport.release()
         transport.release()
@@ -11412,14 +11430,14 @@ class TestARefusedRecordingAnswersNo:
             recorder_registry=recorder_registry,
         )
         said = []
-        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(controller.notices, "say", said.append)
         return controller, said
 
     def _without_a_recorder(self, make_controller, monkeypatch):
         def no_recorder():
-            raise app.platform.UnimplementedPlatformError("this platform", "recording")
+            raise platform.UnimplementedPlatformError("this platform", "recording")
 
-        monkeypatch.setattr(app.platform.current, "build_recording_registry", no_recorder)
+        monkeypatch.setattr(platform.current, "build_recording_registry", no_recorder)
         return self._controller(make_controller, monkeypatch)
 
     def test_an_armed_recording_answers_yes(self, make_controller, monkeypatch):
@@ -11427,29 +11445,29 @@ class TestARefusedRecordingAnswersNo:
             make_controller, monkeypatch, RecorderRegistry([FakeRecordingBackend()])
         )
 
-        assert controller._on_recording_requested(self.RECT, "No delay") is True
+        assert controller.recording.request(self.RECT, "No delay") is True
 
     def test_no_recorder_answers_no_and_says_why(self, make_controller, monkeypatch):
         controller, said = self._without_a_recorder(make_controller, monkeypatch)
 
-        assert controller._on_recording_requested(self.RECT, "No delay") is False
+        assert controller.recording.request(self.RECT, "No delay") is False
         assert len(said) == 1
 
     def test_a_second_request_while_one_is_armed_answers_no(self, make_controller, monkeypatch):
         controller, said = self._controller(
             make_controller, monkeypatch, RecorderRegistry([FakeRecordingBackend()])
         )
-        controller._on_recording_requested(self.RECT, "No delay")
-        armed = controller._armed_recording
+        controller.recording.request(self.RECT, "No delay")
+        armed = controller.recording.state.armed
 
-        assert controller._on_recording_requested(self.RECT, "No delay") is False
-        assert controller._armed_recording == armed
+        assert controller.recording.request(self.RECT, "No delay") is False
+        assert controller.recording.state.armed == armed
         assert len(said) == 1
 
     def test_the_overlay_it_refuses_is_left_unarmed(self, make_controller, monkeypatch):
         controller, _said = self._without_a_recorder(make_controller, monkeypatch)
         overlay = OverlayWindow(
-            make_capture_frame(), on_recording_requested=controller._on_recording_requested
+            make_capture_frame(), on_recording_requested=controller.recording.request
         )
         overlay._chooser.set_kind("record")
         overlay.show()

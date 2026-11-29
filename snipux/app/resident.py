@@ -1,0 +1,163 @@
+"""Becoming the resident snipux: the one process that holds the tray, the
+shortcut and the socket every later launch forwards to."""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Callable
+
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QApplication
+
+from snipux import design, platform
+from snipux.app.controller import AppController
+from snipux.app.crashlog import install_crash_log
+from snipux.app.local_socket import QLocalSocketTransport
+from snipux.app.registries import build_default_registry
+from snipux.app.transport import Transport
+from snipux.capture import BackendRegistry
+
+
+# The process's QApplication, kept alive here for as long as the process
+# lives. PyQt collects a QApplication nothing holds a Python reference to,
+# exactly like a parentless widget -- and a
+# collected QApplication takes the thread's event dispatcher with it, which
+# is precisely the state `ensure_qapplication` exists to avoid. A local
+# variable is not enough: the one in `run_resident_app` goes out of scope
+# between building the app and claiming the socket.
+_QAPPLICATION: QApplication | None = None
+
+
+def ensure_qapplication() -> QApplication:
+    """The process's `QApplication`, building one if there isn't one yet.
+
+    Must be called before `Transport.try_claim()`, never after. `try_claim`
+    builds a `QLocalServer` and starts it listening, and Qt gives a socket
+    notifier created with no `QApplication` alive a thread with no event
+    dispatcher. Constructing the `QApplication` afterwards does not adopt
+    it -- it orphans it, prints "QSocketNotifier: current thread's event
+    dispatcher has already been destroyed", and `newConnection` never fires
+    again for the life of the process.
+
+    That is not a cosmetic warning. It meant the resident accepted no
+    forwarded requests at all, so `snipux --snip` -- and therefore the
+    keyboard shortcut, its only real caller -- did nothing, silently and
+    always, while the tray's own Snip item (a direct call, no socket) kept
+    working and made it look like the shortcut alone was cursed.
+
+    Reuses an existing instance rather than constructing unconditionally:
+    PyQt raises on a second QApplication in one process, which is exactly
+    what a test suite's shared fixture provides.
+    """
+    global _QAPPLICATION
+    app = QApplication.instance()
+    if app is None:
+        platform.current.set_app_identity()
+        app = QApplication(sys.argv)
+    # Held module-level, not merely returned: a caller that drops the
+    # returned value -- which `run_resident_app` legitimately does, having
+    # no further use for it before `become_resident` asks again -- would
+    # otherwise let it be collected between here and `try_claim()`.
+    _QAPPLICATION = app
+    return app
+
+
+def become_resident(
+    registry: BackendRegistry,
+    transport: Transport,
+    start_capture_immediately: bool = False,
+    open_settings_immediately: bool = False,
+    open_path_immediately: Path | None = None,
+    open_editor_immediately: str | None = None,
+    open_history_immediately: bool = False,
+) -> int:
+    """Build the `AppController` and run the event loop. The keyword
+    arguments are what this launch came to ask for, done the same as if it
+    had been forwarded.
+
+    Assumes `transport.try_claim()` has already returned True: calling it a
+    second time would have it probe its own not-yet-listening state and
+    misreport itself as not primary.
+    """
+    # Already built by whoever called `try_claim()` -- see
+    # `ensure_qapplication`, which must run before the claim, not after.
+    app = ensure_qapplication()
+    # First, so nothing below -- and nothing in the event loop after it --
+    # can take the process down through an exception in a Qt handler. The
+    # tray that tells the user does not exist yet, so it is attached below;
+    # anything that fails before then is logged only.
+    report: list[Callable[[str], None]] = []
+    install_crash_log(notify=lambda message: report and report[0](message))
+
+    # Ahead of first-launch setup, which points shortcuts at the copy this
+    # puts in place: a portable Windows build relocates itself here, on every
+    # launch, so a newer download replaces an older install.
+    platform.current.ensure_stable_install()
+
+    controller = AppController(registry, transport)
+    report.append(controller.notices.say)
+    app.aboutToQuit.connect(controller.finish_recording_work)
+    _settle_in(controller)
+    if start_capture_immediately:
+        controller.start_capture()
+    else:
+        # After the fonts, and never ahead of a snip already asked for.
+        QTimer.singleShot(0, controller.warm_first_snip)
+    if open_settings_immediately:
+        controller.open_settings()
+    if open_path_immediately is not None:
+        controller.open_path(open_path_immediately)
+    if open_editor_immediately is not None:
+        controller.open_editor(open_editor_immediately)
+    if open_history_immediately:
+        controller.open_history()
+    return app.exec()
+
+
+def _settle_in(controller: AppController) -> None:
+    """What only the process that is really going to stay resident does, and
+    not every `AppController` a test constructs: real, OS-level actions."""
+    # In this order: on a first-ever launch the shortcut is already bound by
+    # the time setup runs, so it works at once, with nothing left for a
+    # restart to pick up. `WindowsPlatform.install_desktop_integration()`
+    # depends on that too: it says nothing about when the shortcut takes
+    # effect, because it never runs before this has.
+    controller.install_hotkey_listener()
+    controller.run_first_launch_setup()
+    controller.recover_leftover_takes()
+    # Once a day, on the launch that becomes resident -- so at most one
+    # request per day however many snips are taken, and none at all on a
+    # day snipux is not opened. Says nothing unless there is something to
+    # say (`check_for_updates_daily`).
+    controller.check_for_updates_daily()
+    controller.warm_recent_thumbnails()
+    # Reading the system font list is ~120ms on Windows and the first
+    # overlay needs it. Once the loop is idle, so the first snip after
+    # launch is not the one that pays for it.
+    QTimer.singleShot(0, design.font_families)
+
+
+def run_resident_app(
+    registry: BackendRegistry | None = None, transport: Transport | None = None
+) -> int:
+    """The real, resident entry point: builds the `QApplication`, enforces
+    single-instance, and runs the event loop until Quit.
+
+    If another instance is already running, forwards a capture request to
+    it instead of starting a second tray icon, and returns immediately
+    without starting an event loop of its own.
+    """
+    if registry is None:
+        registry = build_default_registry()
+    if transport is None:
+        transport = QLocalSocketTransport()
+
+    # Before try_claim(), never after -- see `ensure_qapplication`.
+    ensure_qapplication()
+
+    if not transport.try_claim():
+        transport.send_snip_request()
+        return 0
+
+    return become_resident(registry, transport)

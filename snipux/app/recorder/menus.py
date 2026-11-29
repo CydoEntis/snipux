@@ -1,0 +1,125 @@
+"""The dropdowns on the recording bar."""
+
+from __future__ import annotations
+
+from typing import Callable
+
+from PyQt6.QtCore import QRect
+
+from snipux import design, platform
+from snipux.app.recorder.audio import AudioChoice
+from snipux.app.recorder.bar import BarHost
+from snipux.app.recorder.state import RecordingState
+from snipux.app.snip.open_overlay import OpenOverlay
+from snipux.flowbars import FlowMenu, MenuReopenGuard
+
+
+class BarMenus:
+    """Delay and destination are per-recording: choosing one rewrites the
+    armed recording, never the stored preference -- the chooser's own rule,
+    that a choice made for one snip must not quietly become the user's
+    setting."""
+
+    def __init__(
+        self,
+        state: RecordingState,
+        bar: BarHost,
+        overlay: OpenOverlay,
+        audio: AudioChoice,
+    ):
+        self._state = state
+        self._bar = bar
+        self._overlay = overlay
+        self._audio = audio
+        # The open dropdown, held so Python does not collect a parentless
+        # popup out from under the user mid-choice.
+        self._menu: FlowMenu | None = None
+        # One guard for all three: it blocks only the control the pointer is
+        # over, so clicking Audio while Delay is open still swaps them in one
+        # press.
+        self._guard = MenuReopenGuard()
+
+    def open_delay(self) -> None:
+        """Editable here, not just in the chooser, because this is the stage
+        where a countdown actually matters."""
+        if self._bar.widget is None or self._state.armed is None:
+            return
+        rows = [(value, value, "", "", "") for value in design.tokens.DELAYS]
+        self._open(
+            self._bar.widget.delay_control(), rows, self._state.armed.delay,
+            design.tokens.FlowMetric.MENU_W_DELAY, self._choose_delay,
+        )
+
+    def open_destination(self) -> None:
+        """What Stop does with this recording."""
+        if self._bar.widget is None or self._state.armed is None:
+            return
+        rows = [
+            (identifier, label, note, "", "")
+            for identifier, _glyph, label, note in design.tokens.RECORD_DESTINATIONS
+        ]
+        self._open(
+            self._bar.widget.destination_control(), rows, self._state.armed.after,
+            FlowMenu.fitting_width(rows, design.tokens.FlowMetric.MENU_W_DEST),
+            self._choose_destination,
+        )
+
+    def open_audio(self) -> None:
+        """Every source is listed whatever the platform can do; the ones it
+        cannot carry its reason and refuse to be chosen. Leaving them out
+        would be the same lie the handoff forbids, told by omission.
+        """
+        if self._bar.widget is None:
+            return
+        rows = [
+            (identifier, label, note, "",
+             platform.current.audio_source_unavailable_reason(identifier))
+            for identifier, _icon, label, note in design.tokens.AUDIO_SOURCES
+        ]
+        self._open(
+            self._bar.widget.audio_control(), rows, self._audio.source,
+            design.tokens.FlowMetric.MENU_W_AUDIO, self._choose_audio,
+        )
+
+    def _open(
+        self,
+        control,
+        rows: list,
+        current: str,
+        width: int,
+        choose: Callable[[str], None],
+    ) -> None:
+        if self._guard.blocks_reopen(control):
+            # The press that dismissed this menu, arriving at the
+            # control underneath. See MenuReopenGuard.
+            return
+        menu = FlowMenu(rows, current, width, guard=self._guard)
+        menu.glass.set_host(self._overlay.window)
+        menu.chosen.connect(choose)
+        # Clear of the region being recorded -- the one thing on screen the
+        # user is trying to look at -- and on the screen even where the bar
+        # sits low, as it does for a region near the bottom edge.
+        menu.open_clear_of(QRect(control.mapToGlobal(control.rect().topLeft()),
+                                 control.size()))
+        self._menu = menu
+
+    def _choose_delay(self, value: str) -> None:
+        if self._state.armed is None:
+            return
+        self._state.armed = self._state.armed._replace(delay=value)
+        if self._bar.widget is not None:
+            self._bar.widget.set_delay(value)
+            self._bar.reposition()
+
+    def _choose_destination(self, value: str) -> None:
+        if self._state.armed is None:
+            return
+        self._state.armed = self._state.armed._replace(after=value)
+        if self._bar.widget is not None:
+            self._bar.widget.set_destination(value)
+            self._bar.reposition()
+
+    def _choose_audio(self, value: str) -> None:
+        self._audio.choose(value)
+        if self._bar.widget is not None:
+            self._bar.widget.set_audio(value)

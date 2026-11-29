@@ -1,0 +1,61 @@
+"""The snips and recordings snipux saved lately."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, QUrl, pyqtSignal
+from PyQt6.QtGui import QDesktopServices
+
+from snipux import setup_desktop
+from snipux.app.notices import Notices
+
+
+def gone(path: Path) -> str:
+    """What to say of a file that was there when it was listed."""
+    return f"{path.name} is gone -- it was moved, renamed or deleted."
+
+
+class RecentSaves(QObject):
+    """The stored list, and opening something on it."""
+
+    changed = pyqtSignal()
+
+    def __init__(self, notices: Notices):
+        super().__init__()
+        self._notices = notices
+
+    def add(self, *paths: Path) -> None:
+        for path in paths:
+            setup_desktop.add_recent_capture(path)
+        self.changed.emit()
+
+    def existing(self) -> list[Path]:
+        return [path for path in setup_desktop.load_recent_captures() if path.exists()]
+
+    def prune(self) -> list[Path]:
+        """What is still on disk, with the rest dropped from the list for
+        good, so a file that vanished once does not keep costing every later
+        look. The config file is only rewritten when something was dropped."""
+        stored = setup_desktop.load_recent_captures()
+        survivors = [path for path in stored if path.exists()]
+        if survivors != stored:
+            setup_desktop.save_recent_captures(survivors)
+        return survivors
+
+    def open(self, path: Path) -> None:
+        """Open a saved file in the system's default app for it -- never
+        snipux's own review window or player, which are for something just
+        captured, not something being revisited later.
+
+        A file can vanish between the list being built and an actual click.
+        Caught here rather than left to `QDesktopServices.openUrl` to fail
+        silently: the entry is dropped and a toast says why nothing opened.
+        """
+        if not path.exists():
+            survivors = [p for p in setup_desktop.load_recent_captures() if p != path]
+            setup_desktop.save_recent_captures(survivors)
+            self.changed.emit()
+            self._notices.say(gone(path))
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
