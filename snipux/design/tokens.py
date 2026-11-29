@@ -1167,6 +1167,14 @@ class PlayerMetric:
     WAVE_H           = 36          # rail minus ruler minus filmstrip
     FILMSTRIP_CELLS  = 16
     WAVE_BARS        = 120
+    LANE_H           = 14          # under the rail while drawing: when a mark shows
+    LANE_BAR_H       = 8
+    CROP_HANDLE      = 10
+    CROP_REACH       = 12          # how near a press has to be to take one
+    CROP_FLOOR_GAP   = 22          # the picture, clear of the transport
+    MIN_CROP_PX      = 16          # of the video's own pixels
+    MIN_SPAN_S       = 0.1         # the least a mark's time can be dragged to
+    LANE_GRAB        = 7           # either side of an edge of the bar
     TICK_EVERY_S     = 5
 
     HANDLE_HIT_W     = 14          # invisible grab area
@@ -1175,6 +1183,9 @@ class PlayerMetric:
     HANDLE_RADIUS    = 3
     PLAYHEAD_W       = 2
     RANGE_EDGE_W     = 2
+    CUT_GRAB         = 6           # either side of a cut's edge
+    CUT_HATCH        = 8           # between the lines over what is cut out
+    CUT_RESTORE_D    = 16          # the × that puts it back
     MIN_RANGE_S      = 0.5
 
     ROW_BTN_H        = 26          # Start here / End here / Reset
@@ -1206,6 +1217,13 @@ class PlayerColor:
     PLAYHEAD         = "#ff5a52"        # red = "now", matching the recording bar
     PLAYHEAD_FG      = "#2a0d0b"        # text in the playhead's time flag
 
+    LANE_BAR         = "#4a505b"        # a mark's time, unselected
+    LANE_BAR_ON      = "#a8e05f"        # the selected mark's
+
+    CUT_EDGE         = "#e0605a"        # a piece cut out of the middle
+    CUT_HATCH        = "#e0605a"        # at 45%
+    CUT_PENDING      = "#e0605a"        # at 25%, up to the playhead
+
     KEPT_FG          = "#c8d96a"        # "keeping 00:20"
     CUT_FG           = "#c8a54a"        # "-00:07 cut"
     MUTED_FG         = "#f5a3a3"
@@ -1228,6 +1246,7 @@ class PlayerColor:
     ACCENT_ON_FG     = Color.ACCENT_SOFT
     MENU_BG          = Surface.CHROME        # at 98%
 
+    CROP_SCRIM       = Surface.SCRIM        # at 62%, what a crop leaves out
     PAUSE_SCRIM      = Surface.SCRIM        # at 28%, over the frame while paused
     PAUSE_BADGE_BG   = Surface.DEEP        # at 82%
     PAUSE_BADGE_EDGE = "#ffffff"        # at 16%
@@ -1652,6 +1671,14 @@ OPENING_TOOLS = [tool for tool in TOOLS if tool not in ("eraser", "eyedropper")]
 ]
 # The pen, as the bar always opened with before this was a setting.
 OPENING_TOOL_DEFAULT = "pen"
+
+# The editor windows' own tool, ahead of the slots: what is drawn there stays
+# open to change, where a snip on the overlay is on its way out. Not one of
+# `TOOLS` -- it draws nothing, so it has no style and nothing opens on it.
+SELECT_TOOL = "select"
+SELECT_KEY = "V"
+TOOL_NAMES[SELECT_TOOL] = "Select"
+TOOL_HINTS[SELECT_TOOL] = "Click a mark to move, resize or restyle it"
 
 # One letter, one tool. Every shape sibling keeps its own letter, so its menu
 # is for discovery rather than for use.

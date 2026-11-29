@@ -186,6 +186,83 @@ class TestHistory:
         assert len(fired) == 4
 
 
+class TestReplace:
+    def test_it_keeps_the_marks_place_and_undoes(self):
+        store = MarkStore()
+        first, second, new = pen(), pen(), pen()
+        store.add(first)
+        store.add(second)
+
+        store.replace(first, new)
+        assert store.marks[0] is new and store.marks[1] is second
+
+        store.undo()
+        assert store.marks[0] is first
+        store.redo()
+        assert store.marks[0] is new
+
+    def test_one_sliders_steps_are_undone_at_once(self):
+        store = MarkStore()
+        steps = [pen() for _ in range(4)]
+        store.add(steps[0])
+        for old, new in zip(steps, steps[1:]):
+            store.replace(old, new, merging="size")
+
+        store.undo()
+
+        assert store.marks[0] is steps[0]
+        store.redo()
+        assert store.marks[0] is steps[3]
+
+    def test_different_changes_are_steps_of_their_own(self):
+        store = MarkStore()
+        steps = [pen() for _ in range(4)]
+        store.add(steps[0])
+        store.replace(steps[0], steps[1], merging="size")
+        store.replace(steps[1], steps[2], merging="nudge")
+        store.replace(steps[2], steps[3])
+
+        store.undo()
+        assert store.marks[0] is steps[2]
+        store.undo()
+        assert store.marks[0] is steps[1]
+
+    def test_the_mark_itself_is_found_and_not_one_equal_to_it(self):
+        store = MarkStore()
+        first, twin, new = pen(), pen(), pen()
+        store.add(first)
+        store.add(twin)
+
+        store.replace(twin, new)
+
+        assert store.marks[0] is first and store.marks[1] is new
+
+    def test_one_not_there_changes_nothing(self):
+        store = MarkStore()
+        store.add(pen())
+
+        store.replace(pen(), pen())
+        store.remove(pen())
+
+        assert len(store) == 1
+
+    def test_erase_passes_over_a_mark_not_shown(self):
+        store = MarkStore()
+        under, over = (
+            shapes.Rectangle(
+                colour=QColor("#fff"), stroke_width=4,
+                start=QPointF(0, 0), end=QPointF(100, 100),
+            )
+            for _ in range(2)
+        )
+        store.add(under)
+        store.add(over)
+
+        found = store.erase(QPointF(0, 50), among=lambda mark: mark is under)
+
+        assert found is under
+
+
 class TestErase:
     def test_erase_takes_the_topmost_mark(self):
         # Draw order is paint order, so an overlap resolves to the visible

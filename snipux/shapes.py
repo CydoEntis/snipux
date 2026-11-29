@@ -63,6 +63,13 @@ class Shape(ABC):
     # by a caller. Keyword-only so it cannot shift any subclass's own fields
     # out of position.
     length_scale: float = field(default=1.0, kw_only=True)
+    # On a recording, which of it this mark is on: from the first time up to
+    # the second, in seconds of the file it is drawn on. None is all of it,
+    # and the only thing it is anywhere else.
+    span: tuple[float, float] | None = field(default=None, kw_only=True)
+
+    def shows_at(self, seconds: float) -> bool:
+        return self.span is None or self.span[0] <= seconds < self.span[1]
 
     # Fixed slack (in whichever coordinate space a shape's own points are
     # in -- see the module docstring) added on top of a stroke-only

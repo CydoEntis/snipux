@@ -41,6 +41,7 @@ from snipux.marks import ToolStyle
 # Reverse of tokens.SHORTCUTS ("P" -> "pen"), so a button can look up its own
 # key by tool name instead of every button re-scanning the forward mapping.
 _TOOL_SHORTCUT_KEYS = {tool: key for key, tool in design.tokens.SHORTCUTS.items()}
+_TOOL_SHORTCUT_KEYS[design.tokens.SELECT_TOOL] = design.tokens.SELECT_KEY
 
 # tokens.SHORTCUTS keyed by Qt.Key code rather than letter (SNX-47), so a
 # QKeyEvent.key() is looked up directly instead of going through
@@ -49,6 +50,7 @@ _TOOL_SHORTCUT_KEYS = {tool: key for key, tool in design.tokens.SHORTCUTS.items(
 _SHORTCUT_KEY_CODES = {
     getattr(Qt.Key, f"Key_{letter}"): tool for letter, tool in design.tokens.SHORTCUTS.items()
 }
+_SELECT_KEY_CODE = getattr(Qt.Key, f"Key_{design.tokens.SELECT_KEY}")
 _REDACTION_KEY_CODE = getattr(Qt.Key, f"Key_{design.tokens.REDACTION_KEY}")
 
 
@@ -1061,7 +1063,10 @@ class FloatingBar(_Chrome):
         else:
             self._chip.hide()
 
-        for slot in design.tokens.STILLS_SLOTS:
+        slots = list(design.tokens.STILLS_SLOTS)
+        if self._trailing == "done":
+            slots.insert(0, design.tokens.SELECT_TOOL)
+        for slot in slots:
             tool = self._family_choice.get(slot, slot)
             button = _IconButton(_tool_glyph(tool), self._slot_tooltip(slot, tool), name=tool)
             button.clicked.connect(lambda checked=False, s=slot: self._on_slot_clicked(s))
@@ -1309,6 +1314,9 @@ class FloatingBar(_Chrome):
         if tool is not None:
             self.select_tool(tool)
             return True
+        if key == _SELECT_KEY_CODE and design.tokens.SELECT_TOOL in self._tool_buttons:
+            self.select_tool(design.tokens.SELECT_TOOL)
+            return True
         if key == _REDACTION_KEY_CODE:
             self.cycle_redaction()
             return True
@@ -1336,7 +1344,8 @@ class FloatingBar(_Chrome):
         family = _family_of(tool)
         for slot, button in self._tool_buttons.items():
             button.set_active(slot in (tool, family))
-        self._style_dot.set_tool(tool)
+        # Select draws nothing: the dot is for whatever is selected with it.
+        self._style_dot.set_tool(None if tool == design.tokens.SELECT_TOOL else tool)
 
     @property
     def active_tool(self) -> str | None:
@@ -1354,6 +1363,11 @@ class FloatingBar(_Chrome):
     def set_style_preview(self, style: ToolStyle) -> None:
         """What the style dot shows: the active tool's style."""
         self._style_dot.set_style(style)
+
+    def set_style_tool(self, tool: str | None) -> None:
+        """What the style dot styles, where that is not the active tool: the
+        mark that is selected, or None for nothing."""
+        self._style_dot.set_tool(tool)
 
     def set_style_open(self, open_: bool) -> None:
         self._style_dot.set_open(open_)

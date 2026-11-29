@@ -9,8 +9,21 @@ use it; the commit history has the detail.
 
 - **Draw on a recording.** The player has the same Edit button and the same
   tools the image editor has: arrows, boxes, text, steps, blur, pixelate,
-  blackout and spotlight. What you draw is on the whole clip, and in whatever
-  you export from it -- MP4, WebM, GIF or a single frame.
+  blackout and spotlight. What you draw is in whatever you export -- MP4, WebM,
+  GIF or a single frame.
+- **Choose when a mark shows.** Select one on a recording and press Show from
+  here or Show to here, or drag the ends of its bar under the timeline. Marks
+  you leave alone stay on the whole clip. `,` and `.` step a frame at a time.
+- **Change a mark after you draw it.** In the editor, Select (`V`) picks one
+  up: drag it to move it, drag a handle to resize it, change its colour, size
+  or fill in the style popover, or press Delete. Arrow keys nudge it, and a
+  double-click edits the words of a label or callout. Every change can be
+  undone.
+- **Cut out the middle of a recording.** Press `X` (or Cut from here) where the
+  cut starts and again where it ends. Playing skips what is cut, you can drag
+  its edges on the timeline, and its × puts it back.
+- **Crop a recording.** Press Crop, drag out the part of the picture you want,
+  and press Enter. Press it again to change it.
 - **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
   on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same
@@ -25,6 +38,10 @@ use it; the commit history has the detail.
   been run again.
 
 ### Changed
+
+- **Exporting an MP4 without ffmpeg is faster.** It always took as long as the
+  clip plays; now a small one takes a second or two. Large, busy clips and GIFs
+  can still take about as long as they play.
 
 - **Settings, the editor and the history work without a mouse and with a screen
   reader**: every control says what it is, Tab shows where it is, and history

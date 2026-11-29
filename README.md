@@ -595,10 +595,11 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Space` | Play / pause |
 | `I` | Set the start at the playhead |
 | `O` | Set the end at the playhead |
-| `←` / `→` | Previous / next frame |
+| `X` | Cut out the middle: once where the cut starts, once where it ends |
+| `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
 | `L` | Loop the trimmed range |
-| `Esc` | Close an open menu |
+| `Esc` | Close an open menu, or drop a cut you have only started |
 
 **Export formats:**
 
@@ -609,13 +610,23 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | **GIF** | Silent, loops. Big above ~10 seconds. |
 | **Current frame as PNG** | Just the frame under the playhead |
 
+You can cut out as many pieces as you like. Each is hatched on the timeline:
+drag its edges to change it, or press its × to put it back. Playing skips them,
+so what you watch is what you will export.
+
+**Crop** keeps only part of the picture: drag out the part you want, adjust it
+by its handles, and press `Enter`. Pressing Crop again shows all of it, to change
+your mind.
+
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
 **Edit** brings out the same tools a screenshot has, and they work the same.
-What you draw is on the whole clip, from its first frame to its last, and in
-everything you export from it. While the tools are out the letters above pick
-tools instead; `Space` and the arrow keys still play and step.
+What you draw is on the whole clip unless you say otherwise: select a mark
+(`V`, then click it) and **Show from here** and **Show to here** set when it
+comes and goes, or drag the ends of its bar under the timeline. It is in
+everything you export. While the tools are out the letters above pick
+tools instead; `Space` still plays, and `,` and `.` still step.
 
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.
@@ -627,9 +638,8 @@ But if one is already on your `PATH`, the player uses it — because Qt's bundle
 FFmpeg is an LGPL build with no software x264, so it cannot encode H.264 in
 software at all.
 
-**With a system ffmpeg**, all four export formats work, and quickly. **Without
-one**, MP4 and GIF still work, sound included, but take as long to write as the
-clip plays. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
+**With a system ffmpeg**, all four export formats work. **Without one**, MP4 and
+GIF still work, sound included, and take a little longer. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
 Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
 ## Tools and shortcuts
@@ -649,6 +659,7 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | | Spotlight | Dims everything except what you drag over |
 | `I` | Eyedropper | Click a pixel to copy its colour as hex |
 | `E` | Eraser | Click a mark to remove it |
+| `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
 | `Enter` | — | Copy the annotated snip to the clipboard and close the overlay |
 | `Esc` | — | First press discards all ink and leaves the overlay open; press again (once there's nothing left to discard) to close without capturing |

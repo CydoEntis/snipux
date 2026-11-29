@@ -112,6 +112,8 @@ snipux/
                 review.py's and player.py's windows as embedded pages
   annotate.py   drawing on a document in a window: the ink canvas and the bar
                 over it, which review.py and player.py both build
+  markedit.py   what can be done to a mark after it is drawn: its outline,
+                handles, and copies of it moved, resized or restyled
   review.py     the image editor, a page of that window; Edit reuses the bar
   player.py     the recording player/trim editor -- the `Open` destination for
                 a recording (docs/design/player/, and its divergences.md for

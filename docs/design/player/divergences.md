@@ -82,13 +82,14 @@ together. So the fallback `Exporter` takes its frames from a player and its
 sound from a `QAudioDecoder`, cut to the same range and counted from the same
 in-point (`_SoundFeed`), and the recorder writes the two as they come.
 
-## 5. Export runs in real time
+## 5. Without `ffmpeg`, an export is played, fast
 
-Playing the trimmed range through a `QMediaPlayer` is what produces the frames,
-so a twenty-second export takes about twenty seconds. The window reports
-progress rather than pretending otherwise. (Only without a system ffmpeg, which
-is not bound to it.) Decoding faster than real time would
-mean driving the demuxer directly, which Qt does not expose.
+Playing the trimmed range through a `QMediaPlayer` is what produces the frames.
+It is played at many times its speed: the player hands over every frame it
+decodes however late it is (measured at 1x to 64x, none missing), so what is
+slowest of decoding and encoding sets the pace. Ten seconds
+of 720p30 take about two, and of noisy 1080p60 between five and nine. It is paused, and its rate halved, whenever more than a few
+frames are waiting to be encoded, because a frame is megabytes.
 
 ## 6. The player is a page of the editor window
 
@@ -98,15 +99,51 @@ that window has the title bar, the one Open… and the list of files, and the
 player keeps everything below (`WinWindow.embed`). Built directly, as the tests
 do, `PlayerWindow` is still the window the handoff draws.
 
-## 7. The player draws
+## 7. Pieces can be cut out of the middle
+
+The handoff's trim has a start and an end. The row has a third button after
+them, `Cut from here`, which becomes `Cut to here` until the cut is finished,
+and the rail draws each cut as a hatched red region with two edges to drag and a
+× to put it back. `TrimState.cuts` holds them, and every figure in the window
+(kept, cut, the transport's time) already reads from `TrimState`. Playing skips
+a cut; looking for its edges paused does not.
+
+`ffmpeg` drops the frames with `select` and closes the gap in `setpts`, after
+the ink, whose times are the source's. The sound is trimmed into pieces and
+joined, by the sample. Qt's exporters drop the frames as they are decoded, and
+`_SoundFeed` the samples.
+
+## 8. The player draws
 
 The handoff's player plays, trims, mutes and exports. It also has the image
 editor's Edit button now, and the same bar (`annotate.py`), over the transport.
 The picture shrinks to stay clear of both while the bar is out, and the pause
 dim and badge stay off what is being drawn on.
 
-A mark belongs to the whole clip: it has no start and no end of its own, so the
-timeline has no track for it. What an export writes is what is on screen. Qt's
+A mark is on the whole clip, or on a part of it: its `span`, in seconds of the
+file. While the tools are out there is a lane under the rail with every mark's
+time in it, and the selected mark's can be dragged by its ends; the row over the
+rail is that mark's then, in place of the trim's. A span starts and ends between
+frames, so nothing that compares a frame's time with it has to agree on the
+last digit. What an export writes is what is on screen. Qt's
 exporters draw the marks on each frame; ffmpeg gets the ink as a transparent
 picture to lay over the video, and a blur or a pixelate as the same shrink and
-stretch `ObscuringShape.apply` does (`ink_layers`, `ink_graph`).
+stretch `ObscuringShape.apply` does, each only while it is there (`ink_layers`, `ink_graph`).
+
+## 9. The picture can be cropped
+
+The footer has a Crop button after Edit. While cropping the canvas shows the
+whole picture with a frame and eight handles on it, and the row over the rail is
+the crop's, as it is a mark's while one is selected; `Enter` applies it and `Esc`
+does not. After that the canvas shows only what is kept.
+
+A crop is in whole pixels of the video and even ones, since the colour is kept
+for every other pixel and H.264 takes no odd size. Marks stay in the whole
+picture's pixels, so cropping moves none of them. Every exporter puts the ink on
+first, then crops, then scales.
+
+## 10. The readout gives way
+
+The row's sentence loses its first clauses where there is no room for them, in
+the editor window's narrower page: in and out are on the rail, and how much is
+kept is nowhere else.
