@@ -861,7 +861,25 @@ class FakeTransport(Transport):
             primary_on_editor_request(editor)
         return self._state["acknowledges"]
 
-    def listen(self, on_request, on_settings_request, on_open_request, on_editor_request) -> None:
+    def send_history_request(self) -> "app.Delivery":
+        return self._forward("primary_on_history_request")
+
+    def send_quit_request(self) -> "app.Delivery":
+        return self._forward("primary_on_quit_request")
+
+    def _forward(self, handler) -> "app.Delivery":
+        if not self._state["claimed"]:
+            return app.Delivery.UNREACHABLE
+        if self._state[handler] is not None:
+            self._state[handler]()
+        return self._state["acknowledges"]
+
+    def listen(
+        self, on_request, on_settings_request, on_open_request, on_editor_request,
+        on_history_request=None, on_quit_request=None,
+    ) -> None:
+        self._state["primary_on_history_request"] = on_history_request
+        self._state["primary_on_quit_request"] = on_quit_request
         self._state["primary_on_request"] = on_request
         self._state["primary_on_settings_request"] = on_settings_request
         self._state["primary_on_open_request"] = on_open_request
@@ -878,6 +896,8 @@ def make_transport_state() -> dict:
         # Delivery.IGNORED models a resident from before the editors.
         "acknowledges": app.Delivery.ACKNOWLEDGED,
         "primary_on_request": None,
+        "primary_on_history_request": None,
+        "primary_on_quit_request": None,
         "primary_on_settings_request": None,
         "primary_on_open_request": None,
         "primary_on_editor_request": None,
@@ -1308,19 +1328,81 @@ class TestAResidentFromBeforeTheEditors:
         assert opened_here == []
 
 
+class TestHistoryAndQuitFlags:
+    """The tray menu's two jobs nothing else could do, for a desktop that
+    shows no tray."""
+
+    def test_quit_asks_the_running_one_to_stop(self):
+        state = make_transport_state()
+        state["claimed"] = True
+        asked = []
+        state["primary_on_quit_request"] = lambda: asked.append("quit")
+
+        assert main(["--quit"], transport=FakeTransport(state)) == 0
+        assert asked == ["quit"]
+
+    def test_quit_with_none_running_starts_none(self, monkeypatch, capsys):
+        monkeypatch.setattr(
+            app, "_become_resident", lambda *a, **k: pytest.fail("started a resident to quit")
+        )
+        state = make_transport_state()
+
+        assert main(["--quit"], transport=FakeTransport(state)) == 0
+        assert state["claimed"] is False
+        assert "not running" in capsys.readouterr().out
+
+    @pytest.mark.parametrize("flag", ["--quit", "--history"])
+    def test_an_older_resident_is_named_rather_than_silently_ignored(self, flag, capsys):
+        state = make_transport_state()
+        state["claimed"] = True
+        state["acknowledges"] = app.Delivery.IGNORED
+
+        assert main([flag], transport=FakeTransport(state)) == 1
+        assert "older version" in capsys.readouterr().err
+
+    def test_history_is_shown_by_the_running_one(self):
+        state = make_transport_state()
+        state["claimed"] = True
+        asked = []
+        state["primary_on_history_request"] = lambda: asked.append("history")
+
+        assert main(["--history"], transport=FakeTransport(state)) == 0
+        assert asked == ["history"]
+
+    def test_history_starts_one_showing_it_when_none_runs(self, monkeypatch):
+        started = []
+        monkeypatch.setattr(
+            app, "_become_resident", lambda *a, **kwargs: started.append(kwargs) or 0
+        )
+
+        assert main(
+            ["--history"], registry=BackendRegistry(), transport=FakeTransport(make_transport_state())
+        ) == 0
+        assert started == [{"open_history_immediately": True}]
+
+    def test_the_resident_listens_for_both(self, make_controller):
+        state = make_transport_state()
+        controller = make_controller(BackendRegistry(), FakeTransport(state))
+
+        assert state["primary_on_history_request"] == controller.open_history
+        assert state["primary_on_quit_request"] == controller._quit
+
+
 class TestWhatTheResidentAcks:
     """Only a request the resident recognised is acked -- a malformed one
     gets the hang-up an older resident would give."""
 
     @pytest.mark.parametrize(
         "received,acted",
-        [(b"I", True), (b"V", True), (b"P/x/shot.png", True), (b"P", False), (b"Ix", False), (b"", False)],
+        [(b"I", True), (b"V", True), (b"P/x/shot.png", True), (b"P", False), (b"Ix", False), (b"", False),
+         (b"H", True), (b"Q", True), (b"Qx", False), (b"Hx", False)],
     )
     def test_only_a_recognised_request_is_handled(self, received, acted):
         transport = app.QLocalSocketTransport("snipux-unused")
 
         handle = transport._recognise(
-            received, lambda: None, lambda: None, lambda path: None, lambda editor: None
+            received, lambda: None, lambda: None, lambda path: None, lambda editor: None,
+            lambda: None, lambda: None,
         )
 
         assert (handle is not None) is acted
@@ -2013,6 +2095,8 @@ class TestHandoff:
             lambda: heard.append("settings"),
             lambda path: heard.append(("open", path)),
             lambda editor: heard.append(("editor", editor)),
+            lambda: heard.append("history"),
+            lambda: heard.append("quit"),
         )
         return name, heard
 
@@ -2127,6 +2211,14 @@ class TestHandoff:
 
         assert self._forward_from_another_process(name, [flag]) == "True"
         assert heard == [("editor", editor)]
+
+    @skip_on_windows(_NO_SOCKET_FILE)
+    @pytest.mark.parametrize("request_", ["history", "quit"])
+    def test_a_resident_acknowledges_history_and_quit(self, tmp_path, request_):
+        name, heard = self._resident(tmp_path)
+
+        assert self._forward_from_another_process(name, [f"--{request_}"]) == "True"
+        assert heard == [request_]
 
     def test_nothing_listening_is_not_delivered(self, tmp_path):
         assert handoff.forward(["--snip"], server_name=f"snipux-nobody-{tmp_path.name}") is False
@@ -10414,6 +10506,7 @@ class TestRestartingIntoTheUpdate:
         assert reclaimed[1] == (
             controller.start_capture, controller.open_settings,
             controller.open_path, controller.open_editor,
+            controller.open_history, controller._quit,
         )
         said = events[-1][1]
         assert "99.0.0 is installed" in said and "Quit Snipux" in said

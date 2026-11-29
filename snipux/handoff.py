@@ -84,16 +84,20 @@ LEGACY_SERVER_NAME = _BASE_NAME
 SNIP_REQUEST = b"S"
 SETTINGS_REQUEST = b"T"
 OPEN_REQUEST_PREFIX = b"O"
+HISTORY_REQUEST = b"H"
+QUIT_REQUEST = b"Q"
 EDITOR_REQUESTS = {"image": b"I", "video": b"V"}
 # A path to open in the editor its type calls for. Not `O`: a resident from
 # before the editors opens every `O` path as an image, so a recording sent
 # that way would fail there with a confusing message instead of not at all.
 ROUTED_OPEN_PREFIX = b"P"
-# What a resident sends back for the requests above that the editors added.
-# One from before them ignores those without a word, and an upgrade leaves
+# What a resident sends back for the requests above that the editors, and
+# then history and quit, added. One from before them ignores those without a word, and an upgrade leaves
 # exactly that resident running -- the ack is how a launcher can tell.
 ACK = b"K"
-ACKED_REQUESTS = (*EDITOR_REQUESTS.values(), ROUTED_OPEN_PREFIX)
+ACKED_REQUESTS = (
+    *EDITOR_REQUESTS.values(), ROUTED_OPEN_PREFIX, HISTORY_REQUEST, QUIT_REQUEST,
+)
 
 # The two from when there were two editors stay, for the shortcuts and file
 # associations that pass them. `--editor` asks with the image editor's byte,
@@ -102,6 +106,8 @@ _EDITOR_FLAGS = {"--editor": "image", "--image-editor": "image", "--video-editor
 _REQUESTS = {
     "--snip": SNIP_REQUEST,
     "--settings": SETTINGS_REQUEST,
+    "--history": HISTORY_REQUEST,
+    "--quit": QUIT_REQUEST,
     **{flag: EDITOR_REQUESTS[editor] for flag, editor in _EDITOR_FLAGS.items()},
 }
 
@@ -172,7 +178,7 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
     """Send the request `arguments` names to a running resident, and say
     whether it was delivered.
 
-    Only a lone `--snip`, `--settings`, `--editor` (or the older
+    Only a lone `--snip`, `--settings`, `--history`, `--quit`, `--editor` (or the older
     `--image-editor`, `--video-editor`), or the path of an existing file an editor opens
     (alone, or after one of the editor flags) is a request; anything else
     belongs to the full CLI. False whenever the

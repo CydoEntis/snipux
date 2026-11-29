@@ -445,7 +445,8 @@ it. That warning only sees GNOME's own shortcuts — an application that grabs a
 key directly owns it just as effectively and can't be detected, so "No GNOME
 shortcut uses this" is not a promise the key is free.
 
-No tray icon? `snipux --settings` opens the same window.
+No tray icon? `snipux --settings` opens the same window, `snipux --history`
+shows what you recently copied and saved, and `snipux --quit` stops Snipux.
 
 ## Using Snipux
 
@@ -671,6 +672,8 @@ before adding the log.
 | `snipuxw` | The same, with no console window. On Windows this is what the Start Menu and Startup entries run, and what a bare `snipux` starts before giving the terminal back — so closing the terminal does not close Snipux |
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
+| `snipux --history` | Show what you recently copied and saved |
+| `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
 | `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
@@ -720,10 +723,10 @@ On Windows, `snipux --remove` also removes the copy of itself it relocated into
 unless the
 [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/)
 GNOME Shell extension is installed and enabled. Without it, Snipux still runs
-and still answers the shortcut — it just prints a notice to stdout on startup
-and has no tray icon or Quit menu item. Use `snipux --settings` to reach
-Settings, and kill the process to quit. Install the extension if you want the
-icon and menu back.
+and still answers the shortcut, and says what it has to say in desktop
+notifications instead. Use `snipux --settings`, `snipux --history` and
+`snipux --quit` — or the same three under Snipux's icon in the app grid — in
+place of the menu. Install the extension if you want the icon and menu back.
 
 **Capture fails, or a permission prompt appears every time.** On Wayland,
 capture goes through `xdg-desktop-portal`, which owns the permission prompt

@@ -14,6 +14,10 @@ use it; the commit history has the detail.
   save first. Ctrl+Tab goes to the next file, Ctrl+W closes one, and the
   button at the left of the title bar hides the list.
 
+- **`snipux --history` and `snipux --quit`**, for desktops with no tray icon.
+  Both are also under Snipux's icon in the app menu once `snipux --setup` has
+  been run again.
+
 ### Changed
 
 - **Snipux Editor in the app menu** replaces Snipux Image Editor and Snipux

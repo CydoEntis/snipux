@@ -204,7 +204,10 @@ class TestRenderDesktopEntry:
         assert "Icon=snipux" in rendered
         assert f"Exec={exec_path} --settings" in rendered
         assert f"Exec={exec_path} --snip" in rendered
-        assert "Actions=Snip;Settings;" in rendered
+        assert "Actions=Snip;History;Settings;Quit;" in rendered
+        # What a tray menu is for, where there is no tray.
+        assert f"Exec={exec_path} --history" in rendered
+        assert f"Exec={exec_path} --quit" in rendered
 
     def test_autostart_stays_silent_and_has_no_launcher_actions(self):
         exec_path = Path("/opt/snipux/bin/snipux")

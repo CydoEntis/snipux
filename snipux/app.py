@@ -582,6 +582,8 @@ _ACTION_FLAGS = (
     ("list_backends", "--list-backends"),
     ("snip", "--snip"),
     ("settings", "--settings"),
+    ("history", "--history"),
+    ("quit", "--quit"),
     ("setup", "--setup"),
     ("remove", "--remove"),
     ("update", "--update"),
@@ -641,6 +643,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "instance to raise its own if there is one, starting one first if "
         "not (same rule --snip follows). The way in on a machine with no "
         "tray icon, e.g. stock GNOME without the AppIndicator extension",
+    )
+    group.add_argument(
+        "--history",
+        action="store_true",
+        help="show what Snipux recently copied and saved -- the tray's Show "
+        "history, for a desktop with no tray icon",
+    )
+    group.add_argument(
+        "--quit",
+        action="store_true",
+        help="stop the Snipux that is running. Does nothing when none is",
     )
     group.add_argument(
         "--editor",
@@ -1011,6 +1024,27 @@ def main(
         transport.send_settings_request()
         return 0
 
+    if args.history:
+        if transport is None:
+            transport = QLocalSocketTransport()
+        _ensure_qapplication()
+        if transport.try_claim():
+            if registry is None:
+                registry = build_default_registry()
+            return _become_resident(registry, transport, open_history_immediately=True)
+        return _report_delivery(transport.send_history_request())
+
+    if args.quit:
+        # Never claims: asking for a Snipux to stop must not start one.
+        if transport is None:
+            transport = QLocalSocketTransport()
+        _ensure_qapplication()
+        delivery = transport.send_quit_request()
+        if delivery is Delivery.UNREACHABLE:
+            print("Snipux is not running.")
+            return 0
+        return _report_delivery(delivery)
+
     editor = (
         "video" if args.video_editor
         else "image" if args.editor or args.image_editor
@@ -1142,16 +1176,30 @@ class Transport(ABC):
         """
 
     @abstractmethod
+    def send_history_request(self) -> Delivery:
+        """Ask the primary instance to show its history -- `--history`."""
+
+    @abstractmethod
+    def send_quit_request(self) -> Delivery:
+        """Ask the primary instance to quit -- `--quit`, and the only way to
+        on a desktop with no tray icon. `Delivery.UNREACHABLE` when there is
+        none, which is why this is not preceded by a `try_claim()`.
+        """
+
+    @abstractmethod
     def listen(
         self,
         on_snip_request: Callable[[], None],
         on_settings_request: Callable[[], None],
         on_open_request: Callable[[Path], None],
         on_editor_request: Callable[[str], None],
+        on_history_request: Callable[[], None] | None = None,
+        on_quit_request: Callable[[], None] | None = None,
     ) -> None:
         """Primary-instance only: call `on_snip_request` for every snip
         request, `on_settings_request` for every Settings request,
-        `on_open_request` for every path, and `on_editor_request` for every
+        `on_open_request` for every path, `on_history_request` and
+        `on_quit_request` for those, and `on_editor_request` for every
         editor ("image" or "video"), that a later, non-primary launch
         forwards.
         """
@@ -1295,6 +1343,12 @@ class QLocalSocketTransport(Transport):
     def send_editor_request(self, editor: str) -> Delivery:
         return self._send_expecting_ack(handoff.EDITOR_REQUESTS[editor])
 
+    def send_history_request(self) -> Delivery:
+        return self._send_expecting_ack(handoff.HISTORY_REQUEST)
+
+    def send_quit_request(self) -> Delivery:
+        return self._send_expecting_ack(handoff.QUIT_REQUEST)
+
     def _send_expecting_ack(self, payload: bytes) -> Delivery:
         """Send `payload` and tell a hang-up from silence. A resident from
         before the editors disconnects as soon as it has read, which ends
@@ -1333,6 +1387,8 @@ class QLocalSocketTransport(Transport):
         on_settings_request: Callable[[], None],
         on_open_request: Callable[[Path], None],
         on_editor_request: Callable[[str], None],
+        on_history_request: Callable[[], None] | None = None,
+        on_quit_request: Callable[[], None] | None = None,
     ) -> None:
         if self._server is None:
             raise RuntimeError("listen() called before a successful try_claim()")
@@ -1364,7 +1420,8 @@ class QLocalSocketTransport(Transport):
                 timeout.timeout.disconnect(answer)
                 received = connection.readAll().data()
                 handle = self._recognise(
-                    received, on_snip_request, on_settings_request, on_open_request, on_editor_request
+                    received, on_snip_request, on_settings_request, on_open_request,
+                    on_editor_request, on_history_request, on_quit_request,
                 )
                 # Acked once recognised and before it is acted on: the
                 # launcher is waiting, and opening a window takes a moment.
@@ -1399,6 +1456,8 @@ class QLocalSocketTransport(Transport):
         on_settings_request: Callable[[], None],
         on_open_request: Callable[[Path], None],
         on_editor_request: Callable[[str], None],
+        on_history_request: Callable[[], None] | None = None,
+        on_quit_request: Callable[[], None] | None = None,
     ) -> Callable[[], None] | None:
         """What `received` asks for, ready to run, or None for a probe or
         anything malformed -- which is then neither acted on nor acked."""
@@ -1413,6 +1472,12 @@ class QLocalSocketTransport(Transport):
         for editor, request in handoff.EDITOR_REQUESTS.items():
             if received == request:
                 return lambda: on_editor_request(editor)
+        # The whole message, not its first byte: quitting is not something
+        # to do for a request that only begins like one.
+        if received == handoff.HISTORY_REQUEST:
+            return on_history_request
+        if received == handoff.QUIT_REQUEST:
+            return on_quit_request
         return None
 
 
@@ -1748,8 +1813,16 @@ class AppController:
             self._tray_watch.timeout.connect(self._look_for_the_tray)
             self._tray_watch.start()
 
+        self._listen()
+
+    def _listen(self) -> None:
         self._transport.listen(
-            self.start_capture, self.open_settings, self.open_path, self.open_editor
+            self.start_capture,
+            self.open_settings,
+            self.open_path,
+            self.open_editor,
+            self.open_history,
+            self._quit,
         )
 
     def _rebuild_recent_menu(self, *, thumbnails: bool = True) -> None:
@@ -2907,10 +2980,7 @@ class AppController:
             # snipux beside this one.
             try:
                 if self._transport.try_claim():
-                    self._transport.listen(
-                        self.start_capture, self.open_settings,
-                        self.open_path, self.open_editor,
-                    )
+                    self._listen()
             except ClaimError as exc:
                 log.note(f"Note: {exc}")
             self._available_update = None
@@ -4779,6 +4849,7 @@ def _become_resident(
     open_settings_immediately: bool = False,
     open_path_immediately: Path | None = None,
     open_editor_immediately: str | None = None,
+    open_history_immediately: bool = False,
 ) -> int:
     """Build the `QApplication`/`AppController` and run the event loop.
 
@@ -4872,6 +4943,8 @@ def _become_resident(
         controller.open_path(open_path_immediately)
     if open_editor_immediately is not None:
         controller.open_editor(open_editor_immediately)
+    if open_history_immediately:
+        controller.open_history()
     return app.exec()
 
 
@@ -4905,6 +4978,26 @@ def _present(window: QWidget) -> None:
     window.raise_()
     window.activateWindow()
     platform.current.take_keyboard_focus(window)
+
+
+def _report_delivery(delivery: Delivery) -> int:
+    """Finish a request only the resident can act on, saying so in the
+    terminal it was typed in when it did not."""
+    if delivery is Delivery.ACKNOWLEDGED:
+        return 0
+    if delivery is Delivery.NO_ANSWER:
+        print(handoff.BUSY_MESSAGE, file=sys.stderr)
+        return 0
+    if delivery is Delivery.IGNORED:
+        print(
+            "snipux: the Snipux that is already running is an older version and "
+            "does not understand this. Quit it from the tray and start it again "
+            "to finish updating.",
+            file=sys.stderr,
+        )
+        return 1
+    print("snipux: the Snipux that was running stopped. Try again.", file=sys.stderr)
+    return 1
 
 
 def _after_delivery(delivery: Delivery, *, path: Path | None = None) -> int:
