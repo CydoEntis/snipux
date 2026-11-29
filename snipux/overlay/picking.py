@@ -81,7 +81,7 @@ class Picking(OverlayPart):
         self.disarm()
         window.update()
         # A switch mid-drag must not leave it open under the new mode.
-        window._region_drag_anchor = None
+        window.region_drag.anchor = None
         self._show_mode(mode)
         if window.delayed.delay != design.tokens.DELAYS[0]:
             window.delayed.start(mode)

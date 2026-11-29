@@ -30,7 +30,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
 
@@ -59,31 +59,13 @@ from snipux.overlay.lastregion import LastRegion
 from snipux.overlay.notices import Notices
 from snipux.overlay.picking import Picking
 from snipux.overlay.placement import Placement
+from snipux.overlay.pointer import Pointer
+from snipux.overlay.reframing import NUDGE_KEY_DELTAS, Reframing
+from snipux.overlay.regiondrag import RegionDrag
 from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
-from snipux.overlay.selectionframe import (
-    BOTTOM_HANDLES,
-    Handle,
-    HANDLE_CURSORS,
-    LEFT_HANDLES,
-    RIGHT_HANDLES,
-    TOP_HANDLES,
-)
 from snipux.toolbar import FloatingBar
 
-
-# Arrow keys nudge the selection one logical pixel per press; Alt+arrow
-# resizes it from the bottom-right corner instead -- see
-# OverlayWindow._nudge_selection. One (dx, dy) logical-pixel step per key,
-# before Shift/Alt scale or redirect what it does.
-_NUDGE_KEY_DELTAS = {
-    Qt.Key.Key_Left: (-1, 0),
-    Qt.Key.Key_Right: (1, 0),
-    Qt.Key.Key_Up: (0, -1),
-    Qt.Key.Key_Down: (0, 1),
-}
-_NUDGE_STEP = 1
-_NUDGE_STEP_SHIFT = 10
 
 
 class OverlayWindow(QWidget):
@@ -148,7 +130,7 @@ class OverlayWindow(QWidget):
     copy-and-dismiss, 1-7, [, ] and D for the active tool's style
     (`StylePopover.handle_key`), `?` to reveal the hint HUD, arrow keys to
     nudge the selection one logical pixel at a time (ten with Shift, and
-    resizing instead of moving with Alt -- `_nudge_selection`), and the
+    resizing instead of moving with Alt -- `reframing.nudge`), and the
     two-stage Esc
     (`_handle_escape`) the spec leaves for us to decide -- all of it
     suppressed while a slider or a text-editing widget has focus
@@ -158,12 +140,6 @@ class OverlayWindow(QWidget):
     `selection.rect`, active tool or ink state -- unlike `bar` and the chips,
     which only exist once a selection does.
     """
-
-    # Re-framing clamps (SNX-33), likewise given by the README's "Re-framing"
-    # prose as plain pixel values rather than a tokens.Metric entry -- the
-    # minimum size itself *is* tokenized (SEL_MIN_W/H below), since that one
-    # the ticket explicitly overrides from the spec's default.
-    _TOP_CLEARANCE = 52  # keeps the selection clear of the top hint HUD
 
     def __init__(
         self,
@@ -198,6 +174,9 @@ class OverlayWindow(QWidget):
         )
         self.delivery = Delivery(self, on_captured, on_pin_requested)
         self.destinations = Destinations(self)
+        self.reframing = Reframing(self)
+        self.region_drag = RegionDrag(self)
+        self.pointer = Pointer(self)
         self.placement = Placement(self)
         self.last_region = LastRegion(self)
         self.picking = Picking(self, geometry_provider)
@@ -336,27 +315,6 @@ class OverlayWindow(QWidget):
         # row collapses to its tab once, as one appears, rather than on every
         # sync -- which would undo the tab or Space reopening it.
         self._chooser_had_selection = False
-        # Handle currently being dragged (SNX-33 re-framing), and the
-        # selection as it stood the moment that drag started. The anchor is
-        # read-only for the drag's whole duration -- every edge it doesn't
-        # own comes from here, never from the live selection -- which is
-        # what keeps the opposite edge/corner from creeping as the mouse
-        # moves. None outside a handle drag.
-        self._active_handle: Handle | None = None
-        self._resize_anchor: QRect | None = None
-
-        # Region-mode drag-to-create (SNX-57): window-local logical anchor
-        # of an in-progress left-button drag that is building a *brand new*
-        # selection from nothing, as opposed to `_active_handle`'s resize of
-        # an existing one. None outside such a drag. Only ever armed from
-        # `mousePressEvent` when a press misses every handle and there is no
-        # selection yet -- Window and Full screen each already produce their
-        # own first selection through `picking.confirm_window`/
-        # `picking._select_full_screen`, so this is what gives
-        # Region -- the default mode, with no picking flag of its own --
-        # the same "drag on an empty overlay" starting point the others get
-        # for free.
-        self._region_drag_anchor: QPointF | None = None
 
     def _build_bar(self) -> None:
         """`__init__`, step three: the floating bar, hidden, and what each of
@@ -627,8 +585,8 @@ class OverlayWindow(QWidget):
         """
         self.ink.reset()
         self.hiding.reset()
-        self._active_handle = None
-        self._region_drag_anchor = None
+        self.reframing.handle = None
+        self.region_drag.anchor = None
         if self.desk.replace_frame(frame):
             self.placement.chooser_monitor = None
             self.picking.hovered_monitor = None
@@ -829,7 +787,7 @@ class OverlayWindow(QWidget):
             and self.selection.rect is not None
             and not self.selection.recalled
             and not self.picking.window_armed
-            and self._region_drag_anchor is None
+            and not self.region_drag.is_active
         ):
             self._commit_selection(self.selection.rect)
             return
@@ -1333,8 +1291,8 @@ class OverlayWindow(QWidget):
         if key == Qt.Key.Key_Escape and self.picking.monitor_armed:
             self.picking.leave_monitor_mode()
             return
-        if key == Qt.Key.Key_Escape and self._region_drag_anchor is not None:
-            self._cancel_region_drag()
+        if key == Qt.Key.Key_Escape and self.region_drag.is_active:
+            self.region_drag.cancel()
             return
 
         # The chooser's shortcuts are live whenever its row is: while
@@ -1430,12 +1388,12 @@ class OverlayWindow(QWidget):
         # preview `picking.window_armed`/`picking.monitor_armed` set while a pick is
         # still in progress, which nothing here should be walking around.
         if (
-            key in _NUDGE_KEY_DELTAS
+            key in NUDGE_KEY_DELTAS
             and self.selection.rect is not None
             and not self.picking.window_armed
             and not self.picking.monitor_armed
         ):
-            self._nudge_selection(key, modifiers)
+            self.reframing.nudge(key, modifiers)
             return
 
         if key in (Qt.Key.Key_Enter, Qt.Key.Key_Return):
@@ -1447,7 +1405,7 @@ class OverlayWindow(QWidget):
             if self.recording.armed:
                 self.recording.start()
                 return
-            if self.selection.rect is None or self._region_drag_anchor is not None:
+            if self.selection.rect is None or self.region_drag.is_active:
                 # Nothing to copy (and dismiss) without a selection yet. One
                 # still being dragged out commits on its own release; taken
                 # here it was whatever the last move drew, down to nothing
@@ -1475,7 +1433,7 @@ class OverlayWindow(QWidget):
         if key == Qt.Key.Key_C and modifiers == Qt.KeyboardModifier.ControlModifier:
             if (
                 self.selection.rect is not None
-                and self._region_drag_anchor is None
+                and not self.region_drag.is_active
                 and not self.recording.armed
                 and self.chooser.kind != "record"
             ):
@@ -1522,458 +1480,23 @@ class OverlayWindow(QWidget):
 
         super().keyPressEvent(event)
 
-    def mousePressEvent(self, event: QMouseEvent) -> None:
-        if not self._accept_session_interaction(replace_selection=True):
-            return
-        if (
-            event.button() == Qt.MouseButton.RightButton
-            and self._region_drag_anchor is not None
-        ):
-            # Ahead of `_end_drags`, which reads any press as a lost release
-            # and commits the box as it stands -- with Instant, a right-click
-            # meant to call the drag off captured it and closed instead.
-            self._cancel_region_drag()
-            return
-        # A press while a drag is still open means that drag's release never
-        # arrived. It ends here, as it stands, before this press can start
-        # anything of its own.
-        self._end_drags()
-        if event.button() != Qt.MouseButton.LeftButton:
-            return
-        if self.menus.dismiss_capture(event.position().toPoint()):
-            # Per the spec's "clicking outside the popover closes it
-            # without changing the mode": the click is consumed by the
-            # dismissal alone and returns here, rather than falling through
-            # to the handle/eraser logic below, so it can't also start a
-            # resize or an erase underneath the popover in the same press.
-            self.menus.capture.hide()
-            return
-        if self.menus.close() and not (
-            self.tools.in_hand()
-            and self.selection.handle_at(event.position()) is None
-            and self._press_works_on_selection(event.position())
-        ):
-            # A press outside the bar's open menu or popover closes it and
-            # does nothing more -- unless a tool is armed and the press is
-            # inside the selection, where it is the next mark and goes on to
-            # be drawn. Swallowing that one read as the tool not having been
-            # picked: choose a colour, drag, and nothing is drawn. A press
-            # *on* a menu never gets this far -- see `_Chrome` -- or this
-            # line would close it before the row under the pointer could
-            # take the click.
-            return
-        if (
-            self.selection.rect is not None
-            and not self.picking.window_armed
-            and self.chooser.phase == "choosing"
-        ):
-            # A press on the frame with the row reopened over a selection is
-            # getting back to work on it, so the row steps aside as it did
-            # when the selection first appeared. The press still does
-            # whatever it would have.
-            self.chooser.collapse()
-        if self.picking.window_armed:
-            # A press while armed is always a pick, never a resize or a
-            # stroke -- returns unconditionally, the same "stop event
-            # propagation" rule the handle branch below already follows.
-            self.picking.confirm_window(event.position())
-            return
-        if self.picking.monitor_armed:
-            # The same rule for Full screen's monitor pick (#53).
-            self.picking.confirm_monitor(event.position())
-            return
-        handle = self.selection.handle_at(event.position())
-        if handle is None:
-            if self._press_works_on_selection(event.position()):
-                # Using a tool on a recalled rectangle is adopting it.
-                self.selection.recalled = False
-                if self.tools.eraser_active:
-                    # Armed for the whole press so the eraser can be swept
-                    # across a group of marks rather than aimed at each one
-                    # -- see `mouseMoveEvent`. The spec's "eraser -- no
-                    # drag" meant it draws nothing, not that it may only be
-                    # clicked; rubbing out is a sweep everywhere else it
-                    # exists. A miss is a safe no-op inside erase_at.
-                    self.ink.erasing = True
-                    self.ink.erase_at(event.position())
-                elif self.eyedropper.active:
-                    # A click, not a drag (same "no drag" shape as the
-                    # eraser above): the tool stays armed and the loupe
-                    # keeps following the cursor, so several colours can be
-                    # taken in a row without a trip back to the bar.
-                    self.eyedropper.pick_at(event.position())
-                else:
-                    self.ink.start_stroke(event.position())
-            else:
-                # SNX-57: Region -- the default mode, armed by nothing above
-                # -- gets no selection at all otherwise: Window and Full screen
-                # each set one before a plain press could ever reach here. A press on the empty overlay starts an
-                # ordinary rectangle drag.
-                #
-                # A press *outside* an existing selection starts a new one
-                # the same way, rather than being the no-op it used to be.
-                # Getting a selection slightly wrong is the common case, and
-                # the only way out of one was Esc -- which cancels the whole
-                # snip, frozen frame and all, so a misplaced drag cost the
-                # user the entire capture and a fresh trip through the tray.
-                # Every other snipping tool lets a press on the dimmed area
-                # start over, and the resize handles are unaffected: this
-                # branch is only reached when `selection.handle_at` found none, so
-                # nudging an edge still resizes rather than restarting.
-                #
-                # Marks are deliberately left alone. They live in window
-                # coordinates, not selection-relative ones, so they stay
-                # exactly where they were drawn; whatever the new selection
-                # covers is captured, and re-selecting the old region brings
-                # them all back. Clearing them here would make a stray click
-                # destroy annotation work that Ctrl+Z could not bring back.
-                self.selection.opened_on_region = False
-                self._region_drag_anchor = event.position()
-                self.selection.anchor = event.position()
-                self.set_selection(QRect(event.position().toPoint(), QSize(0, 0)))
-            return
-        # Per the spec: a handle press is a resize, never a stroke, and
-        # returning here means nothing past this point runs for it.
-        # Dragging an edge is adopting the rectangle, recalled or not.
-        self.selection.recalled = False
-        self._active_handle = handle
-        self._resize_anchor = QRect(self.selection.rect)
-
-    def _press_works_on_selection(self, pos: QPointF) -> bool:
-        """Whether a press at `pos` (window-local logical), clear of every
-        handle, is work on the selection rather than the start of a new one.
-
-        A rectangle this window recalled by itself is worked on only with a
-        tool armed, which is how it opens unless Settings arms none. It used
-        to be reframed by every press until a tool was picked by hand, so
-        Last region never opened ready to mark up. With no tool armed a press
-        inside it can only mean another rectangle. Nor is it worked on
-        from the record side, where there is nothing to draw on.
-
-        One covering the whole monitor leaves no outside to press. Esc, or
-        Region from the row, lets it go (`picking.dispatch`).
-        """
-        if self.selection.rect is None or not QRectF(self.selection.rect).contains(pos):
-            return False
-        if not self.selection.recalled:
-            return True
-        return self.tools.in_hand() and self.chooser.kind != "record"
-
     # -- text tool (SNX-52) -------------------------------------------------
 
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        self.pointer.press(event)
+
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
-        if not self._accept_session_interaction():
-            return
-        if self._dragging() and not event.buttons() & Qt.MouseButton.LeftButton:
-            # Nothing is held, so the drag lost its release somewhere --
-            # outside the window, to a grab, to anything. Without this,
-            # ordinary movement would go on stretching the mark.
-            self._end_drags()
-        # SNX-48: tracked on every move regardless of mode, so
-        # `picking._select_full_screen` always has a recent position to answer
-        # "which display is the cursor on" from -- see its own docstring
-        # for why this beats `QCursor.pos()`. Before the eraser's branch,
-        # which returns early, so its sweep can fade the chrome it crosses.
-        previous_cursor = self.placement.cursor_pos
-        self.placement.cursor_pos = event.position()
-        if self.ink.erasing:
-            self.ink.erase_at(event.position())
-            self.fade.sync()
-            return
-        # Before anything is selected the chooser row belongs on whichever
-        # monitor is being looked at, which changes as the pointer crosses
-        # a bezel -- see `placement.follow_pointer`.
-        self.placement.follow_pointer()
-        if self.eyedropper.active:
-            # Nothing else here already repaints on a plain hover (no
-            # button held) -- the loupe (`_paint_eyedropper`) needs one on
-            # every move to actually follow the cursor, and to disappear
-            # the instant it leaves the selection. Only where the loupe was
-            # and where it is now: the rest of the desktop has not changed.
-            self.update(
-                self.eyedropper.region(previous_cursor)
-                + self.eyedropper.region(self.placement.cursor_pos)
-            )
-
-        if self.picking.window_armed:
-            self.picking.preview_window(event.position())
+        if self.pointer.move(event):
             super().mouseMoveEvent(event)
-            return
-
-        if self.picking.monitor_armed:
-            self.picking.preview_monitor(event.position())
-            super().mouseMoveEvent(event)
-            return
-
-        if self._region_drag_anchor is not None:
-            # SNX-57: same "handled here, nothing else runs" shape the
-            # Window branch above already uses for its own
-            # in-progress picks -- a rectangle drag-to-create is never also
-            # a resize or a stroke while it's live.
-            # QRectF's two-point constructor, not QRect's -- QRect(p1, p2)
-            # treats both points as inclusive corners and would report one
-            # pixel more of width/height than the cursor has actually
-            # travelled.
-            rect = QRectF(self._region_drag_anchor, event.position()).normalized()
-            self.set_selection(rect.toRect())
-            self.setCursor(Qt.CursorShape.CrossCursor)
-            super().mouseMoveEvent(event)
-            return
-
-        if self.ink.in_progress is not None:
-            self.ink.extend_stroke(event.position())
-        if self._active_handle is not None:
-            self._resize_selection(event.position())
-            handle = self._active_handle
-        else:
-            handle = self.selection.handle_at(event.position())
-        if handle is not None:
-            self.setCursor(HANDLE_CURSORS[handle])
-        elif self.selection.rect is not None and QRectF(self.selection.rect).contains(
-            event.position()
-        ):
-            # Per docs/design/overlay-redesign.md's "Selection frame":
-            # inside the selection, every tool shows a crosshair except the
-            # eraser, which shows a pointer (SNX-38) -- so the cursor
-            # itself reads as "click to remove" rather than "drag to draw."
-            # The eyedropper is the same shape of click, not a drag, so it
-            # gets the same pointer.
-            self.setCursor(
-                Qt.CursorShape.PointingHandCursor
-                if self.tools.eraser_active or self.eyedropper.active
-                else Qt.CursorShape.CrossCursor
-            )
-        else:
-            self._apply_idle_cursor()
-        self.fade.sync()
-        super().mouseMoveEvent(event)
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if event.button() != Qt.MouseButton.LeftButton:
-            self.ink.erasing = False
-            self.fade.sync()
-            return
-        self._end_drags(event.position())
+        self.pointer.release(event)
 
     def event(self, event) -> bool:
         # Focus leaving the window takes any release with it.
         if event.type() == QEvent.Type.WindowDeactivate:
-            self._end_drags()
+            self.pointer.end_drags()
         return super().event(event)
-
-    def _dragging(self) -> bool:
-        return (
-            self.ink.in_progress is not None
-            or self.ink.erasing
-            or self._active_handle is not None
-            or self._region_drag_anchor is not None
-            or self.bar.is_dragging
-        )
-
-    def _end_drags(self, pos: QPointF | None = None) -> None:
-        """End whatever pointer drag is open: commit the mark being drawn,
-        stop a sweep or a reframe, or confirm the region being dragged out.
-
-        A release is only one way a drag ends. A release can be lost -- to a
-        grab, to the pointer leaving the window, to focus going elsewhere --
-        and a drag left open turns ordinary movement into stretching the
-        mark until it covers the selection, which looks like a rendering
-        fault and is not one. So this also runs for a move with no button
-        held, for a press while a drag is still open, and for the window
-        losing focus.
-
-        Everything is read from the drag as it stands now, never from what
-        it was when its press began: a mark keeps the end its last move gave
-        it. `pos` is where a release landed, when there was one.
-
-        A drag of the bar itself is one of these too. Its moves go to the
-        bar while its button is held, but a move with no button held comes
-        here -- the bar tracks no hover of its own -- as do a press on the
-        frame and the window losing focus.
-        """
-        try:
-            self._end_open_drags(pos)
-        finally:
-            self.fade.sync()
-
-    def _end_open_drags(self, pos: QPointF | None) -> None:
-        self.bar.end_drag()
-        self.ink.erasing = False
-        reframed = self._active_handle is not None
-        self._active_handle = None
-        self._resize_anchor = None
-        if reframed and self.selection.rect is not None:
-            self.hiding.read_reframed()
-        if self._region_drag_anchor is not None:
-            # SNX-57: a Region drag-to-create always commits or discards,
-            # and never falls through to the stroke below.
-            self._confirm_region_drag(pos)
-            return
-        self.ink.end_stroke()
-
-    def _confirm_region_drag(self, pos: QPointF | None) -> None:
-        """End a Region-mode drag-to-create at `pos` (window coordinates)
-        and either commit or discard it. Only ever reached from
-        `_end_drags` while `_region_drag_anchor` is set.
-
-        Discards below `tokens.Metric.SEL_MIN_W/H` -- the same floor
-        `_resize_selection` already clamps re-framing to -- rather than
-        committing an unusable sliver, per the ticket's own acceptance
-        criterion; a plain click (no movement at all) is already well
-        under that floor, so no separate misfire check is needed on top
-        of it.
-        """
-        anchor = self._region_drag_anchor
-        self._region_drag_anchor = None
-        if pos is None:
-            # The release was lost, so there is no point to end at: the
-            # rectangle the last move drew is the drag as it stands.
-            if self.selection.rect is None:
-                return
-            rect = QRect(self.selection.rect)
-        else:
-            # QRectF's two-point constructor, not QRect's -- see
-            # `mouseMoveEvent`'s own comment above on why the inclusive-corner
-            # one would over-report by a pixel on each axis.
-            rect = QRectF(anchor, pos).normalized().toRect()
-        metric = design.tokens.Metric
-        if rect.width() < metric.SEL_MIN_W or rect.height() < metric.SEL_MIN_H:
-            self.set_selection(None)
-            return
-        if (
-            self.delayed.delay != design.tokens.DELAYS[0]
-            and not self.delayed.waited
-            and self.chooser.kind != "record"
-        ):
-            # Dragging without picking a mode first is picking Region, and
-            # the delay is for that as much as for any other. Recording
-            # counts its own delay down, from Record.
-            self.delayed.start(
-                design.tokens.CAPTURE_MODES[0][0], self.desk.to_absolute_rect(QRectF(rect))
-            )
-            return
-        self._commit_selection(rect)
-
-    def _cancel_region_drag(self) -> None:
-        """Call off a Region drag-to-create: no selection, and back to the
-        chooser, as if the press had never happened.
-
-        The anchor goes with the box. Clearing the box alone left the drag
-        armed, and the next mouse move drew it again.
-        """
-        self._region_drag_anchor = None
-        self.set_selection(None)
-        self._apply_idle_cursor()
-
-    def _nudge_selection(self, key: int, modifiers) -> None:
-        """One arrow-key press (#88): move the selection by one logical
-        pixel, or by `_NUDGE_STEP_SHIFT` with Shift held, in `key`'s
-        direction. `self.selection.rect` is already stored in this window's own
-        logical coordinate space -- the class docstring's "window
-        coordinates" -- so a step of `_NUDGE_STEP` logical pixels here is a
-        step of `_NUDGE_STEP` logical pixels at any display scale: there is
-        no physical-pixel size anywhere in this path to convert against and
-        get wrong.
-
-        Alt resizes instead of moving, from the bottom-right corner, by
-        reusing `_resize_selection` itself under a synthetic
-        `Handle.BOTTOM_RIGHT` drag -- one press is handed to it as a single
-        (already-anchored) drag-move, so a nudge stops at exactly the same
-        minimum size and desk-edge clamps a real drag does, with nothing
-        duplicated here. `_active_handle`/`_resize_anchor` are restored to
-        their idle `None` once it returns, matching every other path that
-        sets them only for the span of a drag.
-        """
-        step = _NUDGE_STEP_SHIFT if modifiers & Qt.KeyboardModifier.ShiftModifier else _NUDGE_STEP
-        dx, dy = _NUDGE_KEY_DELTAS[key]
-        dx, dy = dx * step, dy * step
-
-        if modifiers & Qt.KeyboardModifier.AltModifier:
-            anchor = QRectF(self.selection.rect)
-            self._resize_anchor = QRect(self.selection.rect)
-            self._active_handle = Handle.BOTTOM_RIGHT
-            self._resize_selection(QPointF(anchor.right() + dx, anchor.bottom() + dy))
-            self._active_handle = None
-            self._resize_anchor = None
-            return
-
-        rect = QRect(self.selection.rect)
-        rect.translate(dx, dy)
-        # Same desk-edge bounds `_resize_selection` clamps a drag to (its
-        # steps 2-4): x >= 0, y >= the hint HUD's clearance when it's on
-        # screen to clear, and the rect stays inside the window -- the
-        # virtual desktop this single window spans in full (its own class
-        # docstring). Its step-5 bar-room clamp is deliberately not
-        # repeated here: that one only bites a resize that is actively
-        # growing the bottom edge, never a move that leaves the size alone.
-        top_clearance = self._TOP_CLEARANCE if self.notices.hints_enabled else 0
-        x = max(0, min(rect.x(), self.width() - rect.width()))
-        y = max(top_clearance, min(rect.y(), self.height() - rect.height()))
-        rect.moveTo(x, y)
-        self.set_selection(rect)
-
-    def _resize_selection(self, pos: QPointF) -> None:
-        """Apply one drag-move of `self._active_handle` to the selection.
-
-        `self._resize_anchor` is the selection as it stood when the drag
-        started; edges this handle doesn't free are read from it and never
-        written below, which is what keeps the opposite edge/corner
-        anchored for the whole drag. Clamps are applied in the order the
-        README's "Re-framing" section gives -- minimum size, `x >= 0`,
-        `y >= 52`, stays inside the window, room for the floating bar --
-        with two deliberate deviations from the spec: the minimum is
-        `tokens.Metric.SEL_MIN_W/H` (16x16, not the spec's 200x140), the
-        floating-bar clamp gives way to that minimum instead of the other
-        way round, and (SNX-65) the `y >= 52` clearance itself only applies
-        while `notices.hints_enabled` is true -- with the HUD off there is nothing
-        left at the top to stay clear of.
-        """
-        handle = self._active_handle
-        anchor = QRectF(self._resize_anchor)
-        metric = design.tokens.Metric
-
-        left, top = anchor.left(), anchor.top()
-        right, bottom = anchor.right(), anchor.bottom()
-        free_left = handle in LEFT_HANDLES
-        free_right = handle in RIGHT_HANDLES
-        free_top = handle in TOP_HANDLES
-        free_bottom = handle in BOTTOM_HANDLES
-
-        # 1. Minimum size: the dragged edge stops MIN away from the anchor
-        # edge it's measured against, which never itself moves.
-        if free_left:
-            left = min(pos.x(), right - metric.SEL_MIN_W)
-        if free_right:
-            right = max(pos.x(), left + metric.SEL_MIN_W)
-        if free_top:
-            top = min(pos.y(), bottom - metric.SEL_MIN_H)
-        if free_bottom:
-            bottom = max(pos.y(), top + metric.SEL_MIN_H)
-
-        # 2. x >= 0
-        if free_left:
-            left = max(left, 0.0)
-        # 3. y >= 52, clear of the top hint HUD -- but only while the HUD
-        # is actually the preference the user has on. SNX-65 turned hints
-        # off by default, and holding this 52px strip clamped shut for a
-        # bar nobody is shown would just deny the selection room the AC
-        # explicitly asks it get back.
-        if free_top:
-            top_clearance = self._TOP_CLEARANCE if self.notices.hints_enabled else 0.0
-            top = max(top, top_clearance)
-        # 4. Stays inside the window.
-        if free_right:
-            right = min(right, self.width())
-        if free_bottom:
-            bottom = min(bottom, self.height())
-        # There is no clamp keeping room for the floating bar below: it
-        # once stopped the bottom edge 130px short of the screen, so a
-        # snip could not reach the bottom. The bar moves inside or above
-        # the selection instead (`FloatingBar._beside`).
-
-        self.set_selection(
-            QRect(round(left), round(top), round(right - left), round(bottom - top))
-        )
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)

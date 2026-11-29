@@ -74,7 +74,7 @@ class ChromeFade(OverlayPart):
         being clicked.
         """
         working = self._working_rects()
-        dragging = self.window._dragging()
+        dragging = self.window.pointer._dragging()
         for widget in self._fading():
             faded = (
                 bool(working)

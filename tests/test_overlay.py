@@ -86,6 +86,7 @@ from snipux.overlay import (
     placement,
 )
 from snipux.overlay.desk import Desk
+from snipux.overlay.reframing import Reframing
 from snipux.overlay.selectionframe import Handle, HANDLE_CURSORS
 from snipux.overlaychrome import DelayCountdown, HintHUD, Toast
 from snipux.popovers import (
@@ -2313,10 +2314,10 @@ class TestHandlePressDoesNotStartAStroke:
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
 
-        assert overlay._active_handle is Handle.TOP_LEFT
+        assert overlay.reframing.handle is Handle.TOP_LEFT
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=press)
-        assert overlay._active_handle is None
+        assert overlay.reframing.handle is None
 
     def test_press_away_from_every_handle_starts_no_resize(self):
         overlay = self._overlay()
@@ -2326,7 +2327,7 @@ class TestHandlePressDoesNotStartAStroke:
             overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 90)
         )  # deep inside the selection, nowhere near a handle
 
-        assert overlay._active_handle is None
+        assert overlay.reframing.handle is None
         assert overlay.selection.rect == original
 
 
@@ -2422,8 +2423,8 @@ class TestRegionDragToCreate:
 
         # A handle hit is a resize, never a Region drag-to-create -- the
         # press-time state proves which of the two `mousePressEvent` chose.
-        assert overlay._active_handle is Handle.TOP_LEFT
-        assert overlay._region_drag_anchor is None
+        assert overlay.reframing.handle is Handle.TOP_LEFT
+        assert overlay.region_drag.anchor is None
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=press)
 
@@ -4622,13 +4623,13 @@ class TestADragEndsWithoutItsRelease:
         overlay = self._overlay(tool=None)
         overlay.set_selection(QRect(100, 100, 200, 200))
         _send_mouse(overlay, "press", QPoint(300, 300), self.LEFT)
-        assert overlay._active_handle is not None
+        assert overlay.reframing.handle is not None
         _send_mouse(overlay, "move", QPoint(320, 320), self.LEFT)
         reframed = QRect(overlay.selection.rect)
 
         _send_mouse(overlay, "move", QPoint(380, 380), self.NONE)
 
-        assert overlay._active_handle is None
+        assert overlay.reframing.handle is None
         assert overlay.selection.rect == reframed
 
     def test_a_lost_release_keeps_the_region_its_last_move_drew(self):
@@ -4639,7 +4640,7 @@ class TestADragEndsWithoutItsRelease:
 
         _send_mouse(overlay, "move", QPoint(390, 390), self.NONE)
 
-        assert overlay._region_drag_anchor is None
+        assert overlay.region_drag.anchor is None
         assert overlay.selection.rect == QRect(100, 100, 200, 150)
 
 
@@ -8358,7 +8359,7 @@ class TestReframingClearsTheShownHUD:
     """
 
     def test_top_clearance_constant_is_at_least_the_huds_own_height(self):
-        assert OverlayWindow._TOP_CLEARANCE >= tokens.Metric.HUD_H
+        assert Reframing._TOP_CLEARANCE >= tokens.Metric.HUD_H
 
     def test_dragging_the_top_left_corner_off_screen_stops_clear_of_the_visible_hud(self):
         frame = make_frame(image_size=(400, 400), logical_size=(400, 400))
@@ -8598,7 +8599,7 @@ class TestKeyboardNudge:
 
     Every assertion here reads `overlay.selection.rect`, a plain `QRect` in
     this window's own logical coordinate space (the class docstring's
-    "window coordinates") -- nothing in `_nudge_selection` ever touches an
+    "window coordinates") -- nothing in `reframing.nudge` ever touches an
     image or a physical pixel, so a press moving it by exactly one unit
     here is already one *logical* pixel at any display scale. This file's
     `QT_SCALE_FACTOR=1.5` run (CONTRIBUTING.md) exercises these same
@@ -12302,7 +12303,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._press(overlay.bar, self._background_of(overlay.bar))
 
         assert overlay.selection.rect == before
-        assert overlay._region_drag_anchor is None
+        assert overlay.region_drag.anchor is None
 
     def test_a_press_on_a_divider_inside_the_bar_stops_at_the_bar(self):
         # The dividers, pills and separators carry nothing of their own:

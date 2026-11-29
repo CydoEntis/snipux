@@ -219,7 +219,7 @@ class Hiding(OverlayPart):
         if (
             self.window.picking.window_armed
             or self.window.picking.monitor_armed
-            or self.window._region_drag_anchor is not None
+            or self.window.region_drag.is_active
             or not self._unchecked()
         ):
             return
