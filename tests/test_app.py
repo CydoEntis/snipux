@@ -7924,6 +7924,25 @@ class TestRunFirstLaunchSetup:
         assert len(said) == 1
         assert "it is already taken" in said[0] and "starts a snip" not in said[0]
 
+    def test_a_setup_that_failed_is_not_announced_as_done(
+        self, make_controller, monkeypatch
+    ):
+        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(app.platform.current, "shortcut_problem", None)
+        monkeypatch.setattr(
+            app.platform.current, "install_desktop_integration", lambda **kwargs: 1
+        )
+        targets = []
+        monkeypatch.setattr(app.setup_desktop, "save_integration_target", targets.append)
+        controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+
+        controller.run_first_launch_setup()
+
+        assert len(said) == 1 and "could not" in said[0] and "starts a snip" not in said[0]
+        assert targets == []
+
     def test_an_upgrade_that_cannot_rebind_the_shortcut_says_so(
         self, make_controller, monkeypatch
     ):
@@ -11235,6 +11254,26 @@ class TestRestartingIntoTheUpdate:
         assert "Quit Snipux" in events[0][1]
         controller._settings._dirty = False
         controller._settings.close()
+
+    def test_an_editor_kept_open_leaves_this_one_listening(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
+
+        class KeptOpen:
+            def isVisible(self):
+                return True
+
+            def close(self):
+                return False
+
+        monkeypatch.setattr(controller, "_editor", KeptOpen())
+
+        controller._restart_into_update()
+        controller._editor = None
+
+        assert [event[0] for event in events] == ["said"]
+        assert "Quit Snipux" in events[0][1]
 
     def test_an_installer_that_restarts_snipux_itself_is_left_to(
         self, make_controller, monkeypatch, tmp_path

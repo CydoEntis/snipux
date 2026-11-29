@@ -2517,13 +2517,25 @@ class AppController:
             return
 
         try:
-            platform.current.install_desktop_integration()
+            done = platform.current.install_desktop_integration() == 0
         except platform.UnimplementedPlatformError as exc:
             # Recorded anyway: retrying (and re-printing this note) on
             # every single launch would be worse than a user re-running
             # --setup once real support lands on this platform.
             setup_desktop.save_setup_complete(True)
             self._report_shortcut(str(exc))
+            return
+
+        if not done:
+            # Nothing was written, so nothing is announced and no target is
+            # recorded: a launch that does find one sets up then. Recorded as
+            # having run, or this would be said at every launch from a
+            # checkout.
+            setup_desktop.save_setup_complete(True)
+            self._report_shortcut(
+                "Snipux could not add itself to the app menu or to what starts "
+                "at login. Run `snipux --setup` to see why."
+            )
             return
 
         setup_desktop.save_setup_complete(True)
@@ -2580,7 +2592,9 @@ class AppController:
             if moved:
                 # Windows bound it before this, and has said so already.
                 already_said = platform.current.shortcut_problem
-                platform.current.install_desktop_integration()
+                if platform.current.install_desktop_integration() != 0:
+                    # Not recorded, so the next launch tries again.
+                    return
                 problem = platform.current.shortcut_problem
                 if problem is not None and problem != already_said:
                     # The one thing here worth saying: the old binding names
@@ -3348,8 +3362,8 @@ class AppController:
         # Asked before anything is let go of: a window that refuses to close
         # cancels the quit below, and by then this process would be one
         # nothing can reach, beside the one just started.
-        if self._settings is not None and self._settings.isVisible():
-            if not self._settings.close():
+        for window in (self._settings, self._editor):
+            if window is not None and window.isVisible() and not window.close():
                 self._report_shortcut(
                     f"Snipux {version} is installed. Quit Snipux and open it "
                     "again to use it."

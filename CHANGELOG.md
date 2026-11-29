@@ -156,6 +156,8 @@ use it; the commit history has the detail.
 - **A GIF of a small clip is not blown up** to 640 pixels wide.
 - **Snipux can live in a folder with a space in its name.** On Linux the app
   menu entry, starting at login and the shortcut all did nothing there.
+- **A setup that failed is not announced as done** the first time Snipux
+  starts.
 - **A shortcut that could not be set is not announced as working** the first
   time Snipux starts; the notice says what was wrong.
 - **Settings are not lost when they cannot be read for a moment**, and a
