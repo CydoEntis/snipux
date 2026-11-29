@@ -36,9 +36,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
-from . import handoff, log
+from . import handoff, log, sensitive
 from .design import PACKAGE_DIR, tokens
 
 # PACKAGE_DIR (snipux/design/__init__.py) rather than a second
@@ -171,6 +171,49 @@ def find_console_script(name: str = "snipux") -> Path | None:
     return None
 
 
+# What the Desktop Entry spec reserves in an Exec argument. The backslash is
+# one too, but where it is the path separator it is this module's tests
+# running, not a path on the system the entry is for.
+_EXEC_RESERVED = set(" \t\n\"'><~|&;$*?#()`") | (set() if os.sep == "\\" else {"\\"})
+
+
+def _exec_argument(exec_path: Path) -> str:
+    """`exec_path` as one argument of a desktop entry's `Exec=` line.
+
+    Only quoted when it has to be: a plain path stays plain, which is what
+    the packaged entries are checked for.
+    """
+    plain = str(exec_path)
+    # A % is a field code anywhere, quoted or not.
+    text = plain.replace("%", "%%")
+    if _EXEC_RESERVED & set(text):
+        for character in "\\\"`$":
+            text = text.replace(character, f"\\{character}")
+        # And once more for the file's own escaping, which is undone first.
+        text = '"{}"'.format(text.replace("\\", "\\\\"))
+    # GLib looks for the program before it has read %% back as %, does not
+    # find it, and drops the whole entry. `env` it does find.
+    return f"env {text}" if "%" in plain else text
+
+
+def _shell_argument(exec_path: Path) -> str:
+    """`exec_path` as one word of a command line a shell will split."""
+    plain = exec_path.as_posix()
+    quoted = shlex.quote(plain)
+    return str(exec_path) if quoted == plain else quoted
+
+
+def _gsettings_string(text: str) -> str:
+    """`text` for `gsettings set` on a string key.
+
+    It takes a plain one as it is, but reads one that starts with a quote as
+    a quoted value -- and refuses it when more follows the closing quote.
+    """
+    if not text.startswith(("'", '"')):
+        return text
+    return '"{}"'.format(text.replace("\\", "\\\\").replace('"', '\\"'))
+
+
 def render_desktop_entry(exec_path: Path, template: Path = _TEMPLATE_PATH) -> str:
     """Fill in the bundled `.desktop` template's `Exec=` line with
     `exec_path`'s real, absolute path.
@@ -182,7 +225,7 @@ def render_desktop_entry(exec_path: Path, template: Path = _TEMPLATE_PATH) -> st
     the console script's actual location.
     """
     text = template.read_text(encoding="utf-8")
-    return text.replace(_LAUNCHER_PLACEHOLDER, str(exec_path)).rstrip() + "\n"
+    return text.replace(_LAUNCHER_PLACEHOLDER, _exec_argument(exec_path)).rstrip() + "\n"
 
 
 def render_autostart_entry(exec_path: Path) -> str:
@@ -200,7 +243,7 @@ def render_autostart_entry(exec_path: Path) -> str:
         if line.startswith("Actions="):
             continue
         if line.startswith("Exec="):
-            line = f"Exec={exec_path}"
+            line = f"Exec={_exec_argument(exec_path)}"
         lines.append(line)
     while lines and not lines[-1]:
         lines.pop()
@@ -490,8 +533,9 @@ def _hyprland_snip_command(exec_path: Path) -> str:
 
     The socket's path is resolved here rather than left to ``$TMPDIR`` at
     press time: ``$`` means something to hyprland.conf, and the resident
-    listens where `handoff.socket_path` says for the environment it started
-    in, which a Hyprland session shares. It is joined with POSIX rules on
+    listens where `handoff.SERVER_NAME` says for the environment it started
+    in, which a Hyprland session shares. One written by 1.4.1 or older names
+    a socket that is gone, and so takes the full command until --setup. It is joined with POSIX rules on
     purpose: this string is written into a Linux compositor config even
     when the helper runs on a Windows test runner.
     """
@@ -608,6 +652,14 @@ def bind_linux_shortcut(
     return bind_gnome_shortcut(exec_path, shortcut)
 
 
+def shortcut_problem(report: str) -> str | None:
+    """What went wrong, from what `bind_linux_shortcut` reported, or None
+    where the shortcut works."""
+    if report.startswith("Bound ") or "already bound by Snipux" in report:
+        return None
+    return report.removeprefix("Note: ")
+
+
 def unbind_linux_shortcut(*, hypr_config_dir: Path | None = None) -> str:
     if is_hyprland_session():
         return unbind_hyprland_shortcut(config_dir=hypr_config_dir)
@@ -639,9 +691,15 @@ def _read_config(config_dir: Path | None = None) -> dict:
     every install.
     """
     try:
-        document = json.loads(config_path(config_dir).read_text())
+        return _parsed_config(config_path(config_dir).read_text())
     except (OSError, ValueError):
         return {}
+
+
+def _parsed_config(text: str) -> dict:
+    """The document in `text`, or `{}` for one that is not an object.
+    Raises `ValueError` for one that is not JSON."""
+    document = json.loads(text)
     return document if isinstance(document, dict) else {}
 
 
@@ -654,11 +712,24 @@ def _write_config(key: str, value, config_dir: Path | None = None) -> bool:
     setting is never dropped by writing another.
     """
     path = config_path(config_dir)
-    document = _read_config(config_dir)
+    document: dict = {}
+    try:
+        document = _parsed_config(path.read_text())
+    except FileNotFoundError:
+        pass
+    except OSError as exc:
+        # There is a file and it could not be read just now -- permissions,
+        # a disk error, a network home that is away. Writing what is known
+        # of it, which is nothing, would replace every setting with one.
+        log.note(f"Note: {path} could not be read, so {key} was not saved: {exc}")
+        return False
+    except ValueError:
+        # Not JSON, or not text at all: set aside below.
+        pass
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        if not document:
-            _set_aside_if_unreadable(path)
+        if not document and not _set_aside_if_unreadable(path):
+            return False
         document[key] = value
         # Written beside the file and moved over it, so a process killed
         # part-way leaves the old file rather than half of a new one --
@@ -675,9 +746,10 @@ def _write_config(key: str, value, config_dir: Path | None = None) -> bool:
     return True
 
 
-def _set_aside_if_unreadable(path: Path) -> None:
+def _set_aside_if_unreadable(path: Path) -> bool:
     """Keep a config file that exists but cannot be parsed, as
-    `config.json.unreadable`, before it is written over.
+    `config.json.unreadable`, before it is written over. False when it
+    could not be kept, and so must not be.
 
     `_read_config` answers `{}` for such a file, so the next write of any
     one key -- the last region, on every snip -- used to replace all of it
@@ -686,20 +758,25 @@ def _set_aside_if_unreadable(path: Path) -> None:
     from.
     """
     try:
-        text = path.read_text()
+        # Bytes: a file saved in another encoding is unreadable too, and
+        # decoding it to find that out raised from every setting saved.
+        contents = path.read_bytes()
+    except FileNotFoundError:
+        return True
     except OSError:
-        return
+        return False
+    if not contents.strip():
+        return True
     try:
-        if isinstance(json.loads(text), dict):
-            return
+        if isinstance(json.loads(contents.decode("utf-8")), dict):
+            return True
     except ValueError:
         pass
-    if not text.strip():
-        return
     try:
         os.replace(path, path.with_name(path.name + ".unreadable"))
     except OSError:
-        pass
+        return False
+    return True
 
 
 def version_line() -> str:
@@ -929,27 +1006,52 @@ def save_recording_after(after: str, config_dir: Path | None = None) -> bool:
     return _write_config("recording_after", after, config_dir)
 
 
+# One strftime directive, with the glibc and Windows padding flags.
+_DIRECTIVE_RE = re.compile(r"%[-_0^#:]*[A-Za-z%]")
+# Offered by Settings until 1.4.1 as a counter and the active window's name,
+# neither of which was ever filled in: strftime took them first, as the whole
+# date -- with colons, which no Windows file name can hold -- and a weekday
+# number. A stored pattern that still has one loses it.
+_RETIRED_DIRECTIVES = ("%c", "%w")
+
+
+def _render_directive(directive: str, moment) -> str:
+    if directive == "%%":
+        return "%"
+    if directive in _RETIRED_DIRECTIVES:
+        return ""
+    try:
+        rendered = moment.strftime(directive)
+    except ValueError:
+        # Windows' strftime refuses what Linux's passes through.
+        return directive
+    # What a date expands to must stay part of the name: `%x` is full of
+    # slashes and `%X` of colons. A slash typed into the pattern is kept,
+    # being how a pattern names a folder of its own.
+    return re.sub(r"[/\\:]", "-", rendered)
+
+
 def preview_filename(folder: str | Path, pattern: str, extension: str = "png") -> str:
     """The full path a snip taken *now* would be written to.
 
     Rendered live under the pattern field, so the answer to "what will this
     actually produce" is visible while typing rather than after saving.
-    `%c` (counter) and `%w` (active window) are not strftime's, so they are
-    substituted with representative stand-ins rather than left raw.
     """
     import datetime
 
-    stamped = datetime.datetime.now().strftime(pattern or tokens.FILENAME_DEFAULT)
-    stamped = stamped.replace("%c", "1").replace("%w", "Firefox")
+    moment = datetime.datetime.now()
+
+    def render(template: str) -> str:
+        return _DIRECTIVE_RE.sub(
+            lambda match: _render_directive(match.group(), moment), template
+        ).strip()
+
+    stamped = render(pattern)
+    # Nothing left to call the file -- an empty pattern, one that was only a
+    # retired token, or one ending in a folder.
+    if not stamped.replace("\\", "/").rpartition("/")[2].strip():
+        stamped = render(tokens.FILENAME_DEFAULT)
     return str(Path(folder) / f"{stamped}.{extension}")
-
-
-def load_native_resolution(config_dir: Path | None = None) -> bool:
-    return _read_config(config_dir).get("native_resolution") is True
-
-
-def save_native_resolution(enabled: bool, config_dir: Path | None = None) -> bool:
-    return _write_config("native_resolution", bool(enabled), config_dir)
 
 
 def load_recording_frame_rate(config_dir: Path | None = None) -> int:
@@ -1363,6 +1465,9 @@ def save_hide_sensitive(enabled: bool, config_dir: Path | None = None) -> bool:
 # file, so the file explains itself to whoever opens it in an editor.
 HIDE_LIST_SECTIONS = ("words", "labels", "patterns")
 HIDE_LIST_MIN_LENGTH = 4
+# A whole name in Chinese, Japanese or Korean is two or three characters, and
+# one of those says as much as a Latin word does.
+HIDE_LIST_MIN_LENGTH_DENSE = 2
 _HIDE_LIST_PREAMBLE = (
     "# Things Snipux should black out in your screenshots, beyond what it",
     "# already finds on its own. One entry per line; lines starting with #",
@@ -1454,11 +1559,21 @@ def validate_hide_list(
         for line in _tidy(lines):
             if section == "patterns":
                 complaints += _pattern_complaints(line)
-            elif len(line) < HIDE_LIST_MIN_LENGTH:
+            elif sensitive.is_blank_entry(line):
                 complaints.append(
-                    f"{line!r} is too short -- {HIDE_LIST_MIN_LENGTH} characters or "
-                    "more, or it will black out ordinary text"
+                    f"{line!r} has no letters or digits in it, so it would never be found"
                 )
+            else:
+                least = (
+                    HIDE_LIST_MIN_LENGTH_DENSE
+                    if sensitive.is_dense_entry(line)
+                    else HIDE_LIST_MIN_LENGTH
+                )
+                if len(line) < least:
+                    complaints.append(
+                        f"{line!r} is too short -- {least} characters or "
+                        "more, or it will black out ordinary text"
+                    )
     return complaints
 
 
@@ -1667,8 +1782,8 @@ def save_hints_enabled(enabled: bool, config_dir: Path | None = None) -> bool:
 
 
 def load_tray_toggles(config_dir: Path | None = None) -> dict:
-    """The four `tokens.TRAY_TOGGLES`, each falling back to its own default
-    rather than to False -- three of the four ship on.
+    """The `tokens.TRAY_TOGGLES`, each falling back to its own default
+    rather than to False -- they ship on.
     """
     stored = _read_config(config_dir).get("tray_toggles")
     stored = stored if isinstance(stored, dict) else {}
@@ -1679,7 +1794,15 @@ def load_tray_toggles(config_dir: Path | None = None) -> dict:
 
 
 def save_tray_toggles(values: dict, config_dir: Path | None = None) -> bool:
-    return _write_config("tray_toggles", {k: bool(v) for k, v in values.items()}, config_dir)
+    """Record `values`, leaving every toggle they do not name as it was."""
+    stored = _read_config(config_dir).get("tray_toggles")
+    known = {identifier for identifier, _label, _note, _default in tokens.TRAY_TOGGLES}
+    kept = {
+        key: value for key, value in stored.items() if key in known
+    } if isinstance(stored, dict) else {}
+    return _write_config(
+        "tray_toggles", {**kept, **{k: bool(v) for k, v in values.items()}}, config_dir
+    )
 
 
 def load_shortcut(config_dir: Path | None = None) -> str:
@@ -1716,6 +1839,40 @@ def forget_shortcut(config_dir: Path | None = None) -> bool:
     except OSError:
         return False
     return True
+
+
+def remove_own_files(config_dir: Path | None = None) -> None:
+    """Delete what snipux keeps beside `config.json`, and the folder when
+    that leaves it empty: `--remove`'s last step, on every platform.
+
+    By name, not the folder whole: a file somebody else put there is not
+    ours to delete, and a snip or a recording never lives in it. The two
+    logs go last, since a note about anything failing before them is written
+    to one.
+    """
+    folder = config_path(config_dir).parent
+    kept = watermark_folder(config_dir)
+    paths = [hide_list_path(config_dir)]
+    name = load_watermark_image_name(config_dir)
+    if name is not None:
+        paths.append(kept / name)
+    if forget_shortcut(config_dir):
+        print(f"Removed {config_path(config_dir)}.")
+    for path in [*paths, folder / "crash.log", folder / "snipux.log"]:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            # Printed, not noted: noting it would write snipux.log again.
+            print(f"Note: could not remove {path}: {exc}")
+        else:
+            print(f"Removed {path}.")
+    for emptied in (kept, folder):
+        try:
+            emptied.rmdir()
+        except OSError:
+            pass  # not there, or not empty and so not only ours
 
 
 def load_setup_complete(config_dir: Path | None = None) -> bool:
@@ -1914,7 +2071,7 @@ def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
         )
 
     new_keybindings = _append_slot(current)
-    launcher_cmd = f"{exec_path} --snip"
+    launcher_cmd = f"{_shell_argument(exec_path)} --snip"
 
     try:
         subprocess.run(
@@ -1922,7 +2079,10 @@ def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
             check=True,
         )
         subprocess.run(["gsettings", "set", _SLOT_SCHEMA, "name", "snipux"], check=True)
-        subprocess.run(["gsettings", "set", _SLOT_SCHEMA, "command", launcher_cmd], check=True)
+        subprocess.run(
+            ["gsettings", "set", _SLOT_SCHEMA, "command", _gsettings_string(launcher_cmd)],
+            check=True,
+        )
         subprocess.run(
             ["gsettings", "set", _SLOT_SCHEMA, "binding", to_gsettings(shortcut)],
             check=True,
@@ -2131,6 +2291,7 @@ def run_setup(
     config_dir: Path | None = None,
     hypr_config_dir: Path | None = None,
     shortcut: str | None = None,
+    on_bound: Callable[[str], None] | None = None,
 ) -> int:
     """The body of `snipux --setup`: desktop entry, the editor's entry,
     autostart entry, desktop shortcut -- everything `packaging/install.sh` used to do by hand after
@@ -2141,6 +2302,10 @@ def run_setup(
     the real console script and XDG locations, and are only ever
     overridden by tests -- the same None-means-"build the real thing"
     pattern `snipux/app.py` already uses for `registry`/`transport`.
+
+    `on_bound` is told what binding the shortcut reported. A shortcut that
+    could not be bound is not a failed setup, so the return value cannot
+    say, and the caller that announces the shortcut has to know.
 
     Returns 1 (and prints why, to stderr) only when the console script
     itself can't be found -- every other step below can produce a correct
@@ -2166,10 +2331,7 @@ def run_setup(
             / "applications"
         )
     if autostart_dir is None:
-        autostart_dir = (
-            Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
-            / "autostart"
-        )
+        autostart_dir = _autostart_dir()
 
     # A shortcut given on the command line is validated *before* anything
     # is written: it is the one argument a user types by hand here, and
@@ -2194,19 +2356,61 @@ def run_setup(
         applications_dir, render_desktop_entry(exec_path), exec_path, "desktop"
     )
     _write_editor_entries(applications_dir, exec_path)
-    _write_entry(
-        autostart_dir, render_autostart_entry(exec_path), exec_path, "autostart"
-    )
-    install_icons(hicolor_dir)
-    print(
-        bind_linux_shortcut(
-            exec_path,
-            load_shortcut(config_dir),
-            hypr_config_dir=hypr_config_dir,
+    if load_tray_toggles(config_dir)["startup"]:
+        _write_entry(
+            autostart_dir, render_autostart_entry(exec_path), exec_path, "autostart"
         )
+    else:
+        # Turned off in Settings. This runs again on every upgrade, and the
+        # launch after one, and neither is the user asking for it back.
+        print("Autostart entry not written: starting with the session is off in Settings")
+    install_icons(hicolor_dir)
+    report = bind_linux_shortcut(
+        exec_path,
+        load_shortcut(config_dir),
+        hypr_config_dir=hypr_config_dir,
     )
+    if shortcut_problem(report) is None:
+        print(report)
+    else:
+        log.note(report)
+    if on_bound is not None:
+        on_bound(report)
 
     return 0
+
+
+def _autostart_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "autostart"
+
+
+# How a desktop's own startup settings turn an entry off without deleting it.
+_AUTOSTART_OFF = ("hidden=true", "x-gnome-autostart-enabled=false")
+
+
+def starts_at_login(autostart_dir: Path | None = None) -> bool:
+    """Whether the autostart entry is there and nothing has switched it off."""
+    path = (autostart_dir or _autostart_dir()) / "snipux.desktop"
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return False
+    return not any(line.replace(" ", "").lower() in _AUTOSTART_OFF for line in lines)
+
+
+def set_start_at_login(
+    enabled: bool, *, exec_path: Path | None = None, autostart_dir: Path | None = None
+) -> bool:
+    """Write or delete the autostart entry. False when it could not be."""
+    directory = autostart_dir or _autostart_dir()
+    if not enabled:
+        return _remove_entry(directory, "autostart")
+    if exec_path is None:
+        exec_path = find_console_script()
+    if exec_path is None:
+        log.note("Note: could not locate the installed snipux to start at login")
+        return False
+    return _write_entry(directory, render_autostart_entry(exec_path), exec_path, "autostart")
 
 
 def install_editor_entries(
@@ -2263,7 +2467,8 @@ def run_remove(
 ) -> int:
     """The body of `snipux --remove`: the exact counterpart to
     `run_setup()` -- deletes the desktop entry, the editor's entry, the
-    autostart entry, the installed icons, and the GNOME or Hyprland shortcut, so
+    autostart entry, the installed icons, the GNOME or Hyprland shortcut, and
+    snipux's own settings and logs, so
     `pipx uninstall snipux` afterwards leaves nothing behind (SNX-83).
 
     `applications_dir`/`autostart_dir`/`hicolor_dir` default to the same
@@ -2279,7 +2484,7 @@ def run_remove(
     backends, applied here so running `--remove` right before an uninstall
     can't itself fail the uninstall.
 
-    `forget_shortcut()` below deletes the whole `config.json`, not just the
+    `remove_own_files()` below deletes the whole `config.json`, not just the
     shortcut key -- which is also where `load_setup_complete()` records
     that desktop integration has already run (SNX-95), so that record goes
     away with it. That is what makes the next launch run first-launch setup
@@ -2291,10 +2496,7 @@ def run_remove(
             / "applications"
         )
     if autostart_dir is None:
-        autostart_dir = (
-            Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
-            / "autostart"
-        )
+        autostart_dir = _autostart_dir()
 
     _remove_entry(applications_dir, "desktop")
     _remove_entry(applications_dir, "editor", EDITOR_ENTRY)
@@ -2304,10 +2506,6 @@ def run_remove(
     _remove_entry(autostart_dir, "autostart")
     remove_icons(hicolor_dir)
     print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir))
-    # The remembered shortcut is something --setup wrote outside the
-    # package too, so leaving it behind would be the same "dead leftover"
-    # SNX-83 exists to prevent.
-    if forget_shortcut(config_dir):
-        print(f"Removed {config_path(config_dir)}.")
+    remove_own_files(config_dir)
 
     return 0

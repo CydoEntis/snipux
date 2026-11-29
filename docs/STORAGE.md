@@ -18,6 +18,8 @@ issue that shows a problem the current approach cannot handle.
 | Handled failures       | `snipux.log`, beside `config.json`                       |
 | Snips                  | `save_folder` setting, default `~/Pictures/snipux`       |
 | Recordings             | `recording_folder` setting, default `~/Videos/snipux`    |
+| Recording in progress  | `snipux-recording-<uid>` in the system temp folder (`snipux-recording` on Windows, whose temp folder is already per user), mode 0700; `~/.cache/snipux/recording` where that name is somebody else's |
+| Recovered recordings   | `~/Videos/snipux/Recovered`                              |
 | Linux desktop entries  | `$XDG_DATA_HOME/applications` (`snipux.desktop` and the editor's `snipux-editor.desktop`; `snipux-image-editor.desktop` and `snipux-video-editor.desktop`, which it replaced, are kept hidden where they already exist), `$XDG_CONFIG_HOME/autostart`, `$XDG_DATA_HOME/icons/hicolor` |
 | Windows shortcuts      | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` (`snipux.lnk`, `Snipux Editor.lnk`, + Startup) |
 | Windows Open with      | `HKCU\Software\Classes`: `Snipux.ImageEditor`, `Snipux.VideoEditor`, `Applications\<launcher>.exe`, and one value under each suffix's `OpenWithProgids` |
@@ -43,6 +45,18 @@ once it is complete (`output.write_image`), so the real name never holds
 half a picture. A `.part` file left in the save folder is a write that was
 cut off -- by a crash or a power loss -- and is safe to delete.
 
+The player writes an export the same way, as `<name>.part.<suffix>` -- the
+suffix stays last because ffmpeg reads the container from it -- and deletes
+it if the export fails or is cancelled.
+
+A recording moved to another disk is written as `.part` and renamed the same
+way. The working folder is tidied at every launch: what Copy put on the
+clipboard (its `copied/` folder), takes marked `.discarded`, empty files and
+the joiner's own files are deleted. Anything else there is a recording that
+was never saved -- snipux died, or the save failed and nowhere else would
+take it -- and is moved to the recovered folder and announced. Nothing in it
+that could be the only copy of a recording is ever deleted.
+
 `crash.log` holds unhandled exceptions. `snipux.log` holds the failures
 snipux dealt with and would once only have printed -- a shortcut that could
 not be written, a snip that failed with no tray to say so -- one dated line
@@ -64,10 +78,10 @@ One flat JSON object. Keys in use today:
 
 ```text
 after_capture               last_tool                   save_folder
-bar_position                native_resolution           setup_complete
-default_ink                 recent_captures             shortcut
-default_tool                recording_after             tool_defaults
-filename_pattern            recording_draw_cursor       tray_toggles
+bar_position                recent_captures             setup_complete
+default_ink                 recording_after             shortcut
+default_tool                recording_draw_cursor       tool_defaults
+filename_pattern                                        tray_toggles
 hide_sensitive              recording_filename_pattern  update_checked_on
 hints_enabled               recording_folder            watermark_backing
 instant_saves               recording_frame_rate        watermark_color
@@ -77,6 +91,10 @@ last_region                 recording_audio             watermark_kind
 editor_sidebar                                          watermark_text
 ```
 
+`snipux --remove` deletes `config.json`, `hide-list.txt`, the watermark copy
+and both logs, then the folder if nothing else is in it. Snips and recordings
+are never touched.
+
 ### Rules
 
 - **Read and write only through `setup_desktop.load_<key>` /
@@ -84,7 +102,8 @@ editor_sidebar                                          watermark_text
 - **A write never loses the file.** It goes to a temporary file beside
   `config.json` and is moved over it, and a `config.json` that exists but
   cannot be parsed is first renamed `config.json.unreadable` rather than
-  replaced by the one key being written.
+  replaced by the one key being written. One that cannot be read or set
+  aside just now is left alone, and the save fails.
 - **Reading never raises.** Missing file, unreadable file, bad JSON, a value
   of the wrong type -- each becomes the default. A hand-edited or truncated
   config must make snipux behave as if that setting were unset, never crash

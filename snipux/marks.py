@@ -183,14 +183,20 @@ class MarkStore(QObject):
         self.changed.emit()
         return True
 
-    def reset(self) -> None:
+    def reset(self, keep=()) -> None:
         """Drop every mark and both stacks outright, with no way back.
 
         Esc's discard, not the bar's clear: a leave-immediately gesture,
         not a button sitting next to undo where a mis-aimed click is easy.
+
+        `keep` is marks, compared by identity, that stay. What is kept
+        becomes the one step left in the history, so a single undo still
+        takes it away; every older step holds indexes into a list that no
+        longer exists.
         """
-        self._marks = []
-        self._undo = []
+        kept = [mark for mark in self._marks if any(mark is one for one in keep)]
+        self._marks = kept
+        self._undo = [MarkAction("add_all", 0, tuple(kept))] if kept else []
         self._redo = []
         self.changed.emit()
 
@@ -641,15 +647,21 @@ class TextLabelEditor(QObject):
 
     def abandon(self) -> None:
         """Escape's first stage while a label is focused: empty and hide the
-        field so nothing is committed.
+        field so nothing typed is committed.
 
-        Emptied *before* hiding, because hiding a focused field fires
-        `editingFinished` -- and `commit`'s emptiness guard is then what
-        makes that firing harmless.
+        An `on_commit` still hears about it, with no text: the mark it is
+        for was drawn before the field opened, and only the words are being
+        thrown away. It used to be left to hiding the field, which fires
+        `editingFinished` when something had been typed and not when nothing
+        had -- so Esc on an empty callout deleted the callout.
+
+        State is cleared before hiding, so that firing finds nothing open.
         """
         if self._field is None:
             return
+        on_commit, self._on_commit = self._on_commit, None
+        self._point = None
         self._field.clear()
         self._field.hide()
-        self._point = None
-        self._on_commit = None
+        if on_commit is not None:
+            on_commit("")

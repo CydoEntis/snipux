@@ -209,6 +209,19 @@ class TestHistoryPanel:
         assert panel.current_tab == "Saved"
         assert len(panel.cards) == 1
 
+    def test_a_scrolling_list_is_not_wider_than_the_panel_shows(self, tmp_path):
+        items = [copied("image", make_image(800, 600)) for _ in range(6)]
+        items.append(copied("file", Path("Recording from a very long time ago " * 4 + ".webm")))
+        items.append(copied("text", "unbroken" * 60))
+        panel = history.HistoryPanel(items, [])
+        panel.resize(history.PANEL_W, 500)
+        panel.show()
+        QApplication.processEvents()
+
+        viewport = panel._scroll.viewport().width()
+        assert [card.width() <= viewport for card in panel.cards] == [True] * len(items)
+        panel.close()
+
     def test_escape_closes_it(self):
         panel = history.HistoryPanel([], [])
         panel.show()
@@ -216,3 +229,18 @@ class TestHistoryPanel:
         QTest.keyClick(panel, Qt.Key.Key_Escape)
 
         assert not panel.isVisible()
+
+
+class TestHistoryFromTheKeyboard:
+    def test_a_card_is_reached_named_and_pressed(self):
+        panel = history.HistoryPanel([copied("text", "some words")], [])
+        chosen = []
+        panel.copy_requested.connect(chosen.append)
+        card = panel.findChildren(history._Card)[0]
+
+        assert card.focusPolicy() & Qt.FocusPolicy.TabFocus
+        assert card.accessibleName().startswith("some words")
+        QTest.keyClick(card, Qt.Key.Key_Return)
+
+        assert [item.value for item in chosen] == ["some words"]
+        panel.close()

@@ -202,6 +202,15 @@ class RecordingBackend(ABC):
         """
         return True
 
+    def take_warning(self) -> str | None:
+        """Something the user should be told about a recording that is still
+        worth having -- its sound failed, say -- or None. Said once: the
+        next call is about the next thing.
+
+        Asked on every tick and after `stop()`, so it must not block.
+        """
+        return None
+
     def pause_unavailable_reason(self) -> str | None:
         """Why `can_pause` is False, for the bar's greyed Pause control to
         carry -- the same "an option that cannot work says why" rule
@@ -242,11 +251,13 @@ class RecordingPartsError(RuntimeError):
 
     Carries every piece, in order, each a playable recording of its own, so
     the caller can keep them: a recording is never lost to a failed join.
+    `sound` is what was recorded beside them, where there was any.
     """
 
-    def __init__(self, message: str, parts: list[str]):
+    def __init__(self, message: str, parts: list[str], sound: list[str] | None = None):
         super().__init__(message)
         self.parts = list(parts)
+        self.sound = list(sound or [])
 
 
 def _platform_name() -> str:
@@ -421,6 +432,7 @@ class _PulseAudioCapture:
         self._popen = popen
         self._clock = clock
         self._process = None
+        self._gave_up = False
         self._readers: list[threading.Thread] = []
         self._lock = threading.Lock()
         self._started_at: float | None = None
@@ -468,9 +480,17 @@ class _PulseAudioCapture:
         with self._lock:
             return self._input_start if self._input_start is not None else self._started_at
 
+    @property
+    def ended_early(self) -> bool:
+        """Whether it stopped recording before it was told to: no server,
+        no such device, or one that went away."""
+        process = self._process
+        return self._gave_up or (process is not None and process.poll() is not None)
+
     def stop(self) -> None:
         """End the capture the way ffmpeg finishes a file cleanly: SIGINT,
         not a kill, which would leave the container unfinished."""
+        self._gave_up = self.ended_early
         process, self._process = self._process, None
         if process is None:
             return
@@ -736,12 +756,20 @@ class GpuScreenRecorderBackend(RecordingBackend):
                 )
             process.send_signal(signal.SIGINT)
             try:
-                process.wait(timeout=5)
+                code = process.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
                 raise RuntimeError(
                     "gpu-screen-recorder did not stop cleanly; the video may be incomplete"
+                )
+            # Both, because neither is enough: what it exits with after
+            # SIGINT is not documented, and an unfinished file it was happy
+            # with is not something to second-guess.
+            if code != 0 and path is not None and not _mp4_is_finalised(path):
+                raise RuntimeError(
+                    f"gpu-screen-recorder failed ({code}) while finishing the video"
+                    + self._said(stderr)
                 )
             if path is None or not Path(path).is_file() or Path(path).stat().st_size == 0:
                 raise RuntimeError(
@@ -758,6 +786,16 @@ class GpuScreenRecorderBackend(RecordingBackend):
         finally:
             if path is not None:
                 Path(path).unlink(missing_ok=True)
+
+
+# How long GNOME Shell is waited for. A Shell that has hung answers nothing,
+# ever, and a D-Bus call without a limit waits with it -- the probe and
+# pause() on the UI thread. Starting takes it ~500ms and stopping no more
+# than the last frames take to write.
+_PROBE_TIMEOUT_S = 2.0
+_START_TIMEOUT_S = 15.0
+_STOP_TIMEOUT_S = 15.0
+_PAUSE_TIMEOUT_S = 5.0
 
 
 class GnomeScreencastBackend(RecordingBackend):
@@ -823,6 +861,12 @@ class GnomeScreencastBackend(RecordingBackend):
         self._rect: QRectF | None = None
         self._requested_path: str | None = None
         self._pieces: list[_Piece] = []
+        # Set once Shell has said the recording is over without being asked.
+        self._ended = False
+        # What `take_warning` has to say, and whether it has said it: one
+        # dead sound capture is one sentence however many pieces follow.
+        self._warning: str | None = None
+        self._warned_of_sound = False
         # Where ffmpeg is run from, swapped by the tests: none may run a
         # real one.
         self._popen = popen
@@ -935,7 +979,7 @@ class GnomeScreencastBackend(RecordingBackend):
             message = _jeepney().new_method_call(
                 properties, "Get", "ss", (self._INTERFACE, "ScreencastSupported")
             )
-            reply = connection.send_and_get_reply(message)
+            reply = connection.send_and_get_reply(message, timeout=_PROBE_TIMEOUT_S)
             error = self._reply_error(reply)
             if error is not None:
                 return error
@@ -979,6 +1023,8 @@ class GnomeScreencastBackend(RecordingBackend):
         self._rect = rect
         self._requested_path = path
         self._pieces = []
+        self._warning = None
+        self._warned_of_sound = False
         return self._start_piece(path)
 
     def _start_piece(self, path: str) -> str:
@@ -992,8 +1038,13 @@ class GnomeScreencastBackend(RecordingBackend):
         """
         audio = self._start_audio(path)
         bus_name, object_path = self._address_or_default()
-        connection = open_dbus_connection(bus="SESSION")
         try:
+            connection = open_dbus_connection(bus="SESSION")
+        except Exception:
+            self._drop_audio(audio)
+            raise
+        try:
+            self._watch_for_the_end(connection, bus_name)
             shell = _jeepney().DBusAddress(
                 object_path, bus_name=bus_name, interface=self._INTERFACE
             )
@@ -1003,14 +1054,83 @@ class GnomeScreencastBackend(RecordingBackend):
                 reply = self._call_screencast_area(connection, shell, self._rect, path)
             actual_path = self._finish_start(reply, path)
         except Exception:
+            # A call that timed out included: whatever it was going to
+            # start, Shell ends when the connection that asked goes.
             connection.close()
-            if audio is not None:
-                audio.stop()
-                Path(audio.path).unlink(missing_ok=True)
+            self._drop_audio(audio)
             raise
+        self._ended = False
         self._connection = connection
         self._pieces.append(_Piece(actual_path, self._clock(), audio))
         return actual_path
+
+    @staticmethod
+    def _drop_audio(audio: _PulseAudioCapture | None) -> None:
+        if audio is not None:
+            audio.stop()
+            Path(audio.path).unlink(missing_ok=True)
+
+    def _watch_for_the_end(self, connection, bus_name: str) -> None:
+        """Ask the bus to tell this connection if the recording ends by
+        itself: Shell's `Error` signal, or Shell's recorder going away.
+
+        Sent without waiting for an answer. A Shell too old to have the
+        signal, or a bus that refuses, only leaves things as they were.
+        """
+        rules = (
+            f"type='signal',interface='{self._INTERFACE}',member='Error'",
+            "type='signal',sender='org.freedesktop.DBus',"
+            f"member='NameOwnerChanged',arg0='{bus_name}'",
+        )
+        for rule in rules:
+            connection.send(_jeepney().message_bus.AddMatch(rule))
+
+    def is_running(self) -> bool:
+        """Reads what the bus has already delivered, and never waits."""
+        connection = self._connection
+        if connection is None:
+            # Not started, or paused between pieces.
+            return True
+        try:
+            # Bounded: anything else on the connection is a handful of
+            # replies nobody is waiting for.
+            for _ in range(20):
+                if self._ended:
+                    break
+                self._ended = self._says_it_ended(connection.receive(timeout=0))
+        except TimeoutError:
+            pass
+        except (OSError, EOFError, ConnectionError):
+            # The bus itself went, and the recording with it.
+            self._ended = True
+        return not self._ended
+
+    def _says_it_ended(self, message) -> bool:
+        jeepney = _jeepney()
+        if message.header.message_type is not jeepney.MessageType.signal:
+            return False
+        member = message.header.fields.get(jeepney.HeaderFields.member)
+        if member == "Error":
+            return True
+        if member != "NameOwnerChanged":
+            return False
+        name, old, new = message.body
+        # An owner appearing is the recorder being started by our own call.
+        return name == self._address_or_default()[0] and bool(old) and old != new
+
+    def take_warning(self) -> str | None:
+        piece = self._pieces[-1] if self._pieces else None
+        if piece is not None and piece.audio is not None and piece.audio.ended_early:
+            self._warn_of_sound(
+                "The sound stopped being recorded. The video is still being recorded."
+            )
+        warning, self._warning = self._warning, None
+        return warning
+
+    def _warn_of_sound(self, warning: str) -> None:
+        if not self._warned_of_sound:
+            self._warned_of_sound = True
+            self._warning = warning
 
     def _start_audio(self, path: str) -> _PulseAudioCapture | None:
         if self.audio_source not in _PulseAudioCapture.DEVICES:
@@ -1021,6 +1141,7 @@ class GnomeScreencastBackend(RecordingBackend):
             # falls back to none (`Platform.audio_source_unavailable_reason`),
             # so this is ffmpeg gone mid-session: a silent recording beats
             # none at all.
+            self._warn_of_sound("The sound cannot be recorded: ffmpeg is missing.")
             return None
         audio = _PulseAudioCapture(
             capabilities.binary,
@@ -1029,7 +1150,11 @@ class GnomeScreencastBackend(RecordingBackend):
             popen=self._popen,
             clock=self._clock,
         )
-        audio.start()
+        try:
+            audio.start()
+        except OSError as exc:
+            self._warn_of_sound(f"The sound cannot be recorded: {exc}.")
+            return None
         return audio
 
     def _screencast_options(self) -> dict:
@@ -1075,7 +1200,7 @@ class GnomeScreencastBackend(RecordingBackend):
                 self._screencast_options(),
             ),
         )
-        return connection.send_and_get_reply(message)
+        return connection.send_and_get_reply(message, timeout=_START_TIMEOUT_S)
 
     def _call_screencast(self, connection, shell, path: str):
         """Issue whole-desktop `Screencast(sa{sv})` and return the reply."""
@@ -1088,7 +1213,7 @@ class GnomeScreencastBackend(RecordingBackend):
                 self._screencast_options(),
             ),
         )
-        return connection.send_and_get_reply(message)
+        return connection.send_and_get_reply(message, timeout=_START_TIMEOUT_S)
 
     @staticmethod
     def _finish_start(reply, path: str) -> str:
@@ -1128,23 +1253,38 @@ class GnomeScreencastBackend(RecordingBackend):
         A recording never paused and silent is left exactly as Shell wrote
         it; ffmpeg is never run for one.
         """
-        if self._connection is not None:
-            self._stop_piece()
-        elif not self._pieces:
+        if self._connection is None and not self._pieces:
             raise RuntimeError(
                 "gnome-screencast: stop() called with no recording in progress"
             )
+        try:
+            if self._connection is not None:
+                self._stop_piece()
+        except Exception as exc:
+            # Whatever Shell made of it, there are files: hand them over
+            # rather than leave them where only a sweep would find them.
+            pieces, self._pieces = self._pieces, []
+            raise self._parts_error(str(exc), pieces) from exc
         pieces, self._pieces = self._pieces, []
         if len(pieces) == 1 and pieces[0].audio is None:
             return
         self._assemble(pieces)
+
+    @staticmethod
+    def _parts_error(message: str, pieces: list[_Piece]) -> RecordingPartsError:
+        return RecordingPartsError(
+            message,
+            [piece.video for piece in pieces],
+            [piece.audio.path for piece in pieces if piece.audio is not None],
+        )
 
     def pause(self) -> bool:
         """End the current piece. Shell has no pause call; the next piece
         starts on `resume()`, and `stop()` joins them."""
         if self._connection is None or not self.can_pause:
             return False
-        self._stop_piece()
+        # On the UI thread, unlike stop(), so it is not given as long.
+        self._stop_piece(_PAUSE_TIMEOUT_S)
         return True
 
     def resume(self) -> None:
@@ -1167,7 +1307,7 @@ class GnomeScreencastBackend(RecordingBackend):
                 if piece.audio is not None:
                     Path(piece.audio.path).unlink(missing_ok=True)
 
-    def _stop_piece(self) -> None:
+    def _stop_piece(self, timeout: float | None = None) -> None:
         """End the piece in progress via `StopScreencast()`, on the very
         connection `_start_piece()` opened, then its sound.
 
@@ -1187,8 +1327,13 @@ class GnomeScreencastBackend(RecordingBackend):
                 object_path, bus_name=bus_name, interface=self._INTERFACE
             )
             reply = connection.send_and_get_reply(
-                _jeepney().new_method_call(shell, "StopScreencast")
+                _jeepney().new_method_call(shell, "StopScreencast"),
+                timeout=timeout or _STOP_TIMEOUT_S,
             )
+        except TimeoutError as exc:
+            raise RuntimeError(
+                "gnome-screencast: GNOME Shell did not answer StopScreencast()"
+            ) from exc
         finally:
             connection.close()
             self._connection = None
@@ -1221,19 +1366,31 @@ class GnomeScreencastBackend(RecordingBackend):
             binary = capabilities.binary
             expected = 0.0
             parts = []
+            sounding = [piece for piece in pieces if self._has_sound(piece)]
             for piece in pieces:
                 length = self._duration(binary, piece.video)
                 if length is None:
                     raise RuntimeError(f"could not read the length of {piece.video}")
                 expected += length
-                audio_start = piece.audio.started_at() if piece.audio is not None else None
-                if audio_start is None or not Path(piece.audio.path).exists():
+                if not sounding:
                     parts.append(piece.video)
                     continue
                 muxed = f"{piece.video}.av.webm"
                 made.append(muxed)
-                self._ffmpeg(binary, self._mux_arguments(piece, audio_start, length, muxed))
+                if piece in sounding:
+                    arguments = self._mux_arguments(
+                        piece, piece.audio.started_at(), length, muxed
+                    )
+                else:
+                    arguments = self._silence_arguments(piece, length, muxed)
+                self._ffmpeg(binary, arguments)
                 parts.append(muxed)
+            if any(piece.audio is not None for piece in pieces) and len(sounding) < len(pieces):
+                self._warn_of_sound(
+                    "The sound could not be recorded, so the recording is silent."
+                    if not sounding else
+                    "The sound of part of this recording could not be recorded."
+                )
             if len(parts) == 1:
                 joined = parts[0]
             else:
@@ -1264,9 +1421,8 @@ class GnomeScreencastBackend(RecordingBackend):
         except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
             for path in made:
                 Path(path).unlink(missing_ok=True)
-            raise RecordingPartsError(
-                f"gnome-screencast: could not join the recording's pieces: {exc}",
-                [piece.video for piece in pieces],
+            raise self._parts_error(
+                f"gnome-screencast: could not join the recording's pieces: {exc}", pieces
             ) from exc
         for path in made:
             if path != joined:
@@ -1274,8 +1430,38 @@ class GnomeScreencastBackend(RecordingBackend):
         for piece in pieces:
             if piece.video != final:
                 Path(piece.video).unlink(missing_ok=True)
-            if piece.audio is not None:
+            # Sound that could not be lined up is not in the result, so it is
+            # left for the next launch to recover.
+            if piece.audio is not None and (
+                piece in sounding or not self._written(piece.audio.path)
+            ):
                 Path(piece.audio.path).unlink(missing_ok=True)
+
+    @staticmethod
+    def _written(path: str) -> bool:
+        try:
+            return Path(path).stat().st_size > 0
+        except OSError:
+            return False
+
+    def _has_sound(self, piece: _Piece) -> bool:
+        return (
+            piece.audio is not None
+            and piece.audio.started_at() is not None
+            and self._written(piece.audio.path)
+        )
+
+    @staticmethod
+    def _silence_arguments(piece: _Piece, length: float, output: str) -> list[str]:
+        """The video as it is, with silence for its sound. The join copies
+        streams, and takes which ones there are from the first piece: one
+        piece without a track among others that have one lost the sound of
+        all of them, or the join."""
+        return [
+            "-i", piece.video, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
+            "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+            "-c:a", "libopus", "-b:a", "128k", "-t", f"{length:.3f}", output,
+        ]
 
     @staticmethod
     def _mux_arguments(

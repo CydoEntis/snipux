@@ -519,6 +519,13 @@ class OverlayWindow(QWidget):
         self._registry = registry if registry is not None else BackendRegistry()
         self._countdown: DelayCountdown | None = None
         self._delay_timer: QTimer | None = None
+        # Built with it: the pause between the countdown going and the grab.
+        self._clear_timer: QTimer | None = None
+        # The region a delayed drag framed -- see `_start_delayed_capture`.
+        self._pending_region: QRectF | None = None
+        # Whether the frame on screen is one a delay was already waited out
+        # for. A drag on it is the snip, not a reason to wait again.
+        self._delay_waited = False
         self._delay_remaining = 0
         self._pending_capture_mode: str | None = None
 
@@ -733,6 +740,10 @@ class OverlayWindow(QWidget):
         # and `_active_handle` for the same press, so a resize and a
         # stroke can never be in progress at once. See `_start_stroke`.
         self._in_progress_shape: Shape | None = None
+        # A callout whose drag is done and whose text is being typed: not a
+        # mark until the label editor commits, and painted from here until
+        # then. See `_start_callout_text_entry`.
+        self._pending_callout: Callout | None = None
         # Monitor top-left -> logical pixels of that monitor's top edge the
         # desktop's own chrome owns. Cached because `_chrome_bounds` runs at
         # mouse-move frequency and the Linux answer shells out; the desktop's
@@ -878,6 +889,7 @@ class OverlayWindow(QWidget):
             platform.current.text_recognition_unavailable_reason(),
         )
         self._chooser.hideSensitiveChanged.connect(setup_desktop.save_hide_sensitive)
+        self._chooser.hideSensitiveChanged.connect(self._on_hide_sensitive_changed)
         # The record side's own flag, seeded and persisted identically: the
         # stored value is the one Settings edits, so the row and Settings can
         # never disagree about it. Greyed with its reason where the platform
@@ -935,6 +947,16 @@ class OverlayWindow(QWidget):
         self._sensitive_relay.finished.connect(
             self._on_sensitive_check_finished, Qt.ConnectionType.QueuedConnection
         )
+        # What the last read that came back covered, window-local: a copy of
+        # anything inside it needs no other. None until one has.
+        self._checked: QRectF | None = None
+        # What the last read that *failed* was for. Its notice has been
+        # shown, so asking again for that much is the user's yes.
+        self._check_waived: QRectF | None = None
+        # Every box Hide sensitive has put on this frame, whether or not it
+        # is still among the marks. One that is not was taken off by the
+        # user, and is never put back.
+        self._auto_boxes: list[Shape] = []
         # A "nothing was hidden" notice raised while this window was not
         # on screen to show it -- see `_say_nothing_was_hidden`.
         self._unsaid_hide_notice: Callable[[], None] | None = None
@@ -1522,7 +1544,11 @@ class OverlayWindow(QWidget):
     # architectural rule applying to this grab exactly as it does to the
     # first -- never a re-use of `_frame` as it stood before the wait.
 
-    def _start_delayed_capture(self, mode: str) -> None:
+    # How long the countdown gets to leave the screen before the grab. Longer
+    # than Mutter takes to fade a window out (150 ms), the slowest there is.
+    _COUNTDOWN_CLEAR_MS = 200
+
+    def _start_delayed_capture(self, mode: str, region: "QRectF | None" = None) -> None:
         """Hide this window and start counting the seconds in `_delay`
         down, per the spec's "the overlay dismisses, waits" -- hiding
         happens synchronously, before the wait itself begins, so the
@@ -1533,8 +1559,13 @@ class OverlayWindow(QWidget):
         by `_finish_delayed_capture` once the fresh frame is in, so a
         delayed Window/Full screen pick still does its own thing
         against the new content instead of only ever landing on Region.
+
+        `region` is a rectangle already dragged out, in absolute logical
+        coordinates -- the window may come back over a frame with another
+        origin. It is committed on the fresh frame in place of the mode.
         """
         self._pending_capture_mode = mode
+        self._pending_region = region
         self._delay_remaining = int(self._delay.rstrip("s"))
         if self._on_session_hide is not None:
             self._on_session_hide(self)
@@ -1554,6 +1585,10 @@ class OverlayWindow(QWidget):
             self._delay_timer = QTimer(self)
             self._delay_timer.setInterval(1000)
             self._delay_timer.timeout.connect(self._tick_delay)
+            self._clear_timer = QTimer(self)
+            self._clear_timer.setSingleShot(True)
+            self._clear_timer.setInterval(self._COUNTDOWN_CLEAR_MS)
+            self._clear_timer.timeout.connect(self._finish_delayed_capture)
         self._delay_timer.start()
 
     def _tick_delay(self) -> None:
@@ -1565,7 +1600,10 @@ class OverlayWindow(QWidget):
         if self._delay_remaining <= 0:
             self._delay_timer.stop()
             self._countdown.hide()
-            self._finish_delayed_capture()
+            # Not straight on to the grab: hiding is a request, and the
+            # compositor still has the countdown on screen -- fading it out,
+            # on GNOME -- when this returns. It was in the picture.
+            self._clear_timer.start()
             return
         self._countdown.set_seconds_remaining(self._delay_remaining)
 
@@ -1600,22 +1638,36 @@ class OverlayWindow(QWidget):
 
     @property
     def counting_down(self) -> bool:
-        """Hidden on purpose, waiting out the capture delay."""
-        return self._delay_timer is not None and self._delay_timer.isActive()
+        """Hidden on purpose, waiting out the capture delay -- or the moment
+        after it that the countdown takes to leave the screen."""
+        return self._delay_timer is not None and (
+            self._delay_timer.isActive() or self._clear_timer.isActive()
+        )
 
     def _reopen_after_delay(self) -> None:
         mode = self._pending_capture_mode
+        region, self._pending_region = self._pending_region, None
         try:
             frame = self._registry.capture()
         except CaptureError as exc:
             if self._on_session_restore is not None:
                 self._on_session_restore(self, None)
+            if region is not None:
+                # Dragged out but never committed, over a picture that was
+                # not the one asked for.
+                self.set_selection(None)
             self._show_again()
             self._show_toast("timer", str(exc))
             return
 
+        self._delay_waited = True
         if self._on_session_restore is not None:
-            restored = self._on_session_restore(self, frame)
+            try:
+                restored = self._on_session_restore(self, frame)
+            except _MonitorGone as exc:
+                log.note(f"Note: the delayed snip was closed: {exc}")
+                self.close()
+                return
             if restored is not None:
                 frame = restored
 
@@ -1632,7 +1684,10 @@ class OverlayWindow(QWidget):
 
         self.replace_frame(frame)
         self._show_again()
-        self._dispatch_capture_mode(mode)
+        if region is not None:
+            self._commit_selection(self._to_local_rect(region).toRect())
+        else:
+            self._dispatch_capture_mode(mode)
 
     def _show_again(self) -> None:
         """Back on screen after the delay, in front and with the keyboard.
@@ -1649,8 +1704,35 @@ class OverlayWindow(QWidget):
         platform.current.take_keyboard_focus(self)
 
     def replace_frame(self, frame: Frame) -> None:
-        """Replace the frozen pixels while preserving this surface's state."""
+        """Replace the frozen pixels, keeping what the user has set -- tool,
+        style, mode, destination -- and nothing that was about the old ones.
+
+        Marks go. They were drawn on what is no longer there, and left in
+        place they came out in the next picture, over pixels nobody put them
+        on. So do Hide sensitive's boxes and what it knows it has read.
+        """
+        # Ahead of the marks: a callout being typed is added by this.
+        self._text_editor.abandon()
+        self._in_progress_shape = None
+        self._erasing = False
+        self._active_handle = None
+        self._region_drag_anchor = None
+        self._checked = None
+        self._check_waived = None
+        self._auto_boxes = []
+        # A fresh set, not only new marks: the base layer is keyed on the
+        # frame's id, which a freed frame can hand on to its successor.
+        self._ink_layers = InkLayers()
+        self._mark_store.reset()
+
+        span_before = QRectF(self._frame.logical_origin, self._frame.logical_size)
         self._frame = frame
+        self._follow_monitor_change(span_before)
+        # The pinned size first, or a desk that changed during the wait is
+        # squeezed into the old one by the setGeometry after it.
+        self.setFixedSize(
+            round(frame.logical_size.width()), round(frame.logical_size.height())
+        )
         self.setGeometry(
             round(frame.logical_origin.x()),
             round(frame.logical_origin.y()),
@@ -1661,6 +1743,25 @@ class OverlayWindow(QWidget):
         # Last region is measured against the frame, and this is a new one.
         self._seed_last_region()
         self.set_selection(None)
+
+    def _follow_monitor_change(self, span_before: QRectF) -> None:
+        """Take the desk as it is now, when the frame's span says a monitor
+        came, went or changed size since this window was built. Absolute
+        logical coordinates throughout.
+        """
+        span = QRectF(self._frame.logical_origin, self._frame.logical_size)
+        if span == span_before:
+            return
+        # Monitors outside this window's own span are listed only in a
+        # one-window-per-screen group; see `open_overlay`.
+        grouped = any(not span_before.contains(each) for each in self._monitor_geometries)
+        live = [QRectF(screen.geometry()) for screen in QApplication.screens()]
+        here = [each for each in live if span.contains(each)]
+        self._monitor_geometries = (live if grouped else here) if here else [span]
+        self._chooser_monitor = None
+        self._hovered_monitor = None
+        self._reserved_margins_cache.clear()
+        self._chooser.set_monitor_count(len(self._monitor_geometries))
 
     # -- Window / Full screen capture modes (SNX-48) -------------------------
     # docs/design/overlay-redesign.md's "Capture modes" section is the
@@ -1927,16 +2028,76 @@ class OverlayWindow(QWidget):
         check = self._sensitive_check
         return check is not None and (not check.discarded or check.recheck)
 
+    def _selection_unchecked(self) -> bool:
+        """Whether the selection holds anything no read has looked at, with
+        Hide sensitive on. False at once with it off.
+
+        A selection reframed or nudged after it was read can reach pixels
+        the read never saw; one only moved inside what was read costs no
+        second read.
+        """
+        if self._selection is None or not self._chooser.hide_sensitive:
+            return False
+        if self._chooser.kind == "record" or not platform.current.recognizes_text():
+            return False
+        selection = QRectF(self._selection)
+        return not any(
+            read is not None and read.contains(selection)
+            for read in (self._checked, self._check_waived)
+        )
+
+    def _read_reframed_selection(self) -> None:
+        """Read the selection once a drag of its frame ends, when it now
+        reaches past what has been read -- so the boxes are there to be seen
+        before anything is copied. A Copy already waiting goes on waiting.
+        """
+        check = self._sensitive_check
+        if check is not None and not check.discarded:
+            if check.selection.contains(QRectF(self._selection)):
+                return
+        elif not self._selection_unchecked():
+            return
+        held = None if check is None else check.then
+        if self._hide_sensitive_text():
+            self._sensitive_check.then = held
+
+    def _on_hide_sensitive_changed(self, on: bool) -> None:
+        """The row's Hide sensitive was clicked. With a selection already
+        made this is the only thing that will read it; mid-pick or mid-drag
+        there is none yet, and the commit will.
+        """
+        if not on:
+            check = self._sensitive_check
+            held = None if check is None else check.then
+            self._discard_sensitive_check()
+            if held is not None:
+                # Asked for while the read was out, and there is nothing
+                # left to wait on.
+                held()
+            return
+        if (
+            self._picking_window
+            or self._picking_monitor
+            or self._region_drag_anchor is not None
+            or not self._selection_unchecked()
+        ):
+            return
+        self._hide_sensitive_text()
+
     def _held_for_sensitive_check(self, finish: "Callable[[], None]") -> bool:
-        """Keep `finish` -- a Copy, Save, Open or Pin -- until the read
-        that is out has come back, and say whether it was kept.
+        """Keep `finish` -- a Copy, Save, Open or Pin -- until the selection
+        has been read, starting that read if nothing else has, and say
+        whether it was kept.
 
         The one rule Hide sensitive cannot break: a picture never leaves
         with its check still pending, because the boxes it would have
-        carried are exactly what the check is about to add.
+        carried are exactly what the check is about to add. Everything kept
+        here asks again when it is run, so a selection reframed while its
+        read was out is read again before it goes.
         """
         if not self._awaiting_sensitive_check():
-            return False
+            if not self._selection_unchecked() or not self._hide_sensitive_text():
+                return False
         self._sensitive_check.then = finish
         self._show_checking_notice()
         return True
@@ -1985,6 +2146,7 @@ class OverlayWindow(QWidget):
             return
 
         if reason is not None:
+            self._check_waived = QRectF(check.selection)
             self._say_nothing_was_hidden(reason)
             if held is None:
                 return
@@ -2000,6 +2162,7 @@ class OverlayWindow(QWidget):
                 return
         else:
             self._hide_checking_notice()
+            self._checked = QRectF(check.selection)
             self._add_hidden_boxes(check, lines)
         if held is not None:
             held()
@@ -2009,7 +2172,7 @@ class OverlayWindow(QWidget):
         flags in `lines` -- including whatever the user added to their own
         hide list. The boxes are ordinary marks, added as one step of
         history: the user can erase any one of them, and a single undo
-        takes the whole batch away.
+        takes the whole batch away. One taken off stays off.
 
         Which rects, and how a word's place in the recognised image maps
         back to this window, is `sensitivecheck.rects_to_hide`.
@@ -2019,6 +2182,11 @@ class OverlayWindow(QWidget):
             for mark in self._marks
             if isinstance(mark, Redact)
         ]
+        removed = [
+            QRectF(box.start, box.end).normalized()
+            for box in self._auto_boxes
+            if not any(box is mark for mark in self._marks)
+        ]
         boxes = [
             Redact(
                 colour=QColor("#000000"),
@@ -2026,9 +2194,10 @@ class OverlayWindow(QWidget):
                 start=window_rect.topLeft(),
                 end=window_rect.bottomRight(),
             )
-            for window_rect in sensitivecheck.rects_to_hide(check, lines, existing)
+            for window_rect in sensitivecheck.rects_to_hide(check, lines, existing, removed)
         ]
 
+        self._auto_boxes.extend(boxes)
         self._mark_store.add_all(boxes)
         if boxes:
             count = len(boxes)
@@ -2090,6 +2259,33 @@ class OverlayWindow(QWidget):
         self._selection_anchor = None
         rect = self._active_screen_rect()
         self._commit_selection(self._to_local_rect(rect).toRect())
+
+    def _take_hovered_window(self) -> bool:
+        """Commit the window Window mode is previewing, as a click on it
+        would, and say whether there was one to commit.
+
+        What a key has to do before it can act on the selection: the
+        preview *is* `_selection` while picking, but nobody has chosen it,
+        and everything a commit does -- Hide sensitive above all -- was
+        skipped by copying it as it stood.
+        """
+        if not self._picking_window or self._selection is None:
+            return False
+        rect = self._selection
+        self._picking_window = False
+        self._hovered_window = None
+        self._selection_anchor = None
+        self._commit_selection(rect)
+        return True
+
+    def _copy_from_key(self) -> None:
+        """Enter or Ctrl+C: copy the selection, taking the window being
+        hovered first. Instant finishes the snip in the commit itself, and
+        must not be followed by a second copy.
+        """
+        if self._take_hovered_window() and self.outcome == "instant":
+            return
+        self._on_bar_copy()
 
     def _enter_monitor_mode(self) -> None:
         """Arm Full screen on a desk with more than one monitor: preview the
@@ -2554,6 +2750,7 @@ class OverlayWindow(QWidget):
         if delay == self._delay:
             return
         self._delay = delay
+        self._delay_waited = False
         self._chooser.set_delay(delay)
         self._popover.set_delay(delay)
 
@@ -2820,6 +3017,7 @@ class OverlayWindow(QWidget):
         )
         self._capture_mode = other._capture_mode
         self._delay = other._delay
+        self._delay_waited = other._delay_waited
         self._chooser.set_kind(other._chooser.kind)
         self._chooser.set_after(other._chooser.after)
         self._chooser.set_delay(other._chooser.delay)
@@ -3178,6 +3376,15 @@ class OverlayWindow(QWidget):
         selection = QRectF(self._selection)
         return self._ink_layers.marks_in(self._marks, selection)
 
+    def _ink_in_selection(self) -> list[Shape]:
+        """`_marks_in_selection` without the boxes Hide sensitive put down:
+        what Escape's first stage discards.
+        """
+        return [
+            mark for mark in self._marks_in_selection()
+            if not any(mark is box for box in self._auto_boxes)
+        ]
+
     def _on_marks_changed(self) -> None:
         """The single place anything reacts to the ink layer changing --
         the bar's undo/redo buttons and a repaint, once, however the change
@@ -3270,6 +3477,10 @@ class OverlayWindow(QWidget):
         """Discard every mark and both stacks outright, and toast
         `Ink discarded`.
 
+        All but the boxes Hide sensitive put down. Nobody drew those, and
+        the snip is still open and one key from being copied: dropping them
+        with the ink let what they covered leave in it.
+
         Per the spec's keyboard table, "Esc -- discard all ink, toast Ink
         discarded" -- its own method and toast message, since Esc's
         wording is deliberately distinct from the floating bar's own
@@ -3280,13 +3491,12 @@ class OverlayWindow(QWidget):
         Called by `_handle_escape` (SNX-47) as the first stage of Esc's
         two-stage behaviour, whenever there is ink present to discard.
         """
-        self._empty_marks()
+        self._mark_store.reset(keep=self._auto_boxes)
         self._show_toast("trash", "Ink discarded")
 
     def _empty_marks(self) -> None:
-        """`discard()`'s body: empty `_marks` and both the undo and redo
-        stacks, and resync the bar's undo/redo buttons, without deciding
-        which toast (if any) to show -- that choice is the caller's own.
+        """Empty `_marks` and both the undo and redo stacks, and resync the
+        bar's undo/redo buttons, with no toast: the snip is closing.
         """
         self._mark_store.reset()
 
@@ -4010,8 +4220,8 @@ class OverlayWindow(QWidget):
             # The row reopened over a selection: stepping back is folding it
             # away again, before anything is discarded.
             self._chooser.collapse()
-        elif self._marks_in_selection():
-            # Only ink that is showing. Marks a redrawn selection left
+        elif self._ink_in_selection():
+            # Only ink that is showing, and that somebody drew. Marks a redrawn selection left
             # behind are kept on purpose (`mousePressEvent`), and stopping
             # here to "discard" what nobody can see cost a press that
             # appeared to do nothing.
@@ -4078,7 +4288,15 @@ class OverlayWindow(QWidget):
         # Esc while Hide sensitive is still reading cancels the snip
         # outright. Stepping back a stage, as Esc does otherwise, would
         # leave a way to carry on with a selection nothing had checked.
-        if key == Qt.Key.Key_Escape and self._awaiting_sensitive_check():
+        # Not over ink or a label being typed, though: a selection reframed
+        # after it was marked up is read again, and Esc in that moment is
+        # about the ink, not a reason to lose the whole snip.
+        if (
+            key == Qt.Key.Key_Escape
+            and self._awaiting_sensitive_check()
+            and not self._ink_in_selection()
+            and not self._text_editor.is_active()
+        ):
             self.close()
             return
 
@@ -4203,18 +4421,20 @@ class OverlayWindow(QWidget):
                 if self._on_recording_start is not None:
                     self._on_recording_start()
                 return
-            if self._selection is None:
-                # Nothing to copy (and dismiss) without a selection yet.
+            if self._selection is None or self._region_drag_anchor is not None:
+                # Nothing to copy (and dismiss) without a selection yet. One
+                # still being dragged out commits on its own release; taken
+                # here it was whatever the last move drew, down to nothing
+                # at all -- and an empty crop came out as the whole screen.
                 return
             if self._chooser.kind == "record":
                 # On the record side and not armed: the recording was
                 # refused, or the region is one this window recalled. Enter
                 # asks for the recording; it never means a screenshot here.
-                # A drag still open commits on its own release.
-                if self._region_drag_anchor is None:
+                if not self._take_hovered_window():
                     self._commit_selection(self._selection)
                 return
-            self._on_bar_copy()
+            self._copy_from_key()
             return
 
         # Ctrl+C means copy everywhere else on the desktop, and Snipping Tool
@@ -4229,10 +4449,11 @@ class OverlayWindow(QWidget):
         if key == Qt.Key.Key_C and modifiers == Qt.KeyboardModifier.ControlModifier:
             if (
                 self._selection is not None
+                and self._region_drag_anchor is None
                 and not self._armed_for_recording
                 and self._chooser.kind != "record"
             ):
-                self._on_bar_copy()
+                self._copy_from_key()
             return
 
         # The tool and style letters are bare keys. A chord that happens to
@@ -4605,8 +4826,17 @@ class OverlayWindow(QWidget):
             shape.body_rect().topLeft(),
             shape.colour,
             shape.stroke_width,
-            on_commit=lambda text: self.add_mark(replace(shape, text=text)),
+            on_commit=self._commit_callout,
         )
+        # After `begin`, which commits whatever label was open before it --
+        # another callout, as likely as not.
+        self._pending_callout = shape
+        self.update()
+
+    def _commit_callout(self, text: str) -> None:
+        shape, self._pending_callout = self._pending_callout, None
+        if shape is not None:
+            self.add_mark(replace(shape, text=text))
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if not self._accept_session_interaction():
@@ -4764,8 +4994,11 @@ class OverlayWindow(QWidget):
     def _end_open_drags(self, pos: QPointF | None) -> None:
         self._bar.end_drag()
         self._erasing = False
+        reframed = self._active_handle is not None
         self._active_handle = None
         self._resize_anchor = None
+        if reframed and self._selection is not None:
+            self._read_reframed_selection()
         if self._region_drag_anchor is not None:
             # SNX-57: a Region drag-to-create always commits or discards,
             # and never falls through to the stroke below.
@@ -4822,6 +5055,18 @@ class OverlayWindow(QWidget):
         metric = design.tokens.Metric
         if rect.width() < metric.SEL_MIN_W or rect.height() < metric.SEL_MIN_H:
             self.set_selection(None)
+            return
+        if (
+            self._delay != design.tokens.DELAYS[0]
+            and not self._delay_waited
+            and self._chooser.kind != "record"
+        ):
+            # Dragging without picking a mode first is picking Region, and
+            # the delay is for that as much as for any other. Recording
+            # counts its own delay down, from Record.
+            self._start_delayed_capture(
+                design.tokens.CAPTURE_MODES[0][0], self._to_absolute_rect(QRectF(rect))
+            )
             return
         self._commit_selection(rect)
 
@@ -5144,7 +5389,11 @@ class OverlayWindow(QWidget):
         coordinates": "in Qt just `painter.setClipRect(sel)` before drawing
         marks."
         """
-        if not self._marks and self._in_progress_shape is None:
+        if (
+            not self._marks
+            and self._in_progress_shape is None
+            and self._pending_callout is None
+        ):
             return
         painter.save()
         painter.setClipRect(QRectF(self._selection))
@@ -5169,6 +5418,10 @@ class OverlayWindow(QWidget):
         ink = self._ink_layer_image(covered)
         if ink is not None:
             painter.drawImage(QPointF(0, 0), ink)
+        if self._pending_callout is not None:
+            # Its body, under the field being typed into: without it the
+            # callout vanished the moment it was drawn.
+            self._pending_callout.draw(painter)
         if self._in_progress_shape is not None:
             self._paint_in_progress_shape(painter, self._in_progress_shape)
         painter.restore()
@@ -5706,6 +5959,10 @@ class OverlayWindow(QWidget):
         painter.drawText(QPointF(text_x, baseline), hex_text)
 
 
+class _MonitorGone(Exception):
+    """The monitor a delayed snip's window covered went during the wait."""
+
+
 def _screen_for_geometry(geometry: QRectF) -> QScreen | None:
     """The real `QScreen` whose own geometry matches `geometry` exactly, or
     None if none does -- e.g. under the offscreen platform tests run with,
@@ -5918,22 +6175,33 @@ def open_overlay(
     def _restore_group(
         active_member: OverlayWindow, captured: Frame | None
     ) -> Frame | None:
-        for member in overlays:
+        def still_there(member: OverlayWindow) -> QRectF:
+            """What of `member`'s monitor the new capture holds, absolute
+            logical -- empty once that monitor has been unplugged."""
+            return QRectF(
+                member._frame.logical_origin, member._frame.logical_size
+            ).intersected(QRectF(captured.logical_origin, captured.logical_size))
+
+        if captured is not None and still_there(active_member).isEmpty():
+            raise _MonitorGone("the monitor this snip was on has been disconnected")
+        for member in list(overlays):
             if member is active_member:
                 continue
             if captured is not None:
-                geometry = QRectF(
-                    member._frame.logical_origin, member._frame.logical_size
-                )
+                geometry = still_there(member)
+                if geometry.isEmpty():
+                    # Out of the group before it closes, which would
+                    # otherwise end the session for every other monitor.
+                    overlays.remove(member)
+                    member._on_dismissed = None
+                    member.close()
+                    continue
                 member.replace_frame(captured.crop(geometry))
                 member.adopt_preselection_state(active_member)
             member.show()
         if captured is None:
             return None
-        active_geometry = QRectF(
-            active_member._frame.logical_origin, active_member._frame.logical_size
-        )
-        return captured.crop(active_geometry)
+        return captured.crop(still_there(active_member))
 
     for geometry in monitor_geometries:
         member = OverlayWindow(

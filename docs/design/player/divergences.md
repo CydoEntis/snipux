@@ -72,24 +72,25 @@ One menu widget rather than two: `FlowMenu` already does the disabled-row-with-a
 on a surface that appears for a second. `FlowMenu` gained an optional `footnote`
 for the export menu's standing note about re-encoding.
 
-## 4. The audio track is not carried through an export
+## 4. Without `ffmpeg`, an export has no sound
 
-`Exporter` wires up `QAudioBufferInput` only when unmuted, but nothing feeds it
-yet: syncing a separately-decoded audio stream against video frames that arrive
-on the decoder's own thread is real work, and **the GNOME screencast backend
-snipux records with produces no audio track at all** — measured with `ffprobe`
-on our own recordings. So today every export is silent because every recording
-is, and muting is honoured exactly (it drops a track that was never there).
+With a system ffmpeg the sound is exported like the picture. The fallback
+`Exporter` writes video only: nothing feeds it an audio track, because syncing
+a separately-decoded audio stream against video frames that arrive on the
+decoder's own thread is real work. It used to attach a `QAudioBufferInput`
+anyway, and a track attached and never fed kept the recorder from finishing
+the file at all.
 
-This becomes real the moment a capture backend records audio, and the waveform
-band, the mute button and its greyed-waveform promise are all already built
-against it.
+Recordings do carry sound now, so this is said out loud: the menu row reads
+"No sound", and the export reports "without its sound" when there was some to
+lose.
 
 ## 5. Export runs in real time
 
 Playing the trimmed range through a `QMediaPlayer` is what produces the frames,
 so a twenty-second export takes about twenty seconds. The window reports
-progress rather than pretending otherwise. Decoding faster than real time would
+progress rather than pretending otherwise. (Only without a system ffmpeg, which
+is not bound to it.) Decoding faster than real time would
 mean driving the demuxer directly, which Qt does not expose.
 
 ## 6. The player is a page of the editor window

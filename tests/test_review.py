@@ -1222,6 +1222,31 @@ class TestCalloutInReviewWindow:
 
         assert len(window._store) == 1
 
+    def test_its_body_is_painted_while_its_text_is_typed(self):
+        window = self._editing()
+        canvas = window._canvas
+        canvas.mousePressEvent(_press(canvas, 400, 300))
+        canvas.mouseMoveEvent(_move(canvas, 500, 380))
+        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
+        canvas._text_editor.field.hide()  # it lies over the body
+
+        pending = canvas.grab().toImage()
+        canvas._pending_callout = None
+
+        assert canvas.grab().toImage() != pending
+
+    def test_escape_with_nothing_typed_keeps_it(self):
+        window = self._editing()
+        canvas = window._canvas
+        canvas.mousePressEvent(_press(canvas, 400, 300))
+        canvas.mouseMoveEvent(_move(canvas, 500, 380))
+        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
+
+        canvas.abandon_text()
+
+        assert [type(mark) for mark in window._store.marks] == [shapes.Callout]
+        assert canvas._pending_callout is None
+
 
 class TestThePopoverFollowsTheTool:
     def test_it_styles_whichever_tool_is_armed(self):

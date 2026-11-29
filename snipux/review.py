@@ -128,6 +128,8 @@ class ImageCanvas(QWidget):
         # difference: the field is placed at the widget point clicked, but
         # the mark it commits is stored in image coordinates, like every
         # other mark here.
+        # A callout drawn and not yet committed: its text is being typed.
+        self._pending_callout: shapes.Callout | None = None
         self._text_editor = TextLabelEditor(self, store, to_document=self.to_image)
         self.setMouseTracking(True)
         self._store.changed.connect(self.update)
@@ -363,10 +365,16 @@ class ImageCanvas(QWidget):
             self._to_widget(shape.body_rect().topLeft()),
             shape.colour,
             shape.stroke_width,
-            on_commit=lambda text: self._commit_callout(shape, text),
+            on_commit=self._commit_callout,
         )
+        # After `begin`, which commits whatever label was open before it.
+        self._pending_callout = shape
+        self.update()
 
-    def _commit_callout(self, shape: shapes.Callout, text: str) -> None:
+    def _commit_callout(self, text: str) -> None:
+        shape, self._pending_callout = self._pending_callout, None
+        if shape is None:
+            return
         self._store.add(replace(shape, text=text))
         self.marksChanged.emit()
 
@@ -464,6 +472,9 @@ class ImageCanvas(QWidget):
         for shape in self._store.marks:
             if not isinstance(shape, shapes.ObscuringShape):
                 shape.draw(painter)
+        if self._pending_callout is not None:
+            # Its body, under the field being typed into.
+            self._pending_callout.draw(painter)
         if self._in_progress is not None:
             if isinstance(self._in_progress, shapes.ObscuringShape):
                 # An in-progress obscuring mark cannot be previewed by
@@ -491,6 +502,8 @@ class ImageCanvas(QWidget):
         the old image had in progress.
         """
         self._in_progress = None
+        # First: abandoning the label commits the callout it is for.
+        self._pending_callout = None
         self._erasing = False
         self._text_editor.abandon()
         self._text_editor.setParent(None)
@@ -947,6 +960,12 @@ class ReviewWindow(WinWindow):
     @property
     def has_unsaved_work(self) -> bool:
         return self._dirty
+
+    def mark_unsaved(self) -> None:
+        """This picture is nowhere else -- its save failed -- so closing the
+        window asks first, as it does for unsaved ink."""
+        self._dirty = True
+        self._refresh_status()
 
     def discard_unsaved_work(self) -> None:
         self._dirty = False

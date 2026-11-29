@@ -34,6 +34,7 @@ import json
 import subprocess
 import pathlib
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -42,6 +43,7 @@ import pytest
 from PyQt6.QtCore import QPoint, QMargins, QRect, QSize, Qt
 
 import snipux.platform as platform_pkg
+from conftest import REAL_LINUX_NOTIFY
 from snipux import ffmpeg, recording, setup_desktop
 from snipux.platform import Platform, UnimplementedPlatformError, darwin, linux, windows
 
@@ -116,7 +118,28 @@ class TestLinuxPlatform:
         result = linux.LinuxPlatform().install_desktop_integration(shortcut="Alt+Print")
 
         assert result == 0
-        assert calls == [{"shortcut": "Alt+Print"}]
+        assert [call["shortcut"] for call in calls] == ["Alt+Print"]
+
+    @pytest.mark.parametrize(
+        "report, problem",
+        [
+            ("Bound Super+Shift+S to run: snipux --snip", None),
+            ("Super+Shift+S is already bound by Snipux in /h/hyprland.conf.", None),
+            (
+                "Super+Shift+S is already bound in /h/hyprland.conf; Snipux left it unchanged.",
+                "Super+Shift+S is already bound in /h/hyprland.conf; Snipux left it unchanged.",
+            ),
+            ("Note: gsettings not found", "gsettings not found"),
+        ],
+    )
+    def test_setup_says_whether_the_shortcut_was_bound(self, monkeypatch, report, problem):
+        monkeypatch.setattr(
+            setup_desktop, "run_setup", lambda *, shortcut, on_bound: on_bound(report) or 0
+        )
+        current = linux.LinuxPlatform()
+
+        assert current.install_desktop_integration() == 0
+        assert current.shortcut_problem == problem
 
     def test_install_desktop_integration_propagates_a_nonzero_exit_code(self, monkeypatch):
         monkeypatch.setattr(setup_desktop, "run_setup", lambda **kwargs: 1)
@@ -1162,6 +1185,128 @@ class TestSkipMapAnimation:
         assert widget.windowTitle() == ""
 
 
+class TestStartingAtLogin:
+    def test_linux_reads_and_writes_the_autostart_entry(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        monkeypatch.setattr(
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/opt/snipux")
+        )
+        current = linux.LinuxPlatform()
+
+        assert current.starts_at_login() is False
+        assert current.set_start_at_login(True) is True
+        assert current.starts_at_login() is True
+        assert current.set_start_at_login(False) is True
+        assert current.starts_at_login() is False
+        assert list((tmp_path / "autostart").iterdir()) == []
+
+    @pytest.mark.parametrize("line", ["Hidden=true", "X-GNOME-Autostart-enabled = false"])
+    def test_an_entry_the_desktop_switched_off_does_not_count(self, monkeypatch, tmp_path, line):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        (tmp_path / "autostart").mkdir()
+        (tmp_path / "autostart" / "snipux.desktop").write_text(f"[Desktop Entry]\n{line}\n")
+
+        assert linux.LinuxPlatform().starts_at_login() is False
+
+    def test_windows_reads_and_writes_the_startup_shortcut(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+        monkeypatch.setattr(windows, "_launcher_for_integration", lambda: Path("C:/snipuxw.exe"))
+        monkeypatch.setattr(
+            windows, "_create_shortcut", lambda lnk, target, **kw: bool(lnk.write_bytes(b"l"))
+        )
+        current = windows.WindowsPlatform()
+
+        assert current.starts_at_login() is False
+        assert current.set_start_at_login(True) is True
+        assert current.starts_at_login() is True
+        assert current.set_start_at_login(False) is True
+        assert current.starts_at_login() is False
+
+    def test_darwin_says_it_cannot(self):
+        with pytest.raises(UnimplementedPlatformError):
+            darwin.DarwinPlatform().set_start_at_login(True)
+
+    def test_setup_on_windows_leaves_startup_off(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+        setup_desktop.save_tray_toggles({"startup": False})
+        monkeypatch.setattr(windows, "_launcher_for_integration", lambda: Path("C:/snipuxw.exe"))
+        monkeypatch.setattr(windows, "_write_editor_integration", lambda *args: None)
+        written = []
+        monkeypatch.setattr(
+            windows, "_create_shortcut", lambda lnk, target, **kw: written.append(lnk) or True
+        )
+
+        windows.WindowsPlatform().install_desktop_integration()
+
+        assert [lnk.parent.name for lnk in written] == ["Programs"]
+
+
+class TestLinuxNotifications:
+    """What a resident with no tray icon reports through."""
+
+    class _Connection:
+        def __init__(self, sent):
+            self._sent = sent
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def send_and_get_reply(self, message, timeout=None):
+            self._sent.append((message, timeout))
+
+    def test_it_asks_the_notification_server(self, monkeypatch):
+        pytest.importorskip("jeepney")
+        sent = []
+        monkeypatch.setattr(
+            recording, "open_dbus_connection", lambda: self._Connection(sent)
+        )
+
+        linux._send_notification("Snip failed", "could not read a<b>.png")
+
+        (message, timeout), = sent
+        assert message.body[0] == "Snipux"
+        assert message.body[3:5] == ("Snip failed", "could not read a&lt;b&gt;.png")
+        assert timeout and timeout <= 5
+
+    def test_a_bus_that_fails_is_logged_and_never_raised(self, monkeypatch):
+        noted = []
+        monkeypatch.setattr(linux.log, "note", noted.append)
+
+        def refuse():
+            raise OSError("no bus")
+
+        monkeypatch.setattr(recording, "open_dbus_connection", refuse)
+
+        linux._send_notification("Snip failed", "why")
+
+        assert len(noted) == 1 and "Snip failed: why" in noted[0]
+
+    def test_it_is_sent_off_the_calling_thread(self, monkeypatch):
+        monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nowhere")
+        started = threading.Event()
+        threads = []
+
+        def send(title, message):
+            threads.append(threading.current_thread())
+            started.set()
+
+        monkeypatch.setattr(linux, "_send_notification", send)
+
+        assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is True
+        assert started.wait(5)
+        assert threads != [threading.main_thread()]
+
+    def test_with_no_session_bus_there_is_nothing_to_hand_it_to(self, monkeypatch):
+        monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
+
+        assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is False
+
+
 class TestStubPlatforms:
     """AC: macOS's implementation exists and raises a clear error naming the
     platform and the operation that isn't implemented yet. Windows'
@@ -1175,6 +1320,7 @@ class TestStubPlatforms:
         "install_desktop_integration",
         "install_editor_integration",
         "remove_desktop_integration",
+        "starts_at_login",
         "bind_shortcut",
         "unbind_shortcut",
         "default_save_folder",

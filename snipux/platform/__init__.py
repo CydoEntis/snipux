@@ -64,8 +64,13 @@ if TYPE_CHECKING:
 
 class Platform(ABC):
     """What the app needs from the OS it's running on. See this module's
-    own docstring for why these seven operations are the whole interface.
+    own docstring for why these operations are the whole interface.
     """
+
+    # Why the global shortcut could not be bound, or None where it was. Set
+    # by whichever step binds it on this OS, which is not the same one on
+    # each: setup on Linux, the resident process on Windows.
+    shortcut_problem: str | None = None
 
     @abstractmethod
     def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
@@ -90,6 +95,15 @@ class Platform(ABC):
         """Undo everything `install_desktop_integration()` did. Returns a
         process exit code: 0 on success.
         """
+
+    @abstractmethod
+    def starts_at_login(self) -> bool:
+        """Whether whatever starts snipux at login is in place."""
+
+    @abstractmethod
+    def set_start_at_login(self, enabled: bool) -> bool:
+        """Put that in place, or take it away, and say whether it worked.
+        Touches nothing else `install_desktop_integration()` writes."""
 
     @abstractmethod
     def bind_shortcut(self, shortcut: str | None = None) -> str:
@@ -303,6 +317,18 @@ class Platform(ABC):
         if getattr(sys, "frozen", False):
             return "Download it from the Releases page."
         return "Run `snipux --update` to install it."
+
+    def notify(self, title: str, message: str) -> bool:
+        """Put a notification on the desktop without a tray icon to hang it
+        from, and say whether one was handed over. What a resident with no
+        icon reports through: there, "Snip failed" went to a terminal nobody
+        has open.
+
+        False by default -- no way to, so the caller logs it instead. Never
+        raises and never blocks: it is called from the handlers of other
+        failures, on the UI thread.
+        """
+        return False
 
     def take_keyboard_focus(self, widget) -> bool:
         """Make `widget` the window the keyboard is actually talking to, and

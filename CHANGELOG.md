@@ -14,15 +14,57 @@ use it; the commit history has the detail.
   save first. Ctrl+Tab goes to the next file, Ctrl+W closes one, and the
   button at the left of the title bar hides the list.
 
+- **`snipux --history` and `snipux --quit`**, for desktops with no tray icon.
+  Both are also under Snipux's icon in the app menu once `snipux --setup` has
+  been run again.
+
 ### Changed
+
+- **Settings, the editor and the history work without a mouse and with a screen
+  reader**: every control says what it is, Tab shows where it is, and history
+  cards and hide-list rows answer Enter. Grey text and switches that are off are
+  a little lighter, so they can be read.
 
 - **Snipux Editor in the app menu** replaces Snipux Image Editor and Snipux
   Video Editor, and **Open editor** in the tray replaces "Edit an image" and
   "Edit a recording". Files already set to open with Snipux still do, and
   `snipux --editor` joins the two older commands, which keep working.
 
+- **The Tray & startup page works.** Start with the session, the tray icon
+  and the recent saves in the tray menu all do what they say now; before,
+  nothing on that page did anything. With the icon off, `snipux --settings`
+  opens Settings.
+- **Shutter sound and Save at native resolution are gone** from Settings.
+  Neither ever did anything.
+
 ### Fixed
 
+- **`snipux --remove` removes everything Snipux keeps**: its settings, hide
+  list, watermark image and logs as well. Your snips and recordings stay.
+- **Report a problem works with no browser set up**: the report's link is put
+  on the clipboard and you are told, where nothing happened before.
+- **The GIF choice names what it needs** when it is greyed out: ffmpeg.
+
+- **History copies without an error.** Clicking an entry rebuilt the list
+  under the click and reported an internal error. An entry whose file is gone
+  now says so instead of "Copied to clipboard", and cards are no longer cut
+  off down the right when the list scrolls.
+- **File name tokens all work.** Settings offered %c as a counter and %w as
+  the active window; what they wrote was a whole date with colons, which
+  Windows cannot save, and a number. Both are gone, and a pattern still using
+  them is saved without them.
+- **The frame rate can be read on a light theme.** Settings showed it in
+  black on near-black.
+- **Settings keeps what you changed.** Closing the window with changes in it
+  asks first, however you close it. Save writes only what you changed, so it
+  no longer undoes something set from the capture row meanwhile, and it only
+  rebinds the shortcut when you changed the shortcut.
+- **Failures show without a tray icon.** On a desktop with no tray, "Snip
+  failed" and every other message went to a terminal nobody had open. They
+  are desktop notifications there now.
+- **Each person on a shared computer has their own Snipux.** On Linux, a
+  second user logged in on the same machine found the first one's: their
+  shortcut did nothing and their Snipux would not start.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 
@@ -46,6 +88,85 @@ use it; the commit history has the detail.
 - **Keys go to the monitor you are working on.** With a window per monitor
   (Wayland, or Windows monitors of different scale), pressing a tool's key
   could throw away the selection on the other monitor.
+- **Hide sensitive checks what you actually send.** It read the selection
+  once, when you made it. Moving or resizing the frame afterwards is now
+  checked too before anything is copied, saved, opened or pinned; so is
+  turning the switch on with a selection already made. Pressing Esc to
+  throw away your drawing no longer throws its boxes away with it, and a
+  box you removed yourself still stays removed.
+- **Enter and Ctrl+C wait for a selection.** Pressed while dragging one out
+  they could copy the whole screen, and over a window in Window mode they
+  copied it without Hide sensitive looking at it.
+- **No stray full-desktop screenshots on Wayland.** Where a snip goes
+  through the desktop's own screenshot service, that service left its
+  picture of the whole desktop behind every time -- in Pictures, on GNOME.
+  Snipux now removes it as soon as it has read it.
+- **Your own words to hide can be in any alphabet.** An entry in Cyrillic,
+  Greek, Chinese or any other script than plain Latin was saved and then
+  never matched. A line that could never match anything is now refused in
+  Settings, with the reason. A Chinese, Japanese or Korean one can be as
+  short as two characters.
+- **A callout stays put while you type in it.** Its body disappeared until
+  the text was done, and Esc before typing anything deleted it.
+- **A delay works when you just drag.** It was ignored unless you also
+  picked a mode. The region you drag is now kept while the delay counts
+  down, and taken from the fresh picture.
+- **A delayed snip starts clean.** Marks drawn before the delay came out on
+  the new picture, the countdown itself could be in it, and a monitor
+  plugged in, unplugged or resized meanwhile left the overlay the wrong
+  size.
+- **A save that fails leaves you the picture.** It was said to be on the
+  clipboard instead, which on Wayland was often not so, and the snip was
+  gone. It now opens in the editor, whatever you had chosen, and closing
+  that asks first.
+- **Copy gets out of the way at once.** On Wayland the frozen screen stayed
+  up while the picture was prepared for the clipboard -- a third of a
+  second for a large one, and three seconds where `wl-copy` did not answer.
+  That now happens after the overlay has closed.
+- **A recording that could not be saved is kept.** When stopping or saving
+  failed, or Snipux was killed while recording, the only copy was deleted
+  the next time Snipux started, and nothing said where it was. It goes to
+  your recordings folder now, or to `Videos/snipux/Recovered`, and the
+  notice gives the full path.
+- **Quitting while recording saves the recording.** It was lost, and the
+  recorder could go on running with nothing to stop it. The same goes for an
+  update, which now waits until you have finished, and for logging out.
+- **A GIF that cannot be made leaves you the recording**, saved as a video,
+  and finished GIFs are in Recent.
+- **A GNOME recording that ends by itself is noticed**, and what there is of
+  it saved, instead of the clock counting on. A pause that fails no longer
+  leaves the bar stuck, and a GNOME Shell that has stopped answering no
+  longer freezes Snipux with it.
+- **You are told when the sound is not being recorded** on GNOME, while
+  there is still time to start again. One part of a paused recording
+  without sound no longer costs the others theirs.
+- **A recording never replaces an earlier one.** With a name pattern without
+  the time in it, the second recording overwrote the first. It is saved as
+  "name (2)" now, as a snip is.
+- **Exporting works without ffmpeg again.** It failed, or left a file that
+  would not play. The sound cannot be exported without ffmpeg, and the menu
+  and the footer now say so instead of leaving you to find out.
+- **Exporting works with the ffmpeg Ubuntu 22.04 has**, which refused one of
+  the options it was given.
+- **A failed export leaves no broken file**, and closing a recording while
+  it is being exported asks first. An edit made during an export is no
+  longer marked as saved by it.
+- **Trims land on the frame you see.** Stepping with the arrow keys showed
+  the frame before the one the trim was made on, and an export could start
+  one late. "End here" now keeps the frame on screen.
+- **A GIF of a small clip is not blown up** to 640 pixels wide.
+- **Snipux can live in a folder with a space in its name.** On Linux the app
+  menu entry, starting at login and the shortcut all did nothing there.
+- **The watermark preview in Settings fits**, instead of being cut off at the
+  right.
+- **A setup that failed is not announced as done** the first time Snipux
+  starts.
+- **A shortcut that could not be set is not announced as working** the first
+  time Snipux starts; the notice says what was wrong.
+- **Settings are not lost when they cannot be read for a moment**, and a
+  settings file saved in another encoding no longer stops every save.
+- **Snipux starts even when an old temporary recording cannot be deleted**,
+  and two people on one computer no longer share that folder.
 
 ## 1.4.1 — 2026-11-23
 
