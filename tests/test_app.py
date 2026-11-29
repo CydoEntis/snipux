@@ -5912,7 +5912,7 @@ class TestAppControllerTrayMenu:
         opened = []
         monkeypatch.setattr(
             app.report.QDesktopServices, "openUrl",
-            lambda url: opened.append(bytes(url.toEncoded()).decode()),
+            lambda url: not opened.append(bytes(url.toEncoded()).decode()),
         )
         monkeypatch.setattr(app.report, "environment", lambda: "ENVIRONMENT")
         # A controller built with no tray has already noted that in
@@ -5930,7 +5930,7 @@ class TestAppControllerTrayMenu:
         opened = []
         monkeypatch.setattr(
             app.report.QDesktopServices, "openUrl",
-            lambda url: opened.append(bytes(url.toEncoded()).decode()),
+            lambda url: not opened.append(bytes(url.toEncoded()).decode()),
         )
         monkeypatch.setattr(app.report, "environment", lambda: "ENVIRONMENT")
         # A controller built with no tray has already noted that in

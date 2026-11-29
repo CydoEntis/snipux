@@ -5,6 +5,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import pytest
 from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
 from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtWidgets import QApplication
 
 from snipux import __version__, platform, report
 
@@ -13,11 +14,16 @@ def _body(url: str) -> str:
     return parse_qs(urlparse(url).query)["body"][0]
 
 
+@pytest.fixture(scope="module", autouse=True)
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
 @pytest.fixture
 def opened(monkeypatch):
     urls = []
     monkeypatch.setattr(
-        QDesktopServices, "openUrl", lambda url: urls.append(bytes(url.toEncoded()).decode())
+        QDesktopServices, "openUrl", lambda url: not urls.append(bytes(url.toEncoded()).decode())
     )
     return urls
 
@@ -197,6 +203,16 @@ class TestOpenReport:
         report.open_report(tmp_path / "crash.log")
 
         assert len(opened) == 1
+
+    def test_with_no_browser_the_link_is_on_the_clipboard(self, tmp_path, monkeypatch):
+        told = []
+        monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: False)
+        monkeypatch.setattr(report, "tell_the_link_was_copied", lambda: told.append(True))
+
+        url = report.open_report(tmp_path / "crash.log")
+
+        assert QApplication.clipboard().text() == url
+        assert told == [True]
 
     def test_yes_includes_the_log(self, tmp_path, opened, monkeypatch):
         (tmp_path / "crash.log").write_text("--- boom\nValueError\n", encoding="utf-8")
