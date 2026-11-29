@@ -139,7 +139,7 @@ class Picking(OverlayPart):
         # What was selected before is not a preview, and must not stand
         # until the first hover.
         window.set_selection(None)
-        window._sync_chooser_visibility()
+        window.choosing.sync()
 
     def confirm_window(self, pos: QPointF) -> None:
         """Take the window under `pos` (window-local). A miss leaves the mode
@@ -191,7 +191,7 @@ class Picking(OverlayPart):
         self.window.set_selection(None)
         start = self.window.placement.active_monitor()
         self.hovered_monitor = start if start in self.window.desk.monitors else None
-        self.window._sync_chooser_visibility()
+        self.window.choosing.sync()
         self.window.update()
 
     def confirm_monitor(self, pos: QPointF) -> None:
@@ -215,7 +215,7 @@ class Picking(OverlayPart):
         self.monitor_armed = False
         self.hovered_monitor = None
         self.window.chooser.reopen()
-        self.window._sync_chooser_visibility()
+        self.window.choosing.sync()
         self.window._apply_idle_cursor()
         self.window.update()
 

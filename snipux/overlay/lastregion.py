@@ -40,7 +40,7 @@ class LastRegion(OverlayPart):
         # caller for which the flag must survive.
         self.window.selection.recalled = True
         self.window.selection.opened_on_region = True
-        self.window._sync_bar_visibility()
+        self.window.bar_host.sync()
         self.window.hiding.start()
 
     def usable(self) -> "tuple[QRectF | None, str]":

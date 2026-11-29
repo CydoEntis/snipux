@@ -30,11 +30,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import QWidget
 
-from snipux import design, platform, setup_desktop
+from snipux import design, platform
 from snipux.capture import BackendRegistry, Frame
 from snipux.chooser import Chooser
 from snipux.overlay.hiding import Hiding
@@ -42,9 +42,11 @@ from snipux.overlay.ink import Ink
 from snipux.overlay.inkpainting import InkPainter
 from snipux.overlay.pickpainting import PickPainter
 from snipux.overlay.armedrecording import ArmedRecording
+from snipux.overlay.barhost import BarHost
 from snipux.overlay.barmenus import BarMenus
 from snipux.overlay.chips import Chips
 from snipux.overlay.chromefade import ChromeFade
+from snipux.overlay.choosing import Choosing
 from snipux.overlay.delayedcapture import DelayedCapture
 from snipux.overlay.delivery import Delivery
 from snipux.overlay.desk import Desk
@@ -52,6 +54,7 @@ from snipux.overlay.destinations import Destinations
 from snipux.overlay.eyedropper import Eyedropper
 from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
+from snipux.overlay.session import Session
 from snipux.overlay.watermarking import Watermarking
 from snipux.overlay.providers import GeometryProvider
 from snipux.overlay.keyboard import Keyboard
@@ -172,6 +175,7 @@ class OverlayWindow(QWidget):
         self.recording = ArmedRecording(
             self, on_recording_requested, on_recording_start, on_recording_reframed
         )
+        self.bar_host = BarHost(self)
         self.delivery = Delivery(self, on_captured, on_pin_requested)
         self.destinations = Destinations(self)
         self.reframing = Reframing(self)
@@ -195,36 +199,29 @@ class OverlayWindow(QWidget):
         # focus, not strong: a click must not take focus from a field in
         # the middle of the press that places the next label.
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        # A multi-output Wayland session owns one stationary OverlayWindow
-        # per output. The gate makes those windows one interaction session:
-        # entering another output adopts the uncommitted chooser state,
-        # while a committed selection leaves every other surface inert.
-        self._interaction_gate = interaction_gate
-        # Which of those windows a key press is for -- see `keyPressEvent`.
-        self._session_key_target = session_key_target
-        self._session_active = True
-        self._on_session_hide = on_session_hide
-        self._on_session_restore = on_session_restore
-        # Called once from closeEvent. In a multi-output Wayland group the
-        # hook closes every stationary peer surface, so Escape or capture
-        # on any output ends one session rather than leaving frozen windows
-        # behind. A single-window session receives the caller's hook as-is.
-        self._on_dismissed = on_dismissed
+        self.session = Session(
+            self,
+            gate=interaction_gate,
+            key_target=session_key_target,
+            on_hide=on_session_hide,
+            on_restore=on_session_restore,
+            on_dismissed=on_dismissed,
+        )
 
         # The rest is built in the order below, and the order matters: each
         # step's own comments say what it needs to exist before it. The
         # steps are methods only so that this reads as a list; none is
         # called from anywhere else.
         self._configure_window(frame)
-        self._init_interaction_state()
         self._build_bar()
         self.tools = Tools(self)
         self.tool_hint = ToolHint(self)
-        self._build_chooser()
+        self.chooser = Chooser(self)
+        self.choosing = Choosing(self)
         self.menus = BarMenus(self)
         self.watermark = Watermarking(self)
-        self._connect_capture_controls()
-        self._wire_bar()
+        self.choosing.connect_delay()
+        self.bar_host.connect()
 
         self._build_notices_and_close_button(hints_enabled)
         self.notices.place()
@@ -236,7 +233,7 @@ class OverlayWindow(QWidget):
         # state rather than a separate step -- and it is a no-op for
         # everyone who has left the preference off.
         #
-        # `_sync_bar_visibility` is gated on `self.isVisible()`, which is
+        # `bar_host.sync` is gated on `self.isVisible()`, which is
         # still false here, so the bar catches up in `showEvent` -- which
         # already handles exactly this case for the same reason.
         self.last_region.preselect()
@@ -307,16 +304,6 @@ class OverlayWindow(QWidget):
         # not just while a button is held.
         self.setMouseTracking(True)
 
-    def _init_interaction_state(self) -> None:
-        """`__init__`, step two: everything this window tracks about the
-        selection, the pointer, the picking modes, drags, ink and the tools
-        -- all at rest. No chrome yet.
-        """
-        # Whether `_sync_chooser_visibility` last saw a selection, so the
-        # row collapses to its tab once, as one appears, rather than on every
-        # sync -- which would undo the tab or Space reopening it.
-        self._chooser_had_selection = False
-
     def _build_bar(self) -> None:
         """`__init__`, step three: the floating bar, hidden, and what each of
         its signals does.
@@ -331,161 +318,12 @@ class OverlayWindow(QWidget):
         self.bar = FloatingBar(self)
         self.bar.hide()
 
-    def _wire_bar(self) -> None:
-        # Bound methods, never lambdas: one holding this window, kept by a
-        # bar this window owns, is a cycle Python cannot see into, and the
-        # window -- frozen frame and all -- would never be freed.
-        bar = self.bar
-        bar.undoRequested.connect(self.ink.undo)
-        bar.redoRequested.connect(self.ink.redo)
-        bar.clearRequested.connect(self.ink.clear)
-        bar.copyRequested.connect(self.delivery.copy_and_close)
-        bar.saveRequested.connect(self.delivery.save_and_close)
-        bar.openRequested.connect(self.delivery.open_and_close)
-        bar.pinRequested.connect(self.delivery.pin_and_close)
-        bar.destinationMenuRequested.connect(self.destinations.open_menu)
-        bar.toolSelected.connect(self.tools.on_selected)
-        bar.toolPicked.connect(self.menus.on_tool_picked)
-        bar.familyMenuRequested.connect(self.menus.toggle_family)
-        bar.styleRequested.connect(self.tools.toggle_style)
-        bar.captureChipClicked.connect(self.menus.toggle_capture)
-        bar.toolHovered.connect(self.tool_hint.preview_tool)
-        bar.controlHovered.connect(self.tool_hint.preview_control)
-        bar.toolUnhovered.connect(self.tool_hint.sync)
-        # #50: the bar can be dragged, and where it was dragged to when a
-        # selection left it no room is where it goes the next time one does.
-        bar.set_remembered_position(setup_desktop.load_bar_position())
-        bar.dragStarted.connect(self.menus.on_bar_drag_started)
-        bar.dragMoved.connect(self._on_bar_dragged)
-        bar.positionRemembered.connect(self._remember_bar_position)
-
-    def _build_chooser(self) -> None:
-        """`__init__`, step five: the pre-snip chooser, seeded from what is
-        stored and from what this desktop can do. The order of seeding and
-        connecting inside is deliberate; see the comments.
-        """
-        # The pre-snip chooser: what to capture, and what should happen to
-        # it. Shown while there is no selection, which is exactly when the
-        # floating bar is not -- the two never share the screen. See
-        # `CaptureChooser` for why this exists at all.
-        # The handoff's own surface -- see snipux/chooser.py and
-        # docs/design/handoff-chooser.md. It owns mode, destination and
-        # delay; this window owns everything downstream of them.
-        self.chooser = Chooser(self)
-        self.chooser.modeChosen.connect(self._on_chooser_mode)
-        self.chooser.fireImmediately.connect(self._on_chooser_immediate)
-        self.chooser.cancelled.connect(self._cancel)
-        self.chooser.set_after(setup_desktop.load_after_capture())
-        self.chooser.set_record_after_default(setup_desktop.load_recording_after())
-        # Connected *after* the two seeds above, not before: seeding is this
-        # window adopting what is already stored, and a connection made
-        # first would answer it by writing the same value straight back.
-        # Only a real change from here on is the user choosing something.
-        self.chooser.afterChanged.connect(self._remember_destination)
-        # The row can change the destination while the bar is up now -- it
-        # reopens over a selection -- so the split button's face follows.
-        # A bound method, never a lambda: PyQt holds a lambda slot as long as
-        # its sender lives, and one closing over this window keeps every
-        # closed overlay alive, and on screen, for the rest of the process.
-        self.chooser.afterChanged.connect(self._on_chooser_after_changed)
-        self.chooser.set_browser_available(self.picking.browser_tab is not None)
-        self.chooser.set_active_window_available(
-            self.picking.active_window is not None,
-            design.tokens.ACTIVE_WINDOW_UNAVAILABLE
-            if self.picking.provider.is_available()
-            else design.tokens.ACTIVE_WINDOW_UNSUPPORTED,
-        )
-        # Whether Full screen fires on the pick or arms (#53): the monitors
-        # this window covers, which on Wayland with several is only the
-        # interactive one -- the others cannot be offered from here.
-        self.chooser.set_monitor_count(len(self.desk.monitors))
-        # Hide sensitive: seeded and persisted the way the reuse toggle is,
-        # and greyed on a machine that cannot read text out of an image.
-        self.chooser.set_hide_sensitive(setup_desktop.load_hide_sensitive())
-        self.chooser.set_hide_sensitive_available(
-            platform.current.recognizes_text(),
-            platform.current.text_recognition_unavailable_reason(),
-        )
-        self.chooser.hideSensitiveChanged.connect(setup_desktop.save_hide_sensitive)
-        self.chooser.hideSensitiveChanged.connect(self.hiding.on_switched)
-        # The record side's own flag, seeded and persisted identically: the
-        # stored value is the one Settings edits, so the row and Settings can
-        # never disagree about it. Greyed with its reason where the platform
-        # cannot honour it -- Windows records whatever QScreenCapture shows,
-        # which is why the Settings switch there had no effect at all.
-        self.chooser.set_record_cursor(setup_desktop.load_recording_draw_cursor())
-        self.chooser.set_record_cursor_available(
-            platform.current.records_cursor(),
-            platform.current.cursor_toggle_unavailable_reason(),
-        )
-        self.chooser.recordCursorChanged.connect(
-            setup_desktop.save_recording_draw_cursor
-        )
-        # `kind` (the stills/record switch) is deliberately not remembered:
-        # every snip opens on stills, and recording is chosen on purpose or
-        # not at all. It used to persist, and the cost of that was a snip
-        # that started filming because the session before had been a
-        # recording (bars/divergences.md 25). The chooser's own default is
-        # `tokens.KIND_DEFAULT`, so there is nothing to set here.
-        # Not remembered, but acted on: the switch is on a row that reopens
-        # over a selection.
-        self.chooser.kindChanged.connect(self._on_chooser_kind_changed)
-        # Last region is a mode (#66). What it would restore is worked out
-        # against this frame. The stored reuse-last-region preference was a
-        # toggle meaning "open on the last region", and is now that mode
-        # chosen: seeded after the kind, because opening on a rectangle is
-        # stills-only, and written whenever a pick moves onto or off it.
-        self.last_region.seed()
-        self.chooser.set_reuse_last_region(setup_desktop.load_reuse_last_region())
-        self.chooser.reuseLastRegionChanged.connect(setup_desktop.save_reuse_last_region)
-        self.chooser.hide_all()
-
-    def _connect_capture_controls(self) -> None:
-        self.menus.capture.modeSelected.connect(self.picking.select_mode)
-        self.menus.capture.delayChanged.connect(self.delayed.set_delay)
-        # The row's delay is the same delay (#73). Connected here rather than
-        # beside the chooser's other signals, because `delayed.delay` and
-        # `menus.capture` have to exist before the first change can land.
-        self.chooser.delayChanged.connect(self.delayed.set_delay)
-
-        # Hovering a control names it in the strip, and only there -- see
-        # `ToolHintStrip` and `FloatingBar.eventFilter`.
-        self.bar.toolHovered.connect(self.tool_hint.preview_tool)
-        self.bar.controlHovered.connect(self.tool_hint.preview_control)
-        self.bar.toolUnhovered.connect(self.tool_hint.sync)
-
     def _build_notices_and_close_button(self, hints_enabled: bool) -> None:
         """`__init__`, last of the chrome: the toast, the destination menu's
         slot and guard, the hint HUD and the close button.
         """
         self.notices = Notices(self, hints_enabled)
         self.fade = ChromeFade(self)
-
-    def _remember_destination(self, after: str) -> None:
-        """Persist the destination the user just picked, so the next snip
-        opens on it.
-
-        The handoff's rule was that the per-snip control never writes back
-        -- Settings held the destination, and the chooser and the split
-        button's caret were both one-snip overrides. In practice that read
-        as the control being broken: picking Copy, taking the snip, and
-        finding the next one back on Open again looks like the choice was
-        ignored, and it is the second-most-changed setting in the app after
-        the mode itself. Reported as "how come this isnt saving my last
-        selected option, like i picked copy?". Last-used-wins is the rule
-        now, and the Settings radio is a starting point rather than a
-        fixed default -- it will show whatever was last chosen here.
-
-        The two sides keep their own answer. `after` on the record side is
-        drawn from a different vocabulary (`tokens.RECORD_AFTER_ROWS`:
-        Copy/Save/Open) and has its own stored key, so writing a recording
-        destination into the stills one would leave the stills chooser
-        seeded from a value its own menu cannot show.
-        """
-        if self.chooser.kind == "record":
-            setup_desktop.save_recording_after(after)
-        else:
-            setup_desktop.save_after_capture(after)
 
     def set_selection(self, rect: QRect | None) -> None:
         """Set the current selection (window coordinates) and repaint."""
@@ -494,8 +332,8 @@ class OverlayWindow(QWidget):
         if rect is None:
             # Nothing left for a read still out to hide anything in.
             self.hiding.discard()
-        self._sync_bar_visibility()
-        self._sync_chooser_visibility()
+        self.bar_host.sync()
+        self.choosing.sync()
         if rect is not None:
             self.recording.reframed(rect)
         # Follows the selection onto its monitor, like every other piece of
@@ -520,24 +358,7 @@ class OverlayWindow(QWidget):
 
     # -- dragging the bar (#50) ------------------------------------------------
 
-    def _on_bar_dragged(self) -> None:
-        """What still hangs off the bar -- the strip naming the tool --
-        follows it, clamped into `placement.bar_bounds`: the usable area of whichever
-        monitor the drag has taken the bar to.
-        """
-        self.tool_hint.sync()
-
-    def _remember_bar_position(self, monitor: str, x: float, y: float) -> None:
-        """Keep where the bar was dragged to for the next snip with no room:
-        the monitor, relative to the selection's, and the fraction of its
-        travel there that `FloatingBar.spot` describes -- not pixels, so it
-        still means somewhere on a monitor of another size.
-        """
-        setup_desktop.save_bar_position(setup_desktop.BarPosition(monitor, (x, y)))
-
     # -- the watermark (#69) ---------------------------------------------------
-
-    _CHOOSER_TOP_MARGIN = 28
 
     def _apply_idle_cursor(self) -> None:
         """The pointer when nothing is being dragged, resized or hovered.
@@ -681,15 +502,6 @@ class OverlayWindow(QWidget):
     def prepare_recording_handoff(self) -> None:
         self.recording.prepare_handoff()
 
-    def _hide_session(self) -> None:
-        if self._on_session_hide is not None:
-            self._on_session_hide(self)
-
-    def _restore_session(self, frame: Frame | None) -> Frame | None:
-        if self._on_session_restore is None:
-            return None
-        return self._on_session_restore(self, frame)
-
     def glass_backdrop(self) -> "tuple[QImage, QRectF]":
         """What the chrome over this window is glass over (`snipux.glass`):
         the frozen frame's image, and the rect of this window it is painted
@@ -714,221 +526,6 @@ class OverlayWindow(QWidget):
         allowed to differ without writing back, per the handoff.
         """
         return self.chooser.after
-
-    def _sync_chooser_visibility(self) -> None:
-        """Put the chooser in the state the selection calls for (#66).
-
-        Nothing selected: the row, on the monitor being worked on
-        (`placement.active_monitor`), because there is still a question to
-        answer. A Window-mode hover is not a selection -- nothing is chosen
-        until the click -- so the row stays up through it, as it does
-        through Full screen's monitor preview.
-
-        Selected: the row collapses to its tab the moment a selection
-        appears, on the selection's own monitor (`placement.monitor`), since
-        every piece of chrome goes where the capture is (#49). The tab or
-        Space reopens the row over the selection without disturbing it.
-
-        Hidden outright while a recording is armed: `app.py` holds that
-        state, and a mode picked from a reopened row would pull the region
-        out from under it.
-        """
-        selected = self.selection.rect is not None and not self.picking.window_armed
-        if selected and not self._chooser_had_selection:
-            self.chooser.collapse()
-        elif not selected and self.chooser.phase != "choosing":
-            self.chooser.reopen()
-        self._chooser_had_selection = selected
-        if (
-            not self.isVisible()
-            or not self._session_active
-            or self.recording.armed
-        ):
-            self.chooser.hide_all()
-            return
-        monitor = self.placement.monitor() if selected else self.placement.active_monitor()
-        # The chooser hangs from the top edge, so it is the surface the
-        # desktop's own bar hides -- give it the part of the monitor it can
-        # actually use.
-        # Converted by the frame's origin, like every other absolute rect
-        # this window places, rather than by `geometry().topLeft()`. The two
-        # agree only while the window is exactly where it was put, and on
-        # Wayland a client is never told where its window is -- so a primary
-        # monitor anywhere but the desktop's origin put the row off it.
-        self.chooser.set_screen(
-            self.desk.usable_area(monitor),
-            QPoint(
-                round(self.desk.frame.logical_origin.x()),
-                round(self.desk.frame.logical_origin.y()),
-            ),
-        )
-
-    def _on_chooser_after_changed(self, _after: str) -> None:
-        self.destinations.sync_face()
-
-    def _on_chooser_kind_changed(self, kind: str) -> None:
-        """The stills/record switch flipped.
-
-        Over a selection that is already made, Record is the user choosing
-        to film it, so it is committed the way a drag on the record side
-        is: armed, with the stills bar away. Nothing listened for the flip
-        before, so the toolbar stayed up, nothing was armed and Enter took
-        a screenshot of the region a recording had just been asked for.
-
-        Only a selection the user made. A rectangle this window recalled
-        by itself is an offer, and arming a recording of it because the
-        side was flipped is not something anyone asked for
-        (`last_region.preselect`). Nor on a surface the session is not on:
-        `adopt_preselection_state` seeds the kind on one, and seeding must
-        not arm anything.
-        """
-        if (
-            kind == "record"
-            and self._session_active
-            and self.selection.rect is not None
-            and not self.selection.recalled
-            and not self.picking.window_armed
-            and not self.region_drag.is_active
-        ):
-            self._commit_selection(self.selection.rect)
-            return
-        # The stills bar is gated on the kind, and the size chip words
-        # itself by it.
-        self._sync_bar_visibility()
-        self.update()
-
-    def _on_chooser_mode(self, mode: str) -> None:
-        """A mode armed from the chooser. One piece of state, two surfaces:
-        the bar's own chip is seeded from the same value.
-        """
-        if not self._accept_session_interaction(replace_selection=True):
-            return
-        self.picking.select_mode(mode)
-
-    def _on_chooser_immediate(self, mode: str) -> None:
-        """A mode with nothing left to aim at fires the grab rather than
-        arming: Browser, and Full screen on a desk with one monitor
-        (`Chooser._fires_immediately`).
-        """
-        if not self._accept_session_interaction(replace_selection=True):
-            return
-        self.picking.select_mode(mode)
-
-    def _accept_session_interaction(self, *, replace_selection: bool = False) -> bool:
-        """Ask a multi-output owner whether this surface may act."""
-        return self._interaction_gate is None or self._interaction_gate(
-            self, replace_selection
-        )
-
-    def set_session_active(self, active: bool) -> None:
-        """Show chrome only on the surface handling this shared session."""
-        self._session_active = bool(active)
-        if not active:
-            self.selection_painter.ants_timer.stop()
-            self.menus.hide_all()
-            self.notices.hide()
-            self.chooser.hide_all()
-            return
-        if not self.isVisible():
-            return
-        self.selection_painter.ants_timer.start()
-        self._sync_bar_visibility()
-        self.notices.show()
-        self._sync_chooser_visibility()
-
-    def adopt_preselection_state(self, other: "OverlayWindow") -> None:
-        """Continue ``other``'s uncommitted chooser state on this output.
-
-        Wayland cannot move one fullscreen surface across outputs. Each
-        output therefore keeps its own surface, and the surface under the
-        pointer adopts the shared mode before it handles that pointer. No
-        pixels are recaptured and no window is remapped.
-        """
-        if self is other:
-            return
-        # A rectangle this window recalled as it opened is the one thing
-        # here that is not `other`'s to replace: it is on this screen
-        # because the last snip was, and it used to vanish the moment the
-        # pointer arrived to use it. It gives way only to something the
-        # user has since armed on the other screen.
-        keeps_recalled = (
-            self.selection.recalled
-            and self.selection.rect is not None
-            and other.chooser.kind == "stills"
-            and not other.picking.window_armed
-            and not other.picking.monitor_armed
-        )
-        self.picking.mode = other.picking.mode
-        self.delayed.delay = other.delayed.delay
-        self.delayed.waited = other.delayed.waited
-        self.chooser.set_kind(other.chooser.kind)
-        self.chooser.set_after(other.chooser.after)
-        self.chooser.set_delay(other.chooser.delay)
-        if not keeps_recalled:
-            self.chooser.set_mode(other.chooser.mode, announce=False)
-        self.chooser.set_hide_sensitive(other.chooser.hide_sensitive)
-        self.chooser.set_record_cursor(other.chooser.record_cursor)
-        self.bar.set_capture_mode(other.picking.mode)
-        self.menus.capture.set_delay(other.delayed.delay)
-        self.picking.window_armed = other.picking.window_armed
-        self.picking.monitor_armed = other.picking.monitor_armed
-        self.picking.hovered_window = None
-        self.picking.hovered_monitor = None
-        if not keeps_recalled:
-            self.set_selection(None)
-            self.chooser.reopen()
-        self._sync_chooser_visibility()
-        self._apply_idle_cursor()
-
-    def _sync_bar_visibility(self) -> None:
-        """Show/hide and reposition the floating bar to match `selection.rect`.
-
-        Guarded on `self.isVisible()` -- not just "is there a selection" --
-        so this window's own many pixel-sampling tests, none of which ever
-        call `.show()`, never end up with the bar painted into a `grab()`
-        they didn't ask for: a child widget's own `.show()` call is enough
-        to make Qt paint it in a `grab()` regardless of whether this window
-        itself was ever shown, so visibility has to be gated here rather
-        than unconditionally following `selection.rect`.
-        """
-        # The annotation bar belongs to stills. Gated on the *kind* rather
-        # than on `recording.armed`, because the bar follows the
-        # selection and a selection exists from the first pixel of a drag
-        # -- so gating on "armed" showed the whole screenshot toolbar for
-        # the length of every recording drag and only hid it on release.
-        # Reported twice as "i shouldnt see the whole screenshooting tools".
-        # `instant` is the same case one step further on: the snip finishes
-        # on the release that ends the drag (`_commit_selection`), so a
-        # toolbar shown while dragging exists only to disappear -- offering
-        # a pen for a snip that is already on its way to the clipboard. What
-        # the user asked to see is the region they are cutting, which is
-        # what is left once the bar goes.
-        # A hovered window in Window mode is a preview, not a selection:
-        # the bar came up under each one, jumped to the next, and armed the
-        # pen while the mode was still asking which window.
-        if (
-            not self._session_active
-            or self.recording.armed
-            or self.picking.window_armed
-            or self.chooser.kind == "record"
-            # Except over the rectangle Last region opened on: no release is
-            # coming to finish it, and without the bar there was nothing to
-            # press and no tool to use, only a region to drag out again.
-            or (self.outcome == "instant" and not self.selection.opened_on_region)
-        ):
-            self.menus.hide_all()
-        elif self.selection.rect is not None and self.isVisible():
-            self.destinations.sync_face()
-            self.tools.arm_default()
-            self.bar.reposition(self.selection.rect, self.placement.bounds(), self.placement.bar_elsewhere())
-            self.bar.show()
-            self.tool_hint.sync()
-        else:
-            self.menus.hide_all()
-
-    def _sync_bar_undo_redo(self) -> None:
-        self.bar.set_undo_enabled(self.ink.can_undo)
-        self.bar.set_redo_enabled(self.ink.can_redo)
 
     # -- toast (SNX-45) ------------------------------------------------------
 
@@ -986,8 +583,8 @@ class OverlayWindow(QWidget):
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
-        if not self._session_active:
-            self.set_session_active(False)
+        if not self.session.active:
+            self.session.set_active(False)
             return
         # The ants only cost frames while actually on screen -- the
         # acceptance criterion is explicit that the timer must not keep
@@ -996,11 +593,11 @@ class OverlayWindow(QWidget):
         # A selection set before this window was ever shown (e.g. a mode
         # that seeds one at construction time) needs the bar to catch up
         # now that `self.isVisible()` has actually become true.
-        self._sync_bar_visibility()
+        self.bar_host.sync()
         # Placed again: with nothing selected it follows the pointer, which
         # may have moved between building this window and showing it.
         self.notices.show()
-        self._sync_chooser_visibility()
+        self.choosing.sync()
         self.hiding.on_shown()
         # A crosshair from the first frame: a drag works before any mode is
         # picked, and the move handler only takes over once the pointer moves.
@@ -1039,8 +636,7 @@ class OverlayWindow(QWidget):
         self.tools.remember_last()
         self.hiding.close()
         super().closeEvent(event)
-        if self._on_dismissed is not None:
-            self._on_dismissed()
+        self.session.dismissed()
 
     # How long to stay invisible while the compositor plays its map
     # animation. GNOME's is in this range; erring slightly long costs a few
@@ -1160,11 +756,7 @@ class OverlayWindow(QWidget):
     # -- text tool (SNX-52) -------------------------------------------------
 
     def keyPressEvent(self, event) -> None:
-        # With a window per monitor, the one holding the keyboard is not
-        # always the one being worked on: hovering another monitor moves the
-        # session there and leaves the keyboard behind. Handled here
-        # instead, P for the pen on one threw away the selection on another.
-        target = self._session_key_target() if self._session_key_target else self
+        target = self.session.key_target()
         if target is not self:
             target.keyPressEvent(event)
         elif not self.keyboard.press(event):

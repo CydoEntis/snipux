@@ -45,8 +45,8 @@ class ArmedRecording(OverlayPart):
         whole desktop."""
         window = self.window
         self.armed = True
-        window._sync_bar_visibility()
-        window._sync_chooser_visibility()
+        window.bar_host.sync()
+        window.choosing.sync()
         if self.on_requested is None:
             return
         armed = self.on_requested(
@@ -58,7 +58,7 @@ class ArmedRecording(OverlayPart):
             # window showed a selection and nothing to do with it -- no
             # toolbar, no chooser, and an Esc that closed the snip.
             self.armed = False
-            window._sync_chooser_visibility()
+            window.choosing.sync()
 
     def reframed(self, rect: QRect | QRectF) -> None:
         if self.armed and self.on_reframed is not None:
@@ -77,7 +77,7 @@ class ArmedRecording(OverlayPart):
         across a whole monitor at once.
         """
         window = self.window
-        window._hide_session()
+        window.session.hide_others()
         for child in window.findChildren(
             QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
         ):

@@ -6714,7 +6714,7 @@ class TestCaptureModeWindowIntegration:
         _close_stray_toplevel_windows()
 
     # y=90, not 30: while `picking.window_armed` is armed the chooser row stays
-    # up (`_sync_chooser_visibility`), and it and its hint pill take the top
+    # up (`choosing.sync`), and it and its hint pill take the top
     # BarMetric.ROW_H + HINT_GAP + the pill's 22px (71px) of the monitor's
     # centre. A rect/point inside that band never reaches
     # `OverlayWindow.mouseMoveEvent` at all (Qt delivers a bare hover to
@@ -7689,7 +7689,7 @@ class TestCaptureModeDelayIntegration:
     def test_the_picture_a_delay_was_waited_out_for_can_be_dragged_on(self):
         fresh = make_frame(image_size=(600, 600), logical_size=(600, 600))
         overlay = self._ready_to_drag(_FakeCaptureBackend(fresh))
-        overlay._on_chooser_mode(self.REGION_LABEL)
+        overlay.choosing.on_mode(self.REGION_LABEL)
         self._wait_out(overlay)
 
         self._drag(overlay)
@@ -7701,7 +7701,7 @@ class TestCaptureModeDelayIntegration:
     def test_setting_another_delay_is_asking_for_another_wait(self):
         fresh = make_frame(image_size=(600, 600), logical_size=(600, 600))
         overlay = self._ready_to_drag(_FakeCaptureBackend(fresh))
-        overlay._on_chooser_mode(self.REGION_LABEL)
+        overlay.choosing.on_mode(self.REGION_LABEL)
         self._wait_out(overlay)
         overlay.delayed.set_delay(tokens.DELAYS[2])
 
@@ -9393,7 +9393,7 @@ class TestOpenOverlay:
 
         assert result.desk.frame is frame
         assert result.desk.monitors == geometries
-        assert result._on_dismissed is None
+        assert result.session.on_dismissed is None
 
     def test_wayland_multi_monitor_crops_the_primary_window_to_its_own_monitor(self):
         frame = make_frame(image_size=(400, 200), logical_size=(400, 200))
@@ -9404,7 +9404,7 @@ class TestOpenOverlay:
         assert result.desk.frame.logical_origin == geometries[0].topLeft()
         assert result.desk.frame.logical_size == geometries[0].size()
         assert result.desk.monitors == geometries
-        assert result._on_dismissed is not None
+        assert result.session.on_dismissed is not None
 
     def test_wayland_multi_monitor_builds_one_stationary_overlay_per_output(self):
         frame = make_frame(image_size=(600, 200), logical_size=(600, 200))
@@ -9418,7 +9418,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
 
         assert sorted(
@@ -9445,7 +9445,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
         next(member for member in members if member is not result).close()
 
@@ -9486,12 +9486,12 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
         other = next(member for member in members if member is not result)
         assert result.chooser.row.isVisible()
         assert not other.chooser.row.isVisible()
-        result._on_chooser_mode("Window")
+        result.choosing.on_mode("Window")
 
         other.mouseMoveEvent(
             QMouseEvent(
@@ -9521,7 +9521,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
         other = next(member for member in members if member is not result)
         result.set_selection(QRect(20, 20, 100, 80))
@@ -9572,7 +9572,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
         other = next(member for member in members if member is not result)
         result.chooser.set_kind("record")
@@ -9623,7 +9623,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
         result.delayed.delay = "3s"
 
@@ -9632,7 +9632,7 @@ class TestOpenOverlay:
         assert all(not member.isVisible() for member in members)
         result.delayed.timer.stop()
         refreshed = make_frame(image_size=(400, 200), logical_size=(400, 200))
-        active_crop = result._on_session_restore(result, refreshed)
+        active_crop = result.session._on_restore(result, refreshed)
         result.replace_frame(active_crop)
         result.show()
         assert all(member.isVisible() for member in members)
@@ -9650,7 +9650,7 @@ class TestOpenOverlay:
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
             and widget is not result
-            and widget._on_dismissed == result._on_dismissed
+            and widget.session.on_dismissed == result.session.on_dismissed
         ]
         result.delayed.delay = "3s"
         result.delayed.start("Region")
@@ -9754,7 +9754,7 @@ class TestOpenOverlayMixedScale:
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
             and widget.isVisible()
-            and widget._on_dismissed == result._on_dismissed
+            and widget.session.on_dismissed == result.session.on_dismissed
         }
         return screens, result, members
 
@@ -11749,7 +11749,7 @@ class TestTheChooserRowFollowsThePointer:
         self._point_at(overlay, STAGGERED_CENTRE)
         before = self._row(overlay)
         calls = []
-        overlay._sync_chooser_visibility = lambda: calls.append(1)
+        overlay.choosing.sync = lambda: calls.append(1)
 
         overlay.placement.cursor_pos = QPointF(STAGGERED_CENTRE.center()) + QPointF(40, 30)
         overlay.placement.follow_pointer()
@@ -11765,7 +11765,7 @@ class TestTheChooserRowFollowsThePointer:
         self._point_at(overlay, STAGGERED_LEFT)
         overlay.set_selection(QRect(300, 600, 400, 300))
         calls = []
-        overlay._sync_chooser_visibility = lambda: calls.append(1)
+        overlay.choosing.sync = lambda: calls.append(1)
 
         self._point_at(overlay, STAGGERED_RIGHT)
 
@@ -11776,7 +11776,7 @@ class TestTheChooserRowFollowsThePointer:
         # placement is `placement.active_monitor`'s own job.
         overlay = self._overlay()
         calls = []
-        overlay._sync_chooser_visibility = lambda: calls.append(1)
+        overlay.choosing.sync = lambda: calls.append(1)
 
         overlay.placement.follow_pointer()
 
@@ -12140,7 +12140,7 @@ class TestWaylandPicksTheInteractiveMonitor:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget.session.on_dismissed == result.session.on_dismissed
         ]
 
         assert QRectF(result.desk.frame.logical_origin, result.desk.frame.logical_size) == chosen
@@ -15962,7 +15962,7 @@ class TestWindowModeShowsNoToolbarWhilePicking:
         )
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        overlay._on_chooser_mode("Window")
+        overlay.choosing.on_mode("Window")
         assert overlay.picking.window_armed
         return overlay
 
@@ -16253,7 +16253,7 @@ class TestTheOverlayTakesTheKeyboardBackAfterADelay:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
         overlay.delayed.set_delay(tokens.DELAYS[1])
-        overlay._on_chooser_mode(tokens.CAPTURE_MODES[0][0])
+        overlay.choosing.on_mode(tokens.CAPTURE_MODES[0][0])
         assert not overlay.isVisible() and asked == []
 
         for _ in range(int(tokens.DELAYS[1].rstrip("s"))):
@@ -16465,7 +16465,7 @@ class TestAWindowPickStaysOnThePicture:
         )
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        overlay._on_chooser_mode("Window")
+        overlay.choosing.on_mode("Window")
         return overlay
 
     def test_the_picked_window_is_cut_back_to_the_frame(self):
@@ -16519,7 +16519,7 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
             widget.desk.frame.logical_origin.x(): widget
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
-            and widget._on_dismissed == active._on_dismissed
+            and widget.session.on_dismissed == active.session.on_dismissed
         }
         assert active is members[0.0]
         return members[0.0], members[1600.0]
@@ -16570,7 +16570,7 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
         setup_desktop.save_last_region((1800, 300, 640, 480))
         setup_desktop.save_reuse_last_region(True)
         first, second = self._open()
-        first._on_chooser_mode("Window")
+        first.choosing.on_mode("Window")
         assert first.picking.window_armed
 
         _send_move(second, QPoint(900, 900))

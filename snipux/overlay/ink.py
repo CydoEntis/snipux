@@ -100,7 +100,7 @@ class Ink(OverlayPart):
         change arrived.
         """
         self.layers.marks_changed()
-        self.window._sync_bar_undo_redo()
+        self.window.bar_host.sync_history()
         self.window.update()
 
     @property

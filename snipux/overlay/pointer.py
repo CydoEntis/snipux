@@ -15,7 +15,7 @@ class Pointer(OverlayPart):
 
     def press(self, event: QMouseEvent) -> None:
         window = self.window
-        if not window._accept_session_interaction(replace_selection=True):
+        if not window.session.accepts(replace_selection=True):
             return
         if event.button() == Qt.MouseButton.RightButton and window.region_drag.is_active:
             # Ahead of `end_drags`, which reads any press as a lost release
@@ -127,7 +127,7 @@ class Pointer(OverlayPart):
     def move(self, event: QMouseEvent) -> bool:
         """Whether the event goes on to `QWidget` as well."""
         window = self.window
-        if not window._accept_session_interaction():
+        if not window.session.accepts():
             return False
         if self._dragging() and not event.buttons() & Qt.MouseButton.LeftButton:
             # Nothing is held, so the drag lost its release somewhere --

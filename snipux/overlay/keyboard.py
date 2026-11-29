@@ -76,13 +76,13 @@ class Keyboard(OverlayPart):
             # armed, which app.py holds state for and cancels itself.
             window.set_selection(None)
             window.chooser.reopen()
-            window._sync_chooser_visibility()
+            window.choosing.sync()
             window._apply_idle_cursor()
         else:
             window.close()
 
     def press(self, event: QKeyEvent) -> bool:
-        if not self.window._accept_session_interaction(replace_selection=True):
+        if not self.window.session.accepts(replace_selection=True):
             return True
         if any(step(event) for step in (
             self._cancel_unread,

@@ -49,7 +49,7 @@ class DelayedCapture(OverlayPart):
         self._mode = mode
         self._region = region
         self.remaining = int(self.delay.rstrip("s"))
-        window._hide_session()
+        window.session.hide_others()
         window.hide()
         self._build()
         self.countdown.set_seconds_remaining(self.remaining)
@@ -116,7 +116,7 @@ class DelayedCapture(OverlayPart):
             return
         self.waited = True
         try:
-            frame = window._restore_session(frame) or frame
+            frame = window.session.restore_others(frame) or frame
         except monitors.MonitorGone as exc:
             log.note(f"Note: the delayed snip was closed: {exc}")
             window.close()
@@ -130,7 +130,7 @@ class DelayedCapture(OverlayPart):
         """Back over the old frame, saying why, rather than leave the user
         with no overlay and no explanation."""
         window = self.window
-        window._restore_session(None)
+        window.session.restore_others(None)
         if region is not None:
             # Dragged out but never committed, over a picture that was not
             # the one asked for.

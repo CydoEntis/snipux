@@ -54,7 +54,7 @@ class OverlayGroup:
         overlay = next(member for member in self._members if member.desk.span == primary)
         self._active = overlay
         for member in self._members:
-            member.set_session_active(member is overlay)
+            member.session.set_active(member is overlay)
         # Map the initially active surface last so it receives keyboard
         # focus. Every surface stays mapped to the same QScreen for the
         # whole session.
@@ -76,11 +76,11 @@ class OverlayGroup:
         if active is not None and not self._gives_way(active, replace_selection):
             return False
         if active is not None:
-            candidate.adopt_preselection_state(active)
+            candidate.session.adopt(active)
             active.set_selection(None)
-            active.set_session_active(False)
+            active.session.set_active(False)
         self._active = candidate
-        candidate.set_session_active(True)
+        candidate.session.set_active(True)
         if self._on_active_changed is not None:
             self._on_active_changed(candidate)
         return True
@@ -143,11 +143,11 @@ class OverlayGroup:
                 # Out of the group before it closes, which would otherwise
                 # end the session for every other monitor.
                 self._members.remove(member)
-                member._on_dismissed = None
+                member.session.on_dismissed = None
                 member.close()
                 return
             member.replace_frame(captured.crop(geometry))
-            member.adopt_preselection_state(active_member)
+            member.session.adopt(active_member)
         member.show()
 
 
