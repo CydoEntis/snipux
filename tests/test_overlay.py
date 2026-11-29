@@ -4178,7 +4178,8 @@ class TestFloatingBarActiveTool:
     def test_the_notchs_triangle_stays_where_the_spec_draws_it(self):
         # Flush right in a 9px box 1px in from the slot's corner, however
         # big the area that answers a press.
-        slot = FloatingBar()._tool_buttons["shapes"]
+        bar = FloatingBar()
+        slot = bar._tool_buttons["shapes"]
         # The notch alone, onto a clear image the slot's size and in the
         # slot's coordinates: grab() paints a background in under it.
         image = QImage(slot.size(), QImage.Format.Format_ARGB32_Premultiplied)
