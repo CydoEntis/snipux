@@ -7,6 +7,8 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
+  on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same
   window now, with everything you have open, and everything you saved
   lately, down the left side as thumbnails. Click one to switch. Your marks
@@ -39,12 +41,11 @@ use it; the commit history has the detail.
 
 ### Fixed
 
-- **`snipux --remove` removes everything Snipux keeps**: its settings, hide
-  list, watermark image and logs as well. Your snips and recordings stay.
+- **`snipux --remove` removes everything Snipux keeps**: its settings,
+  watermark image and logs as well. Your snips, recordings and Hide sensitive
+  word list stay.
 - **Report a problem works with no browser set up**: the report's link is put
   on the clipboard and you are told, where nothing happened before.
-- **The GIF choice names what it needs** when it is greyed out: ffmpeg.
-
 - **History copies without an error.** Clicking an entry rebuilt the list
   under the click and reported an internal error. An entry whose file is gone
   now says so instead of "Copied to clipboard", and cards are no longer cut
@@ -130,7 +131,7 @@ use it; the commit history has the detail.
   notice gives the full path.
 - **Quitting while recording saves the recording.** It was lost, and the
   recorder could go on running with nothing to stop it. The same goes for an
-  update, which now waits until you have finished, and for logging out.
+  update, which now installs itself once you have finished, and for logging out.
 - **A GIF that cannot be made leaves you the recording**, saved as a video,
   and finished GIFs are in Recent.
 - **A GNOME recording that ends by itself is noticed**, and what there is of
@@ -143,9 +144,10 @@ use it; the commit history has the detail.
 - **A recording never replaces an earlier one.** With a name pattern without
   the time in it, the second recording overwrote the first. It is saved as
   "name (2)" now, as a snip is.
-- **Exporting works without ffmpeg again.** It failed, or left a file that
-  would not play. The sound cannot be exported without ffmpeg, and the menu
-  and the footer now say so instead of leaving you to find out.
+- **Exporting works without ffmpeg again**, with its sound. It failed, or left
+  a file that would not play.
+- **Windows exports are called what they are**: the menu said MPEG-4 that only
+  desktop players open, where the file was H.264 that plays anywhere.
 - **Exporting works with the ffmpeg Ubuntu 22.04 has**, which refused one of
   the options it was given.
 - **A failed export leaves no broken file**, and closing a recording while
@@ -157,6 +159,8 @@ use it; the commit history has the detail.
 - **A GIF of a small clip is not blown up** to 640 pixels wide.
 - **Snipux can live in a folder with a space in its name.** On Linux the app
   menu entry, starting at login and the shortcut all did nothing there.
+- **A file that is gone is not listed in History**, under Copied either.
+- **Fields in Settings can be seen**: their outline is brighter.
 - **The watermark preview in Settings fits**, instead of being cut off at the
   right.
 - **A setup that failed is not announced as done** the first time Snipux

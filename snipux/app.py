@@ -140,8 +140,8 @@ from snipux.recording import (
 from snipux.pin import PinWindow
 from snipux.editor import EditorWindow
 from snipux.player import (
-    EXPORT_UNAVAILABLE,
     FfmpegExporter,
+    GifExporter,
     PlayerWindow,
     TrimState,
     system_ffmpeg,
@@ -910,9 +910,9 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="undo everything --setup did -- the desktop/Start Menu entry, "
         "autostart entry, installed icons and bound shortcut -- and delete "
-        "Snipux's settings, hide list, watermark image and logs. Your snips "
-        "and recordings are kept. Run this before `pipx uninstall snipux` so "
-        "nothing is left behind",
+        "Snipux's settings, watermark image and logs. Your snips, recordings "
+        "and Hide sensitive word list are kept. Run this before `pipx "
+        "uninstall snipux` so nothing else is left behind",
     )
     group.add_argument(
         "--update",
@@ -1934,6 +1934,12 @@ class AppController:
         # message somewhere has to ask.
         self._tray_wanted = setup_desktop.load_tray_toggles()["tray"]
 
+        # A downloaded update that came while a recording was running, and
+        # what looks for the moment it can be installed.
+        self._waiting_update: Path | None = None
+        self._update_timer = QTimer()
+        self._update_timer.setInterval(self._UPDATE_WAIT_MS)
+        self._update_timer.timeout.connect(self._install_waiting_update)
         self._balloon_timer = QTimer()
         self._balloon_timer.setSingleShot(True)
         self._balloon_timer.setInterval(self._BALLOON_MS)
@@ -2136,7 +2142,7 @@ class AppController:
         """Refresh the tray's Copy history section: newest first, a click
         copies that entry again. Shown only while it has rows, the same
         as Recent, and placed just below it."""
-        items = output.copy_history()
+        items = self._live_copy_history()
         self._copy_history_menu.clear()
         for item in items:
             action = self._copy_history_menu.addAction(self._copy_history_label(item))
@@ -2170,7 +2176,7 @@ class AppController:
             self._history_panel.raise_()
             self._history_panel.activateWindow()
             return
-        panel = history.HistoryPanel(output.copy_history(), self._existing_recent_captures())
+        panel = history.HistoryPanel(self._live_copy_history(), self._existing_recent_captures())
         panel.copy_requested.connect(self._on_history_copy)
         panel.open_requested.connect(self._on_history_open)
         panel.destroyed.connect(lambda *_: self._forget_history_panel(panel))
@@ -2185,10 +2191,18 @@ class AppController:
     def _existing_recent_captures(self) -> list[Path]:
         return [path for path in setup_desktop.load_recent_captures() if path.exists()]
 
+    def _live_copy_history(self) -> list:
+        """What was copied and can be copied again: a copied recording is a
+        reference to a file, and there is nothing to list once it is gone."""
+        return [
+            item for item in output.copy_history()
+            if item.kind != "file" or item.value.exists()
+        ]
+
     def _refresh_history_panel(self) -> None:
         panel = getattr(self, "_history_panel", None)
         if panel is not None:
-            panel.refresh(output.copy_history(), self._existing_recent_captures())
+            panel.refresh(self._live_copy_history(), self._existing_recent_captures())
 
     def _on_history_copy(self, entry) -> None:
         """A click in the panel: a copy goes back on the clipboard as it
@@ -2197,6 +2211,7 @@ class AppController:
         if isinstance(entry, Path):
             if not self._still_there(entry):
                 self._rebuild_recent_menu()
+                self._refresh_history_panel()
                 return
             image = QImage()
             if entry.suffix.lower() not in history.VIDEO_SUFFIXES:
@@ -2207,6 +2222,7 @@ class AppController:
                 output.copy_image_to_clipboard(image)
         else:
             if entry.kind == "file" and not self._still_there(entry.value):
+                self._refresh_history_panel()
                 return
             output.recopy(entry)
         if self._history_panel is not None:
@@ -3266,9 +3282,13 @@ class AppController:
         `opener` and `temp_dir` are passed only by tests, which must reach
         neither the network nor the real temp directory.
         """
-        busy = self._busy_with_a_recording()
-        if busy is not None:
-            self._report_shortcut(f"{busy} Update Snipux when it is done.")
+        if self._waiting_update is not None:
+            # Asked for again: now, if nothing is in the way of it.
+            busy = self._busy_with_a_recording()
+            if busy is not None:
+                self._report_shortcut(f"{busy} {self._UPDATE_WAITS}")
+                return
+            self._install_update(self._stop_waiting_for_update())
             return
         if self._update_download is not None:
             # A second click while the first is still arriving: two
@@ -3323,18 +3343,43 @@ class AppController:
                 "Could not download the update. Try again when you are online."
             )
             return
-        # Asked here too, and before installing rather than before the
-        # restart: on Windows installing is what starts the program that
-        # closes this one.
+        # Before installing rather than before the restart: on Windows
+        # installing is what starts the program that closes this one.
         busy = self._busy_with_a_recording()
         if busy is not None:
-            self._report_shortcut(
-                f"{busy} The update was not installed; pick Update again when "
-                "it is done."
-            )
+            self._waiting_update = Path(path)
+            self._update_timer.start()
+            self._report_shortcut(f"{busy} {self._UPDATE_WAITS}")
             return
+        self._install_update(Path(path))
+
+    # How often a waiting update looks whether it can go ahead.
+    _UPDATE_WAIT_MS = 3000
+    _UPDATE_WAITS = "Snipux updates itself when you are done with it."
+
+    def _stop_waiting_for_update(self) -> Path:
+        path, self._waiting_update = self._waiting_update, None
+        self._update_timer.stop()
+        return path
+
+    def _install_waiting_update(self) -> None:
+        """Install the update a recording held up, once that is over.
+
+        Not the moment it is: the recording is usually on screen then, in
+        the editor, and this was asked for minutes ago. So the overlay, the
+        editor and the finished bar all have to be gone too -- picking
+        Update again does not wait for those.
+        """
+        if self._busy_with_a_recording() is not None or any(
+            window is not None and window.isVisible()
+            for window in (self._overlay, self._editor, self._settings, self._recording_hud)
+        ):
+            return
+        self._install_update(self._stop_waiting_for_update())
+
+    def _install_update(self, path: Path) -> None:
         try:
-            going_ahead = platform.current.install_update(Path(path))
+            going_ahead = platform.current.install_update(path)
         except platform.UpdateError as exc:
             # The platform's own sentence: it knows whether this was a full
             # disk or a folder it may not write to, and what to do about it.
@@ -3854,19 +3899,13 @@ class AppController:
         choosing rewrites the armed tuple, never the stored preference --
         the chooser's own rule, that a choice made for one snip must not
         quietly become the user's setting.
-
-        GIF is greyed with its reason when there is no system ffmpeg. The
-        chooser offers it unconditionally because it is built on the path
-        the snip's timing is measured against; this menu is opened by a
-        click, which is where the player pays for the same probe too.
         """
         bar = self._recording_hud
         if bar is None or self._armed_recording is None:
             return
         _rect, _delay, current, _path = self._armed_recording
-        gif_reason = "" if system_ffmpeg() is not None else EXPORT_UNAVAILABLE["gif"]
         rows = [
-            (identifier, label, note, "", gif_reason if identifier == "gif" else "")
+            (identifier, label, note, "", "")
             for identifier, _glyph, label, note in design.tokens.RECORD_DESTINATIONS
         ]
         if self._flow_menu_guard.blocks_reopen(bar.destination_control()):
@@ -5046,44 +5085,43 @@ class AppController:
         self, source: Path, elapsed: str, *, reason: str | None
     ) -> None:
         """The "gif" destination's `_land_recording`: convert instead of
-        move, through the player's own `FfmpegExporter` rather than a
-        second ffmpeg invocation -- the encoder gains a better palette or
-        frame rate, a GIF landed this way gets it too, for free.
+        move, through the player's own exporters rather than a second
+        ffmpeg invocation -- the encoder gains a better palette or frame
+        rate, a GIF landed this way gets it too, for free. `GifExporter`
+        where there is no system ffmpeg, so this always has an encoder.
 
         Asynchronous, unlike every other destination: encoding even a short
-        clip is seconds, not milliseconds, and `FfmpegExporter` runs ffmpeg
-        as a `QProcess` precisely so that does not freeze the tray. It
-        cannot hand back a landed path the way `_land_recording` does, so
-        `_stop_recording()` calls this instead of showing the finished bar
-        itself -- `_on_gif_landed`/`_on_gif_land_failed` do that once the
-        process actually finishes.
+        clip is seconds, not milliseconds, and neither exporter holds the
+        interface up for them. It cannot hand back a landed path the way
+        `_land_recording` does, so `_stop_recording()` calls this instead of
+        showing the finished bar itself -- `_on_gif_landed` and
+        `_on_gif_land_failed` do that once it has actually finished.
 
         Reached only once `backend.stop()` has already returned without
-        raising, same as `_land_recording`. The chooser and Settings both
-        gate offering "gif" on `system_ffmpeg()`, but its probe is cached
-        for the life of the process (its own docstring), so a binary
-        removed after that first probe is a real, if rare, race -- this
+        raising, same as `_land_recording`. A conversion that cannot start
         falls back to landing the plain recording rather than losing the
         take.
         """
-        binary = system_ffmpeg()
         destination = exporter = None
-        problem = f"{EXPORT_UNAVAILABLE['gif']}."
-        if binary is not None:
-            try:
-                destination = _unused_recording_path(
-                    setup_desktop.load_recording_folder(), "gif"
-                )
-                state = TrimState(
-                    duration=_GIF_LAND_DURATION_CAP_S,
-                    start=0.0,
-                    end=_GIF_LAND_DURATION_CAP_S,
-                )
+        problem = ""
+        try:
+            destination = _unused_recording_path(
+                setup_desktop.load_recording_folder(), "gif"
+            )
+            state = TrimState(
+                duration=_GIF_LAND_DURATION_CAP_S,
+                start=0.0,
+                end=_GIF_LAND_DURATION_CAP_S,
+            )
+            binary = system_ffmpeg()
+            if binary is not None:
                 exporter = FfmpegExporter(
                     source, destination, state, "gif", muted=True, binary=binary
                 )
-            except (OSError, ValueError) as exc:
-                problem = f"Converting to GIF failed: {exc}."
+            else:
+                exporter = GifExporter(source, destination, state)
+        except (OSError, ValueError) as exc:
+            problem = f"Converting to GIF failed: {exc}."
         landing = _GifLanding(exporter, source, destination, elapsed, reason)
         if exporter is None:
             self._land_instead_of_gif(landing, problem)

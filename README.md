@@ -622,10 +622,10 @@ But if one is already on your `PATH`, the player uses it — because Qt's bundle
 FFmpeg is an LGPL build with no software x264, so it cannot encode H.264 in
 software at all.
 
-**With a system ffmpeg**, all four export formats work. **Without one**, MP4
-degrades to MPEG-4 Part 2 and the row says so, while GIF and trimmed WebM grey
-out with their reason. Every export still works, one codec down. Nothing is
-hidden from you either way.
+**With a system ffmpeg**, all four export formats work, and quickly. **Without
+one**, MP4 and GIF still work, sound included, but take as long to write as the
+clip plays. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
+Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
 ## Tools and shortcuts
 
@@ -685,7 +685,7 @@ before adding the log.
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
 | `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
 | `snipux --setup --shortcut '…'` | Same, binding a specific accelerator and remembering it |
-| `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, hide list, watermark image and logs. Snips and recordings are kept |
+| `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, watermark image and logs. Snips, recordings and your Hide sensitive word list are kept |
 | `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |
 
@@ -693,7 +693,8 @@ before adding the log.
 
 Run `snipux --remove` **first**, so the desktop entry, the autostart entry,
 the installed icons and the bound shortcut all go with it. So do Snipux's own
-settings, hide list, watermark image and logs; your snips and recordings stay.
+settings, watermark image and logs; your snips, recordings and Hide sensitive
+word list (`hide-list.txt`) stay.
 Then remove the package the way it was installed.
 
 Installed with pipx:

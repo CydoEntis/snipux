@@ -3825,21 +3825,6 @@ class TestTheReadyBarPicksTheEnding:
         assert len(backend.start_calls) == 1
         assert controller._active_recording[2] == "open"
 
-    def test_gif_is_greyed_with_its_reason_without_an_encoder(
-        self, make_controller, monkeypatch
-    ):
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: None)
-        controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-
-        menu = self._open_destination_menu(controller)
-        try:
-            reasons = {row[0]: row[4] for row in menu._rows}
-            assert reasons["gif"] == app.EXPORT_UNAVAILABLE["gif"]
-            assert not any(reasons[key] for key in ("instant", "save", "open"))
-        finally:
-            menu.close()
-
     def test_every_ending_fits_its_menu(self, make_controller, monkeypatch):
         # Measured in the font actually in use, per CLAUDE.md: a note that
         # overruns is clipped mid-word rather than wrapped.
@@ -5272,14 +5257,16 @@ class TestAppControllerLandingRecordingAsGif:
         assert landed == Path(produced[-1])
         assert landed.suffix == ".gif"
 
-    def test_without_an_encoder_the_plain_recording_lands_instead(
+    def test_without_ffmpeg_it_is_made_all_the_same(
         self, make_controller, monkeypatch, tmp_path
     ):
-        # `system_ffmpeg()` is cached for the life of the process, so the
-        # chooser and Settings both greying "gif" ahead of time does not
-        # make this unreachable -- a binary gone after that first probe is
-        # rare, but the take must not be lost over it.
         monkeypatch.setattr(app, "system_ffmpeg", lambda: None)
+        monkeypatch.setattr(
+            app, "GifExporter",
+            lambda source, destination, state: _FakeFfmpegExporter(
+                source, destination, state, "gif", muted=True, binary=""
+            ),
+        )
         controller, temp_path = self._start_a_gif_recording(
             make_controller, monkeypatch, tmp_path
         )
@@ -5288,7 +5275,7 @@ class TestAppControllerLandingRecordingAsGif:
 
         # Files only: the Recent list is kept in a folder in here too.
         landed = next(p for p in tmp_path.iterdir() if p.is_file())
-        assert landed.suffix != ".gif"
+        assert landed.suffix == ".gif"
         assert not temp_path.exists()
 
 
@@ -5670,7 +5657,7 @@ class TestQuittingWhileRecording:
         assert backend.stop_calls == [True] and self.quits
         assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
-    def test_an_update_is_not_downloaded_or_installed_meanwhile(
+    def test_an_update_installs_itself_once_it_is_over(
         self, make_controller, monkeypatch, tmp_path
     ):
         controller, _backend, said = self._recording(make_controller, monkeypatch)
@@ -5678,13 +5665,40 @@ class TestQuittingWhileRecording:
         monkeypatch.setattr(
             app.platform.current, "install_update", installed.append, raising=False
         )
+        update = tmp_path / "Snipux.AppImage"
+
+        controller._on_update_downloaded(update)
+        controller._install_waiting_update()
+        controller.install_available_update()
+
+        assert installed == [] and controller._update_timer.isActive()
+        assert len(said) == 2 and all("recording is running" in line for line in said)
+
+        controller._stop_recording()
+        controller._close_recording_bar()
+        controller._install_waiting_update()
+
+        assert installed == [update] and not controller._update_timer.isActive()
+
+    def test_a_waiting_update_lets_the_editor_be(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, _backend, _said = self._recording(make_controller, monkeypatch)
+        installed = []
+        monkeypatch.setattr(
+            app.platform.current, "install_update", installed.append, raising=False
+        )
+        controller._on_update_downloaded(tmp_path / "Snipux.AppImage")
+        controller._stop_recording()
+        controller._close_recording_bar()
+        controller.open_editor()
+
+        controller._install_waiting_update()
+        assert installed == []
 
         controller.install_available_update()
-        controller._on_update_downloaded(tmp_path / "Snipux.AppImage")
-
-        assert installed == []
-        assert controller._update_download is None
-        assert len(said) == 2 and all("recording is running" in line for line in said)
+        assert len(installed) == 1, "asked for again, it does not wait"
+        close_editor(controller)
 
 
 class TestTheBarStaysUpAfterARecordingLands:
@@ -6849,6 +6863,22 @@ class TestAppControllerHistoryPanel:
 
         assert qapp.clipboard().text() == "wanted"
         assert raised == []
+
+    def test_a_copied_recording_that_is_gone_is_not_listed(
+        self, make_controller, tmp_path
+    ):
+        controller = self._make(make_controller)
+        app.output.copy_text_to_clipboard("still here")
+        path = tmp_path / "clip.mp4"
+        path.write_bytes(b"x")
+        app.output.copy_file_to_clipboard(path)
+        controller.open_history()
+        assert len(controller._history_panel.cards) == 2
+
+        path.unlink()
+        controller._history_panel.copy_requested.emit(app.output.copy_history()[0])
+
+        assert len(controller._history_panel.cards) == 1
 
     def test_a_copied_recording_that_is_gone_says_so(self, make_controller, monkeypatch, tmp_path):
         controller = self._make(make_controller)

@@ -635,7 +635,7 @@ class TestContrast:
             ratio = self._ratio(getattr(tokens.Win, token), getattr(tokens.Win, ground))
             assert ratio >= 4.5, f"{token} on {ground} is {ratio:.2f}:1"
 
-    @pytest.mark.parametrize("token", ["TOGGLE_OFF", "RADIO_RING", "FOCUS_RING", "ICON_IDLE"])
+    @pytest.mark.parametrize("token", ["TOGGLE_OFF", "RADIO_RING", "FOCUS_RING", "ICON_IDLE", "FIELD_BORDER"])
     def test_a_control_can_be_seen(self, token):
         for ground in ("WINDOW_BG", "CHROME_BG"):
             assert self._ratio(getattr(tokens.Win, token), getattr(tokens.Win, ground)) >= 3

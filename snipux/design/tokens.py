@@ -394,7 +394,7 @@ class Win:
     CONTROL_BORDER  = "#2f333b"
     CONTROL_BORDER_HOVER = "#3a3f49"
     FIELD_BG        = Surface.CHROME   # text input, inset well
-    FIELD_BORDER    = "#454b56"
+    FIELD_BORDER    = "#656c79"   # 3:1 on every ground a field is on
     SEGMENT_BORDER  = "#262a31"   # segmented-control well
     SELECTED_BG     = "#2c313c"   # active nav row, active segment
     ROW_HOVER       = "#20242b"

@@ -110,6 +110,7 @@ snipux/
   shapes.py         annotation data model and flattening renderer
   marks.py          ink layer and undo/redo, shared by overlay and review
   sensitive.py      finding things to hide (passwords, keys) in recognised text
+  gif.py            a GIF encoder, where there is no system ffmpeg
   textsnap.py       snapping the highlighter to lines of text
   editor.py         the editor window: every open screenshot and recording
   review.py         the image editor, a page of that window
@@ -167,10 +168,6 @@ the model do not import it: a recorder is handed what it needs as
   writes directly. `handoff.py` imports only the standard library, so
   nothing comes with it, but the two constants belong somewhere both can
   reach without pointing up.
-- **`settings.py` imports `player.py`** for `export_availability()`, to
-  grey the GIF destination with the player's wording. That question, with
-  `system_ffmpeg()` and `EXPORT_UNAVAILABLE` (which `app.py` also takes
-  from the player), belongs in `ffmpeg.py`, below the views.
 - **`output.py` imports `setup_desktop.py`**, inside `save_image()`, for
   the filename pattern.
 - **Private names cross modules.** `review.py`, `player.py` and

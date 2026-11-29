@@ -67,6 +67,9 @@ class Platform(ABC):
     own docstring for why these operations are the whole interface.
     """
 
+    # Whether Qt's own recorder writes H.264 here, with no system ffmpeg.
+    qt_encodes_h264 = False
+
     # Why the global shortcut could not be bound, or None where it was. Set
     # by whichever step binds it on this OS, which is not the same one on
     # each: setup on Linux, the resident process on Windows.
