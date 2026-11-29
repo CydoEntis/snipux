@@ -44,7 +44,7 @@ free, on Linux too — and a slightly better one back on Windows.
   optional countdown.
 - **Trim and export** — a player with a filmstrip and waveform, exporting MP4,
   WebM, GIF or a single frame.
-- **Edit any screenshot, trim any recording** — in one window, with everything
+- **Edit any screenshot or recording** — with the same tools, in one window, with everything
   you have open and saved lately beside it. Open it from the app menu, or pick
   Snipux under "Open with" for a picture or a recording.
 - **Watermark** — stamp text or an image in a corner of every capture.
@@ -612,8 +612,13 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
-Closing a recording with a trim you haven't exported asks before throwing it
-away.
+**Edit** brings out the same tools a screenshot has, and they work the same.
+What you draw is on the whole clip, from its first frame to its last, and in
+everything you export from it. While the tools are out the letters above pick
+tools instead; `Space` and the arrow keys still play and step.
+
+Closing a recording with a trim or marks you haven't exported asks before
+throwing them away.
 
 ### About ffmpeg
 

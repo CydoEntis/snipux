@@ -7,6 +7,10 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Draw on a recording.** The player has the same Edit button and the same
+  tools the image editor has: arrows, boxes, text, steps, blur, pixelate,
+  blackout and spotlight. What you draw is on the whole clip, and in whatever
+  you export from it -- MP4, WebM, GIF or a single frame.
 - **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
   on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same

@@ -97,3 +97,16 @@ own Open…. It is a page of `editor.py`'s window now, beside the image editor:
 that window has the title bar, the one Open… and the list of files, and the
 player keeps everything below (`WinWindow.embed`). Built directly, as the tests
 do, `PlayerWindow` is still the window the handoff draws.
+
+## 7. The player draws
+
+The handoff's player plays, trims, mutes and exports. It also has the image
+editor's Edit button now, and the same bar (`annotate.py`), over the transport.
+The picture shrinks to stay clear of both while the bar is out, and the pause
+dim and badge stay off what is being drawn on.
+
+A mark belongs to the whole clip: it has no start and no end of its own, so the
+timeline has no track for it. What an export writes is what is on screen. Qt's
+exporters draw the marks on each frame; ffmpeg gets the ink as a transparent
+picture to lay over the video, and a blur or a pixelate as the same shrink and
+stretch `ObscuringShape.apply` does (`ink_layers`, `ink_graph`).

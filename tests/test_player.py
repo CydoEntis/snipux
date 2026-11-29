@@ -14,29 +14,32 @@ suite uses, and the reason these pass with no display.
 
 from __future__ import annotations
 
-import time
 import math
+import time
 from pathlib import Path
 
 import pytest
 from PyQt6.QtCore import (
+    QEvent,
     QMimeData,
     QObject,
     QPoint,
     QPointF,
     QProcess,
+    QRect,
     QSize,
     Qt,
     QUrl,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QImage, QImageReader
+from PyQt6.QtGui import QColor, QImage, QImageReader, QMouseEvent, QPainter
 from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from snipux import player as _player_module
 from snipux.design import tokens
+from snipux.marks import MarkStore
 from snipux.player import (
     EXPORT_UNAVAILABLE,
     PlayerWindow,
@@ -50,7 +53,10 @@ from snipux.player import (
     export_frame,
     format_clock,
     format_timecode,
+    ink_graph,
+    ink_layers,
 )
+from snipux.shapes import Blackout, Blur, Pixelate, Rectangle, Spotlight, render
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -254,7 +260,7 @@ class TestTheTransportSaysWhatWillBeExported:
 
 class TestTheCanvas:
     def test_zoom_clamps_to_the_designs_range(self):
-        canvas = VideoCanvas()
+        canvas = VideoCanvas(MarkStore())
         low, high, _step = tokens.PlayerMetric.ZOOM_STEPS
         canvas.set_zoom(10)
         assert canvas.zoom == low
@@ -262,12 +268,12 @@ class TestTheCanvas:
         assert canvas.zoom == high
 
     def test_a_frame_sets_the_source_size(self):
-        canvas = VideoCanvas()
+        canvas = VideoCanvas(MarkStore())
         canvas.set_frame(QImage(1017, 562, QImage.Format.Format_RGB32))
         assert canvas.source_size == QSize(1017, 562)
 
     def test_the_video_rect_is_centred(self):
-        canvas = VideoCanvas()
+        canvas = VideoCanvas(MarkStore())
         canvas.resize(900, 600)
         canvas.set_source_size(QSize(400, 300))
         rect = canvas.video_rect()
@@ -275,7 +281,7 @@ class TestTheCanvas:
         assert rect.center().y() == pytest.approx(300)
 
     def test_nothing_is_drawn_without_a_size(self):
-        canvas = VideoCanvas()
+        canvas = VideoCanvas(MarkStore())
         canvas.resize(400, 300)
         assert canvas.video_rect().isEmpty()
         canvas.grab()  # must not raise
@@ -561,6 +567,7 @@ class TestExportNamesNeverCollideWithTheSource:
             state = TrimState(
                 duration=27.4, start=2.6 if trimmed else 0.0, end=22.8 if trimmed else 27.4
             )
+            _store = ()
             _destination_for = player.PlayerWindow._destination_for
 
         return Stub()
@@ -811,6 +818,7 @@ class TestCopyFileGoesThroughOutput:
             _saved = True
             _last_export = None
             _format = "mp4"
+            canvas = VideoCanvas(MarkStore())
             _report = lambda self, message, ok=False: None
             copy_file = player.PlayerWindow.copy_file
 
@@ -1442,6 +1450,16 @@ class TestAGifWithoutFfmpeg:
         reader = QImageReader(str(tmp_path / "out.gif"))
         assert reader.imageCount() == 15
 
+    def test_the_marks_are_on_every_frame(self, export, tmp_path):
+        export._marks = [_mark(Blackout, (0, 0), (4, 6))]
+        self._run(export)
+        self._wait(export)
+
+        reader = QImageReader(str(tmp_path / "out.gif"))
+        frames = [reader.read() for _ in range(reader.imageCount())]
+        assert all(f.pixelColor(1, 1) == QColor(tokens.BLACKOUT_FILL) for f in frames)
+        assert any(f.pixelColor(6, 3).red() > 100 for f in frames)
+
     def test_cancelling_leaves_nothing(self, export, tmp_path):
         self._run(export, until=2.5)
 
@@ -1456,6 +1474,319 @@ class TestAGifWithoutFfmpeg:
         self._wait(export)
 
         assert [kind for kind, _why in export.said] == ["failed"]
+
+
+def _mark(kind, start=(10, 10), end=(40, 30), **kwargs):
+    return kind(
+        colour=QColor("#ff0000"), stroke_width=4,
+        start=QPointF(*start), end=QPointF(*end), **kwargs,
+    )
+
+
+def _picture(colour="#202020", width=100, height=60):
+    image = QImage(width, height, QImage.Format.Format_RGB32)
+    image.fill(QColor(colour))
+    return image
+
+
+def _drag_to(point: QPointF) -> QMouseEvent:
+    # QTest's own move reports no button held.
+    return QMouseEvent(
+        QEvent.Type.MouseMove, point, point, Qt.MouseButton.NoButton,
+        Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+    )
+
+
+class TestDrawingOnARecording:
+    """The image editor's tools, over a frame (`snipux.annotate`)."""
+
+    @pytest.fixture
+    def window(self, windows, tmp_path, exporting):
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        # An empty file: what it says of that would put the tools away.
+        window.player.errorOccurred.disconnect()
+        window.resize(1000, 700)
+        window.show()
+        window.state.duration = window.state.end = 10.0
+        window.canvas.set_frame(_picture())
+        window._annotate_button.click()
+        QApplication.processEvents()
+        return window
+
+    def _drag(self, window, tool, start, end):
+        """A drag between two points of the video's own pixels."""
+        canvas = window.canvas
+        window._bar.select_tool(tool)
+        start, end = (canvas._to_widget(QPointF(*p)) for p in (start, end))
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+        canvas.mouseMoveEvent(_drag_to(end))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
+
+    def test_a_mark_is_in_the_videos_own_pixels_at_any_zoom(self, window):
+        window._on_zoom(160)
+
+        self._drag(window, "rect", (10, 10), (60, 40))
+
+        (mark,) = window._store.marks
+        assert (mark.start - QPointF(10, 10)).manhattanLength() < 2
+        assert (mark.end - QPointF(60, 40)).manhattanLength() < 2
+
+    def test_a_press_draws_and_does_not_play(self, window, monkeypatch):
+        played = []
+        monkeypatch.setattr(window.player, "play", lambda: played.append(True))
+
+        self._drag(window, "rect", (10, 10), (60, 40))
+        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
+                         pos=window.canvas.video_rect().center().toPoint())
+
+        assert played == []
+
+    def test_with_the_tools_put_away_a_click_plays_again(self, window, monkeypatch):
+        played = []
+        monkeypatch.setattr(window.player, "play", lambda: played.append(True))
+        window._bar.saveRequested.emit()
+
+        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
+                         pos=window.canvas.video_rect().center().toPoint())
+
+        assert played == [True]
+        assert window._bar.isHidden()
+
+    def test_the_bars_cover_none_of_the_picture(self, window):
+        picture = window.canvas.video_rect().toAlignedRect()
+
+        assert not picture.isEmpty()
+        assert not picture.intersects(window._bar.geometry())
+        assert not picture.intersects(window.transport.geometry())
+        assert not window._bar.geometry().intersects(window.transport.geometry())
+
+    def test_the_marks_are_painted_on_every_frame(self, window):
+        window._store.add(_mark(Blackout))
+        window._bar.saveRequested.emit()
+
+        for colour in ("#ffffff", "#00ff00"):
+            window.canvas.set_frame(_picture(colour))
+            shown = window.canvas._composited()
+            assert shown.pixelColor(20, 20) == QColor(tokens.BLACKOUT_FILL)
+            assert shown.pixelColor(80, 50) == QColor(colour)
+
+    def test_a_mark_is_an_unexported_edit_and_undo_takes_it_back(self, window):
+        assert not window.has_unsaved_work
+
+        self._drag(window, "rect", (10, 10), (60, 40))
+        assert window.has_unsaved_work
+        assert "Unsaved edits" in window.pending_label.text()
+        assert "1 mark" in window.size_badge.text()
+
+        QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        assert not window._store and "mark" not in window.size_badge.text()
+
+    def test_the_export_has_the_marks_and_a_name_of_its_own(self, window):
+        mark = _mark(Rectangle)
+        window._store.add(mark)
+
+        window.run_export()
+
+        (exporter,) = _FakeExporter.made
+        assert exporter.marks == [mark] and exporter.size == QSize(100, 60)
+        assert exporter.destination.name == "clip (edited).mp4"
+        assert not window.has_unsaved_work
+
+    def test_a_label_still_being_typed_is_exported(self, window):
+        window._bar.select_tool("text")
+        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
+                         pos=window.canvas.video_rect().center().toPoint())
+        window.canvas._text_editor.field.setText("here")
+
+        window.run_export()
+
+        assert [mark.text for mark in _FakeExporter.made[0].marks] == ["here"]
+
+    def test_a_mark_made_during_an_export_is_still_unexported(self, window):
+        _FakeExporter.slow = True
+        window._store.add(_mark(Rectangle))
+        window.run_export()
+        window._store.add(_mark(Rectangle, (50, 10), (90, 40)))
+
+        _FakeExporter.made[0].finish()
+
+        assert window.has_unsaved_work
+
+    @pytest.mark.parametrize("tool_format", ["mp4", "gif"])
+    def test_without_ffmpeg_the_marks_go_too(self, window, monkeypatch, tool_format):
+        class _Own(_FakeExporter):
+            def __init__(self, source, destination, state, *, marks, muted=True, parent=None):
+                super().__init__(
+                    source, destination, state, tool_format, muted=muted,
+                    binary="", fps=30, marks=marks, parent=parent,
+                )
+
+        monkeypatch.setattr(_player_module, "system_ffmpeg", lambda: None)
+        monkeypatch.setattr(_player_module, "Exporter", _Own)
+        monkeypatch.setattr(_player_module, "GifExporter", _Own)
+        window._format = tool_format
+        mark = _mark(Rectangle)
+        window._store.add(mark)
+
+        window.run_export()
+
+        assert _FakeExporter.made[0].marks == [mark]
+
+    def test_a_saved_frame_has_the_marks(self, window, tmp_path):
+        window._store.add(_mark(Blackout))
+        window._format = "frame"
+
+        window.run_export()
+
+        saved = QImage(str(tmp_path / "clip.png"))
+        assert saved.pixelColor(20, 20) == QColor(tokens.BLACKOUT_FILL)
+        assert saved.pixelColor(80, 50) == QColor("#202020")
+
+    def test_another_recording_starts_clean(self, window, tmp_path):
+        window._store.add(_mark(Rectangle))
+        window._confirm_discard = lambda: True
+
+        window.open_path(_recording(tmp_path, "other.mp4"))
+
+        assert not window._store and not window._store.can_undo
+        assert not window.has_unsaved_work
+        assert not window.canvas.is_annotating() and window._bar.isHidden()
+
+    def test_the_letters_are_the_tools_while_drawing(self, window):
+        window.state.position = 4.0
+
+        QTest.keyClick(window, Qt.Key.Key_O)
+        assert window._bar.active_tool == "ellipse"
+        QTest.keyClick(window, Qt.Key.Key_I)
+        assert window._bar.active_tool == "eyedropper"
+        assert (window.state.start, window.state.end) == (0.0, 10.0)
+
+    def test_the_tools_keys_do_nothing_until_they_are_out(self, window):
+        window._bar.saveRequested.emit()
+
+        QTest.keyClick(window, Qt.Key.Key_R)
+        QTest.keyClick(window, Qt.Key.Key_M)
+
+        assert window._bar.active_tool is None
+        assert window._muted
+
+    def test_escape_puts_the_tools_away_and_leaves_the_window(self, window):
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+
+        assert not window.canvas.is_annotating() and window.isVisible()
+
+
+class TestInkForFfmpeg:
+    SIZE = QSize(100, 60)
+
+    def test_ink_is_one_picture_and_solid_covers_are_ink(self):
+        (layer,) = ink_layers(
+            [_mark(Rectangle), _mark(Blackout, (50, 10), (90, 40))], self.SIZE
+        )
+
+        assert layer.size() == self.SIZE
+        assert layer.pixelColor(60, 20) == QColor(tokens.BLACKOUT_FILL)
+        assert layer.pixelColor(95, 55).alpha() == 0
+
+    def test_a_blur_is_between_the_ink_under_it_and_the_ink_over_it(self):
+        blur = _mark(Blur)
+
+        layers = ink_layers([_mark(Rectangle), blur, _mark(Rectangle)], self.SIZE)
+
+        assert isinstance(layers[0], QImage) and isinstance(layers[2], QImage)
+        assert layers[1] == (blur, QRect(10, 10, 30, 20))
+
+    def test_a_blur_off_the_edge_is_cut_to_the_video(self):
+        ((_blur, rect),) = ink_layers([_mark(Blur, (-20, 40), (30, 90))], self.SIZE)
+        assert rect == QRect(0, 40, 30, 20)
+        assert ink_layers([_mark(Blur, (200, 0), (300, 40))], self.SIZE) == []
+
+    def test_two_spotlights_are_one_dim_with_two_holes(self):
+        layers = ink_layers(
+            [_mark(Spotlight, (0, 0), (20, 20)), _mark(Blur),
+             _mark(Spotlight, (60, 0), (80, 20))],
+            self.SIZE,
+        )
+
+        dim = layers[0]
+        assert len(layers) == 2
+        assert dim.pixelColor(5, 5).alpha() == dim.pixelColor(70, 5).alpha() == 0
+        assert dim.pixelColor(40, 50).alpha() > 0
+
+    def test_the_layers_are_what_a_still_would_be(self):
+        # Without the sampling ones, which ffmpeg does: the rest laid over
+        # a frame in turn is `render`'s own picture of it.
+        marks = [_mark(Rectangle), _mark(Spotlight, (5, 5), (70, 50)), _mark(Blackout)]
+        frame = _picture("#80a0c0")
+        (layer,) = ink_layers(marks, self.SIZE)
+
+        painter = QPainter(frame)
+        painter.drawImage(0, 0, layer)
+        painter.end()
+
+        want = render(_picture("#80a0c0"), marks)
+        for x in range(0, 100, 7):
+            for y in range(0, 60, 7):
+                got, expected = frame.pixelColor(x, y), want.pixelColor(x, y)
+                assert all(
+                    abs(a - b) <= 2 for a, b in zip(got.getRgb(), expected.getRgb())
+                ), (x, y)
+
+    def test_the_graph_samples_as_the_screen_does(self):
+        graph, out = ink_graph(ink_layers([_mark(Pixelate, strength=10)], self.SIZE))
+
+        assert "crop=30:20:10:10" in graph and "scale=3:2:flags=area" in graph
+        assert "scale=30:20:flags=neighbor" in graph
+        assert "overlay=10:10:format=gbrp" + out in graph
+
+    @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
+    def test_the_command_reads_the_ink_and_keeps_the_trim(self, tmp_path, format_id):
+        args = self._exporter(tmp_path, format_id)._arguments()
+
+        ink = args.index(str(tmp_path / "out.part.ink0.png"))
+        assert args.index("-ss") < ink < args.index("-t")
+        assert "-vf" not in args
+        assert args[args.index("-filter_complex") + 1].endswith("[out]")
+        assert args[args.index("-map") + 1] == "[out]"
+
+    def _exporter(self, tmp_path, format_id="mp4"):
+        exporter = _player_module.FfmpegExporter(
+            tmp_path / "in.mp4", tmp_path / f"out.{format_id}",
+            TrimState(duration=10.0, start=0.0, end=10.0), format_id,
+            muted=False, binary="/usr/bin/ffmpeg",
+            marks=[_mark(Rectangle)], size=self.SIZE,
+        )
+        exporter._write_ink()
+        return exporter
+
+    def test_an_untrimmed_clip_with_ink_is_not_copied(self, tmp_path):
+        assert "copy" not in self._exporter(tmp_path)._arguments()
+
+    def test_the_ink_does_not_outlive_the_export(self, tmp_path):
+        for end in ("_fail", "cancel"):
+            exporter = self._exporter(tmp_path)
+            assert [p.suffix for p in tmp_path.iterdir()] == [".png"]
+            exporter._fail("stopped") if end == "_fail" else exporter.cancel()
+            assert list(tmp_path.iterdir()) == [], end
+
+        exporter = self._exporter(tmp_path)
+        exporter._part.write_bytes(b"whole")
+        exporter._on_finished(0, QProcess.ExitStatus.NormalExit)
+        assert [p.name for p in tmp_path.iterdir()] == ["out.mp4"]
+
+    def test_a_folder_that_takes_no_ink_is_a_failure(self, tmp_path):
+        exporter = _player_module.FfmpegExporter(
+            tmp_path / "in.mp4", tmp_path / "gone" / "out.mp4",
+            TrimState(duration=10.0, start=0.0, end=10.0), "mp4",
+            muted=False, binary="/usr/bin/ffmpeg",
+            marks=[_mark(Rectangle)], size=self.SIZE,
+        )
+        said = []
+        exporter.failed.connect(said.append)
+
+        exporter.start()
+
+        assert len(said) == 1 and exporter._process is None
 
 
 class TestAFileThatWillNotPlay:
@@ -1498,8 +1829,12 @@ class _FakeExporter(QObject):
     slow = False
     cancelled = False
 
-    def __init__(self, source, destination, state, format_id, *, muted, binary, fps, parent=None):
+    def __init__(
+        self, source, destination, state, format_id,
+        *, muted, binary, fps, marks=(), size=None, parent=None,
+    ):
         super().__init__(parent)
+        self.marks, self.size = list(marks), size
         self.source, self.destination = source, destination
         self.format_id, self.muted = format_id, muted
         self.range = (state.start, state.end)
@@ -1780,10 +2115,10 @@ class TestAnEditReachesAFile:
         made = []
 
         class _Gif(_FakeExporter):
-            def __init__(self, source, destination, state, *, parent=None):
+            def __init__(self, source, destination, state, *, marks, parent=None):
                 super().__init__(
                     source, destination, state, "gif",
-                    muted=True, binary="", fps=15, parent=parent,
+                    muted=True, binary="", fps=15, marks=marks, parent=parent,
                 )
                 made.append(destination.suffix)
 
