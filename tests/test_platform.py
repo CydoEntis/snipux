@@ -44,7 +44,7 @@ from PyQt6.QtCore import QPoint, QMargins, QRect, QSize, Qt
 
 import snipux.platform as platform_pkg
 from conftest import REAL_LINUX_NOTIFY
-from snipux import ffmpeg, recording, setup_desktop
+from snipux import dbus, ffmpeg, recording, setup_desktop
 from snipux.platform import Platform, UnimplementedPlatformError, darwin, linux, windows
 
 
@@ -1263,7 +1263,7 @@ class TestLinuxNotifications:
         pytest.importorskip("jeepney")
         sent = []
         monkeypatch.setattr(
-            recording, "open_dbus_connection", lambda: self._Connection(sent)
+            dbus, "open_dbus_connection", lambda: self._Connection(sent)
         )
 
         linux._send_notification("Snip failed", "could not read a<b>.png")
@@ -1280,7 +1280,7 @@ class TestLinuxNotifications:
         def refuse():
             raise OSError("no bus")
 
-        monkeypatch.setattr(recording, "open_dbus_connection", refuse)
+        monkeypatch.setattr(dbus, "open_dbus_connection", refuse)
 
         linux._send_notification("Snip failed", "why")
 

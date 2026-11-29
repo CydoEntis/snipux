@@ -25,14 +25,6 @@ def active_window() -> "tuple[str, QRectF] | None":
     inside it. Measured on GNOME 46 X11: Slack's client 0x3800004 sat
     14px inside frame 0x60003a, and was in no root-children list at all.
 
-    The client rect is then adjusted to the frame the compositor draws. It
-    grows by `_NET_FRAME_EXTENTS`, the server-side title bar the client
-    does not include, and shrinks by `_GTK_FRAME_EXTENTS`, the transparent
-    margin a client-decorated window draws its own shadow into. Measured on
-    the same desktop: Slack 0,0,37,0, Nautilus 61,61,55,67 -- a client rect
-    122px wider than the window anyone sees. A maximised Brave set neither,
-    and its client rect was exactly its monitor.
-
     X11 root coordinates, used as absolute logical coordinates exactly as
     both X11 providers use `wmctrl`'s and `xwininfo`'s numbers, so this and
     a Window-mode pick agree about which space they are in.
@@ -110,7 +102,15 @@ def _client_rect(win_id: str) -> "QRectF | None":
 
 
 def _as_drawn(client: QRectF, props: str) -> QRectF:
-    """The frame the compositor draws around the client window."""
+    """The frame the compositor draws around the client window.
+
+    The client rect grows by `_NET_FRAME_EXTENTS`, the server-side title bar
+    the client does not include, and shrinks by `_GTK_FRAME_EXTENTS`, the
+    transparent margin a client-decorated window draws its own shadow into.
+    Measured on GNOME 46 X11: Slack 0,0,37,0, Nautilus 61,61,55,67 -- a
+    client rect 122px wider than the window anyone sees. A maximised Brave
+    set neither, and its client rect was exactly its monitor.
+    """
     frame_left, frame_right, frame_top, frame_bottom = xprop_extents(
         xprop_field(props, "_NET_FRAME_EXTENTS")
     )

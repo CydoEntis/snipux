@@ -41,7 +41,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QGuiApplication
 
-from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
+from snipux import __version__, capture, dbus, ffmpeg, log, recording, setup_desktop
 
 from . import Platform, linux_appimage, tesseract_ocr
 
@@ -61,8 +61,8 @@ def _send_notification(title: str, message: str) -> None:
     a notification daemon that is missing, starting or stuck must not hold
     the UI up."""
     try:
-        with recording.open_dbus_connection() as connection:
-            # Imported here for the reason `recording._jeepney` gives.
+        with dbus.open_dbus_connection() as connection:
+            # Imported here for the reason `dbus` gives.
             from jeepney import DBusAddress, new_method_call
 
             interface = "org.freedesktop.Notifications"
