@@ -93,8 +93,12 @@ instant_saves               recording_frame_rate        watermark_color
 integration_revision        remember_tool               watermark_font
 integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
-editor_sidebar                                          watermark_text
+editor_sidebar              updating_to                 watermark_text
 ```
+
+`updating_to` is the version an update is about to start, written just before
+snipux restarts into it and emptied by whichever version comes up next: if it is
+that one, it says the update worked.
 
 `record_shortcut` is the one key where "empty" and "missing" mean different
 things. Missing is the default, `Control+Alt+R` -- unless `shortcut` already

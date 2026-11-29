@@ -5,6 +5,23 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.6.1 — 2026-11-29
+
+### Changed
+
+- **Updating has a window.** Check for updates opens it, and everything happens
+  there: what was found, an **Update now** button, how much has been downloaded
+  with a bar and a Cancel, and what went wrong if something did. When the new
+  version opens it says so. The tray's Update item opens it too, and reads
+  "Downloading X…" meanwhile; hiding the window does not stop the update. The
+  Windows installer now shows its progress as well. All of this starts with the
+  first update made *from* this version.
+
+### Fixed
+
+- **An update that lost its connection halfway** says it could not be
+  downloaded, and gives up after a minute of nothing arriving rather than five.
+
 ## 1.6.0 — 2026-11-29
 
 ### Added

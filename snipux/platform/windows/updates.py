@@ -39,11 +39,14 @@ def update_asset_name(version: str) -> str | None:
 
 
 def install_update(downloaded: Path) -> bool:
-    """Run the downloaded installer silently and let it replace this
-    process's own exe.
+    """Run the downloaded installer without its wizard and let it replace
+    this process's own exe.
 
-    `/VERYSILENT` because the user already agreed by clicking Update --
-    a wizard at that point is a second answer to the same question.
+    `/SILENT` because the user already agreed by clicking Update -- a wizard
+    at that point is a second answer to the same question -- and not
+    `/VERYSILENT`, which shows nothing at all: this process is gone by then,
+    and the installer's own progress is the only sign that anything is
+    happening.
     `/LAUNCHAPP=1` is snipux.iss's own switch, which is what brings the
     application back afterwards: Inno skips its normal post-install
     launch in silent mode, so without it the update would end with
@@ -55,7 +58,7 @@ def install_update(downloaded: Path) -> bool:
     """
     try:
         subprocess.Popen(
-            [str(downloaded), "/VERYSILENT", "/NORESTART", "/LAUNCHAPP=1"],
+            [str(downloaded), "/SILENT", "/NORESTART", "/LAUNCHAPP=1"],
             close_fds=True,
         )
     except OSError as exc:

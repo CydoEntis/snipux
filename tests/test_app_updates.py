@@ -30,6 +30,7 @@ from snipux.app.commands import main
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.update_command import UPDATE_TARGET, run_update
 from snipux.app.updating import arrival
+from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry
 
 
@@ -434,7 +435,7 @@ class TestCheckingForUpdates:
         action.trigger()
 
         assert started, "the tray item did not reach check_for_updates"
-        assert _said[0].startswith("Checking")
+        assert controller.update_status.window.heading.text().startswith("Checking")
 
     def test_the_check_never_reaches_the_network_here(self, make_controller, monkeypatch):
         """The injected opener is the whole point: a test that asked GitHub
@@ -657,12 +658,14 @@ class TestOneClickUpdate:
         asked to fetch and where to."""
         asked = []
 
-        class FakeDownload:
-            class finished:
-                @staticmethod
-                def connect(_slot):
-                    pass
+        class Signal:
+            @staticmethod
+            def connect(_slot):
+                pass
 
+        class FakeDownload:
+            progressed = Signal
+            finished = Signal
             result = None
 
             def __init__(self, url, destination, opener=None, *, sha256=None):
@@ -829,7 +832,7 @@ class TestOneClickUpdate:
     def test_a_second_click_does_not_start_a_second_download(
         self, make_controller, monkeypatch, tmp_path
     ):
-        controller, said, release = self._controller(
+        controller, _said, release = self._controller(
             make_controller, monkeypatch,
             asset="Snipux-99.0.0-x86_64.AppImage", url="https://example/a.AppImage",
         )
@@ -844,7 +847,6 @@ class TestOneClickUpdate:
         )
 
         assert asked == []
-        assert "Still downloading" in said[-1]
         assert list(temp_dir.iterdir()) == []
 
     def test_a_build_that_cannot_is_told_how_in_its_own_terms(
@@ -1062,27 +1064,57 @@ class TestComingUpAfterAnUpdate:
         )
         return calls
 
-    def test_the_first_start_says_so_and_clears_the_download(self, monkeypatch, later):
-        said = []
+    @pytest.fixture
+    def status(self, qapp):
+        status = UpdateStatus(None)
+        yield status
+        if status.window is not None:
+            status.window.close()
+
+    def test_the_first_start_says_so_and_clears_the_download(
+        self, monkeypatch, later, status
+    ):
         removed = []
         monkeypatch.setattr(platform.current, "confirm_update", lambda: True)
         monkeypatch.setattr(updates, "remove_old_downloads", lambda: removed.append(1))
 
-        arrival.confirm(said.append)
+        arrival.confirm(status)
 
-        assert said == [f"Updated to Snipux {__version__}."]
+        assert status.is_open and __version__ in status.window.detail.text()
         assert removed == [], "what installed it is still running from there"
         for call in later:
             call()
         assert removed == [1]
 
-    def test_every_other_start_says_nothing(self, monkeypatch, later):
-        said = []
+    def test_so_does_one_the_installer_or_an_appimage_started(
+        self, monkeypatch, later, status
+    ):
+        # Neither leaves anything for the platform to confirm.
+        monkeypatch.setattr(platform.current, "confirm_update", lambda: False)
+        setup_desktop.save_updating_to(__version__)
+
+        arrival.confirm(status)
+
+        assert status.is_open
+        assert setup_desktop.load_updating_to() == "", "and only the first time"
+
+    def test_the_old_version_coming_back_claims_nothing(
+        self, monkeypatch, later, status
+    ):
+        monkeypatch.setattr(platform.current, "confirm_update", lambda: False)
+        setup_desktop.save_updating_to("99.0.0")
+
+        arrival.confirm(status)
+
+        assert not status.is_open
+        assert setup_desktop.load_updating_to() == ""
+
+    def test_every_other_start_says_nothing(self, monkeypatch, later, status):
         monkeypatch.setattr(platform.current, "confirm_update", lambda: False)
 
-        arrival.confirm(said.append)
+        arrival.confirm(status)
 
-        assert said == [] and later == []
+        assert not status.is_open and later == []
 
     def test_no_platform_has_one_to_confirm_by_default(self):
         assert platform.Platform.confirm_update(object()) is False
