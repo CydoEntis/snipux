@@ -75,6 +75,7 @@ class QLocalSocketTransport(Transport):
     def __init__(self, server_name: str = SERVER_NAME):
         self._server_name = server_name
         self._server: QLocalServer | None = None
+        self._unanswered: set[QLocalSocket] = set()
 
     def try_claim(self) -> bool:
         if self._resident() is not None:
@@ -234,6 +235,7 @@ class QLocalSocketTransport(Transport):
             if answered:
                 return
             answered = True
+            self._unanswered.discard(connection)
             # Nothing of this connection may call back into Python once
             # it is answered: a socket being torn down (the server with
             # it, at exit) still emits, onto a half-destroyed object.
@@ -243,6 +245,10 @@ class QLocalSocketTransport(Transport):
             timeout.timeout.disconnect(answer)
             self._act_on(connection, timeout, handlers)
 
+        # Qt owns the connection, so nothing in Python need hold it, and
+        # the collector then clears `answer` while it is still connected:
+        # the next byte, or the timeout, crashed snipux.
+        self._unanswered.add(connection)
         connection.readyRead.connect(answer)
         # A probe hangs up without sending; no need to wait it out.
         connection.disconnected.connect(answer)

@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Fixed
+
+- **A rare crash of the running Snipux**, when something connected to it and was
+  slow to say what it wanted.
+
 ## 1.5.0 — 2026-11-28
 
 ### Added

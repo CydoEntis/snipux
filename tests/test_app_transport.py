@@ -1,3 +1,4 @@
+import gc
 import os
 import subprocess
 import sys
@@ -363,6 +364,26 @@ class TestSnipRequestProtocol:
         QApplication.processEvents()
 
         assert fired == [], "a liveness probe must not trigger a capture"
+
+    def test_a_connection_outlives_the_garbage_collector(self, tmp_path):
+        # It crashed the process: the collector took the handler from under
+        # a connection that had not sent anything yet.
+        name = f"snipux-test-gc-{tmp_path.name}"
+        server = QLocalSocketTransport(name)
+        assert server.try_claim()
+        fired = []
+        server.listen(lambda: fired.append(True), lambda: None, lambda path: None, lambda editor: None)
+        client = QLocalSocket()
+        client.connectToServer(name)
+        assert client.waitForConnected(500)
+        QTest.qWait(50)
+
+        gc.collect()
+        client.write(QLocalSocketTransport._REQUEST_BYTE)
+        client.flush()
+        QTest.qWait(100)
+
+        assert fired == [True]
 
     @skip_on_windows(
         "Client and server in one process. On Windows' named-pipe "
