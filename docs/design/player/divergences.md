@@ -99,7 +99,21 @@ that window has the title bar, the one Open… and the list of files, and the
 player keeps everything below (`WinWindow.embed`). Built directly, as the tests
 do, `PlayerWindow` is still the window the handoff draws.
 
-## 7. The player draws
+## 7. Pieces can be cut out of the middle
+
+The handoff's trim has a start and an end. The row has a third button after
+them, `Cut from here`, which becomes `Cut to here` until the cut is finished,
+and the rail draws each cut as a hatched red region with two edges to drag and a
+× to put it back. `TrimState.cuts` holds them, and every figure in the window
+(kept, cut, the transport's time) already reads from `TrimState`. Playing skips
+a cut; looking for its edges paused does not.
+
+`ffmpeg` drops the frames with `select` and closes the gap in `setpts`, after
+the ink, whose times are the source's. The sound is trimmed into pieces and
+joined, by the sample. Qt's exporters drop the frames as they are decoded, and
+`_SoundFeed` the samples.
+
+## 8. The player draws
 
 The handoff's player plays, trims, mutes and exports. It also has the image
 editor's Edit button now, and the same bar (`annotate.py`), over the transport.

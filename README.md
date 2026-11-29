@@ -595,10 +595,11 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Space` | Play / pause |
 | `I` | Set the start at the playhead |
 | `O` | Set the end at the playhead |
+| `X` | Cut out the middle: once where the cut starts, once where it ends |
 | `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
 | `L` | Loop the trimmed range |
-| `Esc` | Close an open menu |
+| `Esc` | Close an open menu, or drop a cut you have only started |
 
 **Export formats:**
 
@@ -608,6 +609,10 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | **MP4 (H.264)** | Plays anywhere. Slack, Teams, browsers. *(default)* |
 | **GIF** | Silent, loops. Big above ~10 seconds. |
 | **Current frame as PNG** | Just the frame under the playhead |
+
+You can cut out as many pieces as you like. Each is hatched on the timeline:
+drag its edges to change it, or press its × to put it back. Playing skips them,
+so what you watch is what you will export.
 
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.

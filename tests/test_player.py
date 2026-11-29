@@ -1968,6 +1968,268 @@ class TestWhenAMarkIsThere:
         ]
 
 
+class TestCuttingOutTheMiddle:
+    @staticmethod
+    def _state(*cuts, start=0.0, end=10.0):
+        return TrimState(
+            duration=10.0, start=start, end=end, cuts=list(cuts), fps=30.0
+        )
+
+    @pytest.fixture
+    def window(self, windows, tmp_path, exporting):
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        window.player.errorOccurred.disconnect()
+        window.resize(1000, 700)
+        window.show()
+        window.state.duration = window.state.end = 10.0
+        window.canvas.set_frame(_picture(), 4.0)
+        QApplication.processEvents()
+        return window
+
+    def test_what_is_kept_is_what_is_between(self):
+        state = self._state((2.0, 4.0), (6.0, 7.0))
+
+        assert state.segments == [(0.0, 2.0), (4.0, 6.0), (7.0, 10.0)]
+        assert state.gaps == [(2.0, 4.0), (6.0, 7.0)]
+        assert state.kept == 7.0 and state.cut == 3.0 and state.trimmed
+
+    def test_one_that_reaches_the_range_is_a_trim(self):
+        state = self._state((0.0, 2.0), (9.0, 10.0))
+
+        assert state.gaps == [] and state.span == (2.0, 9.0) and state.trimmed
+
+    def test_one_outside_the_range_is_nothing(self):
+        state = self._state((1.0, 2.0), start=3.0)
+
+        assert state.segments == [(3.0, 10.0)]
+
+    def test_one_frame_is_enough_to_be_a_cut(self):
+        assert self._state((5.0, 5.0 + 1 / 60)).trimmed
+
+    def test_two_that_meet_are_one(self):
+        state = self._state((2.0, 4.0))
+
+        assert state.cut_out(3.0, 5.0)
+        assert state.cut_out(1.0, 2.0)
+
+        assert state.cuts == [(1.0, 5.0)]
+
+    def test_there_is_always_something_left(self):
+        state = self._state((2.0, 4.0))
+
+        assert not state.cut_out(0.0, 9.9)
+        assert state.cuts == [(2.0, 4.0)]
+
+    def test_how_far_into_it_a_time_is(self):
+        state = self._state((2.0, 4.0))
+
+        assert [state.within(at) for at in (1.0, 3.0, 5.0)] == [1.0, 2.0, 3.0]
+
+    def test_a_frames_rounded_time_is_still_on_its_own_side(self):
+        state = self._state((2.0, 4.0))
+
+        assert state.in_gap(1.999) and not state.in_gap(3.999)
+
+    def test_x_twice_cuts_from_one_frame_to_another(self, window):
+        QTest.keyClick(window, Qt.Key.Key_X)
+        window.canvas.set_frame(_picture(), 6.0)
+        QTest.keyClick(window, Qt.Key.Key_X)
+
+        # Both of them, so to where the second one ends.
+        (cut,) = window.state.cuts
+        assert cut == pytest.approx((4.0, 6.0 + 1 / 30))
+        assert "Unsaved trim" in window.pending_label.text()
+        assert window._edit()[2] == (cut,)
+
+    def test_either_way_round(self, window):
+        window.mark_cut()
+        window.canvas.set_frame(_picture(), 2.0)
+        window.mark_cut()
+
+        assert window.state.cuts[0] == pytest.approx((2.0, 4.0 + 1 / 30))
+
+    def test_escape_forgets_one_that_was_started(self, window):
+        window.mark_cut()
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert window.isVisible() and window._cut_from is None
+
+        window.mark_cut()
+        assert window.state.cuts == [] and window._cut_from is not None
+
+    def test_one_that_leaves_nothing_is_refused_and_said(self, window):
+        window.canvas.set_frame(_picture(), 0.0)
+        window.mark_cut()
+        window.canvas.set_frame(_picture(), 9.9)
+        window.mark_cut()
+
+        assert window.state.cuts == []
+        assert "nothing" in window.status_label.text()
+
+    def test_reset_puts_it_all_back(self, window):
+        window.state.cut_out(2.0, 4.0)
+        window.mark_cut()
+
+        window.reset_trim()
+
+        assert window.state.cuts == [] and window._cut_from is None
+
+    def test_another_file_has_none(self, window, tmp_path):
+        window.state.cut_out(2.0, 4.0)
+        window.mark_cut()
+
+        window._load(_recording(tmp_path, "other.mp4"))
+
+        assert window.state.cuts == [] and window._cut_from is None
+
+    def test_playing_goes_past_it(self, window, monkeypatch):
+        window.state.cut_out(2.0, 4.0)
+        sought = []
+        monkeypatch.setattr(window, "_is_playing", lambda: True)
+        monkeypatch.setattr(window.player, "setPosition", sought.append)
+
+        window._on_position(1500)
+        window._on_position(2010)
+        window._on_position(2040)
+
+        # Once, to the middle of the first frame after it.
+        assert sought == [pytest.approx(4016, abs=1)]
+        assert window.state.position == 1.5
+
+    def test_looking_at_it_paused_does_not(self, window):
+        window.state.cut_out(2.0, 4.0)
+
+        window._on_position(3000)
+
+        assert window.state.position == 3.0
+
+    def test_a_step_is_over_it(self, window, monkeypatch):
+        window.state.cut_out(2.0, 4.0)
+        monkeypatch.setattr(window.player, "setPosition", lambda _ms: None)
+        window.state.position = 2.0 - 1 / 30
+
+        window.step_frame(1)
+        assert window.state.position == 4.0
+        window.step_frame(-1)
+        assert window.state.position == pytest.approx(2.0 - 1 / 30)
+
+    def test_an_edge_is_dragged_to_a_frame(self, rail):
+        rail.state.cuts = [(8.0, 12.0)]
+        y = tokens.PlayerMetric.RULER_H + 40
+        press = QPoint(round(rail.x_for(12.0)), y)
+
+        QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=press)
+        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.x_for(15.0)), y))))
+        QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=press)
+
+        ((start, end),) = rail.state.cuts
+        assert start == 8.0 and end == pytest.approx(15.0, abs=0.05)
+        assert (end * 30) == pytest.approx(round(end * 30))
+
+    def test_an_edge_stops_at_the_next_cut_and_before_its_own_other_edge(self, rail):
+        rail.state.cuts = [(8.0, 12.0), (14.0, 16.0)]
+        rail._drag, rail._dragged_cut = "cut-out", 0
+
+        rail._drag_cut(15.0)
+        assert rail.state.cuts[0][1] < 14.0
+        rail._drag_cut(1.0)
+        assert rail.state.cuts[0][1] > 8.0
+
+    def test_the_cross_puts_it_back(self, rail):
+        rail.state.cuts = [(8.0, 12.0)]
+        told = []
+        rail.trim_changed.connect(lambda: told.append(True))
+
+        QTest.mouseClick(
+            rail, Qt.MouseButton.LeftButton,
+            pos=rail._restore_rect((8.0, 12.0)).center().toPoint(),
+        )
+
+        assert rail.state.cuts == [] and told
+
+    def test_the_rail_shows_it(self, rail):
+        plain = rail.grab().toImage()
+        rail.state.cuts = [(8.0, 12.0)]
+        rail.set_pending_cut(14.0)
+
+        shown = rail.grab().toImage()
+
+        ratio = shown.devicePixelRatio()
+        y = round((tokens.PlayerMetric.RULER_H + 60) * ratio)
+        edge = round(rail.x_for(8.0) * ratio)
+        assert shown.pixelColor(edge, y) == QColor(tokens.PlayerColor.CUT_EDGE)
+        assert shown != plain
+
+    def _exporter(self, tmp_path, state, **more):
+        return _player_module.FfmpegExporter(
+            tmp_path / "in.mp4", tmp_path / "out.mp4", state, "mp4",
+            **{"muted": False, "binary": "/usr/bin/ffmpeg", "fps": 30.0, **more},
+        )
+
+    def test_ffmpeg_leaves_it_out_of_the_picture_and_the_sound(self, tmp_path):
+        args = self._exporter(tmp_path, self._state((2.0, 4.0)))._arguments()
+
+        graph = args[args.index("-filter_complex") + 1]
+        assert "select='not(gte(t,1.9867)*lt(t,3.9867))'" in graph
+        assert "setpts='PTS-(gte(T,3.9867)*2.0000)/TB'" in graph
+        assert "atrim=0.0000:1.9867" in graph and "atrim=3.9867:10.0000" in graph
+        assert "concat=n=2:v=0:a=1[sound]" in graph
+        assert args[args.index("-t") + 1] == "8.000"
+        assert [args[i + 1] for i, a in enumerate(args) if a == "-map"] == ["[out]", "[sound]"]
+
+    @pytest.mark.parametrize("more", [{"muted": True}, {"has_sound": False}])
+    def test_with_no_sound_to_write_none_is_named(self, tmp_path, more):
+        args = self._exporter(tmp_path, self._state((2.0, 4.0)), **more)._arguments()
+
+        assert "atrim" not in args[args.index("-filter_complex") + 1]
+        assert args.count("-map") == 1
+
+    def test_ink_goes_on_before_it_is_cut(self, tmp_path):
+        exporter = self._exporter(
+            tmp_path, self._state((2.0, 4.0)), marks=[_mark(Rectangle)], size=QSize(100, 60)
+        )
+        exporter._write_ink()
+        graph = exporter._arguments()
+        graph = graph[graph.index("-filter_complex") + 1]
+
+        assert graph.index("overlay") < graph.index("select=") < graph.index("scale=trunc")
+
+    def test_without_ffmpeg_the_frames_are_left_out_and_moved_up(self, tmp_path):
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            self._state((2.0, 4.0), start=1.0), muted=True,
+        )
+
+        assert exporter._offset(1.5) == pytest.approx(0.5)
+        assert exporter._offset(5.0) == pytest.approx(2.0)
+        assert exporter._length == pytest.approx(7.0)
+
+    def test_without_ffmpeg_the_sound_is_too(self):
+        numbered = TestTheSoundOfAnExportWithoutFfmpeg._numbered
+        feed = _player_module._SoundFeed(
+            Path("/none.mp4"), 0.0, 1.0, gaps=[(0.25, 0.45), (0.5, 0.6)]
+        )
+        feed._decoder.stop()
+        feed._decoder = _Sound(
+            [(numbered(n * 4800, 4800), n * 100_000) for n in range(10)]
+        )
+        into = _SoundInput()
+
+        feed.feed(into)
+
+        assert feed.done
+        assert into.sound == (
+            numbered(0, 12000) + numbered(21600, 2400) + numbered(28800, 19200)
+        )
+
+    def test_everything_cut_out_is_not_exported(self, window):
+        window.state.cuts = [(0.0, 10.0)]
+
+        window.run_export()
+
+        assert _FakeExporter.made == []
+        assert "nothing to export" in window.status_label.text()
+
+
 class TestInkForFfmpeg:
     SIZE = QSize(100, 60)
 
@@ -2124,13 +2386,14 @@ class _FakeExporter(QObject):
 
     def __init__(
         self, source, destination, state, format_id,
-        *, muted, binary, fps, marks=(), size=None, parent=None,
+        *, muted, binary, fps, marks=(), size=None, has_sound=True, parent=None,
     ):
         super().__init__(parent)
         self.marks, self.size = list(marks), size
         self.source, self.destination = source, destination
         self.format_id, self.muted = format_id, muted
         self.range = (state.start, state.end)
+        self.gaps = state.gaps
         type(self).made.append(self)
 
     def start(self) -> None:

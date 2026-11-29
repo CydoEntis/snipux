@@ -19,6 +19,9 @@ use it; the commit history has the detail.
   or fill in the style popover, or press Delete. Arrow keys nudge it, and a
   double-click edits the words of a label or callout. Every change can be
   undone.
+- **Cut out the middle of a recording.** Press `X` (or Cut from here) where the
+  cut starts and again where it ends. Playing skips what is cut, you can drag
+  its edges on the timeline, and its × puts it back.
 - **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
   on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same

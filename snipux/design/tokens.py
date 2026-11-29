@@ -1179,6 +1179,9 @@ class PlayerMetric:
     HANDLE_RADIUS    = 3
     PLAYHEAD_W       = 2
     RANGE_EDGE_W     = 2
+    CUT_GRAB         = 6           # either side of a cut's edge
+    CUT_HATCH        = 8           # between the lines over what is cut out
+    CUT_RESTORE_D    = 16          # the × that puts it back
     MIN_RANGE_S      = 0.5
 
     ROW_BTN_H        = 26          # Start here / End here / Reset
@@ -1212,6 +1215,10 @@ class PlayerColor:
 
     LANE_BAR         = "#4a505b"        # a mark's time, unselected
     LANE_BAR_ON      = "#a8e05f"        # the selected mark's
+
+    CUT_EDGE         = "#e0605a"        # a piece cut out of the middle
+    CUT_HATCH        = "#e0605a"        # at 45%
+    CUT_PENDING      = "#e0605a"        # at 25%, up to the playhead
 
     KEPT_FG          = "#c8d96a"        # "keeping 00:20"
     CUT_FG           = "#c8a54a"        # "-00:07 cut"
