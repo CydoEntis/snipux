@@ -39,6 +39,9 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **`snipux --remove` removes everything Snipux keeps**: its settings, hide
+  list, watermark image and logs as well. Your snips and recordings stay.
+
 - **History copies without an error.** Clicking an entry rebuilt the list
   under the click and reported an internal error. An entry whose file is gone
   now says so instead of "Copied to clipboard", and cards are no longer cut

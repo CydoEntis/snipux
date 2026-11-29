@@ -1752,6 +1752,40 @@ def forget_shortcut(config_dir: Path | None = None) -> bool:
     return True
 
 
+def remove_own_files(config_dir: Path | None = None) -> None:
+    """Delete what snipux keeps beside `config.json`, and the folder when
+    that leaves it empty: `--remove`'s last step, on every platform.
+
+    By name, not the folder whole: a file somebody else put there is not
+    ours to delete, and a snip or a recording never lives in it. The two
+    logs go last, since a note about anything failing before them is written
+    to one.
+    """
+    folder = config_path(config_dir).parent
+    kept = watermark_folder(config_dir)
+    paths = [hide_list_path(config_dir)]
+    name = load_watermark_image_name(config_dir)
+    if name is not None:
+        paths.append(kept / name)
+    if forget_shortcut(config_dir):
+        print(f"Removed {config_path(config_dir)}.")
+    for path in [*paths, folder / "crash.log", folder / "snipux.log"]:
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            # Printed, not noted: noting it would write snipux.log again.
+            print(f"Note: could not remove {path}: {exc}")
+        else:
+            print(f"Removed {path}.")
+    for emptied in (kept, folder):
+        try:
+            emptied.rmdir()
+        except OSError:
+            pass  # not there, or not empty and so not only ours
+
+
 def load_setup_complete(config_dir: Path | None = None) -> bool:
     """Whether desktop integration has already run once -- either an
     explicit `--setup`, or the app's own first-launch run of it (SNX-95).
@@ -2332,7 +2366,8 @@ def run_remove(
 ) -> int:
     """The body of `snipux --remove`: the exact counterpart to
     `run_setup()` -- deletes the desktop entry, the editor's entry, the
-    autostart entry, the installed icons, and the GNOME or Hyprland shortcut, so
+    autostart entry, the installed icons, the GNOME or Hyprland shortcut, and
+    snipux's own settings and logs, so
     `pipx uninstall snipux` afterwards leaves nothing behind (SNX-83).
 
     `applications_dir`/`autostart_dir`/`hicolor_dir` default to the same
@@ -2348,7 +2383,7 @@ def run_remove(
     backends, applied here so running `--remove` right before an uninstall
     can't itself fail the uninstall.
 
-    `forget_shortcut()` below deletes the whole `config.json`, not just the
+    `remove_own_files()` below deletes the whole `config.json`, not just the
     shortcut key -- which is also where `load_setup_complete()` records
     that desktop integration has already run (SNX-95), so that record goes
     away with it. That is what makes the next launch run first-launch setup
@@ -2370,10 +2405,6 @@ def run_remove(
     _remove_entry(autostart_dir, "autostart")
     remove_icons(hicolor_dir)
     print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir))
-    # The remembered shortcut is something --setup wrote outside the
-    # package too, so leaving it behind would be the same "dead leftover"
-    # SNX-83 exists to prevent.
-    if forget_shortcut(config_dir):
-        print(f"Removed {config_path(config_dir)}.")
+    remove_own_files(config_dir)
 
     return 0

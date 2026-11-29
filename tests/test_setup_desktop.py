@@ -779,6 +779,50 @@ class TestRunRemove:
         assert "Note: could not remove the desktop entry" in out
 
 
+class TestRemoveOwnFiles:
+    """`--remove` leaves nothing of snipux's behind, and nothing of anyone
+    else's gone."""
+
+    def _populated(self, tmp_path):
+        folder = setup_desktop.config_path(tmp_path).parent
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(b"picture")
+        assert setup_desktop.save_watermark_image(logo, tmp_path)
+        for name in ("hide-list.txt", "crash.log", "snipux.log"):
+            (folder / name).write_text("x", encoding="utf-8")
+        return folder
+
+    def test_every_file_snipux_keeps_goes_and_the_folder_with_them(self, tmp_path):
+        folder = self._populated(tmp_path)
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        left = [p for p in folder.rglob("*") if p.name != "logo.png"] if folder.exists() else []
+        assert left == []
+        assert (tmp_path / "logo.png").exists(), "only the copy is snipux's"
+
+    def test_a_file_that_is_not_ours_stays(self, tmp_path):
+        folder = self._populated(tmp_path)
+        (folder / "notes.txt").write_text("mine", encoding="utf-8")
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        assert (folder / "notes.txt").read_text(encoding="utf-8") == "mine"
+        assert not (folder / "hide-list.txt").exists()
+
+    def test_the_log_is_not_written_again_by_removing_it(self, tmp_path, monkeypatch):
+        folder = self._populated(tmp_path)
+        (folder / "hide-list.txt").unlink()
+        (folder / "hide-list.txt").mkdir()      # a file that cannot be unlinked
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        assert not (folder / "snipux.log").exists()
+
+    def test_nothing_there_is_no_failure(self, tmp_path):
+        setup_desktop.remove_own_files(tmp_path / "never")
+
+
 class TestRemoveIcons:
     def test_removes_every_installed_size_and_reports_it(self, tmp_path, capsys):
         hicolor_dir = tmp_path / "hicolor"

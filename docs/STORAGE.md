@@ -77,6 +77,10 @@ last_region                 recording_audio             watermark_kind
 editor_sidebar                                          watermark_text
 ```
 
+`snipux --remove` deletes `config.json`, `hide-list.txt`, the watermark copy
+and both logs, then the folder if nothing else is in it. Snips and recordings
+are never touched.
+
 ### Rules
 
 - **Read and write only through `setup_desktop.load_<key>` /

@@ -1309,7 +1309,7 @@ class WindowsPlatform(Platform):
         deletes the Start Menu shortcut, the Startup shortcut, the editor's
         Start Menu shortcut and "Open with" registrations, the generated
         `.ico`, the relocated portable-build copy (SNX-103), and
-        the remembered shortcut choice -- mirroring `setup_desktop.
+        snipux's own settings and logs -- mirroring `setup_desktop.
         run_remove()` step for step. Always returns 0, the same reasoning
         `run_remove()` states for its own return: every step already
         reports its own failure or absence as a note rather than raising.
@@ -1329,8 +1329,7 @@ class WindowsPlatform(Platform):
         _unregister_open_with()
         _remove_icon(_icon_path())
         _remove_stable_copy(_portable_exe_path())
-        if setup_desktop.forget_shortcut():
-            print(f"Removed {setup_desktop.config_path()}.")
+        setup_desktop.remove_own_files()
 
         return 0
 

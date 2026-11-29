@@ -681,8 +681,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "--remove",
         action="store_true",
         help="undo everything --setup did -- the desktop/Start Menu entry, "
-        "autostart entry, installed icons, bound shortcut and remembered "
-        "shortcut choice -- run this before `pipx uninstall snipux` so "
+        "autostart entry, installed icons and bound shortcut -- and delete "
+        "Snipux's settings, hide list, watermark image and logs. Your snips "
+        "and recordings are kept. Run this before `pipx uninstall snipux` so "
         "nothing is left behind",
     )
     group.add_argument(
