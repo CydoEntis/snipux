@@ -90,7 +90,7 @@ def desktop_windows(scene: desk.Scene):
     """The scene's windows as the platform would report them on a desktop
     with a browser open: Window, Active window and Browser all have
     something to take, the way they do on a real Windows session."""
-    from snipux.overlay import GeometryProvider
+    from snipux.capture import GeometryProvider
 
     windows = [
         ("Acme Analytics — Revenue", desk.REVENUE),

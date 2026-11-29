@@ -11,12 +11,8 @@ from PyQt6.QtWidgets import QApplication
 
 from snipux.capture import CaptureBackend, Frame
 from snipux.shapes import Rectangle
-from snipux.overlay import (
-    GeometryProvider,
-    OverlayWindow,
-    UnsupportedGeometryProvider,
-    placement,
-)
+from snipux.capture import GeometryProvider, UnsupportedGeometryProvider
+from snipux.overlay import OverlayWindow, placement
 
 
 BASE_COLOR = qRgb(10, 20, 30)

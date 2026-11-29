@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import QApplication
 
 from scrolling_support import Window, differing_rows, text_page
 from snipux.capture import BackendRegistry, CaptureBackend, CaptureError, Frame
-from snipux.scrolling import Progress, RegionGrabber, ScrollWatch, Worker, watching
+from snipux.scrolling import Progress, RegionGrabber, ScrollWatch, Worker
+from snipux.scrolling.joining import Joiner
 
 REGION = QRectF(0, 0, 300, 240)
 
@@ -182,7 +183,7 @@ class TestWatching:
         assert finished(watch).height() == 240 + 80
 
     def test_full_ends_the_grabbing(self, page, monkeypatch):
-        monkeypatch.setattr(watching.Joiner, "add", lambda self, frame: Progress.FULL)
+        monkeypatch.setattr(Joiner, "add", lambda self, frame: Progress.FULL)
         screen = Screen(page, [0])
         watch, seen = watch_of(screen), []
         watch.progressed.connect(lambda progress, screens: seen.append(progress))

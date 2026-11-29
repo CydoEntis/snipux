@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtGui import QImageReader
@@ -11,9 +12,13 @@ from snipux.app.notices import Notices
 from snipux.app.openable import editor_for
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.windows import present, release_closed
-from snipux.editor import EditorWindow
-from snipux.player import PlayerWindow
-from snipux.review import ReviewWindow
+
+# Imported where they are used: the editors are a third of Snipux, and nothing
+# needs them before the tray is up. `app.preloading` loads them once it is.
+if TYPE_CHECKING:
+    from snipux.editor import EditorWindow
+    from snipux.player import PlayerWindow
+    from snipux.review import ReviewWindow
 
 
 class EditorWindows(QObject):
@@ -42,6 +47,8 @@ class EditorWindows(QObject):
         present(window)
 
     def open_player(self, path: Path) -> None:
+        from snipux.player import PlayerWindow
+
         self.show_page(PlayerWindow(path))
 
     def open_path(self, path: Path) -> None:
@@ -72,6 +79,8 @@ class EditorWindows(QObject):
         reported by name instead of opening an empty window; nothing else
         here promises a format list of its own to keep in step with Qt's.
         """
+        from snipux.review import ReviewWindow
+
         reader = QImageReader(str(path))
         image = reader.read()
         if image.isNull():
@@ -85,10 +94,14 @@ class EditorWindows(QObject):
 
     @property
     def reviews(self) -> list[ReviewWindow]:
+        from snipux.review import ReviewWindow
+
         return self._open_pages(ReviewWindow)
 
     @property
     def players(self) -> list[PlayerWindow]:
+        from snipux.player import PlayerWindow
+
         return self._open_pages(PlayerWindow)
 
     @property
@@ -106,6 +119,8 @@ class EditorWindows(QObject):
 
     def _window(self) -> EditorWindow:
         if self.window is None:
+            from snipux.editor import EditorWindow
+
             window = EditorWindow(recent=self._saves.existing)
             window.exported.connect(self.exported)
             window.pageClosed.connect(release_closed)

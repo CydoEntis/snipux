@@ -29,7 +29,8 @@ from snipux.overlay import delivery as overlay_module
 from snipux.app.recorder.state import ActiveRecording
 from snipux.app.snip import timing
 from snipux.capture import BackendRegistry
-from snipux.overlay import GeometryProvider, OverlayWindow
+from snipux.capture import GeometryProvider
+from snipux.overlay import OverlayWindow
 
 
 class FakeGeometryProvider(GeometryProvider):

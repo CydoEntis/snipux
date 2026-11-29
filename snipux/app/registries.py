@@ -5,12 +5,13 @@ from __future__ import annotations
 from snipux import platform
 from snipux.capture import (
     BackendRegistry,
+    GeometryProvider,
     HyprlandWindowGeometryProvider,
+    UnsupportedGeometryProvider,
     WindowsWindowGeometryProvider,
     X11WindowGeometryProvider,
     XwininfoWindowGeometryProvider,
 )
-from snipux.overlay import GeometryProvider, UnsupportedGeometryProvider
 
 
 def build_default_registry() -> BackendRegistry:

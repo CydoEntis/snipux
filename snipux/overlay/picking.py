@@ -12,7 +12,7 @@ from PyQt6.QtCore import QPointF, QRectF, Qt
 
 from snipux import design
 from snipux.overlay.part import OverlayPart
-from snipux.overlay.providers import GeometryProvider, UnsupportedGeometryProvider
+from snipux.capture.geometry import GeometryProvider, UnsupportedGeometryProvider
 
 
 class Picking(OverlayPart):

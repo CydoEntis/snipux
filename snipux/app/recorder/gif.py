@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from snipux import output, setup_desktop
 from snipux.app.recents.saves import RecentSaves
@@ -12,7 +13,9 @@ from snipux.app.recorder import takes
 from snipux.app.recorder.finished import FinishedBar
 from snipux.app.recorder.landing import RecordingLander
 from snipux.app.recorder.state import RecordingState
-from snipux.player import FfmpegExporter, GifExporter, TrimState, system_ffmpeg
+
+if TYPE_CHECKING:
+    from snipux.player import FfmpegExporter, GifExporter
 
 # There is no ground-truth duration for the file being converted -- getting
 # one would mean decoding the recording first, the way the player does with a
@@ -135,6 +138,8 @@ class GifLander:
 
 
 def _exporter_for(source: Path, destination: Path) -> FfmpegExporter | GifExporter:
+    from snipux.player import FfmpegExporter, GifExporter, TrimState, system_ffmpeg
+
     state = TrimState(duration=_DURATION_CAP_S, start=0.0, end=_DURATION_CAP_S)
     binary = system_ffmpeg()
     if binary is not None:

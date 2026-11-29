@@ -9,7 +9,6 @@ from PyQt6.QtCore import QMarginsF, QRect, QRectF, QSize
 from PyQt6.QtGui import QGuiApplication
 
 from snipux import design, platform
-from snipux.overlay import other_screens_nearest_first
 
 
 def screen_for(rect: QRectF | None, geometries: list[QRectF]) -> QRectF | None:
@@ -74,18 +73,28 @@ def place_recording_hud(
     beside = _on_its_own_screen(rect, usable_area_for(screen), hud_size, margin)
     if beside:
         return _whole(beside[0])
-    # Nothing fits beside the recorded area on its own screen, which is the
-    # ordinary case for recording a whole monitor: top-centre is inside it
-    # and "below" falls off the bottom. A second monitor is then the best
-    # home there is -- it is guaranteed unfilmed, because only one screen
-    # is being recorded, and the bar is the only visible Stop there is.
-    #
-    # Without this a full-monitor recording had no Stop button at all, and
-    # was reported exactly that way: "theres no way to stop the recording,
-    # i dont even see the recording button".
+    return _on_another_screen(screen, geometries, rect, hud_size, margin)
+
+
+def _on_another_screen(
+    screen: QRectF, geometries: list[QRectF], rect: QRectF | None,
+    size: QSize, margin: float,
+) -> QRect | None:
+    """Nothing fits beside the recorded area on its own screen, which is the
+    ordinary case for recording a whole monitor: top-centre is inside it
+    and "below" falls off the bottom. A second monitor is then the best
+    home there is -- it is guaranteed unfilmed, because only one screen
+    is being recorded, and the bar is the only visible Stop there is.
+
+    Without this a full-monitor recording had no Stop button at all, and
+    was reported exactly that way: "theres no way to stop the recording,
+    i dont even see the recording button".
+    """
+    from snipux.overlay import other_screens_nearest_first
+
     for other in other_screens_nearest_first(screen, geometries, rect):
         usable = usable_area_for(other)
-        candidate = _top_centre(usable, hud_size, margin, inset=0.0)
+        candidate = _top_centre(usable, size, margin, inset=0.0)
         if _is_clear(candidate, usable, rect):
             return _whole(candidate)
     return None

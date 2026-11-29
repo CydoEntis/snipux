@@ -13,7 +13,7 @@ from PyQt6.QtGui import QImage
 from snipux import log
 
 from .grabbing import RegionGrabber
-from .joining import Joiner, Progress
+from .progress import Progress
 from .worker import Worker
 
 # Between the end of one grab and the next. Quick enough to see a page that
@@ -32,6 +32,9 @@ class ScrollWatch(QObject):
     finished = pyqtSignal(QImage)
 
     def __init__(self, grabber: RegionGrabber, parent: QObject | None = None):
+        # Here: a process that never takes one has no use for it.
+        from .joining import Joiner
+
         super().__init__(parent)
         self._grabber = grabber
         self._joiner = Joiner()

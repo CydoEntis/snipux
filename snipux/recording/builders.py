@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
-from .gnome import GnomeScreencastBackend
-from .gpu_screen_recorder import GpuScreenRecorderBackend
 from .registry import RecorderRegistry
-from .windows import WindowsRecorderBackend
+
+# Each platform's recorders are imported by its own builder: the other's are
+# never used, and QtMultimedia comes with some of them.
 
 
 def build_linux_registry() -> RecorderRegistry:
     """Linux recorders in preference order: Wayland tool, then GNOME."""
+    from .gnome import GnomeScreencastBackend
+    from .gpu_screen_recorder import GpuScreenRecorderBackend
+
     registry = RecorderRegistry()
     registry.add(GpuScreenRecorderBackend())
     registry.add(GnomeScreencastBackend())
@@ -21,6 +24,8 @@ def build_windows_registry() -> RecorderRegistry:
 
     One backend today, mirroring `build_linux_registry()`'s shape.
     """
+    from .windows import WindowsRecorderBackend
+
     registry = RecorderRegistry()
     registry.add(WindowsRecorderBackend())
     return registry

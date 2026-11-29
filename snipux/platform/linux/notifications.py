@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import html
 import os
 import threading
 
@@ -18,6 +17,8 @@ def _send_notification(title: str, message: str) -> None:
     try:
         with dbus.open_dbus_connection() as connection:
             # Imported here for the reason `dbus` gives.
+            import html
+
             from jeepney import DBusAddress, new_method_call
 
             interface = "org.freedesktop.Notifications"

@@ -14,10 +14,14 @@ from snipux import design, platform
 from snipux.app.controller import AppController
 from snipux.app.crashlog import install_crash_log
 from snipux.app.local_socket import QLocalSocketTransport
+from snipux.app.preloading import load_the_windows
 from snipux.app.registries import build_default_registry
 from snipux.app.transport import Transport
 from snipux.capture import BackendRegistry
 
+
+# Long enough for a snip asked for at launch to be on screen first.
+_PRELOAD_MS = 1000
 
 # The process's QApplication, kept alive here for as long as the process
 # lives. PyQt collects a QApplication nothing holds a Python reference to,
@@ -136,6 +140,7 @@ def _settle_in(controller: AppController) -> None:
     # overlay needs it. Once the loop is idle, so the first snip after
     # launch is not the one that pays for it.
     QTimer.singleShot(0, design.font_families)
+    QTimer.singleShot(_PRELOAD_MS, load_the_windows)
     # From the event loop: reaching it is what "it started" means.
     QTimer.singleShot(0, controller.confirm_update)
 

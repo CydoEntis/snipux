@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import threading
 import time
+from typing import TYPE_CHECKING
 
 from PyQt6.QtGui import QGuiApplication
 
@@ -16,9 +17,16 @@ from snipux.app.scrolling.flow import ScrollFlow
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.timing import SnipTiming
-from snipux.app.snip.warmup import build_an_unseen_overlay
-from snipux.capture import BackendRegistry, CaptureError, Frame, detect_session_type
-from snipux.overlay import GeometryProvider, OverlayWindow, open_overlay
+from snipux.capture import (
+    BackendRegistry,
+    CaptureError,
+    Frame,
+    GeometryProvider,
+    detect_session_type,
+)
+
+if TYPE_CHECKING:
+    from snipux.overlay import OverlayWindow
 
 
 class SnipFlow:
@@ -73,6 +81,8 @@ class SnipFlow:
         self.timing.note(requested, captured, time.perf_counter())
 
     def warm_up(self) -> None:
+        from snipux.app.snip.warmup import build_an_unseen_overlay
+
         if self._overlay.window is None:
             build_an_unseen_overlay(self._registry, self._geometry_provider)
 
@@ -123,6 +133,10 @@ class SnipFlow:
         """The overlay manages its own dismissal (Esc, Enter-to-copy, the
         bar's Copy/Save) and is already on screen when this returns, with any
         Wayland multi-monitor veil companions."""
+        # Imported with the first snip, or the warm-up that stands in for it:
+        # nothing before the tray is up needs an overlay.
+        from snipux.overlay import open_overlay
+
         return open_overlay(
             frame,
             self._screens.geometries(),

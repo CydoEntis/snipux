@@ -12,7 +12,9 @@ package as a module, and reach into it only when called.
 from .builders import build_linux_registry, build_windows_registry
 from .frame import Frame
 from .geometry import (
+    GeometryProvider,
     HyprlandWindowGeometryProvider,
+    UnsupportedGeometryProvider,
     WindowsWindowGeometryProvider,
     X11WindowGeometryProvider,
     XwininfoWindowGeometryProvider,
@@ -30,7 +32,9 @@ __all__ = [
     "CaptureBackend",
     "CaptureError",
     "Frame",
+    "GeometryProvider",
     "HyprlandWindowGeometryProvider",
+    "UnsupportedGeometryProvider",
     "UnsupportedPlatformBackend",
     "WindowsWindowGeometryProvider",
     "X11WindowGeometryProvider",

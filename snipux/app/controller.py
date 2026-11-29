@@ -38,8 +38,7 @@ from snipux.app.updating import arrival
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
-from snipux.capture import BackendRegistry
-from snipux.overlay import GeometryProvider
+from snipux.capture import BackendRegistry, GeometryProvider
 from snipux.recording import RecorderRegistry
 
 

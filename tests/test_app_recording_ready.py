@@ -19,8 +19,8 @@ from app_support import (
     make_transport_state,
     qapp,
 )
-from snipux import platform, setup_desktop
-from snipux.app.recorder import gif, menus
+from snipux import platform, player, setup_desktop
+from snipux.app.recorder import menus
 from snipux.app.recorder.placement import place_recording_hud
 from snipux.capture import BackendRegistry
 from snipux.design import tokens
@@ -542,7 +542,7 @@ class TestTheReadyBarPicksTheEnding:
     def _no_real_ffmpeg(self, monkeypatch):
         # The GIF row asks whether a system ffmpeg exists; a test must never
         # run a real one.
-        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
 
     @staticmethod
     def _open_destination_menu(controller):

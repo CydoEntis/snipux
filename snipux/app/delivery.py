@@ -11,7 +11,6 @@ from PyQt6.QtWidgets import QApplication
 from snipux import handoff
 from snipux.app.transport import Delivery
 from snipux.app.windows import present
-from snipux.editor import EditorWindow
 
 
 def report_delivery(delivery: Delivery) -> int:
@@ -59,6 +58,8 @@ def _open_editor_here(*, path: Path | None = None, older: bool) -> int:
     standalone: when it closes this process ends, and the old resident
     keeps the tray and the shortcut until it is restarted.
     """
+    from snipux.editor import EditorWindow
+
     if older:
         message = (
             "snipux: the Snipux that is already running is an older version, so "

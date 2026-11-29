@@ -9,12 +9,10 @@ from PyQt6.QtGui import QImage
 
 from snipux import log, output, platform, setup_desktop
 from snipux.app.notices import Notices
-from snipux.app.scrolling import hiding, messages
+from snipux.app.scrolling import messages
 from snipux.app.snip.captured import CapturedSnips
 from snipux.capture import Frame
-from snipux.overlay.sensitivecheck import solid_box
 from snipux.scrolling import ScrollRequest
-from snipux.shapes import render_selection
 
 
 class ScrollDelivery:
@@ -28,6 +26,8 @@ class ScrollDelivery:
         if not request.hide_sensitive:
             self._finish(picture, request)
             return
+        from snipux.app.scrolling import hiding
+
         self._notices.say(messages.CHECKING)
 
         def answered(rects: list[QRectF] | None, reason: str | None) -> None:
@@ -93,6 +93,9 @@ def _finished(picture: QImage, request: ScrollRequest, hidden: list[QRectF]) -> 
     from its top left corner."""
     if not hidden and request.watermark is None:
         return picture
+    from snipux.overlay.sensitivecheck import solid_box
+    from snipux.shapes import render_selection
+
     frame = Frame(
         image=picture,
         logical_origin=QPointF(0, 0),

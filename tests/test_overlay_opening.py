@@ -15,12 +15,8 @@ from snipux import platform
 from snipux import setup_desktop
 from snipux.capture import BackendRegistry, Frame
 from snipux.design import tokens
-from snipux.overlay import (
-    OverlayWindow,
-    UnsupportedGeometryProvider,
-    monitors,
-    open_overlay,
-)
+from snipux.capture import UnsupportedGeometryProvider
+from snipux.overlay import OverlayWindow, monitors, open_overlay
 
 from overlay_support import (
     _FailingCaptureBackend,

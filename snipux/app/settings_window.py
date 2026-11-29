@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import TYPE_CHECKING, Callable
 
 from snipux import log, report
 from snipux.app.crashlog import crash_log_path
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.windows import present
-from snipux.settings import SettingsDialog
+
+if TYPE_CHECKING:
+    from snipux.settings import SettingsDialog
 
 
 def report_problem() -> None:
@@ -31,6 +33,8 @@ class SettingsWindow:
     def open(self) -> None:
         """Show the Settings window, or raise the one already open."""
         if self.dialog is None or not self.dialog.isVisible():
+            from snipux.settings import SettingsDialog
+
             self._shortcut.note_what_is_bound()
             self.dialog = SettingsDialog(
                 on_saved=self._on_saved, on_report_problem=report_problem

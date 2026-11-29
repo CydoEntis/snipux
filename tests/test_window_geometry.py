@@ -433,7 +433,7 @@ class TestGeometryProviderSurface:
         # `GeometryProvider` later is one this test starts demanding on
         # its own -- including from a macOS provider that does not exist
         # yet.
-        from snipux.overlay import GeometryProvider
+        from snipux.capture import GeometryProvider
 
         return [
             name

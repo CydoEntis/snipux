@@ -21,7 +21,8 @@ from scrolling_support import (
     same_rows_page,
     text_page,
 )
-from snipux.scrolling.joining import Joiner, Progress, picture, row_limit
+from snipux.scrolling import Progress
+from snipux.scrolling.joining import Joiner, picture, row_limit
 
 WIDTH, ROWS = 800, 600
 

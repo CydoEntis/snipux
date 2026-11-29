@@ -10,10 +10,10 @@ frames themselves.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import Enum
 
 from PyQt6.QtGui import QImage
 
+from ..progress import Progress
 from .offsets import AT_REST, Verdict, find_offset, fit_near, settled
 from .picture import TallPicture
 from .seam import find_seam
@@ -28,17 +28,6 @@ _JOIN_SHARE = 0.3
 _DRIFT = 2
 # Two speeds this near each other, as a share, are one steady speed.
 _STEADY = 0.15
-
-
-class Progress(Enum):
-    """What one more frame did."""
-
-    STARTED = "started"
-    STILL = "still"
-    MOVED = "moved"
-    UNSURE = "unsure"
-    LOST = "lost"
-    FULL = "full"
 
 
 @dataclass(frozen=True)

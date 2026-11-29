@@ -513,3 +513,33 @@ class TestHandoff:
         monkeypatch.setattr(handoff.sys, "argv", ["snipux", "--snip"])
 
         assert getattr(handoff, entry)() == 0
+
+
+class TestStartingUp:
+    """What is left out of it: the tray is up before any of these is loaded."""
+
+    LATER = (
+        "snipux.annotate", "snipux.editor", "snipux.overlay", "snipux.player",
+        "snipux.review", "snipux.scrolling.joining", "snipux.settings",
+        "snipux.shapes", "snipux.toolbar",
+    )
+
+    def _loaded_by(self, statement):
+        code = (
+            f"import sys; {statement}; "
+            f"print(*[name for name in {self.LATER!r} if name in sys.modules])"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", code], capture_output=True, text=True, check=True
+        )
+        return result.stdout.split()
+
+    def test_no_window_is_loaded_to_start(self):
+        assert self._loaded_by("import snipux.app.entry") == []
+
+    def test_every_one_of_them_is_loaded_afterwards(self):
+        loaded = self._loaded_by(
+            "import snipux.app.entry, snipux.overlay; "
+            "from snipux.app.preloading import load_the_windows; load_the_windows()"
+        )
+        assert loaded == list(self.LATER)

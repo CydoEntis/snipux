@@ -9,7 +9,6 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.snip.open_overlay import OpenOverlay
-from snipux.review import ReviewWindow
 
 
 class CapturedSnips:
@@ -78,6 +77,8 @@ class CapturedSnips:
         self._review(image, None, unsaved=True)
 
     def _review(self, image, path: Path | None, *, unsaved: bool) -> None:
+        from snipux.review import ReviewWindow
+
         # A copy of the image, not the overlay's own: the overlay is about
         # to close, and `rendered_image()` hands back a QImage backed by
         # buffers it owns.

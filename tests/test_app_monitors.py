@@ -32,7 +32,7 @@ from snipux.capture import (
     X11WindowGeometryProvider,
     XwininfoWindowGeometryProvider,
 )
-from snipux.overlay import UnsupportedGeometryProvider
+from snipux.capture import UnsupportedGeometryProvider
 
 
 class TestBuildDefaultRegistry:

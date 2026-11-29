@@ -5,8 +5,8 @@ from __future__ import annotations
 from PyQt6.QtCore import QPointF, QSizeF
 from PyQt6.QtGui import QImage
 
-from snipux.capture import BackendRegistry, Frame
-from snipux.overlay import GeometryProvider, OverlayWindow
+from snipux.capture import BackendRegistry, Frame, GeometryProvider
+from snipux.overlay import OverlayWindow
 
 
 def build_an_unseen_overlay(

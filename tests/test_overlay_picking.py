@@ -20,7 +20,8 @@ from snipux.capture import (
     X11WindowGeometryProvider,
 )
 from snipux.design import tokens
-from snipux.overlay import GeometryProvider, OverlayWindow, UnsupportedGeometryProvider
+from snipux.capture import GeometryProvider, UnsupportedGeometryProvider
+from snipux.overlay import OverlayWindow
 from snipux.overlay.selectionframe import Handle
 
 from overlay_support import (

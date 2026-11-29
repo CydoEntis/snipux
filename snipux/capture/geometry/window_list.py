@@ -10,9 +10,7 @@ from PyQt6.QtCore import QPointF, QRectF
 class WindowList:
     """The windows on screen, asked for at most once per `_CACHE_SECONDS`.
 
-    Duck-types `overlay.GeometryProvider`'s shape (`is_available()`,
-    `window_at()`) without importing it, since `overlay` already imports
-    `Frame` from this package and importing back would create a cycle.
+    Duck-types `GeometryProvider`'s shape (`is_available()`, `window_at()`).
     """
 
     # overlay's window mode calls window_at() from mouseMoveEvent, i.e.

@@ -24,8 +24,8 @@ from app_support import (
     make_transport_state,
     qapp,
 )
-from snipux import output, platform, setup_desktop
-from snipux.app.recorder import gif, takes
+from snipux import output, platform, player, setup_desktop
+from snipux.app.recorder import takes
 from snipux.app.recorder.landing import finish_recording
 from snipux.app.recorder.placement import usable_area_for
 from snipux.capture import BackendRegistry
@@ -472,8 +472,8 @@ class TestAppControllerLandingRecordingAsGif:
     def test_the_conversion_goes_through_the_players_own_exporter(
         self, make_controller, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        monkeypatch.setattr(gif, "FfmpegExporter", _FakeFfmpegExporter)
+        monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(player, "FfmpegExporter", _FakeFfmpegExporter)
         controller, temp_path = self._start_a_gif_recording(
             make_controller, monkeypatch, tmp_path
         )
@@ -494,8 +494,8 @@ class TestAppControllerLandingRecordingAsGif:
         # Same AC as `save`'s own naming test: the real filename is the one
         # computation `preview_filename` does, not a second guess at it,
         # watched rather than recomputed for the reason that test explains.
-        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        monkeypatch.setattr(gif, "FfmpegExporter", _FakeFfmpegExporter)
+        monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(player, "FfmpegExporter", _FakeFfmpegExporter)
         produced = []
         real_preview_filename = setup_desktop.preview_filename
 
@@ -520,9 +520,9 @@ class TestAppControllerLandingRecordingAsGif:
     def test_without_ffmpeg_it_is_made_all_the_same(
         self, make_controller, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(gif, "system_ffmpeg", lambda: None)
+        monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
         monkeypatch.setattr(
-            gif, "GifExporter",
+            player, "GifExporter",
             lambda source, destination, state: _FakeFfmpegExporter(
                 source, destination, state, "gif", muted=True, binary=""
             ),
@@ -558,8 +558,8 @@ class TestAGifThatIsNotMade:
     @pytest.fixture(autouse=True)
     def _ffmpeg(self, monkeypatch):
         _SlowFfmpegExporter.made = []
-        monkeypatch.setattr(gif, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        monkeypatch.setattr(gif, "FfmpegExporter", _SlowFfmpegExporter)
+        monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(player, "FfmpegExporter", _SlowFfmpegExporter)
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
         )

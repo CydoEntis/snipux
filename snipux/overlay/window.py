@@ -33,7 +33,7 @@ from snipux.overlay.picking import Picking
 from snipux.overlay.pickpainting import PickPainter
 from snipux.overlay.placement import Placement
 from snipux.overlay.pointer import Pointer
-from snipux.overlay.providers import GeometryProvider
+from snipux.capture.geometry import GeometryProvider
 from snipux.overlay.reframing import Reframing
 from snipux.overlay.regiondrag import RegionDrag
 from snipux.overlay.scrolling import Scrolling
