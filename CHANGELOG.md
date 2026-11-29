@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.6.0 — 2026-11-29
+
 ### Added
 
 - **The portable `snipux.exe` updates itself on Windows.** Pick Update to X in
