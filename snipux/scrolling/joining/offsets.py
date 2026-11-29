@@ -13,14 +13,20 @@ from .standing import Bands, standing_cells, unmoved_bands
 # The share of what is compared that must agree for an offset to be believed;
 # the rest may be a video. A wrong offset gets a few hundredths by chance.
 _MIN_SHARE = 0.2
+# And after what so few cells might be off by.
+_MIN_TRUSTED = 0.1
 # What a page at rest gets, and one caught between two pixels never does.
 AT_REST = 0.6
+# And this much of it the very same.
+_IDENTICAL_AT_REST = 0.6
 # And of it all, how much must lie in one stretch that agrees throughout, and
 # in how many places something may not.
 _MIN_RUN = 0.25
 _MAX_STRETCHES = 3
 # How much worse the next best offset must be.
 _CLEAR_MARGIN = 0.1
+# And by how much more for every bit of the page that does not agree.
+_DOUBT = 1.5
 # Nearer than this, two offsets fit equally well, and only speed can tell.
 _EQUAL = 0.03
 # How much better a frame has to fit for having been caught between two pixels;
@@ -81,8 +87,16 @@ def find_offset(
     chosen = _choose(_fits(earlier, later), expected)
     if chosen is not None:
         return chosen
-    still = unchanged >= total / 2
-    return Offset(Verdict.STILL if still else Verdict.LOST)
+    if unchanged >= total / 2 and _has_stood_still(earlier, later):
+        return Offset(Verdict.STILL)
+    return Offset(Verdict.LOST)
+
+
+def _has_stood_still(earlier: FrameSignature, later: FrameSignature) -> bool:
+    """Whether what changed is in a place or two, and the rest where it was.
+    A list that jumped looks the same but for a label in every row."""
+    fit = fit_near(earlier, later, 0, standing=0, reach=0)
+    return fit is not None and fit.believable
 
 
 @dataclass(frozen=True)
@@ -94,6 +108,17 @@ class Fit:
     trusted: float
     # Whether it may be taken, or only stands against another being taken.
     believable: bool
+    # Whether most of it is the very same.
+    at_rest: bool
+
+    @property
+    def margin(self) -> float:
+        """How much worse the next best has to be. A page at rest agrees all
+        over but for what changes by itself, and the more of that there is,
+        the more likely it is only another row of the same list."""
+        if not self.at_rest:
+            return _CLEAR_MARGIN
+        return max(_CLEAR_MARGIN, _DOUBT * (1 - self.share))
 
 
 def fit_near(
@@ -114,15 +139,17 @@ def fit_near(
     )
     if exact is None:
         return None
-    patches = Overlap(earlier, later, exact.offset, standing).patches()
+    overlap = Overlap(earlier, later, exact.offset, standing)
+    patches = overlap.patches()
     share = patches.agreeing_share
     if share < _MIN_SHARE:
         return None
+    at_rest = overlap.identical_share >= _IDENTICAL_AT_REST
     believable = (
         patches.longest_run >= _MIN_RUN
-        and patches.wrong_stretches <= _MAX_STRETCHES
+        and patches.wrong_stretches(at_rest) <= _MAX_STRETCHES
     )
-    return Fit(exact.offset, share, exact.trusted(share), believable)
+    return Fit(exact.offset, share, exact.trusted(share), believable, at_rest)
 
 
 def _fits(earlier: FrameSignature, later: FrameSignature) -> list[Fit]:
@@ -153,7 +180,8 @@ def settled(
         return fit
     row = _row_of_identical(earlier, later, fit.rows, standing)
     if row is not None:
-        return fit_near(earlier, later, row, standing, reach=0) or fit
+        exact = fit_near(earlier, later, row, standing, reach=0)
+        return exact if exact and exact.trusted >= fit.trusted - _EQUAL else fit
     return _fit_between(earlier, later, fit, standing)
 
 
@@ -225,10 +253,10 @@ def _explains(earlier: FrameSignature, later: FrameSignature, offset: int) -> bo
 
 
 def _choose(found: list[Fit], expected: int | None) -> Offset | None:
-    if not found or found[0].trusted <= 0 or not found[0].believable:
+    if not found or found[0].trusted < _MIN_TRUSTED or not found[0].believable:
         return None
     best = found[0]
-    rivals = [each for each in found[1:] if each.trusted > best.trusted - _CLEAR_MARGIN]
+    rivals = [each for each in found[1:] if each.trusted > best.trusted - best.margin]
     if not rivals:
         return Offset(Verdict.MOVED, best.rows)
     equal = all(best.share - each.share <= _EQUAL for each in rivals)

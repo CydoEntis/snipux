@@ -183,7 +183,8 @@ class TestWhatChangesByItself:
         for rest in range(300, 2101, 300):
             tops += [rest - 120.4, rest - 33.6, rest]
         joiner, _ = join(window, tops)
-        assert joiner.finish().height() == ROWS + 2100
+        # To the row only where frames are: these are up to half of one off.
+        assert abs(joiner.finish().height() - (ROWS + 2100)) <= 3
 
     def test_a_picture_that_loads_late(self):
         page = text_page(WIDTH, 3000)
@@ -203,6 +204,18 @@ class TestRepeatingRows:
     def test_a_list(self, step):
         window = Window(list_page(WIDTH, 3000), ROWS)
         assert wrong_rows(window, down(window, step)) == []
+
+    def test_a_jump_to_rows_that_look_alike_is_said(self):
+        # A whole number of rows further on: only the labels differ.
+        window = Window(list_page(WIDTH, 4000), ROWS)
+        _, done = join(window, [0, 48 * 30])
+        assert done[-1] is Progress.LOST
+
+    def test_a_clock_ticking_on_a_list_is_not_a_jump(self):
+        page = list_page(WIDTH, 3000)
+        block = QRect(300, 200, 200, 60)
+        _, done = join(Window(page, ROWS, animated=block), [0, 0, 0])
+        assert done[1:] == [Progress.STILL] * 2
 
     def test_rows_all_the_same_are_never_guessed_at(self):
         window = Window(same_rows_page(WIDTH, 2400), ROWS)

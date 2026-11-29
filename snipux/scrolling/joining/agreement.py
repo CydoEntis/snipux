@@ -31,6 +31,9 @@ _PATCH_COLUMNS, _PATCH_ROWS = 12, 16
 _WELL, _EXACTLY = 0.6, 0.9
 # One below this is plainly wrong, and how much of a row of patches may be.
 _ROUGHLY, _SLIP = 0.5, 0.1
+# Where most of the page is the very same, what is not exact is wrong: a list
+# slid to another of its rows differs in one short label a row.
+_HARDLY = 0.02
 
 
 def _mark(gap: float, contrast: int) -> int:
@@ -113,10 +116,9 @@ class Patches:
         )
         return agreeing / (2 * total) if total else 0.0
 
-    @cached_property
-    def _rows(self) -> list[tuple[int, bool]]:
+    def _rows(self, right: float, slip: float) -> list[tuple[int, bool]]:
         """Each row of patches with anything in it: how much, and whether
-        enough of it is plainly wrong."""
+        more than `slip` of it is below `right`."""
         rows = []
         for start in range(0, len(self.contents), self.wide):
             contents = self.contents[start : start + self.wide]
@@ -125,10 +127,10 @@ class Patches:
             wrong = sum(
                 content
                 for level, content in zip(levels, contents)
-                if level < _ROUGHLY * content
+                if level < right * content
             )
             if total:
-                rows.append((total, wrong > _SLIP * total))
+                rows.append((total, wrong > slip * total))
         return rows
 
     @property
@@ -137,18 +139,22 @@ class Patches:
         patches where nothing disagrees."""
         runs = [
             sum(total for total, _ in run)
-            for wrong, run in groupby(self._rows, key=lambda row: row[1])
+            for wrong, run in _runs(self._rows(_ROUGHLY, _SLIP))
             if not wrong
         ]
         total = sum(self.contents)
         return max(runs, default=0) / total if total else 0.0
 
-    @property
-    def wrong_stretches(self) -> int:
+    def wrong_stretches(self, at_rest: bool) -> int:
         """In how many separate places down the frame something disagrees. A
         video or an advert is one each; a list slid to the wrong row has a
         label that does not match every few rows, however alike the rest."""
-        return sum(wrong for wrong, _ in groupby(self._rows, key=lambda row: row[1]))
+        right, slip = (_EXACTLY, _HARDLY) if at_rest else (_ROUGHLY, _SLIP)
+        return sum(wrong for wrong, _ in _runs(self._rows(right, slip)))
+
+
+def _runs(rows: list[tuple[int, bool]]):
+    return groupby(rows, key=lambda row: row[1])
 
 
 class Overlap:
