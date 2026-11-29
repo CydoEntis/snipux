@@ -125,14 +125,6 @@ class Chooser(QWidget):
     def hide_sensitive_available(self) -> bool:
         return self.row.hide_flag.is_available()
 
-    # Read by test_overlay.py, which asks what the overlay told its chooser.
-    @property
-    def _browser_available(self) -> bool:
-        return self._choices.browser_available
-
-    def _unavailable_reason(self, mode: str) -> str | None:
-        return self._choices.unavailable_reason(mode)
-
     def set_mode(self, mode: str, *, announce: bool = True) -> None:
         """Adopt `mode`, and by default announce it. Never arms it.
 

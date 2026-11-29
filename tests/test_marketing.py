@@ -48,7 +48,7 @@ def test_the_hero_blacks_out_the_email(ocr_restored):
     desk = scene.build_scene()
     overlay = shots.annotated_overlay(desk)
     try:
-        boxes = [mark for mark in overlay.marks if isinstance(mark, Redact)]
+        boxes = [mark for mark in overlay.ink.marks if isinstance(mark, Redact)]
         image = shots.compose(overlay)
     finally:
         shots.close_all()

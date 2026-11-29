@@ -494,9 +494,9 @@ def _fresh_watermark_session():
     try:
         yield
     finally:
-        overlay = sys.modules.get("snipux.overlay")
-        if overlay is not None:
-            overlay.watermark_session = overlay.WatermarkChoice()
+        watermarking = sys.modules.get("snipux.overlay.watermarking")
+        if watermarking is not None:
+            watermarking.watermark_session = watermarking.WatermarkChoice()
 
 
 @pytest.fixture(autouse=True)

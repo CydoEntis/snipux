@@ -6,10 +6,10 @@ the monitor under it and the rects of whatever chrome is showing -- so
 `OverlayWindow` gathers those, asks here, and paints the answer. Nothing
 here holds state or knows about a window.
 
-Separate from `overlay.py` because the placement is its own small problem
+Separate from the overlay's window because the placement is its own small problem
 with its own history (#106: the loupe used to open under the bar), and it
 reads more easily away from the event handling that feeds it. Nothing in
-this module imports `overlay.py`.
+this module imports the overlay's window.
 
 Coordinates: the pointer, the monitor, the chrome rects and the rects
 returned are all in the caller's window-local logical pixels. Only
@@ -34,7 +34,7 @@ LOUPE_OFFSET = QPointF(20.0, 20.0)
 LOUPE_CROSSHAIR_COLOR = QColor(255, 0, 0)
 
 
-def _hex_of(colour: QColor) -> str:
+def hex_of(colour: QColor) -> str:
     """`colour` as a lowercase `#rrggbb` string -- the eyedropper's own
     format, spelled out explicitly rather than trusted to `QColor.name()`,
     whose case is a Qt implementation detail this ticket's "lowercase" is
@@ -88,7 +88,7 @@ def rects(
     cursor: QPointF, readout_size: QSizeF, monitor: QRectF, chrome: list[QRectF]
 ) -> tuple[QRectF, QRectF]:
     """Where the loupe box and its hex chip go for a pointer at `cursor`,
-    both as logical rects in `cursor`'s own space (#106). `monitor` is the
+    both as logical rects in `cursor`'s own space. `monitor` is the
     monitor under the pointer and `chrome` every piece of chrome that is
     showing, in that space too.
 

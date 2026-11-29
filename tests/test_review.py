@@ -24,7 +24,7 @@ from snipux import review as review_module
 from snipux import setup_desktop, shapes
 from snipux.design import tokens
 from snipux.marks import MarkStore, session_styles
-from snipux.overlay import FloatingBar
+from snipux.toolbar import FloatingBar
 from snipux.review import ImageCanvas, ReviewWindow
 
 
@@ -1826,10 +1826,11 @@ class TestNoSecondWatermark:
         assert window._bar._watermark.isHidden()
 
     def test_its_export_is_not_stamped_even_with_the_watermark_on(self):
-        from snipux import overlay, setup_desktop
+        from snipux import setup_desktop
+        from snipux.overlay import watermarking
 
         setup_desktop.save_watermark_text("acme")
-        overlay.watermark_session.enabled = True
+        watermarking.watermark_session.enabled = True
         window = ReviewWindow(make_image())
 
         assert window._canvas.rendered_image() == make_image()

@@ -754,12 +754,12 @@ class TestARefusedRecordingAnswersNo:
         overlay = OverlayWindow(
             make_capture_frame(), on_recording_requested=controller.recording.request
         )
-        overlay._chooser.set_kind("record")
+        overlay.chooser.set_kind("record")
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        overlay._commit_selection(QRect(10, 20, 60, 40))
+        overlay.commit_selection(QRect(10, 20, 60, 40))
 
-        assert overlay._armed_for_recording is False
-        assert overlay._chooser.tab.isVisible()
+        assert overlay.recording.armed is False
+        assert overlay.chooser.tab.isVisible()
         overlay.close()

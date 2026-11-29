@@ -7,10 +7,10 @@ whatever space the caller keeps it in, which for `OverlayWindow` is its own
 window-local logical pixels -- and returns a path, a rect or a `Handle` in
 that same space. Nothing here holds state, paints, or knows about a window.
 
-Separate from `overlay.py` because it is the one part of selection that is
+Separate from the overlay's window because it is the one part of selection that is
 pure arithmetic: `OverlayWindow` decides what the selection *is* and what a
 press on a handle means, and asks this module only where things are.
-Nothing in this module imports `overlay.py`.
+Nothing in this module imports the overlay's window.
 """
 
 from __future__ import annotations
@@ -43,27 +43,27 @@ class Handle(Enum):
     RIGHT = "right"
 
 
-_CORNER_HANDLES = (
+CORNER_HANDLES = (
     Handle.TOP_LEFT,
     Handle.TOP_RIGHT,
     Handle.BOTTOM_LEFT,
     Handle.BOTTOM_RIGHT,
 )
-_EDGE_HANDLES = (Handle.TOP, Handle.BOTTOM, Handle.LEFT, Handle.RIGHT)
+EDGE_HANDLES = (Handle.TOP, Handle.BOTTOM, Handle.LEFT, Handle.RIGHT)
 
 # Which edge(s) a handle drags. A corner handle frees the two perpendicular
 # edges that meet at it; an edge handle frees just its own. Every other edge
 # is the anchor for that handle's drag and is never written during it -- this
 # is what "the opposite edge/corner stays anchored" (the re-framing
 # acceptance criteria) reduces to in _resize_selection below.
-_LEFT_HANDLES = (Handle.TOP_LEFT, Handle.BOTTOM_LEFT, Handle.LEFT)
-_RIGHT_HANDLES = (Handle.TOP_RIGHT, Handle.BOTTOM_RIGHT, Handle.RIGHT)
-_TOP_HANDLES = (Handle.TOP_LEFT, Handle.TOP_RIGHT, Handle.TOP)
-_BOTTOM_HANDLES = (Handle.BOTTOM_LEFT, Handle.BOTTOM_RIGHT, Handle.BOTTOM)
+LEFT_HANDLES = (Handle.TOP_LEFT, Handle.BOTTOM_LEFT, Handle.LEFT)
+RIGHT_HANDLES = (Handle.TOP_RIGHT, Handle.BOTTOM_RIGHT, Handle.RIGHT)
+TOP_HANDLES = (Handle.TOP_LEFT, Handle.TOP_RIGHT, Handle.TOP)
+BOTTOM_HANDLES = (Handle.BOTTOM_LEFT, Handle.BOTTOM_RIGHT, Handle.BOTTOM)
 
 # nwse-resize / nesw-resize on corners, ns-resize / ew-resize on edges, per
 # the README's "Selection frame" section.
-_HANDLE_CURSORS = {
+HANDLE_CURSORS = {
     Handle.TOP_LEFT: Qt.CursorShape.SizeFDiagCursor,
     Handle.BOTTOM_RIGHT: Qt.CursorShape.SizeFDiagCursor,
     Handle.TOP_RIGHT: Qt.CursorShape.SizeBDiagCursor,
@@ -80,7 +80,7 @@ def _l_bracket_local_path(length: float, thickness: float, radius: float) -> QPa
     `(0, 0, length, length)`, with only the outer corner -- (0, 0), the tip
     that points away from the selection -- rounded.
 
-    Canonical shape that `OverlayWindow._bracket_path` mirrors via
+    Canonical shape that `OverlayWindow.selection.bracket_path` mirrors via
     `QTransform` for the other three corners, rather than re-deriving the
     same outline four times: the design is symmetric across both axes (see
     the reference's four corner `<div>`s, which differ only in which two
@@ -200,10 +200,10 @@ def handle_at(selection: QRectF, pos: QPointF) -> Handle | None:
     hit target and an edge handle's rect into overlap, and the corner
     bracket is the more specific, visually on-top target of the two.
     """
-    for handle in _CORNER_HANDLES:
+    for handle in CORNER_HANDLES:
         if corner_hit_rect(selection, handle).contains(pos):
             return handle
-    for handle in _EDGE_HANDLES:
+    for handle in EDGE_HANDLES:
         if edge_handle_rect(selection, handle).contains(pos):
             return handle
     return None

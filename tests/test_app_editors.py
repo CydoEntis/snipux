@@ -22,7 +22,8 @@ from app_support import (
     make_transport_state,
     qapp,
 )
-from snipux import overlay as overlay_module, setup_desktop
+from snipux import setup_desktop
+from snipux.overlay import delivery as overlay_module
 from snipux.capture import BackendRegistry
 
 
@@ -44,7 +45,7 @@ class TestReviewWindowIntegration:
         controller.start_capture()
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert controller.editors.reviews == []
 
@@ -54,7 +55,7 @@ class TestReviewWindowIntegration:
         controller.start_capture()
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert len(controller.editors.reviews) == 1
 
@@ -79,7 +80,7 @@ class TestReviewWindowIntegration:
         controller = self._controller(make_controller)
         controller.start_capture()
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
         assert controller.editors.reviews == []
 
         enabled[0] = True
@@ -90,7 +91,7 @@ class TestReviewWindowIntegration:
         controller.overlay.window.close()
         controller.start_capture()
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert len(controller.editors.reviews) == 1
 
@@ -100,8 +101,8 @@ class TestReviewWindowIntegration:
         controller.start_capture()
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.copy()
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
+        controller.overlay.window.delivery.copy()
 
         assert len(controller.editors.reviews) == 2
 
@@ -111,7 +112,7 @@ class TestReviewWindowIntegration:
         controller = self._controller(make_controller)
         controller.start_capture()
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         controller.editors.reviews[0].close()
 

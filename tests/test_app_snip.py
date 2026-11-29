@@ -24,7 +24,8 @@ from app_support import (
     make_transport_state,
     qapp,
 )
-from snipux import log, output, overlay as overlay_module, platform, setup_desktop
+from snipux import log, output, platform, setup_desktop
+from snipux.overlay import delivery as overlay_module
 from snipux.app.recorder.state import ActiveRecording
 from snipux.app.snip import timing
 from snipux.capture import BackendRegistry
@@ -149,7 +150,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller.overlay.window.hints_enabled is True
+        assert controller.overlay.window.notices.hints_enabled is True
 
     def test_start_capture_passes_the_controllers_geometry_provider_to_the_overlay(
         self, make_controller
@@ -167,7 +168,7 @@ class TestAppControllerCapture:
 
         # Identity, not just type: proves the *injected* provider reached
         # the overlay rather than some default of OverlayWindow's own.
-        assert controller.overlay.window._geometry_provider is provider
+        assert controller.overlay.window.picking.provider is provider
 
     def test_start_capture_prefetches_desktop_state_beside_the_screenshot(
         self, make_controller, monkeypatch
@@ -220,7 +221,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller.overlay.window._geometry_provider is controller.snips._geometry_provider
+        assert controller.overlay.window.picking.provider is controller.snips._geometry_provider
 
     def test_start_capture_passes_the_controllers_registry_to_the_overlay(self, make_controller):
         # OverlayWindow re-grabs through this same registry for its own
@@ -235,7 +236,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller.overlay.window._registry is registry
+        assert controller.overlay.window.delayed.registry is registry
 
     def test_start_capture_is_a_noop_while_the_overlay_is_already_open(self, make_controller):
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
@@ -327,7 +328,7 @@ class TestAppControllerOverlayDismissal:
     isVisible()`) refused every later Snip request for the rest of the
     session, the instant a user pressed Copy or Save once. Drives the real
     floating-bar buttons through a real, controller-opened overlay -- not
-    `overlay.copy()`/`overlay.save()` called directly, since the bug was
+    `overlay.delivery.copy()`/`overlay.delivery.save()` called directly, since the bug was
     specifically in what clicking the button did (or didn't) to the window,
     not in `copy()`/`save()`'s own flatten-and-emit behaviour, which
     test_overlay.py already covers.
@@ -354,7 +355,7 @@ class TestAppControllerOverlayDismissal:
 
         # The overlay's bar leads with a split action now, not a pair of
         # icon buttons; its face fires whichever destination it shows.
-        first_overlay._bar._action.activated.emit("Copy")
+        first_overlay.bar._action.activated.emit("Copy")
 
         # The bug: this used to still be `first_overlay`, still isVisible(),
         # forever -- so the request below was silently swallowed.
@@ -371,7 +372,7 @@ class TestAppControllerOverlayDismissal:
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
         controller, first_overlay = self._start_capture_with_selection(make_controller)
 
-        first_overlay._bar._action.activated.emit("Save")
+        first_overlay.bar._action.activated.emit("Save")
 
         assert controller.overlay.window is None
 
@@ -412,7 +413,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert said == ["Copied to clipboard"]
 
@@ -434,7 +435,7 @@ class TestACaptureIsConfirmed:
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
         QGuiApplication.clipboard().clear()
 
-        controller.overlay.window.save()
+        controller.overlay.window.delivery.save()
 
         assert len(said) == 1
         assert "Could not save" in said[0] and "access denied" in said[0]
@@ -460,7 +461,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.save()
+        controller.overlay.window.delivery.save()
 
         assert any("Could not save" in line for line in said)
         assert len(controller.editors.reviews) == 1
@@ -478,7 +479,7 @@ class TestACaptureIsConfirmed:
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
 
-        controller.overlay.window._commit_selection(QRect(10, 10, 100, 80))
+        controller.overlay.window.commit_selection(QRect(10, 10, 100, 80))
 
         assert said == ["Copied to clipboard"]
 
@@ -492,7 +493,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.save()
+        controller.overlay.window.delivery.save()
 
         assert len(said) == 1
         # The configured save folder -- `_recordings_land_in_a_temp_folder`
@@ -528,7 +529,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller.overlay.window.set_selection(QRect(10, 10, 100, 80))
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert len(controller.editors.reviews) == 1
         assert said == []
@@ -588,7 +589,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         controller = self._controller(make_controller)
         overlay, said = self._snip(controller, monkeypatch, "edit")
 
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
 
         assert controller.overlay.window is None
         assert said == []
@@ -608,7 +609,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         controller = self._controller(make_controller)
         overlay, said = self._snip(controller, monkeypatch, "edit")
 
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
         writing.go.set()
         self._landed()
 
@@ -622,7 +623,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         controller = self._controller(make_controller)
         overlay, _said = self._snip(controller, monkeypatch, "edit")
 
-        overlay._bar.openRequested.emit()
+        overlay.bar.openRequested.emit()
         assert controller.editors.reviews == []
         writing.go.set()
         self._landed()
@@ -637,7 +638,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
     ):
         controller = self._controller(make_controller)
         overlay, _said = self._snip(controller, monkeypatch, "edit")
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
         # The next snip is already open, and headed for the review window,
         # when the first one's file lands.
         newer, _ = self._snip(controller, monkeypatch, "review")
@@ -656,7 +657,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         overlay, said = self._snip(controller, monkeypatch, "edit")
         QGuiApplication.clipboard().clear()
 
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
         writing.go.set()
         self._landed()
 
@@ -695,19 +696,19 @@ class TestChooserKindIntegration:
 
         controller.start_capture()
 
-        assert controller.overlay.window._chooser.kind == "stills"
+        assert controller.overlay.window.chooser.kind == "stills"
 
     def test_the_snip_after_a_recording_one_opens_on_stills_again(self, make_controller):
         # The side is deliberately not remembered: a snip that starts filming
         # because the session before was a recording is the bug this stops.
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller.overlay.window._chooser.set_kind("record")
+        controller.overlay.window.chooser.set_kind("record")
         controller.overlay.window.close()
 
         controller.start_capture()
 
-        assert controller.overlay.window._chooser.kind == "stills"
+        assert controller.overlay.window.chooser.kind == "stills"
 
 
 class TestASecondRequestSurfacesTheOverlay:
@@ -807,7 +808,7 @@ class TestTheHotkeyCannotBeLeftDead:
         monkeypatch.setattr(overlay, "replace_frame", broken)
 
         with pytest.raises(ValueError):
-            overlay._finish_delayed_capture()
+            overlay.delayed.finish()
 
         assert controller.overlay.window is None
 
@@ -863,9 +864,9 @@ class TestTheChoosersOutcomeWins:
         self, make_controller, monkeypatch
     ):
         controller = self._controller(make_controller, monkeypatch, stored_review=False)
-        controller.overlay.window._chooser.set_after("review")
+        controller.overlay.window.chooser.set_after("review")
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert len(controller.editors.reviews) == 1
 
@@ -874,9 +875,9 @@ class TestTheChoosersOutcomeWins:
         self, make_controller, monkeypatch, outcome
     ):
         controller = self._controller(make_controller, monkeypatch, stored_review=True)
-        controller.overlay.window._chooser.set_after(outcome)
+        controller.overlay.window.chooser.set_after(outcome)
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert controller.editors.reviews == []
 
@@ -889,6 +890,6 @@ class TestTheChoosersOutcomeWins:
 
         assert controller.overlay.window.outcome == "review"
 
-        controller.overlay.window.copy()
+        controller.overlay.window.delivery.copy()
 
         assert len(controller.editors.reviews) == 1
