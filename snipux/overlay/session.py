@@ -66,19 +66,20 @@ class Session(OverlayPart):
 
     def set_active(self, active: bool) -> None:
         """Show chrome only on the window the session is on."""
+        window = self.window
         self.active = bool(active)
         if not active:
-            self.window.selection_painter.ants_timer.stop()
-            self.window.menus.hide_all()
-            self.window.notices.hide()
-            self.window.chooser.hide_all()
+            window.selection_painter.ants_timer.stop()
+            window.menus.hide_all()
+            window.notices.hide()
+            window.chooser.hide_all()
             return
-        if not self.window.isVisible():
+        if not window.isVisible():
             return
-        self.window.selection_painter.ants_timer.start()
-        self.window.bar_host.sync()
-        self.window.notices.show()
-        self.window.choosing.sync()
+        window.selection_painter.ants_timer.start()
+        window.bar_host.sync()
+        window.notices.show()
+        window.choosing.sync()
 
     def adopt(self, other: OverlayWindow) -> None:
         """Continue `other`'s uncommitted state on this output.

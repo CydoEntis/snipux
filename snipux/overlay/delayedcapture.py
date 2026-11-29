@@ -38,7 +38,7 @@ class DelayedCapture(OverlayPart):
         # The pause between the countdown going and the grab.
         self.clear_timer: QTimer | None = None
 
-    def start(self, mode: str, region: "QRectF | None" = None) -> None:
+    def start(self, mode: str, region: QRectF | None = None) -> None:
         """Take the overlay off the screen, synchronously, and start counting.
 
         `mode` is dispatched again over the fresh frame. `region` is a rectangle

@@ -12,7 +12,6 @@ from snipux.overlay.selectionframe import HANDLE_CURSORS, Handle
 
 
 class Pointer(OverlayPart):
-
     def press(self, event: QMouseEvent) -> None:
         window = self.window
         if not window.session.accepts(replace_selection=True):
@@ -118,11 +117,12 @@ class Pointer(OverlayPart):
         One covering the whole monitor leaves no outside to press. Esc, or
         Region from the row, lets it go (`picking.dispatch`).
         """
-        if self.window.selection.rect is None or not QRectF(self.window.selection.rect).contains(pos):
+        window = self.window
+        if window.selection.rect is None or not QRectF(window.selection.rect).contains(pos):
             return False
-        if not self.window.selection.recalled:
+        if not window.selection.recalled:
             return True
-        return self.window.tools.in_hand() and self.window.chooser.kind != "record"
+        return window.tools.in_hand() and window.chooser.kind != "record"
 
     def move(self, event: QMouseEvent) -> bool:
         """Whether the event goes on to `QWidget` as well."""
@@ -210,12 +210,13 @@ class Pointer(OverlayPart):
         self.end_drags(event.position())
 
     def _dragging(self) -> bool:
+        window = self.window
         return (
-            self.window.ink.in_progress is not None
-            or self.window.ink.erasing
-            or self.window.reframing.handle is not None
-            or self.window.region_drag.is_active
-            or self.window.bar.is_dragging
+            window.ink.in_progress is not None
+            or window.ink.erasing
+            or window.reframing.handle is not None
+            or window.region_drag.is_active
+            or window.bar.is_dragging
         )
 
     def end_drags(self, pos: QPointF | None = None) -> None:

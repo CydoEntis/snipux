@@ -7,7 +7,6 @@ from snipux.overlay.part import OverlayPart
 
 
 class BarHost(OverlayPart):
-
     def connect(self) -> None:
         """Bound methods, never lambdas: one holding the window, kept by a
         bar the window owns, is a cycle Python cannot see into, and the
@@ -99,5 +98,6 @@ class BarHost(OverlayPart):
         )
 
     def sync_history(self) -> None:
-        self.window.bar.set_undo_enabled(self.window.ink.can_undo)
-        self.window.bar.set_redo_enabled(self.window.ink.can_redo)
+        window = self.window
+        window.bar.set_undo_enabled(window.ink.can_undo)
+        window.bar.set_redo_enabled(window.ink.can_redo)

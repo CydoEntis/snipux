@@ -70,15 +70,17 @@ class Hiding(OverlayPart):
         self.discard()
         self._unsaid = None
 
-    def _selection_crop(self) -> "tuple[QRectF, Frame] | None":
+    def _selection_crop(self) -> tuple[QRectF, Frame] | None:
         """The selection, window-local, and its own pixels out of the frozen frame
         at capture resolution -- never the live screen. None without one.
         """
-        if self.window.selection.rect is None:
+        window = self.window
+        if window.selection.rect is None:
             return None
-        selection = QRectF(self.window.selection.rect)
-        cropped = self.window.desk.frame.crop(selection.translated(self.window.desk.frame.logical_origin))
-        if cropped.image.isNull() or cropped.logical_size.width() <= 0 or cropped.logical_size.height() <= 0:
+        selection = QRectF(window.selection.rect)
+        cropped = window.desk.frame.crop(selection.translated(window.desk.frame.logical_origin))
+        size = cropped.logical_size
+        if cropped.image.isNull() or size.width() <= 0 or size.height() <= 0:
             return None
         return selection, cropped
 
@@ -177,11 +179,12 @@ class Hiding(OverlayPart):
         the read never saw; one only moved inside what was read costs no
         second read.
         """
-        if self.window.selection.rect is None or not self.window.chooser.hide_sensitive:
+        window = self.window
+        if window.selection.rect is None or not window.chooser.hide_sensitive:
             return False
-        if self.window.chooser.kind == "record" or not platform.current.recognizes_text():
+        if window.chooser.kind == "record" or not platform.current.recognizes_text():
             return False
-        selection = QRectF(self.window.selection.rect)
+        selection = QRectF(window.selection.rect)
         return not any(
             read is not None and read.contains(selection)
             for read in (self._checked, self._waived)
@@ -207,6 +210,7 @@ class Hiding(OverlayPart):
         is the only thing that will read it; mid-pick or mid-drag there is none
         yet, and the commit will.
         """
+        window = self.window
         if not on:
             check = self.check
             held = None if check is None else check.then
@@ -217,9 +221,9 @@ class Hiding(OverlayPart):
                 held()
             return
         if (
-            self.window.picking.window_armed
-            or self.window.picking.monitor_armed
-            or self.window.region_drag.is_active
+            window.picking.window_armed
+            or window.picking.monitor_armed
+            or window.region_drag.is_active
             or not self._unchecked()
         ):
             return
@@ -257,10 +261,11 @@ class Hiding(OverlayPart):
     def _show_checking_notice(self) -> None:
         """Say a read is out, for as long as it is: the toast's own timer
         is stopped, and what the read comes back with replaces it."""
-        if not self.window.isVisible():
+        window = self.window
+        if not window.isVisible():
             return
-        self.window.notices.say("blur", self._CHECKING_NOTICE)
-        self.window.notices.toast._timer.stop()
+        window.notices.say("blur", self._CHECKING_NOTICE)
+        window.notices.toast._timer.stop()
 
     def _hide_checking_notice(self) -> None:
         if self.window.notices.toast._text_label.text() == self._CHECKING_NOTICE:
@@ -318,15 +323,16 @@ class Hiding(OverlayPart):
         step of history: the user can erase any one, and one undo takes the whole
         batch. One taken off stays off.
         """
+        window = self.window
         existing = [
             QRectF(mark.start, mark.end).normalized()
-            for mark in self.window.ink.marks
+            for mark in window.ink.marks
             if isinstance(mark, Redact)
         ]
         removed = [
             QRectF(box.start, box.end).normalized()
-            for box in self.window.ink.auto_boxes
-            if not any(box is mark for mark in self.window.ink.marks)
+            for box in window.ink.auto_boxes
+            if not any(box is mark for mark in window.ink.marks)
         ]
         boxes = [
             Redact(
@@ -338,11 +344,11 @@ class Hiding(OverlayPart):
             for window_rect in sensitivecheck.rects_to_hide(check, lines, existing, removed)
         ]
 
-        self.window.ink.auto_boxes.extend(boxes)
-        self.window.ink.store.add_all(boxes)
+        window.ink.auto_boxes.extend(boxes)
+        window.ink.store.add_all(boxes)
         if boxes:
             count = len(boxes)
-            self.window.notices.say("blur", f"Hid {count} item{'' if count == 1 else 's'}")
+            window.notices.say("blur", f"Hid {count} item{'' if count == 1 else 's'}")
 
 
 def _hide_list() -> sensitive.CustomList:

@@ -68,11 +68,12 @@ class Destinations(OverlayPart):
         opens. And before firing, which runs the whole capture. It is not
         written back to Settings.
         """
-        self.window.bar.set_destination(destination)
+        window = self.window
+        window.bar.set_destination(destination)
         after = _OUTCOMES.get(destination)
         if after is not None:
-            self.window.chooser.set_after(after)
-        self.window.bar._on_destination_activated(destination)
+            window.chooser.set_after(after)
+        window.bar._on_destination_activated(destination)
 
 
 def _menu_rows() -> list[tuple[str, str, str, str, str]]:

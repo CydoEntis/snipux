@@ -35,25 +35,26 @@ class Tools(OverlayPart):
         """A tool was picked, by a click or a key. The bar owns which tool that
         is; this is everything that follows it.
         """
+        window = self.window
         # Reaching for a tool is adopting whatever is framed: from here on
         # a press inside a recalled region draws rather than reframing,
         # which is the whole point of having picked one.
-        self.window.selection.recalled = False
+        window.selection.recalled = False
         # Picking another tool finishes a label being typed, as drawing
         # with one does in the editor window; it is not thrown away.
-        self.window.ink.text_editor.commit()
+        window.ink.text_editor.commit()
         if tool in design.tokens.OPENING_TOOLS:
             self._last_opening_tool = tool
-        if self.window.selection.rect is not None and not self.window.picking.window_armed:
+        if window.selection.rect is not None and not window.picking.window_armed:
             # Reaching for a tool is back to work on the selection, so a row
             # reopened over it steps aside.
-            self.window.chooser.collapse()
+            window.chooser.collapse()
         self.set_eraser_active(tool == "eraser")
-        self.window.eyedropper.set_active(tool == "eyedropper")
-        self.window.menus.hide_families()
-        self.window.watermark.menu.hide()
+        window.eyedropper.set_active(tool == "eyedropper")
+        window.menus.hide_families()
+        window.watermark.menu.hide()
         self._follow_with_style(tool)
-        self.window.tool_hint.sync()
+        window.tool_hint.sync()
 
     def _follow_with_style(self, tool: str | None) -> None:
         """Point the style dot and the popover at `tool`.
@@ -87,22 +88,24 @@ class Tools(OverlayPart):
         Picks inside it never close it -- only this, Esc, a press outside
         it, or another menu opening.
         """
+        window = self.window
         if not self.style_popover.isHidden():
             self.style_popover.hide()
             return
-        tool = self.window.bar.active_tool
-        if not self.window.bar.isVisible() or not design.tokens.STYLE_SECTIONS.get(tool):
+        tool = window.bar.active_tool
+        if not window.bar.isVisible() or not design.tokens.STYLE_SECTIONS.get(tool):
             return
-        self.window.menus.close()
+        window.menus.close()
         self.style_popover.set_tool(tool)
         self._place_style_popover()
         self.style_popover.show()
         self.style_popover.raise_()
 
     def _place_style_popover(self) -> None:
-        bar = self.window.bar
+        window = self.window
+        bar = window.bar
         self.style_popover.reposition(
-            bar.style_dot_rect(self.window), bar.geometry(), self.window.placement.bar_bounds()
+            bar.style_dot_rect(window), bar.geometry(), window.placement.bar_bounds()
         )
 
     def arm_default(self) -> None:
@@ -112,21 +115,22 @@ class Tools(OverlayPart):
         of a drag, and the user's own choice wins. The eraser is asked about by
         its own flag, because it leaves `active_tool` at None.
         """
+        window = self.window
         if self._armed_default:
             return
         self._armed_default = True
         if (
             self.opening_tool != design.tokens.OPENING_TOOL_NONE
-            and self.window.bar.active_tool is None
+            and window.bar.active_tool is None
             and not self.eraser_active
-            and not self.window.eyedropper.active
+            and not window.eyedropper.active
         ):
             # Last region opens on a rectangle and a tool, ready to mark up.
             # The flag is kept through it: the user has not picked anything
             # yet, so flipping to record still arms nothing.
-            recalled = self.window.selection.recalled
-            self.window.bar.select_tool(self.opening_tool)
-            self.window.selection.recalled = recalled
+            recalled = window.selection.recalled
+            window.bar.select_tool(self.opening_tool)
+            window.selection.recalled = recalled
 
     def set_eraser_active(self, active: bool) -> None:
         """Marks are only ever hit-tested while this is on, so ordinary drawing

@@ -54,24 +54,26 @@ class Picking(OverlayPart):
     def preview_window(self, pos: QPointF) -> None:
         """The window under `pos` (window-local), and none for a miss rather
         than the last one left stuck."""
-        desk = self.window.desk
+        window = self.window
+        desk = window.desk
         found = self.provider.window_named_at(desk.to_absolute(pos))
         self.hovered_window = found
         rect = None if found is None else found[1]
-        self.window.set_selection(
+        window.set_selection(
             desk.to_local_rect(rect).toRect() if rect is not None else None
         )
-        self.window.setCursor(Qt.CursorShape.CrossCursor)
+        window.setCursor(Qt.CursorShape.CrossCursor)
 
     def preview_monitor(self, pos: QPointF) -> None:
         """Repainted only when the monitor changes, since this runs on every
         move. A gap between monitors highlights nothing."""
-        desk = self.window.desk
+        window = self.window
+        desk = window.desk
         monitor = desk.monitor_containing(desk.to_absolute(pos))
         if monitor != self.hovered_monitor:
             self.hovered_monitor = monitor
-            self.window.update()
-        self.window.setCursor(Qt.CursorShape.CrossCursor)
+            window.update()
+        window.setCursor(Qt.CursorShape.CrossCursor)
 
     def select_mode(self, mode: str) -> None:
         """A mode chosen, from the chooser or the bar's popover. With a delay
@@ -145,25 +147,27 @@ class Picking(OverlayPart):
         """Take the window under `pos` (window-local). A miss leaves the mode
         armed: one mis-click does not end it.
         """
+        window = self.window
         # No drag, so no anchor: the picked window's own rect is what
         # `placement.bounds` should resolve against.
-        self.window.selection.anchor = None
-        rect = self.provider.window_at(self.window.desk.to_absolute(pos))
+        window.selection.anchor = None
+        rect = self.provider.window_at(window.desk.to_absolute(pos))
         if rect is None:
             return
         self.window_armed = False
         self.hovered_window = None
-        self.window.commit_selection(self.window.desk.to_local_rect(rect).toRect())
+        window.commit_selection(window.desk.to_local_rect(rect).toRect())
 
     def _select_full_screen(self) -> None:
         """The whole of the monitor being worked on, at once: there is one, or
         this window covers only one.
         """
+        window = self.window
         # No drag, so no anchor: the picked display's own rect is what
         # `placement.bounds` should resolve against.
-        self.window.selection.anchor = None
-        rect = self.window.placement.active_monitor()
-        self.window.commit_selection(self.window.desk.to_local_rect(rect).toRect())
+        window.selection.anchor = None
+        rect = window.placement.active_monitor()
+        window.commit_selection(window.desk.to_local_rect(rect).toRect())
 
     def take_hovered_window(self) -> bool:
         """Commit the window Window mode is previewing, as a click on it would, and
@@ -173,13 +177,14 @@ class Picking(OverlayPart):
         the selection while picking, but nobody has chosen it, and everything a
         commit does -- Hide sensitive above all -- would be skipped.
         """
-        if not self.window_armed or self.window.selection.rect is None:
+        window = self.window
+        if not self.window_armed or window.selection.rect is None:
             return False
-        rect = self.window.selection.rect
+        rect = window.selection.rect
         self.window_armed = False
         self.hovered_window = None
-        self.window.selection.anchor = None
-        self.window.commit_selection(rect)
+        window.selection.anchor = None
+        window.commit_selection(rect)
         return True
 
     def _enter_monitor_mode(self) -> None:
@@ -187,37 +192,40 @@ class Picking(OverlayPart):
         the one being worked on, so something is highlighted before the pointer
         moves.
         """
+        window = self.window
         self.monitor_armed = True
-        self.window.set_selection(None)
-        start = self.window.placement.active_monitor()
-        self.hovered_monitor = start if start in self.window.desk.monitors else None
-        self.window.choosing.sync()
-        self.window.update()
+        window.set_selection(None)
+        start = window.placement.active_monitor()
+        self.hovered_monitor = start if start in window.desk.monitors else None
+        window.choosing.sync()
+        window.update()
 
     def confirm_monitor(self, pos: QPointF) -> None:
         """Take the monitor under `pos` (window-local). A press in a gap takes
         nothing and leaves the mode armed.
         """
-        monitor = self.window.desk.monitor_containing(self.window.desk.to_absolute(pos))
+        window = self.window
+        monitor = window.desk.monitor_containing(window.desk.to_absolute(pos))
         if monitor is None:
             return
         self.monitor_armed = False
         self.hovered_monitor = None
         # No drag, so no anchor: the monitor's own rect is what
         # `placement.bounds` should resolve against.
-        self.window.selection.anchor = None
-        self.window.commit_selection(self.window.desk.to_local_rect(monitor).toRect())
+        window.selection.anchor = None
+        window.commit_selection(window.desk.to_local_rect(monitor).toRect())
 
     def leave_monitor_mode(self) -> None:
         """Back to the chooser, having captured nothing, rather than out of the
         snip: what is on screen is a highlight waiting for a click.
         """
+        window = self.window
         self.monitor_armed = False
         self.hovered_monitor = None
-        self.window.chooser.reopen()
-        self.window.choosing.sync()
-        self.window.apply_idle_cursor()
-        self.window.update()
+        window.chooser.reopen()
+        window.choosing.sync()
+        window.apply_idle_cursor()
+        window.update()
 
     def _select_browser_tab(self) -> None:
         """The page area of the frontmost browser, as found when the overlay opened:
@@ -248,9 +256,10 @@ class Picking(OverlayPart):
         to one monitor, so a window straddling two comes out whole. One entirely
         off the frame commits nothing.
         """
+        window = self.window
         usable = QRectF(absolute).intersected(
-            self.window.desk.span
+            window.desk.span
         )
         if usable.isEmpty():
             return
-        self.window.commit_selection(self.window.desk.to_local_rect(usable).toRect())
+        window.commit_selection(window.desk.to_local_rect(usable).toRect())

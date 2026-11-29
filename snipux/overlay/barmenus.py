@@ -29,12 +29,13 @@ class BarMenus(OverlayPart):
 
     def hide_all(self) -> None:
         """The bar and everything off it."""
-        self.window.bar.hide()
-        self.window.tools.style_popover.hide()
-        self.window.tool_hint.strip.hide()
+        window = self.window
+        window.bar.hide()
+        window.tools.style_popover.hide()
+        window.tool_hint.strip.hide()
         self.capture.hide()
         self.hide_families()
-        self.window.watermark.menu.hide()
+        window.watermark.menu.hide()
 
     def hide_families(self) -> None:
         for menu in self.families.values():
@@ -60,22 +61,23 @@ class BarMenus(OverlayPart):
         """Open `family`'s menu from its slot, or close it if it is the one
         already open. Seeded with the sibling the slot shows.
         """
+        window = self.window
         menu = self.families[family]
         # Hidden, not visible: a window not yet on screen has no visible
         # children, and its menu would reopen on every toggle.
         if not menu.isHidden():
             menu.hide()
-            self.window.tool_hint.sync()
+            window.tool_hint.sync()
             return
         self.close()
-        bar = self.window.bar
+        bar = window.bar
         menu.set_current(bar.family_choice(family))
         menu.reposition(
-            bar.slot_rect(family, self.window), bar.geometry(), self.window.placement.bar_bounds()
+            bar.slot_rect(family, window), bar.geometry(), window.placement.bar_bounds()
         )
         menu.show()
         menu.raise_()
-        self.window.tool_hint.sync()
+        window.tool_hint.sync()
 
     def _on_sibling_picked(self, tool: str) -> None:
         """The same path a click on a slot takes."""
@@ -98,11 +100,12 @@ class BarMenus(OverlayPart):
 
     def close(self) -> bool:
         """Close whatever hangs open off the bar, and say whether anything did."""
+        window = self.window
         was_open = self.is_open()
         self.hide_families()
-        self.window.watermark.menu.hide()
-        self.window.tools.style_popover.hide()
-        self.window.tool_hint.sync()
+        window.watermark.menu.hide()
+        window.tools.style_popover.hide()
+        window.tool_hint.sync()
         return was_open
 
     def on_bar_drag_started(self) -> None:

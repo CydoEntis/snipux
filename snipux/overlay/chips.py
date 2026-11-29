@@ -83,11 +83,12 @@ class Chips(OverlayPart):
 
         A recording has no marks and never will, so there the size is alone.
         """
-        selection = self.window.selection.rect
+        window = self.window
+        selection = window.selection.rect
         size = f"{round(selection.width())} × {round(selection.height())}"
-        if self.window.chooser.kind == "record":
+        if window.chooser.kind == "record":
             return size, ""
-        count = len(self.window.ink.in_selection())
+        count = len(window.ink.in_selection())
         unit = "mark" if count == 1 else "marks"
         return size, f"{count} {unit}"
 

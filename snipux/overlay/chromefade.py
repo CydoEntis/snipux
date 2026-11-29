@@ -22,21 +22,22 @@ class ChromeFade(OverlayPart):
         the destination menu too, a top-level popup mapped in from global
         coordinates.
         """
+        window = self.window
         widgets = [
-            self.window.bar,
-            self.window.tool_hint.strip,
-            self.window.notices.toast,
-            self.window.tools.style_popover,
-            self.window.menus.capture,
-            self.window.notices.hud,
-            self.window.watermark.menu,
-            *self.window.menus.families.values(),
+            window.bar,
+            window.tool_hint.strip,
+            window.notices.toast,
+            window.tools.style_popover,
+            window.menus.capture,
+            window.notices.hud,
+            window.watermark.menu,
+            *window.menus.families.values(),
         ]
         rects = [QRectF(widget.geometry()) for widget in widgets if widget.isVisible()]
-        menu = self.window.destinations.menu
+        menu = window.destinations.menu
         try:
             if menu is not None and menu.isVisible():
-                top_left = self.window.mapFromGlobal(menu.geometry().topLeft())
+                top_left = window.mapFromGlobal(menu.geometry().topLeft())
                 rects.append(QRectF(QPointF(top_left), QSizeF(menu.size())))
         except RuntimeError:
             # Its C++ side is already gone once it has closed.
@@ -48,18 +49,19 @@ class ChromeFade(OverlayPart):
         loupe and chip of an eyedropper over the selection; the pointer's
         neighbourhood during a stroke or a sweep. Empty when none is.
         """
-        cursor = self.window.placement.cursor_pos
+        window = self.window
+        cursor = window.placement.cursor_pos
         if cursor is None:
             return []
         reach = design.tokens.BarMetric.WORKING_REACH
-        if self.window.ink.in_progress is not None or self.window.ink.erasing:
+        if window.ink.in_progress is not None or window.ink.erasing:
             return [QRectF(cursor.x() - reach, cursor.y() - reach, 2 * reach, 2 * reach)]
-        if self.window.eyedropper.active and self.window.eyedropper.is_over(cursor):
+        if window.eyedropper.active and window.eyedropper.is_over(cursor):
             # At least the pixels the loupe magnifies, and never less room
             # than a stroke gets.
             half = max(loupe.LOUPE_SOURCE_LOGICAL_SIZE / 2, reach)
             spot = QRectF(cursor.x() - half, cursor.y() - half, 2 * half, 2 * half)
-            box, readout = self.window.eyedropper.rects(cursor)
+            box, readout = window.eyedropper.rects(cursor)
             return [spot, box, readout]
         return []
 

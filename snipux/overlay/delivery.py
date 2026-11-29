@@ -51,19 +51,20 @@ class Delivery(OverlayPart):
         """The exported image: the marks flattened onto the selection's crop of the
         frozen frame, translated to its origin once, and the watermark over them.
         """
-        if self.window.selection.rect is None:
+        window = self.window
+        if window.selection.rect is None:
             raise ValueError("no selection to export")
         # A label still being typed is on screen, so it belongs in the
         # picture. The bar's buttons take no focus, so clicking Copy never
         # ended the edit: the snip left without the label, or without the
         # whole callout, and the mark was added to an overlay already
         # closing.
-        self.window.ink.text_editor.commit()
+        window.ink.text_editor.commit()
         return render_selection(
-            self.window.desk.frame,
-            self.window.ink.marks,
-            QRectF(self.window.selection.rect),
-            watermark=self.window.watermark.mark(),
+            window.desk.frame,
+            window.ink.marks,
+            QRectF(window.selection.rect),
+            watermark=window.watermark.mark(),
         )
 
     def copy(self) -> None:
@@ -96,7 +97,7 @@ class Delivery(OverlayPart):
         self._report(image, path)
         return path
 
-    def _report(self, image: QImage, path: "Path | None") -> None:
+    def _report(self, image: QImage, path: Path | None) -> None:
         """Tell the caller a snip happened, and what came of it. Not the same as
         the window closing, which a cancelled snip does too.
         """
@@ -125,19 +126,20 @@ class Delivery(OverlayPart):
         So `outcome` and `save_error` go with it -- by then the caller can no
         longer ask a window that has gone.
         """
+        window = self.window
         directory = setup_desktop.load_save_folder()
         # A copy this window has no part in: the worker thread encodes it
         # and the report carries it, both after this window has closed.
         image = self.rendered_image().copy()
-        report = _report_written(image, self.on_captured, self.window.outcome)
-        self.window.last_region.remember()
+        report = _report_written(image, self.on_captured, window.outcome)
+        window.last_region.remember()
         try:
             output.save_image_later(image, directory, on_written=report)
         except OSError as exc:
             # The folder itself could not be made, so nothing was started.
             self.save_error = str(exc)
             report(None, exc)
-        self.window.close()
+        window.close()
 
     def open_and_close(self) -> None:
         """Save, then have `app.py` open the editor, which it does for an `outcome`
@@ -154,14 +156,15 @@ class Delivery(OverlayPart):
         pin. The last region is kept, but it is no capture: reporting one would
         open whatever `outcome` says as well.
         """
-        if self.window.hiding.holds(self.pin_and_close):
+        window = self.window
+        if window.hiding.holds(self.pin_and_close):
             return
         image = self.rendered_image()
-        rect = self.window.desk.to_absolute_rect(QRectF(self.window.selection.rect)).toRect()
-        self.window.last_region.remember()
+        rect = window.desk.to_absolute_rect(QRectF(window.selection.rect)).toRect()
+        window.last_region.remember()
         if self.on_pin_requested is not None:
             self.on_pin_requested(image, rect)
-        self.window.close()
+        window.close()
 
 
 def _report_written(

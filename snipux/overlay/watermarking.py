@@ -54,21 +54,22 @@ class Watermarking(OverlayPart):
         self._sync()
 
     def toggle_menu(self) -> None:
+        window = self.window
         menu = self.menu
         # Hidden, not visible: see `menus.toggle_family`.
         if not menu.isHidden():
             menu.hide()
-            self.window.tool_hint.sync()
+            window.tool_hint.sync()
             return
-        self.window.menus.close()
+        window.menus.close()
         self._sync()
-        bar = self.window.bar
+        bar = window.bar
         menu.reposition(
-            bar.watermark_rect(self.window), bar.geometry(), self.window.placement.bar_bounds()
+            bar.watermark_rect(window), bar.geometry(), window.placement.bar_bounds()
         )
         menu.show()
         menu.raise_()
-        self.window.tool_hint.sync()
+        window.tool_hint.sync()
 
     def _on_corner(self, corner: str) -> None:
         watermark_session.corner = corner
@@ -104,13 +105,14 @@ class Watermarking(OverlayPart):
         own pixels, which the export counts in frame pixels too. Not while a
         recording is being framed: the watermark belongs to stills.
         """
-        if self.window.chooser.kind == "record" or self.window.recording.armed:
+        window = self.window
+        if window.chooser.kind == "record" or window.recording.armed:
             return
         mark = self.mark()
         if mark is None:
             return
-        selection = QRectF(self.window.selection.rect)
-        scale_x, scale_y = self.window.desk.frame_scale(self.window.rect())
+        selection = QRectF(window.selection.rect)
+        scale_x, scale_y = window.desk.frame_scale(window.rect())
         painter.save()
         painter.setClipRect(selection)
         mark.paint(painter, selection, 1.0, (scale_x + scale_y) / 2)

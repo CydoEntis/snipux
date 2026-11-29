@@ -28,7 +28,7 @@ class GeometryProvider(ABC):
     def window_at(self, point: QPointF) -> QRectF | None:
         """Absolute logical rect of the window under `point`, or None."""
 
-    def browser_viewport(self) -> "tuple[str, QRectF] | None":
+    def browser_viewport(self) -> tuple[str, QRectF] | None:
         """`(tab title, absolute logical rect)` of the frontmost browser's
         page area -- everything below the tab strip and toolbars -- or None
         when there is not one to capture.
@@ -43,7 +43,7 @@ class GeometryProvider(ABC):
         """
         return None
 
-    def active_window(self) -> "tuple[str, QRectF] | None":
+    def active_window(self) -> tuple[str, QRectF] | None:
         """`(title, absolute logical rect)` of the window the user is in, or
         None when there is not one this platform can name.
 
@@ -62,7 +62,7 @@ class GeometryProvider(ABC):
         """
         return None
 
-    def window_named_at(self, point: QPointF) -> "tuple[str, QRectF] | None":
+    def window_named_at(self, point: QPointF) -> tuple[str, QRectF] | None:
         """The window under `point` as `(title, rect)`, or None.
 
         The hover preview names what it is about to take -- "snipux --

@@ -88,7 +88,7 @@ def rects(
     cursor: QPointF, readout_size: QSizeF, monitor: QRectF, chrome: list[QRectF]
 ) -> tuple[QRectF, QRectF]:
     """Where the loupe box and its hex chip go for a pointer at `cursor`,
-    both as logical rects in `cursor`'s own space (#106). `monitor` is the
+    both as logical rects in `cursor`'s own space. `monitor` is the
     monitor under the pointer and `chrome` every piece of chrome that is
     showing, in that space too.
 

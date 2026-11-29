@@ -50,10 +50,11 @@ class Placement(OverlayPart):
         centre, which with one monitor above two others is the point all three
         share.
         """
-        if self.window.selection.rect is None:
+        window = self.window
+        if window.selection.rect is None:
             return self.active_monitor()
-        desk = self.window.desk
-        selection = QRectF(self.window.selection.rect)
+        desk = window.desk
+        selection = QRectF(window.selection.rect)
         if self._keeps_the_chrome(self._started_on(), selection):
             return self._started_on()
         best, best_area = None, 0.0
@@ -66,10 +67,11 @@ class Placement(OverlayPart):
         return desk.monitor_at(desk.to_absolute(selection.center()))
 
     def _started_on(self) -> QRectF | None:
-        anchor = self.window.selection.anchor
+        window = self.window
+        anchor = window.selection.anchor
         if anchor is None:
             return None
-        return self.window.desk.monitor_containing(self.window.desk.to_absolute(anchor))
+        return window.desk.monitor_containing(window.desk.to_absolute(anchor))
 
     def _keeps_the_chrome(self, monitor: QRectF | None, selection: QRectF) -> bool:
         if monitor is None:
@@ -102,21 +104,22 @@ class Placement(OverlayPart):
         is no other this window covers, or none that can hold the bar inside its
         margins.
         """
-        if self.window.selection.rect is None or len(self.window.desk.monitors) < 2:
+        window = self.window
+        if window.selection.rect is None or len(window.desk.monitors) < 2:
             return None
         own = self.monitor()
-        selection = self.window.desk.to_absolute_rect(QRectF(self.window.selection.rect))
-        size = self.window.bar.sizeHint()
+        selection = window.desk.to_absolute_rect(QRectF(window.selection.rect))
+        size = window.bar.sizeHint()
         margin = design.tokens.BarMetric.BAR_EDGE_MARGIN
         for other in monitors.other_screens_nearest_first(
-            own, self.window.desk.covered_monitors(), selection
+            own, window.desk.covered_monitors(), selection
         ):
-            usable = self.window.desk.usable_area(other)
+            usable = window.desk.usable_area(other)
             if (
                 usable.width() >= size.width() + 2 * margin
                 and usable.height() >= size.height() + 2 * margin
             ):
-                return self.window.desk.to_local_rect(usable)
+                return window.desk.to_local_rect(usable)
         return None
 
     def active_monitor(self) -> QRectF:
@@ -129,12 +132,13 @@ class Placement(OverlayPart):
         the primary, and never a `QScreen`'s own geometry: chrome cannot be drawn
         where this window is not.
         """
+        window = self.window
         if self.cursor_pos is not None:
-            return self.window.desk.monitor_at(self.window.desk.to_absolute(self.cursor_pos))
-        pointer = self.window.desk.monitor_containing(QPointF(QCursor.pos()))
+            return window.desk.monitor_at(window.desk.to_absolute(self.cursor_pos))
+        pointer = window.desk.monitor_containing(QPointF(QCursor.pos()))
         if pointer is not None:
             return pointer
-        return monitors.interactive_geometry(self.window.desk.monitors)
+        return monitors.interactive_geometry(window.desk.monitors)
 
     def follow_pointer(self) -> None:
         """Move the chooser row, and the close button with it, to the monitor
@@ -143,15 +147,16 @@ class Placement(OverlayPart):
 
         Guarded on the monitor changing, because this runs on every mouse move.
         """
-        if self.cursor_pos is None or self.window.selection.rect is not None:
+        window = self.window
+        if self.cursor_pos is None or window.selection.rect is not None:
             return
-        if not self.window.isVisible():
+        if not window.isVisible():
             return
-        monitor = self.window.desk.monitor_at(self.window.desk.to_absolute(self.cursor_pos))
+        monitor = window.desk.monitor_at(window.desk.to_absolute(self.cursor_pos))
         if monitor == self.chooser_monitor:
             return
         self.chooser_monitor = monitor
-        self.window.choosing.sync()
+        window.choosing.sync()
         # The close button answers the same question the row does
         # (`monitor`), so it crosses with it.
-        self.window.notices.place_close_button()
+        window.notices.place_close_button()

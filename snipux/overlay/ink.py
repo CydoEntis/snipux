@@ -148,8 +148,9 @@ class Ink(OverlayPart):
     def start_stroke(self, pos: QPointF) -> None:
         """Begin a mark for the tool in hand at `pos` (window-local): a drag
         for most, a whole mark on the press for a step, a label for text."""
-        tool = self.window.bar.active_tool
-        style = self.window.tools.styles.of(tool)
+        window = self.window
+        tool = window.bar.active_tool
+        style = window.tools.styles.of(tool)
         colour = QColor(style.colour)
         if tool == "step":
             self.add(
@@ -174,7 +175,7 @@ class Ink(OverlayPart):
             dash=style.dash,
         )
         if self.in_progress is not None:
-            self.window.update()  # something to show from the very first pixel
+            window.update()  # something to show from the very first pixel
 
     def extend_stroke(self, pos: QPointF) -> None:
         extend_stroke(self.in_progress, pos)
@@ -211,16 +212,18 @@ class Ink(OverlayPart):
 
     def end_stroke(self) -> None:
         """Commit the stroke as it stands, or drop one too small to mean."""
+        window = self.window
         shape, self.in_progress = self.in_progress, None
         if shape is None:
             return
         committed = finalize_mark(shape)
-        if isinstance(committed, Highlighter) and self.window.tools.styles.of("highlighter").snap == "text":
+        snaps_to_text = window.tools.styles.of("highlighter").snap == "text"
+        if isinstance(committed, Highlighter) and snaps_to_text:
             # Against the frozen frame, never the live screen: the pixels
             # under the sweep are the ones the user was looking at.
-            desk = self.window.desk
+            desk = window.desk
             committed = snap_to_text(
-                committed, desk.frame.image, *desk.frame_scale(self.window.rect())
+                committed, desk.frame.image, *desk.frame_scale(window.rect())
             )
         if isinstance(committed, Callout):
             self.start_callout_text_entry(committed)
@@ -228,4 +231,4 @@ class Ink(OverlayPart):
             self.add(committed)
         else:
             # The live preview was showing up to the instant it ended.
-            self.window.update()
+            window.update()

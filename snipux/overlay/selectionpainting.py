@@ -63,7 +63,8 @@ class SelectionPainter(OverlayPart):
         change joined with this region after it. The rest of the window --
         most of several monitors -- is the same dimmed frame either way.
         """
-        if self.window.selection.rect is None:
+        window = self.window
+        if window.selection.rect is None:
             return QRegion()
         margin = REPAINT_MARGIN
         reach = margin + max(
@@ -71,20 +72,21 @@ class SelectionPainter(OverlayPart):
             selectionframe.EDGE_HANDLE_OFFSET,
             selectionframe.CORNER_HIT_OFFSET,
         )
-        selection = QRectF(self.window.selection.rect).toAlignedRect()
+        selection = QRectF(window.selection.rect).toAlignedRect()
         region = QRegion(selection.adjusted(-reach, -reach, reach, reach))
-        for chip in self.window.chips.rects():
+        for chip in window.chips.rects():
             region += chip.toAlignedRect().adjusted(-margin, -margin, margin, margin)
         return region
 
     def paint_scrim(self, painter: QPainter) -> None:
         """One even-odd fill dims the window and leaves the selection out, so
         there is no second step that could disagree at its edge."""
-        widget_rect = QRectF(self.window.rect())
+        window = self.window
+        widget_rect = QRectF(window.rect())
         path = QPainterPath()
         path.addRect(widget_rect)
-        if self.window.selection.rect is not None:
-            hole = QRectF(self.window.selection.rect).intersected(widget_rect)
+        if window.selection.rect is not None:
+            hole = QRectF(window.selection.rect).intersected(widget_rect)
             if not hole.isEmpty():
                 path.addRect(hole)
         path.setFillRule(Qt.FillRule.OddEvenFill)

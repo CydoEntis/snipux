@@ -44,8 +44,9 @@ class ToolHint(OverlayPart):
         hangs open off it. Where a menu opens on the strip's side of the bar, the
         strip would sit on its first row and take the click meant for it.
         """
-        tool = self.window.bar.active_tool
-        if not (self.window.bar.isVisible() and tool) or self.window.menus.is_open():
+        window = self.window
+        tool = window.bar.active_tool
+        if not (window.bar.isVisible() and tool) or window.menus.is_open():
             self.strip.hide()
             return
         # Told the tool each time, so it never names whichever it showed last.

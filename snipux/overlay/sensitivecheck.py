@@ -44,10 +44,10 @@ class SensitiveCheck:
     selection: QRectF
     scale_x: float
     scale_y: float
-    custom: "sensitive.CustomList"
+    custom: sensitive.CustomList
     # What Copy, Save, Open, Pin or an instant snip asked for while this
     # was out. Run once the boxes are on, never before.
-    then: "Callable[[], None] | None" = None
+    then: Callable[[], None] | None = None
     # The selection this read was for is gone or was replaced: its answer
     # is thrown away...
     discarded: bool = False
@@ -108,7 +108,7 @@ def rects_to_hide(
     check: SensitiveCheck,
     lines: list,
     existing: list[QRectF],
-    removed: "list[QRectF] | tuple" = (),
+    removed: list[QRectF] | tuple = (),
 ) -> list[QRectF]:
     """Where a solid box should go for each value `sensitive.find_sensitive`
     flags in `lines` -- including whatever the user added to their own

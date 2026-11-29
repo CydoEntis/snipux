@@ -26,7 +26,6 @@ _META = Qt.KeyboardModifier.MetaModifier
 
 
 class Keyboard(OverlayPart):
-
     def suppressed(self) -> bool:
         """True while the keyboard is on a widget these shortcuts must leave alone:
         a slider, or a text field such as the text tool's. The style popover's
