@@ -36,7 +36,7 @@ it replaces:
   the way it always has.
 
 Standard library only, and nothing here reads the environment or decides
-where the install lives: `windows.py` passes that in.
+where the install lives: `windows/` passes that in.
 """
 
 from __future__ import annotations

@@ -75,7 +75,7 @@ from snipux.capture import (
     X11WindowGeometryProvider,
 )
 from snipux.overlay import GeometryProvider, OverlayWindow, UnsupportedGeometryProvider
-from snipux.platform import windows as windows_platform
+from snipux.platform.windows import hotkey as windows_hotkey
 from snipux.flowbars import FlowMenu, RecordingBar
 from snipux.recording import (
     RecorderRegistry,
@@ -7810,7 +7810,7 @@ class TestWindowsHotkeyIntegration:
             monitor_geometries=[QRectF(0, 0, 200, 200)],
         )
         controller.install_hotkey_listener()
-        msg = windows_platform._MSG(message=windows_platform._WM_HOTKEY)
+        msg = windows_hotkey._MSG(message=windows_hotkey._WM_HOTKEY)
 
         controller.hotkey_filter.nativeEventFilter(b"windows_generic_MSG", ctypes.addressof(msg))
 

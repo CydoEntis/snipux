@@ -42,7 +42,9 @@ import snipux.output as output_module
 import snipux.overlay as overlay_module
 from snipux.sensitive import RecognitionFailed, RecognizedWord
 from conftest import skip_on_windows
-from snipux import capture as capture_module
+from snipux.capture import win32_structs
+from snipux.capture.geometry import win32_window
+from snipux.capture.qt_native import QtNativeWindowsBackend
 from snipux import design
 from snipux import setup_desktop
 from snipux.capture import (
@@ -237,7 +239,7 @@ class _FakeWindowsUser32:
         return hwnd
 
     def GetMonitorInfoW(self, hmonitor, info_ref):
-        target = ctypes.cast(info_ref, ctypes.POINTER(capture_module._MonitorInfo)).contents
+        target = ctypes.cast(info_ref, ctypes.POINTER(win32_structs.MonitorInfo)).contents
         target.rcMonitor.left, target.rcMonitor.top = -1_000_000, -1_000_000
         target.rcMonitor.right, target.rcMonitor.bottom = 1_000_000, 1_000_000
         return 1
@@ -253,10 +255,10 @@ class _FakeWindowsDwmapi:
         self._bounds = bounds  # (left, top, right, bottom)
 
     def DwmGetWindowAttribute(self, hwnd, attribute, out_ref, _size):
-        if attribute == WindowsWindowGeometryProvider._DWMWA_CLOAKED:
+        if attribute == win32_window.DWMWA_CLOAKED:
             ctypes.cast(out_ref, ctypes.POINTER(ctypes.c_int)).contents.value = 0
             return 0
-        target = ctypes.cast(out_ref, ctypes.POINTER(capture_module._RECT)).contents
+        target = ctypes.cast(out_ref, ctypes.POINTER(win32_structs.RECT)).contents
         target.left, target.top, target.right, target.bottom = self._bounds
         return 0
 
@@ -6866,9 +6868,9 @@ class TestCaptureModeWindowIntegration:
         # An X11 session too, faked: the provider offers nothing outside
         # one, and a CI runner has no session at all.
         monkeypatch.setenv("XDG_SESSION_TYPE", "x11")
-        monkeypatch.setattr("snipux.capture.shutil.which", lambda binary: "/usr/bin/wmctrl")
+        monkeypatch.setattr("shutil.which", lambda binary: "/usr/bin/wmctrl")
         monkeypatch.setattr(
-            "snipux.capture.subprocess.run",
+            "subprocess.run",
             lambda *a, **k: Mock(stdout="0x1  0 30 90 50 50 host1 Some Window\n", returncode=0),
         )
         overlay = self._overlay(X11WindowGeometryProvider())
@@ -6883,7 +6885,7 @@ class TestCaptureModeWindowIntegration:
         # mocked at the ctypes boundary.
         monkeypatch.setattr("sys.platform", "win32")
         monkeypatch.setattr(
-            "snipux.capture.ctypes.windll",
+            "ctypes.windll",
             SimpleNamespace(
                 user32=_FakeWindowsUser32(),
                 dwmapi=_FakeWindowsDwmapi(bounds=(30, 90, 80, 140)),
@@ -6893,7 +6895,7 @@ class TestCaptureModeWindowIntegration:
         # ctypes.WINFUNCTYPE is Windows-only in the stdlib; CFUNCTYPE builds
         # an equally callable function pointer everywhere, which is all the
         # enum callback needs in a test that never reaches real Win32.
-        monkeypatch.setattr("snipux.capture.ctypes.WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
+        monkeypatch.setattr("ctypes.WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
         overlay = self._overlay(WindowsWindowGeometryProvider())
         self._pick_window_mode(overlay)
 
@@ -9713,11 +9715,10 @@ class _MixedScaleScreen:
 def _capture_on(monkeypatch, screens: list[_MixedScaleScreen]) -> Frame:
     """A frame from the real Windows Qt backend, grabbing `screens`."""
     monkeypatch.setattr(
-        capture_module,
-        "QGuiApplication",
+        "snipux.capture.screens.QGuiApplication",
         SimpleNamespace(screens=lambda: screens, primaryScreen=lambda: screens[0]),
     )
-    return capture_module.QtNativeWindowsBackend().capture()
+    return QtNativeWindowsBackend().capture()
 
 
 class TestOpenOverlayMixedScale:

@@ -23,7 +23,7 @@
 ; application's own behaviour:
 ;
 ; 1. It installs into %LOCALAPPDATA%\snipux, which is not an arbitrary
-;    choice -- it is `platform.windows._portable_exe_path()`, the location
+;    choice -- it is `platform.windows.folders.portable_exe_path()`, the location
 ;    the portable snipux.exe installs itself to on first run (SNX-103), as
 ;    this same onedir tree. Install anywhere else and a machine that has
 ;    run both would have two copies, with the shortcuts on whichever ran
