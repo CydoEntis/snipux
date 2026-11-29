@@ -89,7 +89,7 @@ class SnipFlow:
             # Covers the request landing inside the window's own opacity-0
             # reveal delay, which would otherwise raise something still
             # invisible.
-            overlay._reveal()
+            overlay.reveal()
             overlay.raise_()
             overlay.activateWindow()
             return True

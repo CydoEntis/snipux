@@ -744,7 +744,7 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         overlay = self._overlay()
         overlay.show_on_screen(None)
 
-        overlay._reveal()
+        overlay.reveal()
 
         assert overlay.windowOpacity() == 1.0
 
@@ -755,7 +755,7 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         # compositor shrinks something still visible.
         overlay = self._overlay()
         overlay.show_on_screen(None)
-        overlay._reveal()
+        overlay.reveal()
         assert overlay.windowOpacity() == 1.0
 
         overlay.close()
@@ -791,7 +791,7 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         overlay.show_on_screen(None)
         overlay.close()
 
-        overlay._reveal()
+        overlay.reveal()
 
         assert not overlay.isVisible()
 

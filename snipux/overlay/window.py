@@ -282,7 +282,7 @@ class OverlayWindow(QWidget):
     def show_on_screen(self, screen: QScreen | None) -> None:
         self.showing.show_on(screen)
 
-    def _reveal(self) -> None:
+    def reveal(self) -> None:
         self.showing.reveal()
 
     def cancel(self) -> None:
