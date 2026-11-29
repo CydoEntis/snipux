@@ -29,6 +29,7 @@ platform-dependent paths already use, not `sys.platform` directly.
 from __future__ import annotations
 
 import copy
+import os
 from pathlib import Path
 from typing import Callable
 
@@ -70,6 +71,7 @@ from PyQt6.QtWidgets import (
 )
 
 from . import design, platform, setup_desktop
+from .config.colour import hex_or_none
 from .shapes import Watermark
 from .design import tokens
 from .platform.windows import HotkeyEventFilter
@@ -727,7 +729,7 @@ class _ColourPopup(QFrame):
         text = self.hex.text().strip()
         if not text.startswith("#"):
             text = f"#{text}"
-        colour = setup_desktop._hex_or_none(text)
+        colour = hex_or_none(text)
         if colour is None:
             # Said where it was typed, not in a dialog over a popup.
             self.hex.setStyleSheet(
@@ -1543,6 +1545,30 @@ class _HideListSection(QWidget):
         self.as_text.setText("Edit as list" if as_text else "Edit as text")
 
 
+def version_line() -> str:
+    """`Snipux 0.8.2` for the nav rail's footer.
+
+    Snipux's own version alone. It used to carry the Qt version and the
+    session type after it, which read as noise to the person looking at it
+    and made the one number that matters harder to find.
+
+    `SNIPUX_DEMO=1` leaves the number out, so marketing screenshots do not
+    date themselves. An environment variable rather than a flag the shot
+    script sets, because the same switch then also covers a shot taken by
+    hand of a real running snipux. Everything else a shot could date (paths,
+    times) the script passes in itself, so this is the only check there is.
+    """
+    if os.environ.get("SNIPUX_DEMO") == "1":
+        return "Snipux"
+    from importlib.metadata import PackageNotFoundError, version as _version
+
+    try:
+        ours = _version("snipux")
+    except PackageNotFoundError:
+        ours = "dev"
+    return f"Snipux {ours}"
+
+
 class _NavRow(QPushButton):
     def __init__(self, icon_name: str, label: str, parent=None):
         super().__init__(label, parent)
@@ -1669,7 +1695,7 @@ class SettingsWindow(WinWindow):
         self._nav_group.idClicked.connect(self._show_pane)
 
         column.addStretch()
-        self._version_label = QLabel(setup_desktop.version_line())
+        self._version_label = QLabel(version_line())
         self._version_label.setFont(_ui_font(11, 400))
         self._version_label.setStyleSheet(f"color: {tokens.Win.TEXT_FAINT};")
         # The rail's width is fixed (NAV_W); a version/Qt/session-type line

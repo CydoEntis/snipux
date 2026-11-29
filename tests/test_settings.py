@@ -1670,7 +1670,7 @@ class TestAnnotationDefaults:
 
 
 class TestVersionLine:
-    """`setup_desktop.version_line()`, what the nav rail's footer shows."""
+    """`settings.version_line()`, what the nav rail's footer shows."""
 
     def test_is_snipuxs_own_version_and_nothing_else(self, monkeypatch):
         # It carried the Qt version and the session type too, which read as
@@ -1679,13 +1679,13 @@ class TestVersionLine:
             "importlib.metadata.version", lambda name: "1.2.3" if name == "snipux" else "9"
         )
 
-        assert setup_desktop.version_line() == "Snipux 1.2.3"
+        assert settings.version_line() == "Snipux 1.2.3"
 
     def test_demo_mode_leaves_the_version_out(self, monkeypatch):
         monkeypatch.setattr("importlib.metadata.version", lambda name: "1.2.3")
         monkeypatch.setenv("SNIPUX_DEMO", "1")
 
-        assert setup_desktop.version_line() == "Snipux"
+        assert settings.version_line() == "Snipux"
 
     def test_the_footer_draws_no_border_of_its_own(self, tmp_path):
         # The rail's border rule used to reach the label and draw a hairline

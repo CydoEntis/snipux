@@ -79,11 +79,10 @@ def isolate_snipux(stage: Stage, replace=setattr) -> None:
     of it is undone afterwards.
     """
     from snipux import app, output, platform, setup_desktop
+    from snipux.config import store
 
-    real_config_path = setup_desktop.config_path
     throwaway = stage.root / "config"
-    replace(setup_desktop, "config_path",
-            lambda config_dir=None: real_config_path(throwaway if config_dir is None else config_dir))
+    replace(store, "default_config_dir", lambda: throwaway)
     # The person's own snipux holds the real hotkey; probing for it would
     # report a conflict that only exists on this machine. Only Windows has
     # this probe; Linux asks GNOME by name, stubbed on the next line.

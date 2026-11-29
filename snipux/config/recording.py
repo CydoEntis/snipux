@@ -1,0 +1,78 @@
+"""How a recording is made, and where it goes when it stops."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from ..design import tokens
+from . import store
+
+
+def load_recording_after(config_dir: Path | None = None) -> str:
+    """The destination a recording defaults to -- what the chooser's record
+    side opens on, rather than a constant it could only be changed away
+    from per-capture.
+    """
+    stored = store.read(config_dir).get("recording_after")
+    valid = {identifier for identifier, _label, _note in tokens.RECORDING_AFTER}
+    return stored if stored in valid else tokens.RECORD_AFTER_DEFAULT
+
+
+def save_recording_after(after: str, config_dir: Path | None = None) -> bool:
+    return store.write("recording_after", after, config_dir)
+
+
+def load_recording_frame_rate(config_dir: Path | None = None) -> int:
+    """The frame rate a recording asks its backend for -- ticket 9's
+    Settings row, consumed today by `GnomeScreencastBackend`'s `framerate`
+    D-Bus option. `WindowsRecorderBackend` deliberately never calls this
+    (see its own docstring): its frames are written at the times they
+    were captured, not at a nominal rate.
+
+    Falls back to `tokens.RECORDING_FRAME_RATE_DEFAULT`, the same
+    "nothing stored yet" shape as `load_filename_pattern`.
+    """
+    stored = store.read(config_dir).get("recording_frame_rate")
+    return stored if isinstance(stored, int) else tokens.RECORDING_FRAME_RATE_DEFAULT
+
+
+def save_recording_frame_rate(frame_rate: int, config_dir: Path | None = None) -> bool:
+    return store.write("recording_frame_rate", int(frame_rate), config_dir)
+
+
+def load_recording_audio(config_dir: Path | None = None) -> str:
+    """The sound source the last recording was made with -- "system", "mic"
+    or "off" -- which is what the next one starts with.
+
+    Off until something else has been chosen: a recorder that turned the
+    microphone on by itself would be the wrong surprise. But once chosen it
+    stays chosen. Every recording used to start muted again, two clicks
+    away from sound each time, and a recording made without them was
+    silent with nothing to be done about it afterwards.
+    """
+    stored = store.read(config_dir).get("recording_audio")
+    known = {identifier for identifier, *_ in tokens.AUDIO_SOURCES}
+    return stored if stored in known else tokens.AUDIO_DEFAULT
+
+
+def save_recording_audio(source: str, config_dir: Path | None = None) -> bool:
+    return store.write("recording_audio", source, config_dir)
+
+
+def load_recording_draw_cursor(config_dir: Path | None = None) -> bool:
+    """Whether a recording composites the cursor into the video -- ticket
+    9's other new Settings row, consumed by `GnomeScreencastBackend`'s
+    `draw-cursor` D-Bus option. `WindowsRecorderBackend` never reads this:
+    `QScreenCapture` exposes no such toggle to wire it to.
+
+    Defaults to True, unlike `load_native_resolution`'s plain
+    `is True` -- an upgrading user who never opens Settings should keep
+    seeing the cursor in their recordings exactly as before this setting
+    existed, not have it silently vanish.
+    """
+    stored = store.read(config_dir).get("recording_draw_cursor")
+    return True if stored is None else bool(stored)
+
+
+def save_recording_draw_cursor(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("recording_draw_cursor", bool(enabled), config_dir)

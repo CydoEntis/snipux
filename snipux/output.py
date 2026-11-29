@@ -26,6 +26,7 @@ from PyQt6.QtCore import QBuffer, QIODevice, QMimeData, QObject, Qt, QUrl, pyqtS
 from PyQt6.QtGui import QGuiApplication, QImage
 
 from . import log
+from .design import tokens
 
 
 def _settle_clipboard() -> None:
@@ -451,7 +452,7 @@ def _unused_path(
         path = Path(
             setup_desktop.preview_filename(
                 directory,
-                fallback or setup_desktop.tokens.FILENAME_DEFAULT,
+                fallback or tokens.FILENAME_DEFAULT,
                 extension=extension,
             )
         )

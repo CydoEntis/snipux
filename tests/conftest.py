@@ -24,6 +24,7 @@ the other.
 """
 
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -69,7 +70,8 @@ if sys.platform == "win32":
 
 import pytest
 
-from snipux import ffmpeg, setup_desktop
+from snipux import ffmpeg
+from snipux.config import store as config_store
 from snipux.marks import session_styles
 from snipux.platform import Platform, linux, tesseract_ocr
 
@@ -168,12 +170,12 @@ def _isolated_config(tmp_path):
     real `~/.config/snipux/` (or `%APPDATA%`/`XDG_CONFIG_HOME` equivalent) --
     SNX-126.
 
-    `setup_desktop.config_path()` is the one seam every `load_*`/`save_*`
-    helper in that module already funnels through, `config_dir=None`
-    meaning "the real location" -- so patching it here, autouse, isolates
-    the whole suite in one place rather than requiring every test that
-    happens to build an `OverlayWindow`/`Chooser`/`AppController` to
-    remember to mock `load_after_capture`/`save_last_region`/etc. itself.
+    `config.store.default_config_dir()` is the one seam every `load_*`/
+    `save_*` helper already funnels through, `config_dir=None` meaning "the
+    real location" -- so patching it here, autouse, isolates the whole suite
+    in one place rather than requiring every test that happens to build an
+    `OverlayWindow`/`Chooser`/`AppController` to remember to mock
+    `load_after_capture`/`save_last_region`/etc. itself.
     Before this, a real `~/.config/snipux/config.json` left over from
     actually running snipux was read straight into fresh test overlays, so
     the suite's result depended on how this machine last used the app -- the
@@ -195,14 +197,40 @@ def _isolated_config(tmp_path):
     flakiness this ticket exists to remove.
     """
     fake_dir = tmp_path / "config"
-    real_config_path = setup_desktop.config_path
-    setup_desktop.config_path = (
-        lambda config_dir=None: real_config_path(fake_dir if config_dir is None else config_dir)
-    )
+    real_default_config_dir = config_store.default_config_dir
+    config_store.default_config_dir = lambda: fake_dir
     try:
         yield
     finally:
-        setup_desktop.config_path = real_config_path
+        config_store.default_config_dir = real_default_config_dir
+
+
+@pytest.fixture
+def never_touch_the_real_desktop(monkeypatch):
+    """For tests that call the real `run_setup`/`run_remove` and the steps
+    inside them.
+
+    Every argument such a test does not pass falls back to a real location,
+    the GNOME shortcut to whatever gsettings actually has. Nothing about the
+    test names says so, which is precisely the problem --
+    `run_setup(exec_path=Path("/opt/snipux/..."))` reads as a fixture and is
+    in fact a write, straight into the developer's own keybinding, pointing
+    it at a path that does not exist. Their shortcut then silently does
+    nothing until the next install.sh, which looks exactly like the
+    application being broken. It happened twice.
+
+    `shutil.which` returning None for gsettings is the whole guard: every
+    gsettings path in setup_desktop checks it first and degrades to a
+    reported note, which is behaviour worth exercising anyway. A test that
+    genuinely wants gsettings (TestBindGnomeShortcut) monkeypatches
+    `which` itself, and that overrides this.
+    """
+    real_which = shutil.which
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
+    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
+    monkeypatch.setattr(
+        shutil, "which", lambda name: None if name == "gsettings" else real_which(name)
+    )
 
 
 # What a test must never be able to reach: this machine's own home. Read

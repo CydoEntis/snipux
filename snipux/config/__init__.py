@@ -1,0 +1,130 @@
+"""Settings: `config.json`, and the few files kept beside it.
+
+One `load_<key>` / `save_<key>` pair for each thing remembered, grouped by what
+it is about; `store` is the file itself. Every one takes `config_dir=None` for
+the real location. Nothing here builds a window or knows which desktop this is.
+"""
+
+from .capture import (
+    load_after_capture,
+    load_instant_saves,
+    load_last_region,
+    load_reuse_last_region,
+    load_review_window,
+    save_after_capture,
+    save_instant_saves,
+    save_last_region,
+    save_reuse_last_region,
+    save_review_window,
+)
+from .colour import (
+    hex_or_none,
+)
+from .filename import (
+    preview_filename,
+)
+from .hidelist import (
+    HIDE_LIST_SECTIONS,
+    hide_list_path,
+    load_hide_list,
+    load_hide_sensitive,
+    save_hide_list,
+    save_hide_sensitive,
+    validate_hide_list,
+)
+from .interface import (
+    BAR_ON_OTHER_MONITOR,
+    BAR_ON_OWN_MONITOR,
+    BarPosition,
+    load_bar_position,
+    load_editor_sidebar,
+    load_hints_enabled,
+    save_bar_position,
+    save_editor_sidebar,
+    save_hints_enabled,
+)
+from .recording import (
+    load_recording_after,
+    load_recording_audio,
+    load_recording_draw_cursor,
+    load_recording_frame_rate,
+    save_recording_after,
+    save_recording_audio,
+    save_recording_draw_cursor,
+    save_recording_frame_rate,
+)
+from .removal import (
+    forget_shortcut,
+    remove_own_files,
+)
+from .saving import (
+    RECENT_CAPTURES_MAX,
+    add_recent_capture,
+    default_recording_folder,
+    default_save_folder,
+    load_filename_pattern,
+    load_recent_captures,
+    load_recording_filename_pattern,
+    load_recording_folder,
+    load_save_folder,
+    save_filename_pattern,
+    save_recent_captures,
+    save_recording_filename_pattern,
+    save_recording_folder,
+    save_save_folder,
+)
+from .shortcut import (
+    DEFAULT_SHORTCUT,
+    human_shortcut,
+    load_shortcut,
+    normalise_shortcut,
+    save_shortcut,
+    validate_shortcut,
+)
+from .startup import (
+    INTEGRATION_REVISION,
+    load_integration_revision,
+    load_integration_target,
+    load_setup_complete,
+    load_tray_toggles,
+    load_update_checked_on,
+    save_integration_revision,
+    save_integration_target,
+    save_setup_complete,
+    save_tray_toggles,
+    save_update_checked_on,
+)
+from .store import (
+    config_path,
+)
+from .tools import (
+    clean_tool_defaults,
+    load_default_ink,
+    load_default_tool,
+    load_opening_tool,
+    load_remember_tool,
+    load_style_defaults,
+    load_tool_defaults,
+    save_default_ink,
+    save_default_tool,
+    save_last_tool,
+    save_remember_tool,
+    save_tool_defaults,
+)
+from .watermark import (
+    clear_watermark_image,
+    load_watermark_backing,
+    load_watermark_color,
+    load_watermark_font,
+    load_watermark_image,
+    load_watermark_image_name,
+    load_watermark_kind,
+    load_watermark_text,
+    save_watermark_backing,
+    save_watermark_color,
+    save_watermark_font,
+    save_watermark_image,
+    save_watermark_kind,
+    save_watermark_text,
+    watermark_folder,
+)

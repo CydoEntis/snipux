@@ -3376,7 +3376,7 @@ class TestAppControllerRecordingAudio:
         assert controller._recording_audio == "off"
 
     def test_a_stored_source_nobody_knows_is_muted(self):
-        setup_desktop._write_config("recording_audio", "loopback")
+        setup_desktop.save_recording_audio("loopback")
 
         assert setup_desktop.load_recording_audio() == "off"
 
