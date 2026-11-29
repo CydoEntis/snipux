@@ -8808,13 +8808,13 @@ class TestLabelEnterDoesNotDismissOverlay:
     fire from inside a focused field), and Qt walks an unaccepted key event
     up the parent-widget chain -- `_commit_text` had already hidden the
     label and dropped its focus by the time that second delivery reached
-    `_shortcuts_suppressed()`, so the guard no longer saw an editor there to
+    `keyboard.suppressed`, so the guard no longer saw an editor there to
     suppress for.
 
     Every test below delivers the key to `overlay.ink.text_editor.field` itself (or,
     for Escape, to `overlay` -- QLineEdit never claims Escape, so it always
     reached OverlayWindow.keyPressEvent the ordinary way) the way a real
-    keystroke would, rather than calling `overlay.keyPressEvent` directly --
+    keystroke would, rather than calling `overlay.keyboard.press` directly --
     that would skip the very propagation this bug depended on and pass
     either way.
     """

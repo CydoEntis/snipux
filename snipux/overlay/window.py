@@ -32,7 +32,7 @@ from typing import Callable
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QScreen
-from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
+from PyQt6.QtWidgets import QWidget
 
 from snipux import design, platform, setup_desktop
 from snipux.capture import BackendRegistry, Frame
@@ -54,13 +54,13 @@ from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
 from snipux.overlay.providers import GeometryProvider
-from snipux.popovers import _STEP_KEY_CODES
+from snipux.overlay.keyboard import Keyboard
 from snipux.overlay.lastregion import LastRegion
 from snipux.overlay.notices import Notices
 from snipux.overlay.picking import Picking
 from snipux.overlay.placement import Placement
 from snipux.overlay.pointer import Pointer
-from snipux.overlay.reframing import NUDGE_KEY_DELTAS, Reframing
+from snipux.overlay.reframing import Reframing
 from snipux.overlay.regiondrag import RegionDrag
 from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
@@ -132,9 +132,9 @@ class OverlayWindow(QWidget):
     nudge the selection one logical pixel at a time (ten with Shift, and
     resizing instead of moving with Alt -- `reframing.nudge`), and the
     two-stage Esc
-    (`_handle_escape`) the spec leaves for us to decide -- all of it
+    (`keyboard._step_back`) the spec leaves for us to decide -- all of it
     suppressed while a slider or a text-editing widget has focus
-    (`_shortcuts_suppressed`). `notices.close_button` (SNX-80) is Esc's visible
+    (`keyboard.suppressed`). `notices.close_button` (SNX-80) is Esc's visible
     counterpart: a fixed-corner control that discards any ink and closes in
     a single click, shown for as long as this window is regardless of
     `selection.rect`, active tool or ink state -- unlike `bar` and the chips,
@@ -177,6 +177,7 @@ class OverlayWindow(QWidget):
         self.reframing = Reframing(self)
         self.region_drag = RegionDrag(self)
         self.pointer = Pointer(self)
+        self.keyboard = Keyboard(self)
         self.placement = Placement(self)
         self.last_region = LastRegion(self)
         self.picking = Picking(self, geometry_provider)
@@ -950,7 +951,7 @@ class OverlayWindow(QWidget):
         """The close button's own handler (SNX-80): discard any ink and
         close, unconditionally, in the single click a visible button gets.
 
-        Unlike `_handle_escape`'s two-stage discard-then-close -- which
+        Unlike `keyboard._step_back`'s two-stage discard-then-close -- which
         exists so a first press can back a mid-annotation user out of their
         ink without losing the overlay itself -- a click on a control whose
         whole point is "leave now" doesn't get to ask for a second one.
@@ -1156,331 +1157,18 @@ class OverlayWindow(QWidget):
     # keyPressEvent, which checks for those before _shortcuts_suppressed()
     # rather than after.
 
-    def _shortcuts_suppressed(self) -> bool:
-        """True while keyboard focus is on a widget these shortcuts must
-        leave alone: a slider or a text-editing widget -- `QLineEdit` is
-        what the text tool's own label editor (`ink.text_editor.field`) is, per
-        `shapes.Text`'s docstring, mirroring editor.py's
-        `Canvas._ensure_text_edit`. The style popover's own sliders never
-        take focus, for exactly this reason: its keys have to keep working
-        while it is open.
-
-        `self.focusWidget()`, not the process-wide `QApplication.
-        focusWidget()`, is enough here: every widget these shortcuts must
-        yield to lives inside this window, and `QWidget.focusWidget()`
-        reports a child that's been given focus via `setFocus()` regardless
-        of whether this window itself is ever shown -- which is what lets a
-        test give a slider focus without a real, visible window.
-        """
-        return isinstance(self._focused_child(), (QSlider, QLineEdit))
-
-    def _focused_child(self) -> QWidget | None:
-        """The child holding keyboard focus, or None -- counting a hidden one
-        as none. With no button able to take focus (see `_CloseButton`),
-        a label the text tool hides has nowhere to hand focus on to, and Qt
-        leaves it named as the focus widget; read as focused, it would
-        swallow Escape and suppress every shortcut after the first label.
-        """
-        # `isHidden()`, not `not isVisible()`: a child of a window that was
-        # never shown is not visible either, and the suppression tests give
-        # a slider focus in exactly such a window.
-        focus = self.focusWidget()
-        return focus if focus is not None and not focus.isHidden() else None
-
-    def _handle_escape(self) -> None:
-        """Two-stage Esc -- the decision the spec leaves to us: "in the real
-        app decide whether Esc should also dismiss the overlay, and if so
-        make it two-stage (ink first, then close)." While any ink is
-        present, the first press only discards it (`discard()`, which
-        toasts "Ink discarded") and leaves the overlay open so re-framing
-        can continue; once there is nothing left to discard, the next press
-        closes the overlay without capturing.
-        """
-        if (
-            self.selection.rect is not None
-            and not self.picking.window_armed
-            and not self.recording.armed
-            and self.chooser.phase == "choosing"
-        ):
-            # The row reopened over a selection: stepping back is folding it
-            # away again, before anything is discarded.
-            self.chooser.collapse()
-        elif self.ink.drawn_in_selection():
-            # Only ink that is showing, and that somebody drew. Marks a redrawn selection left
-            # behind are kept on purpose (`mousePressEvent`), and stopping
-            # here to "discard" what nobody can see cost a press that
-            # appeared to do nothing.
-            self.ink.discard()
-        elif self.selection.rect is not None and not self.recording.armed:
-            # Back a stage, not out. The handoff's post-selection bars carry
-            # no mode control -- its legend reads "Esc back" -- so once the
-            # chip left this bar, Esc became the only way to reach the mode
-            # again. Cancelling the whole snip instead would mean a
-            # mis-picked mode cost the selection too.
-            #
-            # A recording that is already armed is excluded: `app.py` holds
-            # state for it, and its own Esc path cancels that properly
-            # rather than leaving a bar attached to a region this window
-            # just dropped.
-            self.set_selection(None)
-            self.chooser.reopen()
-            self._sync_chooser_visibility()
-            self._apply_idle_cursor()
-        else:
-            self.close()
-
-    def _abandon_text_entry(self, label: QLineEdit) -> None:
-        """Escape's first stage while a label is focused (SNX-79): empties
-        and hides the field instead of committing it as a Text mark, so
-        typing a word into a label and then hitting Escape abandons that
-        label rather than saving it.
-
-        Clearing the text before hiding matters for the real text-tool
-        editor (`ink.text_editor.field`): hiding a focused `QLineEdit` fires
-        `editingFinished` synchronously (see `_commit_text`'s own
-        docstring), and `_commit_text` only calls `add_mark`
-        `if self.ink.text_editor.field.text():` -- with the field already emptied that
-        guard is false, so the existing commit path discards the label
-        itself instead of this needing a second, parallel way to do it.
-        Hiding also returns keyboard focus to this window (Qt's normal
-        behaviour when a focused child is hidden -- see `_shortcuts_
-        suppressed`'s use of `focusWidget()`), which is what lets the
-        *next* Escape reach `_handle_escape` directly instead of bubbling
-        back through here.
-
-        Takes the focused label as a parameter rather than reading
-        `self.ink.text_editor.field` because `TestKeyboardShortcutSuppression` (SNX-47)
-        stands in a bare `QLineEdit` for the real editor to test suppression
-        generically -- this must abandon whichever label actually has focus.
-        """
-        self.ink.text_editor.abandon()
+    # -- text tool (SNX-52) -------------------------------------------------
 
     def keyPressEvent(self, event) -> None:
         # With a window per monitor, the one holding the keyboard is not
         # always the one being worked on: hovering another monitor moves the
-        # session there and leaves the keyboard behind. A key is for the
-        # window the session is on. Handled here instead, P for the pen on
-        # one monitor threw away the selection on the other.
+        # session there and leaves the keyboard behind. Handled here
+        # instead, P for the pen on one threw away the selection on another.
         target = self._session_key_target() if self._session_key_target else self
         if target is not self:
             target.keyPressEvent(event)
-            return
-        if not self._accept_session_interaction(replace_selection=True):
-            return
-        key = event.key()
-        modifiers = event.modifiers()
-
-        # Esc while Hide sensitive is still reading cancels the snip
-        # outright. Stepping back a stage, as Esc does otherwise, would
-        # leave a way to carry on with a selection nothing had checked.
-        # Not over ink or a label being typed, though: a selection reframed
-        # after it was marked up is read again, and Esc in that moment is
-        # about the ink, not a reason to lose the whole snip.
-        if (
-            key == Qt.Key.Key_Escape
-            and self.hiding.awaiting()
-            and not self.ink.drawn_in_selection()
-            and not self.ink.text_editor.is_active()
-        ):
-            self.close()
-            return
-
-        # Ahead of the chooser, which reads a bare Escape as cancelling the
-        # snip: with Full screen armed it leaves the mode instead -- see
-        # `picking.leave_monitor_mode`.
-        if key == Qt.Key.Key_Escape and self.picking.monitor_armed:
-            self.picking.leave_monitor_mode()
-            return
-        if key == Qt.Key.Key_Escape and self.region_drag.is_active:
-            self.region_drag.cancel()
-            return
-
-        # The chooser's shortcuts are live whenever its row is: while
-        # nothing is selected, and again if Space reopens the row over a
-        # selection. The letters belong to whichever is actually on screen
-        # -- with the row up they pick a capture mode, and with it collapsed
-        # they are the bar's tools.
-        #
-        # Reopening used to leave them dead: the row sat there printing R,
-        # W, F and A down its menu while none of them did anything, because
-        # this asked only whether a selection existed. Reported as "if i
-        # make a selection i cant hot key to switch to another method" --
-        # and the row is the one thing on screen claiming you can.
-        if (
-            self.selection.rect is None
-            and not self._shortcuts_suppressed()
-            and self.chooser.handle_key(key, event.text(), modifiers)
-        ):
-            return
-
-        # Escape is deliberately not forwarded here: with a selection it
-        # folds the row and keeps the snip (below), where the chooser reads
-        # a bare Escape as cancelling outright. Everything else the row
-        # advertises is its own again for as long as it is on screen.
-        if (
-            self.selection.rect is not None
-            and self.chooser.phase == "choosing"
-            and key != Qt.Key.Key_Escape
-            and not self._shortcuts_suppressed()
-            and self.chooser.handle_key(key, event.text(), modifiers)
-        ):
-            return
-
-        # With a selection the letters are the bar's tools, but Space is
-        # still the chooser's: it opens the row from its tab, and folds it
-        # back over the selection it left alone.
-        if (
-            key == Qt.Key.Key_Space
-            and self.selection.rect is not None
-            and not self.picking.window_armed
-            and not self.recording.armed
-            and not self._shortcuts_suppressed()
-        ):
-            if self.chooser.phase == "collapsed":
-                self.chooser.reopen()
-            else:
-                self.chooser.collapse()
-            return
-
-        # Escape is the way out of this modal, full-screen window and must
-        # work regardless of which child holds focus (SNX-79) -- checked
-        # ahead of _shortcuts_suppressed() so a focused slider or label never
-        # swallows it. Reaching this method at all already means the focused
-        # child declined the key itself: neither QSlider nor a plain
-        # QLineEdit handles Escape, so Qt's normal unhandled-key propagation
-        # bubbles it up here exactly as if nothing had focus.
-        if key == Qt.Key.Key_Escape:
-            focus = self._focused_child()
-            if isinstance(focus, QLineEdit):
-                self._abandon_text_entry(focus)
-            # A menu that is open is what Esc closes first, and closing it
-            # costs nothing else.
-            elif not self.menus.close():
-                self._handle_escape()
-            return
-
-        # Same SNX-79 carve-out for undo/redo. A label's own Ctrl+Z /
-        # Ctrl+Shift+Z never reaches this method in the first place --
-        # QLineEdit handles those itself, for its own text-undo, before they
-        # can bubble -- so this only ever runs here with a slider (or
-        # nothing) focused, and no isinstance check is needed the way Escape
-        # above needed one.
-        #
-        # Exact-equality modifier check, not bitwise: Ctrl+Shift+Z's
-        # modifier set includes ControlModifier, so a bitwise "is Control
-        # held" test would swallow every redo as an undo. Same trap
-        # editor.py's own `_undo_redo_action` docstring documents.
-        if key == Qt.Key.Key_Z and modifiers == (
-            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
-        ):
-            self.ink.redo()
-            return
-        if key == Qt.Key.Key_Z and modifiers == Qt.KeyboardModifier.ControlModifier:
-            self.ink.undo()
-            return
-
-        if self._shortcuts_suppressed():
+        elif not self.keyboard.press(event):
             super().keyPressEvent(event)
-            return
-
-        # Arrow keys nudge the selection (#88); Alt+arrow resizes it
-        # instead. Guarded on a real, confirmed selection -- not the live
-        # preview `picking.window_armed`/`picking.monitor_armed` set while a pick is
-        # still in progress, which nothing here should be walking around.
-        if (
-            key in NUDGE_KEY_DELTAS
-            and self.selection.rect is not None
-            and not self.picking.window_armed
-            and not self.picking.monitor_armed
-        ):
-            self.reframing.nudge(key, modifiers)
-            return
-
-        if key in (Qt.Key.Key_Enter, Qt.Key.Key_Return):
-            # Enter fires the stage's primary action, and on a recording
-            # that is Record -- not Copy. Without this branch it took a
-            # *screenshot* of the region a recording was being set up
-            # around and put that on the clipboard, which is the wrong
-            # capture, the wrong destination and the wrong kind entirely.
-            if self.recording.armed:
-                self.recording.start()
-                return
-            if self.selection.rect is None or self.region_drag.is_active:
-                # Nothing to copy (and dismiss) without a selection yet. One
-                # still being dragged out commits on its own release; taken
-                # here it was whatever the last move drew, down to nothing
-                # at all -- and an empty crop came out as the whole screen.
-                return
-            if self.chooser.kind == "record":
-                # On the record side and not armed: the recording was
-                # refused, or the region is one this window recalled. Enter
-                # asks for the recording; it never means a screenshot here.
-                if not self.picking.take_hovered_window():
-                    self._commit_selection(self.selection.rect)
-                return
-            self.delivery.copy_from_key()
-            return
-
-        # Ctrl+C means copy everywhere else on the desktop, and Snipping Tool
-        # users press it by habit. Without this it fell through to C, the
-        # Callout letter: the snip armed a tool and the clipboard kept
-        # whatever it held before.
-        #
-        # Nothing on the record side, armed or not: a still of the region a
-        # recording is being set up around is the wrong capture, exactly as
-        # it was for Enter above. The handoff gives Ctrl+C no meaning there,
-        # so it has none.
-        if key == Qt.Key.Key_C and modifiers == Qt.KeyboardModifier.ControlModifier:
-            if (
-                self.selection.rect is not None
-                and not self.region_drag.is_active
-                and not self.recording.armed
-                and self.chooser.kind != "record"
-            ):
-                self.delivery.copy_from_key()
-            return
-
-        # The tool and style letters are bare keys. A chord that happens to
-        # end in one (Ctrl+X, Alt+R) is somebody else's shortcut, not a
-        # request to switch tools.
-        if modifiers & (
-            Qt.KeyboardModifier.ControlModifier
-            | Qt.KeyboardModifier.AltModifier
-            | Qt.KeyboardModifier.MetaModifier
-        ):
-            # Except AltGr, which Windows reports as Ctrl+Alt: on German and
-            # French layouts it is how [ and ] are typed at all.
-            alt_gr = (
-                modifiers & Qt.KeyboardModifier.ControlModifier
-                and modifiers & Qt.KeyboardModifier.AltModifier
-                and event.text().isprintable()
-                and event.text() != ""
-            )
-            if alt_gr and key in _STEP_KEY_CODES and self.tools.style_popover.handle_key(key):
-                return
-            super().keyPressEvent(event)
-            return
-
-        if self.bar.handle_tool_key(key):
-            return
-
-        # 1-7, [ ] and D style the active tool, whether the popover is open
-        # or not, and never close it.
-        if self.tools.style_popover.handle_key(key):
-            return
-
-        if key == Qt.Key.Key_Question:
-            # SNX-65: hints default off now (see the "Top hint HUD" comment
-            # block above `HintHUD`), so this is the escape hatch that keeps
-            # the full shortcut list reachable without editing a file --
-            # every button's own tooltip already names its own key, but `?`
-            # is the one place the whole list reads together.
-            self.notices.set_hints_enabled(not self.notices.hints_enabled)
-            return
-
-        super().keyPressEvent(event)
-
-    # -- text tool (SNX-52) -------------------------------------------------
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         self.pointer.press(event)
