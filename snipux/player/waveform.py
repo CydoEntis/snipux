@@ -59,7 +59,7 @@ class WaveformProbe(QObject):
         self._decoder.setAudioFormat(audio_format)
         self._decoder.bufferReady.connect(self._drain)
         self._decoder.finished.connect(self._emit)
-        self._decoder.error.connect(lambda *_: self._emit(empty=True))
+        self._decoder.error.connect(self._on_error)
         self._decoder.setSource(QUrl.fromLocalFile(str(path)))
         self._decoder.start()
 
@@ -74,6 +74,9 @@ class WaveformProbe(QObject):
                 continue
             start_s = buffer.startTime() / 1_000_000
             self._peaks.append((start_s, peak))
+
+    def _on_error(self, *_reason) -> None:
+        self._emit(empty=True)
 
     def _emit(self, empty: bool = False) -> None:
         if self._done:

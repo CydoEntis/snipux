@@ -76,7 +76,7 @@ class FilmstripProbe(QObject):
         self._player.setVideoSink(self._sink)
         self._sink.videoFrameChanged.connect(self._on_frame)
         self._player.mediaStatusChanged.connect(self._on_status)
-        self._player.errorOccurred.connect(lambda *_: self._finish())
+        self._player.errorOccurred.connect(self._on_error)
         self._player.setSource(QUrl.fromLocalFile(str(path)))
 
     def _target_ms(self, index: int) -> int:
@@ -96,6 +96,9 @@ class FilmstripProbe(QObject):
     def _request(self, index: int) -> None:
         self._wanted = index
         self._player.setPosition(self._target_ms(index))
+
+    def _on_error(self, *_reason) -> None:
+        self._finish()
 
     def _on_frame(self, frame) -> None:
         index = self._wanted
