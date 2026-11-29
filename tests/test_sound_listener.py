@@ -170,6 +170,15 @@ class TestDevices:
         assert machine.listener.deaf_for() > 2.5
         assert not machine.listener.has_heard
 
+    def test_sound_that_cannot_be_made_sense_of_is_not_heard(self):
+        half_a_frame = SoundPacket(10.0, 1, b"\x01\x02\x03")
+        machine = Machine(*[FakeSource([half_a_frame]) for _ in range(50)])
+
+        machine.step(0.02, times=150)
+
+        assert machine.listener.deaf_for() > 2.5
+        assert not machine.listener.has_heard
+
     @pytest.mark.parametrize("failure", [OSError("access violation"), ValueError("a bug")])
     def test_no_failure_of_any_kind_ends_the_listening(self, failure):
         machine = Machine(FakeSource(failure), FakeSource([packet(11.1)]))

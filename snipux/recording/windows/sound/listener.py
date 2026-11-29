@@ -109,14 +109,13 @@ class Listener:
         if self._source is None:
             return
         try:
-            packets = self._source.read()
-            self._deaf_since = None
-            self.has_heard = True
-            for packet in packets:
+            for packet in self._source.read():
                 data = packet.data
                 if data is None:
                     data = bytes(packet.frames * self._source.format.frame_bytes)
                 self._write(self._track.add(packet.at, self._convert(data)))
+            self._deaf_since = None
+            self.has_heard = True
         except Exception as exc:  # noqa: BLE001 - see _mind_device
             self._lose(exc)
             # The default has usually moved already, so it is tried at once
