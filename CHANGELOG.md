@@ -39,8 +39,9 @@ use it; the commit history has the detail.
 
 ### Changed
 
-- **Exporting without ffmpeg is several times faster.** It took as long as the
-  clip plays.
+- **Exporting an MP4 without ffmpeg is faster.** It always took as long as the
+  clip plays; now a small one takes a second or two. Large, busy clips and GIFs
+  can still take about as long as they play.
 
 - **Settings, the editor and the history work without a mouse and with a screen
   reader**: every control says what it is, Tab shows where it is, and history

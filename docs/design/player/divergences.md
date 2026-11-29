@@ -87,8 +87,8 @@ in-point (`_SoundFeed`), and the recorder writes the two as they come.
 Playing the trimmed range through a `QMediaPlayer` is what produces the frames.
 It is played at many times its speed: the player hands over every frame it
 decodes however late it is (measured at 1x to 64x, none missing), so what is
-slowest of decoding and encoding sets the pace. A ten-second 1080p60 clip takes
-about five seconds. It is paused, and its rate halved, whenever more than a few
+slowest of decoding and encoding sets the pace. Ten seconds
+of 720p30 take about two, and of noisy 1080p60 between five and nine. It is paused, and its rate halved, whenever more than a few
 frames are waiting to be encoded, because a frame is megabytes.
 
 ## 6. The player is a page of the editor window
