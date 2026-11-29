@@ -37,6 +37,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Watermark, text or image
 - [x] `done` Watermark text colour, font, and an optional background box
 - [x] `done` Undo/redo shared by overlay and review
+- [x] `done` Select, move, resize, restyle and retype a mark in the editor
 - [x] `done` Callout: a box with a tail and words in it
 - [x] `done` Spotlight: dim everything but one region
 - [x] `done` Eyedropper: pick a colour off the frozen frame
@@ -53,17 +54,21 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Recent copies in the tray: the last 10 copies, in memory only
 - [x] `done` History panel: copies and saves with big previews (click the tray icon)
 - [x] `done` Edit an image or a recording from the tray
-- [x] `done` The image and video editors as apps of their own: `snipux FILE`
-      by type, `--image-editor`/`--video-editor`, an empty state, Open… and
-      drag-and-drop, launcher entries and "Open with" on Linux and Windows
+- [x] `done` One editor window over every open screenshot and recording, with
+      open and recent files as thumbnails beside it (#107): `snipux FILE` by
+      type, `--editor`, Open… and drag-and-drop, a launcher entry and "Open
+      with" on Linux and Windows
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
-- [ ] `now` Recent captures as thumbnails in a window (#107)
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 
 ## Record
 
 - [x] `done` Record a region, window or screen (GNOME Screencast on Linux, QtMultimedia on Windows)
-- [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 via a system `ffmpeg` when present)
+- [x] `done` The image editor's tools on a recording, for the whole clip or
+  part of it
+- [x] `done` Cut pieces out of the middle of a recording
+- [x] `done` Crop a recording
+- [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
 - [x] `done` Frame rate, cursor and destination settings
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
@@ -89,7 +94,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `next` `winget install snipux` -- the manifests render
       (packaging/winget/) but have never been submitted to winget-pkgs
 - [x] `done` A `.deb` and an AppImage, built and attached for every release
-- [x] `done` "Check for updates" in the tray -- asked for, never automatic
+- [x] `done` "Check for updates" in the tray, and once a day by itself --
+      installing is asked for, never automatic
 - [ ] `dev` The AppImage updates itself from the tray's Update item (and
       `snipux --update`): verified against the release's SHA-256, replaced
       in place, previous version kept as a `.bak`, restarted

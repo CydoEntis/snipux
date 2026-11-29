@@ -1,9 +1,9 @@
 """The recording player / trim editor -- `docs/design/player` (LOCKED 2026-08-27).
 
 The video counterpart of `review.py`, and the window a recording opens into
-when Record mode's destination is `Open`. It does four things and
-deliberately nothing else: play a recording back, trim it, drop the audio,
-export it.
+when Record mode's destination is `Open`. It does five things and
+deliberately nothing else: play a recording back, trim it, draw on it, drop
+the audio, export it.
 
 Chrome is the review window's, not the overlay's glass, so this builds on
 `WinWindow` and only the middle of the window is new: a canvas with a
@@ -32,18 +32,27 @@ first one, so the export path must honour it.
 
 from __future__ import annotations
 
+import functools
+import os
+import queue
+import re
 import shutil
 import subprocess
+import threading
+import time
 from array import array
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from PyQt6.QtCore import (
+    QByteArray,
     QObject,
+    QPoint,
     QPointF,
     QRect,
     QRectF,
     QSize,
+    QSizeF,
     Qt,
     QTimer,
     QUrl,
@@ -52,12 +61,12 @@ from PyQt6.QtCore import (
 from PyQt6.QtGui import (
     QColor,
     QFontMetrics,
-    QGuiApplication,
     QImage,
     QKeySequence,
     QMouseEvent,
     QPainter,
     QPainterPath,
+    QPen,
     QPixmap,
 )
 from PyQt6.QtMultimedia import (
@@ -72,14 +81,19 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from . import design, hostenv, output, setup_desktop
+from . import design, gif, hostenv, log, markedit, output, platform, setup_desktop
+from .annotate import AnnotationTools, InkCanvas
 from .design import tokens
 from .flowbars import FlowMenu, MenuReopenGuard
+from .marks import MarkStore
+from .recording import _mp4_is_finalised
+from .shapes import Blur, Pixelate, Shape, Spotlight, render
 from .winchrome import (
     Badge,
     EmptyState,
@@ -89,6 +103,10 @@ from .winchrome import (
     _ui_font,
     open_filter,
 )
+
+# Past the end of anything recorded: what a mark that is on to the end has for
+# the end of its time.
+_FOREVER_S = 1_000_000.0
 
 RECORDING_FILTER = open_filter("Recordings", tokens.EDITOR_RECORDING_SUFFIXES)
 
@@ -361,7 +379,9 @@ class WaveformProbe(QObject):
 class TrimState:
     """What the rail draws and the export reads.
 
-    `duration` is the source's; `start`/`end` are the range being kept.
+    `duration` is the source's; `start`/`end` are the range being kept, and
+    `cuts` what is left out of the middle of it: from the first time up to
+    the second, in order and clear of one another.
     Kept as one object because every readout in the window -- the canvas
     badge, the transport's time, the trim row's sentence, the export
     estimate -- is a different phrasing of these three numbers, and they
@@ -372,10 +392,68 @@ class TrimState:
     start: float = 0.0
     end: float = 0.0
     position: float = 0.0
+    cuts: list[tuple[float, float]] = field(default_factory=list)
+    # The source's own rate: nothing shorter than a frame is a piece of it.
+    fps: float = float(tokens.PLAYER_FPS)
+
+    @property
+    def segments(self) -> list[tuple[float, float]]:
+        """What is kept, piece by piece."""
+        least = 0.5 / self.fps
+        pieces, at = [], self.start
+        for start, end in self.cuts:
+            if end <= at or start >= self.end:
+                continue
+            if start - at > least:
+                pieces.append((at, start))
+            at = end
+        if self.end - at > least:
+            pieces.append((at, self.end))
+        return pieces
+
+    @property
+    def gaps(self) -> list[tuple[float, float]]:
+        """What is left out between those."""
+        pieces = self.segments
+        return [(one[1], two[0]) for one, two in zip(pieces, pieces[1:])]
+
+    @property
+    def span(self) -> tuple[float, float]:
+        """From the first that is kept to the last. Not `start` and `end`
+        where a cut reaches one of them."""
+        pieces = self.segments
+        return (pieces[0][0], pieces[-1][1]) if pieces else (self.start, self.end)
+
+    def within(self, seconds: float) -> float:
+        """How far into what is kept `seconds` of the source is."""
+        return sum(
+            max(0.0, min(seconds, end) - start) for start, end in self.segments
+        )
+
+    def in_gap(self, seconds: float) -> bool:
+        """Whether a frame from `seconds` is left out. A frame's own time is
+        rounded on its way here, hence the slack."""
+        seconds += 0.4 / self.fps
+        return any(start <= seconds < end for start, end in self.gaps)
+
+    def cut_out(self, start: float, end: float) -> bool:
+        """Leave `start` up to `end` out as well. False, and nothing is,
+        where that would leave next to nothing."""
+        start, end = max(0.0, start), min(self.duration, end)
+        before = self.cuts
+        apart = [cut for cut in before if cut[1] < start or cut[0] > end]
+        for cut in before:
+            if cut not in apart:
+                start, end = min(start, cut[0]), max(end, cut[1])
+        self.cuts = sorted([*apart, (start, end)])
+        if self.kept < tokens.PlayerMetric.MIN_RANGE_S:
+            self.cuts = before
+            return False
+        return True
 
     @property
     def kept(self) -> float:
-        return max(0.0, self.end - self.start)
+        return sum(end - start for start, end in self.segments)
 
     @property
     def cut(self) -> float:
@@ -386,7 +464,7 @@ class TrimState:
         # A hair of slack: dragging a handle to the very end lands within a
         # rounding error of the duration, and calling that "trimmed" would
         # claim a cut nobody made.
-        return self.kept < self.duration - 0.05
+        return bool(self.gaps) or self.kept < self.duration - 0.05
 
     @property
     def cut_is_reportable(self) -> bool:
@@ -463,6 +541,8 @@ class TimelineRail(QWidget):
 
     trim_changed = pyqtSignal()
     scrubbed = pyqtSignal(float)
+    # The selected mark's time, dragged in the lane: from, to.
+    span_changed = pyqtSignal(float, float)
 
     def __init__(self, state: TrimState, parent: QWidget | None = None):
         super().__init__(parent)
@@ -475,6 +555,16 @@ class TimelineRail(QWidget):
         self._peaks: list[float] = []
         self._muted = False
         self._drag: str | None = None
+        # Which cut an edge being dragged is of, and where one that is not
+        # finished yet starts.
+        self._dragged_cut = 0
+        self._pending_cut: float | None = None
+        # The lane under the rail: the marks' times, and the selected mark's.
+        self._lane = False
+        self._spans: list[tuple[float, float]] = []
+        self._span: tuple[float, float] | None = None
+        # Seconds between the press and the start of the bar it is dragging.
+        self._held = 0.0
 
         self._handle_in = _RailHandle("in", self)
         self._handle_out = _RailHandle("out", self)
@@ -517,7 +607,113 @@ class TimelineRail(QWidget):
     def has_audio(self) -> bool:
         return bool(self._peaks)
 
+    # -- what is cut out -------------------------------------------------
+
+    def set_pending_cut(self, start: float | None) -> None:
+        """A cut from `start` to wherever the playhead gets to."""
+        self._pending_cut = start
+        self.update()
+
+    def _cut_rect(self, cut: tuple[float, float]) -> QRectF:
+        left, right = self.x_for(cut[0]), self.x_for(cut[1])
+        return QRectF(left, _M.RULER_H, right - left, self._bottom() - _M.RULER_H)
+
+    def _restore_rect(self, cut: tuple[float, float]) -> QRectF:
+        rect = QRectF(0, 0, _M.CUT_RESTORE_D, _M.CUT_RESTORE_D)
+        rect.moveCenter(QPointF(self._cut_rect(cut).center().x(), _M.RULER_H + 14))
+        # A cut narrower than it, at either end of the rail.
+        rect.moveLeft(max(2.0, min(rect.left(), self.width() - rect.width() - 2)))
+        return rect
+
+    def _cut_grip(self, pos: QPointF) -> tuple[str, int] | None:
+        """What a press at `pos` takes hold of, and of which cut."""
+        if not _M.RULER_H <= pos.y() < self._bottom():
+            return None
+        for index, cut in enumerate(self.state.cuts):
+            if self._restore_rect(cut).contains(pos):
+                return "restore", index
+        for index, cut in enumerate(self.state.cuts):
+            rect = self._cut_rect(cut)
+            to_left, to_right = abs(pos.x() - rect.left()), abs(pos.x() - rect.right())
+            if min(to_left, to_right) <= _M.CUT_GRAB:
+                return ("cut-in" if to_left < to_right else "cut-out"), index
+        return None
+
+    def _drag_cut(self, seconds: float) -> None:
+        state, index = self.state, self._dragged_cut
+        # To a frame, so that what is left out is a whole number of them.
+        seconds = round(seconds * state.fps) / state.fps
+        start, end = state.cuts[index]
+        frame = 1 / state.fps
+        if self._drag == "cut-in":
+            floor = state.cuts[index - 1][1] + frame if index else 0.0
+            start = shown = max(floor, min(seconds, end - frame))
+        else:
+            after = state.cuts[index + 1:index + 2]
+            ceiling = after[0][0] - frame if after else state.duration
+            end = shown = min(ceiling, max(seconds, start + frame))
+        before, state.cuts[index] = state.cuts[index], (start, end)
+        if state.kept < _M.MIN_RANGE_S:
+            state.cuts[index] = before
+            return
+        state.position = shown
+        self.trim_changed.emit()
+        self.scrubbed.emit(shown)
+
+    # -- the marks' times -------------------------------------------------
+
+    def set_lane(self, shown: bool) -> None:
+        """Room under the rail for when each mark shows."""
+        if shown != self._lane:
+            self._lane = shown
+            self.setFixedHeight(_M.RAIL_H + (_M.LANE_H if shown else 0))
+            self.sync()
+
+    def set_spans(
+        self, spans: list[tuple[float, float]], selected: tuple[float, float] | None
+    ) -> None:
+        self._spans, self._span = spans, selected
+        self.update()
+
+    def _lane_bar(self, span: tuple[float, float]) -> QRectF:
+        left, right = self.x_for(span[0]), self.x_for(span[1])
+        top = self._bottom() + (_M.LANE_H - _M.LANE_BAR_H) / 2
+        # Never so thin that there is no seeing it.
+        return QRectF(left, top, max(3.0, right - left), _M.LANE_BAR_H)
+
+    def _lane_grip(self, pos: QPointF) -> str | None:
+        """What a press at `pos` takes hold of in the lane."""
+        if not self._lane or self._span is None or pos.y() < self._bottom():
+            return None
+        bar = self._lane_bar(self._span)
+        to_left, to_right = abs(pos.x() - bar.left()), abs(pos.x() - bar.right())
+        if min(to_left, to_right) <= _M.LANE_GRAB:
+            return "span-in" if to_left < to_right else "span-out"
+        return "span" if bar.left() < pos.x() < bar.right() else None
+
+    def _drag_span(self, seconds: float) -> None:
+        start, end = self._span
+        length, floor = end - start, _M.MIN_SPAN_S
+        if self._drag == "span-in":
+            start = max(0.0, min(seconds, end - floor))
+            shown = start
+        elif self._drag == "span-out":
+            end = min(self.state.duration, max(seconds, start + floor))
+            shown = end
+        else:
+            start = max(0.0, min(seconds - self._held, self.state.duration - length))
+            end = start + length
+            shown = start
+        self._span = (start, end)
+        self.state.position = shown
+        self.span_changed.emit(start, end)
+        self.scrubbed.emit(shown)
+
     # -- geometry -------------------------------------------------------
+
+    def _bottom(self) -> int:
+        """Where the rail ends and the lane under it starts."""
+        return self.height() - (_M.LANE_H if self._lane else 0)
 
     def _film_top(self) -> int:
         return _M.RULER_H
@@ -527,7 +723,7 @@ class TimelineRail(QWidget):
         # rather than leaving a dead band -- there is nothing to say there.
         if self.has_audio:
             return _M.FILMSTRIP_H
-        return self.height() - _M.RULER_H
+        return self._bottom() - _M.RULER_H
 
     def _wave_top(self) -> int:
         return _M.RULER_H + _M.FILMSTRIP_H
@@ -572,6 +768,10 @@ class TimelineRail(QWidget):
             state.end = min(state.duration, max(seconds, state.start + floor))
             state.position = state.end
             self.trim_changed.emit()
+        elif self._drag.startswith("span"):
+            self._drag_span(seconds)
+        elif self._drag.startswith("cut"):
+            self._drag_cut(seconds)
         else:
             state.position = seconds
             self.scrubbed.emit(seconds)
@@ -581,10 +781,31 @@ class TimelineRail(QWidget):
         self._drag = None
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        self.begin_drag("now", event.globalPosition())
+        grip = self._lane_grip(event.position())
+        cut = self._cut_grip(event.position())
+        if cut is not None and cut[0] == "restore":
+            del self.state.cuts[cut[1]]
+            self.trim_changed.emit()
+        elif cut is not None:
+            self._drag, self._dragged_cut = cut
+        elif grip is not None:
+            # Held where it was pressed: a click on the bar moves nothing.
+            self._drag = grip
+            self._held = self.time_at(event.position().x()) - self._span[0]
+        else:
+            self.begin_drag("now", event.globalPosition())
         event.accept()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._drag is None:
+            grip = self._lane_grip(event.position())
+            cut = self._cut_grip(event.position())
+            self.setCursor(
+                Qt.CursorShape.SizeAllCursor if grip == "span"
+                else Qt.CursorShape.SizeHorCursor
+                if grip or cut is not None and cut[0] != "restore"
+                else Qt.CursorShape.PointingHandCursor
+            )
         self.drag_to(event.globalPosition())
         event.accept()
 
@@ -601,7 +822,7 @@ class TimelineRail(QWidget):
     def sync(self) -> None:
         """Put the handles where the state says, and repaint."""
         top = self._film_top()
-        height = self.height() - top
+        height = self._bottom() - top
         for handle, seconds in (
             (self._handle_in, self.state.start),
             (self._handle_out, self.state.end),
@@ -628,6 +849,9 @@ class TimelineRail(QWidget):
             self._paint_waveform(painter)
         self._paint_ruler(painter)
         self._paint_range(painter)
+        self._paint_cuts(painter)
+        if self._lane:
+            self._paint_lane(painter)
         self._paint_playhead(painter)
 
         painter.setClipping(False)
@@ -660,10 +884,11 @@ class TimelineRail(QWidget):
     def _paint_filmstrip(self, painter: QPainter) -> None:
         top = self._film_top()
         height = self._film_height()
+        pieces = self.state.segments
         for index in range(_M.FILMSTRIP_CELLS):
             cell = self._cell_rect(index)
             centre = self.time_at(cell.center().x())
-            inside = self.state.start <= centre <= self.state.end
+            inside = any(a <= centre <= b for a, b in pieces)
             # Outside cells dim rather than vanish: the trim has to read at
             # a glance, but what was cut still has to be findable to be
             # dragged back in.
@@ -688,15 +913,16 @@ class TimelineRail(QWidget):
 
     def _paint_waveform(self, painter: QPainter) -> None:
         top = self._wave_top()
-        height = self.height() - top
+        height = self._bottom() - top
         bars = len(self._peaks)
         if bars == 0 or height <= 0:
             return
         width = self.width() / bars
+        pieces = self.state.segments
         painter.setPen(Qt.PenStyle.NoPen)
         for index, peak in enumerate(self._peaks):
             centre = self.time_at((index + 0.5) * width)
-            inside = self.state.start <= centre <= self.state.end
+            inside = any(a <= centre <= b for a, b in pieces)
             if self._muted:
                 colour = _C.WAVE_MUTED_IN if inside else _C.WAVE_MUTED_OUT
             else:
@@ -716,7 +942,7 @@ class TimelineRail(QWidget):
 
     def _paint_range(self, painter: QPainter) -> None:
         top = _M.RULER_H
-        height = self.height() - top
+        height = self._bottom() - top
         left = self.x_for(self.state.start)
         right = self.x_for(self.state.end)
         veil = _rgba(_C.OUTSIDE_VEIL, 0.72)
@@ -733,6 +959,56 @@ class TimelineRail(QWidget):
         painter.drawRect(
             QRectF(left + 1, top + 0.5, max(0.0, right - left - 2), height - 1)
         )
+
+    def _paint_cuts(self, painter: QPainter) -> None:
+        if self._pending_cut is not None:
+            left, right = sorted((self._pending_cut, self.state.position))
+            painter.fillRect(
+                self._cut_rect((left, right)), _rgba(_C.CUT_PENDING, 0.25)
+            )
+            edge = self.x_for(self._pending_cut)
+            painter.fillRect(
+                QRectF(edge - 1, _M.RULER_H, 2, self._bottom() - _M.RULER_H),
+                QColor(_C.CUT_EDGE),
+            )
+        for cut in self.state.cuts:
+            rect = self._cut_rect(cut)
+            painter.save()
+            painter.setClipRect(rect, Qt.ClipOperation.IntersectClip)
+            painter.fillRect(rect, _rgba(_C.OUTSIDE_VEIL, 0.72))
+            painter.setPen(_rgba(_C.CUT_HATCH, 0.45))
+            x = rect.left() - rect.height()
+            while x < rect.right():
+                painter.drawLine(
+                    QPointF(x, rect.bottom()), QPointF(x + rect.height(), rect.top())
+                )
+                x += _M.CUT_HATCH
+            painter.restore()
+            for x in (rect.left(), rect.right()):
+                painter.fillRect(
+                    QRectF(x - 1, rect.top(), 2, rect.height()), QColor(_C.CUT_EDGE)
+                )
+            restore = self._restore_rect(cut)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(_C.CUT_EDGE))
+            painter.drawEllipse(restore)
+            pen = QPen(QColor(_C.PLAYHEAD_FG))
+            pen.setWidthF(1.6)
+            painter.setPen(pen)
+            cross = restore.adjusted(5, 5, -5, -5)
+            painter.drawLine(cross.topLeft(), cross.bottomRight())
+            painter.drawLine(cross.topRight(), cross.bottomLeft())
+
+    def _paint_lane(self, painter: QPainter) -> None:
+        painter.setPen(QColor(_C.RULER_RULE))
+        painter.drawLine(0, self._bottom(), self.width(), self._bottom())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(_rgba(_C.LANE_BAR, 0.55))
+        for span in self._spans:
+            painter.drawRoundedRect(self._lane_bar(span), 3, 3)
+        if self._span is not None:
+            painter.setBrush(QColor(_C.LANE_BAR_ON))
+            painter.drawRoundedRect(self._lane_bar(self._span), 3, 3)
 
     def _paint_playhead(self, painter: QPainter) -> None:
         x = self.x_for(self.state.position)
@@ -991,8 +1267,13 @@ class TransportBar(QWidget):
 # --------------------------------------------------------------------------
 
 
-class VideoCanvas(QWidget):
-    """The workspace, the video frame on it, and the paused overlay.
+# Between the picture and the edges of the canvas, at its largest.
+_CANVAS_MARGIN = 48
+
+
+class VideoCanvas(InkCanvas):
+    """The workspace, the video frame on it with its ink, and the paused
+    overlay.
 
     Paints the frame itself out of a `QVideoSink` rather than hosting a
     `QVideoWidget`: see the module docstring. The practical consequence is
@@ -1004,22 +1285,40 @@ class VideoCanvas(QWidget):
     a screenshot: fit-to-canvas, zoom on top of that, 1px border, soft
     shadow, 7px ring. A recording and a screenshot are the same kind of
     object sitting on the same kind of table.
+
+    Marks are in the video's own pixels, and on every frame the frames go by
+    under them, or on those of their own `span`.
     """
 
     clicked = pyqtSignal()
+    # What floats over it is placed by hand.
+    resized = pyqtSignal()
+    # The crop being set has been dragged.
+    crop_dragged = pyqtSignal()
 
-    def __init__(self, parent: QWidget | None = None):
-        super().__init__(parent)
-        self.setMouseTracking(True)
+    def __init__(self, store: MarkStore, parent: QWidget | None = None):
+        # First, for a resize can arrive before the rest is built.
         self._frame: QImage | None = None
+        # When in the file that frame is from, in seconds.
+        self._shown_at = 0.0
         self._source_size = QSize(0, 0)
         self._zoom = 100
         self._paused = True
+        self._floor = _CANVAS_MARGIN
+        # The part of the picture that is kept, in the video's own pixels;
+        # and the one being set, while one is.
+        self._crop: QRect | None = None
+        self._cropping: QRectF | None = None
+        # A drag of that: by which handle ("" for all of it, "new" for
+        # another), from where, and what it was.
+        self._crop_grip: tuple[str, QPointF, QRectF] | None = None
+        super().__init__(store, parent)
 
     # -- state ----------------------------------------------------------
 
-    def set_frame(self, image: QImage) -> None:
+    def set_frame(self, image: QImage, at: float = 0.0) -> None:
         self._frame = image
+        self._shown_at = at
         if image is not None and not image.isNull():
             self._source_size = image.size()
         self.update()
@@ -1030,9 +1329,11 @@ class VideoCanvas(QWidget):
 
     def clear(self) -> None:
         """Back to no picture, ready for another file."""
+        self._drop_document()
         self._frame = None
         self._source_size = QSize(0, 0)
         self._zoom = 100
+        self._crop = self._cropping = self._crop_grip = None
         self.update()
 
     @property
@@ -1052,36 +1353,238 @@ class VideoCanvas(QWidget):
         self._zoom = max(low, min(percent, high))
         self.update()
 
+    @property
+    def shown_at(self) -> float:
+        return self._shown_at
+
+    def _showing(self, mark: Shape) -> bool:
+        return mark.shows_at(self._shown_at)
+
     def current_frame(self) -> QImage | None:
-        """The frame under the playhead -- what "Current frame as PNG" saves."""
+        """The frame under the playhead, without its ink."""
         return self._frame
+
+    def marked_frame(self) -> QImage | None:
+        """The frame under the playhead as it looks -- what "Current frame
+        as PNG" saves."""
+        if not self._has_frame():
+            return self._frame
+        picture = self.rendered_image()
+        return picture if self._crop is None else picture.copy(self._crop)
+
+    def set_floor(self, height: float) -> None:
+        """Keep the picture `height` clear of the bottom of the canvas, so
+        that the bars over it while drawing cover none of it."""
+        self._floor = max(height, _CANVAS_MARGIN)
+        self.update()
+
+    def set_annotating(self, annotating: bool) -> None:
+        super().set_annotating(annotating)
+        if not annotating:
+            self.end_drag()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.resized.emit()
+
+    # -- cropping -------------------------------------------------------
+
+    @property
+    def crop(self) -> QRect | None:
+        return self._crop
+
+    @property
+    def pending_crop(self) -> QRect | None:
+        """The crop being set, in whole pixels, or None while none is.
+
+        Even ones: a video's colour is kept for every other pixel, and H.264
+        takes no odd width or height. The far edge may be odd where it is
+        the picture's own.
+        """
+        if self._cropping is None:
+            return None
+        size = self._source_size
+        left, right = (
+            min(round(edge / 2) * 2, size.width())
+            for edge in (self._cropping.left(), self._cropping.right())
+        )
+        top, bottom = (
+            min(round(edge / 2) * 2, size.height())
+            for edge in (self._cropping.top(), self._cropping.bottom())
+        )
+        # As it is where the far edge is dragged up to it.
+        if self._cropping.right() >= size.width() - 1:
+            right = size.width()
+        if self._cropping.bottom() >= size.height() - 1:
+            bottom = size.height()
+        return QRect(left, top, right - left, bottom - top)
+
+    def is_cropping(self) -> bool:
+        return self._cropping is not None
+
+    def begin_crop(self) -> None:
+        """Show all of the picture, with the part that is kept to drag."""
+        self._cropping = QRectF(self._crop or self._whole())
+        self.setMouseTracking(True)
+        self.update()
+
+    def end_crop(self, apply: bool) -> None:
+        if self._cropping is None:
+            return
+        if apply:
+            crop = self.pending_crop
+            self._crop = None if crop == self._whole() else crop
+        self._cropping = self._crop_grip = None
+        self._set_tool_cursor()
+        self.update()
+
+    def crop_to_whole(self) -> None:
+        self._cropping = QRectF(self._whole())
+        self.update()
+        self.crop_dragged.emit()
+
+    def _whole(self) -> QRect:
+        return QRect(QPoint(0, 0), self._source_size)
+
+    def _view(self) -> QRect:
+        """The part of the picture that is on screen."""
+        if self._cropping is not None or self._crop is None:
+            return self._whole()
+        return self._crop
+
+    def _crop_grip_at(self, position: QPointF) -> str | None:
+        """What a press at `position` (the video's pixels) takes hold of."""
+        reach = _M.CROP_REACH / (self._scale() or 1.0)
+        near = {
+            name: (point - position).manhattanLength()
+            for name, point in markedit.box_handles(self._cropping).items()
+        }
+        name = min(near, key=near.get)
+        if near[name] <= reach:
+            return name
+        # With all of it kept there is nowhere to move it: a drag is then a
+        # new one, which is the first thing anyone tries.
+        if self.pending_crop != self._whole() and self._cropping.contains(position):
+            return ""
+        return "new" if QRectF(self._whole()).contains(position) else None
+
+    def _drag_crop(self, position: QPointF) -> None:
+        grip, pressed, before = self._crop_grip
+        whole = QRectF(self._whole())
+        inside = QPointF(
+            max(0.0, min(position.x(), whole.width())),
+            max(0.0, min(position.y(), whole.height())),
+        )
+        if grip == "new":
+            box = markedit.box_of(pressed, inside)
+        elif grip:
+            box = markedit.box_resized(before, grip, inside)
+        else:
+            by = position - pressed
+            box = before.translated(
+                max(-before.left(), min(by.x(), whole.right() - before.right())),
+                max(-before.top(), min(by.y(), whole.bottom() - before.bottom())),
+            )
+        least = min(_M.MIN_CROP_PX, whole.width(), whole.height())
+        if box.width() >= least and box.height() >= least:
+            self._cropping = box
+            self.update()
+            self.crop_dragged.emit()
+
+    def _paint_crop(self, painter: QPainter) -> None:
+        whole = self.video_rect()
+        kept = QRectF(
+            self._to_widget(self._cropping.topLeft()),
+            self._to_widget(self._cropping.bottomRight()),
+        )
+        outside = QPainterPath()
+        outside.addRect(whole)
+        hole = QPainterPath()
+        hole.addRect(kept)
+        painter.fillPath(outside.subtracted(hole), _rgba(_C.CROP_SCRIM, 0.62))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QColor(tokens.Color.ACCENT))
+        painter.drawRect(kept)
+        painter.setPen(QColor(tokens.Color.ACCENT_FG))
+        painter.setBrush(QColor(tokens.Color.ACCENT))
+        half = _M.CROP_HANDLE / 2
+        for point in markedit.box_handles(kept).values():
+            painter.drawEllipse(point, half, half)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._cropping is None:
+            super().mouseMoveEvent(event)
+            return
+        position = self.to_image(event.position())
+        if not event.buttons() & Qt.MouseButton.LeftButton:
+            self._crop_grip = None
+            grip = self._crop_grip_at(position)
+            self.setCursor(
+                Qt.CursorShape.ArrowCursor if grip is None
+                else Qt.CursorShape.SizeAllCursor if grip == ""
+                else markedit.cursor(grip)
+            )
+        elif self._crop_grip is not None:
+            self._drag_crop(position)
+
+    def _has_frame(self) -> bool:
+        return self._frame is not None and not self._frame.isNull()
+
+    def _document(self) -> QImage:
+        return self._frame if self._frame is not None else QImage()
+
+    def document_rect(self) -> QRectF:
+        # All of the picture, the cropped-off part too: marks are in pixels
+        # of the whole of it.
+        shown, view, scale = self.video_rect(), self._view(), self._scale()
+        return QRectF(
+            shown.topLeft() - QPointF(view.topLeft()) * scale,
+            QSizeF(self._source_size) * scale,
+        )
 
     # -- geometry -------------------------------------------------------
 
     def _scale(self) -> float:
         if self._source_size.isEmpty():
             return 1.0
-        available_w = max(1, self.width() - 96)
-        available_h = max(1, self.height() - 96)
+        available_w = max(1, self.width() - 2 * _CANVAS_MARGIN)
+        available_h = max(1, self.height() - _CANVAS_MARGIN - self._floor)
         fit = min(
-            available_w / self._source_size.width(),
-            available_h / self._source_size.height(),
+            available_w / self._view().width(),
+            available_h / self._view().height(),
             1.0,
         )
         return fit * (self._zoom / 100)
 
     def video_rect(self) -> QRectF:
+        """Where the picture is on the canvas: the part of it that shows."""
         if self._source_size.isEmpty():
             return QRectF()
         scale = self._scale()
-        width = self._source_size.width() * scale
-        height = self._source_size.height() * scale
-        return QRectF(
-            (self.width() - width) / 2, (self.height() - height) / 2, width, height
-        )
+        width = self._view().width() * scale
+        height = self._view().height() * scale
+        middle = (self.height() + _CANVAS_MARGIN - self._floor) / 2
+        return QRectF((self.width() - width) / 2, middle - height / 2, width, height)
+
+    def mousePressEvent(self, event: QMouseEvent) -> None:
+        if self._cropping is not None:
+            position = self.to_image(event.position())
+            grip = self._crop_grip_at(position)
+            if event.button() == Qt.MouseButton.LeftButton and grip is not None:
+                self._crop_grip = (grip, position, QRectF(self._cropping))
+            event.accept()
+            return
+        # No frame on screen yet is nothing to draw on.
+        if self._has_frame() or not self._annotating:
+            super().mousePressEvent(event)
+        event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if self.video_rect().contains(event.position()):
+        if self._cropping is not None:
+            self._crop_grip = None
+        elif self._annotating:
+            super().mouseReleaseEvent(event)
+        elif self.video_rect().contains(event.position()):
             self.clicked.emit()
         event.accept()
 
@@ -1119,8 +1622,12 @@ class VideoCanvas(QWidget):
             5,
         )
 
-        if self._frame is not None and not self._frame.isNull():
-            painter.drawImage(rect, self._frame)
+        if self._has_frame():
+            painter.save()
+            if self._crop is not None and self._cropping is None:
+                painter.setClipRect(rect)
+            self.paint_document(painter)
+            painter.restore()
         else:
             painter.fillRect(rect, QColor("#101216"))
 
@@ -1128,7 +1635,10 @@ class VideoCanvas(QWidget):
         painter.setPen(QColor(tokens.Win.IMAGE_BORDER))
         painter.drawRect(rect)
 
-        if self._paused:
+        # Not while drawing: the dim and the badge are over what is drawn on.
+        if self._cropping is not None:
+            self._paint_crop(painter)
+        elif self._paused and not self._annotating:
             self._paint_paused(painter, rect)
         painter.end()
 
@@ -1197,20 +1707,72 @@ def reset_ffmpeg_probe() -> None:
     """Forget the cached probe. For tests, which need both worlds."""
     global _ffmpeg_cache
     _ffmpeg_cache = _UNPROBED
+    _constant_rate_flag.cache_clear()
 
 
-# What Qt ALONE can write, measured rather than assumed:
-# QMediaFormat *reports* H264/H265/MPEG4 encoders for the MPEG4 container,
-# but the bundled FFmpeg (7.1.5, LGPL) carries only the hardware H.264
-# encoders -- `h264_nvenc` and `h264_vaapi`, no software x264 -- and none at
-# all for VP8/VP9, while QImageWriter has no GIF plugin. So a trimmed WebM
-# and a GIF cannot be produced without a dependency snipux does not have,
-# and the honest thing is to leave both rows in the menu, disabled, saying
-# why. A missing row reads as a bug; a greyed row with a reason reads as a
-# limit. See snipux/__init__.py for why H.264 itself is not assumed either.
+def _ffmpeg_says_it_is(binary: str) -> str:
+    try:
+        return subprocess.run(
+            [binary, "-hide_banner", "-version"], capture_output=True, text=True, timeout=10
+        ).stdout
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+# "ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright ..."
+_FFMPEG_VERSION = re.compile(r"^ffmpeg version n?(\d+)\.(\d+)")
+
+
+@functools.lru_cache(maxsize=None)
+def _constant_rate_flag(binary: str) -> str:
+    """What this ffmpeg calls the option that makes the output constant rate.
+
+    `-fps_mode` arrived in 5.1; before it -- Ubuntu 22.04 ships 4.4, which
+    refuses the new name outright -- it was `-vsync`, which newer ones are
+    dropping. A version that is not a number is a build from git, so new.
+    """
+    version = _FFMPEG_VERSION.match(_ffmpeg_says_it_is(binary))
+    if version is not None and (int(version[1]), int(version[2])) < (5, 1):
+        return "-vsync"
+    return "-fps_mode"
+
+
+def _part_path(destination: Path) -> Path:
+    """Where an export is written until it is whole. Beside the real name,
+    so the rename is instant, and keeping its suffix last, which is where
+    ffmpeg and Qt both read the container from."""
+    return destination.with_name(f"{destination.stem}.part{destination.suffix}")
+
+
+def _free_path(candidate: Path) -> Path:
+    """`candidate`, or "name 2", "name 3"... when it is taken."""
+    stem, index = candidate.stem, 2
+    while candidate.exists():
+        candidate = candidate.with_name(f"{stem} {index}{candidate.suffix}")
+        index += 1
+    return candidate
+
+
+def _frame_at(seconds: float, fps: float) -> int:
+    """The number of the frame on screen at `seconds`. The slack is for a
+    frame's own time, which is rarely a whole number of milliseconds."""
+    return max(0, int(seconds * fps + 0.1))
+
+
+def _mid_frame_ms(frame: int, fps: float) -> int:
+    """Where to seek to show `frame`. Its middle: a player counts whole
+    milliseconds, so a seek to a frame's first instant rounds to just
+    before it and shows the one ahead of it."""
+    return round((frame + 0.5) / fps * 1000)
+
+
+# What cannot be written without a system ffmpeg, measured rather than
+# assumed: `QMediaFormat` reports encoders the bundled FFmpeg (LGPL) does not
+# have, and for VP8 and VP9 it has none at all. So a WebM that has to be
+# encoded stays in the menu, disabled, saying why. A missing row reads as a
+# bug; a greyed row with a reason reads as a limit. GIF is `gif.py`'s.
 EXPORT_UNAVAILABLE = {
-    "gif": "No GIF encoder in this build",
-    "webm": "Needs a VP9 encoder to re-encode",   # only when trimmed; see below
+    "webm": "Needs ffmpeg to re-encode",   # only when trimmed; see below
 }
 
 
@@ -1243,10 +1805,114 @@ def export_availability(
         return {}
     if webm_needs_encoding is None:
         webm_needs_encoding = trimmed
-    unavailable = {"gif": EXPORT_UNAVAILABLE["gif"]}
     if webm_needs_encoding:
-        unavailable["webm"] = EXPORT_UNAVAILABLE["webm"]
-    return unavailable
+        return {"webm": EXPORT_UNAVAILABLE["webm"]}
+    return {}
+
+
+@dataclass
+class InkLayer:
+    """One thing for ffmpeg to lay over a video: a picture with nothing but
+    ink in it, or a mark that needs the pixels of the frame it is on and the
+    part of the frame that is."""
+
+    picture: QImage | None = None
+    mark: Shape | None = None
+    rect: QRect | None = None
+    # When it is there, in seconds of the source. None is always.
+    span: tuple[float, float] | None = None
+
+
+def _spotlights_by_time(spotlights: list[Shape]) -> list[tuple[tuple | None, list[Shape]]]:
+    """The times between which the same `spotlights` are on, and which."""
+    if all(mark.span == spotlights[0].span for mark in spotlights):
+        return [(spotlights[0].span, spotlights)]
+    always = (0.0, _FOREVER_S)
+    edges = sorted({edge for mark in spotlights for edge in mark.span or always})
+    return [
+        ((start, end), on)
+        for start, end in zip(edges, edges[1:])
+        if (on := [mark for mark in spotlights if mark.shows_at(start)])
+    ]
+
+
+def ink_layers(marks: list[Shape], size: QSize) -> list[InkLayer]:
+    """`marks` as what ffmpeg can lay over a video `size` pixels big, bottom
+    first."""
+    layers: list[InkLayer] = []
+    run: list[Shape] = []
+    span: tuple[float, float] | None = None
+
+    def flush() -> None:
+        if run:
+            picture = QImage(size, QImage.Format.Format_ARGB32_Premultiplied)
+            picture.fill(Qt.GlobalColor.transparent)
+            layers.append(InkLayer(render(picture, run), span=span))
+            run.clear()
+
+    def ink(ones: list[Shape], when: tuple[float, float] | None) -> None:
+        nonlocal span
+        if when != span:
+            flush()
+            span = when
+        run.extend(ones)
+
+    spotlights = [mark for mark in marks if isinstance(mark, Spotlight)]
+    dims = _spotlights_by_time(spotlights) if spotlights else []
+    for mark in marks:
+        if isinstance(mark, (Blur, Pixelate)):
+            rect = mark.pixel_rect(QRect(QPoint(0, 0), size))
+            if rect is not None:
+                flush()
+                layers.append(InkLayer(mark=mark, rect=rect, span=mark.span))
+        elif isinstance(mark, Spotlight):
+            # All that are on at once where the first of them is, one dim
+            # with several holes, as `render` has them. It only ever adds
+            # ink to the ones it gets.
+            for when, on in dims:
+                if on[0] is mark:
+                    ink(on, when)
+        else:
+            ink([mark], mark.span)
+    flush()
+    return layers
+
+
+def ink_graph(layers: list[InkLayer], seek: float = 0.0) -> tuple[str, str]:
+    """ffmpeg's filter graph for `ink_layers`, whose pictures are its inputs
+    from 1 up, and the label of what comes out. The video's own time starts
+    at `seek` seconds of the source, which is what a layer's span is in.
+
+    In RGB throughout: in the video's own 4:2:0 an overlay or a crop can
+    only start on an even pixel, and what a blur is there to cover would
+    show past its edge.
+    """
+    steps = ["[0:v]format=gbrp[v0]"]
+    pictures = 0
+    for number, layer in enumerate(layers):
+        below, out = f"[v{number}]", f"[v{number + 1}]"
+        when = ""
+        if layer.span is not None:
+            start, end = (edge - seek for edge in layer.span)
+            when = f":enable='gte(t,{start:.4f})*lt(t,{end:.4f})'"
+        if layer.picture is not None:
+            pictures += 1
+            steps.append(f"{below}[{pictures}:v]overlay=format=gbrp{when}{out}")
+            continue
+        mark, rect = layer.mark, layer.rect
+        small_w, small_h = mark.sample_size(rect)
+        # The same shrink and stretch as `ObscuringShape.apply`.
+        back = "neighbor" if isinstance(mark, Pixelate) else "bilinear"
+        steps.append(f"{below}split[b{number}][c{number}]")
+        steps.append(
+            f"[c{number}]crop={rect.width()}:{rect.height()}:{rect.x()}:{rect.y()},"
+            f"scale={small_w}:{small_h}:flags=area,"
+            f"scale={rect.width()}:{rect.height()}:flags={back}[p{number}]"
+        )
+        steps.append(
+            f"[b{number}][p{number}]overlay={rect.x()}:{rect.y()}:format=gbrp{when}{out}"
+        )
+    return ";".join(steps), f"[v{len(layers)}]"
 
 
 class FfmpegExporter(QObject):
@@ -1254,8 +1920,9 @@ class FfmpegExporter(QObject):
 
     Preferred over `Exporter` whenever `system_ffmpeg()` finds one, because
     it is the difference between an MP4 that plays in a browser and one
-    that does not, and because GIF and a re-encoded WebM are not reachable
-    any other way. `Exporter` remains the fallback and is not going away:
+    that does not (on Linux), because it is faster than the clip plays, and
+    because a re-encoded WebM is not reachable any other way. `Exporter`
+    remains the fallback and is not going away:
     ffmpeg is an optional convenience, never a requirement.
 
     Runs as a `QProcess` rather than a blocking `subprocess`, so the window
@@ -1278,14 +1945,25 @@ class FfmpegExporter(QObject):
         muted: bool,
         binary: str,
         fps: float = tokens.PLAYER_FPS,
+        marks: list[Shape] = (),
+        size: QSize = QSize(),
+        has_sound: bool = True,
+        crop: QRect | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
         self._source = source
         self._destination = destination
-        self._start = state.start
-        self._duration = max(0.05, state.kept)
+        # What is drawn on it, in its own pixels, and how many of those
+        # there are.
+        self._layers = ink_layers(list(marks), size) if marks else []
+        self._ink_files: list[Path] = []
+        self._crop = crop
+        self._part = _part_path(destination)
         self._format = format_id
+        # Asked only where the sound is cut up too: a track that is not
+        # there cannot be named to a filter.
+        self._has_sound = has_sound and not muted and format_id != "gif"
         self._muted = muted
         self._binary = binary
         # A GNOME screencast declares `r_frame_rate=1000/1` -- a millisecond
@@ -1295,6 +1973,25 @@ class FfmpegExporter(QObject):
         # has to work around. Anything outside a plausible range is not a
         # frame rate, it is a timebase, and gets replaced.
         self._fps = fps if 1 <= fps <= 120 else float(tokens.PLAYER_FPS)
+        # Cut between frames: a little before the ones the range starts and
+        # ends on. Both are times rounded on their way here, and a cut a
+        # hair past a frame's own time leaves that frame out. Just under
+        # half a frame, because at half the constant-rate output cannot say
+        # which slot the first frame goes in, and fills two with it.
+        before = 0.4 / self._fps
+        start, end = state.span
+        self._seek = max(0.0, start - before)
+        end = end if end >= state.duration - before else end - before
+        # What is left out, and how much is not, in the time ffmpeg has
+        # after that seek: the source's, from the in-point.
+        self._gaps = [
+            (first - before - self._seek, last - before - self._seek)
+            for first, last in state.gaps
+        ]
+        self._reach = end - self._seek
+        self._duration = max(
+            0.05, self._reach - sum(last - first for first, last in self._gaps)
+        )
         # Nothing cut, and the container the recording is already in: every
         # video frame the export would hold is one the file already has.
         # Only then -- a copy can start and end on keyframes alone, so a
@@ -1305,8 +2002,11 @@ class FfmpegExporter(QObject):
             format_id in ("mp4", "webm")
             and source.suffix.lower() == f".{format_id}"
             and not state.trimmed
+            and not self._layers
+            and crop is None
         )
         self._process = None
+        self._done = False
         self._tail: list[str] = []
         self._diagnosis = ""
 
@@ -1320,7 +2020,7 @@ class FfmpegExporter(QObject):
         args += ["-an"] if self._muted else ["-c:a", "copy"]
         if self._format == "mp4":
             args += ["-movflags", "+faststart"]
-        return args + ["-progress", "pipe:1", "-nostats", str(self._destination)]
+        return args + ["-progress", "pipe:1", "-nostats", str(self._part)]
 
     def _arguments(self) -> list[str]:
         if self._copies_video:
@@ -1329,17 +2029,22 @@ class FfmpegExporter(QObject):
         # that follows is what makes the cut land on the exact frame, so
         # there is no accuracy to trade away here.
         args = ["-hide_banner", "-nostdin", "-y",
-                "-ss", f"{self._start:.3f}", "-i", str(self._source),
-                "-t", f"{self._duration:.3f}"]
+                "-ss", f"{self._seek:.3f}", "-i", str(self._source)]
+        # Before any option of the output's: what follows one input and is
+        # ahead of another is read as the second one's.
+        for path in self._ink_files:
+            args += ["-i", str(path)]
+        args += ["-t", f"{self._duration:.3f}"]
 
+        filters = ""
         if self._format == "mp4":
+            # H.264 in yuv420p cannot encode an odd width or height, and
+            # a snip is whatever rectangle was dragged -- the first real
+            # recording tried here was 983x680 and libx264 refused it
+            # outright. Rounding DOWN to even loses at most one row or
+            # column of pixels; rounding up would invent one.
+            filters = "scale=trunc(iw/2)*2:trunc(ih/2)*2"
             args += [
-                # H.264 in yuv420p cannot encode an odd width or height, and
-                # a snip is whatever rectangle was dragged -- the first real
-                # recording tried here was 983x680 and libx264 refused it
-                # outright. Rounding DOWN to even loses at most one row or
-                # column of pixels; rounding up would invent one.
-                "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
                 "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
                 # yuv420p rather than whatever the source was: it is the
                 # only chroma layout every browser and phone decodes.
@@ -1359,31 +2064,140 @@ class FfmpegExporter(QObject):
             # most visible. 15fps and 640px wide because the menu's own note
             # says GIF is big above ten seconds and this is where that is
             # kept honest.
-            args += ["-vf", ("fps=15,scale=640:-1:flags=lanczos,split[a][b];"
-                             "[a]palettegen=stats_mode=diff[p];"
-                             "[b][p]paletteuse=dither=bayer:bayer_scale=5"),
-                     "-loop", "0", "-an"]
+            # Never wider than the clip: a small snip blown up to 640 was
+            # both bigger and blurrier than what was recorded.
+            filters = ("fps=15,scale='min(640,iw)':-1:flags=lanczos,split[a][b];"
+                       "[a]palettegen=stats_mode=diff[p];"
+                       "[b][p]paletteuse=dither=bayer:bayer_scale=5")
+            args += ["-loop", "0", "-an"]
         else:
             raise ValueError(f"ffmpeg does not handle {self._format!r} here")
 
+        if self._crop is not None:
+            # Exactly: rounded to what the colour is kept for, as a crop is
+            # otherwise, it would not be the part that was chosen.
+            at = self._crop
+            cropped = f"crop={at.width()}:{at.height()}:{at.x()}:{at.y()}:exact=1"
+            filters = f"{cropped},{filters}" if filters else cropped
+        if self._layers or self._gaps:
+            graph, picture, steps = "", "[0:v]", []
+            if self._layers:
+                graph, picture = ink_graph(self._layers, self._seek)
+                graph += ";"
+                # Back out of the ink's RGB for the encoder to choose from
+                # what it can take: VP9 would keep it, in a profile browsers
+                # refuse.
+                if self._format != "gif":
+                    filters = f"{filters},format=yuv420p" if filters else "format=yuv420p"
+            if self._gaps:
+                steps.append(self._picture_cuts())
+            if filters:
+                steps.append(filters)
+            graph += f"{picture}{','.join(steps)}[out]"
+            sound = "0:a?"
+            if self._gaps and self._has_sound:
+                graph += f";{self._sound_cuts()}[sound]"
+                sound = "[sound]"
+            args += ["-filter_complex", graph, "-map", "[out]"]
+            if not self._gaps or self._has_sound:
+                args += ["-map", sound]
+        elif filters:
+            args += ["-vf", filters]
+
         if self._format != "gif":
             # GIF sets its own rate inside the filter graph.
-            args += ["-fps_mode", "cfr", "-r", f"{self._fps:g}"]
-        return args + ["-progress", "pipe:1", "-nostats", str(self._destination)]
+            args += [
+                _constant_rate_flag(self._binary), "cfr", "-r", f"{self._fps:g}"
+            ]
+        return args + ["-progress", "pipe:1", "-nostats", str(self._part)]
+
+    def _picture_cuts(self) -> str:
+        """The frames in no gap, each moved up by the gaps before it."""
+        inside = "+".join(f"gte(t,{a:.4f})*lt(t,{b:.4f})" for a, b in self._gaps)
+        passed = "+".join(f"gte(T,{b:.4f})*{b - a:.4f}" for a, b in self._gaps)
+        return f"select='not({inside})',setpts='PTS-({passed})/TB'"
+
+    def _sound_cuts(self) -> str:
+        """The sound between the same times, end to end. Made gapless first,
+        for what is joined is counted in samples from here on."""
+        starts = [0.0, *(b for _a, b in self._gaps)]
+        ends = [*(a for a, _b in self._gaps), self._reach]
+        count = len(starts)
+        steps = [
+            "[0:a]aresample=async=1:first_pts=0,asplit="
+            + str(count) + "".join(f"[s{n}]" for n in range(count))
+        ]
+        steps += [
+            f"[s{n}]atrim={a:.4f}:{b:.4f},asetpts=PTS-STARTPTS[t{n}]"
+            for n, (a, b) in enumerate(zip(starts, ends))
+        ]
+        pieces = "".join(f"[t{n}]" for n in range(count))
+        return ";".join(steps) + f";{pieces}concat=n={count}:v=0:a=1"
 
     def start(self) -> None:
         from PyQt6.QtCore import QProcess
 
+        try:
+            self._write_ink()
+        except OSError as exc:
+            self._fail(f"could not write {self._destination.name}: {exc}")
+            return
         self._process = QProcess(self)
         hostenv.apply_to_qprocess(self._process)
         self._process.setProcessChannelMode(QProcess.ProcessChannelMode.SeparateChannels)
         self._process.readyReadStandardOutput.connect(self._read_progress)
         self._process.readyReadStandardError.connect(self._read_errors)
         self._process.finished.connect(self._on_finished)
-        self._process.errorOccurred.connect(
-            lambda *_: self.failed.emit("ffmpeg could not be started")
-        )
+        self._process.errorOccurred.connect(self._on_error)
         self._process.start(self._binary, self._arguments())
+
+    def _on_error(self, error) -> None:
+        # Only a start that failed: a crash is followed by `finished`, which
+        # reports it, and reporting it twice failed the export after it too.
+        from PyQt6.QtCore import QProcess
+
+        if error == QProcess.ProcessError.FailedToStart:
+            self._fail("ffmpeg could not be started")
+
+    def cancel(self) -> None:
+        """Stop writing and leave nothing behind. Emits nothing: whoever
+        cancelled knows."""
+        if self._done:
+            return
+        self._done = True
+        process = self._process
+        if process is not None:
+            process.kill()
+            # So that the file is closed, and can be deleted on Windows.
+            process.waitForFinished(2000)
+        self._remove_part()
+
+    def _write_ink(self) -> None:
+        """Each layer of ink as a PNG, for ffmpeg to lay over the video.
+        Beside the file being written: that folder is the one both of us can
+        be sure to reach, where a sandboxed ffmpeg has a /tmp of its own."""
+        pictures = [
+            layer.picture for layer in self._layers if layer.picture is not None
+        ]
+        for number, picture in enumerate(pictures):
+            path = self._part.with_name(f"{self._part.stem}.ink{number}.png")
+            self._ink_files.append(path)
+            if not picture.save(str(path), "PNG"):
+                raise OSError(f"{path.name} could not be written")
+
+    def _remove_part(self) -> None:
+        for path in (self._part, *self._ink_files):
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                log.note(f"Note: {path} could not be deleted: {exc}")
+
+    def _fail(self, reason: str) -> None:
+        if self._done:
+            return
+        self._done = True
+        self._remove_part()
+        self.failed.emit(reason)
 
     def _read_progress(self) -> None:
         text = bytes(self._process.readAllStandardOutput()).decode("utf-8", "replace")
@@ -1413,16 +2227,169 @@ class FfmpegExporter(QObject):
                 self._diagnosis = self._diagnosis or line
             self._tail = (self._tail + [line])[-6:]
 
-    def _on_finished(self, code: int, _status) -> None:
-        if code == 0 and self._destination.exists() and self._destination.stat().st_size:
+    def _on_finished(self, code: int, status) -> None:
+        from PyQt6.QtCore import QProcess
+
+        if self._done:
+            return
+        crashed = status == QProcess.ExitStatus.CrashExit
+        if not crashed and code == 0 and self._part.exists() and self._part.stat().st_size:
+            try:
+                written = _free_path(self._destination)
+                os.replace(self._part, written)
+            except OSError as exc:
+                self._fail(f"could not write {self._destination.name}: {exc}")
+                return
+            self._done = True
+            self._remove_part()         # the ink; the part has been renamed
             self.progressed.emit(1.0)
-            self.finished.emit(str(self._destination))
+            self.finished.emit(str(written))
             return
         reason = self._diagnosis or next(
             (line for line in reversed(self._tail) if line.strip()),
-            f"ffmpeg exited with {code}",
+            "ffmpeg stopped unexpectedly" if crashed else f"ffmpeg exited with {code}",
         )
-        self.failed.emit(reason.strip()[:160])
+        self._fail(reason.strip()[:160])
+
+
+class _SoundFeed(QObject):
+    """The sound of `start`..`end` (seconds) of `source`, without its `gaps`,
+    handed to a recorder as that and nothing else.
+
+    Every time here is counted in frames of sound from the in-point, and
+    what is sent is contiguous by construction: a gap in the source becomes
+    silence and an overlap is dropped, because the encoder counts frames and
+    does not read the timestamps that would say otherwise.
+    """
+
+    # Whether there is any sound, which the recorder has to be told before
+    # it starts. Once.
+    settled = pyqtSignal(bool)
+    finished = pyqtSignal()
+
+    # What AAC is fed everywhere, so nothing downstream resamples.
+    _RATE = 48000
+    _CHANNELS = 2
+    _FRAME_BYTES = 2 * _CHANNELS
+
+    def __init__(
+        self, source: Path, start: float, end: float, parent=None, *, gaps=()
+    ):
+        super().__init__(parent)
+        self.done = False
+        self._start = round(start * self._RATE)
+        self._length = max(0, round(end * self._RATE) - self._start)
+        self._gaps = [
+            tuple(round(edge * self._RATE) - self._start for edge in gap)
+            for gap in gaps
+        ]
+        # How far into the range, gaps and all, and how much of it is out.
+        self._taken = 0
+        self._sent = 0
+        self._input = None
+        self._settled = False
+        self._decoded_all = False
+        self._chunk = b""
+        self._format = QAudioFormat()
+        self._format.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+        self._format.setSampleRate(self._RATE)
+        self._format.setChannelCount(self._CHANNELS)
+        self._decoder = QAudioDecoder(self)
+        self._decoder.setAudioFormat(self._format)
+        self._decoder.bufferReady.connect(self._advance)
+        self._decoder.finished.connect(self._on_decoded_all)
+        self._decoder.error.connect(self._on_decoded_all)
+        self._decoder.setSource(QUrl.fromLocalFile(str(source)))
+
+    def start(self) -> None:
+        self._decoder.start()
+
+    def feed(self, audio_input) -> None:
+        """Send everything to `audio_input` from here on."""
+        self._input = audio_input
+        audio_input.readyToSendAudioBuffer.connect(self._advance)
+        self._advance()
+
+    def stop(self) -> None:
+        self.done = True
+        self._decoder.stop()
+
+    def _on_decoded_all(self, *_error) -> None:
+        self._decoded_all = True
+        self._advance()
+
+    def _settle(self, has_sound: bool) -> None:
+        if not self._settled:
+            self._settled = True
+            self.settled.emit(has_sound)
+
+    def _advance(self) -> None:
+        # Nothing is read before there is somewhere to send it: the decoder
+        # waits to be read, and a long recording's sound is not held here.
+        if self.done:
+            return
+        if self._input is None:
+            if self._decoder.bufferAvailable():
+                self._settle(True)
+            elif self._decoded_all:
+                self.done = True
+                self._settle(False)
+            return
+        while not self.done:
+            if self._chunk and not self._send():
+                return          # back-pressure; readyToSendAudioBuffer retries
+            if self._taken >= self._length:
+                self._finish()
+            elif self._decoder.bufferAvailable():
+                buffer = self._decoder.read()
+                if buffer.isValid():
+                    self._take(
+                        buffer.constData().asstring(buffer.byteCount()),
+                        buffer.startTime(),
+                    )
+            elif self._decoded_all:
+                self._finish()
+            else:
+                return
+
+    def _take(self, data: bytes, starts_us: int) -> None:
+        """Cut one decoded buffer down to what comes next in the range."""
+        first = round(starts_us * self._RATE / 1_000_000) - self._start
+        skip = max(0, self._taken - first)
+        gap = max(0, first - self._taken)
+        room = self._length - self._taken
+        sound = data[skip * self._FRAME_BYTES:]
+        if not sound:
+            return
+        # A gap of a frame or two is the timestamp's own rounding. Filled,
+        # it would be a click at every buffer.
+        silence = b"\0" * (gap * self._FRAME_BYTES) if gap > self._RATE // 100 else b""
+        chunk = (silence + sound)[: room * self._FRAME_BYTES]
+        at, self._taken = self._taken, self._taken + len(chunk) // self._FRAME_BYTES
+        # From the last, so that the ones before it are where they were.
+        for left, right in reversed(self._gaps):
+            left, right = (
+                max(0, edge - at) * self._FRAME_BYTES for edge in (left, right)
+            )
+            chunk = chunk[:left] + chunk[right:]
+        self._chunk = chunk
+
+    def _send(self) -> bool:
+        from PyQt6.QtMultimedia import QAudioBuffer
+
+        buffer = QAudioBuffer(
+            QByteArray(self._chunk), self._format, round(self._sent * 1_000_000 / self._RATE)
+        )
+        if not self._input.sendAudioBuffer(buffer):
+            return False
+        self._sent += len(self._chunk) // self._FRAME_BYTES
+        self._chunk = b""
+        return True
+
+    def _finish(self) -> None:
+        self.done = True
+        self._decoder.stop()
+        self.finished.emit()
 
 
 class Exporter(QObject):
@@ -1430,28 +2397,36 @@ class Exporter(QObject):
 
     Video goes source -> `QMediaPlayer` -> `QVideoSink` -> `QVideoFrameInput`
     -> `QMediaRecorder`, with every frame's timestamp rebased so the output
-    starts at zero rather than at the in-point. Playing the range in real
-    time is the cost of this pipeline: a 20-second export takes about
-    twenty seconds, which is why the window reports progress rather than
-    freezing.
+    starts at zero rather than at the in-point.
 
-    Muting means dropping the audio track, not silencing a monitor, so a
-    muted export simply never wires up an audio input.
+    The range is played far faster than real time: the player hands over
+    every frame it decodes however late it is, so the rate asked for is only
+    a ceiling and what is slowest -- the decoder, or the encoder -- sets the
+    pace. Where that is the encoder, playing stops until it has caught up.
+
+    Sound comes through `_SoundFeed`, and only where there is some: an audio
+    input attached and never fed stops the recorder finishing the file.
     """
 
     progressed = pyqtSignal(float)          # 0..1
     finished = pyqtSignal(str)              # written path
     failed = pyqtSignal(str)
 
-    # Private, and the whole reason this class has a signal it does not
-    # expose: `QVideoSink.videoFrameChanged` is emitted on the decoder's own
-    # QThread, and QMediaRecorder refuses everything -- record(), its
-    # settings, sendVideoFrame() -- when it is touched from anywhere but the
-    # thread it lives on, reporting "Operation not permitted" and stopping
-    # after a single frame. Emitting a signal from the decoder thread to a
-    # slot on this object queues the work onto the main thread, which is the
-    # supported way to cross that boundary.
+    # QMediaRecorder refuses everything -- record(), its settings,
+    # sendVideoFrame() -- when it is touched from anywhere but the thread it
+    # lives on, and a frame is decoded on another. PyQt queues
+    # `videoFrameChanged` across to `_on_frame`, and that must stay so: a
+    # slot run on the decoder's own thread deadlocks with the first call
+    # here that waits for that thread to stop.
     _frames_pending = pyqtSignal()
+
+    # From faster than most things decode, down to what is worth the pauses.
+    _PLAY_RATE = 16.0
+    _SLOWEST_RATE = 2.0
+    # Frames decoded and not yet written: the clip is paused at the first,
+    # and goes on at the second. Whole frames, 33 MB of one at 4K.
+    _HOLD_AT = 8
+    _GO_ON_AT = 3
 
     def __init__(
         self,
@@ -1460,25 +2435,48 @@ class Exporter(QObject):
         state: TrimState,
         *,
         muted: bool,
+        marks: list[Shape] = (),
+        crop: QRect | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
         self._source = source
         self._destination = destination
-        self._start = state.start
-        self._end = state.end
+        # In the video's own pixels, drawn onto every frame; and the part of
+        # it that is kept, likewise.
+        self._marks = list(marks)
+        self._crop = crop
+        self._start, self._end = state.span
+        # What is left out between those.
+        self._gaps = state.gaps
         self._muted = muted
-        self._done = False
-        self._fps = tokens.PLAYER_FPS
+        self._part = _part_path(destination)
+        self._done = False              # reported, or cancelled
+        self._stopping = False          # every frame sent; the file is closing
+        self._stop_requested = False
+        self._last_us = -1
+        self._fps = float(tokens.PLAYER_FPS)
         self._format_cache = None
         self._pending: list = []
         self._queue: list = []
         self._ended = False
+        self._rate = self._PLAY_RATE
+        self._waiting = False           # paused for what is written to catch up
+        self._recorder = None
+        self._written = self._part
+        self._sound: _SoundFeed | None = None
+        self._audio_input = None
+        # What play is held for: the source, and whether it has sound.
+        self._loaded = False
+        self._sound_settled = muted
         self._frames_pending.connect(self._pump)
 
     def start(self) -> None:
+        self._open_output()
+        self._open_source()
+
+    def _open_output(self) -> None:
         from PyQt6.QtMultimedia import (
-            QAudioBufferInput,
             QMediaCaptureSession,
             QMediaFormat,
             QMediaRecorder,
@@ -1489,18 +2487,12 @@ class Exporter(QObject):
         self._video_input = QVideoFrameInput(self)
         self._session.setVideoFrameInput(self._video_input)
 
-        self._audio_input = None
-        if not self._muted:
-            self._audio_input = QAudioBufferInput(self)
-            self._session.setAudioBufferInput(self._audio_input)
-
         self._recorder = QMediaRecorder(self)
         self._recorder.setVideoFrameRate(self._fps)
         media_format = QMediaFormat(QMediaFormat.FileFormat.MPEG4)
         media_format.setVideoCodec(QMediaFormat.VideoCodec.H264)
-        media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
         self._recorder.setMediaFormat(media_format)
-        self._recorder.setOutputLocation(QUrl.fromLocalFile(str(self._destination)))
+        self._recorder.setOutputLocation(QUrl.fromLocalFile(str(self._part)))
         self._session.setRecorder(self._recorder)
         # `errorOccurred` and `recorderStateChanged` cannot be connected from
         # PyQt6 at all -- this build has no converter registered for
@@ -1510,8 +2502,10 @@ class Exporter(QObject):
         # so the same fact is reachable without the enum.
         self._recorder.errorChanged.connect(self._on_recorder_error)
         self._recorder.actualLocationChanged.connect(self._on_location)
-        self._written: Path = self._destination
+        self._written: Path = self._part
+        self._video_input.readyToSendVideoFrame.connect(self._drain)
 
+    def _open_source(self) -> None:
         self._sink = QVideoSink(self)
         self._player = QMediaPlayer(self)
         self._player.setVideoSink(self._sink)
@@ -1523,14 +2517,75 @@ class Exporter(QObject):
                 self._player.errorString() or "the source could not be read"
             )
         )
-        self._video_input.readyToSendVideoFrame.connect(self._drain)
-
         # `record()` deliberately not called yet: a QMediaRecorder refuses
         # every setting once it is rolling ("Operation not permitted"), and
         # both the frame rate and the resolution are only known after the
         # source has loaded and delivered a frame. Recording starts in
         # _frame_format(), which is the first moment all of it is known.
         self._player.setSource(QUrl.fromLocalFile(str(self._source)))
+        if not self._muted:
+            self._sound = _SoundFeed(
+                self._source, self._start, self._end, self, gaps=self._gaps
+            )
+            self._sound.settled.connect(self._on_sound_settled)
+            self._sound.finished.connect(self._drain)
+            self._sound.start()
+
+    def _on_sound_settled(self, has_sound: bool) -> None:
+        if self._done:
+            return
+        if has_sound:
+            from PyQt6.QtMultimedia import QAudioBufferInput, QMediaFormat
+
+            media_format = self._recorder.mediaFormat()
+            media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
+            self._recorder.setMediaFormat(media_format)
+            self._audio_input = QAudioBufferInput(self)
+            self._session.setAudioBufferInput(self._audio_input)
+        else:
+            self._sound = None
+        self._sound_settled = True
+        self._play()
+
+    def _play(self) -> None:
+        if not self._loaded or not self._sound_settled:
+            return
+        self._player.setPlaybackRate(self._rate)
+        self._player.setPosition(int(self._start * 1000))
+        self._player.play()
+
+    def _offset(self, position: float) -> float:
+        """Where in what is written `position` of the source is."""
+        before = sum(
+            min(position, last) - first for first, last in self._gaps if first < position
+        )
+        return max(0.0, position - self._start - before)
+
+    @property
+    def _length(self) -> float:
+        return max(0.001, self._offset(self._end))
+
+    def _waiting_to_be_written(self) -> int:
+        return len(self._queue)
+
+    def _keep_pace(self) -> None:
+        """Pause the source while more is decoded than written, and not a
+        moment longer. Never by holding up the thread that decodes: every
+        call that stops a player waits for that thread, with the one lock
+        its Python slots need."""
+        if self._done or self._ended:
+            return
+        behind = self._waiting_to_be_written() + len(self._pending)
+        if not self._waiting and behind >= self._HOLD_AT:
+            self._waiting = True
+            self._player.pause()
+            # It goes on delivering for a moment after that, and what it
+            # delivers then is held: less of it, the less far ahead it runs.
+            self._rate = max(self._SLOWEST_RATE, self._rate / 2)
+            self._player.setPlaybackRate(self._rate)
+        elif self._waiting and behind <= self._GO_ON_AT:
+            self._waiting = False
+            self._player.play()
 
     def _adopt_source_rate(self) -> None:
         """Encode at the rate the source was recorded at, when it says.
@@ -1544,7 +2599,8 @@ class Exporter(QObject):
         rate = self._player.metaData().value(QMediaMetaData.Key.VideoFrameRate)
         if isinstance(rate, (int, float)) and rate > 0:
             self._fps = float(rate)
-            self._recorder.setVideoFrameRate(self._fps)
+            if self._recorder is not None:
+                self._recorder.setVideoFrameRate(self._fps)
 
     def _on_recorder_error(self) -> None:
         reason = self._recorder.errorString()
@@ -1568,9 +2624,11 @@ class Exporter(QObject):
         if self._done:
             return
         if status == QMediaPlayer.MediaStatus.LoadedMedia:
-            self._adopt_source_rate()
-            self._player.setPosition(int(self._start * 1000))
-            self._player.play()
+            # Once: a seek reports it again.
+            if not self._loaded:
+                self._loaded = True
+                self._adopt_source_rate()
+                self._play()
         elif status == QMediaPlayer.MediaStatus.EndOfMedia:
             self._ended = True
             self._pump()
@@ -1598,27 +2656,36 @@ class Exporter(QObject):
             self._format_cache = fmt
             self._recorder.setVideoResolution(size)
             self._recorder.record()
+            if self._audio_input is not None:
+                self._sound.feed(self._audio_input)
         return self._format_cache
 
     def _on_frame(self, frame) -> None:
-        """Decoder thread. Copies pixels out and hands them over; nothing else.
-
-        Everything that talks to the recorder happens in `_pump` instead --
-        see `_frames_pending`.
-        """
+        """Copies pixels out and hands them over; nothing else. Everything
+        that talks to the recorder happens in `_pump`."""
         if self._done or self._ended or not frame.isValid():
             return
         # The frame's own timestamp, not the player's position: the player
         # is a few frames ahead of whatever is being handed over here, and
         # a trim cut against the wrong one lands early.
         position = frame.startTime() / 1_000_000
-        if position < self._start - 0.05:
+        # Half a frame's grace, for the same reason ffmpeg is given one --
+        # and no more: the frames before the in-point arrive first, all of
+        # them were laid on top of each other at zero, and the encoder
+        # refuses a timestamp that does not increase.
+        if position < self._start - 0.5 / self._fps:
             return
-        if position > self._end:
+        # And short of the out-point by less, for a frame that starts on it
+        # is the first one cut.
+        if position > self._end - 0.4 / self._fps:
             self._ended = True
             self._frames_pending.emit()
             return
-
+        early = position + 0.4 / self._fps
+        if any(first <= early < last for first, last in self._gaps):
+            return
+        if not self._wants(position):
+            return
         image = frame.toImage().convertToFormat(QImage.Format.Format_RGB32)
         if image.isNull():
             return
@@ -1627,14 +2694,36 @@ class Exporter(QObject):
         # for later reads memory the decoder has moved on from, which
         # crashed the process outright rather than merely corrupting a frame.
         self._pending.append((position, image.copy()))
+        # Here as well as where one is written: the frames already on their
+        # way are all taken before the first of them is.
+        self._keep_pace()
         self._frames_pending.emit()
 
+    def _wants(self, position: float) -> bool:
+        """Whether the frame at `position` (seconds into the
+        source) is one to write."""
+        return True
+
+    def _inked(self, image: QImage, position: float) -> QImage:
+        """The frame from `position` with the marks on it that are on then,
+        and the crop taken out of it."""
+        marks = [mark for mark in self._marks if mark.shows_at(position)]
+        if marks:
+            image = render(image, marks)
+        return image if self._crop is None else image.copy(self._crop)
+
     def _pump(self) -> None:
-        """Main thread. Builds real video frames and feeds the recorder."""
+        """Builds real video frames and feeds the recorder."""
         from PyQt6.QtMultimedia import QVideoFrame
 
         while self._pending and not self._done:
             position, image = self._pending.pop(0)
+            offset_us = int(self._offset(position) * 1_000_000)
+            if offset_us <= self._last_us:
+                # A seek delivers the frame it lands on twice over.
+                continue
+            self._last_us = offset_us
+            image = self._inked(image, position)
             frame = QVideoFrame(self._frame_format(image.size()))
             if not frame.map(QVideoFrame.MapMode.WriteOnly):
                 continue
@@ -1642,54 +2731,275 @@ class Exporter(QObject):
             row_bytes = image.width() * 4
             bits = frame.bits(0)
             bits.setsize(frame.mappedBytes(0))
-            for y in range(image.height()):
-                start = y * stride
-                bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
+            if stride == row_bytes == image.bytesPerLine():
+                size = row_bytes * image.height()
+                bits[0:size] = image.constBits().asstring(size)
+            else:
+                for y in range(image.height()):
+                    start = y * stride
+                    bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
             frame.unmap()
 
-            offset_us = int(max(0.0, position - self._start) * 1_000_000)
             frame.setStartTime(offset_us)
             frame.setEndTime(offset_us + int(1_000_000 / self._fps))
             self._queue.append(frame)
 
-            span = max(0.001, self._end - self._start)
-            self.progressed.emit(min(1.0, (position - self._start) / span))
+            self.progressed.emit(min(1.0, self._offset(position) / self._length))
 
-        self._drain()
         if self._ended and not self._pending:
             self._stop()
+        self._drain()
 
     def _drain(self) -> None:
-        while self._queue:
+        while self._queue and not self._done:
             if not self._video_input.sendVideoFrame(self._queue[0]):
                 return          # back-pressure; readyToSendVideoFrame retries
             self._queue.pop(0)
+        self._keep_pace()
+        # Only once every frame is in, and all of the sound. Stopping with
+        # frames still queued left them out, and the end of the clip with
+        # them.
+        if (
+            self._stop_requested
+            and not self._stopping
+            and not self._done
+            and not self._queue
+            and (self._sound is None or self._sound.done)
+        ):
+            self._finish_writing()
 
     # -- finishing ------------------------------------------------------
 
     def _stop(self) -> None:
-        if self._done:
+        """Every frame there will be has been decoded."""
+        if self._done or self._stop_requested:
             return
-        self._done = True
+        self._stop_requested = True
         self._player.stop()
-        self._drain()
+        # A recorder that has stopped taking sound is not waited on for ever.
+        self._sound_timer = QTimer(self)
+        self._sound_timer.setSingleShot(True)
+        self._sound_timer.setInterval(round(_FINISH_TIMEOUT_S * 1000))
+        self._sound_timer.timeout.connect(self._give_up_on_sound)
+        self._sound_timer.start()
+
+    def _give_up_on_sound(self) -> None:
+        if self._sound is not None and not self._sound.done:
+            log.note("Note: an export's sound was cut short: the recorder took no more")
+            self._sound.stop()
+            self._drain()
+
+    def _finish_writing(self) -> None:
+        if self._format_cache is None:
+            # No frame ever arrived, so `record()` was never called.
+            self._fail("there was nothing in that range to export")
+            return
+        self._stopping = True
         self._recorder.stop()
-        # The recorder finalises the container asynchronously; reporting the
-        # path before that lands would name a file that is not yet playable.
-        QTimer.singleShot(400, self._announce)
+        # The recorder finalises the container asynchronously, and for as
+        # long as a slow disk takes. Polled because PyQt6 cannot connect
+        # `recorderStateChanged` (see `start`).
+        self._give_up_at = time.monotonic() + _FINISH_TIMEOUT_S
+        self._finish_timer = QTimer(self)
+        self._finish_timer.setInterval(50)
+        self._finish_timer.timeout.connect(self._check_finished)
+        self._finish_timer.start()
+
+    def _check_finished(self) -> None:
+        from PyQt6.QtMultimedia import QMediaRecorder
+
+        if self._done:
+            self._finish_timer.stop()
+            return
+        stopped = self._recorder.recorderState() == QMediaRecorder.RecorderState.StoppedState
+        # A file with no index is one nothing plays, whatever the recorder
+        # says of itself.
+        if stopped and _mp4_is_finalised(str(self._written)):
+            self._finish_timer.stop()
+            self._announce()
+        elif time.monotonic() > self._give_up_at:
+            self._finish_timer.stop()
+            self._fail("the exported file was never finished")
 
     def _announce(self) -> None:
-        if self._written.exists() and self._written.stat().st_size > 0:
-            self.finished.emit(str(self._written))
-        else:
-            self.failed.emit("the export produced no file")
+        try:
+            written = _free_path(self._destination.with_suffix(self._written.suffix))
+            os.replace(self._written, written)
+        except OSError as exc:
+            self._fail(f"could not write {self._destination.name}: {exc}")
+            return
+        self._done = True
+        self.progressed.emit(1.0)
+        self.finished.emit(str(written))
 
-    def _fail(self, reason: str) -> None:
+    def cancel(self) -> None:
+        """Stop writing and leave nothing behind. Emits nothing: whoever
+        cancelled knows."""
         if self._done:
             return
         self._done = True
+        self._shut_down()
+
+    def _shut_down(self) -> None:
+        self._pending.clear()
+        self._queue.clear()
+        self._player.stop()
+        if self._sound is not None:
+            self._sound.stop()
+        if self._recorder is not None:
+            self._recorder.stop()
+        self._remove_unfinished()
+
+    def _remove_unfinished(self) -> None:
+        for path in {self._part, self._written}:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError as exc:
+                log.note(f"Note: {path} could not be deleted: {exc}")
+
+    def _fail(self, reason: str) -> None:
+        # Not only while frames are arriving: a disk that fills as the file
+        # is being closed is an export that failed, and said it had worked.
+        if self._done:
+            return
+        self._done = True
+        self._shut_down()
         self.failed.emit(reason)
 
+
+class GifExporter(Exporter):
+    """The same pipeline into `gif.py` instead of a recorder, for where there
+    is no system ffmpeg.
+
+    Written on a thread of its own: a busy 640-wide frame takes up to a tenth
+    of a second, and a GIF's frames come fifteen to the second.
+    """
+
+    # ffmpeg's own two numbers here -- see `FfmpegExporter._arguments`.
+    _RATE = 15
+    _MAX_WIDTH = 640
+    # Scaled down before they wait: a megabyte each.
+    _HOLD_AT = 60
+    _GO_ON_AT = 20
+
+    _written_one = pyqtSignal()
+    _closed = pyqtSignal(str)           # why it failed, or nothing
+
+    def __init__(
+        self, source, destination, state, *, marks=(), crop=None, parent=None
+    ):
+        super().__init__(
+            source, destination, state, muted=True, marks=marks, crop=crop, parent=parent
+        )
+        self._next_at = 0.0
+        self._last_at = self._start
+        self._frames: queue.SimpleQueue = queue.SimpleQueue()
+        self._thread: threading.Thread | None = None
+        self._written_one.connect(self._keep_pace)
+        self._closed.connect(self._on_closed)
+
+    def _open_output(self) -> None:
+        pass
+
+    def _wants(self, position: float) -> bool:
+        if self._offset(position) < self._next_at:
+            return False
+        # On a grid from the in-point, so that a source whose own rate is no
+        # multiple of this one does not drift under it. The slack is a WebM's
+        # whole milliseconds, and the same on both lines: taken as early and
+        # counted as late, a frame would let the one after it through too.
+        slack = 0.002
+        taken = int((self._offset(position) + slack) * self._RATE)
+        self._next_at = (taken + 1) / self._RATE - slack
+        return True
+
+    def _pump(self) -> None:
+        while self._pending and not self._done:
+            position, image = self._pending.pop(0)
+            if self._last_us >= 0 and position <= self._last_at:
+                continue
+            self._last_us = 0
+            self._last_at = position
+            image = self._inked(image, position)
+            if image.width() > self._MAX_WIDTH:
+                image = image.scaledToWidth(
+                    self._MAX_WIDTH, Qt.TransformationMode.SmoothTransformation
+                )
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._write, name="snipux-gif")
+                self._thread.start()
+            self._frames.put((image, self._offset(position)))
+            self.progressed.emit(min(1.0, self._offset(position) / self._length))
+        if self._ended and not self._pending:
+            self._stop()
+
+    def _waiting_to_be_written(self) -> int:
+        return self._frames.qsize()
+
+    def _stop(self) -> None:
+        if self._done or self._stop_requested:
+            return
+        self._stop_requested = True
+        self._player.stop()
+        if self._thread is None:
+            self._fail("there was nothing in that range to export")
+            return
+        # Shown until the out-point, or for one frame where that is only a
+        # cap on a clip of unknown length.
+        last = self._last_at + 1 / self._RATE
+        self._frames.put(self._offset(min(self._end, last)))
+
+    def _write(self) -> None:
+        """The thread. Ends at a time instead of a frame: where the GIF
+        does, or nowhere once the export is cancelled."""
+        why = ""
+        writer = None
+        try:
+            with open(self._part, "wb") as out:
+                while True:
+                    item = self._frames.get()
+                    if self._done:
+                        break
+                    if not isinstance(item, tuple):
+                        writer.finish(item)
+                        break
+                    image, at = item
+                    if writer is None:
+                        writer = gif.GifWriter(out, image.width(), image.height())
+                    writer.add(image, at)
+                    self._written_one.emit()
+        except OSError as exc:
+            why = f"could not write {self._destination.name}: {exc}"
+        except Exception as exc:  # noqa: BLE001 -- the thread's outer boundary
+            log.note(f"Note: writing a GIF stopped unexpectedly: {exc!r}")
+            why = "the GIF could not be written"
+        try:
+            self._closed.emit(why)
+        except RuntimeError:
+            pass                # closed with the export still running
+
+    def _on_closed(self, why: str) -> None:
+        if self._done:
+            # Cancelled, and only now is the file closed.
+            self._remove_unfinished()
+        elif why:
+            self._fail(why)
+        else:
+            self._announce()
+
+    def _shut_down(self) -> None:
+        self._pending.clear()
+        self._player.stop()
+        thread = self._thread
+        if thread is not None:
+            # Wakes it, and it sees that this is over.
+            self._frames.put(0.0)
+            thread.join(2.0)
+        self._remove_unfinished()
+
+
+# How long the recorder is given to close an exported file.
+_FINISH_TIMEOUT_S = 30.0
 
 
 def export_copy(source: Path, destination: Path) -> str:
@@ -1715,6 +3025,12 @@ def export_frame(image: QImage, destination: Path) -> str:
 # --------------------------------------------------------------------------
 # The window
 # --------------------------------------------------------------------------
+
+
+_KEYS_WHILE_DRAWING = (
+    Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right,
+    Qt.Key.Key_Comma, Qt.Key.Key_Period,
+)
 
 
 class _SplitExportButton(QWidget):
@@ -1801,7 +3117,7 @@ class _SplitExportButton(QWidget):
         painter.end()
 
 
-class PlayerWindow(WinWindow):
+class PlayerWindow(AnnotationTools, WinWindow):
     """The window a recording opens into.
 
     Owns the one `QMediaPlayer` the user actually watches (the probes and
@@ -1819,6 +3135,8 @@ class PlayerWindow(WinWindow):
     # likely: the controller decides where it goes. Unconnected, the drop
     # is refused here.
     otherEditorRequested = pyqtSignal(object)
+    # The first frame of a recording is on screen.
+    pictureReady = pyqtSignal()
 
     def __init__(
         self,
@@ -1848,6 +3166,7 @@ class PlayerWindow(WinWindow):
         # Copy pressed over an unexported edit: the export runs first and
         # its result is what gets copied.
         self._copy_when_exported = False
+        self._store = MarkStore(self)
         self._menu: FlowMenu | None = None
         # One guard for both menus: it blocks only the button the
         # pointer is actually over, so clicking Export while Speed is
@@ -1855,6 +3174,12 @@ class PlayerWindow(WinWindow):
         self._menu_guard = MenuReopenGuard()
         self._exporter = None
         self._export_busy = False
+        # A cut that has been started: the frame it is from. And the last
+        # one that was played past, and when.
+        self._cut_from: int | None = None
+        self._skipped, self._skipped_at = 0.0, 0.0
+        # The edit the export running is of.
+        self._exported_edit: tuple = ()
         self._source_fps: float = float(tokens.PLAYER_FPS)
         self._filmstrip: FilmstripProbe | None = None
         self._waveform: WaveformProbe | None = None
@@ -1863,6 +3188,8 @@ class PlayerWindow(WinWindow):
         self._build_body()
         self._build_footer_row()
         self._build_media()
+        self._build_tools()
+        self._store.changed.connect(self._on_marks_changed)
         # A recording dropped anywhere on the window opens in it.
         self.setAcceptDrops(True)
         if self.path is not None:
@@ -1904,7 +3231,7 @@ class PlayerWindow(WinWindow):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
 
-        self.canvas = VideoCanvas()
+        self.canvas = self._canvas = VideoCanvas(self._store)
         self.canvas.clicked.connect(self.toggle_play)
         column.addWidget(self.canvas, 1)
 
@@ -1921,6 +3248,8 @@ class PlayerWindow(WinWindow):
         self.transport.mute_toggled.connect(self.toggle_mute)
         self.transport.loop_toggled.connect(self.toggle_loop)
         self.transport.speed_requested.connect(self._open_speed_menu)
+        self.canvas.resized.connect(self._place_floating)
+        self.canvas.crop_dragged.connect(self._sync_readout)
 
         column.addWidget(self._build_timeline_panel())
 
@@ -1943,6 +3272,7 @@ class PlayerWindow(WinWindow):
             f"color: {tokens.Win.TEXT_SECTION}; letter-spacing: 1px; border: none;"
         )
         row.addWidget(heading)
+        self._row_heading = heading
 
         self.mark_in_button = _RowButton("Start here", "I", edge="left")
         self.mark_in_button.clicked.connect(self.mark_in)
@@ -1952,18 +3282,49 @@ class PlayerWindow(WinWindow):
         self.mark_out_button.clicked.connect(self.mark_out)
         row.addWidget(self.mark_out_button)
 
+        self.cut_button = _RowButton("Cut from here", "X", fits="Cut to here")
+        self.cut_button.setToolTip(
+            "Leave a piece out of the middle: from here, and then to here"
+        )
+        self.cut_button.clicked.connect(self.mark_cut)
+        row.addWidget(self.cut_button)
+
         self.reset_button = _RowButton("Reset", "", flat=True)
         self.reset_button.clicked.connect(self.reset_trim)
         row.addWidget(self.reset_button)
 
-        row.addStretch()
+        # In their place while a mark is selected: when it is there.
+        self.show_from_button = _RowButton("Show from here", edge="left")
+        self.show_from_button.clicked.connect(self.show_mark_from)
+        self.show_to_button = _RowButton("Show to here", edge="right")
+        self.show_to_button.clicked.connect(self.show_mark_to)
+        self.show_always_button = _RowButton("Whole clip", flat=True)
+        self.show_always_button.clicked.connect(self.show_mark_always)
+        self._mark_row = (
+            self.show_from_button, self.show_to_button, self.show_always_button
+        )
+        # And while cropping.
+        self.crop_done_button = _RowButton("Crop", "Enter", edge="left")
+        self.crop_done_button.clicked.connect(self._apply_crop)
+        self.crop_whole_button = _RowButton("Whole picture", flat=True)
+        self.crop_whole_button.clicked.connect(self.canvas.crop_to_whole)
+        self.crop_cancel_button = _RowButton("Cancel", "Esc", flat=True)
+        self.crop_cancel_button.clicked.connect(self._cancel_crop)
+        self._crop_row = (
+            self.crop_done_button, self.crop_whole_button, self.crop_cancel_button
+        )
+        for button in (*self._mark_row, *self._crop_row):
+            button.hide()
+            row.addWidget(button)
+
         self.readout = _TrimReadout()
-        row.addWidget(self.readout)
+        row.addWidget(self.readout, 1)
         column.addLayout(row)
 
         self.rail = TimelineRail(self.state)
         self.rail.trim_changed.connect(self._on_trim_changed)
         self.rail.scrubbed.connect(self._on_scrubbed)
+        self.rail.span_changed.connect(self._on_span_dragged)
         column.addWidget(self.rail)
         return panel
 
@@ -1975,6 +3336,7 @@ class PlayerWindow(WinWindow):
         stack = QVBoxLayout(status)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(5)
+        stack.addStretch()
 
         state_row = QHBoxLayout()
         state_row.setContentsMargins(0, 0, 0, 0)
@@ -1991,13 +3353,26 @@ class PlayerWindow(WinWindow):
         self.path_label = QLabel()
         self.path_label.setFont(_mono_font(11.5))
         self.path_label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
+        # Cut to fit, so it is never what stops the window getting smaller.
+        self.path_label.setMinimumWidth(1)
         stack.addWidget(self.path_label)
+        stack.addStretch()
         self.footer_left.addWidget(status)
 
         self.open_button = SecondaryButton("Open…")
         self.open_button.setToolTip("Open another recording in this window (Ctrl+O)")
         self.open_button.clicked.connect(self.choose_file)
         self.footer_right.addWidget(self.open_button)
+
+        self._annotate_button = SecondaryButton("Edit")
+        self._annotate_button.setToolTip("Draw on the recording, or cover part of it")
+        self._annotate_button.clicked.connect(self._toggle_annotating)
+        self.footer_right.addWidget(self._annotate_button)
+
+        self.crop_button = SecondaryButton("Crop")
+        self.crop_button.setToolTip("Keep only part of the picture")
+        self.crop_button.clicked.connect(self._toggle_cropping)
+        self.footer_right.addWidget(self.crop_button)
 
         self.copy_button = SecondaryButton("Copy file")
         self.copy_button.setToolTip(
@@ -2042,12 +3417,19 @@ class PlayerWindow(WinWindow):
         self.path = path
         self.state.duration = self.state.start = self.state.end = 0.0
         self.state.position = 0.0
+        self.state.cuts = []
+        self._cancel_cut()
         self._muted = False
         self._audio_out.setMuted(False)
         self.rail.clear()
+        self._set_annotating(False)
+        self._end_crop(apply=False)
         self.canvas.clear()
+        self._store.reset()
+        self.canvas.set_tool(None)
+        self._bar.set_active_tool(None)
         self.zoom_badge.set_zoom(100)
-        self._source_fps = float(tokens.PLAYER_FPS)
+        self._source_fps = self.state.fps = float(tokens.PLAYER_FPS)
         self._saved = True
         self._last_export = None
         self._copy_when_exported = False
@@ -2074,9 +3456,48 @@ class PlayerWindow(WinWindow):
         """Opened on its own, with no recording loaded into it yet."""
         return self.path is None
 
+    @property
+    def has_unsaved_work(self) -> bool:
+        """An edit that was never exported, or one still being exported."""
+        return self.path is not None and (not self._saved or self._export_busy)
+
+    @property
+    def is_exporting(self) -> bool:
+        return self._export_busy
+
+    def discard_unsaved_work(self) -> None:
+        self._saved = True
+        self.cancel_export()
+
+    def cancel_export(self) -> None:
+        exporter, self._exporter = self._exporter, None
+        self._export_busy = False
+        self._copy_when_exported = False
+        if exporter is not None:
+            exporter.cancel()
+
+    @property
+    def document_path(self) -> Path | None:
+        return self.path
+
+    def document_thumbnail(self) -> QImage | None:
+        """The frame on screen, once one has been decoded."""
+        return self.canvas.current_frame()
+
+    def embed(self, parent: QWidget) -> None:
+        super().embed(parent)
+        # The host has the one Open….
+        self.open_button.hide()
+
+    def pause(self) -> None:
+        self.player.pause()
+
     def _show_video_page(self, has_video: bool) -> None:
         self._pages.setCurrentWidget(self._editor if has_video else self._empty)
-        for control in (self.copy_button, self.folder_button, self.export_button):
+        for control in (
+            self._annotate_button, self.crop_button, self.copy_button,
+            self.folder_button, self.export_button,
+        ):
             control.setEnabled(has_video)
         self.pending_label.setVisible(has_video)
 
@@ -2086,7 +3507,11 @@ class PlayerWindow(WinWindow):
         self._set_status(self._unplayable_reason(message), ok=False)
         # Nothing decodes, so an export or a copy would only hand on the
         # same broken file. Show in Folder stays, to go and delete it.
-        for control in (self.copy_button, self.export_button):
+        self._set_annotating(False)
+        self._end_crop(apply=False)
+        for control in (
+            self._annotate_button, self.crop_button, self.copy_button, self.export_button
+        ):
             control.setEnabled(False)
 
     def _unplayable_reason(self, message: str) -> str:
@@ -2118,7 +3543,7 @@ class PlayerWindow(WinWindow):
 
         rate = self.player.metaData().value(QMediaMetaData.Key.VideoFrameRate)
         if isinstance(rate, (int, float)) and 1 <= rate <= 120:
-            self._source_fps = float(rate)
+            self._source_fps = self.state.fps = float(rate)
 
     # -- media callbacks -------------------------------------------------
 
@@ -2171,7 +3596,17 @@ class PlayerWindow(WinWindow):
             return
         image = frame.toImage()
         if not image.isNull():
-            self.canvas.set_frame(image)
+            first = self.canvas.current_frame() is None
+            # The frame's own time where it has one: the player's is a little
+            # ahead of it while playing.
+            at = frame.startTime()
+            at = (at / 1000 if at >= 0 else self.player.position()) / 1000
+            if not first and self.state.in_gap(at) and self._is_playing():
+                # On its way past what is cut out, which is not watched.
+                return
+            self.canvas.set_frame(image, at)
+            if first:
+                self.pictureReady.emit()
 
     def _on_position(self, milliseconds: int) -> None:
         seconds = milliseconds / 1000
@@ -2179,30 +3614,51 @@ class PlayerWindow(WinWindow):
         # and true in practice -- a seek lands on the nearest frame, not on
         # the exact second asked for, so the playhead has to be corrected
         # after the fact or it drifts outside the range being kept.
-        if seconds >= self.state.end - 0.01:
-            if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
-                if self._loop:
-                    self.player.setPosition(int(self.state.start * 1000))
+        if seconds >= self.state.span[1] - 0.01:
+            if self._is_playing():
+                if self._loop and self.state.segments:
+                    self._seek_to_start()
                     return
                 self.player.pause()
             seconds = min(seconds, self.state.end)
         elif seconds < self.state.start:
             seconds = self.state.start
+        elif self._is_playing() and self.state.in_gap(seconds):
+            self._skip_gap(seconds)
+            return
         self.state.position = seconds
         self.rail.sync()
         self._sync_transport()
 
     # -- commands --------------------------------------------------------
 
+    def _is_playing(self) -> bool:
+        return self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
+
+    def _skip_gap(self, seconds: float) -> None:
+        fps = self._source_fps
+        (start,) = [
+            last for first, last in self.state.gaps if first <= seconds + 0.4 / fps < last
+        ]
+        # Once: what was on its way before the seek is still reported after.
+        now = time.monotonic()
+        if self._skipped != start or now - self._skipped_at > 0.5:
+            self._skipped, self._skipped_at = start, now
+            self.player.setPosition(_mid_frame_ms(_frame_at(start, fps), fps))
+
     def toggle_play(self) -> None:
         self._close_menu()
-        if self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState:
+        if self._is_playing():
             self.player.pause()
         else:
-            if self.state.position >= self.state.end - 0.05:
-                self.player.setPosition(int(self.state.start * 1000))
+            if self.state.position >= self.state.span[1] - 0.05:
+                self._seek_to_start()
             self.player.play()
         self._sync_transport()
+
+    def _seek_to_start(self) -> None:
+        fps = self._source_fps
+        self.player.setPosition(_mid_frame_ms(_frame_at(self.state.span[0], fps), fps))
 
     def step_frame(self, direction: int) -> None:
         """One frame back or forward -- of *this* recording's frames.
@@ -2214,9 +3670,14 @@ class PlayerWindow(WinWindow):
         exactly the recordings someone would bother trimming precisely.
         """
         self.player.pause()
-        target = self.state.position + direction / self._source_fps
-        target = max(self.state.start, min(target, self.state.end))
-        self.player.setPosition(int(target * 1000))
+        fps = self._source_fps
+        frame = _frame_at(self.state.position, fps) + direction
+        target = max(self.state.start, min(frame / fps, self.state.end))
+        for first, last in self.state.gaps:
+            # Over what is cut out, to the frame after it or before.
+            if first <= target + 0.4 / fps < last:
+                target = last if direction > 0 else first - 1 / fps
+        self.player.setPosition(_mid_frame_ms(_frame_at(target, fps), fps))
         self.state.position = target
         self.rail.sync()
         self._sync_transport()
@@ -2241,15 +3702,20 @@ class PlayerWindow(WinWindow):
         self._sync_transport()
 
     def mark_in(self) -> None:
+        # The frame on screen is the first one kept, so from where it starts.
+        fps = self._source_fps
         self.state.start = min(
-            self.state.position, self.state.end - _M.MIN_RANGE_S
+            _frame_at(self.state.position, fps) / fps, self.state.end - _M.MIN_RANGE_S
         )
         self.state.start = max(0.0, self.state.start)
         self._on_trim_changed()
 
     def mark_out(self) -> None:
+        # And here the last one kept, so to where it ends.
+        fps = self._source_fps
         self.state.end = max(
-            self.state.position, self.state.start + _M.MIN_RANGE_S
+            (_frame_at(self.state.position, fps) + 1) / fps,
+            self.state.start + _M.MIN_RANGE_S,
         )
         self.state.end = min(self.state.duration, self.state.end)
         self._on_trim_changed()
@@ -2257,7 +3723,32 @@ class PlayerWindow(WinWindow):
     def reset_trim(self) -> None:
         self.state.start = 0.0
         self.state.end = self.state.duration
+        self.state.cuts = []
+        self._cancel_cut()
         self._on_trim_changed()
+
+    def mark_cut(self) -> None:
+        """The frame on screen is the first left out; and the next time, the
+        last."""
+        fps = self._source_fps
+        at = _frame_at(self.canvas.shown_at, fps)
+        if self._cut_from is None:
+            self._cut_from = at
+            self.rail.set_pending_cut(at / fps)
+            self.cut_button.set_text("Cut to here")
+            return
+        first, last = sorted((self._cut_from, at))
+        if not self.state.cut_out(first / fps, (last + 1) / fps):
+            self._report("That would leave nothing of the recording", ok=False)
+            return
+        self._cancel_cut()
+        self._on_trim_changed()
+
+    def _cancel_cut(self) -> None:
+        """Forget a cut that was started and not finished."""
+        self._cut_from = None
+        self.rail.set_pending_cut(None)
+        self.cut_button.set_text("Cut from here")
 
     def _on_trim_changed(self) -> None:
         self._mark_dirty()
@@ -2269,8 +3760,150 @@ class PlayerWindow(WinWindow):
         self.player.setPosition(int(seconds * 1000))
         self._sync_transport()
 
+    # -- drawing on it -----------------------------------------------------
+
+    def _on_marks_changed(self) -> None:
+        self._mark_dirty()
+        self._sync_readout()
+        self._sync_mark_times()
+
+    def _follow_selection(self) -> None:
+        super()._follow_selection()
+        self._sync_mark_times()
+
+    def _sync_mark_times(self) -> None:
+        """The row over the rail and the lane under it, for the mark that is
+        selected, or the trim where none is."""
+        mark = self.canvas.selected
+        duration = self.state.duration
+
+        def on(one: Shape) -> tuple[float, float]:
+            start, end = one.span or (0.0, duration)
+            return start, min(end, duration)
+
+        cropping = self.canvas.is_cropping()
+        self._row_heading.setText(
+            "CROP" if cropping else "TRIM" if mark is None else "MARK"
+        )
+        for button in (
+            self.mark_in_button, self.mark_out_button, self.cut_button, self.reset_button
+        ):
+            button.setVisible(mark is None and not cropping)
+        for button in self._mark_row:
+            button.setVisible(mark is not None)
+        for button in self._crop_row:
+            button.setVisible(cropping)
+        if mark is not None:
+            self.show_always_button.set_muted_look(mark.span is None)
+        self._sync_readout()
+        self.rail.set_spans(
+            [on(other) for other in self._store.marks if other is not mark],
+            None if mark is None else on(mark),
+        )
+
+    def show_mark_from(self) -> None:
+        """The selected mark is first on the frame on screen. Between frames,
+        as every time a mark is given here is: a frame's own is rounded on
+        its way to more than one thing that compares it with this."""
+        if self.canvas.selected is not None:
+            span = self.canvas.selected.span or (0.0, self.state.duration)
+            start = self.canvas.shown_at - 0.4 / self._source_fps
+            end = span[1] if span[1] > start else self.state.duration
+            self._set_span(start, end)
+
+    def show_mark_to(self) -> None:
+        """And here it is the last it is on."""
+        if self.canvas.selected is not None:
+            span = self.canvas.selected.span or (0.0, self.state.duration)
+            end = self.canvas.shown_at + 0.6 / self._source_fps
+            self._set_span(span[0] if span[0] < end else 0.0, end)
+
+    def show_mark_always(self) -> None:
+        if self.canvas.selected is not None:
+            self._set_span(0.0, self.state.duration)
+
+    def _on_span_dragged(self, start: float, end: float) -> None:
+        self._set_span(start, end, merging="span")
+
+    def _set_span(self, start: float, end: float, merging: str = "") -> None:
+        duration, slack = self.state.duration, 0.5 / self._source_fps
+        span = (max(0.0, start), min(duration, end))
+        # The length a container gives is not always that of its last frame.
+        if span[1] >= duration - slack:
+            span = (span[0], _FOREVER_S)
+        if span[0] <= slack and span[1] == _FOREVER_S:
+            span = None
+        mark = self.canvas.selected
+        if span != mark.span:
+            self.canvas.replace_selected(replace(mark, span=span), merging=merging)
+
+    def _copy_document(self) -> None:
+        self.copy_file()
+
+    def _tools_floor(self) -> float:
+        # Over the transport, which stays: what is drawn is on every frame,
+        # and the others have to be reachable to see whether it fits them.
+        return self.transport.y()
+
+    def _set_annotating(self, annotating: bool) -> None:
+        if annotating:
+            self._close_menu()
+            self._end_crop(apply=True)
+            self.player.pause()
+        # Before the bars are placed, for it takes its height from the
+        # canvas they are over; and for as long as there is drawing, not for
+        # as long as there is a mark selected, or the press that selects one
+        # would move the picture under itself.
+        self.rail.set_lane(annotating)
+        super()._set_annotating(annotating)
+        self._fit_footer()
+
+    def _fit_footer(self) -> None:
+        """To what a button that now says something longer has left."""
+        self._elide_path()
+        self._fit_status()
+
+    def _place_overlays(self) -> None:
+        self._place_floating()
+
     def _on_zoom(self, percent: int) -> None:
         self.canvas.set_zoom(percent)
+
+    # -- cropping it --------------------------------------------------------
+
+    def _toggle_cropping(self) -> None:
+        if self.canvas.is_cropping():
+            self._apply_crop()
+            return
+        if self.canvas.source_size.isEmpty():
+            return
+        self._close_menu()
+        self._set_annotating(False)
+        self._cancel_cut()
+        self.player.pause()
+        self.canvas.begin_crop()
+        self.crop_button.setText("Done cropping")
+        self._fit_footer()
+        self._sync_mark_times()
+        self._place_floating()
+
+    def _apply_crop(self) -> None:
+        self._end_crop(apply=True)
+
+    def _cancel_crop(self) -> None:
+        self._end_crop(apply=False)
+
+    def _end_crop(self, *, apply: bool) -> None:
+        if not self.canvas.is_cropping():
+            return
+        before = self.canvas.crop
+        self.canvas.end_crop(apply)
+        self.crop_button.setText("Crop")
+        self._fit_footer()
+        if self.canvas.crop != before:
+            self._mark_dirty()
+        self._sync_mark_times()
+        self._place_floating()
 
     def _mark_dirty(self) -> None:
         self._saved = False
@@ -2289,7 +3922,7 @@ class PlayerWindow(WinWindow):
 
     def _sync_chrome(self) -> None:
         if self.path is None:
-            self.title_detail.setText("")
+            self.set_detail("")
             self.status_icon.clear()
             self.status_label.setText("No recording open")
             self.status_label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
@@ -2303,9 +3936,12 @@ class PlayerWindow(WinWindow):
         # contradicts the exporter, which already honours the real one.
         detail.append(f"{self._source_fps:g} fps")
         detail.append(format_clock(self.state.duration))
-        self.title_detail.setText(" · ".join(detail))
+        self.set_detail(" · ".join(detail))
 
-        pending = "No pending edits" if self._saved else "Unsaved trim"
+        pending = (
+            "No pending edits" if self._saved
+            else "Unsaved edits" if self._store or self.canvas.crop else "Unsaved trim"
+        )
         colour = tokens.Win.TEXT_FAINT if self._saved else _C.DIRTY_FG
         self.pending_label.setText(f"●  {pending}")
         self.pending_label.setStyleSheet(f"color: {colour};")
@@ -2336,7 +3972,7 @@ class PlayerWindow(WinWindow):
         # Position *within the trim range* over the trimmed duration: what
         # you see is what you will get, so the numbers describe the clip
         # being made rather than the file it came from.
-        within = max(0.0, self.state.position - self.state.start)
+        within = self.state.within(self.state.position)
         self.transport.time_label.setText(
             f"{format_timecode(within)} / {format_clock(self.state.kept)}"
         )
@@ -2356,14 +3992,20 @@ class PlayerWindow(WinWindow):
         self._place_floating()
 
     def _sync_readout(self) -> None:
-        self.readout.set_state(self.state)
+        self.readout.set_state(self.state, self.canvas.selected)
         self.reset_button.set_muted_look(not self.state.trimmed)
         trim = (
             f"trimmed to {format_clock(self.state.kept)}"
             if self.state.trimmed
             else "full length"
         )
-        size = self.canvas.source_size
+        if self._store:
+            count = len(self._store)
+            trim += "  ·  1 mark" if count == 1 else f"  ·  {count} marks"
+        kept = self.canvas.pending_crop or self.canvas.crop
+        if self.canvas.is_cropping():
+            self.readout.set_size(kept.size(), self.canvas.source_size)
+        size = kept.size() if kept is not None else self.canvas.source_size
         dimensions = (
             f"{size.width()} × {size.height()}" if not size.isEmpty() else "—"
         )
@@ -2392,11 +4034,33 @@ class PlayerWindow(WinWindow):
         )
         for widget in (self.size_badge, self.zoom_badge, self.transport):
             widget.raise_()
+        if not hasattr(self, "_bar"):
+            return
+        # Hidden, not visible: a window not yet on screen has no visible
+        # children.
+        if self._bar.isHidden():
+            self.canvas.set_floor(
+                self.canvas.height() - self.transport.y() + _M.CROP_FLOOR_GAP
+                if self.canvas.is_cropping() else 0
+            )
+            return
+        self._place_bar()
+        self.canvas.set_floor(
+            self.canvas.height() - self.transport.y()
+            + 2 * tokens.WinMetric.REVIEW_BAR_BOTTOM + self._bar.sizeHint().height()
+        )
+        for widget in (self._bar, self._tool_hint, self._style_popover, self._toast,
+                       *self._family_menus.values()):
+            widget.raise_()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self._hide_menus()
         self._place_floating()
+        if hasattr(self, "_tool_hint"):
+            self._sync_tool_hint()
         self._elide_path()
+        self._fit_status()
 
     def _elide_path(self) -> None:
         """Fit the path into whatever the footer left it.
@@ -2408,9 +4072,8 @@ class PlayerWindow(WinWindow):
         shown = self._last_export or self.path
         full = output.display_path(shown) if shown is not None else ""
         metrics = QFontMetrics(self.path_label.font())
-        available = max(80, self.path_label.width())
         self.path_label.setText(
-            metrics.elidedText(full, Qt.TextElideMode.ElideLeft, available)
+            metrics.elidedText(full, Qt.TextElideMode.ElideLeft, self.footer_text_width())
         )
         self.path_label.setToolTip(full)
 
@@ -2442,20 +4105,21 @@ class PlayerWindow(WinWindow):
             # underneath -- not a new click. See MenuReopenGuard.
             return
         unavailable = self._export_unavailable()
-        real_h264 = system_ffmpeg() is not None
+        real_h264 = system_ffmpeg() is not None or platform.current.qt_encodes_h264
         rows = []
         for fid, _glyph, label, note, _rate in tokens.EXPORT_FORMATS:
             reason = unavailable.get(fid, "")
             size = "" if reason else f"{estimate_size_mb(fid, self.state.kept)} MB"
             if fid == "mp4":
                 # The row promises what will actually be written. With a
-                # system ffmpeg that is H.264, which is the handoff's own
-                # wording; without one it is MPEG-4 Part 2, which does not
-                # play in a browser and must not claim to.
+                # system ffmpeg, or Windows' own encoder, that is H.264,
+                # which is the handoff's own wording; otherwise it is MPEG-4
+                # Part 2, which does not play in a browser and must not
+                # claim to.
                 label, note = (
                     ("MP4 (H.264)", note)
                     if real_h264
-                    else ("MP4 (MPEG-4)", "No H.264 encoder here. Desktop players only.")
+                    else ("MP4 (MPEG-4)", "Desktop players only.")
                 )
             rows.append((fid, label, note, size, reason))
         self._menu = FlowMenu(
@@ -2494,18 +4158,45 @@ class PlayerWindow(WinWindow):
         if key == Qt.Key.Key_Escape and self._menu is not None:
             self._close_menu()
             return
+        if self.canvas.is_cropping() and key in (
+            Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter
+        ):
+            self._end_crop(apply=key != Qt.Key.Key_Escape)
+            event.accept()
+            return
+        if (
+            key == Qt.Key.Key_Escape
+            and self._cut_from is not None
+            and not self.canvas.is_annotating()
+        ):
+            self._cancel_cut()
+            return
         if self.path is None:
             super().keyPressEvent(event)
+            return
+        if self._handle_tool_key(event):
+            event.accept()
+            return
+        if self.canvas.has_active_label():
+            # What the field has no use for is not the window's either.
             return
         actions = {
             Qt.Key.Key_Space: self.toggle_play,
             Qt.Key.Key_I: self.mark_in,
             Qt.Key.Key_O: self.mark_out,
+            Qt.Key.Key_X: self.mark_cut,
             Qt.Key.Key_M: self.toggle_mute,
             Qt.Key.Key_L: self.toggle_loop,
             Qt.Key.Key_Left: lambda: self.step_frame(-1),
             Qt.Key.Key_Right: lambda: self.step_frame(1),
+            # For while a mark is selected, which the arrows then move.
+            Qt.Key.Key_Comma: lambda: self.step_frame(-1),
+            Qt.Key.Key_Period: lambda: self.step_frame(1),
         }
+        if self.canvas.is_annotating():
+            # The letters are the tools' here, and M and L and the rest that
+            # happen to be free would do something else entirely.
+            actions = {k: a for k, a in actions.items() if k in _KEYS_WHILE_DRAWING}
         action = actions.get(key)
         if action is None:
             super().keyPressEvent(event)
@@ -2516,9 +4207,10 @@ class PlayerWindow(WinWindow):
     def closeEvent(self, event) -> None:
         # The trim lives nowhere but this window, so closing over one that
         # was never exported asks first -- as opening another file does.
-        if self.path is not None and not self._saved and not self._confirm_discard():
+        if self.has_unsaved_work and not self._confirm_discard():
             event.ignore()
             return
+        self.cancel_export()
         # Stopped explicitly: a QMediaPlayer left playing keeps its decoder
         # and its audio device alive after the window is gone.
         self.player.stop()
@@ -2552,6 +4244,9 @@ class PlayerWindow(WinWindow):
 
     def choose_file(self) -> None:
         """Open… and Ctrl+O: pick a recording and load it into this window."""
+        if self.embedded:
+            self.openFileRequested.emit()
+            return
         folder = (
             self.path.parent if self.path is not None else setup_desktop.load_recording_folder()
         )
@@ -2588,10 +4283,18 @@ class PlayerWindow(WinWindow):
         """The "Discard changes?" prompt Settings and the image editor show
         before throwing away unsaved work, here for an unexported trim.
         """
+        if self._export_busy:
+            answer = QMessageBox.question(
+                self,
+                "Stop exporting?",
+                "This recording is still being exported. Stop, and discard the export?",
+                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+            )
+            return answer == QMessageBox.StandardButton.Discard
         answer = QMessageBox.question(
             self,
             "Discard changes?",
-            "This recording has a trim that has not been exported. Discard it?",
+            "This recording has edits that have not been exported. Discard them?",
             QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
         )
         return answer == QMessageBox.StandardButton.Discard
@@ -2613,6 +4316,8 @@ class PlayerWindow(WinWindow):
             # "trimmed", and a PNG called "(trimmed)" describes something
             # the file is not.
             stem = f"{stem} (trimmed)"
+        if (self._store or self.canvas.crop) and format_id != "frame":
+            stem = f"{self.path.stem} (edited)"
         candidate = self.path.with_name(stem + suffix)
         index = 2
         # Never the recording itself. An untrimmed MP4 export of an MP4
@@ -2631,6 +4336,8 @@ class PlayerWindow(WinWindow):
             and self.path.suffix.lower() == f".{format_id}"
             and not self.state.trimmed
             and not self._muted
+            and not self._store
+            and self.canvas.crop is None
         )
 
     def _export_unavailable(self) -> dict[str, str]:
@@ -2644,6 +4351,8 @@ class PlayerWindow(WinWindow):
         self._close_menu()
         if self._export_busy:
             return
+        self.canvas.commit_text()
+        self._end_crop(apply=True)
         reason = self._export_unavailable().get(self._format)
         if reason:
             self._copy_when_exported = False
@@ -2653,7 +4362,7 @@ class PlayerWindow(WinWindow):
         if self._format == "frame":
             destination = self._destination_for(self._format)
             try:
-                written = export_frame(self.canvas.current_frame(), destination)
+                written = export_frame(self.canvas.marked_frame(), destination)
             except (ValueError, OSError) as error:
                 self._report(str(error), ok=False)
                 return
@@ -2671,8 +4380,13 @@ class PlayerWindow(WinWindow):
             )
             return
 
+        if self.state.cuts and not self.state.segments:
+            self._copy_when_exported = False
+            self._report("Everything is cut out, so there is nothing to export", ok=False)
+            return
         destination = self._destination_for(self._format)
         self._report("Exporting… 0%", ok=True, busy=True)
+        marks = list(self._store.marks)
         binary = system_ffmpeg()
         if binary is not None:
             self._exporter = FfmpegExporter(
@@ -2683,24 +4397,43 @@ class PlayerWindow(WinWindow):
                 muted=self._muted,
                 binary=binary,
                 fps=self._source_fps,
+                marks=marks,
+                size=self.canvas.source_size,
+                has_sound=bool(self.player.audioTracks()),
+                crop=self.canvas.crop,
                 parent=self,
+            )
+        elif self._format == "gif":
+            self._exporter = GifExporter(
+                self.path, destination, self.state,
+                marks=marks, crop=self.canvas.crop, parent=self,
             )
         else:
             self._exporter = Exporter(
-                self.path, destination, self.state, muted=self._muted, parent=self
+                self.path, destination, self.state,
+                muted=self._muted, marks=marks, crop=self.canvas.crop, parent=self,
             )
-        self._exporter.progressed.connect(
-            lambda fraction: self._report(
-                f"Exporting… {int(fraction * 100)}%", ok=True, busy=True
-            )
-        )
+        self._exporter.progressed.connect(self._on_export_progress)
         self._exporter.finished.connect(self._finish_export)
         self._exporter.failed.connect(self._fail_export)
         self._export_busy = True
+        self._exported_edit = self._edit()
         self._exporter.start()
+
+    def _edit(self) -> tuple:
+        """What an export of this recording would be, now."""
+        return (
+            self.state.start, self.state.end, tuple(self.state.cuts),
+            self._muted, self._store.marks, self.canvas.crop,
+        )
+
+    def _on_export_progress(self, fraction: float) -> None:
+        if self._export_busy:
+            self._report(f"Exporting… {int(fraction * 100)}%", ok=True, busy=True)
 
     def _fail_export(self, why: str) -> None:
         self._export_busy = False
+        self._exporter = None
         self._copy_when_exported = False
         self._report(why, ok=False)
 
@@ -2708,16 +4441,27 @@ class PlayerWindow(WinWindow):
         # A still is not the clip: exporting one frame does not mean the
         # trim has been written anywhere, so it must not clear the dirty
         # mark.
+        # And neither does a clip that has been edited since: what is on
+        # screen then is a trim that exists nowhere but in this window.
         self._export_busy = False
+        self._exporter = None
+        copy, self._copy_when_exported = self._copy_when_exported and mark_saved, False
+        outdated = mark_saved and self._edit() != self._exported_edit
+        mark_saved = mark_saved and not outdated
         if mark_saved:
             self._saved = True
             self._last_export = Path(written)
             self._elide_path()
         self._sync_chrome()
-        self._report(f"Saved to {Path(written).name}", ok=True)
+        said = f"Saved to {Path(written).name}"
+        if outdated:
+            said += (
+                ". Not copied: the edit has changed since"
+                if copy else ". The edit has changed since"
+            )
+        self._report(said, ok=True)
         self.exported.emit(written)
-        if mark_saved and self._copy_when_exported:
-            self._copy_when_exported = False
+        if mark_saved and copy:
             output.copy_file_to_clipboard(self._last_export)
             self._report(f"Saved and copied {self._last_export.name}", ok=True)
 
@@ -2725,13 +4469,22 @@ class PlayerWindow(WinWindow):
         colour = _C.SAVED_FG if ok else _C.DIRTY_FG
         self.status_label.setText(message)
         self.status_label.setStyleSheet(f"color: {colour};")
-        # Same reason as the trim readout: without a claimed width the
-        # footer's stretch squeezed "Edited — not exported" down to
-        # "Edited", which says something quite different.
-        self.status_label.setMinimumWidth(self.status_label.sizeHint().width())
+        self.status_label.setToolTip(message)
+        self._fit_status()
         self.status_icon.setPixmap(
             design.icon("check" if ok else "pen", QColor(colour)).pixmap(QSize(14, 14))
         )
+
+    def _fit_status(self) -> None:
+        # Same reason as the trim readout: without a claimed width the
+        # footer's stretch squeezed "Edited — not exported" down to
+        # "Edited", which says something quite different.
+        #
+        # Up to the room there is: a reason a file will not play can be a
+        # sentence long, and pushed the buttons off the window. The icon
+        # and the gap after it come out of that room.
+        room = self.footer_text_width() - 14 - 7
+        self.status_label.setMinimumWidth(min(self.status_label.sizeHint().width(), room))
 
     def _report(self, message: str, *, ok: bool, busy: bool = False) -> None:
         self._set_status(message, ok=ok)
@@ -2753,6 +4506,8 @@ class PlayerWindow(WinWindow):
         if self._export_busy:
             self._set_status("Wait for the export to finish first", ok=False)
             return
+        self.canvas.commit_text()
+        self._end_crop(apply=True)
         if not self._saved and self._format != "frame":
             # An edit that has not been written anywhere. Copying the
             # recording it was made on handed over the untrimmed original
@@ -2789,6 +4544,7 @@ class _RowButton(QWidget):
         *,
         edge: str = "",
         flat: bool = False,
+        fits: str = "",
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
@@ -2801,12 +4557,18 @@ class _RowButton(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(_M.ROW_BTN_H)
         metrics = QFontMetrics(_ui_font(11.5, 500))
-        width = 20 + metrics.horizontalAdvance(text)
+        # Room for what else it is going to say, so that saying it moves
+        # nothing.
+        width = 20 + max(metrics.horizontalAdvance(each) for each in (text, fits))
         if edge:
             width += 8
         if shortcut:
             width += 6 + QFontMetrics(_mono_font(10)).horizontalAdvance(shortcut)
         self.setFixedWidth(width)
+
+    def set_text(self, text: str) -> None:
+        self._text = text
+        self.update()
 
     def set_muted_look(self, muted: bool) -> None:
         """Reset greys out when there is nothing to reset."""
@@ -2900,34 +4662,69 @@ class _TrimReadout(QLabel):
         super().__init__(parent)
         self.setFont(_mono_font(11.5))
         self.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED}; border: none;")
+        self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # As wide as the row has left over, and never what stops the window
+        # getting narrower.
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        # Each clause as it is shown, and as it is measured.
+        self._clauses: list[tuple[str, str]] = []
 
-    def set_state(self, state: TrimState) -> None:
+    def set_state(self, state: TrimState, mark: Shape | None = None) -> None:
+        """Of the trim, or of when `mark` is there."""
         strong = tokens.Win.TEXT_PRIMARY
-        rich = [
-            f"in <span style='color:{strong}'>{format_timecode(state.start)}</span>",
-            f"out <span style='color:{strong}'>{format_timecode(state.end)}</span>",
-            f"keeping <span style='color:{_C.KEPT_FG}'>{format_clock(state.kept)}</span>"
-            f" of {format_clock(state.duration)}",
-        ]
-        plain = [
-            f"in {format_timecode(state.start)}",
-            f"out {format_timecode(state.end)}",
-            f"keeping {format_clock(state.kept)} of {format_clock(state.duration)}",
+        if mark is not None:
+            self._set_span(state, mark.span)
+            return
+        start, end = format_timecode(state.start), format_timecode(state.end)
+        kept, whole = format_clock(state.kept), format_clock(state.duration)
+        clauses = [
+            (f"in <span style='color:{strong}'>{start}</span>", f"in {start}"),
+            (f"out <span style='color:{strong}'>{end}</span>", f"out {end}"),
+            (f"keeping <span style='color:{_C.KEPT_FG}'>{kept}</span> of {whole}",
+             f"keeping {kept} of {whole}"),
         ]
         if state.cut_is_reportable:
             # Only when there is a figure to report -- see
             # `TrimState.cut_is_reportable`.
-            rich.append(
-                f"<span style='color:{_C.CUT_FG}'>−{format_clock(state.cut)} cut</span>"
-            )
-            plain.append(f"−{format_clock(state.cut)} cut")
+            cut = f"−{format_clock(state.cut)} cut"
+            clauses.append((f"<span style='color:{_C.CUT_FG}'>{cut}</span>", cut))
+        self._say(clauses)
 
-        self.setText("  ·  ".join(rich))
-        # Claimed rather than requested, and measured off the *plain* text.
-        # Two separate traps: this label sits after a stretch, so one that
-        # merely prefers its hint loses the argument; and `sizeHint()` on
-        # rich text under-reports -- by 43px here -- which clipped the
-        # "cut" clause clean off the end, the one figure the line exists to
-        # report.
+    def set_size(self, kept: QSize, whole: QSize) -> None:
+        """Of a crop."""
+        strong = tokens.Win.TEXT_PRIMARY
+        sizes = [f"{size.width()} × {size.height()}" for size in (kept, whole)]
+        self._say([(
+            f"keeping <span style='color:{strong}'>{sizes[0]}</span> of {sizes[1]}",
+            f"keeping {sizes[0]} of {sizes[1]}",
+        )])
+
+    def _set_span(self, state: TrimState, span: tuple[float, float] | None) -> None:
+        if span is None:
+            self._say([("on the whole clip",) * 2])
+            return
+        strong = tokens.Win.TEXT_PRIMARY
+        shown = [format_timecode(span[0]), format_timecode(min(span[1], state.duration))]
+        rich = (f"<span style='color:{strong}'>{each}</span>" for each in shown)
+        self._say([("on from {} to {}".format(*rich), "on from {} to {}".format(*shown))])
+
+    def _say(self, clauses: list[tuple[str, str]]) -> None:
+        self._clauses = clauses
+        self._fit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        """As many clauses as there is room for, the last ones first: they
+        are the figures the line exists to report, and the rail shows the
+        others. Measured off the plain text, for `sizeHint()` on rich text
+        under-reports."""
         metrics = QFontMetrics(self.font())
-        self.setFixedWidth(metrics.horizontalAdvance("  ·  ".join(plain)) + 6)
+        clauses = self._clauses
+        while len(clauses) > 1 and metrics.horizontalAdvance(
+            " · ".join(plain for _rich, plain in clauses)
+        ) + 6 > self.width():
+            clauses = clauses[1:]
+        self.setText(" · ".join(rich for rich, _plain in clauses))

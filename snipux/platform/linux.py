@@ -18,11 +18,13 @@ forwards to `recording.build_linux_registry()` for the same reason.
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import re
 import subprocess
 import shutil
+import threading
 import time
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -39,7 +41,7 @@ from PyQt6.QtCore import (
 )
 from PyQt6.QtGui import QGuiApplication
 
-from snipux import __version__, capture, ffmpeg, recording, setup_desktop
+from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
 
 from . import Platform, linux_appimage, tesseract_ocr
 
@@ -51,15 +53,55 @@ if TYPE_CHECKING:
     from snipux.recording import RecorderRegistry
 
 
+_NOTIFY_TIMEOUT_S = 2.0
+
+
+def _send_notification(title: str, message: str) -> None:
+    """One `org.freedesktop.Notifications.Notify`. Runs on its own thread:
+    a notification daemon that is missing, starting or stuck must not hold
+    the UI up."""
+    try:
+        with recording.open_dbus_connection() as connection:
+            # Imported here for the reason `recording._jeepney` gives.
+            from jeepney import DBusAddress, new_method_call
+
+            interface = "org.freedesktop.Notifications"
+            server = DBusAddress(
+                "/org/freedesktop/Notifications", bus_name=interface, interface=interface
+            )
+            # Escaped: servers may read the body as markup, and it is often
+            # a file name. 0 replaces nothing, -1 leaves how long to the
+            # server.
+            body = (
+                "Snipux", 0, "snipux", title, html.escape(message, quote=False), [], {}, -1,
+            )
+            connection.send_and_get_reply(
+                new_method_call(server, "Notify", "susssasa{sv}i", body),
+                timeout=_NOTIFY_TIMEOUT_S,
+            )
+    except Exception as exc:  # noqa: BLE001 - a notification is never worth a crash
+        log.note(f"{title}: {message} (not shown: {exc})")
+
+
 class LinuxPlatform(Platform):
     def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
-        return setup_desktop.run_setup(shortcut=shortcut)
+        self.shortcut_problem = None
+        return setup_desktop.run_setup(shortcut=shortcut, on_bound=self._on_bound)
+
+    def _on_bound(self, report: str) -> None:
+        self.shortcut_problem = setup_desktop.shortcut_problem(report)
 
     def install_editor_integration(self) -> int:
         return setup_desktop.install_editor_entries()
 
     def remove_desktop_integration(self) -> int:
         return setup_desktop.run_remove()
+
+    def starts_at_login(self) -> bool:
+        return setup_desktop.starts_at_login()
+
+    def set_start_at_login(self, enabled: bool) -> bool:
+        return setup_desktop.set_start_at_login(enabled)
 
     def bind_shortcut(self, shortcut: str | None = None) -> str:
         # find_console_script()'s failure is reported here, not inside
@@ -76,6 +118,16 @@ class LinuxPlatform(Platform):
 
     def unbind_shortcut(self) -> str:
         return setup_desktop.unbind_linux_shortcut()
+
+    def notify(self, title: str, message: str) -> bool:
+        if not os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+            return False
+        thread = threading.Thread(
+            target=_send_notification, args=(title, message), name="snipux-notify"
+        )
+        thread.daemon = True
+        thread.start()
+        return True
 
     def default_save_folder(self) -> Path:
         return setup_desktop.default_save_folder()

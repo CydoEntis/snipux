@@ -44,8 +44,8 @@ free, on Linux too — and a slightly better one back on Windows.
   optional countdown.
 - **Trim and export** — a player with a filmstrip and waveform, exporting MP4,
   WebM, GIF or a single frame.
-- **Edit any screenshot, trim any recording** — the image editor and the video
-  editor also work as apps of their own: open one from the app menu, or pick
+- **Edit any screenshot or recording** — with the same tools, in one window, with everything
+  you have open and saved lately beside it. Open it from the app menu, or pick
   Snipux under "Open with" for a picture or a recording.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
@@ -143,12 +143,12 @@ and one library Qt needs that nothing else on a stock desktop pulls in:
 curl -fsSL https://raw.githubusercontent.com/CydoEntis/snipux/main/packaging/install.sh | bash
 ```
 
-That checks the two prerequisites below by name, installs Snipux into an
+That checks the prerequisites below by name, installs Snipux into an
 environment of its own, runs `--setup` and starts it. The rest of this
 section is the same thing by hand.
 
 ```sh
-sudo apt install pipx libxcb-cursor0
+sudo apt install pipx libxcb-cursor0 libva2 libva-drm2
 pipx ensurepath      # only needed once, and only if pipx was just installed
 ```
 
@@ -156,13 +156,14 @@ On Arch/Omarchy the equivalent prerequisites, plus the native Hyprland capture
 and recording tools, are:
 
 ```sh
-sudo pacman -S python-pipx xcb-util-cursor grim slurp gpu-screen-recorder
+sudo pacman -S python-pipx xcb-util-cursor libva grim slurp gpu-screen-recorder
 pipx ensurepath
 ```
 
-`libxcb-cursor0` is not optional: without it Snipux installs cleanly and then
-crashes on launch, behind four lines of Qt plugin text that name the library
-but not the package. Then:
+The libraries are not optional: without `libxcb-cursor0` Snipux installs cleanly
+and then crashes on launch, behind four lines of Qt plugin text that name the
+library but not the package, and without `libva` it stops at an import error.
+Then:
 
 ```sh
 pipx install snipux
@@ -201,8 +202,9 @@ pipx install git+ssh://git@github.com/CydoEntis/snipux.git
 **From a clone instead.** `packaging/install.sh` does the same job without
 pipx — it builds a virtual environment under `~/.local/share/snipux/venv`,
 installs into it, drops a launcher in `~/.local/bin`, runs `--setup`, and
-starts the app. It checks for the `python3-venv` and `libxcb-cursor0`
-prerequisites first and names the package to install if either is missing:
+starts the app. It checks for the `python3-venv`, `libxcb-cursor0` and
+`libva-drm2` prerequisites first and names the package to install if one is
+missing:
 
 ```sh
 git clone https://github.com/CydoEntis/snipux.git
@@ -353,8 +355,7 @@ py -m pip install --upgrade snipux
 Nothing else to run: the shortcut and hotkey point at a location that does not
 change between versions.
 
-**Check it worked:** tray → Settings, bottom-left, e.g.
-`Snipux 1.0.2 / Qt 6.11.0 · Windows`.
+**Check it worked:** tray → Settings, bottom-left, e.g. `Snipux 1.4.1`.
 
 > `--upgrade` compares versions, so **every release needs a new version
 > number** in `pyproject.toml`. Left the same, pip decides the requirement is
@@ -443,7 +444,8 @@ it. That warning only sees GNOME's own shortcuts — an application that grabs a
 key directly owns it just as effectively and can't be detected, so "No GNOME
 shortcut uses this" is not a promise the key is free.
 
-No tray icon? `snipux --settings` opens the same window.
+No tray icon? `snipux --settings` opens the same window, `snipux --history`
+shows what you recently copied and saved, and `snipux --quit` stops Snipux.
 
 ## Using Snipux
 
@@ -477,6 +479,9 @@ startup cost on every snip.
 | **Region** | Any rectangle you drag |
 | **Window** | One application's window |
 | **Full screen** | The whole monitor you are on — not every monitor |
+| **Active window** | The window you are in, without picking it |
+| **Browser** | Your browser's page, without its toolbars |
+| **Last region** | The region you captured last, ready to draw on |
 
 ### What happens after a snip
 
@@ -513,14 +518,19 @@ chip (nothing left to capture) and the bar's trailing action is `Done`, since
 the footer already owns Copy and Save As.
 
 Marks made here live in image coordinates rather than screen coordinates, so
-they survive zooming and export exactly where they looked. Several snips in a
-row leave several windows open.
+they survive zooming and export exactly where they looked.
 
-**Open…** in the footer (or Ctrl+O, or dropping a file on the window) loads
-another image into the same window, asking first if the current one has
-unsaved marks. Opened on its own — **Snipux Image Editor** in the app menu,
-`snipux --image-editor`, or tray → **Edit an image…** — the window starts
-empty, with an Open… button and a place to drop a file.
+### One window for everything
+
+Screenshots and recordings open in the same window. Down its left side is what
+you have open and what you saved lately, as thumbnails; click one to go to it.
+Each keeps its marks or its trim while you look at another, so switching never
+asks you to save. A dot marks the ones with unsaved work.
+
+**Open…** (or Ctrl+O, or dropping files on the window) opens more beside them.
+Ctrl+Tab goes to the next file and Ctrl+W closes one. The button at the left of
+the title bar hides the list. To open the window on its own: **Snipux Editor**
+in the app menu, `snipux --editor`, or tray → **Open editor**.
 
 ## Recording
 
@@ -566,7 +576,7 @@ Set the same way as a snip's destination:
 
 | Destination | What it does |
 |-------------|--------------|
-| **Copy to the clipboard** | The video goes to the clipboard as a file reference and the file is deleted. Paste it somewhere that accepts a file. *(default)* |
+| **Copy to the clipboard** | The video goes to the clipboard as a file reference, and into no folder of yours: Snipux tidies it away when it next starts. Paste it somewhere that accepts a file. *(default)* |
 | **Save to a folder** | Moved into your recordings folder |
 | **Open in the player** | Saved as above, then opened in the trim editor |
 
@@ -585,10 +595,11 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Space` | Play / pause |
 | `I` | Set the start at the playhead |
 | `O` | Set the end at the playhead |
-| `←` / `→` | Previous / next frame |
+| `X` | Cut out the middle: once where the cut starts, once where it ends |
+| `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
 | `L` | Loop the trimmed range |
-| `Esc` | Close an open menu |
+| `Esc` | Close an open menu, or drop a cut you have only started |
 
 **Export formats:**
 
@@ -599,13 +610,26 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | **GIF** | Silent, loops. Big above ~10 seconds. |
 | **Current frame as PNG** | Just the frame under the playhead |
 
+You can cut out as many pieces as you like. Each is hatched on the timeline:
+drag its edges to change it, or press its × to put it back. Playing skips them,
+so what you watch is what you will export.
+
+**Crop** keeps only part of the picture: drag out the part you want, adjust it
+by its handles, and press `Enter`. Pressing Crop again shows all of it, to change
+your mind.
+
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
-**Open…** in the footer, Ctrl+O, or dropping a recording on the window loads
-another one; if the current recording has a trim you haven't exported, Snipux
-asks before throwing it away. **Snipux Video Editor** in the app menu, or
-`snipux --video-editor`, opens the player empty, ready for a file.
+**Edit** brings out the same tools a screenshot has, and they work the same.
+What you draw is on the whole clip unless you say otherwise: select a mark
+(`V`, then click it) and **Show from here** and **Show to here** set when it
+comes and goes, or drag the ends of its bar under the timeline. It is in
+everything you export. While the tools are out the letters above pick
+tools instead; `Space` still plays, and `,` and `.` still step.
+
+Closing a recording with a trim or marks you haven't exported asks before
+throwing them away.
 
 ### About ffmpeg
 
@@ -614,10 +638,9 @@ But if one is already on your `PATH`, the player uses it — because Qt's bundle
 FFmpeg is an LGPL build with no software x264, so it cannot encode H.264 in
 software at all.
 
-**With a system ffmpeg**, all four export formats work. **Without one**, MP4
-degrades to MPEG-4 Part 2 and the row says so, while GIF and trimmed WebM grey
-out with their reason. Every export still works, one codec down. Nothing is
-hidden from you either way.
+**With a system ffmpeg**, all four export formats work. **Without one**, MP4 and
+GIF still work, sound included, and take a little longer. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
+Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
 ## Tools and shortcuts
 
@@ -626,11 +649,17 @@ hidden from you either way.
 | `P` | Pen | Drag to draw freehand |
 | `H` | Highlighter | Sweep over the text that matters and it snaps to the lines, one band per line. Its style button switches it to freehand |
 | `A` | Arrow | Drag from tail to head |
-| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`) and Straight line (`L`): click it again once it is picked to open that menu |
+| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
 | `T` | Text | Click, then type into the label |
-| `B` | Blur | Drag over anything private to obscure it |
+| `C` | Callout | Drag from the thing it points to, then type |
+| `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
+| | Pixelate | The same, in blocks |
+| | Blackout | Covers it completely: nothing underneath is left to recover |
+| | Spotlight | Dims everything except what you drag over |
+| `I` | Eyedropper | Click a pixel to copy its colour as hex |
 | `E` | Eraser | Click a mark to remove it |
+| `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
 | `Enter` | — | Copy the annotated snip to the clipboard and close the overlay |
 | `Esc` | — | First press discards all ink and leaves the overlay open; press again (once there's nothing left to discard) to close without capturing |
@@ -666,20 +695,23 @@ before adding the log.
 | `snipuxw` | The same, with no console window. On Windows this is what the Start Menu and Startup entries run, and what a bare `snipux` starts before giving the terminal back — so closing the terminal does not close Snipux |
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
+| `snipux --history` | Show what you recently copied and saved |
+| `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
-| `snipux --image-editor` | Open the image editor empty, to open or drop an image into |
-| `snipux --video-editor` | Open the video editor (the player) empty, to open or drop a recording into |
-| `snipux --setup` | Install desktop integration — including the two editors' app-menu entries and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
+| `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
+| `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
 | `snipux --setup --shortcut '…'` | Same, binding a specific accelerator and remembering it |
-| `snipux --remove` | Undo everything `--setup` wrote |
+| `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, watermark image and logs. Snips, recordings and your Hide sensitive word list are kept |
 | `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |
 
 ## Uninstall
 
 Run `snipux --remove` **first**, so the desktop entry, the autostart entry,
-the installed icons and the bound shortcut all go with it. Then remove the
-package the way it was installed.
+the installed icons and the bound shortcut all go with it. So do Snipux's own
+settings, watermark image and logs; your snips, recordings and Hide sensitive
+word list (`hide-list.txt`) stay.
+Then remove the package the way it was installed.
 
 Installed with pipx:
 
@@ -716,10 +748,10 @@ On Windows, `snipux --remove` also removes the copy of itself it relocated into
 unless the
 [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/)
 GNOME Shell extension is installed and enabled. Without it, Snipux still runs
-and still answers the shortcut — it just prints a notice to stdout on startup
-and has no tray icon or Quit menu item. Use `snipux --settings` to reach
-Settings, and kill the process to quit. Install the extension if you want the
-icon and menu back.
+and still answers the shortcut, and says what it has to say in desktop
+notifications instead. Use `snipux --settings`, `snipux --history` and
+`snipux --quit` — or the same three under Snipux's icon in the app grid — in
+place of the menu. Install the extension if you want the icon and menu back.
 
 **Capture fails, or a permission prompt appears every time.** On Wayland,
 capture goes through `xdg-desktop-portal`, which owns the permission prompt

@@ -18,11 +18,12 @@ from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
+from snipux import annotate
 from snipux import output as output_module
 from snipux import review as review_module
 from snipux import setup_desktop, shapes
 from snipux.design import tokens
-from snipux.marks import session_styles
+from snipux.marks import MarkStore, session_styles
 from snipux.overlay import FloatingBar
 from snipux.review import ImageCanvas, ReviewWindow
 
@@ -1222,6 +1223,31 @@ class TestCalloutInReviewWindow:
 
         assert len(window._store) == 1
 
+    def test_its_body_is_painted_while_its_text_is_typed(self):
+        window = self._editing()
+        canvas = window._canvas
+        canvas.mousePressEvent(_press(canvas, 400, 300))
+        canvas.mouseMoveEvent(_move(canvas, 500, 380))
+        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
+        canvas._text_editor.field.hide()  # it lies over the body
+
+        pending = canvas.grab().toImage()
+        canvas._pending_callout = None
+
+        assert canvas.grab().toImage() != pending
+
+    def test_escape_with_nothing_typed_keeps_it(self):
+        window = self._editing()
+        canvas = window._canvas
+        canvas.mousePressEvent(_press(canvas, 400, 300))
+        canvas.mouseMoveEvent(_move(canvas, 500, 380))
+        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
+
+        canvas.abandon_text()
+
+        assert [type(mark) for mark in window._store.marks] == [shapes.Callout]
+        assert canvas._pending_callout is None
+
 
 class TestThePopoverFollowsTheTool:
     def test_it_styles_whichever_tool_is_armed(self):
@@ -1426,11 +1452,16 @@ class TestFamilySlots:
 
         QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
 
+        assert window._bar.active_tool == "blur", "the first click arms, wherever it lands"
+        assert not window._family_menus["redact"].isVisibleTo(window._canvas)
+
+        QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
+
         assert window._family_menus["redact"].isVisibleTo(window._canvas)
-        assert window._bar.active_tool != "blur", "the notch opens, it does not arm"
 
     def test_a_row_arms_its_sibling_and_the_slot_shows_it(self):
         window = self._editing()
+        window._bar.select_tool("rect")
         QTest.mouseClick(window._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
         menu = window._family_menus["shapes"]
 
@@ -1448,9 +1479,9 @@ class TestFamilySlots:
 
         assert window._bar._tool_buttons["shapes"]._icon_name == "line"
 
-    def test_a_press_on_the_image_closes_the_menu_and_draws_nothing(self):
+    def test_a_press_on_the_image_closes_the_menu_and_draws(self):
         window = self._editing()
-        window._bar.select_tool("pen")
+        window._bar.select_tool("rect")
         QTest.mouseClick(window._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
         canvas = window._canvas
         canvas.resize(1020, 600)
@@ -1458,7 +1489,7 @@ class TestFamilySlots:
         QApplication.sendEvent(canvas, _press(canvas, 400, 300))
 
         assert not window._family_menus["shapes"].isVisibleTo(canvas)
-        assert canvas._in_progress is None
+        assert canvas._in_progress is not None
 
     @pytest.mark.parametrize(
         "key,tool",
@@ -1991,3 +2022,267 @@ class TestTwoSpotlightsPreviewAsTheySave:
         for point in ((70, 70), (230, 230), (150, 150)):
             assert shown.pixelColor(*point) == saved.pixelColor(*point)
         assert shown.pixelColor(70, 70) == QColor("#ffffff")
+
+
+class TestABlurPreviewsAsItSaves:
+    def test_it_covers_the_ink_under_it_and_not_the_ink_over_it(self):
+        image = make_image(300, 200)
+        image.fill(QColor("#ffffff"))
+        store = MarkStore()
+        for kind, start, end in (
+            (shapes.Blackout, (20, 20), (60, 60)),
+            (shapes.Blur, (10, 10), (120, 120)),
+            (shapes.Rectangle, (30, 80), (100, 110)),
+        ):
+            store.add(
+                kind(colour=QColor("#ff0000"), stroke_width=4,
+                     start=QPointF(*start), end=QPointF(*end))
+            )
+        canvas = ImageCanvas(image, store)
+        canvas.resize(396, 296)                 # shown pixel for pixel
+
+        shown = canvas.grab().toImage().scaled(396, 296)
+        saved = canvas.rendered_image()
+
+        left, top = canvas.image_rect().topLeft().toPoint().x(), canvas.image_rect().top()
+        for x, y in ((40, 40), (20, 60), (65, 110), (200, 150)):
+            got, want = shown.pixelColor(left + x, round(top) + y), saved.pixelColor(x, y)
+            assert all(
+                abs(a - b) < 12 for a, b in zip(got.getRgb(), want.getRgb())
+            ), (x, y)
+
+
+class TestTheEyedropper:
+    def _window(self):
+        image = make_image(300, 200)
+        image.fill(QColor("#336699"))
+        window = ReviewWindow(image)
+        window.resize(900, 600)
+        window._set_annotating(True)
+        window._canvas.resize(900, 500)
+        window._bar.select_tool("eyedropper")
+        return window
+
+    def test_a_click_copies_the_colour_under_it_and_draws_nothing(self, monkeypatch):
+        copied = []
+        monkeypatch.setattr(annotate.output, "copy_text_to_clipboard", copied.append)
+        window = self._window()
+        centre = window._canvas.image_rect().center()
+
+        window._canvas.mousePressEvent(_press(window._canvas, centre.x(), centre.y()))
+
+        assert copied == ["#336699"]
+        assert not window._store and not window.has_unsaved_work
+        assert "#336699" in window._toast._text_label.text()
+
+    def test_off_the_picture_there_is_no_colour(self, monkeypatch):
+        copied = []
+        monkeypatch.setattr(annotate.output, "copy_text_to_clipboard", copied.append)
+        window = self._window()
+        edge = window._canvas.image_rect().topLeft()
+
+        window._canvas.mousePressEvent(_press(window._canvas, edge.x() - 1, edge.y() + 5))
+
+        assert copied == []
+
+
+class TestSelectingAMark:
+    @pytest.fixture()
+    def window(self):
+        window = ReviewWindow(make_image())
+        window.show()
+        QTest.qWaitForWindowExposed(window)
+        window._toggle_annotating()
+        yield window
+        window.hide()
+        window.deleteLater()
+        # Deleted now, while its Python half is whole.
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+    @staticmethod
+    def _box(window, kind=shapes.Rectangle, start=(100, 100), end=(300, 250), **more):
+        mark = kind(
+            colour=QColor("#ff0000"), stroke_width=4,
+            start=QPointF(*start), end=QPointF(*end), **more,
+        )
+        window._store.add(mark)
+        return mark
+
+    @staticmethod
+    def _at(window, x, y):
+        return window._canvas._to_widget(QPointF(x, y))
+
+    def _click(self, window, x, y):
+        point = self._at(window, x, y)
+        window._canvas.mousePressEvent(_press(window._canvas, point.x(), point.y()))
+        window._canvas.mouseReleaseEvent(_release(window._canvas, point.x(), point.y()))
+
+    def _drag(self, window, start, end):
+        start, end = self._at(window, *start), self._at(window, *end)
+        canvas = window._canvas
+        canvas.mousePressEvent(_press(canvas, start.x(), start.y()))
+        canvas.mouseMoveEvent(_move(canvas, end.x(), end.y()))
+        canvas.mouseReleaseEvent(_release(canvas, end.x(), end.y()))
+
+    def test_select_is_what_the_tools_open_with(self, window):
+        assert window._bar.active_tool == tokens.SELECT_TOOL
+
+    def test_v_comes_back_to_it(self, window):
+        QTest.keyClick(window, Qt.Key.Key_R)
+        QTest.keyClick(window, Qt.Key.Key_V)
+
+        assert window._bar.active_tool == tokens.SELECT_TOOL
+
+    def test_the_overlays_bar_has_none(self):
+        bar = FloatingBar()
+
+        assert tokens.SELECT_TOOL not in bar._tool_buttons
+
+    def test_a_click_takes_the_one_on_top_and_empty_space_lets_go(self, window):
+        self._box(window)
+        over = self._box(window, start=(150, 150), end=(350, 300), fill="filled")
+
+        self._click(window, 200, 200)
+        assert window._canvas.selected is over
+
+        self._click(window, 600, 500)
+        assert window._canvas.selected is None
+
+    def test_a_drag_moves_it_as_one_step(self, window):
+        mark = self._box(window)
+
+        self._drag(window, (100, 180), (160, 220))
+
+        (moved,) = window._store.marks
+        assert abs(moved.start.x() - 160) < 2 and abs(moved.start.y() - 140) < 2
+        assert window._canvas.selected is moved
+        QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        assert window._store.marks[0] is mark
+        assert window._canvas.selected is mark
+
+    def test_a_press_that_hardly_moves_is_no_drag(self, window):
+        mark = self._box(window)
+
+        self._drag(window, (100, 180), (101, 180))
+
+        assert window._store.marks[0] is mark
+
+    def test_a_handle_resizes_it(self, window):
+        self._box(window)
+        self._click(window, 100, 180)
+
+        self._drag(window, (300, 250), (400, 350))
+
+        (changed,) = window._store.marks
+        assert abs(changed.end.x() - 400) < 2 and abs(changed.end.y() - 350) < 2
+        assert changed.start == QPointF(100, 100)
+
+    def test_one_is_never_resized_away(self, window):
+        self._box(window)
+        self._click(window, 100, 180)
+
+        self._drag(window, (300, 250), (100, 100))
+
+        box = window._store.marks[0]
+        assert shapes.finalize_mark(box) is not None
+
+    def test_delete_and_arrow_keys(self, window):
+        self._box(window)
+        self._click(window, 100, 180)
+
+        QTest.keyClick(window, Qt.Key.Key_Right)
+        QTest.keyClick(window, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
+        assert window._store.marks[0].start == QPointF(101, 110)
+
+        QTest.keyClick(window, Qt.Key.Key_Delete)
+        assert not window._store and window._canvas.selected is None
+        window._store.undo()
+        window._store.undo()
+        assert window._store.marks[0].start == QPointF(100, 100)
+
+    def test_escape_lets_go_before_it_puts_the_tools_away(self, window):
+        self._box(window)
+        self._click(window, 100, 180)
+
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert window._canvas.selected is None and window._canvas.is_annotating()
+
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert not window._canvas.is_annotating()
+
+    def test_the_popover_styles_the_mark_and_not_the_tool(self, window):
+        self._box(window)
+        before = window._styles.of("rect")
+        self._click(window, 100, 180)
+
+        window._mark_styles.update("rect", colour="#00ff00", size=11)
+        window._on_style_changed("rect")
+
+        mark = window._store.marks[0]
+        assert mark.colour == QColor("#00ff00") and mark.stroke_width == 11
+        assert window._styles.of("rect") == before
+
+    def test_the_dot_shows_the_marks_style(self, window):
+        self._box(window)
+        assert not window._bar._style_dot.is_stylable
+
+        self._click(window, 100, 180)
+
+        assert window._bar._style_dot.is_stylable
+        assert window._bar._style_dot.style.colour == "#ff0000"
+
+    def test_picking_another_tool_lets_go(self, window):
+        self._box(window)
+        self._click(window, 100, 180)
+
+        window._bar.select_tool("pen")
+
+        assert window._canvas.selected is None
+
+    def test_a_drag_previews_where_it_is_going(self, window):
+        self._box(window, fill="filled")
+        canvas = window._canvas
+        start, end = self._at(window, 200, 200), self._at(window, 500, 400)
+
+        canvas.mousePressEvent(_press(canvas, start.x(), start.y()))
+        canvas.mouseMoveEvent(_move(canvas, end.x(), end.y()))
+        shot = canvas.grab().toImage()
+
+        scale = shot.devicePixelRatio()
+        there = shot.pixelColor((end * scale).toPoint())
+        left = shot.pixelColor((self._at(window, 120, 120) * scale).toPoint())
+        assert there.red() > there.blue() and left.red() < left.blue()
+
+    def test_a_label_is_retyped_by_a_double_click(self, window):
+        mark = shapes.Text(
+            colour=QColor("#ff0000"), stroke_width=4, text="one", point=QPointF(200, 200)
+        )
+        window._store.add(mark)
+        middle = mark.chip_rect().center()
+        point = self._at(window, middle.x(), middle.y()).toPoint()
+
+        QTest.mouseDClick(window._canvas, Qt.MouseButton.LeftButton, pos=point)
+        editor = window._canvas._text_editor
+        assert editor.field.text() == "one"
+        editor.field.setText("two")
+        editor.commit()
+
+        assert [each.text for each in window._store.marks] == ["two"]
+
+    def test_escape_keeps_the_words_there_were(self, window):
+        mark = self._box(window, shapes.Callout, text="one")
+        window._canvas.select(mark)
+
+        window._canvas._retype(mark)
+        window._canvas._text_editor.field.setText("two")
+        window._canvas._text_editor.abandon()
+
+        assert window._store.marks[0] is mark and window._canvas._retyped is None
+
+    def test_the_outline_is_in_no_export(self, window):
+        self._box(window)
+        plain = window._canvas.rendered_image()
+
+        self._click(window, 100, 180)
+
+        assert window._canvas.rendered_image() == plain

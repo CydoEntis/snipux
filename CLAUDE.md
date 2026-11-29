@@ -107,7 +107,14 @@ snipux/
                 and menus paint behind their fill
   shapes.py     annotation data model and the flattening renderer
   settings.py   the Settings window (Qt in front of setup_desktop.py)
-  review.py     the optional post-capture review window; Annotate reuses the bar
+  editor.py     the editor window: every open screenshot and recording, with
+                open and recent files as thumbnails beside them. Holds
+                review.py's and player.py's windows as embedded pages
+  annotate.py   drawing on a document in a window: the ink canvas and the bar
+                over it, which review.py and player.py both build
+  markedit.py   what can be done to a mark after it is drawn: its outline,
+                handles, and copies of it moved, resized or restyled
+  review.py     the image editor, a page of that window; Edit reuses the bar
   player.py     the recording player/trim editor -- the `Open` destination for
                 a recording (docs/design/player/, and its divergences.md for
                 what this Qt build cannot encode)
@@ -130,6 +137,7 @@ snipux/
                 opened from the tray. A view; app.py does the copying
   sensitive.py  finding passwords, keys and card numbers in recognised text
   textsnap.py   grouping recognised words into lines a mark can snap to
+  gif.py        a GIF encoder, for where there is no system ffmpeg
   ffmpeg.py     the optional system ffmpeg: found if present, never required
   app.py        controller, tray, CLI
 tests/          pytest, mirroring the module names

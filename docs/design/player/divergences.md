@@ -11,7 +11,9 @@ bug, not a decision.
 **Handoff:** four formats, MP4 (H.264) the default.
 **Built:** exactly that -- *if* `ffmpeg` is on PATH and can encode
 `libx264`, `libvpx-vp9` and `gif`. Otherwise MP4 falls back to MPEG-4
-Part 2, and GIF and trimmed WebM become disabled rows.
+Part 2 (on Windows it stays H.264, which Qt reaches through Media
+Foundation), GIF to snipux's own encoder, and trimmed WebM becomes a
+disabled row.
 
 snipux does not depend on ffmpeg, does not install it and does not require
 it. `system_ffmpeg()` looks for one, asks the binary what it can encode
@@ -48,17 +50,18 @@ Two things the real files taught us, both now covered by tests:
   constant rate, and any "rate" outside 1-120 is treated as the timebase
   it actually is.
 
-## 2. GIF and trimmed WebM are disabled rows when there is no ffmpeg
+## 2. Trimmed WebM is a disabled row when there is no ffmpeg
 
-Not missing ones. `QImageWriter` has no GIF plugin and the bundled FFmpeg
-no VP8/VP9 encoder, so without a system ffmpeg neither can be produced.
-Both stay in the menu, greyed, with the reason in place of the size
-estimate -- the handoff's own rule that an option which cannot work says
-why, because a user who cannot see the reason has no way to tell a missing
-feature from a broken one.
+Not a missing one. The bundled FFmpeg has no VP8/VP9 encoder, so without a
+system ffmpeg it cannot be produced. It stays in the menu, greyed, with the
+reason in place of the size estimate -- the handoff's own rule that an option
+which cannot work says why, because a user who cannot see the reason has no
+way to tell a missing feature from a broken one. Only *when trimmed*:
+untrimmed it is a byte-for-byte copy of what was recorded, which always works.
 
-WebM is only ever disabled *when trimmed*: untrimmed it is a byte-for-byte
-copy of what was recorded, which always works and needs no encoder at all.
+GIF used to be one too. `gif.py` writes it now where there is no ffmpeg: the
+format is small enough to write by hand, and Qt does the parts that would be
+slow. It has no dithering, so gradients band more than ffmpeg's do.
 
 ## 3. Both menus are `flowbars.FlowMenu`
 
@@ -72,22 +75,75 @@ One menu widget rather than two: `FlowMenu` already does the disabled-row-with-a
 on a surface that appears for a second. `FlowMenu` gained an optional `footnote`
 for the export menu's standing note about re-encoding.
 
-## 4. The audio track is not carried through an export
+## 4. Without `ffmpeg`, the sound is decoded apart from the picture
 
-`Exporter` wires up `QAudioBufferInput` only when unmuted, but nothing feeds it
-yet: syncing a separately-decoded audio stream against video frames that arrive
-on the decoder's own thread is real work, and **the GNOME screencast backend
-snipux records with produces no audio track at all** — measured with `ffprobe`
-on our own recordings. So today every export is silent because every recording
-is, and muting is honoured exactly (it drops a track that was never there).
+A `QMediaPlayer` hands over frames and plays sound; it does not hand both over
+together. So the fallback `Exporter` takes its frames from a player and its
+sound from a `QAudioDecoder`, cut to the same range and counted from the same
+in-point (`_SoundFeed`), and the recorder writes the two as they come.
 
-This becomes real the moment a capture backend records audio, and the waveform
-band, the mute button and its greyed-waveform promise are all already built
-against it.
+## 5. Without `ffmpeg`, an export is played, fast
 
-## 5. Export runs in real time
+Playing the trimmed range through a `QMediaPlayer` is what produces the frames.
+It is played at many times its speed: the player hands over every frame it
+decodes however late it is (measured at 1x to 64x, none missing), so what is
+slowest of decoding and encoding sets the pace. Ten seconds
+of 720p30 take about two, and of noisy 1080p60 between five and nine. It is paused, and its rate halved, whenever more than a few
+frames are waiting to be encoded, because a frame is megabytes.
 
-Playing the trimmed range through a `QMediaPlayer` is what produces the frames,
-so a twenty-second export takes about twenty seconds. The window reports
-progress rather than pretending otherwise. Decoding faster than real time would
-mean driving the demuxer directly, which Qt does not expose.
+## 6. The player is a page of the editor window
+
+The handoff draws the player as a window of its own, with its title bar and its
+own Open…. It is a page of `editor.py`'s window now, beside the image editor:
+that window has the title bar, the one Open… and the list of files, and the
+player keeps everything below (`WinWindow.embed`). Built directly, as the tests
+do, `PlayerWindow` is still the window the handoff draws.
+
+## 7. Pieces can be cut out of the middle
+
+The handoff's trim has a start and an end. The row has a third button after
+them, `Cut from here`, which becomes `Cut to here` until the cut is finished,
+and the rail draws each cut as a hatched red region with two edges to drag and a
+× to put it back. `TrimState.cuts` holds them, and every figure in the window
+(kept, cut, the transport's time) already reads from `TrimState`. Playing skips
+a cut; looking for its edges paused does not.
+
+`ffmpeg` drops the frames with `select` and closes the gap in `setpts`, after
+the ink, whose times are the source's. The sound is trimmed into pieces and
+joined, by the sample. Qt's exporters drop the frames as they are decoded, and
+`_SoundFeed` the samples.
+
+## 8. The player draws
+
+The handoff's player plays, trims, mutes and exports. It also has the image
+editor's Edit button now, and the same bar (`annotate.py`), over the transport.
+The picture shrinks to stay clear of both while the bar is out, and the pause
+dim and badge stay off what is being drawn on.
+
+A mark is on the whole clip, or on a part of it: its `span`, in seconds of the
+file. While the tools are out there is a lane under the rail with every mark's
+time in it, and the selected mark's can be dragged by its ends; the row over the
+rail is that mark's then, in place of the trim's. A span starts and ends between
+frames, so nothing that compares a frame's time with it has to agree on the
+last digit. What an export writes is what is on screen. Qt's
+exporters draw the marks on each frame; ffmpeg gets the ink as a transparent
+picture to lay over the video, and a blur or a pixelate as the same shrink and
+stretch `ObscuringShape.apply` does, each only while it is there (`ink_layers`, `ink_graph`).
+
+## 9. The picture can be cropped
+
+The footer has a Crop button after Edit. While cropping the canvas shows the
+whole picture with a frame and eight handles on it, and the row over the rail is
+the crop's, as it is a mark's while one is selected; `Enter` applies it and `Esc`
+does not. After that the canvas shows only what is kept.
+
+A crop is in whole pixels of the video and even ones, since the colour is kept
+for every other pixel and H.264 takes no odd size. Marks stay in the whole
+picture's pixels, so cropping moves none of them. Every exporter puts the ink on
+first, then crops, then scales.
+
+## 10. The readout gives way
+
+The row's sentence loses its first clauses where there is no room for them, in
+the editor window's narrower page: in and out are on the rail, and how much is
+kept is nowhere else.

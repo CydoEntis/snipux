@@ -23,7 +23,7 @@ uv run --no-project --with-requirements requirements.txt python -m pytest -q
 
 Linux CI also needs Qt's system libraries: `libegl1 libgl1
 libxkbcommon-x11-0 libdbus-1-3 libpulse0 libgstreamer1.0-0
-libgstreamer-plugins-base1.0-0` (see `.github/workflows/ci.yml`).
+libgstreamer-plugins-base1.0-0 libva2 libva-drm2` (see `.github/workflows/ci.yml`).
 
 ## Variables snipux reads
 

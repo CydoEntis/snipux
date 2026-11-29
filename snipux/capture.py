@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 import threading
@@ -27,7 +28,7 @@ from dataclasses import dataclass, field
 from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF, QUrl
 from PyQt6.QtGui import QGuiApplication, QImage, QPainter
 
-from snipux import platform
+from snipux import log, platform
 
 
 def _jeepney():
@@ -102,6 +103,9 @@ class Frame:
         screen's own native image instead (see the class docstring); only a
         rect straddling screens of different scale falls back to the
         composite.
+
+        An empty rect -- or one too thin to cover a single pixel -- comes
+        back with a null image.
         """
         for screen_frame in self.screen_frames:
             screen_rect = QRectF(screen_frame.logical_origin, screen_frame.logical_size)
@@ -130,7 +134,9 @@ class Frame:
         bottom = round(px_y + logical_rect.height() * scale_y)
 
         pixel_rect = QRect(left, top, right - left, bottom - top)
-        cropped_image = self.image.copy(pixel_rect)
+        # Nothing selected is nothing to show. `QImage.copy` reads an empty
+        # rect as "all of it" and answered with the whole desktop.
+        cropped_image = QImage() if pixel_rect.isEmpty() else self.image.copy(pixel_rect)
 
         return Frame(
             image=cropped_image,
@@ -1425,6 +1431,9 @@ class PortalScreenshotBackend(CaptureBackend):
             # ordering, not the D-Bus plumbing around it, is the point of
             # this backend.
             filter_handle = self._subscribe(connection, request_path)
+            # Wall time, the clock file times are in: anything older than
+            # this was not made for this request.
+            asked_at = time.time()
             try:
                 self._send_request(connection, handle_token)
                 response = connection.recv_until_filtered(
@@ -1462,6 +1471,7 @@ class PortalScreenshotBackend(CaptureBackend):
             image = QImage(image_path)
             if image.isNull():
                 raise RuntimeError("portal: produced an unreadable image")
+            self._delete_own_screenshot(image_path, asked_at)
         finally:
             connection.close()
 
@@ -1470,6 +1480,33 @@ class PortalScreenshotBackend(CaptureBackend):
             logical_origin=virtual_rect.topLeft(),
             logical_size=virtual_rect.size(),
         )
+
+
+    # How much older than the request the portal's file may look and still
+    # be its own: FAT and exFAT round file times to two seconds.
+    _FILE_TIME_SLACK_SECONDS = 2.0
+
+    @classmethod
+    def _delete_own_screenshot(cls, path: str, asked_at: float) -> None:
+        """Remove the file the portal wrote for the request made at
+        `asked_at`, now that its pixels are held.
+
+        The portal hands back a file and leaves it: GNOME's goes into the
+        Pictures folder, so every snip left a full-desktop screenshot there
+        that nobody asked for and nobody could have redacted. Only a plain
+        file made for this request goes. Anything else -- a link, a folder,
+        a picture that was already there -- is not ours, and a file that
+        cannot be removed is no reason to lose the capture.
+        """
+        try:
+            found = os.lstat(path)
+            if (
+                stat.S_ISREG(found.st_mode)
+                and found.st_mtime >= asked_at - cls._FILE_TIME_SLACK_SECONDS
+            ):
+                os.remove(path)
+        except (OSError, ValueError) as exc:
+            log.note(f"Note: could not remove the portal's own screenshot: {exc}")
 
 
 class GnomeShellHelperBackend(CaptureBackend):

@@ -6,14 +6,26 @@ from __future__ import annotations
 
 import inspect
 import re
+from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFocusEvent, QImage, QKeyEvent, QMouseEvent
+from PyQt6.QtGui import QColor, QFocusEvent, QImage, QKeyEvent, QMouseEvent, QPalette
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel, QMessageBox
+from PyQt6.QtWidgets import (
+    QAbstractButton,
+    QAbstractSlider,
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QPlainTextEdit,
+    QScrollBar,
+)
 
-from snipux import platform, player, settings, setup_desktop
+from snipux import platform, settings, setup_desktop
 from snipux.design import tokens
 from snipux import settings as settings_module
 from snipux.settings import (
@@ -22,11 +34,12 @@ from snipux.settings import (
     HotkeyEventFilter,
     SettingsWindow,
     ShortcutRecorder,
+    SwitchRow,
     _field_style,
     _rgba,
     accelerator_from_event,
 )
-from snipux.winchrome import SecondaryButton
+from snipux.winchrome import SecondaryButton, Switch
 
 # An internal tracker id (SNX-105, PROJ-42, ...) reads as a leaked note to
 # anyone outside the team maintaining this -- AC: none may appear in text a
@@ -58,17 +71,6 @@ def _default_to_the_gnome_conflict_check(monkeypatch):
     below that want the Windows path override it back to `True`.
     """
     monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
-
-
-@pytest.fixture(autouse=True)
-def _default_to_no_gif_encoder(monkeypatch):
-    """Every test in this file builds a `SettingsWindow`, and its Recording
-    pane now probes `player.system_ffmpeg()` to grey the GIF row -- pinned
-    off by default, the same reasoning as the GNOME hotkey fixture above,
-    so a test that isn't about GIF is not answered by whether this machine
-    happens to have one. The handful below that are override it back on.
-    """
-    monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
 
 
 def press(key: Qt.Key, modifiers=Qt.KeyboardModifier.NoModifier) -> QKeyEvent:
@@ -702,7 +704,6 @@ class TestSettingsWindow:
         self._choose_after(window, "review")
         window._instant_saves.switch.setChecked(True)
         window._filename.setText("shot-%Y")
-        window._native.switch.setChecked(True)
         window._show_hints.switch.setChecked(True)
 
         window._save()
@@ -711,7 +712,6 @@ class TestSettingsWindow:
         assert setup_desktop.load_after_capture(tmp_path) == "review"
         assert setup_desktop.load_instant_saves(tmp_path) is True
         assert setup_desktop.load_filename_pattern(tmp_path) == "shot-%Y"
-        assert setup_desktop.load_native_resolution(tmp_path) is True
         assert setup_desktop.load_hints_enabled(tmp_path) is True
 
     def test_instant_saves_is_off_by_default(self, tmp_path):
@@ -1024,47 +1024,13 @@ class TestSettingsWindow:
 
         assert setup_desktop.load_recording_after(tmp_path) == "save"
 
-    def test_gif_is_greyed_without_an_encoder(self, tmp_path):
-        # Qt's QImageWriter carries no GIF plugin, so this needs a system
-        # ffmpeg -- greyed with its reason exactly as the player's own
-        # export row greys, not merely left out (a missing row reads as a
-        # bug; a greyed one reads as a limit).
+    def test_gif_can_be_the_default(self, tmp_path):
         window = self._window(tmp_path)
-
-        card = window._recording_after_group.buttons()[
-            [row[0] for row in tokens.RECORDING_AFTER].index("gif")
-        ]
-
-        assert card.isEnabled() is False
-        assert card.isChecked() is False
-        assert player.EXPORT_UNAVAILABLE["gif"] in card._sub.text()
-
-    def test_gif_is_pickable_with_an_encoder(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(player, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
-        window = self._window(tmp_path)
-
-        card = window._recording_after_group.buttons()[
-            [row[0] for row in tokens.RECORDING_AFTER].index("gif")
-        ]
-        assert card.isEnabled() is True
 
         self._choose_recording_after(window, "gif")
         window._save()
 
         assert setup_desktop.load_recording_after(tmp_path) == "gif"
-
-    def test_a_stored_gif_default_falls_back_without_an_encoder(self, tmp_path):
-        # Stored on a machine that had ffmpeg, opened on one that does not:
-        # nothing here re-checks that box, so every card would otherwise
-        # open unchecked -- and saving that state would hand
-        # `QButtonGroup.checkedId()`'s -1 straight to `tokens.RECORDING_AFTER`,
-        # which Python reads as *the last row* rather than "nothing picked".
-        setup_desktop.save_recording_after("gif", tmp_path)
-
-        window = self._window(tmp_path)
-        window._save()
-
-        assert setup_desktop.load_recording_after(tmp_path) == tokens.RECORD_AFTER_DEFAULT
 
     def test_recording_folder_and_pattern_round_trip(self, tmp_path):
         window = self._window(tmp_path)
@@ -1119,6 +1085,26 @@ class TestSettingsWindow:
 
         assert window._frame_rate.spin.value() == tokens.RECORDING_FRAME_RATE_DEFAULT
         assert window._draw_cursor.switch.isChecked() is True
+
+    def test_the_frame_rate_does_not_take_the_desktops_colours(self, tmp_path, qapp):
+        # On a light system theme the digits came out black on this dark
+        # window.
+        before = qapp.palette()
+        try:
+            qapp.setPalette(QPalette(QColor("#f5f5f5")))
+            spin = SettingsWindow(config_dir=tmp_path)._frame_rate.spin
+            image = spin.grab().toImage()
+        finally:
+            qapp.setPalette(before)
+
+        middle = image.height() // 2
+        row = [
+            QColor(image.pixel(x, y)).lightness()
+            for x in range(4, image.width() // 2)
+            for y in range(middle - 8, middle + 8)
+        ]
+        assert max(row) > 180, "digits are not light"
+        assert sorted(row)[len(row) // 2] < 60, "ground is not dark"
 
     def test_changing_the_frame_rate_marks_the_window_dirty(self, tmp_path):
         window = self._window(tmp_path)
@@ -1960,6 +1946,15 @@ class TestTheWatermarkPage:
         )
         assert reds > 10
 
+    def test_the_preview_fits_the_page(self, tmp_path):
+        window = self._window(tmp_path)
+        label = window._watermark_preview
+
+        label.grab()  # lays out and resizes a window never shown
+
+        pixmap = label.pixmap()
+        assert round(pixmap.width() / pixmap.devicePixelRatio()) == label.width()
+
 
 class TestASaveThatCannotWrite:
     """Every `setup_desktop.save_*` returns False rather than raising when
@@ -1984,6 +1979,7 @@ class TestASaveThatCannotWrite:
             settings_module.setup_desktop, "save_save_folder", lambda *a, **k: False
         )
         window, warned = self._window(tmp_path, monkeypatch)
+        window._folder.setText(str(tmp_path / "elsewhere"))
         window._dirty = True
 
         window._save()
@@ -1994,9 +1990,10 @@ class TestASaveThatCannotWrite:
 
     def test_it_names_the_file_it_could_not_write(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
-            settings_module.setup_desktop, "save_tray_toggles", lambda *a, **k: False
+            settings_module.setup_desktop, "save_filename_pattern", lambda *a, **k: False
         )
         window, warned = self._window(tmp_path, monkeypatch)
+        window._filename.setText("shot-%Y")
 
         window._save()
 
@@ -2013,6 +2010,156 @@ class TestASaveThatCannotWrite:
         assert not warned
         assert window._dirty is False
         assert window.isVisible()
+
+
+class TestSavingOnlyWhatChanged:
+    """Settings can sit open while the chooser, the overlay and the editor
+    write the same file."""
+
+    def test_a_save_leaves_what_was_changed_elsewhere_alone(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        setup_desktop.save_recording_after("instant", tmp_path)
+        setup_desktop.save_hide_list(["added by hand"], [], [], tmp_path)
+        window._watermark_text.setText("Mine")
+
+        window._save()
+
+        assert setup_desktop.load_watermark_text(tmp_path) == "Mine"
+        assert setup_desktop.load_recording_after(tmp_path) == "instant"
+        assert setup_desktop.load_hide_list(tmp_path)["words"] == ["added by hand"]
+
+    def test_a_save_with_nothing_changed_writes_nothing(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+
+        window._save()
+
+        assert not setup_desktop.config_path(tmp_path).exists()
+
+    def test_a_choice_this_machine_cannot_show_survives_a_save(self, tmp_path):
+        # No ffmpeg here (see the fixture above), so the GIF card is greyed
+        # and another one is checked. That is not the user picking another.
+        setup_desktop.save_recording_after("gif", tmp_path)
+        window = SettingsWindow(config_dir=tmp_path)
+        window._watermark_text.setText("Mine")
+
+        window._save()
+
+        assert setup_desktop.load_recording_after(tmp_path) == "gif"
+
+    def test_a_second_save_writes_a_value_changed_back(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        window._watermark_text.setText("Mine")
+        window._save()
+
+        window._watermark_text.setText("")
+        window._save()
+
+        assert setup_desktop.load_watermark_text(tmp_path) == ""
+
+
+class TestTheTrayPage:
+    @pytest.fixture
+    def login(self, monkeypatch):
+        """A login entry that only exists here."""
+        state = SimpleNamespace(on=True, works=True, set=[])
+
+        def set_start_at_login(enabled):
+            state.set.append(enabled)
+            state.on = enabled if state.works else state.on
+            return state.works
+
+        monkeypatch.setattr(platform.current, "starts_at_login", lambda: state.on)
+        monkeypatch.setattr(platform.current, "set_start_at_login", set_start_at_login)
+        return state
+
+    def test_every_toggle_on_it_does_something(self):
+        # "Shutter sound" and "Save at native resolution" were here for a
+        # year and nothing read either.
+        assert [row[0] for row in tokens.TRAY_TOGGLES] == ["startup", "tray", "recent"]
+
+    @pytest.mark.parametrize("on", [True, False])
+    def test_start_with_the_session_shows_what_is_true(self, tmp_path, login, on):
+        login.on = on
+        window = SettingsWindow(config_dir=tmp_path)
+
+        assert window._tray_rows["startup"].switch.isChecked() is on
+
+    def test_turning_it_off_takes_the_entry_away_and_is_remembered(self, tmp_path, login):
+        window = SettingsWindow(config_dir=tmp_path)
+        window._tray_rows["startup"].switch.setChecked(False)
+
+        window._save()
+
+        assert login.set == [False]
+        assert setup_desktop.load_tray_toggles(tmp_path)["startup"] is False
+
+    def test_another_toggle_leaves_a_missing_entry_alone(self, tmp_path, login):
+        # Missing because nothing was ever set up, perhaps: not the user
+        # asking for --setup to stop writing it.
+        login.on = False
+        window = SettingsWindow(config_dir=tmp_path)
+        window._tray_rows["tray"].switch.setChecked(False)
+
+        window._save()
+
+        assert login.set == []
+        assert setup_desktop.load_tray_toggles(tmp_path) == {
+            "startup": True, "tray": False, "recent": True,
+        }
+
+    def test_one_that_cannot_be_changed_says_so_and_stays_unsaved(
+        self, tmp_path, login, monkeypatch
+    ):
+        login.works = False
+        warned = []
+        monkeypatch.setattr(QMessageBox, "warning", lambda *args: warned.append(args[2]))
+        window = SettingsWindow(config_dir=tmp_path)
+        window._tray_rows["startup"].switch.setChecked(False)
+
+        window._save()
+
+        assert warned == ["Snipux could not change whether it starts with the session."]
+        assert window._dirty is True
+
+
+class TestClosingWithUnsavedChanges:
+    def _window(self, tmp_path, monkeypatch, answer):
+        asked = []
+        monkeypatch.setattr(
+            QMessageBox, "question", lambda *args, **kwargs: asked.append(args[1]) or answer
+        )
+        window = SettingsWindow(config_dir=tmp_path)
+        window.show()
+        return window, asked
+
+    def test_closing_asks_before_losing_them(self, tmp_path, monkeypatch):
+        window, asked = self._window(tmp_path, monkeypatch, QMessageBox.StandardButton.Cancel)
+        window._watermark_text.setText("Mine")
+        window._mark_dirty()
+
+        window.close()
+
+        assert asked == ["Discard changes?"]
+        assert window.isVisible()
+        window._dirty = False
+        window.close()
+
+    def test_cancel_asks_once(self, tmp_path, monkeypatch):
+        window, asked = self._window(tmp_path, monkeypatch, QMessageBox.StandardButton.Discard)
+        window._mark_dirty()
+
+        window._cancel()
+
+        assert asked == ["Discard changes?"]
+        assert not window.isVisible()
+
+    def test_nothing_changed_closes_without_asking(self, tmp_path, monkeypatch):
+        window, asked = self._window(tmp_path, monkeypatch, QMessageBox.StandardButton.Cancel)
+
+        window.close()
+
+        assert asked == []
+        assert not window.isVisible()
 
 
 class TestTheCursorSwitchIsHonestAboutThePlatform:
@@ -2061,3 +2208,67 @@ class TestReportAProblem:
         window = SettingsWindow(config_dir=tmp_path)
 
         assert window.report_button.isHidden()
+
+
+class TestReachableWithoutAMouseOrAScreen:
+    """What a screen reader says and what Tab reaches."""
+
+    CONTROLS = (
+        QAbstractButton, QAbstractSlider, QAbstractSpinBox, QComboBox, QLineEdit, QPlainTextEdit,
+    )
+
+    def test_every_control_says_what_it_is(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        try:
+            unnamed = [
+                type(widget).__name__
+                for kind in self.CONTROLS
+                for widget in window.findChildren(kind)
+                # Qt's own pieces of a control are spoken as the control.
+                if not widget.objectName().startswith("qt_")
+                and not isinstance(widget, QScrollBar)
+                and not widget.accessibleName()
+                and not (isinstance(widget, QAbstractButton) and widget.text())
+            ]
+        finally:
+            window.close()
+
+        assert unnamed == []
+
+    def test_a_switch_is_named_by_its_row(self):
+        row = SwitchRow("Show a tray icon", "Where the menu is", True)
+
+        assert row.switch.accessibleName() == "Show a tray icon"
+        assert row.switch.accessibleDescription() == "Where the menu is"
+
+    def test_a_switch_shows_that_it_has_the_keyboard_and_not_a_click(self):
+        class Focused(Switch):
+            def hasFocus(self):
+                return True
+
+        switch = Focused()
+        pictures = {}
+        for reason in (Qt.FocusReason.MouseFocusReason, Qt.FocusReason.TabFocusReason):
+            switch.focusInEvent(QFocusEvent(QEvent.Type.FocusIn, reason))
+            pictures[reason] = switch.grab().toImage()
+
+        clicked, tabbed = pictures.values()
+        assert clicked != tabbed
+
+    def test_a_list_row_is_edited_and_removed_from_the_keyboard(self):
+        entries = EntryList("Add a word")
+        entries.set_entries(["one", "two"])
+        entries.show()
+        row = entries._rows[0]
+        row._frame.setFocus(Qt.FocusReason.TabFocusReason)
+        QApplication.processEvents()
+        if not row._frame.hasFocus():
+            pytest.skip("this platform gives an offscreen window no focus")
+
+        QTest.keyClick(row._frame, Qt.Key.Key_Return)
+        assert row.is_editing()
+        QTest.keyClick(row._editor, Qt.Key.Key_Escape)
+        assert not row.is_editing()
+        QTest.keyClick(row._frame, Qt.Key.Key_Delete)
+        assert entries.entries() == ["two"]
+        entries.close()

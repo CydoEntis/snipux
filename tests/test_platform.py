@@ -34,6 +34,7 @@ import json
 import subprocess
 import pathlib
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -42,6 +43,7 @@ import pytest
 from PyQt6.QtCore import QPoint, QMargins, QRect, QSize, Qt
 
 import snipux.platform as platform_pkg
+from conftest import REAL_LINUX_NOTIFY
 from snipux import ffmpeg, recording, setup_desktop
 from snipux.platform import Platform, UnimplementedPlatformError, darwin, linux, windows
 
@@ -116,7 +118,28 @@ class TestLinuxPlatform:
         result = linux.LinuxPlatform().install_desktop_integration(shortcut="Alt+Print")
 
         assert result == 0
-        assert calls == [{"shortcut": "Alt+Print"}]
+        assert [call["shortcut"] for call in calls] == ["Alt+Print"]
+
+    @pytest.mark.parametrize(
+        "report, problem",
+        [
+            ("Bound Super+Shift+S to run: snipux --snip", None),
+            ("Super+Shift+S is already bound by Snipux in /h/hyprland.conf.", None),
+            (
+                "Super+Shift+S is already bound in /h/hyprland.conf; Snipux left it unchanged.",
+                "Super+Shift+S is already bound in /h/hyprland.conf; Snipux left it unchanged.",
+            ),
+            ("Note: gsettings not found", "gsettings not found"),
+        ],
+    )
+    def test_setup_says_whether_the_shortcut_was_bound(self, monkeypatch, report, problem):
+        monkeypatch.setattr(
+            setup_desktop, "run_setup", lambda *, shortcut, on_bound: on_bound(report) or 0
+        )
+        current = linux.LinuxPlatform()
+
+        assert current.install_desktop_integration() == 0
+        assert current.shortcut_problem == problem
 
     def test_install_desktop_integration_propagates_a_nonzero_exit_code(self, monkeypatch):
         monkeypatch.setattr(setup_desktop, "run_setup", lambda **kwargs: 1)
@@ -1162,6 +1185,128 @@ class TestSkipMapAnimation:
         assert widget.windowTitle() == ""
 
 
+class TestStartingAtLogin:
+    def test_linux_reads_and_writes_the_autostart_entry(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        monkeypatch.setattr(
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/opt/snipux")
+        )
+        current = linux.LinuxPlatform()
+
+        assert current.starts_at_login() is False
+        assert current.set_start_at_login(True) is True
+        assert current.starts_at_login() is True
+        assert current.set_start_at_login(False) is True
+        assert current.starts_at_login() is False
+        assert list((tmp_path / "autostart").iterdir()) == []
+
+    @pytest.mark.parametrize("line", ["Hidden=true", "X-GNOME-Autostart-enabled = false"])
+    def test_an_entry_the_desktop_switched_off_does_not_count(self, monkeypatch, tmp_path, line):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        (tmp_path / "autostart").mkdir()
+        (tmp_path / "autostart" / "snipux.desktop").write_text(f"[Desktop Entry]\n{line}\n")
+
+        assert linux.LinuxPlatform().starts_at_login() is False
+
+    def test_windows_reads_and_writes_the_startup_shortcut(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+        monkeypatch.setattr(windows, "_launcher_for_integration", lambda: Path("C:/snipuxw.exe"))
+        monkeypatch.setattr(
+            windows, "_create_shortcut", lambda lnk, target, **kw: bool(lnk.write_bytes(b"l"))
+        )
+        current = windows.WindowsPlatform()
+
+        assert current.starts_at_login() is False
+        assert current.set_start_at_login(True) is True
+        assert current.starts_at_login() is True
+        assert current.set_start_at_login(False) is True
+        assert current.starts_at_login() is False
+
+    def test_darwin_says_it_cannot(self):
+        with pytest.raises(UnimplementedPlatformError):
+            darwin.DarwinPlatform().set_start_at_login(True)
+
+    def test_setup_on_windows_leaves_startup_off(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+        setup_desktop.save_tray_toggles({"startup": False})
+        monkeypatch.setattr(windows, "_launcher_for_integration", lambda: Path("C:/snipuxw.exe"))
+        monkeypatch.setattr(windows, "_write_editor_integration", lambda *args: None)
+        written = []
+        monkeypatch.setattr(
+            windows, "_create_shortcut", lambda lnk, target, **kw: written.append(lnk) or True
+        )
+
+        windows.WindowsPlatform().install_desktop_integration()
+
+        assert [lnk.parent.name for lnk in written] == ["Programs"]
+
+
+class TestLinuxNotifications:
+    """What a resident with no tray icon reports through."""
+
+    class _Connection:
+        def __init__(self, sent):
+            self._sent = sent
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def send_and_get_reply(self, message, timeout=None):
+            self._sent.append((message, timeout))
+
+    def test_it_asks_the_notification_server(self, monkeypatch):
+        pytest.importorskip("jeepney")
+        sent = []
+        monkeypatch.setattr(
+            recording, "open_dbus_connection", lambda: self._Connection(sent)
+        )
+
+        linux._send_notification("Snip failed", "could not read a<b>.png")
+
+        (message, timeout), = sent
+        assert message.body[0] == "Snipux"
+        assert message.body[3:5] == ("Snip failed", "could not read a&lt;b&gt;.png")
+        assert timeout and timeout <= 5
+
+    def test_a_bus_that_fails_is_logged_and_never_raised(self, monkeypatch):
+        noted = []
+        monkeypatch.setattr(linux.log, "note", noted.append)
+
+        def refuse():
+            raise OSError("no bus")
+
+        monkeypatch.setattr(recording, "open_dbus_connection", refuse)
+
+        linux._send_notification("Snip failed", "why")
+
+        assert len(noted) == 1 and "Snip failed: why" in noted[0]
+
+    def test_it_is_sent_off_the_calling_thread(self, monkeypatch):
+        monkeypatch.setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nowhere")
+        started = threading.Event()
+        threads = []
+
+        def send(title, message):
+            threads.append(threading.current_thread())
+            started.set()
+
+        monkeypatch.setattr(linux, "_send_notification", send)
+
+        assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is True
+        assert started.wait(5)
+        assert threads != [threading.main_thread()]
+
+    def test_with_no_session_bus_there_is_nothing_to_hand_it_to(self, monkeypatch):
+        monkeypatch.delenv("DBUS_SESSION_BUS_ADDRESS", raising=False)
+
+        assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is False
+
+
 class TestStubPlatforms:
     """AC: macOS's implementation exists and raises a clear error naming the
     platform and the operation that isn't implemented yet. Windows'
@@ -1175,6 +1320,7 @@ class TestStubPlatforms:
         "install_desktop_integration",
         "install_editor_integration",
         "remove_desktop_integration",
+        "starts_at_login",
         "bind_shortcut",
         "unbind_shortcut",
         "default_save_folder",
@@ -1980,10 +2126,10 @@ class TestCreateShortcut:
         _patch_windows_com(monkeypatch, fake)
 
         windows._create_shortcut(
-            Path("C:/x/Snipux Image Editor.lnk"), Path("C:/x/snipuxw.exe"), arguments="--image-editor"
+            Path("C:/x/Snipux Editor.lnk"), Path("C:/x/snipuxw.exe"), arguments="--editor"
         )
 
-        assert fake.arguments == "--image-editor"
+        assert fake.arguments == "--editor"
 
     def test_a_cocreateinstance_failure_is_reported_as_false_not_raised(self, monkeypatch):
         _patch_windows_com(monkeypatch, cocreate_hresult=1)  # a failing HRESULT
@@ -2362,8 +2508,7 @@ class TestWindowsDesktopIntegration:
         assert [lnk for lnk, _target in created] == [
             start_menu / "snipux.lnk",
             start_menu / "Startup" / "snipux.lnk",
-            start_menu / "Snipux Image Editor.lnk",
-            start_menu / "Snipux Video Editor.lnk",
+            start_menu / "Snipux Editor.lnk",
         ]
         assert {target for _lnk, target in created} == {Path("C:/snipux/snipuxw.exe")}
 
@@ -2387,7 +2532,7 @@ class TestWindowsDesktopIntegration:
 
         windows.WindowsPlatform().install_desktop_integration()
 
-        assert targets == [launcher] * 4
+        assert targets == [launcher] * 3
         assert asked_for == []
 
     def test_falls_back_to_looking_up_snipuxw_by_name(self, monkeypatch, tmp_path):
@@ -2442,7 +2587,7 @@ class TestWindowsDesktopIntegration:
 
         expected_icon = tmp_path / "Local" / "snipux" / "snipux.ico"
         assert expected_icon.read_bytes() == b"icon-bytes"
-        assert icon_paths == [expected_icon] * 4
+        assert icon_paths == [expected_icon] * 3
 
     def test_missing_launcher_is_fatal(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
@@ -2466,7 +2611,7 @@ class TestWindowsDesktopIntegration:
         exit_code = windows.WindowsPlatform().install_desktop_integration()
 
         assert exit_code == 0
-        assert len(calls) == 4  # all attempted despite one failing
+        assert len(calls) == 3  # all attempted despite one failing
 
     def test_an_invalid_shortcut_is_rejected_before_writing_anything(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
@@ -2571,15 +2716,15 @@ class TestWindowsDesktopIntegration:
 
 
 class TestWindowsEditorIntegration:
-    """The two editors on Windows: a Start Menu shortcut each, and per-user
-    "Open with" entries for the files they open -- written by `--setup`,
+    """The editor on Windows: a Start Menu shortcut, and per-user
+    "Open with" entries for the files it opens -- written by `--setup`,
     gone after `--remove`, and never set as the default handler. The registry is
     conftest's `FakeRegistry`, never this machine's.
     """
 
     _use_tmp_dirs = TestWindowsDesktopIntegration._use_tmp_dirs
 
-    def test_each_editor_gets_a_start_menu_shortcut_passing_its_flag(self, monkeypatch, tmp_path):
+    def test_the_editor_gets_a_start_menu_shortcut_passing_its_flag(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
         created = {}
         monkeypatch.setattr(
@@ -2590,11 +2735,10 @@ class TestWindowsEditorIntegration:
 
         windows.WindowsPlatform().install_desktop_integration()
 
-        assert created["Snipux Image Editor.lnk"]["arguments"] == "--image-editor"
-        assert created["Snipux Video Editor.lnk"]["arguments"] == "--video-editor"
+        assert created["Snipux Editor.lnk"]["arguments"] == "--editor"
         assert created["snipux.lnk"]["arguments"] == ""
 
-    def test_each_editor_shortcut_has_its_own_app_id(self, monkeypatch, tmp_path):
+    def test_the_editor_shortcut_has_its_own_app_id(self, monkeypatch, tmp_path):
         # The Start Menu shows one entry per AppUserModelID: shortcuts that
         # share Snipux's are folded into it and can't be found in search.
         self._use_tmp_dirs(monkeypatch, tmp_path)
@@ -2609,8 +2753,20 @@ class TestWindowsEditorIntegration:
 
         ids = {name: kw.get("app_id", windows.APP_USER_MODEL_ID) for name, kw in created.items()}
         assert ids["snipux.lnk"] == windows.APP_USER_MODEL_ID
-        assert ids["Snipux Image Editor.lnk"] == "CydoEntis.Snipux.ImageEditor"
-        assert ids["Snipux Video Editor.lnk"] == "CydoEntis.Snipux.VideoEditor"
+        assert ids["Snipux Editor.lnk"] == "CydoEntis.Snipux.Editor"
+
+    def test_the_two_shortcuts_it_replaced_are_deleted(self, monkeypatch, tmp_path):
+        self._use_tmp_dirs(monkeypatch, tmp_path)
+        monkeypatch.setattr(windows, "_create_shortcut", lambda *a, **kw: True)
+        start_menu = windows._start_menu_dir()
+        start_menu.mkdir(parents=True, exist_ok=True)
+        old = [start_menu / f"Snipux {kind} Editor.lnk" for kind in ("Image", "Video")]
+        for lnk in old:
+            lnk.write_bytes(b"lnk")
+
+        windows.WindowsPlatform().install_editor_integration()
+
+        assert not any(lnk.exists() for lnk in old)
 
     @pytest.mark.parametrize(
         "suffix,progid,flag",
@@ -2690,7 +2846,7 @@ class TestWindowsEditorIntegration:
         assert fake_registry.value(kept, "") == "VLC.mp4"
         assert r"software\classes\.mp4\openwithprogids" not in fake_registry.keys
 
-    def test_remove_deletes_the_editors_shortcuts(self, monkeypatch, tmp_path):
+    def test_remove_deletes_the_editor_shortcut(self, monkeypatch, tmp_path):
         self._use_tmp_dirs(monkeypatch, tmp_path)
         start_menu = tmp_path / "Roaming" / "Microsoft" / "Windows" / "Start Menu" / "Programs"
         monkeypatch.setattr(
@@ -2699,12 +2855,11 @@ class TestWindowsEditorIntegration:
             lambda lnk, target, **kw: lnk.write_bytes(b"lnk") or True,
         )
         windows.WindowsPlatform().install_desktop_integration()
-        assert (start_menu / "Snipux Video Editor.lnk").exists()
+        assert (start_menu / "Snipux Editor.lnk").exists()
 
         windows.WindowsPlatform().remove_desktop_integration()
 
-        assert not (start_menu / "Snipux Image Editor.lnk").exists()
-        assert not (start_menu / "Snipux Video Editor.lnk").exists()
+        assert not (start_menu / "Snipux Editor.lnk").exists()
 
     def test_editor_integration_alone_leaves_startup_and_the_app_entry(
         self, monkeypatch, tmp_path, fake_registry
@@ -2717,7 +2872,7 @@ class TestWindowsEditorIntegration:
 
         assert windows.WindowsPlatform().install_editor_integration() == 0
 
-        assert created == ["Snipux Image Editor.lnk", "Snipux Video Editor.lnk"]
+        assert created == ["Snipux Editor.lnk"]
         # The .ico is rebuilt from the bundled PNGs, so a redrawn icon reaches
         # the Start menu on upgrade.
         assert windows._icon_path().is_file()

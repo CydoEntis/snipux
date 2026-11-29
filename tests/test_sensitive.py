@@ -630,8 +630,59 @@ class TestTheUsersOwnWords:
 
         assert finding.kind == "custom"
 
+    @pytest.mark.parametrize("entry, read_as", [
+        ("Иванов Пётр", ("Иванов", "Пётр")),
+        ("иванов", ("ИВАНОВ,",)),
+        ("Παπαδόπουλος", ("Παπαδόπουλος",)),
+        ("חברה בעמ", ("חברה", "בעמ")),
+        ("회사이름", ("회사이름",)),
+        # Vowels written as combining marks.
+        ("पासवर्ड", ("पासवर्ड",)),
+    ])
+    def test_an_entry_in_another_alphabet(self, entry, read_as):
+        words = line("Sold", "by", *read_as)
+
+        assert hidden_with([words], mine(words=[entry])) == set(read_as)
+
+    def test_accents_are_the_same_however_they_are_spelled(self):
+        # One character, or a letter and a combining accent.
+        words = line("Sold", "by", "Jose\u0301")
+
+        assert hidden_with([words], mine(words=["Jos\u00e9"])) == {"Jose\u0301"}
+
+    def test_an_entry_in_another_alphabet_hides_no_other_word(self):
+        words = line("Сегодня", "хорошая", "погода")
+
+        assert hidden_with([words], mine(words=["Иванов"])) == set()
+
+    @pytest.mark.parametrize("entry, read_as", [
+        ("김철수", "김철수에게"),  # a particle on the end
+        ("회사이름", "회사이롬"),  # and a misread in a longer one
+        ("李明", "李明"),
+    ])
+    def test_names_where_a_character_is_a_syllable(self, entry, read_as):
+        words = line("Sold", "by", read_as)
+
+        assert hidden_with([words], mine(words=[entry])) == {read_as}
+
+    @pytest.mark.parametrize("read_as, hidden", [
+        # One character to a word, or the whole phrase in one.
+        (("株", "式", "会", "社", "秘", "密"), {"式", "会", "社", "秘"}),
+        (("これは式会社秘です",), {"これは式会社秘です"}),
+    ])
+    def test_an_entry_in_a_script_without_spaces(self, read_as, hidden):
+        assert hidden_with([line(*read_as)], mine(words=["式会社秘"])) == hidden
+
+    def test_a_different_word_in_a_script_without_spaces_is_not_hidden(self):
+        assert hidden_with([line("式会社書")], mine(words=["式会社秘"])) == set()
+
 
 class TestTheUsersOwnLabels:
+    def test_a_label_in_another_alphabet(self):
+        words = line("Табельный", "номер:", "44821")
+
+        assert hidden_with([words], mine(labels=["Табельный номер"])) == {"44821"}
+
     def test_a_value_after_the_users_label(self):
         words = line("Employee", "ID:", "44821")
 

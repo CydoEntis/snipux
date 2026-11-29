@@ -739,12 +739,19 @@ def _remove_shortcut(lnk_path: Path, label: str) -> bool:
     return True
 
 
-# The two editors, as Windows is told about them: the Start Menu shortcut's
-# name (which is what the Start Menu lists), the flag it passes, and the
-# ProgID that puts it under "Open with" for the suffixes it opens.
-_EDITORS = (
-    ("Snipux Image Editor", "--image-editor", "Snipux.ImageEditor", tokens.EDITOR_IMAGE_SUFFIXES),
-    ("Snipux Video Editor", "--video-editor", "Snipux.VideoEditor", tokens.EDITOR_RECORDING_SUFFIXES),
+# The editor, as the Start Menu lists it.
+_EDITOR_NAME = "Snipux Editor"
+_EDITOR_FLAG = "--editor"
+# The Start Menu shortcuts it replaced, deleted wherever they are found.
+_RETIRED_EDITOR_SHORTCUTS = ("Snipux Image Editor", "Snipux Video Editor")
+
+# What puts it under "Open with": a ProgID, the flag its command passes, and
+# the suffixes it opens. Two, from when there were two editors, and kept
+# under those names: a user who made Snipux the default for a type has that
+# stored against the ProgID, and renaming it would quietly undo the choice.
+_PROGIDS = (
+    ("Snipux.ImageEditor", "--image-editor", tokens.EDITOR_IMAGE_SUFFIXES),
+    ("Snipux.VideoEditor", "--video-editor", tokens.EDITOR_RECORDING_SUFFIXES),
 )
 
 _CLASSES_KEY = r"Software\Classes"
@@ -758,7 +765,7 @@ def open_with_values(exec_path: Path, icon_path: Path | None) -> list[tuple[str,
     Explorer offers Snipux in "Open with" for images and recordings.
 
     Per user, under `HKCU\Software\Classes`, so no elevation is needed.
-    A ProgID per editor, named in each suffix's `OpenWithProgids`, is how an
+    A ProgID for images and one for recordings, named in each suffix's `OpenWithProgids`, is how an
     app joins the list without becoming the default: since Windows 8 the
     default is the user's own `UserChoice`, which nothing may write.
     `Applications\<launcher>` gives the entry its name -- pip's stub would
@@ -769,9 +776,9 @@ def open_with_values(exec_path: Path, icon_path: Path | None) -> list[tuple[str,
         (app_key, "FriendlyAppName", "Snipux"),
         (rf"{app_key}\shell\open\command", "", f'"{exec_path}" "%1"'),
     ]
-    for name, flag, progid, suffixes in _EDITORS:
+    for progid, flag, suffixes in _PROGIDS:
         progid_key = rf"{_CLASSES_KEY}\{progid}"
-        values.append((progid_key, "", name))
+        values.append((progid_key, "", _EDITOR_NAME))
         if icon_path is not None:
             values.append((rf"{progid_key}\DefaultIcon", "", str(icon_path)))
         values.append((rf"{progid_key}\shell\open\command", "", f'"{exec_path}" {flag} "%1"'))
@@ -795,7 +802,7 @@ def _owned_keys(exec_name: str) -> list[str]:
         rf"{app_key}\SupportedTypes",
         app_key,
     ]
-    for _name, _flag, progid, _suffixes in _EDITORS:
+    for progid, _flag, _suffixes in _PROGIDS:
         progid_key = rf"{_CLASSES_KEY}\{progid}"
         keys += [
             rf"{progid_key}\shell\open\command",
@@ -849,7 +856,7 @@ def _unregister_open_with() -> bool:
     """The counterpart to `_register_open_with()`. Whatever is already gone
     is skipped; any other failure is a note, and the rest still runs."""
     ok = True
-    for _name, _flag, progid, suffixes in _EDITORS:
+    for progid, _flag, suffixes in _PROGIDS:
         for suffix in suffixes:
             key = rf"{_CLASSES_KEY}\{suffix}\OpenWithProgids"
             try:
@@ -897,24 +904,30 @@ def _launcher_for_integration() -> Path | None:
     return stable_copy if stable_copy is not None else exec_path
 
 
-def _editor_app_id(progid: str) -> str:
-    """An editor shortcut's own AppUserModelID. The Start Menu lists one
-    entry per ID, so editor shortcuts carrying Snipux's own ID were folded
-    into the Snipux entry and never appeared in search."""
-    return f"{APP_USER_MODEL_ID}.{progid.split('.', 1)[1]}"
+# The editor shortcut's own AppUserModelID. The Start Menu lists one entry
+# per ID, so an editor shortcut carrying Snipux's own was folded into the
+# Snipux entry and never appeared in search.
+_EDITOR_APP_ID = f"{APP_USER_MODEL_ID}.Editor"
+
+
+def _remove_retired_editor_shortcuts() -> None:
+    for name in _RETIRED_EDITOR_SHORTCUTS:
+        lnk_path = _start_menu_dir() / f"{name}.lnk"
+        if lnk_path.exists():
+            _remove_shortcut(lnk_path, f"{name} Start Menu")
 
 
 def _write_editor_integration(exec_path: Path, icon_path: Path | None) -> None:
-    for name, flag, progid, _suffixes in _EDITORS:
-        _write_shortcut(
-            _start_menu_dir() / f"{name}.lnk",
-            exec_path,
-            icon_path,
-            f"{name} Start Menu",
-            arguments=flag,
-            description=name,
-            app_id=_editor_app_id(progid),
-        )
+    _write_shortcut(
+        _start_menu_dir() / f"{_EDITOR_NAME}.lnk",
+        exec_path,
+        icon_path,
+        f"{_EDITOR_NAME} Start Menu",
+        arguments=_EDITOR_FLAG,
+        description=_EDITOR_NAME,
+        app_id=_EDITOR_APP_ID,
+    )
+    _remove_retired_editor_shortcuts()
     _register_open_with(exec_path, icon_path)
 
 
@@ -1167,6 +1180,10 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
 
 
 class WindowsPlatform(Platform):
+    # Media Foundation's, which Qt reaches as `h264_mf` -- measured, see
+    # `snipux/__init__.py`.
+    qt_encodes_h264 = True
+
     def __init__(self):
         # None means "nothing currently registered" -- the state
         # bind_shortcut()/unbind_shortcut() both read and update, so a
@@ -1179,9 +1196,9 @@ class WindowsPlatform(Platform):
         second copy of it in the per-user Startup folder, and a `.ico`
         built from the vendored PNGs for both to point at -- the Windows
         analogue of `LinuxPlatform`'s `.desktop`/autostart/hicolor trio.
-        Then a Start Menu shortcut for each editor, and the per-user
-        "Open with" registrations (`open_with_values`) for the files they
-        open -- the analogue of the editors' `.desktop` entries.
+        Then a Start Menu shortcut for the editor, and the per-user
+        "Open with" registrations (`open_with_values`) for the files it
+        opens -- the analogue of the editor's `.desktop` entry.
 
         Startup-folder shortcut, not the Run registry key, for autostart:
         it is a plain file, inspectable in Explorer and removable by
@@ -1264,15 +1281,19 @@ class WindowsPlatform(Platform):
         _write_shortcut(
             _start_menu_dir() / "snipux.lnk", exec_path, icon_path if has_icon else None, "Start Menu"
         )
-        _write_shortcut(
-            _startup_dir() / "snipux.lnk", exec_path, icon_path if has_icon else None, "Startup"
-        )
+        if setup_desktop.load_tray_toggles()["startup"]:
+            _write_shortcut(
+                _startup_dir() / "snipux.lnk", exec_path, icon_path if has_icon else None, "Startup"
+            )
+        else:
+            # Turned off in Settings -- see `setup_desktop.run_setup`.
+            print("Startup entry not written: starting with the session is off in Settings")
         _write_editor_integration(exec_path, icon_path if has_icon else None)
 
         return 0
 
     def install_editor_integration(self) -> int:
-        """The editors' Start Menu shortcuts, "Open with" and the app icon,
+        """The editor's Start Menu shortcut, "Open with" and the app icon,
         alone -- see `Platform.install_editor_integration`. Points at the
         same launcher `install_desktop_integration()` would, without
         rewriting the Startup shortcut.
@@ -1289,10 +1310,10 @@ class WindowsPlatform(Platform):
 
     def remove_desktop_integration(self) -> int:
         """The exact counterpart to `install_desktop_integration()`:
-        deletes the Start Menu shortcut, the Startup shortcut, the editors'
-        Start Menu shortcuts and "Open with" registrations, the generated
+        deletes the Start Menu shortcut, the Startup shortcut, the editor's
+        Start Menu shortcut and "Open with" registrations, the generated
         `.ico`, the relocated portable-build copy (SNX-103), and
-        the remembered shortcut choice -- mirroring `setup_desktop.
+        snipux's own settings and logs -- mirroring `setup_desktop.
         run_remove()` step for step. Always returns 0, the same reasoning
         `run_remove()` states for its own return: every step already
         reports its own failure or absence as a note rather than raising.
@@ -1305,15 +1326,31 @@ class WindowsPlatform(Platform):
         """
         _remove_shortcut(_start_menu_dir() / "snipux.lnk", "Start Menu")
         _remove_shortcut(_startup_dir() / "snipux.lnk", "Startup")
-        for name, _flag, _progid, _suffixes in _EDITORS:
-            _remove_shortcut(_start_menu_dir() / f"{name}.lnk", f"{name} Start Menu")
+        _remove_shortcut(
+            _start_menu_dir() / f"{_EDITOR_NAME}.lnk", f"{_EDITOR_NAME} Start Menu"
+        )
+        _remove_retired_editor_shortcuts()
         _unregister_open_with()
         _remove_icon(_icon_path())
         _remove_stable_copy(_portable_exe_path())
-        if setup_desktop.forget_shortcut():
-            print(f"Removed {setup_desktop.config_path()}.")
+        setup_desktop.remove_own_files()
 
         return 0
+
+    def starts_at_login(self) -> bool:
+        return (_startup_dir() / "snipux.lnk").exists()
+
+    def set_start_at_login(self, enabled: bool) -> bool:
+        lnk = _startup_dir() / "snipux.lnk"
+        if not enabled:
+            return _remove_shortcut(lnk, "Startup")
+        exec_path = _launcher_for_integration()
+        if exec_path is None:
+            return False
+        icon_path = _icon_path()
+        return _write_shortcut(
+            lnk, exec_path, icon_path if _write_icon(icon_path) else None, "Startup"
+        )
 
     def ensure_stable_install(self) -> Path | None:
         """SNX-103: `Platform`'s optional hook (see its own docstring for

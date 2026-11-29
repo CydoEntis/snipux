@@ -415,7 +415,9 @@ its state model persists the mode only within a session.
 the row meaning "open on the last region", saved as `reuse_last_region`.
 Choosing the mode is that choice now: picking Last region writes it on,
 picking any other mode writes it off, and a snip opens on the rectangle
-while it is on -- offered, not taken, as the toggle did. Choosing Last
+while it is on -- offered, not taken, as the toggle did: the bar is up, even
+under `instant`, with the opening tool armed, so a press inside it draws.
+Esc, or Region from the row, lets it go. Choosing Last
 region during a snip takes the rectangle, so `instant` finishes on it, and
 on the record side it arms the ready stage the way a clicked window does.
 With nothing captured the row is greyed with "Nothing captured yet"; with a
@@ -471,9 +473,11 @@ frozen frame to read. A flag that could not do anything would look live.
 - **The wells are 32px, centred in a 42px row.** The spec pads a 28px
   button 2px inside a well and the well 6px inside the row, which is 45px;
   #66 fixes the row at `ROW_H`.
-- **A hovered control also explains itself in the hint pill.** Tooltips are
-  set as the spec's `title`s are, but Qt's tooltips are unreliable on an
-  always-on-top frameless window.
+- **A hovered control explains itself in the hint pill, and only there.**
+  Qt's tooltips are unreliable on an always-on-top frameless window on Linux
+  and work on Windows, where both showed. The text is still set, for screen
+  readers, but the tooltip is suppressed. The stills bar does the same with
+  the tool hint strip under it.
 - **The tab's opacity changes on hover without the 160ms ease.**
 
 ---
@@ -563,8 +567,15 @@ where the handoff puts it, but the notch answers to a 12px corner around it
   nothing. Opening the menu gives it a use without making the first click,
   the one used most, any less predictable.
 - **12px, not more.** Nearly twice the area of the 9px box, and still short
-  of the middle of a 28px slot, so a click aimed at the glyph arms the tool
-  rather than opening the menu over it.
+  of the middle of a 28px slot.
+- **The first click arms, on the notch too.** A family's notch opens the
+  menu only once its tool is armed. Opening it straight away meant a click
+  that landed in the corner left the old tool armed under a menu: "i select
+  the tools and they dont select they make me choose".
+- **A press inside the selection closes an open menu or popover and draws.**
+  The handoff spends that press on closing. With a tool armed it is the next
+  mark, and losing it read as the tool not having been picked. A press
+  anywhere else still only closes.
 - **Right-click and the keys are unchanged**, and so is the watermark
   slot's own click: it switches the mark, having no sibling to arm.
 

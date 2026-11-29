@@ -44,7 +44,8 @@ The scope is the area the change is about, usually the module name without
 | `capture`    | `capture.py` -- frames and capture backends                   |
 | `recording`  | `recording.py` -- recording backends                          |
 | `player`     | `player.py` -- the trim editor and export                     |
-| `review`     | `review.py` -- the review window                              |
+| `editor`     | `editor.py` -- the window over every open file                |
+| `review`     | `review.py` -- the image editor                               |
 | `pin`        | `pin.py` -- pinned snips                                      |
 | `ocr`        | `sensitive.py`, `textsnap.py`, `platform/windows_ocr.py`, `platform/tesseract_ocr.py` |
 | `settings`   | `settings.py` and the config it edits                         |

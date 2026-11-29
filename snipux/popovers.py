@@ -492,6 +492,12 @@ class StylePopover(_Chrome):
         self._tool = tool
         self.refresh()
 
+    def set_styles(self, styles: ToolStyles, tool: str | None) -> None:
+        """Style `tool` out of `styles` from here on: the session's for a
+        tool, or a mark's own for a mark that is selected."""
+        self._styles = styles
+        self.set_tool(tool)
+
     def sections(self) -> list[str]:
         """The sections showing, in the order they are laid out."""
         return [

@@ -56,6 +56,12 @@ class DarwinPlatform(Platform):
     def remove_desktop_integration(self) -> int:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "remove_desktop_integration")
 
+    def starts_at_login(self) -> bool:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "starts_at_login")
+
+    def set_start_at_login(self, enabled: bool) -> bool:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "set_start_at_login")
+
     def bind_shortcut(self, shortcut: str | None = None) -> str:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "bind_shortcut")
 

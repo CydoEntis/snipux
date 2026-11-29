@@ -771,6 +771,21 @@ class TestGnomeScreencastBackendStop:
         assert GnomeScreencastBackend().can_pause is False
 
 
+class TestGnomeProbeDoesNotHang:
+    def test_the_probe_gives_up_on_a_shell_that_never_answers(self, monkeypatch):
+        connection = _fake_connection(reply_error=TimeoutError())
+        monkeypatch.setattr(recording, "open_dbus_connection", lambda bus: connection)
+        backend = GnomeScreencastBackend()
+
+        assert backend.is_available() is False
+
+        assert all(
+            call.kwargs["timeout"] > 0
+            for call in connection.send_and_get_reply.call_args_list
+        )
+        assert connection.close.called
+
+
 class TestBuildLinuxRegistry:
     def test_registers_gpu_screen_recorder_before_gnome(self):
         registry = recording.build_linux_registry()
@@ -920,6 +935,24 @@ class TestGpuScreenRecorderBackend:
         )
         backend.start(QRectF(0, 0, 20, 10), str(tmp_path / "recording.mp4"))
         return backend, processes[0]
+
+    def test_a_failed_exit_with_an_unfinished_file_is_a_failure(
+        self, tmp_path, monkeypatch
+    ):
+        backend, process = self._started(tmp_path, monkeypatch)
+        process.wait = lambda timeout=None: 1
+
+        with pytest.raises(RuntimeError, match="while finishing"):
+            backend.stop()
+
+    def test_a_finished_file_is_kept_whatever_it_exits_with(
+        self, tmp_path, monkeypatch
+    ):
+        backend, process = self._started(tmp_path, monkeypatch)
+        process.wait = lambda timeout=None: 1
+        monkeypatch.setattr(recording, "_mp4_is_finalised", lambda path: True)
+
+        backend.stop()  # must not raise
 
     def test_pause_and_resume_are_one_signal_each(self, tmp_path, monkeypatch):
         backend, process = self._started(tmp_path, monkeypatch)
@@ -2657,8 +2690,10 @@ class _FakeShell:
         self.connections.append(connection)
         return connection
 
-    def _reply(self, message):
+    def _reply(self, message, *, timeout=None):
         member = message.header.fields[HeaderFields.member]
+        # A Shell that has hung answers nothing, ever.
+        assert timeout is not None, f"{member} waits for Shell without a limit"
         self.calls.append((member, message.body))
         if member in ("ScreencastArea", "Screencast"):
             requested = message.body[-2]
@@ -3061,6 +3096,228 @@ class TestGnomeRecordsSound:
 
         assert r.popen.call_count == 0
         assert r.run.commands == []
+
+
+def _signal(member, *body, kind=None):
+    return SimpleNamespace(
+        header=SimpleNamespace(
+            message_type=kind or jeepney.MessageType.signal,
+            fields={HeaderFields.member: member},
+        ),
+        body=body,
+    )
+
+
+class _Delivered:
+    """`connection.receive`: what the bus has delivered, then nothing."""
+
+    def __init__(self, *messages):
+        self.messages = list(messages)
+
+    def __call__(self, *, timeout=None):
+        assert timeout == 0, "a tick must not wait"
+        if not self.messages:
+            raise TimeoutError
+        message = self.messages.pop(0)
+        if isinstance(message, Exception):
+            raise message
+        return message
+
+
+class TestGnomeNoticesAScreencastThatEnds:
+    SERVICE = "org.gnome.Shell.Screencast"
+
+    def _running_after(self, r, *messages):
+        r.backend.start(r.rect, r.path)
+        r.shell.connections[-1].receive = _Delivered(*messages)
+        return r.backend.is_running()
+
+    def test_an_error_from_shell_is_the_end(self, linux_recorder):
+        r = linux_recorder
+        assert not self._running_after(r, _signal("Error", "domain", "out of space"))
+        # And stays it, with nothing more to read.
+        assert not r.backend.is_running()
+
+    def test_shells_recorder_going_away_is_the_end(self, linux_recorder):
+        assert not self._running_after(
+            linux_recorder, _signal("NameOwnerChanged", self.SERVICE, ":1.9", "")
+        )
+
+    def test_the_bus_going_away_is_the_end(self, linux_recorder):
+        assert not self._running_after(linux_recorder, ConnectionResetError())
+
+    def test_nothing_delivered_is_still_running(self, linux_recorder):
+        assert self._running_after(linux_recorder)
+
+    def test_our_own_call_starting_the_service_is_not_the_end(self, linux_recorder):
+        assert self._running_after(
+            linux_recorder,
+            _signal("NameOwnerChanged", self.SERVICE, "", ":1.9"),
+            _signal("NameAcquired", ":1.12"),
+            _signal("Error", kind=jeepney.MessageType.method_return),
+        )
+
+    def test_a_paused_recording_is_running(self, linux_recorder):
+        r = linux_recorder
+        r.backend.start(r.rect, r.path)
+        r.backend.pause()
+
+        assert r.backend.is_running()
+
+    def test_it_asks_the_bus_before_asking_shell(self, linux_recorder):
+        r = linux_recorder
+        r.backend.start(r.rect, r.path)
+        connection = r.shell.connections[-1]
+
+        sent = [call.args[0] for call in connection.send.call_args_list]
+        rules = [message.body[0] for message in sent]
+        assert all(m.header.fields[HeaderFields.member] == "AddMatch" for m in sent)
+        assert any("member='Error'" in rule for rule in rules)
+        assert any(f"arg0='{self.SERVICE}'" in rule for rule in rules)
+        names = [call[0] for call in connection.mock_calls]
+        assert names.index("send") < names.index("send_and_get_reply")
+
+
+class TestGnomeStopThatFailsHandsOverItsPieces:
+    def _stop_fails_with(self, r, answer):
+        connection = r.shell.connections[-1]
+        connection.send_and_get_reply = Mock(
+            side_effect=answer if isinstance(answer, Exception) else None,
+            return_value=answer,
+        )
+        with pytest.raises(recording.RecordingPartsError) as raised:
+            r.backend.stop()
+        assert connection.close.called
+        return raised.value
+
+    def test_the_one_piece_there_is(self, linux_recorder):
+        r = linux_recorder
+        r.backend.set_audio_source(recording.AUDIO_SYSTEM)
+        final = r.backend.start(r.rect, r.path)
+
+        error = self._stop_fails_with(r, Mock(body=(False,)))
+
+        assert error.parts == [final]
+        assert error.sound == [f"{r.path}.audio1.mka"]
+
+    def test_a_shell_that_never_answers(self, linux_recorder):
+        r = linux_recorder
+        final = r.backend.start(r.rect, r.path)
+
+        error = self._stop_fails_with(r, TimeoutError())
+
+        assert error.parts == [final]
+        assert "did not answer" in str(error)
+
+    def test_every_piece_of_a_paused_one(self, linux_recorder):
+        r = linux_recorder
+        final = r.backend.start(r.rect, r.path)
+        r.backend.pause()
+        r.backend.resume()
+
+        error = self._stop_fails_with(r, Mock(body=(False,)))
+
+        assert error.parts == [final, f"{r.path}.part2.webm"]
+        # And none of them is handed to the recording after it.
+        assert r.backend._pieces == []
+
+    def test_a_start_that_is_never_answered_lets_go_of_the_connection(
+        self, monkeypatch, linux_recorder
+    ):
+        r = linux_recorder
+        r.backend.set_audio_source(recording.AUDIO_SYSTEM)
+        connection = _fake_connection(reply_error=TimeoutError())
+        monkeypatch.setattr(recording, "open_dbus_connection", lambda bus: connection)
+
+        with pytest.raises(TimeoutError):
+            r.backend.start(r.rect, r.path)
+
+        assert connection.close.called
+        # Nor is a sound capture left running beside nothing.
+        assert not Path(f"{r.path}.audio1.mka").exists()
+
+
+class TestGnomeSoundThatFails:
+    def _dying(self, r, *, writes=True, which=1):
+        """Sound captures of which the `which`th gives up at once."""
+        made = []
+
+        def popen(command, **kwargs):
+            process = _FakeAudioProcess(command)
+            made.append(process)
+            if len(made) == which:
+                process._running = False
+                if not writes:
+                    Path(command[-1]).unlink()
+                process.stdout = iter([])
+            return process
+
+        r.popen.side_effect = popen
+        r.backend.set_audio_source(recording.AUDIO_SYSTEM)
+        r.backend.start(r.rect, r.path)
+
+    def test_it_is_said_while_there_is_time_to_start_again(self, linux_recorder):
+        r = linux_recorder
+        self._dying(r)
+
+        assert "sound stopped" in r.backend.take_warning()
+        assert r.backend.take_warning() is None  # once
+
+    def test_a_recording_whose_sound_is_fine_warns_of_nothing(self, linux_recorder):
+        r = linux_recorder
+        r.backend.set_audio_source(recording.AUDIO_SYSTEM)
+        r.backend.start(r.rect, r.path)
+        r.backend.pause()
+        assert r.backend.take_warning() is None
+        r.backend.resume()
+        r.backend.stop()
+
+        assert r.backend.take_warning() is None
+
+    def test_a_recording_with_no_sound_at_all_says_so_when_it_stops(
+        self, linux_recorder
+    ):
+        r = linux_recorder
+        self._dying(r, writes=False)
+        r.backend.stop()
+
+        assert "silent" in r.backend.take_warning()
+
+    def test_a_sound_program_that_will_not_start_costs_only_the_sound(
+        self, linux_recorder
+    ):
+        r = linux_recorder
+        r.popen.side_effect = PermissionError("not allowed")
+        r.backend.set_audio_source(recording.AUDIO_SYSTEM)
+
+        final = r.backend.start(r.rect, r.path)
+        r.backend.stop()
+
+        assert Path(final).exists()
+        assert "not allowed" in r.backend.take_warning()
+
+    def test_a_piece_without_sound_is_given_silence(self, linux_recorder):
+        # The join takes which streams there are from the first piece, so
+        # one without a track lost the sound of all of them.
+        r = linux_recorder
+        self._dying(r, writes=False)
+        r.backend.pause()
+        r.backend.resume()
+
+        r.backend.stop()
+
+        silent, voiced = r.run.muxes()
+        assert "anullsrc=r=48000:cl=stereo" in silent
+        assert silent[silent.index("-c:a") + 1] == "libopus"
+        assert silent[silent.index("-c:v") + 1] == "copy"
+        assert "anullsrc=r=48000:cl=stereo" not in voiced
+
+    def test_sound_that_could_not_be_lined_up_is_kept(self, linux_recorder):
+        r = linux_recorder
+        self._dying(r)  # a file, and no word of when it began
+        r.backend.stop()
+
+        assert Path(f"{r.path}.audio1.mka").read_bytes() == b"sound"
 
 
 class TestPulseAudioCaptureStartTime:

@@ -15,11 +15,14 @@ install.sh put it back.
 
 import json
 import os
+import posixpath
 import shutil
+import re
+import shlex
 import subprocess
 import sys
 from types import SimpleNamespace
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import Mock
 
 import pytest
@@ -203,7 +206,10 @@ class TestRenderDesktopEntry:
         assert "Icon=snipux" in rendered
         assert f"Exec={exec_path} --settings" in rendered
         assert f"Exec={exec_path} --snip" in rendered
-        assert "Actions=Snip;Settings;" in rendered
+        assert "Actions=Snip;History;Settings;Quit;" in rendered
+        # What a tray menu is for, where there is no tray.
+        assert f"Exec={exec_path} --history" in rendered
+        assert f"Exec={exec_path} --quit" in rendered
 
     def test_autostart_stays_silent_and_has_no_launcher_actions(self):
         exec_path = Path("/opt/snipux/bin/snipux")
@@ -260,8 +266,7 @@ class TestRunSetup:
         )
 
         assert sorted(applications_dir.iterdir()) == [
-            applications_dir / "snipux-image-editor.desktop",
-            applications_dir / "snipux-video-editor.desktop",
+            applications_dir / "snipux-editor.desktop",
             applications_dir / "snipux.desktop",
         ]
         assert list(autostart_dir.iterdir()) == [autostart_dir / "snipux.desktop"]
@@ -335,6 +340,43 @@ class TestRunSetup:
             for path in setup_desktop._LOGO_DIR.glob("snipux-*.png")
         }
         assert sizes == vendored_sizes
+
+
+class TestStartingWithTheSession:
+    def _setup(self, tmp_path):
+        return setup_desktop.run_setup(
+            exec_path=Path("/opt/snipux"),
+            applications_dir=tmp_path / "applications",
+            autostart_dir=tmp_path / "autostart",
+            hicolor_dir=tmp_path / "hicolor",
+            config_dir=tmp_path / "config",
+            hypr_config_dir=tmp_path / "hypr",
+        )
+
+    def test_setup_does_not_put_back_an_entry_turned_off_in_settings(
+        self, tmp_path, monkeypatch
+    ):
+        # `install.sh` runs --setup on every upgrade, and a launch from a new
+        # path runs it again.
+        monkeypatch.setattr(setup_desktop, "bind_linux_shortcut", lambda *a, **k: "bound")
+        setup_desktop.save_tray_toggles({"startup": False}, tmp_path / "config")
+
+        assert self._setup(tmp_path) == 0
+
+        assert not (tmp_path / "autostart" / "snipux.desktop").exists()
+        assert (tmp_path / "applications" / "snipux.desktop").exists()
+
+    def test_a_toggle_saved_alone_keeps_the_others(self, tmp_path):
+        setup_desktop.save_tray_toggles({"startup": False, "tray": True}, tmp_path)
+
+        setup_desktop.save_tray_toggles({"tray": False}, tmp_path)
+
+        toggles = setup_desktop.load_tray_toggles(tmp_path)
+        assert toggles == {"startup": False, "tray": False, "recent": True}
+
+    def test_the_recent_toggle_names_the_real_number(self):
+        label = {row[0]: row[1] for row in tokens.TRAY_TOGGLES}["recent"]
+        assert f"last {setup_desktop.RECENT_CAPTURES_MAX} " in label
 
 
 class TestInstallIcons:
@@ -490,9 +532,9 @@ class TestIntegrationRevision:
 
 
 class TestEditorEntries:
-    """The image and video editors each get a launcher entry of their own,
-    offered under "Open With" for the files they open -- without setting
-    themselves as the default for them.
+    """The editor gets a launcher entry of its own, offered under "Open
+    With" for the files it opens -- without setting itself as the default
+    for them. The two entries it replaced stay out of sight where they were.
     """
 
     @staticmethod
@@ -512,43 +554,44 @@ class TestEditorEntries:
             line.split("=", 1) for line in path.read_text().splitlines() if "=" in line
         )
 
-    @pytest.mark.parametrize(
-        "filename,name,flag,mimes",
-        [
-            (
-                "snipux-image-editor.desktop",
-                "Snipux Image Editor",
-                "--image-editor",
-                {"image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif"},
-            ),
-            (
-                "snipux-video-editor.desktop",
-                "Snipux Video Editor",
-                "--video-editor",
-                {"video/mp4", "video/webm", "video/x-matroska", "video/quicktime"},
-            ),
-        ],
-    )
-    def test_each_editor_is_offered_for_its_files(self, tmp_path, filename, name, flag, mimes):
-        fields = self._fields(self._setup(tmp_path) / filename)
+    def test_the_editor_is_offered_for_its_files(self, tmp_path):
+        fields = self._fields(self._setup(tmp_path) / "snipux-editor.desktop")
 
-        assert fields["Name"] == name
+        assert fields["Name"] == "Snipux Editor"
         # %f: a file chosen under "Open With" is passed straight through.
-        assert fields["Exec"] == f"{Path('/opt/snipux/bin/snipux')} {flag} %f"
+        assert fields["Exec"] == f"{Path('/opt/snipux/bin/snipux')} --editor %f"
         assert fields["Icon"] == "snipux"
-        assert set(filter(None, fields["MimeType"].split(";"))) == mimes
+        assert set(filter(None, fields["MimeType"].split(";"))) == {
+            "image/png", "image/jpeg", "image/webp", "image/bmp", "image/gif",
+            "video/mp4", "video/webm", "video/x-matroska", "video/quicktime",
+        }
 
-    def test_one_mime_type_per_suffix_the_editors_open(self):
-        image = self._fields(setup_desktop.PACKAGE_DIR / "snipux-image-editor.desktop")
-        video = self._fields(setup_desktop.PACKAGE_DIR / "snipux-video-editor.desktop")
+    def test_one_mime_type_per_suffix_the_editor_opens(self):
+        fields = self._fields(setup_desktop.PACKAGE_DIR / "snipux-editor.desktop")
 
         # .jpg and .jpeg share image/jpeg.
-        assert len(set(filter(None, image["MimeType"].split(";")))) == len(
-            tokens.EDITOR_IMAGE_SUFFIXES
+        assert len(set(filter(None, fields["MimeType"].split(";")))) == len(
+            tokens.EDITOR_IMAGE_SUFFIXES + tokens.EDITOR_RECORDING_SUFFIXES
         ) - 1
-        assert len(set(filter(None, video["MimeType"].split(";")))) == len(
-            tokens.EDITOR_RECORDING_SUFFIXES
-        )
+
+    @pytest.mark.parametrize(
+        "filename,flag",
+        [
+            ("snipux-image-editor.desktop", "--image-editor"),
+            ("snipux-video-editor.desktop", "--video-editor"),
+        ],
+    )
+    def test_an_old_entry_is_hidden_and_still_opens(self, tmp_path, filename, flag):
+        # Deleting it would break a default or a dock pin made with it.
+        applications_dir = tmp_path / "applications"
+        applications_dir.mkdir()
+        (applications_dir / filename).write_text("[Desktop Entry]\nName=old\n")
+
+        fields = self._fields(self._setup(tmp_path) / filename)
+
+        assert fields["NoDisplay"] == "true"
+        assert "MimeType" not in fields
+        assert fields["Exec"] == f"{Path('/opt/snipux/bin/snipux')} {flag} %f"
 
     def test_nothing_is_made_the_default_handler(self, tmp_path):
         self._setup(tmp_path)
@@ -569,8 +612,7 @@ class TestEditorEntries:
 
         assert exit_code == 0
         assert sorted(path.name for path in applications_dir.iterdir()) == [
-            "snipux-image-editor.desktop",
-            "snipux-video-editor.desktop",
+            "snipux-editor.desktop",
         ]
         assert not (tmp_path / "autostart").exists()
 
@@ -585,8 +627,17 @@ class TestEditorEntries:
 
         assert (tmp_path / "share" / "icons" / "hicolor" / "256x256" / "apps" / "snipux.png").is_file()
 
-    def test_remove_deletes_both(self, tmp_path):
+    def test_the_file_list_is_shown_until_it_is_hidden(self, tmp_path):
+        assert setup_desktop.load_editor_sidebar(tmp_path) is True
+
+        setup_desktop.save_editor_sidebar(False, tmp_path)
+
+        assert setup_desktop.load_editor_sidebar(tmp_path) is False
+
+    def test_remove_deletes_it_and_the_ones_it_replaced(self, tmp_path):
         applications_dir = self._setup(tmp_path)
+        for filename in setup_desktop.RETIRED_EDITOR_ENTRIES:
+            (applications_dir / filename).write_text("[Desktop Entry]\n")
 
         setup_desktop.run_remove(
             applications_dir=applications_dir,
@@ -728,6 +779,59 @@ class TestRunRemove:
         assert not (autostart_dir / "snipux.desktop").exists()
         out = capsys.readouterr().out
         assert "Note: could not remove the desktop entry" in out
+
+
+class TestRemoveOwnFiles:
+    """`--remove` leaves nothing of snipux's behind, and nothing of anyone
+    else's gone."""
+
+    def _populated(self, tmp_path):
+        folder = setup_desktop.config_path(tmp_path).parent
+        logo = tmp_path / "logo.png"
+        logo.write_bytes(b"picture")
+        assert setup_desktop.save_watermark_image(logo, tmp_path)
+        for name in ("hide-list.txt", "crash.log", "snipux.log"):
+            (folder / name).write_text("x", encoding="utf-8")
+        return folder
+
+    def test_every_file_snipux_keeps_goes_but_the_hide_list(self, tmp_path):
+        folder = self._populated(tmp_path)
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        left = [p.name for p in folder.rglob("*") if p.name != "logo.png"]
+        assert left == ["hide-list.txt"], "the user wrote that one"
+        assert (tmp_path / "logo.png").exists(), "only the copy is snipux's"
+
+    def test_a_file_that_is_not_ours_stays(self, tmp_path):
+        folder = self._populated(tmp_path)
+        (folder / "notes.txt").write_text("mine", encoding="utf-8")
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        assert (folder / "notes.txt").read_text(encoding="utf-8") == "mine"
+        assert not (folder / "crash.log").exists()
+
+    def test_the_folder_goes_when_nothing_else_is_in_it(self, tmp_path):
+        folder = self._populated(tmp_path)
+        (folder / "hide-list.txt").unlink()
+        (tmp_path / "logo.png").unlink()        # in that folder only here
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        assert not folder.exists()
+
+    def test_the_log_is_not_written_again_by_removing_it(self, tmp_path, monkeypatch):
+        folder = self._populated(tmp_path)
+        (folder / "crash.log").unlink()
+        (folder / "crash.log").mkdir()      # a file that cannot be unlinked
+
+        setup_desktop.remove_own_files(tmp_path)
+
+        assert not (folder / "snipux.log").exists()
+
+    def test_nothing_there_is_no_failure(self, tmp_path):
+        setup_desktop.remove_own_files(tmp_path / "never")
 
 
 class TestRemoveIcons:
@@ -1065,6 +1169,50 @@ class TestShortcutConfig:
         assert kept.read_text() == broken
         assert json.loads(path.read_text()) == {"last_region": [1, 2, 3, 4]}
 
+    def test_a_config_in_another_encoding_is_set_aside_not_raised(self, tmp_path):
+        path = setup_desktop.config_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        written = '{"save_folder": "/home/me/Bilder/Fünf"}'.encode("utf-16")
+        path.write_bytes(written)
+
+        assert setup_desktop.load_shortcut(tmp_path) == setup_desktop.DEFAULT_SHORTCUT
+        assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path)
+
+        assert path.with_name("config.json.unreadable").read_bytes() == written
+
+    def test_a_config_that_cannot_be_read_just_now_is_not_replaced(
+        self, tmp_path, monkeypatch
+    ):
+        # Every setting was dropped for the one being saved.
+        setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
+        path = setup_desktop.config_path(tmp_path)
+        before = path.read_bytes()
+
+        def refuse(self, *args, **kwargs):
+            raise PermissionError("not just now")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "read_text", refuse)
+            assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path) is False
+
+        assert path.read_bytes() == before
+        assert not path.with_name("config.json.unreadable").exists()
+
+    def test_one_that_cannot_be_set_aside_is_not_replaced_either(
+        self, tmp_path, monkeypatch
+    ):
+        path = setup_desktop.config_path(tmp_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("{ this is not json")
+
+        def refuse(source, destination):
+            raise OSError("no")
+
+        monkeypatch.setattr(setup_desktop.os, "replace", refuse)
+
+        assert setup_desktop.save_last_region((1, 2, 3, 4), tmp_path) is False
+        assert path.read_text() == "{ this is not json"
+
     def test_a_readable_config_is_never_set_aside(self, tmp_path):
         setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
 
@@ -1355,7 +1503,8 @@ class TestHyprlandShortcut:
         assert setup_desktop._HYPR_LUA_BEGIN in text
         assert 'o.bind("CTRL + ALT + S", "Snipux snip", ' in text
         # The fast path to the resident, then the full AppImage as fallback.
-        assert "nc -U /tmp/snipux-resident" in text
+        resident = posixpath.join("/tmp", handoff.SERVER_NAME)
+        assert f"nc -U {resident}" in text
         assert "exec /home/me/Applications/Snipux.AppImage --snip" in text
         assert 'o.bind("SUPER + B"' in text
         assert list(tmp_path.glob("bindings.lua.snipux.bak*"))
@@ -1433,7 +1582,7 @@ class TestHyprlandShortcut:
         self, tmp_path, monkeypatch
     ):
         monkeypatch.setenv("TMPDIR", str(tmp_path))
-        nc_socket = f"{tmp_path.as_posix()}/{handoff.SERVER_NAME}"
+        nc_socket = handoff.SERVER_NAME
         record = tmp_path / "record"
         nc = tmp_path / "bin" / "nc"
         nc.parent.mkdir()
@@ -1789,6 +1938,14 @@ class TestCheckingTheUsersOwnHideList:
 
         assert word.strip() in complaint and "too short" in complaint
 
+    @pytest.mark.parametrize("word", ["李明", "山田", "김철수", "김 철수"])
+    def test_a_short_name_is_fine_where_a_character_is_a_syllable(self, word):
+        assert setup_desktop.validate_hide_list([word], [], []) == []
+
+    @pytest.mark.parametrize("word", ["李", "bo李"])
+    def test_but_not_one_character_or_a_mixed_one(self, word):
+        assert len(setup_desktop.validate_hide_list([word], [], [])) == 1
+
     def test_a_short_label_is_caught_too(self):
         assert setup_desktop.validate_hide_list([], ["ID"], []) != []
 
@@ -1810,6 +1967,14 @@ class TestCheckingTheUsersOwnHideList:
         complaints = setup_desktop.validate_hide_list(["bob", "x"], ["ID"], ["["])
 
         assert len(complaints) == 4
+
+    def test_a_line_of_nothing_but_punctuation_is_a_complaint(self):
+        [complaint] = setup_desktop.validate_hide_list(["*****"], [], [])
+
+        assert "*****" in complaint and "never be found" in complaint
+
+    def test_an_entry_in_another_alphabet_is_fine(self):
+        assert setup_desktop.validate_hide_list(["Иванов"], ["Табельный номер"], []) == []
 
     def test_blank_lines_are_not_complaints(self):
         assert setup_desktop.validate_hide_list(["", "   "], [], []) == []
@@ -2082,6 +2247,43 @@ class TestBarPositionPersistence:
         setup_desktop.save_last_region((10, 20, 30, 40), tmp_path)
 
         assert setup_desktop.load_shortcut(tmp_path) == "<Super>x"
+
+
+class TestPreviewFilename:
+    """The name a pattern makes must be one a file can have."""
+
+    def _name(self, pattern):
+        path = Path(setup_desktop.preview_filename("/somewhere", pattern))
+        assert path.parent == Path("/somewhere")
+        return path.name
+
+    @pytest.mark.parametrize("pattern", ["%x", "%X", "%D", "%T", "%c", "a %c", "%w b", "%H%M%S%%c"])
+    def test_no_directive_adds_a_folder_or_a_colon(self, pattern):
+        assert not set(self._name(pattern)) & set("/\\:")
+
+    def test_the_retired_tokens_are_dropped(self):
+        assert self._name("Shot %c%w end") == "Shot  end.png"
+        assert self._name("Shot %c") == "Shot.png"
+
+    def test_an_escaped_percent_is_not_a_token(self):
+        assert self._name("%%c") == "%c.png"
+
+    @pytest.mark.parametrize("pattern", ["", "%c", " %w "])
+    def test_a_pattern_with_nothing_left_uses_the_default(self, pattern):
+        assert self._name(pattern).startswith("Screenshot from 2")
+
+    def test_a_pattern_may_still_name_a_folder_of_its_own(self):
+        assert setup_desktop.preview_filename("/somewhere", "mine/shot") == str(
+            Path("/somewhere/mine/shot.png")
+        )
+
+    def test_settings_offers_no_token_that_means_something_else(self):
+        offered = [token for token, _label in tokens.FILENAME_TOKENS]
+        assert not set(offered) & {"%c", "%w"}
+
+    def test_a_directive_strftime_refuses_is_left_as_typed(self):
+        # Windows' strftime raises on these; Linux's passes them through.
+        assert self._name("shot %Q 5%") == "shot %Q 5%.png"
 
 
 class TestRecordingDestinationPersistence:
@@ -2555,3 +2757,80 @@ class TestNoTestCanReachTheRealHome:
 
         self._outside_the_real_home(bindings, home)
         assert setup_desktop._HYPR_LUA_BEGIN not in bindings.read_text()
+
+
+class TestAPathThatNeedsQuoting:
+    """An AppImage kept in "~/My Apps (new)" was installed as a launcher, an
+    autostart entry and a shortcut that all did nothing."""
+
+    AWKWARD = [
+        "/home/me/My Apps (new)/Snipux.AppImage",
+        "/home/me/50% off/snipux",
+        "/home/me/it's/a \"quoted\" $HOME `x`/snipux",
+    ]
+
+    @staticmethod
+    def _argv(entry: str) -> list[list[str]]:
+        """Every `Exec=` in `entry` as a launcher would split it: the file's
+        escaping undone, then the shell-like quoting, then field codes."""
+        lines = [line[len("Exec="):] for line in entry.splitlines() if line.startswith("Exec=")]
+        commands = [
+            [
+                word.replace("%%", "%")
+                # shlex leaves \$ and \` inside double quotes alone, where a
+                # shell and GLib both read them as the bare character.
+                for word in shlex.split(
+                    re.sub(r"\\([$`])", r"\1", re.sub(r"\\(.)", r"\1", line))
+                )
+                if word != "%f"
+            ]
+            for line in lines
+        ]
+        return [words[1:] if words[0] == "env" else words for words in commands]
+
+    @pytest.mark.parametrize("path", AWKWARD)
+    def test_the_launcher_names_it(self, path):
+        commands = self._argv(setup_desktop.render_desktop_entry(PurePosixPath(path)))
+
+        assert commands and all(command[0] == path for command in commands)
+        assert ["--settings"] in [command[1:] for command in commands]
+
+    @pytest.mark.parametrize("path", AWKWARD)
+    def test_the_autostart_entry_names_it(self, path):
+        entry = setup_desktop.render_autostart_entry(PurePosixPath(path))
+
+        assert self._argv(entry) == [[path]]
+
+    def test_the_editors_file_argument_stays_outside_the_quotes(self):
+        entry = setup_desktop.render_desktop_entry(
+            PurePosixPath("/a b/snipux"), setup_desktop.PACKAGE_DIR / setup_desktop.EDITOR_ENTRY
+        )
+
+        assert 'Exec="/a b/snipux" --editor %f' in entry
+
+    def test_a_plain_path_is_written_plain(self):
+        entry = setup_desktop.render_desktop_entry(PurePosixPath("/usr/bin/snipux"))
+
+        assert "Exec=/usr/bin/snipux --settings\n" in entry
+
+    @pytest.mark.parametrize("path", AWKWARD)
+    def test_the_gnome_shortcut_runs_it(self, path, monkeypatch):
+        commands = []
+
+        def run(command, **_kwargs):
+            commands.append(command)
+            return subprocess.CompletedProcess(command, 0, stdout="@as []\n")
+
+        monkeypatch.setattr(setup_desktop.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(setup_desktop.subprocess, "run", run)
+
+        report = setup_desktop.bind_gnome_shortcut(PurePosixPath(path), "Super+Shift+S")
+
+        (value,) = [command[-1] for command in commands if command[-2] == "command"]
+        if value.startswith('"'):
+            # gsettings takes the outer quotes off, and refuses a value that
+            # starts with a quote and does not end with it.
+            assert value.endswith('"')
+            value = re.sub(r"\\(.)", r"\1", value[1:-1])
+        assert shlex.split(value) == [path, "--snip"]
+        assert setup_desktop.shortcut_problem(report) is None

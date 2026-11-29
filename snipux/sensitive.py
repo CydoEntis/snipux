@@ -44,6 +44,7 @@ how that image relates to what is on screen; this module does not.
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass
 
 from PyQt6.QtCore import QRectF
@@ -334,9 +335,19 @@ def _custom_in_line(words: list[RecognizedWord], taken: set[int], custom: "Custo
 
     normalised = [_normalise(text) for text in texts]
     for entry in custom.words:
-        for indexes in _entry_runs(normalised, entry, local):
-            local.update(indexes)
-            yield "custom", indexes
+        searches = [_unspaced_runs] if _is_unspaced(entry) else [_entry_runs]
+        if _is_hangul(entry):
+            # Both ways round: Korean has spaces, so a misread word can be
+            # forgiven, and fixes its particles to the end of a name, which
+            # only a look inside the word finds. A misread is not forgiven in
+            # two or three characters, where it is another name.
+            searches = [_unspaced_runs]
+            if len("".join(entry)) >= 4:
+                searches.append(_entry_runs)
+        for search in searches:
+            for indexes in search(normalised, entry, local):
+                local.update(indexes)
+                yield "custom", indexes
 
 
 # Pairs OCR swaps for each other in screen fonts. Folded on both sides
@@ -377,6 +388,60 @@ def _entry_runs(normalised: list[str], entry: tuple[str, ...], taken: set[int]):
             index = matched[-1] + 1
         else:
             index += 1
+
+
+# Scripts written without spaces between words: Thai to Myanmar, Khmer, kana,
+# and the Han blocks.
+_UNSPACED = (
+    (0x0E00, 0x0EFF), (0x1000, 0x109F), (0x1780, 0x17FF), (0x3040, 0x30FF),
+    (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0x20000, 0x3FFFF),
+)
+_HANGUL = (0xAC00, 0xD7AF)
+
+
+def _is_hangul(entry: tuple[str, ...]) -> bool:
+    return any(_HANGUL[0] <= ord(char) <= _HANGUL[1] for part in entry for char in part)
+
+
+def _is_unspaced(entry: tuple[str, ...]) -> bool:
+    return any(
+        low <= ord(char) <= high for part in entry for char in part for low, high in _UNSPACED
+    )
+
+
+# Where one character is a syllable or a word: kana, Han and Hangul.
+_DENSE = (
+    (0x3040, 0x30FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), _HANGUL,
+    (0xF900, 0xFAFF), (0x20000, 0x3FFFF),
+)
+
+
+def is_dense_entry(entry: str) -> bool:
+    """Whether an entry is in a script where two characters make a name."""
+    return all(
+        any(low <= ord(char) <= high for low, high in _DENSE)
+        for word in entry.split()
+        for char in _normalise(word)
+    )
+
+
+def _unspaced_runs(normalised: list[str], entry: tuple[str, ...], taken: set[int]):
+    """Every stretch of words an entry in an unspaced script falls in.
+
+    What OCR calls a word there is a whole phrase or a single character,
+    never the user's own word, so the entry is looked for anywhere in the
+    line and every word it touches is hidden. Exactly as typed: one wrong
+    character of two or three is a different word in these scripts.
+    """
+    wanted = "".join(entry)
+    line = "".join(normalised)
+    owner = [index for index, text in enumerate(normalised) for _char in text]
+    start = line.find(wanted)
+    while start >= 0:
+        run = sorted(set(owner[start:start + len(wanted)]))
+        if not any(index in taken for index in run):
+            yield run
+        start = line.find(wanted, start + len(wanted))
 
 
 def _close_enough(candidate: str, wanted: str, budget: int) -> bool:
@@ -801,7 +866,24 @@ def _name_strength(label: str) -> str | None:
 
 
 def _normalise(text: str) -> str:
-    return re.sub(r"[^a-z0-9'-]", "", text.lower().replace("’", "'"))
+    """`text` as entries and labels are compared: case folded, and only
+    letters, digits, `'` and `-` kept -- letters of any script, so a name in
+    Cyrillic or Greek is compared as itself rather than as nothing. NFKC
+    first, because OCR and a keyboard spell one character differently
+    (composed or not, full width or not). Combining marks stay: Devanagari
+    and Thai write vowels with them.
+    """
+    folded = unicodedata.normalize("NFKC", text).casefold().replace("’", "'")
+    return "".join(
+        char for char in folded
+        if char.isalnum() or char in "'-" or unicodedata.category(char).startswith("M")
+    )
+
+
+def is_blank_entry(entry: str) -> bool:
+    """Whether a word or label entry holds nothing that could ever match --
+    all punctuation, which comparing drops."""
+    return not any(_normalise(word) for word in entry.split())
 
 
 def _label_at(normalised: list[str], index: int, labels=None) -> tuple[int, str] | None:

@@ -12,10 +12,10 @@ and only for something the user just asked for.
 | Facility | Used for | Notes |
 | --- | --- | --- |
 | Clipboard (`QClipboard`) | Copy, player copy | Written only when the user clicks Copy. Never read in the background; no clipboard history. |
-| Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--image-editor`, `--video-editor`, `snipux FILE`) hands its request to the running one | Local only, fixed server name. Carries a command or a file's path, never pixels. |
+| Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--history`, `--quit`, `--editor`, `snipux FILE`) hands its request to the running one | Local only, one per user: a socket in `$XDG_RUNTIME_DIR` (in `$TMPDIR` when that is set, `/tmp` when neither is) or a named pipe on Windows. A socket owned by anyone else is never connected to. Carries a command or a file's path, never pixels. |
 | Files | saving captures, `config.json` and friends | Only the save/recording folders, the config folder, and a file the user opened. |
 | `pip` (subprocess) | `snipux --update` | Only when the user runs it. Refused in the standalone exe; an AppImage replaces itself instead (see Linux). |
-| `ffmpeg` (subprocess) | H.264 and GIF export | Optional, found on `PATH`, never installed by us. |
+| `ffmpeg` (subprocess) | H.264 on Linux, re-encoded WebM, and faster exports | Optional, found on `PATH`, never installed by us. |
 | GitHub Releases API (`urllib`, HTTPS) | the update check, and the download behind Update | One unauthenticated GET, at most once a day plus whenever the tray asks; a second GET of the release file only if the user clicks Update. No token, no identifiers, nothing sent about the machine. |
 | Default browser (`QDesktopServices.openUrl`) | Report a problem | Opens a prefilled GitHub new-issue page. Snipux makes no request itself; the user reads the report in the browser and posts it or not. The crash log goes in only if they say yes. |
 
@@ -31,7 +31,8 @@ global hotkey registers one chord; snipux does not see other keystrokes.
 
 | Facility | Used for | What the user sees |
 | --- | --- | --- |
-| `org.freedesktop.portal.Screenshot` (D-Bus, via jeepney) | the one-shot grab on Wayland | GNOME asks once, before the first snip -- "Allow Snipux to Take Screenshots?" -- and remembers the answer. It names the app by the systemd scope it runs in: started from its desktop entry or at login, that is Snipux; started from a terminal, it is asked as that terminal. The prompt gives up after 25 seconds. |
+| `org.freedesktop.portal.Screenshot` (D-Bus, via jeepney) | the one-shot grab on Wayland | GNOME asks once, before the first snip -- "Allow Snipux to Take Screenshots?" -- and remembers the answer. It names the app by the systemd scope it runs in: started from its desktop entry or at login, that is Snipux; started from a terminal, it is asked as that terminal. The prompt gives up after 25 seconds. The portal leaves its PNG behind (GNOME's in the Pictures folder); snipux removes that one file once it has read it, and only if it was made for this request. |
+| `org.freedesktop.Notifications` (D-Bus, via jeepney) | saying a snip was copied, saved or failed when there is no tray icon to show a balloon from | A desktop notification. With a tray icon, the balloon is the icon's own and this is not used. |
 | `org.gnome.Shell.Screenshot` | a grab on GNOME older than 41, which answered any caller | Nothing. GNOME 41 and later refuse callers not on its allowlist ("Screenshot is not allowed"), so the portal is the route there. |
 | `org.gnome.Shell.Screencast` / `ScreencastArea` | recording | GNOME's recording indicator. WebM; the interface has no audio and no pause. |
 | `gpu-screen-recorder` | region/full-desktop recording on Wayland compositors such as Hyprland | MP4. Started only after the frozen-frame selection; stopped with SIGINT so the container is finalized. Can record the default output or input when selected. Pause and resume are SIGUSR2, in place in the one file. |
@@ -44,7 +45,7 @@ global hotkey registers one chord; snipux does not see other keystrokes.
 | `gsettings` (`org.gnome.settings-daemon.plugins.media-keys` custom keybindings; `shell`/`mutter`/`desktop.wm` keybindings to find clashes) | binding the global shortcut and clearing chords that clash | Written by `--setup`; undone by `--remove`. |
 | Hyprland `bindings.lua` / `hyprland.conf`, `hyprctl` | binding and validating the global shortcut on Hyprland | A backed-up, delimited block is written by `--setup` and removed exactly by `--remove`; existing bindings are not overwritten. |
 | `.desktop` files, autostart, hicolor icons | app launcher and start at login | Written by `--setup`; undone by `--remove`. |
-| `MimeType=` in the editors' `.desktop` files | "Snipux Image Editor" / "Snipux Video Editor" under "Open With" for images and recordings | Listed; Snipux does not set itself as the default -- nothing writes `mimeapps.list`. But where no default is configured for a type, XDG/GLib may pick the first entry claiming it, and user entries are searched first, so on a bare system Snipux could end up opening that type. Not yet checked: on a bare Hyprland system, run `xdg-mime query default image/png` (and `video/mp4`) after `--setup`. The `.deb` also installs both system-wide. |
+| `MimeType=` in the editor's `.desktop` file | "Snipux Editor" under "Open With" for images and recordings | Listed; Snipux does not set itself as the default -- nothing writes `mimeapps.list`. But where no default is configured for a type, XDG/GLib may pick the first entry claiming it, and user entries are searched first, so on a bare system Snipux could end up opening that type. Not yet checked: on a bare Hyprland system, run `xdg-mime query default image/png` (and `video/mp4`) after `--setup`. The `.deb` also installs it system-wide. |
 
 Pin is greyed on Wayland: a client cannot place its own window or keep it on
 top there.
@@ -59,8 +60,8 @@ top there.
 | `user32.RegisterHotKey` / `UnregisterHotKey` | the global shortcut | One chord (`MOD_NOREPEAT`). |
 | `user32.SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` | keeping snipux's own bars out of a recording | Nothing. Windows 10 2004+. |
 | `kernel32.AttachConsole` | printing `--help`/`--update` output from the windowless launcher | Nothing. |
-| COM `IShellLinkW` / `IPersistFile` (raw `ctypes`) | Start Menu and Startup shortcuts, and the two editors' Start Menu shortcuts (`SetArguments` carries their flag) | Written by `--setup` / first run of the exe; undone by `--remove`. |
-| `winreg`, `HKCU\Software\Classes` | "Open with" for images and recordings: a ProgID per editor, `OpenWithProgids` on each suffix, `Applications\<launcher>.exe` for the name | Per user, no elevation. Does not set itself as the default -- that is `UserChoice`, which nothing here writes. Written by `--setup`; undone by `--remove`, which leaves other apps' values on the same suffixes alone. |
+| COM `IShellLinkW` / `IPersistFile` (raw `ctypes`) | Start Menu and Startup shortcuts, and the editor's Start Menu shortcut (`SetArguments` carries its flag) | Written by `--setup` / first run of the exe; undone by `--remove`. |
+| `winreg`, `HKCU\Software\Classes` | "Open with" for images and recordings: a ProgID for images and one for recordings, `OpenWithProgids` on each suffix, `Applications\<launcher>.exe` for the name | Per user, no elevation. Does not set itself as the default -- that is `UserChoice`, which nothing here writes. Written by `--setup`; undone by `--remove`, which leaves other apps' values on the same suffixes alone. |
 | `shell32.SHChangeNotify(SHCNE_ASSOCCHANGED)` | telling Explorer the associations changed | "Open with" updates at once rather than after sign-in. |
 | `Windows.Media.Ocr` via `powershell.exe` | Hide sensitive | On-device. The image goes to a temp `.bmp`, which is deleted after the call. Needs an OCR language installed; greyed with the reason if not. |
 | Self-relocation to `%LOCALAPPDATA%\snipux` | the standalone exe survives a Downloads cleanup | First run only. |

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QIcon, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QWidget
 
@@ -41,6 +41,7 @@ from snipux.marks import ToolStyle
 # Reverse of tokens.SHORTCUTS ("P" -> "pen"), so a button can look up its own
 # key by tool name instead of every button re-scanning the forward mapping.
 _TOOL_SHORTCUT_KEYS = {tool: key for key, tool in design.tokens.SHORTCUTS.items()}
+_TOOL_SHORTCUT_KEYS[design.tokens.SELECT_TOOL] = design.tokens.SELECT_KEY
 
 # tokens.SHORTCUTS keyed by Qt.Key code rather than letter (SNX-47), so a
 # QKeyEvent.key() is looked up directly instead of going through
@@ -49,6 +50,7 @@ _TOOL_SHORTCUT_KEYS = {tool: key for key, tool in design.tokens.SHORTCUTS.items(
 _SHORTCUT_KEY_CODES = {
     getattr(Qt.Key, f"Key_{letter}"): tool for letter, tool in design.tokens.SHORTCUTS.items()
 }
+_SELECT_KEY_CODE = getattr(Qt.Key, f"Key_{design.tokens.SELECT_KEY}")
 _REDACTION_KEY_CODE = getattr(Qt.Key, f"Key_{design.tokens.REDACTION_KEY}")
 
 
@@ -87,11 +89,15 @@ def _tool_tooltip(tool: str) -> str:
     than beside a dash leading nowhere.
     """
     name = design.tokens.TOOL_NAMES.get(tool, _tool_label(tool))
-    if _family_of(tool) == "redact":
-        key = design.tokens.REDACTION_KEY
-    else:
-        key = _TOOL_SHORTCUT_KEYS.get(tool, "")
+    key = _tool_key(tool)
     return f"{name} — {key}" if key else name
+
+
+def _tool_key(tool: str) -> str:
+    """The key that reaches `tool`, or "" for one without."""
+    if _family_of(tool) == "redact":
+        return design.tokens.REDACTION_KEY
+    return _TOOL_SHORTCUT_KEYS.get(tool, "")
 
 
 def _bar_keys() -> list[str]:
@@ -116,8 +122,10 @@ class _Notch(QWidget):
     It means one thing -- this slot has more -- so only a slot with more
     carries one: the two families, and the watermark, whose more is where
     the mark goes and how strongly. A child of the slot rather than a hit
-    test inside it: a press on the notch is delivered here, so it opens the
-    menu and never also presses the slot underneath.
+    test inside it: a press on the notch is delivered here, and never also
+    presses the slot underneath. On a family slot it opens the menu only
+    once the slot's tool is armed; before that it arms it, as the rest of
+    the slot does (`FloatingBar._on_slot_clicked`).
 
     It answers to more of the corner than the triangle covers (#77): the
     spec's 9px box was missed often enough that the menu seemed not to open
@@ -927,6 +935,9 @@ class FloatingBar(_Chrome):
     # on Qt's tooltip timer -- see `ToolHintStrip`.
     toolHovered = pyqtSignal(str)
     toolUnhovered = pyqtSignal()
+    # The same for a control that is not a tool: what it says about itself.
+    # Leaving one is `toolUnhovered` too.
+    controlHovered = pyqtSignal(str)
 
     UNDO_SHORTCUT = "Ctrl+Z"
     REDO_SHORTCUT = "Ctrl+Shift+Z"
@@ -1052,13 +1063,16 @@ class FloatingBar(_Chrome):
         else:
             self._chip.hide()
 
-        for slot in design.tokens.STILLS_SLOTS:
+        slots = list(design.tokens.STILLS_SLOTS)
+        if self._trailing == "done":
+            slots.insert(0, design.tokens.SELECT_TOOL)
+        for slot in slots:
             tool = self._family_choice.get(slot, slot)
             button = _IconButton(_tool_glyph(tool), self._slot_tooltip(slot, tool), name=tool)
             button.clicked.connect(lambda checked=False, s=slot: self._on_slot_clicked(s))
             if slot in design.tokens.FAMILIES:
                 notch = button.add_notch(self._NOTCH_TOOLTIPS[slot])
-                notch.clicked.connect(lambda s=slot: self.familyMenuRequested.emit(s))
+                notch.clicked.connect(lambda s=slot: self._on_slot_clicked(s))
                 button.rightClicked.connect(lambda s=slot: self.familyMenuRequested.emit(s))
             button.hovered.connect(self.toolHovered)
             button.unhovered.connect(self.toolUnhovered)
@@ -1108,6 +1122,43 @@ class FloatingBar(_Chrome):
         )
         self._clear_button.clicked.connect(self.clearRequested)
         layout.addWidget(self._clear_button)
+
+        # The controls the strip describes by their own words; a tool slot
+        # reports its tool instead, through `toolHovered`.
+        self._described = [
+            widget
+            for widget in (
+                self._copy_button, self._save_button, self._chip, self._style_dot,
+                self._watermark, self._undo_button, self._redo_button, self._clear_button,
+            )
+            if widget is not None
+        ]
+        for child in self.findChildren(QWidget):
+            child.installEventFilter(self)
+
+    def eventFilter(self, watched, event) -> bool:
+        """One description at a time: the strip under the bar gives it, so
+        Qt's own tooltip never opens over this row.
+
+        The strip was added because Qt's tooltips did not reliably appear on
+        an always-on-top frameless window. On Windows they do, and every
+        hover showed both. The text stays set on each control: it is what
+        the strip shows and what a screen reader is given.
+        """
+        kind = event.type()
+        if kind == QEvent.Type.ToolTip:
+            event.accept()
+            return True
+        if watched in getattr(self, "_described", ()):
+            if kind == QEvent.Type.Enter or (
+                # A press can change what the control says -- the watermark
+                # switching on -- with the pointer still on it.
+                kind == QEvent.Type.ToolTipChange and watched.underMouse()
+            ):
+                self.controlHovered.emit(watched.toolTip())
+            elif kind == QEvent.Type.Leave:
+                self.toolUnhovered.emit()
+        return super().eventFilter(watched, event)
 
     def set_destination(self, destination: str) -> None:
         """Put `destination` on the split button's face.
@@ -1222,6 +1273,11 @@ class FloatingBar(_Chrome):
         cannot be trusted. A click on an armed slot changed nothing at all,
         so opening the menu costs the first click none of its certainty --
         and the pointer is no longer sent to the notch alone to find it.
+
+        The notch comes here too. It used to open the menu whatever was
+        armed, so a first click that landed in that corner of the slot left
+        the old tool armed and a menu in the way.
+
         No pick is reported either: a pick closes the bar's menus, this one
         included.
         """
@@ -1258,6 +1314,9 @@ class FloatingBar(_Chrome):
         if tool is not None:
             self.select_tool(tool)
             return True
+        if key == _SELECT_KEY_CODE and design.tokens.SELECT_TOOL in self._tool_buttons:
+            self.select_tool(design.tokens.SELECT_TOOL)
+            return True
         if key == _REDACTION_KEY_CODE:
             self.cycle_redaction()
             return True
@@ -1285,7 +1344,8 @@ class FloatingBar(_Chrome):
         family = _family_of(tool)
         for slot, button in self._tool_buttons.items():
             button.set_active(slot in (tool, family))
-        self._style_dot.set_tool(tool)
+        # Select draws nothing: the dot is for whatever is selected with it.
+        self._style_dot.set_tool(None if tool == design.tokens.SELECT_TOOL else tool)
 
     @property
     def active_tool(self) -> str | None:
@@ -1303,6 +1363,11 @@ class FloatingBar(_Chrome):
     def set_style_preview(self, style: ToolStyle) -> None:
         """What the style dot shows: the active tool's style."""
         self._style_dot.set_style(style)
+
+    def set_style_tool(self, tool: str | None) -> None:
+        """What the style dot styles, where that is not the active tool: the
+        mark that is selected, or None for nothing."""
+        self._style_dot.set_tool(tool)
 
     def set_style_open(self, open_: bool) -> None:
         self._style_dot.set_open(open_)
@@ -1856,9 +1921,35 @@ class ToolHintStrip(_Chrome):
         self._hint.setStyleSheet(f"color: {design.color('TEXT_MUTED').name()};")
         layout.addWidget(self._hint)
 
-    def set_tool(self, tool: str) -> None:
+        # The key that reaches the tool, as Qt's tooltip used to say.
+        self._key = QLabel(self)
+        self._key.setFont(font)
+        self._key.setStyleSheet(f"color: {design.color('TEXT_PRIMARY').name()};")
+        layout.addWidget(self._key)
+
+    def set_tool(self, tool: str, *, hovered: bool = False) -> None:
+        """Name `tool`. `hovered` is for a slot under the pointer, which also
+        says what another click on it does."""
         self._pill.set_tool(tool)
-        self._hint.setText(design.tokens.TOOL_HINTS.get(tool, ""))
+        self._pill.show()
+        hint = design.tokens.TOOL_HINTS.get(tool, "")
+        family = _family_of(tool)
+        if hovered and family is not None:
+            hint = f"{hint} · {FloatingBar._FAMILY_TOOLTIP_TAILS[family]}"
+        self._hint.setText(hint)
+        self._key.setText(_tool_key(tool))
+        self._key.setVisible(bool(self._key.text()))
+        # The pill's new width reaches this layout only on the next pass of
+        # the event loop, and the host asks for `sizeHint` before that: the
+        # hint lost its last letter to the previous tool's shorter name.
+        self._pill.updateGeometry()
+        self.layout().invalidate()
+
+    def set_description(self, text: str) -> None:
+        """Say what a control that is not a tool does."""
+        self._pill.hide()
+        self._key.hide()
+        self._hint.setText(text)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)

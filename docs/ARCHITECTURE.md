@@ -31,12 +31,14 @@ and grab more than once (`docs/design/browser-capture.md`).
 ```text
 entry        handoff.py  ->  app.py (CLI, tray, controller)
                |
-views        chooser.py  overlay.py  flowbars.py  review.py  player.py
+views        editor.py  (holds review.py and player.py)
+             chooser.py  overlay.py  flowbars.py  review.py  player.py
              pin.py  history.py  settings.py  winchrome.py  glass.py
              toolbar.py  popovers.py  watermark.py  overlaychrome.py
              selectionframe.py  inklayers.py  loupe.py  sensitivecheck.py
+             annotate.py
                |
-model        shapes.py  marks.py  sensitive.py  textsnap.py
+model        shapes.py  marks.py  markedit.py  sensitive.py  textsnap.py
                |
 backends     capture.py  recording.py
                |
@@ -109,8 +111,12 @@ snipux/
   shapes.py         annotation data model and flattening renderer
   marks.py          ink layer and undo/redo, shared by overlay and review
   sensitive.py      finding things to hide (passwords, keys) in recognised text
+  gif.py            a GIF encoder, where there is no system ffmpeg
   textsnap.py       snapping the highlighter to lines of text
-  review.py         the optional post-capture window
+  editor.py         the editor window: every open screenshot and recording
+  annotate.py       drawing on a document: the canvas and bar review and player share
+  markedit.py       a mark's handles, and copies of it moved, resized or restyled
+  review.py         the image editor, a page of that window
   player.py         recording player, trim and export
   pin.py            a snip pinned on top of the screen
   history.py        the history panel of recent copies and saves
@@ -165,10 +171,6 @@ the model do not import it: a recorder is handed what it needs as
   writes directly. `handoff.py` imports only the standard library, so
   nothing comes with it, but the two constants belong somewhere both can
   reach without pointing up.
-- **`settings.py` imports `player.py`** for `export_availability()`, to
-  grey the GIF destination with the player's wording. That question, with
-  `system_ffmpeg()` and `EXPORT_UNAVAILABLE` (which `app.py` also takes
-  from the player), belongs in `ffmpeg.py`, below the views.
 - **`output.py` imports `setup_desktop.py`**, inside `save_image()`, for
   the filename pattern.
 - **Private names cross modules.** `review.py`, `player.py` and

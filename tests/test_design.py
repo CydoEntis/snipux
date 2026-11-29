@@ -602,3 +602,43 @@ class TestThereIsOneGreen:
             mean_sat = sum(s for _, s in hues) / len(hues)
             assert abs(mean_hue - accent_hue) < 6, f"snipux-{size}.png hue {mean_hue}"
             assert abs(mean_sat - accent_sat) < 25, f"snipux-{size}.png sat {mean_sat}"
+
+
+class TestContrast:
+    """Settings, the editor and the history are read, not glanced at: text on
+    them has WCAG's 4.5:1, and the shape of a control 3:1."""
+
+    @staticmethod
+    def _ratio(a: str, b: str) -> float:
+        def luminance(value):
+            parts = [channel / 255 for channel in QColor(value).getRgb()[:3]]
+            r, g, b_ = (
+                p / 12.92 if p <= 0.03928 else ((p + 0.055) / 1.055) ** 2.4 for p in parts
+            )
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b_
+
+        low, high = sorted((luminance(a), luminance(b)))
+        return (high + 0.05) / (low + 0.05)
+
+    @pytest.mark.parametrize(
+        "token,grounds",
+        [
+            ("TEXT_MUTED", ("WINDOW_BG", "CHROME_BG", "CONTROL_BG", "ROW_HOVER")),
+            ("TEXT_NOTE", ("WINDOW_BG", "CHROME_BG", "CONTROL_BG", "ROW_HOVER")),
+            ("TEXT_FAINT", ("WINDOW_BG", "CHROME_BG", "CONTROL_BG")),
+            ("TEXT_SECTION", ("WINDOW_BG", "CHROME_BG")),
+            ("TEXT_DISABLED", ("WINDOW_BG", "CHROME_BG", "CONTROL_BG")),
+        ],
+    )
+    def test_text_can_be_read(self, token, grounds):
+        for ground in grounds:
+            ratio = self._ratio(getattr(tokens.Win, token), getattr(tokens.Win, ground))
+            assert ratio >= 4.5, f"{token} on {ground} is {ratio:.2f}:1"
+
+    @pytest.mark.parametrize("token", ["TOGGLE_OFF", "RADIO_RING", "FOCUS_RING", "ICON_IDLE", "FIELD_BORDER"])
+    def test_a_control_can_be_seen(self, token):
+        for ground in ("WINDOW_BG", "CHROME_BG"):
+            assert self._ratio(getattr(tokens.Win, token), getattr(tokens.Win, ground)) >= 3
+
+    def test_disabled_still_looks_different_from_enabled(self):
+        assert self._ratio(tokens.Win.TEXT_SECONDARY, tokens.Win.TEXT_DISABLED) >= 1.8
