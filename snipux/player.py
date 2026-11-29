@@ -1822,10 +1822,12 @@ class Exporter(QObject):
 
     Video goes source -> `QMediaPlayer` -> `QVideoSink` -> `QVideoFrameInput`
     -> `QMediaRecorder`, with every frame's timestamp rebased so the output
-    starts at zero rather than at the in-point. Playing the range in real
-    time is the cost of this pipeline: a 20-second export takes about
-    twenty seconds, which is why the window reports progress rather than
-    freezing.
+    starts at zero rather than at the in-point.
+
+    The range is played far faster than real time: the player hands over
+    every frame it decodes however late it is, so the rate asked for is only
+    a ceiling and what is slowest -- the decoder, or the encoder -- sets the
+    pace. Where that is the encoder, playing stops until it has caught up.
 
     Sound comes through `_SoundFeed`, and only where there is some: an audio
     input attached and never fed stops the recorder finishing the file.
@@ -1835,15 +1837,21 @@ class Exporter(QObject):
     finished = pyqtSignal(str)              # written path
     failed = pyqtSignal(str)
 
-    # Private, and the whole reason this class has a signal it does not
-    # expose: `QVideoSink.videoFrameChanged` is emitted on the decoder's own
-    # QThread, and QMediaRecorder refuses everything -- record(), its
-    # settings, sendVideoFrame() -- when it is touched from anywhere but the
-    # thread it lives on, reporting "Operation not permitted" and stopping
-    # after a single frame. Emitting a signal from the decoder thread to a
-    # slot on this object queues the work onto the main thread, which is the
-    # supported way to cross that boundary.
+    # QMediaRecorder refuses everything -- record(), its settings,
+    # sendVideoFrame() -- when it is touched from anywhere but the thread it
+    # lives on, and a frame is decoded on another. PyQt queues
+    # `videoFrameChanged` across to `_on_frame`, and that must stay so: a
+    # slot run on the decoder's own thread deadlocks with the first call
+    # here that waits for that thread to stop.
     _frames_pending = pyqtSignal()
+
+    # From faster than most things decode, down to what is worth the pauses.
+    _PLAY_RATE = 16.0
+    _SLOWEST_RATE = 2.0
+    # Frames decoded and not yet written: the clip is paused at the first,
+    # and goes on at the second. Whole frames, 33 MB of one at 4K.
+    _HOLD_AT = 8
+    _GO_ON_AT = 3
 
     def __init__(
         self,
@@ -1873,6 +1881,8 @@ class Exporter(QObject):
         self._pending: list = []
         self._queue: list = []
         self._ended = False
+        self._rate = self._PLAY_RATE
+        self._waiting = False           # paused for what is written to catch up
         self._recorder = None
         self._written = self._part
         self._sound: _SoundFeed | None = None
@@ -1959,8 +1969,31 @@ class Exporter(QObject):
     def _play(self) -> None:
         if not self._loaded or not self._sound_settled:
             return
+        self._player.setPlaybackRate(self._rate)
         self._player.setPosition(int(self._start * 1000))
         self._player.play()
+
+    def _waiting_to_be_written(self) -> int:
+        return len(self._queue)
+
+    def _keep_pace(self) -> None:
+        """Pause the source while more is decoded than written, and not a
+        moment longer. Never by holding up the thread that decodes: every
+        call that stops a player waits for that thread, with the one lock
+        its Python slots need."""
+        if self._done or self._ended:
+            return
+        behind = self._waiting_to_be_written() + len(self._pending)
+        if not self._waiting and behind >= self._HOLD_AT:
+            self._waiting = True
+            self._player.pause()
+            # It goes on delivering for a moment after that, and what it
+            # delivers then is held: less of it, the less far ahead it runs.
+            self._rate = max(self._SLOWEST_RATE, self._rate / 2)
+            self._player.setPlaybackRate(self._rate)
+        elif self._waiting and behind <= self._GO_ON_AT:
+            self._waiting = False
+            self._player.play()
 
     def _adopt_source_rate(self) -> None:
         """Encode at the rate the source was recorded at, when it says.
@@ -2036,11 +2069,8 @@ class Exporter(QObject):
         return self._format_cache
 
     def _on_frame(self, frame) -> None:
-        """Decoder thread. Copies pixels out and hands them over; nothing else.
-
-        Everything that talks to the recorder happens in `_pump` instead --
-        see `_frames_pending`.
-        """
+        """Copies pixels out and hands them over; nothing else. Everything
+        that talks to the recorder happens in `_pump`."""
         if self._done or self._ended or not frame.isValid():
             return
         # The frame's own timestamp, not the player's position: the player
@@ -2061,7 +2091,6 @@ class Exporter(QObject):
             return
         if not self._wants(position):
             return
-
         image = frame.toImage().convertToFormat(QImage.Format.Format_RGB32)
         if image.isNull():
             return
@@ -2070,19 +2099,22 @@ class Exporter(QObject):
         # for later reads memory the decoder has moved on from, which
         # crashed the process outright rather than merely corrupting a frame.
         self._pending.append((position, image.copy()))
+        # Here as well as where one is written: the frames already on their
+        # way are all taken before the first of them is.
+        self._keep_pace()
         self._frames_pending.emit()
 
     def _wants(self, position: float) -> bool:
-        """Decoder thread. Whether the frame at `position` (seconds into the
+        """Whether the frame at `position` (seconds into the
         source) is one to write."""
         return True
 
     def _inked(self, image: QImage) -> QImage:
-        """Main thread. The frame with the marks on it."""
+        """The frame with the marks on it."""
         return render(image, self._marks) if self._marks else image
 
     def _pump(self) -> None:
-        """Main thread. Builds real video frames and feeds the recorder."""
+        """Builds real video frames and feeds the recorder."""
         from PyQt6.QtMultimedia import QVideoFrame
 
         while self._pending and not self._done:
@@ -2100,9 +2132,13 @@ class Exporter(QObject):
             row_bytes = image.width() * 4
             bits = frame.bits(0)
             bits.setsize(frame.mappedBytes(0))
-            for y in range(image.height()):
-                start = y * stride
-                bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
+            if stride == row_bytes == image.bytesPerLine():
+                size = row_bytes * image.height()
+                bits[0:size] = image.constBits().asstring(size)
+            else:
+                for y in range(image.height()):
+                    start = y * stride
+                    bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
             frame.unmap()
 
             frame.setStartTime(offset_us)
@@ -2121,6 +2157,7 @@ class Exporter(QObject):
             if not self._video_input.sendVideoFrame(self._queue[0]):
                 return          # back-pressure; readyToSendVideoFrame retries
             self._queue.pop(0)
+        self._keep_pace()
         # Only once every frame is in, and all of the sound. Stopping with
         # frames still queued left them out, and the end of the clip with
         # them.
@@ -2243,8 +2280,7 @@ class GifExporter(Exporter):
     # ffmpeg's own two numbers here -- see `FfmpegExporter._arguments`.
     _RATE = 15
     _MAX_WIDTH = 640
-    # Frames decoded and not yet written: the clip is paused at the first,
-    # and goes on at the second. A megabyte each.
+    # Scaled down before they wait: a megabyte each.
     _HOLD_AT = 60
     _GO_ON_AT = 20
 
@@ -2257,10 +2293,9 @@ class GifExporter(Exporter):
         )
         self._next_at = 0.0
         self._last_at = self._start
-        self._waiting = False
         self._frames: queue.SimpleQueue = queue.SimpleQueue()
         self._thread: threading.Thread | None = None
-        self._written_one.connect(self._go_on)
+        self._written_one.connect(self._keep_pace)
         self._closed.connect(self._on_closed)
 
     def _open_output(self) -> None:
@@ -2296,17 +2331,11 @@ class GifExporter(Exporter):
             self._frames.put((image, max(0.0, position - self._start)))
             span = max(0.001, self._end - self._start)
             self.progressed.emit(min(1.0, (position - self._start) / span))
-            if self._frames.qsize() >= self._HOLD_AT and not self._waiting:
-                self._waiting = True
-                self._player.pause()
         if self._ended and not self._pending:
             self._stop()
 
-    def _go_on(self) -> None:
-        if self._waiting and not self._done and self._frames.qsize() <= self._GO_ON_AT:
-            self._waiting = False
-            if not self._stop_requested:
-                self._player.play()
+    def _waiting_to_be_written(self) -> int:
+        return self._frames.qsize()
 
     def _stop(self) -> None:
         if self._done or self._stop_requested:

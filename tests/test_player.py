@@ -1404,6 +1404,70 @@ class TestTheSoundOfAnExportWithoutFfmpeg:
         exporter._sound_timer.stop()
 
 
+class TestAnExportThatRunsAhead:
+    """More decoded than written: the source waits, and then goes on."""
+
+    def test_it_is_paused_slowed_and_started_again(self, tmp_path):
+        calls = []
+
+        class _Source:
+            def pause(self):
+                calls.append("pause")
+
+            def play(self):
+                calls.append("play")
+
+            def stop(self):
+                pass
+
+            def setPlaybackRate(self, rate):  # noqa: N802 - Qt spelling
+                calls.append(rate)
+
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
+        )
+        exporter._player = _Source()
+        exporter._recorder = _Recorder()
+        exporter._video_input = _Input()
+        exporter._video_input.open = False
+        picture = _picture(width=8, height=6)
+
+        for number in range(exporter._HOLD_AT + 3):
+            exporter._pending.append((number / 30, picture))
+            exporter._keep_pace()
+            exporter._pump()
+        assert calls == ["pause", exporter._PLAY_RATE / 2]
+
+        exporter._video_input.open = True
+        exporter._drain()
+
+        assert calls[2:] == ["play"]
+        assert len(exporter._video_input.sent) == exporter._HOLD_AT + 3
+
+    def test_the_rate_has_a_floor(self, tmp_path):
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
+        )
+        rates = []
+        exporter._player = type(
+            "P", (),
+            {
+                "pause": lambda s: None, "play": lambda s: None,
+                "setPlaybackRate": lambda s, rate: rates.append(rate),
+            },
+        )()
+
+        for _ in range(8):
+            exporter._pending = [None] * exporter._HOLD_AT
+            exporter._keep_pace()
+            exporter._pending = []
+            exporter._keep_pace()
+
+        assert rates[-1] == exporter._SLOWEST_RATE
+
+
 class TestAGifWithoutFfmpeg:
     """`GifExporter` past the decoder."""
 
@@ -1414,7 +1478,11 @@ class TestAGifWithoutFfmpeg:
             TrimState(duration=10.0, start=2.0, end=3.0),
         )
         exporter._player = type(
-            "P", (), {"stop": lambda s: None, "pause": lambda s: None, "play": lambda s: None}
+            "P", (),
+            {
+                name: lambda *_: None
+                for name in ("stop", "pause", "play", "setPlaybackRate")
+            },
         )()
         exporter.said = []
         exporter.finished.connect(lambda path: exporter.said.append(("finished", path)))

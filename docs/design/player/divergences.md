@@ -82,13 +82,14 @@ together. So the fallback `Exporter` takes its frames from a player and its
 sound from a `QAudioDecoder`, cut to the same range and counted from the same
 in-point (`_SoundFeed`), and the recorder writes the two as they come.
 
-## 5. Export runs in real time
+## 5. Without `ffmpeg`, an export is played, fast
 
-Playing the trimmed range through a `QMediaPlayer` is what produces the frames,
-so a twenty-second export takes about twenty seconds. The window reports
-progress rather than pretending otherwise. (Only without a system ffmpeg, which
-is not bound to it.) Decoding faster than real time would
-mean driving the demuxer directly, which Qt does not expose.
+Playing the trimmed range through a `QMediaPlayer` is what produces the frames.
+It is played at many times its speed: the player hands over every frame it
+decodes however late it is (measured at 1x to 64x, none missing), so what is
+slowest of decoding and encoding sets the pace. A ten-second 1080p60 clip takes
+about five seconds. It is paused, and its rate halved, whenever more than a few
+frames are waiting to be encoded, because a frame is megabytes.
 
 ## 6. The player is a page of the editor window
 

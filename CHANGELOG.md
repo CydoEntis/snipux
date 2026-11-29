@@ -26,6 +26,9 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Exporting without ffmpeg is several times faster.** It took as long as the
+  clip plays.
+
 - **Settings, the editor and the history work without a mouse and with a screen
   reader**: every control says what it is, Tab shows where it is, and history
   cards and hide-list rows answer Enter. Grey text and switches that are off are
