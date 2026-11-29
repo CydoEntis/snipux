@@ -85,7 +85,9 @@ handoff already names elsewhere — "a control that opens a menu it can't act
 on is a lie" — so the options that cannot work are disabled and say why,
 exactly as `RECORD_DISABLED_MODES` already does on the record side.
 
-Windows gets all three.
+Windows gets all three: the microphone through Qt, and the computer's own
+sound through WASAPI loopback, which Qt does not offer. Each is greyed when
+there is no device for it.
 
 ### The choice is remembered
 

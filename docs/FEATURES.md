@@ -76,7 +76,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Record the pointer, or not, from the chooser row as well as
       Settings (Linux; Windows' recorder has no cursor option)
 - [x] `done` Microphone audio in recordings (Windows)
-- [ ] `later` Desktop (system) sound on Windows -- Qt cannot capture it without a new dependency
+- [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg
 
 ## Desktop integration
