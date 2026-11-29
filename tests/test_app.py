@@ -9285,6 +9285,36 @@ class TestSnipRequestProtocol:
         assert client.stdout.read().strip() == "Delivery.ACKNOWLEDGED"
         assert heard == [editor]
 
+    def test_the_ack_outlives_a_launcher_slow_to_read_it(self, tmp_path):
+        # A resident that hangs up first takes the ack with it on Windows,
+        # so the launcher is the one that does.
+        name = f"snipux-test-slow-{tmp_path.name}"
+        server = app.QLocalSocketTransport(name)
+        assert server.try_claim()
+        heard = []
+        server.listen(lambda: None, lambda: None, lambda path: None, heard.append)
+        root = Path(__file__).resolve().parent.parent
+        code = (
+            f"import sys, time; sys.path.insert(0, {str(root)!r}); "
+            "from PyQt6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
+            "from snipux import app, handoff; "
+            f"s = app.QLocalSocketTransport({name!r})._connect(); "
+            "s.write(handoff.EDITOR_REQUESTS['image']); s.waitForBytesWritten(1000); "
+            "time.sleep(1); "
+            "print(s.state() == s.LocalSocketState.ConnectedState, "
+            "bool(s.bytesAvailable()) or s.waitForReadyRead(5000), bytes(s.readAll()))"
+        )
+        client = subprocess.Popen(
+            [sys.executable, "-c", code], cwd=root, stdout=subprocess.PIPE, text=True
+        )
+        deadline = time.monotonic() + 30
+        while client.poll() is None and time.monotonic() < deadline:
+            QApplication.processEvents()
+            QTest.qWait(10)
+
+        assert client.stdout.read().strip() == f"True True {handoff.ACK!r}"
+        assert heard == ["image"]
+
     @skip_on_windows(
         "Same nested-wait timing gap test_a_real_request_is_delivered "
         "documents for the snip byte -- an editor request goes through the "
