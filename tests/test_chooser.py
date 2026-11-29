@@ -22,7 +22,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QToolTip, QWidget
 
 from snipux import chooser as chooser_module
-from snipux import flowbars as flowbars_module
+from snipux.flowbars import reopenguard
 from snipux.chooser import (
     _AFTER_ROWS,
     _MenuRow,
@@ -1653,7 +1653,7 @@ class TestClickingTheChipClosesTheMenu:
     def _over_the_chip(monkeypatch, chooser):
         chip = chooser.row.mode_chip
         centre = chip.mapToGlobal(QPoint(chip.width() // 2, chip.height() // 2))
-        monkeypatch.setattr(flowbars_module.QCursor, "pos", staticmethod(lambda: centre))
+        monkeypatch.setattr(reopenguard.QCursor, "pos", staticmethod(lambda: centre))
 
     def test_the_dismissing_press_does_not_reopen_it(self, monkeypatch):
         chooser = Chooser(parent=None)
@@ -1689,7 +1689,7 @@ class TestClickingTheChipClosesTheMenu:
         # Dismissed by a click well away from the chip -- on the frozen
         # frame, say. The next click on the chip is a real one.
         monkeypatch.setattr(
-            flowbars_module.QCursor, "pos", staticmethod(lambda: QPoint(4000, 4000))
+            reopenguard.QCursor, "pos", staticmethod(lambda: QPoint(4000, 4000))
         )
         chooser._on_menu_closed()
 
