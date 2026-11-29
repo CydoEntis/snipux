@@ -30,6 +30,28 @@ more depth. Where they disagree, `CLAUDE.md` wins.
 - One file, one responsibility. A module that has grown two is a refactor
   ticket, not a reason to add a third.
 
+## Size and shape
+
+`tests/test_code_shape.py` fails on a file over 500 lines or a function over 50
+(docstrings and comments count, as they are read too). Those are ceilings; aim
+for half. What was over when the limits came in is listed in
+`tests/code_shape_baseline.json`, and can only get shorter or leave it.
+
+- **Slices.** A feature is a package: `snipux/player/` holds the player's
+  window, its rail, its exporters. The package's `__init__.py` names what others
+  may use, and nothing else is imported from outside.
+- **Split by reason to change**, not by line count. Painting changes with the
+  design; input with behaviour; state with the rules; I/O with the OS. Four
+  reasons are four files.
+- **Prefer an object that owns its state** over a mixin on a window that owns
+  everything. A collaborator takes what it needs, reports with signals or return
+  values, and can be tested without the window. A mixin is for Qt event
+  overrides several widgets share, as `annotate.AnnotationTools` is.
+- **A long function is a list of steps**: name each step and call them in order.
+  A long `if` chain on a key or a kind is a table.
+- **Constructors wire, they do not work.** `__init__` sets state and calls
+  `_build_...` methods.
+
 ## Coordinates
 
 The sharpest edge in this codebase. Every value that is a position or size

@@ -174,6 +174,32 @@ has only DejaVu Sans, and on Windows, whose text rasteriser is different. So:
   same on both runners. A test must never call real Windows OCR, a real
   recorder or a real `ffmpeg`.
 
+## Size and shape
+
+`tests/test_code_shape.py` enforces the first two, and `docs/CODE-STANDARDS.md`
+has the long version.
+
+- **No massive files.** 500 lines at most, and under 300 is the aim. A file that
+  would pass it is split first, then changed.
+- **No fat functions.** 50 lines at most, and under 25 is the aim. One function
+  does one thing, at one level of abstraction.
+- **Vertical slices.** Code is grouped by feature, not by kind: what a feature
+  needs -- its views, state and I/O -- sits together in one package, and a
+  feature's package does not reach into another's privates. Only what two
+  features really share is shared.
+- **Separation of concerns.** Painting, input, state and side effects are
+  different files. State lives in the object that owns it, not in a window that
+  holds everything.
+- **KISS.** The simplest thing that works. No layer, option or abstraction
+  before there are two real uses for it.
+- **Readable over clever.** A name that says what it is beats a comment that
+  explains it. Guard clauses beat nesting.
+- **Comments only where they make sense**: a reason the code cannot show. Never
+  what the next line does.
+- New code meets this from the start. Old code that does not is in
+  `tests/code_shape_baseline.json`, which may only shrink: leave a file you
+  touch no bigger than you found it.
+
 ## Conventions
 
 - **Python 3.10+, PyQt6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
