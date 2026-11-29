@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
+
 from PyQt6.QtCore import QObject, QRect
 from PyQt6.QtMultimedia import QVideoFrame, QVideoFrameInput
 
@@ -68,11 +71,20 @@ class RegionCropWorker(QObject):
     frame early or late.
     """
 
-    def __init__(self, frame_input: QVideoFrameInput, pixel_rect: QRect):
+    def __init__(
+        self,
+        frame_input: QVideoFrameInput,
+        pixel_rect: QRect,
+        on_first_frame: Callable[[float], None] | None = None,
+    ):
         super().__init__()
         self._frame_input = frame_input
         self._pixel_rect = pixel_rect
+        # Told when the frame that becomes the recording's first arrived,
+        # on `time.perf_counter`, so its sound can start there too.
+        self._on_first_frame = on_first_frame
         self._pending: QVideoFrame | None = None
+        self._arrived_at = 0.0
         self._ready = False
         self._paused = False
         # The most recent frame's own startTime() -- the clock pause()/
@@ -94,6 +106,7 @@ class RegionCropWorker(QObject):
             if end_time >= 0:
                 frame.setEndTime(end_time - self._pause_offset_us)
         self._pending = frame
+        self._arrived_at = time.perf_counter()
         if self._ready:
             self._send_pending()
 
@@ -107,17 +120,19 @@ class RegionCropWorker(QObject):
         self._pending = None
         self._pause_started_at = self._last_frame_time
 
-    def resume(self) -> None:
+    def resume(self) -> int:
         """The counterpart to `pause()`: fold how long that span lasted
         into `_pause_offset_us`, which `on_frame` subtracts from every
-        later frame's timestamp.
+        later frame's timestamp. Returns it, in microseconds: the sound has
+        to leave out exactly as much.
         """
+        span = 0
         if self._pause_started_at >= 0 and self._last_frame_time >= 0:
-            self._pause_offset_us += max(
-                0, self._last_frame_time - self._pause_started_at
-            )
+            span = max(0, self._last_frame_time - self._pause_started_at)
+        self._pause_offset_us += span
         self._pause_started_at = -1
         self._paused = False
+        return span
 
     def on_ready_to_send(self) -> None:
         self._ready = True
@@ -127,4 +142,7 @@ class RegionCropWorker(QObject):
     def _send_pending(self) -> None:
         frame, self._pending = self._pending, None
         self._ready = False
-        self._frame_input.sendVideoFrame(crop_frame(frame, self._pixel_rect))
+        taken = self._frame_input.sendVideoFrame(crop_frame(frame, self._pixel_rect))
+        if taken and self._on_first_frame is not None:
+            self._on_first_frame(self._arrived_at)
+            self._on_first_frame = None

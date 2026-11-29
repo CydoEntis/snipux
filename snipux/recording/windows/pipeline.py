@@ -14,6 +14,8 @@ from typing import Any
 from PyQt6.QtCore import QUrl
 from PyQt6.QtMultimedia import QMediaFormat, QMediaRecorder
 
+from .sound import SystemSound
+
 
 @dataclass(frozen=True)
 class Factories:
@@ -35,19 +37,28 @@ class Destination:
     media_format: QMediaFormat
 
 
+@dataclass(frozen=True)
+class Audio:
+    """What a recording's sound comes from: one of these, or neither."""
+
+    microphone: Any = None
+    system: SystemSound | None = None
+
+
 class Pipeline(ABC):
     """One recording in progress. `errors` is the list both Qt objects
     report into, checked once by `start()` and again by whoever stops it."""
 
     screen_capture: Any
     recorder: Any
-    # Held for the recording's lifetime: a session does not keep its input
-    # alive, and a collected one ends the audio track without a word.
-    audio_input: Any
 
-    def __init__(self, destination: Destination, errors: list[str]):
+    def __init__(self, destination: Destination, audio: Audio, errors: list[str]):
         self._destination = destination
         self._errors = errors
+        # Held for the recording's lifetime: a session does not keep its input
+        # alive, and a collected one ends the audio track without a word.
+        self.audio_input = audio.microphone
+        self.system_sound = audio.system
 
     @abstractmethod
     def start(self) -> None:
@@ -71,6 +82,19 @@ class Pipeline(ABC):
         recorder.setMediaFormat(self._destination.media_format)
         recorder.setOutputLocation(QUrl.fromLocalFile(self._destination.path))
         return recorder
+
+    def _attach_audio(self, session) -> None:
+        if self.audio_input is not None:
+            session.setAudioInput(self.audio_input)
+        if self.system_sound is not None:
+            session.setAudioBufferInput(self.system_sound.buffer_input)
+            # Early, so its device is open by the first frame.
+            self.system_sound.start()
+
+    def _finish_sound(self) -> None:
+        """Before the recorder stops: it takes nothing afterwards."""
+        if self.system_sound is not None:
+            self.system_sound.finish()
 
     def _is_paused(self) -> bool:
         return self.recorder.recorderState() == QMediaRecorder.RecorderState.PausedState

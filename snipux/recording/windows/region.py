@@ -5,7 +5,7 @@ from __future__ import annotations
 from PyQt6.QtCore import QRectF, Qt
 
 from .crop import rect_to_screen_pixels, screen_for_rect
-from .pipeline import Destination, Factories, Pipeline, unwind_failed_start, wire_errors
+from .pipeline import Audio, Destination, Factories, Pipeline, unwind_failed_start, wire_errors
 from .region_worker import RegionCropWorker
 
 
@@ -39,10 +39,10 @@ class RegionPipeline(Pipeline):
         rect: QRectF,
         factories: Factories,
         destination: Destination,
-        audio_input,
+        audio: Audio,
         errors: list[str],
     ):
-        super().__init__(destination, errors)
+        super().__init__(destination, audio, errors)
         # The screen the region is on, not the primary one. These two
         # calls are a pair: `setScreen()` below decides which monitor's
         # pixels arrive, and this geometry/DPR decides where in them to
@@ -62,9 +62,11 @@ class RegionPipeline(Pipeline):
         self.encode_session = factories.capture_session()
         self.frame_input = factories.video_frame_input()
         self.recorder = self._build_recorder(factories)
-        self.worker = RegionCropWorker(self.frame_input, pixel_rect)
+        self.worker = RegionCropWorker(
+            self.frame_input, pixel_rect,
+            on_first_frame=None if audio.system is None else audio.system.begin,
+        )
         self.worker_thread = factories.thread()
-        self.audio_input = audio_input
 
     def start(self) -> None:
         wire_errors(self.screen_capture, self.recorder, self._errors)
@@ -86,6 +88,7 @@ class RegionPipeline(Pipeline):
             # opened and never finalised: no moov atom, so unplayable and
             # zero use to anyone who found it. GnomeScreencastBackend's
             # _start_piece already unwinds this way.
+            self._finish_sound()
             unwind_failed_start(self.screen_capture, self.recorder, self._destination.path)
             self._end_worker()
             raise RuntimeError(f"qt-native: {self._errors[0]}")
@@ -109,10 +112,9 @@ class RegionPipeline(Pipeline):
         self.capture_session.setScreenCapture(self.screen_capture)
         self.capture_session.setVideoSink(self.video_sink)
         self.encode_session.setVideoFrameInput(self.frame_input)
-        if self.audio_input is not None:
-            # On the encoding session, beside the cropped frames: the
-            # capture session only feeds the sink and never reaches a file.
-            self.encode_session.setAudioInput(self.audio_input)
+        # On the encoding session, beside the cropped frames: the capture
+        # session only feeds the sink and never reaches a file.
+        self._attach_audio(self.encode_session)
         self.encode_session.setRecorder(self.recorder)
 
     def _end_worker(self) -> None:
@@ -120,11 +122,14 @@ class RegionPipeline(Pipeline):
         self.worker_thread.wait()
 
     def pause(self) -> bool:
-        """Always succeeds without audio: the worker is the only thing
-        standing between `QScreenCapture` and the encoder, so pausing it --
-        simply not forwarding frames -- can't be refused.
+        """Always succeeds without a microphone: the worker is the only
+        thing standing between `QScreenCapture` and the encoder, so pausing
+        it -- simply not forwarding frames -- can't be refused. The
+        computer's own sound is paused the same way.
         """
         self.worker.pause()
+        if self.system_sound is not None:
+            self.system_sound.pause()
         if self.audio_input is None:
             return True
         # Verified for the same reason the full-screen path verifies: with
@@ -139,13 +144,15 @@ class RegionPipeline(Pipeline):
     def resume(self) -> None:
         if self.audio_input is not None:
             self.recorder.record()
-        self.worker.resume()
+        out_us = self.worker.resume()
+        if self.system_sound is not None:
+            self.system_sound.resume(out_us / 1_000_000)
 
     def stop(self) -> None:
         # Opposite order from start()'s wiring: stop new frames from
         # arriving first, then unwind the worker thread (so no crop is
-        # left mid-flight when the recorder goes away), then stop the
-        # recorder last. Stopping the recorder first would race a queued
+        # left mid-flight when the recorder goes away), then hand over the
+        # rest of the sound, then stop the recorder last. Stopping the recorder first would race a queued
         # frame still landing after encoding has ended.
         self.screen_capture.setActive(False)
         try:
@@ -153,4 +160,5 @@ class RegionPipeline(Pipeline):
         except TypeError:
             pass  # already disconnected -- nothing left to do
         self._end_worker()
+        self._finish_sound()
         self.recorder.stop()

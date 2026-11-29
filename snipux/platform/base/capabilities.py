@@ -5,6 +5,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
+from .sound import SoundLost, SoundSource
+
 if TYPE_CHECKING:
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry
@@ -83,13 +85,21 @@ class Capabilities(ABC):
         when it can.
 
         Per source because `records_audio()` is one answer for all of them,
-        and Windows has two different ones: a microphone Qt can open, and
-        desktop sound it cannot. "off" is always available -- a recording
+        and Windows has two: whether there is a microphone, and whether there
+        is anything to play sound through. "off" is always available -- a recording
         with no audio track is something every recorder can make.
         """
         if source == "off" or self.records_audio():
             return ""
         return self.audio_unavailable_reason()
+
+    def open_computer_sound(self) -> SoundSource:
+        """Listen to what the computer is playing, on the calling thread.
+
+        Only where a recorder takes sound from here rather than recording
+        it itself: Windows. Raises `SoundLost` when nothing can be opened.
+        """
+        raise SoundLost("not supported on this platform")
 
     def can_pin(self) -> bool:
         """Whether a pin (SNX-83) can be placed at the selection's exact

@@ -9,7 +9,7 @@ from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtMultimedia import QMediaFormat, QMediaRecorder
 from PyQt6.QtWidgets import QApplication
 
-from snipux.recording import AUDIO_MIC, AUDIO_SYSTEM
+from snipux.recording import AUDIO_MIC
 from snipux.recording.windows import region, WindowsRecorderBackend
 from snipux.recording.windows.crop import screen_for_rect
 
@@ -436,12 +436,12 @@ class TestWindowsRecorderBackendAudio:
         with pytest.raises(RuntimeError, match="no microphone"):
             backend.start(None, self.PATH)
 
-    def test_desktop_sound_is_refused(self):
+    def test_a_source_nobody_knows_is_refused(self):
         backend = self._backend()
-        backend.set_audio_source(AUDIO_SYSTEM)
+        backend.set_audio_source("radio")
 
-        with pytest.raises(RuntimeError, match="system"):
-            backend.start(self.RECT, self.PATH)
+        with pytest.raises(RuntimeError, match="radio"):
+            backend.start(None, self.PATH)
 
     def test_stop_lets_go_of_the_audio_input(self):
         backend = self._backend()
