@@ -111,7 +111,7 @@ def find_hyprland_conflict(shortcut: str, *, config_dir: Path | None = None) -> 
     """
     path, lua = _binding_path(config_dir or hyprland_config_dir())
     try:
-        text = path.read_text() if path.exists() else ""
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
     except (OSError, UnicodeError):
         return None
     for action in (SNIP, RECORD):
@@ -167,7 +167,7 @@ def bind_hyprland_shortcut(
         return unbind_hyprland_shortcut(config_dir=config_dir, run=run, action=action)
     path, lua = _binding_path(config_dir or hyprland_config_dir())
     try:
-        original = path.read_text() if path.exists() else ""
+        original = path.read_text(encoding="utf-8") if path.exists() else ""
     except (OSError, UnicodeError) as exc:
         return f"Note: could not read {path}: {exc}"
     others = _others(original, action, shortcut, lua)
@@ -194,7 +194,7 @@ def _write_bind(path: Path, text: str, what: str, action: ShortcutAction, run) -
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         backup = _backup_before_edit(path)
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     except OSError as exc:
         return f"Note: could not write the Hyprland {action.noun} to {path}: {exc}"
     backed_up = f" (backup: {backup})" if backup is not None else ""
@@ -216,7 +216,7 @@ def hyprland_shortcut_is_set(
     """Whether `action` has a block in the Hyprland config."""
     for path, lua in _bound_files(config_dir or hyprland_config_dir()):
         try:
-            if block_in(path.read_text(), action, lua) is not None:
+            if block_in(path.read_text(encoding="utf-8"), action, lua) is not None:
                 return True
         except (OSError, UnicodeError):
             continue
@@ -233,12 +233,12 @@ def unbind_hyprland_shortcut(
     backups = []
     for path, lua in _bound_files(config_dir or hyprland_config_dir()):
         try:
-            original = path.read_text()
+            original = path.read_text(encoding="utf-8")
             updated, found = without_our_block(original, lua, action)
             if not found:
                 continue
             backup = _backup_before_edit(path)
-            path.write_text(updated)
+            path.write_text(updated, encoding="utf-8")
         except (OSError, UnicodeError) as exc:
             return f"Note: could not remove the Hyprland {action.noun} from {path}: {exc}"
         changed.append(path)

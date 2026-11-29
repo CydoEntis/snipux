@@ -27,7 +27,7 @@ def default_conflict(user_text: str, shortcut: str) -> str | None:
         return None
     for path in files:
         try:
-            text = path.read_text()
+            text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeError):
             continue
         conflict = binding_conflict(text, shortcut, lua=True)

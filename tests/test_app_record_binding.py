@@ -257,7 +257,7 @@ class TestWindowsRecordHotkeyIntegration:
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         record_calls = []
         monkeypatch.setattr(
@@ -334,7 +334,7 @@ class TestWindowsRecordHotkeyIntegration:
     def test_both_clashes_are_said_at_once(self, make_controller, monkeypatch):
         monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
-        monkeypatch.setattr(platform.current, "registered_shortcut", None, raising=False)
+        monkeypatch.setattr(type(platform.current), "registered_shortcut", None, raising=False)
         monkeypatch.setattr(platform.current, "holds_record_shortcut", lambda: False)
         monkeypatch.setattr(platform.current, "bind_shortcut", lambda shortcut=None: "No snip.")
         monkeypatch.setattr(

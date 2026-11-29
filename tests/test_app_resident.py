@@ -363,7 +363,7 @@ class TestTheQuitTimeUnbindDoesNotOutliveItsTest:
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
         monkeypatch.setattr(platform.current, "bind_shortcut", lambda shortcut=None: "")
         monkeypatch.setattr(
-            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         controller.install_hotkey_listener()
@@ -421,7 +421,7 @@ class TestWindowsHotkeyIntegration:
             or "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
 
@@ -447,7 +447,7 @@ class TestWindowsHotkeyIntegration:
         monkeypatch.setattr(
             platform.current, "bind_shortcut", lambda shortcut=None: clash_message
         )
-        monkeypatch.setattr(platform.current, "registered_shortcut", None, raising=False)
+        monkeypatch.setattr(type(platform.current), "registered_shortcut", None, raising=False)
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
         )
@@ -478,7 +478,7 @@ class TestWindowsHotkeyIntegration:
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         monkeypatch.setattr(
             QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
@@ -508,7 +508,7 @@ class TestWindowsHotkeyIntegration:
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
         controller = make_controller(

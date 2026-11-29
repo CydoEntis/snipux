@@ -213,7 +213,7 @@ class TestSnipFlag:
             lambda shortcut=None: "Bound Control+Alt+S to start a snip.",
         )
         monkeypatch.setattr(
-            platform.current, "registered_shortcut", "Control+Alt+S", raising=False
+            type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         calls = []
         monkeypatch.setattr(
