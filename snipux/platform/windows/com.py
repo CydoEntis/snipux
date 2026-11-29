@@ -1,4 +1,4 @@
-"""Just enough COM to write a shortcut, through bare `ctypes`.
+"""Just enough COM to write a shortcut and hear the speakers, through bare `ctypes`.
 
 COM identifies classes and interfaces by GUID, and calls methods by their
 slot in a vtable; ctypes has no notion of either.
@@ -12,10 +12,9 @@ import ctypes
 class GUID(ctypes.Structure):
     """The Win32 `GUID` struct (guiddef.h) -- ctypes has no symbolic
     version of this one either, same as every other struct hand-rolled in
-    this package and the capture backends. Used only to address the two COM classes/
-    interfaces `create_shortcut` needs (`CLSID_ShellLink`,
-    `IID_IShellLinkW`, `IID_IPersistFile`); nothing here parses an
-    arbitrary GUID at runtime.
+    this package and the capture backends. Used only to address the COM classes
+    and interfaces this package names; nothing here parses an arbitrary GUID
+    at runtime.
     """
 
     _fields_ = [
