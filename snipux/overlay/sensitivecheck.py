@@ -25,9 +25,10 @@ from dataclasses import dataclass
 from typing import Callable
 
 from PyQt6.QtCore import QObject, QRectF, pyqtSignal
-from PyQt6.QtGui import QImage
+from PyQt6.QtGui import QColor, QImage
 
-from snipux import log, sensitive
+from snipux import design, log, sensitive, setup_desktop
+from snipux.shapes import Redact
 
 
 @dataclass(eq=False)
@@ -189,3 +190,25 @@ def _already_covered(rect: QRectF, covers: list[QRectF]) -> bool:
         if overlap.width() * overlap.height() >= area * HIDE_ALREADY_COVERED:
             return True
     return False
+
+
+def hide_list() -> sensitive.CustomList:
+    """Read per capture, not once at start-up: editing the list in Settings
+    takes effect on the next one. Guarded because a capture must never fail
+    over a settings file -- the worst a broken list may cost is the boxes it
+    would have added.
+    """
+    try:
+        return sensitive.custom_list(setup_desktop.load_hide_list())
+    except OSError:
+        return sensitive.custom_list(None)
+
+
+def solid_box(rect: QRectF) -> Redact:
+    """What covers one found value, in the space `rect` is in."""
+    return Redact(
+        colour=QColor("#000000"),
+        stroke_width=design.tokens.Metric.STROKE_DEFAULT,
+        start=rect.topLeft(),
+        end=rect.bottomRight(),
+    )
