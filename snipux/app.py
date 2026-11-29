@@ -1934,6 +1934,12 @@ class AppController:
         # message somewhere has to ask.
         self._tray_wanted = setup_desktop.load_tray_toggles()["tray"]
 
+        # A downloaded update that came while a recording was running, and
+        # what looks for the moment it can be installed.
+        self._waiting_update: Path | None = None
+        self._update_timer = QTimer()
+        self._update_timer.setInterval(self._UPDATE_WAIT_MS)
+        self._update_timer.timeout.connect(self._install_waiting_update)
         self._balloon_timer = QTimer()
         self._balloon_timer.setSingleShot(True)
         self._balloon_timer.setInterval(self._BALLOON_MS)
@@ -3276,9 +3282,13 @@ class AppController:
         `opener` and `temp_dir` are passed only by tests, which must reach
         neither the network nor the real temp directory.
         """
-        busy = self._busy_with_a_recording()
-        if busy is not None:
-            self._report_shortcut(f"{busy} Update Snipux when it is done.")
+        if self._waiting_update is not None:
+            # Asked for again: now, if nothing is in the way of it.
+            busy = self._busy_with_a_recording()
+            if busy is not None:
+                self._report_shortcut(f"{busy} {self._UPDATE_WAITS}")
+                return
+            self._install_update(self._stop_waiting_for_update())
             return
         if self._update_download is not None:
             # A second click while the first is still arriving: two
@@ -3333,18 +3343,43 @@ class AppController:
                 "Could not download the update. Try again when you are online."
             )
             return
-        # Asked here too, and before installing rather than before the
-        # restart: on Windows installing is what starts the program that
-        # closes this one.
+        # Before installing rather than before the restart: on Windows
+        # installing is what starts the program that closes this one.
         busy = self._busy_with_a_recording()
         if busy is not None:
-            self._report_shortcut(
-                f"{busy} The update was not installed; pick Update again when "
-                "it is done."
-            )
+            self._waiting_update = Path(path)
+            self._update_timer.start()
+            self._report_shortcut(f"{busy} {self._UPDATE_WAITS}")
             return
+        self._install_update(Path(path))
+
+    # How often a waiting update looks whether it can go ahead.
+    _UPDATE_WAIT_MS = 3000
+    _UPDATE_WAITS = "Snipux updates itself when you are done with it."
+
+    def _stop_waiting_for_update(self) -> Path:
+        path, self._waiting_update = self._waiting_update, None
+        self._update_timer.stop()
+        return path
+
+    def _install_waiting_update(self) -> None:
+        """Install the update a recording held up, once that is over.
+
+        Not the moment it is: the recording is usually on screen then, in
+        the editor, and this was asked for minutes ago. So the overlay, the
+        editor and the finished bar all have to be gone too -- picking
+        Update again does not wait for those.
+        """
+        if self._busy_with_a_recording() is not None or any(
+            window is not None and window.isVisible()
+            for window in (self._overlay, self._editor, self._settings, self._recording_hud)
+        ):
+            return
+        self._install_update(self._stop_waiting_for_update())
+
+    def _install_update(self, path: Path) -> None:
         try:
-            going_ahead = platform.current.install_update(Path(path))
+            going_ahead = platform.current.install_update(path)
         except platform.UpdateError as exc:
             # The platform's own sentence: it knows whether this was a full
             # disk or a folder it may not write to, and what to do about it.

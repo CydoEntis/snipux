@@ -129,7 +129,7 @@ use it; the commit history has the detail.
   notice gives the full path.
 - **Quitting while recording saves the recording.** It was lost, and the
   recorder could go on running with nothing to stop it. The same goes for an
-  update, which now waits until you have finished, and for logging out.
+  update, which now installs itself once you have finished, and for logging out.
 - **A GIF that cannot be made leaves you the recording**, saved as a video,
   and finished GIFs are in Recent.
 - **A GNOME recording that ends by itself is noticed**, and what there is of

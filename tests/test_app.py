@@ -5670,7 +5670,7 @@ class TestQuittingWhileRecording:
         assert backend.stop_calls == [True] and self.quits
         assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
 
-    def test_an_update_is_not_downloaded_or_installed_meanwhile(
+    def test_an_update_installs_itself_once_it_is_over(
         self, make_controller, monkeypatch, tmp_path
     ):
         controller, _backend, said = self._recording(make_controller, monkeypatch)
@@ -5678,13 +5678,40 @@ class TestQuittingWhileRecording:
         monkeypatch.setattr(
             app.platform.current, "install_update", installed.append, raising=False
         )
+        update = tmp_path / "Snipux.AppImage"
+
+        controller._on_update_downloaded(update)
+        controller._install_waiting_update()
+        controller.install_available_update()
+
+        assert installed == [] and controller._update_timer.isActive()
+        assert len(said) == 2 and all("recording is running" in line for line in said)
+
+        controller._stop_recording()
+        controller._close_recording_bar()
+        controller._install_waiting_update()
+
+        assert installed == [update] and not controller._update_timer.isActive()
+
+    def test_a_waiting_update_lets_the_editor_be(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, _backend, _said = self._recording(make_controller, monkeypatch)
+        installed = []
+        monkeypatch.setattr(
+            app.platform.current, "install_update", installed.append, raising=False
+        )
+        controller._on_update_downloaded(tmp_path / "Snipux.AppImage")
+        controller._stop_recording()
+        controller._close_recording_bar()
+        controller.open_editor()
+
+        controller._install_waiting_update()
+        assert installed == []
 
         controller.install_available_update()
-        controller._on_update_downloaded(tmp_path / "Snipux.AppImage")
-
-        assert installed == []
-        assert controller._update_download is None
-        assert len(said) == 2 and all("recording is running" in line for line in said)
+        assert len(installed) == 1, "asked for again, it does not wait"
+        close_editor(controller)
 
 
 class TestTheBarStaysUpAfterARecordingLands:
