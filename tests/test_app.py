@@ -6652,7 +6652,7 @@ class TestAppControllerTrayMenu:
         controller.open_settings()
 
         try:
-            controller._settings.report_button.click()
+            controller._settings.nav.report_button.click()
         finally:
             controller._settings.close()
 
@@ -11314,7 +11314,7 @@ class TestRestartingIntoTheUpdate:
 
         assert [event[0] for event in events] == ["said"]
         assert "Quit Snipux" in events[0][1]
-        controller._settings._dirty = False
+        controller._settings.changes.dirty = False
         controller._settings.close()
 
     def test_an_editor_kept_open_leaves_this_one_listening(

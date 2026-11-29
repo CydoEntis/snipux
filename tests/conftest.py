@@ -233,6 +233,24 @@ def never_touch_the_real_desktop(monkeypatch):
     )
 
 
+@pytest.fixture
+def gnome_conflict_check(monkeypatch):
+    """Every test of Settings builds a `SettingsWindow`/`ConflictBanner`
+    against whatever OS actually runs pytest -- forcing
+    `HotkeyEventFilter.is_available()` off by default keeps that pinned to
+    GNOME's own behaviour (the AC these tests otherwise exist to protect,
+    "the Linux behaviour of this window is unchanged") regardless of that
+    host, rather than a `SettingsWindow()` on a Windows dev box silently
+    starting to probe a real, system-wide hotkey on every construction.
+    `test_app.py`'s `TestWindowsHotkeyIntegration` states this the same way,
+    explicitly, per test, rather than relying on it -- the handful of tests
+    that want the Windows path override it back to `True`.
+    """
+    from snipux.platform.windows import HotkeyEventFilter
+
+    monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+
+
 # What a test must never be able to reach: this machine's own home. Read
 # before any test runs, so the check in test_setup_desktop.py compares
 # against the real one rather than against a fixture's.

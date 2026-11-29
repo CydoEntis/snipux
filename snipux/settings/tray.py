@@ -1,0 +1,50 @@
+"""The Tray & startup page."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from .. import platform, setup_desktop
+from ..design import tokens
+from ..winchrome import SectionHeading
+from .pane import Pane
+from .rows import SwitchRow
+
+
+class TrayPane(Pane):
+    def __init__(self, config_dir: Path | None = None):
+        super().__init__(config_dir)
+        stored = setup_desktop.load_tray_toggles(config_dir)
+        # What is true, not what was last chosen here: the desktop's own
+        # startup settings change this as well.
+        try:
+            stored["startup"] = platform.current.starts_at_login()
+        except platform.UnimplementedPlatformError:
+            pass
+        self.rows: dict[str, SwitchRow] = {}
+        for identifier, label, note, default in tokens.TRAY_TOGGLES:
+            row = SwitchRow(label, note, stored.get(identifier, default))
+            row.switch.toggled.connect(self.edited)
+            self.rows[identifier] = row
+        self._fill(SectionHeading("Tray & startup"), *self.rows.values())
+
+    def values(self) -> dict:
+        return {
+            "tray_toggles": {key: row.switch.isChecked() for key, row in self.rows.items()}
+        }
+
+    def write(self, name: str, value, before) -> str:
+        # Only the ones changed. What "startup" shows comes from outside
+        # the config, and seeing it off is not the user turning it off.
+        changed = {key: on for key, on in value.items() if on != before[key]}
+        if "startup" in changed and not _set_start_at_login(changed["startup"]):
+            return "Snipux could not change whether it starts with the session."
+        saved = setup_desktop.save_tray_toggles(changed, self._config_dir)
+        return "" if saved else self.cannot_write()
+
+
+def _set_start_at_login(enabled: bool) -> bool:
+    try:
+        return platform.current.set_start_at_login(enabled)
+    except platform.UnimplementedPlatformError:
+        return False

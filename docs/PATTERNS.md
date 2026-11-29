@@ -31,7 +31,7 @@ overlay's instant Copy, a pin's right-click menu) uses that, never `app`.
    `UnimplementedPlatformError`. If one OS can't do it, the view greys the
    control *and says why*, instead of hiding it.
 3. **Does it need a setting?** Add a `load_<key>`/`save_<key>` pair in
-   `setup_desktop.py` (see `docs/STORAGE.md`) and a row in `settings.py`.
+   `config/` (see `docs/STORAGE.md`) and a control on a page in `settings/`.
 4. **Test it headless**, faking the platform where it matters.
 5. **Changelog line**, written for someone who uses the tool.
 
