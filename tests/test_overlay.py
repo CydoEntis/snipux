@@ -7063,7 +7063,7 @@ class TestInstantCapture:
 
 
 class TestCommitToRecord:
-    """SNX-122 AC: on the record side of the chooser, `_commit_selection`
+    """SNX-122 AC: on the record side of the chooser, `commit_selection`
     hands the rect off to `on_recording_requested` (absolute coordinates,
     None for Full screen) rather than running any of the stills-only
     `outcome` handling right below it.
@@ -7072,7 +7072,7 @@ class TestCommitToRecord:
     handoff's ready stage is the one place a recording can still be
     reframed, and the handles that reframe it are this window's, so the
     window stays up with the stills bar suppressed until `app.py` starts
-    the backend. See `_commit_selection`'s record branch.
+    the backend. See `commit_selection`'s record branch.
     """
 
     @pytest.fixture(autouse=True)
@@ -9576,7 +9576,7 @@ class TestOpenOverlay:
         ]
         other = next(member for member in members if member is not result)
         result.chooser.set_kind("record")
-        result._commit_selection(QRect(20, 20, 100, 80))
+        result.commit_selection(QRect(20, 20, 100, 80))
         assert result.recording.armed is True
 
         other.mousePressEvent(
@@ -9896,7 +9896,7 @@ class TestHideSensitiveText:
     def test_the_box_covers_the_value_in_window_coordinates(self, recognizer):
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -9914,7 +9914,7 @@ class TestHideSensitiveText:
     def test_the_label_is_left_visible(self, recognizer):
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -9923,7 +9923,7 @@ class TestHideSensitiveText:
     def test_the_recognizer_reads_the_selection_at_full_resolution(self, recognizer):
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -9938,7 +9938,7 @@ class TestHideSensitiveText:
         ]
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
         assert len(overlay.ink.marks) == 3
@@ -9954,7 +9954,7 @@ class TestHideSensitiveText:
         overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -9979,7 +9979,7 @@ class TestHideSensitiveText:
         said = []
         monkeypatch.setattr(overlay.notices, "say", lambda icon, text: said.append(text))
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -9995,7 +9995,7 @@ class TestHideSensitiveText:
         # built, when a toast has nowhere to show.
         self._failing(recognizer, monkeypatch)
         overlay = self._overlay()
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
         said = []
         monkeypatch.setattr(overlay.notices, "say", lambda icon, text: said.append(text))
@@ -10025,7 +10025,7 @@ class TestHideSensitiveText:
             overlay.hiding, "finish_unhidden_anyway", lambda reason: asked.append(reason) or False
         )
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10045,7 +10045,7 @@ class TestHideSensitiveText:
         overlay.chooser.set_after("instant")
         monkeypatch.setattr(overlay.hiding, "finish_unhidden_anyway", lambda reason: True)
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10064,7 +10064,7 @@ class TestHideSensitiveText:
             lambda reason: pytest.fail("asked about a snip that was checked"),
         )
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10073,7 +10073,7 @@ class TestHideSensitiveText:
     def test_nothing_is_read_when_the_toggle_is_off(self, recognizer):
         overlay = self._overlay(hide=False)
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10084,7 +10084,7 @@ class TestHideSensitiveText:
         overlay = self._overlay()
         overlay.chooser.set_kind("record")
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10094,7 +10094,7 @@ class TestHideSensitiveText:
         recognizer.available = False
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10105,7 +10105,7 @@ class TestHideSensitiveText:
         recognizer.words = [("Deploy", 10, 10, 60, 20), ("finished", 80, 10, 70, 20)]
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10115,10 +10115,10 @@ class TestHideSensitiveText:
     def test_selecting_the_same_text_again_does_not_stack_duplicate_boxes(self, recognizer):
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
 
         assert len(overlay.ink.marks) == 1
@@ -10132,7 +10132,7 @@ class TestHideSensitiveText:
         ]
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10149,7 +10149,7 @@ class TestHideSensitiveText:
         ]
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10164,7 +10164,7 @@ class TestHideSensitiveText:
         said = []
         overlay.notices.say = lambda icon, text: said.append(text)
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10190,7 +10190,7 @@ class TestHideSensitiveText:
         recognizer.words = [("Acme", 40, 20, 90, 30), ("Corporation", 140, 20, 200, 30)]
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10203,7 +10203,7 @@ class TestHideSensitiveText:
         ]
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10216,13 +10216,13 @@ class TestHideSensitiveText:
     def test_an_edit_takes_effect_on_the_next_capture(self, recognizer):
         recognizer.words = [("Acme", 40, 20, 90, 30)]
         overlay = self._overlay()
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
         assert overlay.ink.marks == ()
 
         setup_desktop.save_hide_list(["Acme"], [], [])
         again = self._overlay()
-        again._commit_selection(self.SELECTION)
+        again.commit_selection(self.SELECTION)
         _settle_sensitive_check(again)
 
         assert len(again.ink.marks) == 1
@@ -10231,7 +10231,7 @@ class TestHideSensitiveText:
         setup_desktop.save_hide_list([], [], [])
         overlay = self._overlay()
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
 
@@ -10249,7 +10249,7 @@ class TestHideSensitiveText:
             setup_desktop.load_hide_list()
         # The capture itself must still finish: the loader is the only thing
         # allowed to know the file is broken.
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
 
     def test_the_toggle_is_seeded_from_and_saved_to_config(self, recognizer):
@@ -10290,7 +10290,7 @@ class TestHideSensitiveText:
         overlay = self._overlay()
 
         # Returning at all is the point: the recogniser has not answered.
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         assert overlay.ink.marks == ()
         recognizer.release()
@@ -10301,7 +10301,7 @@ class TestHideSensitiveText:
         recognizer.hold()
         overlay = self._shown(self._overlay())
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         assert overlay.notices.toast.isVisible()
         assert overlay.notices.toast._text_label.text() == "Checking for sensitive text\u2026"
@@ -10316,7 +10316,7 @@ class TestHideSensitiveText:
         recognizer.words = [("Deploy", 10, 10, 60, 20)]
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         assert overlay.notices.toast.isVisible()
 
         recognizer.release()
@@ -10330,7 +10330,7 @@ class TestHideSensitiveText:
     ):
         recognizer.hold()
         overlay = self._overlay()
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         self._shown(overlay)
 
@@ -10346,7 +10346,7 @@ class TestHideSensitiveText:
         overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         assert copied == []
         assert overlay.isVisible()
@@ -10364,7 +10364,7 @@ class TestHideSensitiveText:
         recognizer.hold()
         overlay = self._shown(self._overlay())
         overlay.delivery.on_captured = lambda image, path: None
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         if press == "copy button":
             overlay.bar.copyRequested.emit()
@@ -10390,7 +10390,7 @@ class TestHideSensitiveText:
         overlay = self._shown(self._overlay())
         saved = []
         overlay.delivery.on_captured = lambda image, path, **facts: saved.append((image, path))
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         overlay.bar.saveRequested.emit()
 
@@ -10407,7 +10407,7 @@ class TestHideSensitiveText:
         pinned = []
         overlay = self._shown(self._overlay())
         overlay.delivery.on_pin_requested = lambda image, rect: pinned.append(QImage(image))
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         overlay.bar.pinRequested.emit()
 
@@ -10424,7 +10424,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         overlay.bar.copyRequested.emit()
 
         recognizer.release()
@@ -10442,7 +10442,7 @@ class TestHideSensitiveText:
         overlay = self._shown(self._overlay())
         overlay.delivery.on_captured = lambda image, path: pytest.fail("a cancelled snip was captured")
         overlay.chooser.set_after("instant")
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
@@ -10456,10 +10456,10 @@ class TestHideSensitiveText:
     def test_a_second_commit_during_a_check_starts_no_second_recognition(self, recognizer):
         recognizer.hold()
         overlay = self._overlay()
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _wait_until(lambda: len(recognizer.calls) == 1)
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         assert len(recognizer.calls) == 1
         recognizer.release()
@@ -10470,11 +10470,11 @@ class TestHideSensitiveText:
     def test_another_selection_committed_during_a_check_is_read_after_it(self, recognizer):
         recognizer.hold()
         overlay = self._overlay()
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _wait_until(lambda: len(recognizer.calls) == 1)
         elsewhere = QRect(600, 400, 400, 300)
 
-        overlay._commit_selection(elsewhere)
+        overlay.commit_selection(elsewhere)
 
         # Never two at once: the second waits for the first to come back.
         assert len(recognizer.calls) == 1
@@ -10500,7 +10500,7 @@ class TestHideSensitiveText:
         said = []
         monkeypatch.setattr(overlay.notices, "say", lambda icon, text: said.append(text))
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
 
         assert overlay.ink.marks == ()
@@ -10509,7 +10509,7 @@ class TestHideSensitiveText:
     # -- a selection that is not the one that was read ----------------------
 
     def _read(self, overlay, rect=None):
-        overlay._commit_selection(self.SELECTION if rect is None else rect)
+        overlay.commit_selection(self.SELECTION if rect is None else rect)
         _settle_sensitive_check(overlay)
 
     def test_a_copy_after_the_frame_grew_reads_what_it_took_in(self, recognizer, monkeypatch):
@@ -10582,7 +10582,7 @@ class TestHideSensitiveText:
         recognizer.hold()
         overlay = self._shown(self._overlay())
         overlay.delivery.on_captured = lambda image, path: None
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         overlay.bar.copyRequested.emit()
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
 
@@ -10596,7 +10596,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay(hide=False))
         overlay.delivery.on_captured = lambda image, path: None
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
 
         overlay.bar.copyRequested.emit()
@@ -10650,7 +10650,7 @@ class TestHideSensitiveText:
 
     def test_turning_it_on_reads_the_selection_already_made(self, recognizer):
         overlay = self._shown(self._overlay(hide=False))
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         overlay.chooser.hideSensitiveChanged.emit(not overlay.chooser.hide_sensitive)
         assert recognizer.calls == []
@@ -10676,7 +10676,7 @@ class TestHideSensitiveText:
         recognizer.hold()
         overlay = self._shown(self._overlay())
         overlay.delivery.on_captured = lambda image, path: None
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
         overlay.bar.copyRequested.emit()
 
         overlay.chooser.set_hide_sensitive(False)
@@ -11230,7 +11230,7 @@ class TestReuseLastRegionPreselectsIt:
 
     def test_an_abandoned_selection_is_not_remembered(self):
         # Why this is recorded at `delivery._report` and not at
-        # `_commit_selection`: a rectangle dragged, reconsidered and
+        # `commit_selection`: a rectangle dragged, reconsidered and
         # cancelled is not what anyone means by "the last region".
         overlay = self._overlay()
         overlay.set_selection(QRect(200, 300, 640, 480))
@@ -14175,7 +14175,7 @@ class TestTheCursorInvitesTheDrag:
         overlay.chooser.set_mode("Region")
 
         overlay.set_selection(QRect(100, 100, 300, 200))
-        overlay._apply_idle_cursor()
+        overlay.apply_idle_cursor()
 
         assert overlay.cursor().shape() == Qt.CursorShape.ArrowCursor
 
@@ -15659,7 +15659,7 @@ class TestASaveDoesNotHoldTheOverlayOpen:
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda *a, **k: True)
         overlay, events = self._overlay(after="instant")
 
-        overlay._commit_selection(self.SELECTION)
+        overlay.commit_selection(self.SELECTION)
 
         assert events == ["dismissed"]
         _kind, _image, path, facts = self._finish(writing, events)

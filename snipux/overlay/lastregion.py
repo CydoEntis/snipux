@@ -78,7 +78,7 @@ class LastRegion(OverlayPart):
         usable, _reason = self.usable()
         if usable is None:
             return
-        self.window._commit_selection(self.window.desk.to_local_rect(usable).toRect())
+        self.window.commit_selection(self.window.desk.to_local_rect(usable).toRect())
 
     def remember(self) -> None:
         """Write down the rectangle a snip came from -- once a capture has really

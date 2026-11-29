@@ -135,15 +135,15 @@ class DelayedCapture(OverlayPart):
             # Dragged out but never committed, over a picture that was not
             # the one asked for.
             window.set_selection(None)
-        window._show_again()
+        window.showing.show_again()
         window.notices.say("timer", str(error))
 
     def _open_over(self, frame: Frame, region: QRectF | None) -> None:
         window = self.window
         window.replace_frame(frame)
-        window._show_again()
+        window.showing.show_again()
         if region is not None:
-            window._commit_selection(window.desk.to_local_rect(region).toRect())
+            window.commit_selection(window.desk.to_local_rect(region).toRect())
         else:
             window.picking.dispatch(self._mode)
 

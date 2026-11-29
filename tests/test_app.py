@@ -8395,7 +8395,7 @@ class TestACaptureIsConfirmed:
         controller.start_capture()
         said = self._reported(controller, monkeypatch)
 
-        controller._overlay._commit_selection(QRect(10, 10, 100, 80))
+        controller._overlay.commit_selection(QRect(10, 10, 100, 80))
 
         assert said == ["Copied to clipboard"]
 
@@ -11455,7 +11455,7 @@ class TestARefusedRecordingAnswersNo:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        overlay._commit_selection(QRect(10, 20, 60, 40))
+        overlay.commit_selection(QRect(10, 20, 60, 40))
 
         assert overlay.recording.armed is False
         assert overlay.chooser.tab.isVisible()

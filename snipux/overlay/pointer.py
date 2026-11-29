@@ -200,7 +200,7 @@ class Pointer(OverlayPart):
                 else Qt.CursorShape.CrossCursor
             )
         else:
-            window._apply_idle_cursor()
+            window.apply_idle_cursor()
 
     def release(self, event: QMouseEvent) -> None:
         if event.button() != Qt.MouseButton.LeftButton:

@@ -106,7 +106,7 @@ class Picking(OverlayPart):
             tokens.LAST_REGION_MODE: self.window.last_region.select,
         }.get(mode, self._begin_region)
         begin()
-        self.window._apply_idle_cursor()
+        self.window.apply_idle_cursor()
 
     def _begin_region(self) -> None:
         """Nothing to arm: the frame already takes a drag. But over the
@@ -153,7 +153,7 @@ class Picking(OverlayPart):
             return
         self.window_armed = False
         self.hovered_window = None
-        self.window._commit_selection(self.window.desk.to_local_rect(rect).toRect())
+        self.window.commit_selection(self.window.desk.to_local_rect(rect).toRect())
 
     def _select_full_screen(self) -> None:
         """The whole of the monitor being worked on, at once: there is one, or
@@ -163,7 +163,7 @@ class Picking(OverlayPart):
         # `placement.bounds` should resolve against.
         self.window.selection.anchor = None
         rect = self.window.placement.active_monitor()
-        self.window._commit_selection(self.window.desk.to_local_rect(rect).toRect())
+        self.window.commit_selection(self.window.desk.to_local_rect(rect).toRect())
 
     def take_hovered_window(self) -> bool:
         """Commit the window Window mode is previewing, as a click on it would, and
@@ -179,7 +179,7 @@ class Picking(OverlayPart):
         self.window_armed = False
         self.hovered_window = None
         self.window.selection.anchor = None
-        self.window._commit_selection(rect)
+        self.window.commit_selection(rect)
         return True
 
     def _enter_monitor_mode(self) -> None:
@@ -206,7 +206,7 @@ class Picking(OverlayPart):
         # No drag, so no anchor: the monitor's own rect is what
         # `placement.bounds` should resolve against.
         self.window.selection.anchor = None
-        self.window._commit_selection(self.window.desk.to_local_rect(monitor).toRect())
+        self.window.commit_selection(self.window.desk.to_local_rect(monitor).toRect())
 
     def leave_monitor_mode(self) -> None:
         """Back to the chooser, having captured nothing, rather than out of the
@@ -216,7 +216,7 @@ class Picking(OverlayPart):
         self.hovered_monitor = None
         self.window.chooser.reopen()
         self.window.choosing.sync()
-        self.window._apply_idle_cursor()
+        self.window.apply_idle_cursor()
         self.window.update()
 
     def _select_browser_tab(self) -> None:
@@ -253,4 +253,4 @@ class Picking(OverlayPart):
         )
         if usable.isEmpty():
             return
-        self.window._commit_selection(self.window.desk.to_local_rect(usable).toRect())
+        self.window.commit_selection(self.window.desk.to_local_rect(usable).toRect())

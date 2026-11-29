@@ -22,7 +22,7 @@ class Notices(OverlayPart):
         # one click, and is up for as long as the window is, whatever is
         # selected or armed.
         self.close_button = _CloseButton(window)
-        self.close_button.clicked.connect(window._cancel)
+        self.close_button.clicked.connect(window.cancel)
         self.close_button.hide()
 
     def place(self) -> None:

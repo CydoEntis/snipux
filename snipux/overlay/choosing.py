@@ -39,7 +39,7 @@ class Choosing(OverlayPart):
         # A mode with nothing left to aim at: Browser, and Full screen on a
         # desk with one monitor (`Chooser._fires_immediately`).
         chooser.fireImmediately.connect(self.on_mode)
-        chooser.cancelled.connect(self.window._cancel)
+        chooser.cancelled.connect(self.window.cancel)
 
     def _seed_destination(self) -> None:
         """Connected after the seeds, not before: seeding is adopting what is
@@ -169,7 +169,7 @@ class Choosing(OverlayPart):
             and not window.picking.window_armed
             and not window.region_drag.is_active
         ):
-            window._commit_selection(window.selection.rect)
+            window.commit_selection(window.selection.rect)
             return
         # The bar is gated on the kind, and the size chip words itself by it.
         window.bar_host.sync()

@@ -77,7 +77,7 @@ class Keyboard(OverlayPart):
             window.set_selection(None)
             window.chooser.reopen()
             window.choosing.sync()
-            window._apply_idle_cursor()
+            window.apply_idle_cursor()
         else:
             window.close()
 
@@ -241,7 +241,7 @@ class Keyboard(OverlayPart):
             # this window recalled. Enter asks for the recording; it never
             # means a screenshot here.
             if not window.picking.take_hovered_window():
-                window._commit_selection(window.selection.rect)
+                window.commit_selection(window.selection.rect)
         else:
             window.delivery.copy_from_key()
         return True

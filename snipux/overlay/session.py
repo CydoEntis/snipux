@@ -98,7 +98,7 @@ class Session(OverlayPart):
             window.set_selection(None)
             window.chooser.reopen()
         window.choosing.sync()
-        window._apply_idle_cursor()
+        window.apply_idle_cursor()
 
     def _keeps_recalled(self, other: OverlayWindow) -> bool:
         """A rectangle this window recalled as it opened is the one thing

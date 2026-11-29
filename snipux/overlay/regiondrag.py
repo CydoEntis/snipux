@@ -69,7 +69,7 @@ class RegionDrag(OverlayPart):
                 window.desk.to_absolute_rect(QRectF(rect)),
             )
         else:
-            window._commit_selection(rect)
+            window.commit_selection(rect)
 
     def _waits_for_delay(self) -> bool:
         """Dragging without picking a mode first is picking Region, and the
@@ -89,4 +89,4 @@ class RegionDrag(OverlayPart):
         """
         self.anchor = None
         self.window.set_selection(None)
-        self.window._apply_idle_cursor()
+        self.window.apply_idle_cursor()
