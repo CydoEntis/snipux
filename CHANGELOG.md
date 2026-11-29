@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.6.1 — 2026-11-29
+
 ### Changed
 
 - **Updating has a window.** Check for updates opens it, and everything happens
