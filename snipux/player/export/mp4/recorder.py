@@ -150,9 +150,14 @@ class Mp4Recorder(QObject):
 
     def drain(self) -> None:
         while self._queue and not self._stopped:
-            if not self.video_input.sendVideoFrame(self._queue[0]):
-                return          # back-pressure; readyToSendVideoFrame retries
-            self._queue.pop(0)
+            # Off the queue first: sending one can fail the export, and that
+            # empties the queue before this has the answer.
+            frame = self._queue.pop(0)
+            if not self.video_input.sendVideoFrame(frame):
+                if not self._stopped:
+                    # back-pressure; readyToSendVideoFrame retries
+                    self._queue.insert(0, frame)
+                return
         self.drained.emit()
 
     # -- finishing -------------------------------------------------------------

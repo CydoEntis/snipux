@@ -29,6 +29,12 @@ use it; the commit history has the detail.
 - **Save As… works in the editor.** The button reported an internal error.
 - **A rare crash of the running Snipux**, when something connected to it and was
   slow to say what it wanted.
+- **The countdown's "1" leaves the screen before a recording starts.** It stayed
+  in the middle of the region until you pressed Stop.
+- **A recording that cannot be exported to MP4 says so** where Snipux could stop
+  with an error instead.
+- **A settings file edited by hand cannot stop Snipux working.** A value that
+  makes no sense is ignored, whatever it is.
 
 ## 1.5.0 — 2026-11-28
 

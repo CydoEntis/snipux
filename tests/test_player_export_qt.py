@@ -79,6 +79,22 @@ class TestAnExportWithoutFfmpeg:
         assert len(export._recorder.video_input.sent) == 3
         export._recorder._finish_timer.stop()
 
+    @pytest.mark.parametrize("accepted", [True, False])
+    def test_a_recorder_that_fails_on_a_frame_fails_the_export_only(
+        self, export, accepted
+    ):
+        recorder = export._recorder
+
+        def send(frame):
+            recorder.failed.emit("the encoder gave up")
+            return accepted
+
+        recorder.video_input.sendVideoFrame = send
+        self._feed(export, 2.0, 2.1)
+
+        assert export.said == [("failed", "the encoder gave up")]
+        assert recorder.waiting == 0
+
     def test_it_waits_for_a_finished_file(self, export, tmp_path, monkeypatch):
         whole = []
         monkeypatch.setattr(mp4_recorder, "mp4_is_finalised", lambda path: bool(whole))
