@@ -149,7 +149,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         footer.edit_button.clicked.connect(self._toggle_annotating)
         footer.folder_button.clicked.connect(self.show_in_folder)
         footer.save_button.clicked.connect(self.save)
-        footer.save_as_button.clicked.connect(self.save_as)
+        footer.save_as_button.clicked.connect(self._choose_save_path)
         footer.copy_button.clicked.connect(self.copy)
 
     # -- what it holds ---------------------------------------------------
@@ -282,6 +282,10 @@ class ReviewWindow(AnnotationTools, WinWindow):
         if path is None or saving.image_format(path) not in saving.writable_formats():
             return self.save_as()
         return self._write(path)
+
+    def _choose_save_path(self) -> None:
+        # `clicked` carries a bool, which `save_as` would take for a path.
+        self.save_as()
 
     def save_as(self, path: Path | str | None = None) -> Path | None:
         """Write the snip where the user picks. Returns the path, or None if

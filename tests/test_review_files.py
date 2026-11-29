@@ -105,6 +105,18 @@ class TestExport:
         colours = {reloaded.pixelColor(x, 20).name() for x in range(20, 180)}
         assert "#ff0000" in colours, "the rectangle should be in the exported pixels"
 
+    def test_the_button_asks_where_to_save(self, monkeypatch, tmp_path):
+        chosen = tmp_path / "chosen.png"
+        monkeypatch.setattr(
+            QFileDialog, "getSaveFileName", lambda *args, **kwargs: (str(chosen), "")
+        )
+        window = ReviewWindow(make_image())
+
+        window.footer_bar.save_as_button.click()
+
+        assert chosen.is_file()
+
+
 
 class TestSave:
     """`save()` writes back to the file this snip already came from, in its

@@ -7,6 +7,7 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **Save As… works in the editor.** The button reported an internal error.
 - **A rare crash of the running Snipux**, when something connected to it and was
   slow to say what it wanted.
 
