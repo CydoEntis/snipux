@@ -5186,6 +5186,139 @@ class TestAGifThatIsNotMade:
         assert kept.read_bytes() == b"the take"
 
 
+class _TroubledBackend(FakeRecordingBackend):
+    """A recorder with something to say, and parts to hand over."""
+
+    def __init__(self, *, pause_error=None, warnings=(), parts=(), sound=()):
+        error = RecordingPartsError("Shell stopped", parts, sound) if parts else None
+        super().__init__(can_pause=True, stop_error=error)
+        self._pause_error = pause_error
+        self.warnings = list(warnings)
+
+    def pause(self):
+        if self._pause_error is not None:
+            raise self._pause_error
+        return super().pause()
+
+    def take_warning(self):
+        return self.warnings.pop(0) if self.warnings else None
+
+
+class TestARecorderInTrouble:
+    def _recording(self, make_controller, monkeypatch, backend):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([backend]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
+        _backend, path, _after = controller._active_recording
+        Path(path).write_bytes(b"the take")
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        return controller, said
+
+    def test_a_pause_that_raises_stops_and_keeps_the_recording(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        # It raised out of the slot: the bar went on counting a recording
+        # that had ended, and every later press raised again.
+        backend = _TroubledBackend(pause_error=RuntimeError("Shell said no"))
+        controller, said = self._recording(make_controller, monkeypatch, backend)
+
+        controller._on_pause_clicked()
+
+        assert backend.stop_calls == [True]
+        assert controller._active_recording is None
+        assert len(list(tmp_path.glob("*.mp4"))) == 1
+        assert "Shell said no" in said[0]
+
+    def test_a_warning_is_shown_as_it_happens(self, make_controller, monkeypatch):
+        backend = _TroubledBackend(warnings=["The sound stopped."])
+        controller, said = self._recording(make_controller, monkeypatch, backend)
+        backend.warnings = ["The sound stopped."]
+
+        controller._on_recording_tick()
+        controller._on_recording_tick()
+
+        assert said == ["The sound stopped."]
+
+    def test_a_warning_from_the_stop_is_shown_too(self, make_controller, monkeypatch):
+        backend = _TroubledBackend()
+        controller, said = self._recording(make_controller, monkeypatch, backend)
+        backend.warnings = ["The recording is silent."]
+
+        controller._stop_recording()
+
+        assert "The recording is silent." in said
+
+    def test_the_one_piece_of_a_stop_that_failed_is_kept_with_its_sound(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        pieces = tmp_path / "pieces"
+        pieces.mkdir()
+        video, sound = pieces / "rec.webm", pieces / "rec.mp4.audio1.mka"
+        video.write_bytes(b"picture")
+        sound.write_bytes(b"sound")
+        backend = _TroubledBackend(parts=[str(video)], sound=[str(sound)])
+        controller, said = self._recording(make_controller, monkeypatch, backend)
+
+        controller._stop_recording()
+
+        (kept,) = tmp_path.glob("*.webm")
+        (heard,) = tmp_path.glob("*.mka")
+        assert (kept.read_bytes(), heard.read_bytes()) == (b"picture", b"sound")
+        assert heard.stem == f"{kept.stem} (sound)"
+        assert len(said) == 1
+        assert str(kept) in said[0] and "Shell stopped" in said[0]
+
+    def test_pieces_go_to_the_recovered_folder_when_theirs_refuses(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        blocked = tmp_path / "a-file"
+        blocked.write_text("not a folder")
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
+        )
+        pieces = tmp_path / "pieces"
+        pieces.mkdir()
+        parts = [pieces / "one.webm", pieces / "two.webm"]
+        for part in parts:
+            part.write_bytes(part.name.encode())
+        backend = _TroubledBackend(parts=[str(part) for part in parts])
+        controller, said = self._recording(make_controller, monkeypatch, backend)
+
+        controller._stop_recording()
+
+        kept = sorted(path.read_bytes() for path in app._recovered_folder().iterdir())
+        assert kept == [b"one.webm", b"two.webm"]
+        assert str(app._recovered_folder()) in said[0]
+
+    def test_pieces_do_not_replace_those_of_an_earlier_recording(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_filename_pattern", lambda: "clip"
+        )
+        (tmp_path / "clip (part 1).webm").write_bytes(b"earlier")
+        pieces = tmp_path / "pieces"
+        pieces.mkdir()
+        parts = [pieces / "one.webm", pieces / "two.webm"]
+        for part in parts:
+            part.write_bytes(b"new")
+        backend = _TroubledBackend(parts=[str(part) for part in parts])
+        controller, _said = self._recording(make_controller, monkeypatch, backend)
+
+        controller._stop_recording()
+
+        assert (tmp_path / "clip (part 1).webm").read_bytes() == b"earlier"
+        assert (tmp_path / "clip (part 1) (2).webm").read_bytes() == b"new"
+
+
 class TestQuittingWhileRecording:
     """Quit, an update and the session ending all used to leave the only
     copy of the recording for the next launch to delete."""
@@ -8762,6 +8895,9 @@ class TestTheHotkeyCannotBeLeftDead:
         class Backend:
             stops_off_thread = False
 
+            def take_warning(self):
+                return None
+
             def stop(self):
                 pass
 
@@ -9636,8 +9772,8 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
 
         self._stop_and_meanwhile(controller, backend, lambda: None)
 
-        assert len(list(tmp_path.glob("*(part 1).webm"))) == 1
-        assert len(said) == 1 and "saved separately" in said[0]
+        (kept,) = tmp_path.glob("*.webm")
+        assert len(said) == 1 and str(kept) in said[0]
 
     def test_quitting_during_the_stop_waits_for_the_file_before_landing_it(
         self, make_controller, monkeypatch, tmp_path

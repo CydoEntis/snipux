@@ -4334,6 +4334,7 @@ class AppController:
         `_report_shortcut` already uses for "no tray to hang a message on"
         (SNX-54), applied here so that combination is never silent.
         """
+        self._report_recorder_warning()
         # A recorder that has died is not recording, whatever the clock
         # says. Nothing used to look: the bar went on counting until Stop,
         # which then called the wreckage a saved recording.
@@ -4360,6 +4361,13 @@ class AppController:
             print(f"Snipux is recording -- {text}")
 
         self._check_recording_disk_space()
+
+    def _report_recorder_warning(self) -> None:
+        if self._active_recording is None:
+            return
+        warning = self._active_recording[0].take_warning()
+        if warning is not None:
+            self._report_shortcut(warning)
 
     def _check_recording_disk_space(self) -> None:
         """Stop the active recording if the filesystem its temp file is
@@ -4429,7 +4437,15 @@ class AppController:
             self._recording_paused_at = None
             self._recording_paused = False
         else:
-            if not backend.pause():
+            try:
+                paused = backend.pause()
+            except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+                # On GNOME a pause ends a piece, and a screencast that has
+                # died cannot be ended. There is nothing left running.
+                self._report_shortcut(f"Pausing the recording failed: {exc}")
+                self._stop_recording()
+                return
+            if not paused:
                 # Qt's own `QMediaRecorder.pause()` is allowed to do
                 # nothing where the backend beneath it can't honour it --
                 # `WindowsRecorderBackend.pause()` already checked
@@ -4533,7 +4549,7 @@ class AppController:
                         after = "save"
             except RecordingPartsError as exc:
                 stopped = False
-                self._keep_recording_parts(exc.parts)
+                self._keep_recording_parts(exc)
             except Exception as exc:  # noqa: BLE001 - reported, not swallowed
                 self._report_failed_take("Stopping the recording failed", exc, path)
                 stopped = False
@@ -4547,6 +4563,7 @@ class AppController:
                         landed = self._land_recording(path, after, reason=reason)
                     except Exception as exc:  # noqa: BLE001 - reported, not swallowed
                         self._report_failed_take("Saving the recording failed", exc, path)
+            self._report_recorder_warning()
         finally:
             self._active_recording = None
             self._stopping_recording = False
@@ -4637,59 +4654,81 @@ class AppController:
         self._rebuild_recent_menu()
         self._report_shortcut(f"{what}: {exc}. What was recorded is at {kept}")
 
-    def _keep_recording_parts(self, parts: list[str]) -> None:
-        """A paused recording whose pieces could not be joined: save each
-        into the recordings folder on its own, numbered, rather than lose
-        any. Each piece is a whole, playable recording of its stretch.
+    def _keep_recording_parts(self, error: RecordingPartsError) -> None:
+        """A recording whose pieces could not be joined, or whose last one
+        could not be ended: save each into the recordings folder on its
+        own, numbered, rather than lose any. Each piece is a recording of
+        its stretch, and the sound recorded beside one is kept beside it.
         """
+        pieces = [
+            (f"(part {index})" if len(error.parts) > 1 else "", Path(part))
+            for index, part in enumerate(error.parts, 1)
+        ]
+        pieces += [
+            (f"(sound {index})" if len(error.sound) > 1 else "(sound)", Path(part))
+            for index, part in enumerate(error.sound, 1)
+        ]
+        videos = {Path(part) for part in error.parts}
         kept: list[Path] = []
-        stuck: list[Path] = []
-        present = [Path(part) for part in parts if Path(part).exists()]
+        stuck = [(tag, source) for tag, source in pieces if self._has_content(source)]
+        total = len(stuck)
         for folder in (setup_desktop.load_recording_folder, _recovered_folder):
+            if not stuck:
+                break
             try:
-                # One name for the set, so the parts sort together; each
-                # still checked, since only "(part 1)" of it may be taken.
-                stem = _unused_recording_path(folder(), "webm")
+                # One name for the set, so the parts sort together.
+                named = _unused_recording_path(folder(), "webm")
             except (OSError, ValueError) as exc:
                 log.note(f"Note: the recording's parts could not be kept there: {exc}")
                 continue
-            stuck = []
-            for index, source in enumerate(present, 1):
-                if not source.exists():
-                    continue
-                destination = stem.with_name(f"{stem.stem} (part {index}){source.suffix}")
+            pending, stuck = stuck, []
+            for tag, source in pending:
+                stem = f"{named.stem} {tag}".strip()
+                destination = named.with_name(f"{stem}{source.suffix}")
                 number = 2
                 while destination.exists():
-                    destination = stem.with_name(
-                        f"{stem.stem} (part {index}) ({number}){source.suffix}"
-                    )
+                    destination = named.with_name(f"{stem} ({number}){source.suffix}")
                     number += 1
                 try:
                     _move_whole(source, destination)
                 except OSError as exc:
                     log.note(f"Note: {source} could not be moved: {exc}")
-                    stuck.append(source)
+                    stuck.append((tag, source))
                     continue
-                setup_desktop.add_recent_capture(destination)
+                if source in videos:
+                    setup_desktop.add_recent_capture(destination)
                 kept.append(destination)
-            if not stuck:
-                break
-        else:
-            stuck = [source for source in present if source.exists()]
         self._rebuild_recent_menu()
+        if not total:
+            self._report_shortcut(f"Stopping the recording failed: {error}")
+            return
         where = " and ".join(
-            str(folder) for folder in sorted({path.parent for path in [*kept, *stuck]})
+            str(folder)
+            for folder in sorted({*(path.parent for path in kept),
+                                  *(source.parent for _tag, source in stuck)})
         )
         if stuck:
             self._report_shortcut(
-                "The recording's pieces could not be joined, and not all of them "
-                f"could be moved. They are in {where}."
+                "The recording could not be finished, and not all of it could be "
+                f"moved. What there is of it is in {where}."
             )
-            return
-        self._report_shortcut(
-            f"The recording's pieces could not be joined, so its {len(kept)} "
-            f"parts were saved separately in {where}."
-        )
+        elif len(error.parts) == 1:
+            self._report_shortcut(
+                f"The recording could not be finished ({error}). What was recorded "
+                f"is at {kept[0]}"
+            )
+        else:
+            self._report_shortcut(
+                f"The recording's pieces could not be joined, so its {total} "
+                f"parts were saved separately in {where}."
+            )
+
+    @staticmethod
+    def _has_content(path: Path) -> bool:
+        try:
+            return path.stat().st_size > 0
+        except OSError:
+            return False
 
     def _land_recording(
         self, path: str, after: str, *, reason: str | None = None

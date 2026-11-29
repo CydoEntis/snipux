@@ -56,6 +56,13 @@ use it; the commit history has the detail.
   update, which now waits until you have finished, and for logging out.
 - **A GIF that cannot be made leaves you the recording**, saved as a video,
   and finished GIFs are in Recent.
+- **A GNOME recording that ends by itself is noticed**, and what there is of
+  it saved, instead of the clock counting on. A pause that fails no longer
+  leaves the bar stuck, and a GNOME Shell that has stopped answering no
+  longer freezes Snipux with it.
+- **You are told when the sound is not being recorded** on GNOME, while
+  there is still time to start again. One part of a paused recording
+  without sound no longer costs the others theirs.
 - **A recording never replaces an earlier one.** With a name pattern without
   the time in it, the second recording overwrote the first. It is saved as
   "name (2)" now, as a snip is.
