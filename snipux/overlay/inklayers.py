@@ -7,12 +7,12 @@ change only through the `MarkStore`, and the frame only on a delayed
 re-capture. `InkLayers` builds each image when what it was built from
 changes and hands the same one back until then.
 
-Separate from `overlay.py` because it is the one piece of the overlay's
+Separate from the overlay's window because it is the one piece of the overlay's
 painting with state of its own and no need of the window: it is handed the
 frame, the marks and the sizes to build for, and returns images. That
 keeps every cache and the rule for when it is stale in one place, away
 from the code that decides what to paint. Nothing in this module imports
-`overlay.py`.
+the overlay's window.
 
 Coordinates: marks are in the caller's window-local logical pixels
 throughout. The base and covered images are in the frame's own pixels;

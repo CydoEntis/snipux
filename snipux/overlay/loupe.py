@@ -6,10 +6,10 @@ the monitor under it and the rects of whatever chrome is showing -- so
 `OverlayWindow` gathers those, asks here, and paints the answer. Nothing
 here holds state or knows about a window.
 
-Separate from `overlay.py` because the placement is its own small problem
+Separate from the overlay's window because the placement is its own small problem
 with its own history (#106: the loupe used to open under the bar), and it
 reads more easily away from the event handling that feeds it. Nothing in
-this module imports `overlay.py`.
+this module imports the overlay's window.
 
 Coordinates: the pointer, the monitor, the chrome rects and the rects
 returned are all in the caller's window-local logical pixels. Only

@@ -44,7 +44,7 @@ from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 from conftest import disconnect_quit_time_unbind, skip_on_windows
 from snipux import app
 from snipux import handoff
-from snipux import overlay as overlay_module
+from snipux.overlay import window as overlay_module
 from snipux import updates
 from snipux import __version__, setup_desktop
 from snipux.design import tokens

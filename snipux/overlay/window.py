@@ -29,8 +29,7 @@ from __future__ import annotations
 
 import math
 import threading
-from abc import ABC, abstractmethod
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -75,19 +74,18 @@ from PyQt6.QtWidgets import (
 from snipux import (
     design,
     log,
-    loupe,
     output,
     platform,
-    selectionframe,
     sensitive,
-    sensitivecheck,
     setup_desktop,
 )
 from snipux.capture import BackendRegistry, CaptureError, Frame
 from snipux.chooser import Chooser
 from snipux.flowbars import FlowMenu, MenuReopenGuard
-from snipux.inklayers import InkLayers, covered_mark_count
-from snipux.loupe import _hex_of
+from snipux.overlay.inklayers import InkLayers, covered_mark_count
+from snipux.overlay.loupe import _hex_of
+from snipux.overlay import loupe, monitors, selectionframe, sensitivecheck, watermarking
+from snipux.overlay.providers import GeometryProvider, UnsupportedGeometryProvider
 from snipux.marks import (
     MarkStore,
     TextLabelEditor,
@@ -99,7 +97,7 @@ from snipux.marks import (
 )
 from snipux.overlaychrome import _CloseButton, DelayCountdown, HintHUD, Toast
 from snipux.popovers import CaptureModePopover, FamilyMenu, _STEP_KEY_CODES, StylePopover
-from snipux.selectionframe import (
+from snipux.overlay.selectionframe import (
     _BOTTOM_HANDLES,
     _CORNER_HANDLES,
     _EDGE_HANDLES,
@@ -109,7 +107,7 @@ from snipux.selectionframe import (
     _RIGHT_HANDLES,
     _TOP_HANDLES,
 )
-from snipux.sensitivecheck import _SensitiveCheck, _SensitiveCheckRelay, _recognize_for_check
+from snipux.overlay.sensitivecheck import _SensitiveCheck, _SensitiveCheckRelay, _recognize_for_check
 from snipux.shapes import (
     Callout,
     Crop,
@@ -131,115 +129,6 @@ from snipux.watermark import (
     watermark_text_style,
 )
 
-# Re-exported: these moved out to the modules beside this one, and callers
-# and tests still reach them as `snipux.overlay.<name>`.
-from snipux.loupe import LOUPE_OFFSET
-from snipux.popovers import (
-    _CaptureModeRow,
-    _CustomColorButton,
-    _CycleButton,
-    _DelayRow,
-    _MenuSeparator,
-    _SwatchButton,
-)
-from snipux.toolbar import (
-    _Divider,
-    _Notch,
-    _PillButton,
-    _TOOL_SHORTCUT_KEYS,
-    _ToolPill,
-    _tool_label,
-)
-
-
-class GeometryProvider(ABC):
-    """Source of per-window geometry for window-selection mode.
-
-    X11 can answer this; Wayland compositors generally cannot, per
-    CLAUDE.md's platform note. `is_available()` mirrors
-    `CaptureBackend.is_available()` in capture.py so the two "can this
-    platform do X" checks look the same everywhere they appear. It isn't
-    load-bearing for the mode-3 fallback itself — a per-point `window_at()
-    is None` already covers "no provider" and "no window here" alike — it's
-    exposed so a future mode picker can grey out window mode instead of
-    offering a dead option.
-    """
-
-    @abstractmethod
-    def is_available(self) -> bool:
-        """Whether this platform can report window geometry at all."""
-
-    @abstractmethod
-    def window_at(self, point: QPointF) -> QRectF | None:
-        """Absolute logical rect of the window under `point`, or None."""
-
-    def browser_viewport(self) -> "tuple[str, QRectF] | None":
-        """`(tab title, absolute logical rect)` of the frontmost browser's
-        page area -- everything below the tab strip and toolbars -- or None
-        when there is not one to capture.
-
-        Defaulted to None rather than abstract, the same way
-        `window_named_at` is defaulted: a provider that only knows window
-        geometry keeps working, and "no browser" and "this platform cannot
-        tell" are the same answer to the one caller. Wayland is permanently
-        the second case, since a client there cannot enumerate other
-        applications' windows at all -- which is why the mode greys itself
-        out rather than failing.
-        """
-        return None
-
-    def active_window(self) -> "tuple[str, QRectF] | None":
-        """`(title, absolute logical rect)` of the window the user is in, or
-        None when there is not one this platform can name.
-
-        The rect is the frame as the compositor draws it: no drop shadow, no
-        invisible resize border, and a maximised window's whole frame.
-
-        Never one of snipux's own windows. That is part of the contract, not
-        a filter a caller could apply afterwards: once the chooser is up it
-        *is* the focused window. So `OverlayWindow` asks once, before it is
-        shown, and a provider asked at any other moment answers None rather
-        than naming a window of this process.
-
-        Defaulted to None for `browser_viewport`'s reasons. Wayland cannot
-        name another application's window at all, and the mode greys itself
-        out there rather than failing.
-        """
-        return None
-
-    def window_named_at(self, point: QPointF) -> "tuple[str, QRectF] | None":
-        """The window under `point` as `(title, rect)`, or None.
-
-        The hover preview names what it is about to take -- "snipux --
-        notes -- 1433 x 892" in the handoff -- and a rect alone cannot say
-        which of two same-sized windows is under the pointer.
-
-        Defaulted rather than abstract so a provider that only knows
-        geometry keeps working: it answers with an empty title, and the
-        chip degrades to the size it does know.
-        """
-        rect = self.window_at(point)
-        return None if rect is None else ("", rect)
-
-
-class UnsupportedGeometryProvider(GeometryProvider):
-    """Default provider: reports no windows anywhere.
-
-    This is what makes window mode degrade to plain rectangle dragging
-    everywhere until a platform-specific provider (the X11 backend ticket)
-    is wired in.
-    """
-
-    def is_available(self) -> bool:
-        return False
-
-    def window_at(self, point: QPointF) -> QRectF | None:
-        return None
-
-
-# The flat scrim over a monitor that is not the interactive one.
-VEIL_COLOR = QColor(0, 0, 0, 120)
-
 
 # Arrow keys nudge the selection one logical pixel per press; Alt+arrow
 # resizes it from the bottom-right corner instead -- see
@@ -253,33 +142,6 @@ _NUDGE_KEY_DELTAS = {
 }
 _NUDGE_STEP = 1
 _NUDGE_STEP_SHIFT = 10
-
-
-# The running session's choice. The module's rather than a window's:
-# every snip builds a new `OverlayWindow`, and this is what outlives them.
-watermark_session = WatermarkChoice()
-
-
-@dataclass(frozen=True)
-class _MarkAction:
-    """One entry in `OverlayWindow`'s undo/redo history (SNX-39; SNX-70
-    folds the eraser into it, SNX-72 folds `clear` in too): `kind` is
-    `'add'` for a mark `add_mark` appended, `'erase'` for one `erase_at`
-    removed, or `'clear'` for the whole mark list `clear()` emptied in one
-    step. `index` is its position in `_marks`' draw order at the moment
-    that action ran -- unused for `'clear'`, since it always empties from
-    and restores to the full list rather than one position in it. `shape`
-    holds the single removed/added `Shape` for `'add'`/`'erase'`, or the
-    tuple of every mark that was on screen for `'clear'`. `undo`/`redo`
-    invert/replay the trio -- see their own docstrings -- which is what
-    lets an erase or a clear take its turn in the very same history as an
-    ordinary draw, rather than living in a slot of its own the way each
-    used to.
-    """
-
-    kind: str
-    index: int
-    shape: Shape | tuple[Shape, ...]
 
 
 class OverlayWindow(QWidget):
@@ -1360,14 +1222,14 @@ class OverlayWindow(QWidget):
     def _watermark_on(self) -> bool:
         """Whether this snip is stamped: switched on for the session, with
         something in Settings to stamp."""
-        return watermark_session.enabled and self._watermark_content is not None
+        return watermarking.watermark_session.enabled and self._watermark_content is not None
 
     def _sync_watermark(self) -> None:
         """Put the session's watermark on the slot and in its menu, and
         repaint the preview."""
         self._bar.set_watermark_on(self._watermark_on())
-        self._watermark_menu.set_corner(watermark_session.corner)
-        self._watermark_menu.set_opacity(watermark_session.opacity)
+        self._watermark_menu.set_corner(watermarking.watermark_session.corner)
+        self._watermark_menu.set_opacity(watermarking.watermark_session.opacity)
         self.update()
 
     def _toggle_watermark(self) -> None:
@@ -1375,7 +1237,7 @@ class OverlayWindow(QWidget):
         every one after it this session. An open menu closes, as it does for
         a tool clicked on the bar."""
         self._close_bar_menus()
-        watermark_session.enabled = not watermark_session.enabled
+        watermarking.watermark_session.enabled = not watermarking.watermark_session.enabled
         self._sync_watermark()
 
     def _toggle_watermark_menu(self) -> None:
@@ -1399,11 +1261,11 @@ class OverlayWindow(QWidget):
         self._sync_tool_hint()
 
     def _on_watermark_corner(self, corner: str) -> None:
-        watermark_session.corner = corner
+        watermarking.watermark_session.corner = corner
         self.update()
 
     def _on_watermark_opacity(self, opacity: int) -> None:
-        watermark_session.opacity = opacity
+        watermarking.watermark_session.opacity = opacity
         self.update()
 
     def _active_watermark(self) -> Watermark | None:
@@ -1413,8 +1275,8 @@ class OverlayWindow(QWidget):
             return None
         content = self._watermark_content
         return Watermark(
-            corner=watermark_session.corner,
-            opacity=watermark_session.opacity,
+            corner=watermarking.watermark_session.corner,
+            opacity=watermarking.watermark_session.opacity,
             text=content if isinstance(content, str) else "",
             image=content if isinstance(content, QImage) else None,
             color=self._watermark_style.color,
@@ -1664,7 +1526,7 @@ class OverlayWindow(QWidget):
         if self._on_session_restore is not None:
             try:
                 restored = self._on_session_restore(self, frame)
-            except _MonitorGone as exc:
+            except monitors.MonitorGone as exc:
                 log.note(f"Note: the delayed snip was closed: {exc}")
                 self.close()
                 return
@@ -2729,7 +2591,7 @@ class OverlayWindow(QWidget):
             for geometry in self._monitor_geometries
             if pictured.contains(geometry.center())
         ]
-        for other in other_screens_nearest_first(own, covered, selection):
+        for other in monitors.other_screens_nearest_first(own, covered, selection):
             usable = self._usable_area(other)
             if (
                 usable.width() >= size.width() + 2 * margin
@@ -2837,7 +2699,7 @@ class OverlayWindow(QWidget):
         a `QScreen`'s own geometry: this window covers only those monitors
         -- on Wayland with several, just the interactive one -- and a
         monitor it does not cover is nowhere its chrome can be drawn. A
-        pointer on none of them gets the primary, as `_interactive_geometry`
+        pointer on none of them gets the primary, as `interactive_geometry`
         already decides it.
 
         This is the one answer to "which monitor" while nothing is selected.
@@ -2850,7 +2712,7 @@ class OverlayWindow(QWidget):
         pointer = self._monitor_containing(QPointF(QCursor.pos()))
         if pointer is not None:
             return pointer
-        return _interactive_geometry(self._monitor_geometries)
+        return monitors.interactive_geometry(self._monitor_geometries)
 
     def _follow_pointer_to_its_monitor(self) -> None:
         """Move the chooser row to the monitor the pointer is now on.
@@ -5957,289 +5819,3 @@ class OverlayWindow(QWidget):
         painter.setFont(font)
         painter.setPen(design.color("CHIP_DARK_FG"))
         painter.drawText(QPointF(text_x, baseline), hex_text)
-
-
-class _MonitorGone(Exception):
-    """The monitor a delayed snip's window covered went during the wait."""
-
-
-def _screen_for_geometry(geometry: QRectF) -> QScreen | None:
-    """The real `QScreen` whose own geometry matches `geometry` exactly, or
-    None if none does -- e.g. under the offscreen platform tests run with,
-    which reports no real screens a synthetic `monitor_geometries` entry
-    could ever match. `OverlayWindow.show_on_screen` already treats a None
-    screen as "nothing more specific to target."
-    """
-    for screen in QApplication.screens():
-        if QRectF(screen.geometry()) == geometry:
-            return screen
-    return None
-
-
-def other_screens_nearest_first(
-    home: QRectF, geometries: list[QRectF], rect: QRectF | None
-) -> list[QRectF]:
-    """Every monitor in `geometries` except `home`, nearest to `home` first,
-    leaving out any that `rect` reaches into. All in absolute logical
-    virtual-desktop coordinates.
-
-    Where a bar goes when the monitor it belongs on leaves it nowhere to
-    sit: the recording bar when the whole of `home` is being recorded
-    (`app`), and where a drag can take the stills bar when a selection is
-    essentially the whole of `home` (`OverlayWindow._bar_elsewhere`, #50).
-    Nearest, so the bar turns up beside the work rather than three displays
-    away, where it is a control nobody looks at. A monitor `rect` reaches
-    into is excluded outright: a bar there would be in the recording, which
-    is the one thing placement may never do, or over the very pixels being
-    marked up.
-
-    Near is measured between monitor centres, across plus down.
-    """
-    others = [
-        screen
-        for screen in geometries
-        if screen != home and not (rect is not None and screen.intersects(rect))
-    ]
-    return sorted(
-        others,
-        key=lambda screen: abs(screen.center().x() - home.center().x())
-        + abs(screen.center().y() - home.center().y()),
-    )
-
-
-def _interactive_geometry(monitor_geometries: list[QRectF]) -> QRectF:
-    """Which monitor gets the one interactive window on Wayland.
-
-    On Hyprland/Wayland Qt reports the cursor at (0, 0), so the Linux
-    platform asks Hyprland which output is focused and returns that output's
-    Qt geometry. This is exactly the monitor the shortcut was invoked from.
-    Other desktops retain the primary-screen answer, then the old first-entry
-    fallback for synthetic/headless callers.
-    """
-    if not monitor_geometries:
-        return QRectF()
-    active = platform.current.active_screen_geometry()
-    if active is not None:
-        geometry = QRectF(active)
-        if geometry in monitor_geometries:
-            return geometry
-    primary = QApplication.primaryScreen()
-    if primary is not None:
-        geometry = QRectF(primary.geometry())
-        if geometry in monitor_geometries:
-            return geometry
-    return monitor_geometries[0]
-
-
-def open_overlay(
-    frame: Frame,
-    monitor_geometries: list[QRectF],
-    *,
-    wayland: bool,
-    # SNX-65: off by default -- see `OverlayWindow.__init__`, whose own
-    # `hints_enabled` this passes straight through.
-    hints_enabled: bool = False,
-    geometry_provider: GeometryProvider | None = None,
-    registry: BackendRegistry | None = None,
-    on_dismissed: Callable[[], None] | None = None,
-    on_captured: "Callable[[QImage, Path | None], None] | None" = None,
-    # SNX-83: see `OverlayWindow.__init__`'s own comment on the same parameter.
-    on_pin_requested: "Callable[[QImage, QRect], None] | None" = None,
-    # rect, delay, and the chooser's after-capture destination (one of
-    # `tokens.RECORDING_AFTER`'s ids) -- see `OverlayWindow.__init__`'s own comment on the same
-    # parameter.
-    on_recording_requested: "Callable[[QRectF | None, str, str], bool | None] | None" = None,
-    # Enter, while a recording is armed. Fires the stage's primary action,
-    # which on the record side is Record -- see `OverlayWindow`'s own
-    # keyPressEvent, where the alternative was copying a screenshot of the
-    # region a recording was being set up around.
-    on_recording_start: "Callable[[], None] | None" = None,
-    # The armed region reframed -- see `OverlayWindow.__init__`'s own comment
-    # on the same parameter.
-    on_recording_reframed: "Callable[[QRectF], None] | None" = None,
-    on_recording_reselect: "Callable[[], None] | None" = None,
-    # A multi-output Wayland group reports which stationary surface the
-    # pointer chose so app.py always parents recording chrome to the active
-    # widget and reads the outcome from the right chooser.
-    on_active_changed: "Callable[[OverlayWindow], None] | None" = None,
-) -> OverlayWindow:
-    """Build and show the overlay for one snip, positioned for the
-    caller's already-detected session type (`wayland`) rather than assumed
-    here, per CLAUDE.md. Returns the currently interactive
-    `OverlayWindow`, and reports a later cross-output change through
-    `on_active_changed`.
-
-    `on_dismissed` (SNX-62) is the caller's hook for that same moment. The
-    Wayland group composes it with peer cleanup so AppController does not
-    need to know how many surfaces represent the session.
-
-    X11 (`wayland=False`): unchanged from before this ticket -- one
-    `OverlayWindow` sized to the whole virtual desktop (every entry in
-    `monitor_geometries`), shown via `show_on_screen(None)`, which is
-    exactly the plain `setGeometry`-then-`show()` this window already did.
-
-    Wayland: fullscreen is inherently one output at a time, so every output
-    gets a stationary interactive `OverlayWindow` cropped from the same
-    frozen virtual-desktop frame. The group shares pre-selection state and
-    closes as one session. No surface is ever moved or remapped when the
-    pointer crosses an output boundary; doing that can make Hyprland loop
-    between fullscreen mappings and visibly black-flash an output.
-
-    Screens that differ in scale get the same per-screen group, on any
-    session type -- the frame says so by carrying `screen_frames` (see
-    `Frame`). One window has one devicePixelRatio, so a single window
-    spanning a 150% laptop and a 100% monitor draws at least one of them
-    resampled; and on Windows those screens' logical rects need not even
-    tile, so one window over their union cannot line up with the physical
-    monitors at all. One window per screen, each cut from that screen's own
-    native image, is crisp and in place on every monitor. Uniform-scale
-    desktops never carry `screen_frames` and keep the single window.
-    """
-    primary_geometry = (
-        _interactive_geometry(monitor_geometries)
-        if monitor_geometries
-        else QRectF(frame.logical_origin, frame.logical_size)
-    )
-
-    one_window_per_screen = len(monitor_geometries) > 1 and (
-        wayland or bool(frame.screen_frames)
-    )
-    if not one_window_per_screen:
-        overlay = OverlayWindow(
-            frame,
-            hints_enabled=hints_enabled,
-            geometry_provider=geometry_provider,
-            monitor_geometries=monitor_geometries,
-            registry=registry,
-            on_dismissed=on_dismissed,
-            on_captured=on_captured,
-            on_pin_requested=on_pin_requested,
-            on_recording_requested=on_recording_requested,
-            on_recording_start=on_recording_start,
-            on_recording_reframed=on_recording_reframed,
-        )
-        overlay.show_on_screen(
-            _screen_for_geometry(primary_geometry) if wayland else None
-        )
-        return overlay
-
-    overlays: list[OverlayWindow] = []
-    active: OverlayWindow | None = None
-    closing = False
-
-    def _may_interact(
-        candidate: OverlayWindow, replace_selection: bool = False
-    ) -> bool:
-        nonlocal active
-        if candidate is active:
-            return True
-        if active is not None and (
-            active._selection is not None
-            and not active._picking_window
-            and not active._picking_monitor
-        ):
-            if not replace_selection or bool(active._marks):
-                return False
-            if active._armed_for_recording:
-                if on_recording_reselect is None:
-                    return False
-                on_recording_reselect()
-                active._armed_for_recording = False
-        if active is not None:
-            candidate.adopt_preselection_state(active)
-            active.set_selection(None)
-            active.set_session_active(False)
-        active = candidate
-        candidate.set_session_active(True)
-        if on_active_changed is not None:
-            on_active_changed(candidate)
-        return True
-
-    def _on_group_dismissed() -> None:
-        nonlocal closing
-        if closing:
-            return
-        closing = True
-        # Hidden members too: a delayed snip hides the others, and one that
-        # fails to come back must not leave them holding their frames.
-        for member in overlays:
-            member.close()
-        if on_dismissed is not None:
-            on_dismissed()
-
-    def _hide_group(active_member: OverlayWindow) -> None:
-        for member in overlays:
-            if member is not active_member:
-                member.hide()
-
-    def _restore_group(
-        active_member: OverlayWindow, captured: Frame | None
-    ) -> Frame | None:
-        def still_there(member: OverlayWindow) -> QRectF:
-            """What of `member`'s monitor the new capture holds, absolute
-            logical -- empty once that monitor has been unplugged."""
-            return QRectF(
-                member._frame.logical_origin, member._frame.logical_size
-            ).intersected(QRectF(captured.logical_origin, captured.logical_size))
-
-        if captured is not None and still_there(active_member).isEmpty():
-            raise _MonitorGone("the monitor this snip was on has been disconnected")
-        for member in list(overlays):
-            if member is active_member:
-                continue
-            if captured is not None:
-                geometry = still_there(member)
-                if geometry.isEmpty():
-                    # Out of the group before it closes, which would
-                    # otherwise end the session for every other monitor.
-                    overlays.remove(member)
-                    member._on_dismissed = None
-                    member.close()
-                    continue
-                member.replace_frame(captured.crop(geometry))
-                member.adopt_preselection_state(active_member)
-            member.show()
-        if captured is None:
-            return None
-        return captured.crop(still_there(active_member))
-
-    for geometry in monitor_geometries:
-        member = OverlayWindow(
-            frame.crop(geometry),
-            hints_enabled=hints_enabled,
-            geometry_provider=geometry_provider,
-            monitor_geometries=monitor_geometries,
-            registry=registry,
-            on_dismissed=_on_group_dismissed,
-            on_captured=on_captured,
-            on_pin_requested=on_pin_requested,
-            on_recording_requested=on_recording_requested,
-            on_recording_start=on_recording_start,
-            on_recording_reframed=on_recording_reframed,
-            interaction_gate=_may_interact,
-            session_key_target=lambda: active,
-            on_session_hide=_hide_group,
-            on_session_restore=_restore_group,
-        )
-        overlays.append(member)
-
-    overlay = next(
-        member
-        for member in overlays
-        if QRectF(member._frame.logical_origin, member._frame.logical_size)
-        == primary_geometry
-    )
-    active = overlay
-
-    for member in overlays:
-        member.set_session_active(member is overlay)
-
-    # Map the initially active surface last so it receives keyboard focus.
-    # Every surface stays mapped to the same QScreen for the whole session.
-    for member in overlays:
-        if member is overlay:
-            continue
-        geometry = QRectF(member._frame.logical_origin, member._frame.logical_size)
-        member.show_on_screen(_screen_for_geometry(geometry))
-    overlay.show_on_screen(_screen_for_geometry(primary_geometry))
-    return overlay

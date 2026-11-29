@@ -23,13 +23,16 @@ from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 
-import snipux.overlay as overlay_module
 from snipux import glass
 from snipux.capture import Frame
 from snipux.chooser import ChooserRow
 from snipux.design import bar_color, tokens
 from snipux.marks import ToolStyles
-from snipux.overlay import FamilyMenu, FloatingBar, OverlayWindow, StylePopover, WatermarkMenu
+from snipux import platform
+from snipux.overlay import OverlayWindow, window as overlay_module
+from snipux.popovers import FamilyMenu, StylePopover
+from snipux.toolbar import FloatingBar
+from snipux.watermark import WatermarkMenu
 from snipux.review import ReviewWindow
 
 
@@ -264,7 +267,7 @@ class TestTheOverlayIsTheHost:
     @pytest.fixture(autouse=True)
     def _desk(self, monkeypatch, blurs):
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: QMargins()
+            platform.current, "reserved_margins", lambda screen: QMargins()
         )
         # The pointer is on the left monitor as far as the OS knows, so the
         # row opens there.

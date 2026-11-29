@@ -39,10 +39,10 @@ from PyQt6.QtWidgets import (
 
 import snipux.app as app_module
 import snipux.output as output_module
-import snipux.overlay as overlay_module
 from snipux.sensitive import RecognitionFailed, RecognizedWord
 from conftest import skip_on_windows
 from snipux import capture as capture_module
+from snipux import log, platform
 from snipux import design
 from snipux import setup_desktop
 from snipux.capture import (
@@ -74,31 +74,38 @@ from snipux.shapes import (
 )
 from snipux.marks import ToolStyle, ToolStyles, session_styles
 from snipux.overlay import (
-    CaptureModePopover,
-    DelayCountdown,
-    FamilyMenu,
-    FloatingBar,
     GeometryProvider,
-    Handle,
-    HintHUD,
     OverlayWindow,
-    StylePopover,
-    Toast,
     UnsupportedGeometryProvider,
+    loupe,
+    monitors,
+    open_overlay,
+    watermarking,
+    window,
+)
+from snipux.overlay.selectionframe import Handle, _HANDLE_CURSORS
+from snipux.overlaychrome import DelayCountdown, HintHUD, Toast
+from snipux.popovers import (
+    CaptureModePopover,
+    FamilyMenu,
+    StylePopover,
     _CaptureModeRow,
     _CustomColorButton,
     _CycleButton,
     _DelayRow,
-    _Divider,
-    _HANDLE_CURSORS,
     _MenuSeparator,
-    _PillButton,
     _SwatchButton,
+)
+from snipux.toolbar import (
+    FloatingBar,
+    _Divider,
+    _Notch,
+    _PillButton,
     _TOOL_SHORTCUT_KEYS,
     _ToolPill,
     _tool_label,
-    open_overlay,
 )
+from snipux.watermark import WatermarkChoice, WatermarkMenu
 
 BASE_COLOR = qRgb(10, 20, 30)
 
@@ -1067,7 +1074,7 @@ class TestEyedropperLoupeClearsTheChrome:
 
         box, readout = self._rects(overlay, cursor)
 
-        assert box.topLeft() == cursor + overlay_module.LOUPE_OFFSET
+        assert box.topLeft() == cursor + loupe.LOUPE_OFFSET
         assert readout.top() == box.bottom() + overlay._EYEDROPPER_READOUT_GAP
         assert readout.left() == box.left()
 
@@ -1077,7 +1084,7 @@ class TestEyedropperLoupeClearsTheChrome:
 
         box, readout = self._rects(overlay, cursor)
 
-        assert box.right() == cursor.x() - overlay_module.LOUPE_OFFSET.x()
+        assert box.right() == cursor.x() - loupe.LOUPE_OFFSET.x()
         assert box.top() > cursor.y()
         assert self.MONITOR.contains(readout)
 
@@ -1087,7 +1094,7 @@ class TestEyedropperLoupeClearsTheChrome:
 
         box, readout = self._rects(overlay, cursor)
 
-        assert box.bottom() == cursor.y() - overlay_module.LOUPE_OFFSET.y()
+        assert box.bottom() == cursor.y() - loupe.LOUPE_OFFSET.y()
         assert readout.bottom() == box.top() - overlay._EYEDROPPER_READOUT_GAP
         assert self.MONITOR.contains(box) and self.MONITOR.contains(readout)
 
@@ -2969,7 +2976,7 @@ class TestFloatingBarComposition:
 
         assert notched == ["shapes", "redact"]
         assert bar._watermark.notch is not None
-        assert len(bar.findChildren(overlay_module._Notch)) == 3
+        assert len(bar.findChildren(_Notch)) == 3
 
     def test_undo_redo_clear_and_the_action_are_all_present(self):
         bar = FloatingBar()
@@ -3704,7 +3711,7 @@ class TestTheBarWithNoRoomAnywhere:
 
     def _overlay(self, monkeypatch, size=SIZE) -> OverlayWindow:
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: QMargins()
+            platform.current, "reserved_margins", lambda screen: QMargins()
         )
         frame = make_frame(image_size=size, logical_size=size)
         overlay = OverlayWindow(frame, monitor_geometries=[QRectF(0, 0, *size)])
@@ -3956,7 +3963,7 @@ class TestADraggedBarClearsTheDock:
         # As `TestChromeClearsTheDesktopsOwnDock` builds it: the whole
         # offscreen screen, so the platform is actually asked for margins.
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: self.DOCK
+            platform.current, "reserved_margins", lambda screen: self.DOCK
         )
         available = QGuiApplication.primaryScreen().geometry()
         size = (available.width(), available.height())
@@ -7040,7 +7047,7 @@ class TestInstantCapture:
         # save without copying, which is the "Save silently" destination
         # the old three-way menu (review/clip/file) lost when `clip` and
         # `file` were collapsed into today's single `instant`.
-        monkeypatch.setattr(overlay_module.setup_desktop, "load_instant_saves", lambda *a, **k: True)
+        monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda *a, **k: True)
         monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
         copied = []
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
@@ -9409,7 +9416,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
 
         assert sorted(
@@ -9436,7 +9443,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
         next(member for member in members if member is not result).close()
 
@@ -9477,7 +9484,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
         other = next(member for member in members if member is not result)
         assert result._chooser.row.isVisible()
@@ -9512,7 +9519,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
         other = next(member for member in members if member is not result)
         result.set_selection(QRect(20, 20, 100, 80))
@@ -9563,7 +9570,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
         other = next(member for member in members if member is not result)
         result._chooser.set_kind("record")
@@ -9614,7 +9621,7 @@ class TestOpenOverlay:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
         result._delay = "3s"
 
@@ -9641,7 +9648,7 @@ class TestOpenOverlay:
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
             and widget is not result
-            and widget._on_dismissed is result._on_dismissed
+            and widget._on_dismissed == result._on_dismissed
         ]
         result._delay = "3s"
         result._start_delayed_capture("Region")
@@ -9745,7 +9752,7 @@ class TestOpenOverlayMixedScale:
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
             and widget.isVisible()
-            and widget._on_dismissed is result._on_dismissed
+            and widget._on_dismissed == result._on_dismissed
         }
         return screens, result, members
 
@@ -9859,7 +9866,7 @@ class TestHideSensitiveText:
         state.hold = state.answer.clear
         state.release = state.answer.set
         state.wait_for_answer = lambda: state.answer.wait(10)
-        current = overlay_module.platform.current
+        current = platform.current
 
         def recognize_text(image):
             state.calls.append(QImage(image))
@@ -9960,7 +9967,7 @@ class TestHideSensitiveText:
             assert recognizer.wait_for_answer(), "the test never released the recogniser"
             raise RecognitionFailed(reason)
 
-        monkeypatch.setattr(overlay_module.platform.current, "recognize_text", fails)
+        monkeypatch.setattr(platform.current, "recognize_text", fails)
 
     def test_a_failed_recognition_says_nothing_was_hidden(self, recognizer, monkeypatch):
         # It came back as "no words", which reads as "nothing sensitive
@@ -10253,7 +10260,7 @@ class TestHideSensitiveText:
         assert setup_desktop.load_hide_sensitive() is False
 
     def test_the_toggle_is_greyed_when_the_platform_cannot_read_text(self, monkeypatch):
-        current = overlay_module.platform.current
+        current = platform.current
         monkeypatch.setattr(current, "recognizes_text", lambda: False)
         monkeypatch.setattr(current, "text_recognition_unavailable_reason", lambda: "Windows only for now")
 
@@ -10485,8 +10492,8 @@ class TestHideSensitiveText:
         def breaks(image):
             raise ValueError("not what recognition is supposed to raise")
 
-        monkeypatch.setattr(overlay_module.platform.current, "recognize_text", breaks)
-        monkeypatch.setattr(overlay_module.log, "note", lambda text: None)
+        monkeypatch.setattr(platform.current, "recognize_text", breaks)
+        monkeypatch.setattr(log, "note", lambda text: None)
         overlay = self._overlay()
         said = []
         monkeypatch.setattr(overlay, "_show_toast", lambda icon, text: said.append(text))
@@ -12085,12 +12092,12 @@ class TestWaylandPicksTheInteractiveMonitor:
         primary = QRectF(QApplication.primaryScreen().geometry())
         elsewhere = QRectF(primary.right() + 100, 0, 640, 480)
         monkeypatch.setattr(
-            overlay_module.platform.current,
+            platform.current,
             "active_screen_geometry",
             lambda: elsewhere.toRect(),
         )
 
-        assert overlay_module._interactive_geometry([primary, elsewhere]) == elsewhere
+        assert monitors.interactive_geometry([primary, elsewhere]) == elsewhere
 
     def test_prefers_the_primary_screen_when_the_platform_has_no_active_answer(
         self, monkeypatch
@@ -12098,10 +12105,10 @@ class TestWaylandPicksTheInteractiveMonitor:
         primary = QRectF(QApplication.primaryScreen().geometry())
         elsewhere = QRectF(primary.right() + 100, 0, 640, 480)
         monkeypatch.setattr(
-            overlay_module.platform.current, "active_screen_geometry", lambda: None
+            platform.current, "active_screen_geometry", lambda: None
         )
 
-        assert overlay_module._interactive_geometry([elsewhere, primary]) == primary
+        assert monitors.interactive_geometry([elsewhere, primary]) == primary
 
     def test_falls_back_to_the_first_entry_when_no_active_or_primary_matches(
         self, monkeypatch
@@ -12111,19 +12118,19 @@ class TestWaylandPicksTheInteractiveMonitor:
         first = QRectF(0, 0, 200, 200)
         second = QRectF(200, 0, 200, 200)
         monkeypatch.setattr(
-            overlay_module.platform.current, "active_screen_geometry", lambda: None
+            platform.current, "active_screen_geometry", lambda: None
         )
-        assert overlay_module._interactive_geometry([first, second]) == first
+        assert monitors.interactive_geometry([first, second]) == first
 
     def test_handles_an_empty_geometry_list(self):
-        assert overlay_module._interactive_geometry([]) == QRectF()
+        assert monitors.interactive_geometry([]) == QRectF()
 
     def test_returns_the_active_monitor_but_builds_every_output(self, monkeypatch):
         first = QRectF(0, 0, 200, 200)
         chosen = QRectF(200, 0, 200, 200)
         third = QRectF(400, 0, 200, 200)
         monkeypatch.setattr(
-            overlay_module, "_interactive_geometry", lambda geometries: chosen
+            monitors, "interactive_geometry", lambda geometries: chosen
         )
         frame = make_frame(image_size=(600, 200), logical_size=(600, 200))
 
@@ -12131,7 +12138,7 @@ class TestWaylandPicksTheInteractiveMonitor:
         members = [
             widget
             for widget in QApplication.topLevelWidgets()
-            if isinstance(widget, OverlayWindow) and widget._on_dismissed is result._on_dismissed
+            if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
 
         assert QRectF(result._frame.logical_origin, result._frame.logical_size) == chosen
@@ -12501,7 +12508,7 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         # Nothing to wait out, so nothing to hide: the reveal wait was nearly
         # half of the time a snip took to appear.
         monkeypatch.setattr(
-            overlay_module.platform.current, "skip_map_animation", lambda widget: True
+            platform.current, "skip_map_animation", lambda widget: True
         )
         overlay = self._overlay()
 
@@ -12513,7 +12520,7 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         self, monkeypatch
     ):
         monkeypatch.setattr(
-            overlay_module.platform.current, "skip_map_animation", lambda widget: True
+            platform.current, "skip_map_animation", lambda widget: True
         )
         overlay = self._overlay()
         screen = QApplication.primaryScreen()
@@ -12531,10 +12538,10 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         self, monkeypatch
     ):
         monkeypatch.setattr(
-            overlay_module.platform.current, "skip_map_animation", lambda widget: True
+            platform.current, "skip_map_animation", lambda widget: True
         )
         monkeypatch.setattr(
-            overlay_module.platform.current,
+            platform.current,
             "place_capture_overlay",
             lambda widget, screen: True,
         )
@@ -12552,7 +12559,7 @@ class TestOverlayIsRevealedNotAnimatedOpen:
         # any later would change nothing.
         created = []
         monkeypatch.setattr(
-            overlay_module.platform.current,
+            platform.current,
             "skip_map_animation",
             lambda widget: created.append(widget.testAttribute(Qt.WidgetAttribute.WA_WState_Created))
             or False,
@@ -12787,7 +12794,7 @@ class TestCaptureChooser:
         # hung flush against that edge is behind it -- 32px of the 42px row
         # on the measured desktop, and all 22px of the tab.
         monkeypatch.setattr(
-            overlay_module.platform.current,
+            platform.current,
             "reserved_margins",
             lambda screen: QMargins(0, 32, 0, 0),
         )
@@ -12799,7 +12806,7 @@ class TestCaptureChooser:
 
     def test_the_tab_clears_it_too(self, monkeypatch):
         monkeypatch.setattr(
-            overlay_module.platform.current,
+            platform.current,
             "reserved_margins",
             lambda screen: QMargins(0, 32, 0, 0),
         )
@@ -12817,7 +12824,7 @@ class TestCaptureChooser:
         overlay = self._overlay()
         flush = overlay._close_button.geometry().top()
         monkeypatch.setattr(
-            overlay_module.platform.current,
+            platform.current,
             "reserved_margins",
             lambda screen: QMargins(0, 32, 0, 0),
         )
@@ -12849,7 +12856,7 @@ class TestChromeClearsTheDesktopsOwnDock:
 
     def _overlay(self, monkeypatch, margins=DOCK):
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: margins
+            platform.current, "reserved_margins", lambda screen: margins
         )
         # The whole offscreen screen, so `screenAt` finds it and the
         # platform is actually asked, at any scale factor.
@@ -12920,7 +12927,7 @@ def _point_the_os_at(monkeypatch, monitor: QRectF) -> None:
     later test in the process would then inherit.
     """
     monkeypatch.setattr(
-        overlay_module,
+        window,
         "QCursor",
         SimpleNamespace(pos=lambda: monitor.center().toPoint()),
     )
@@ -14089,7 +14096,7 @@ class TestPinDestination:
         assert remembered == [(100, 100, 300, 250)]
 
     def test_the_menus_pin_row_is_live_when_the_platform_can_pin(self, monkeypatch):
-        monkeypatch.setattr(overlay_module.platform.current, "can_pin", lambda: True)
+        monkeypatch.setattr(platform.current, "can_pin", lambda: True)
         overlay = self._overlay()
 
         overlay._open_destination_menu()
@@ -14101,9 +14108,9 @@ class TestPinDestination:
     def test_the_menus_pin_row_is_greyed_with_its_reason_when_the_platform_cannot(
         self, monkeypatch
     ):
-        monkeypatch.setattr(overlay_module.platform.current, "can_pin", lambda: False)
+        monkeypatch.setattr(platform.current, "can_pin", lambda: False)
         monkeypatch.setattr(
-            overlay_module.platform.current, "pin_unavailable_reason", lambda: "no Wayland"
+            platform.current, "pin_unavailable_reason", lambda: "no Wayland"
         )
         overlay = self._overlay()
 
@@ -14375,7 +14382,7 @@ def _keep_watermark_image(tmp_path, size=(400, 200), data: bytes | None = None) 
 
 def _switch_watermark_on(corner: str = "br", opacity: int = 100) -> None:
     """What a user leaves behind on an earlier snip this session."""
-    session = overlay_module.watermark_session
+    session = watermarking.watermark_session
     session.enabled, session.corner, session.opacity = True, corner, opacity
 
 
@@ -14506,13 +14513,13 @@ class TestWatermarkMenuComposition:
     opacity slider, and a note that the mark itself is Settings'."""
 
     def test_its_width_is_the_whole_menu_border_included(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
         menu.resize(menu.sizeHint())
 
         assert menu.grab().deviceIndependentSize().width() == tokens.WatermarkMetric.MENU_W == 238
 
     def test_it_offers_the_four_corners_with_bottom_right_chosen(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
 
         assert list(menu._corner_buttons) == ["tl", "tr", "bl", "br"]
         assert [button.toolTip() for button in menu._corner_buttons.values()] == [
@@ -14522,14 +14529,14 @@ class TestWatermarkMenuComposition:
         assert [c for c, button in menu._corner_buttons.items() if button.is_selected] == ["br"]
 
     def test_opacity_runs_from_twenty_to_a_hundred_and_starts_at_seventy(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
 
         assert (menu._slider.minimum(), menu._slider.maximum()) == (20, 100)
         assert menu.opacity == 70
         assert menu._readout.text() == "70%"
 
     def test_picking_a_corner_reports_it_and_the_menu_stays_open(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
         menu.show()
         picked = Mock()
         menu.cornerPicked.connect(picked)
@@ -14541,7 +14548,7 @@ class TestWatermarkMenuComposition:
         assert menu.isVisible()
 
     def test_moving_the_slider_reports_the_opacity_and_reads_it_out(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
         changed = Mock()
         menu.opacityChanged.connect(changed)
 
@@ -14551,7 +14558,7 @@ class TestWatermarkMenuComposition:
         assert menu._readout.text() == "40%"
 
     def test_seeding_it_reports_nothing(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
         picked, changed = Mock(), Mock()
         menu.cornerPicked.connect(picked)
         menu.opacityChanged.connect(changed)
@@ -14564,13 +14571,13 @@ class TestWatermarkMenuComposition:
         assert menu._readout.text() == "55%"
 
     def test_the_note_says_where_the_mark_itself_is_set(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
 
         assert menu._note.text() == tokens.WATERMARK_MENU_NOTE
         assert "Settings" in menu._note.text()
 
     def test_its_wrapped_note_is_not_clipped(self):
-        menu = overlay_module.WatermarkMenu()
+        menu = WatermarkMenu()
         menu.resize(menu.sizeHint())
         menu.show()
         QTest.qWaitForWindowExposed(menu)
@@ -14607,7 +14614,7 @@ class TestWatermarkOverlayIntegration:
 
         assert slot.isVisible()
         assert slot.toolTip() == tokens.WATERMARK_UNSET
-        assert not overlay_module.watermark_session.enabled
+        assert not watermarking.watermark_session.enabled
         assert not overlay._watermark_menu.isVisible()
         assert overlay._active_watermark() is None
 
@@ -14925,7 +14932,7 @@ class TestWatermarkExport:
 
     def test_nothing_is_stamped_while_it_is_off(self, tmp_path):
         overlay, _ratio = self._overlay(tmp_path, "br")
-        overlay_module.watermark_session.enabled = False
+        watermarking.watermark_session.enabled = False
 
         assert _exact_bounds(overlay.rendered_image(), WATERMARK_MAGENTA).isNull()
 
@@ -15060,7 +15067,7 @@ class TestWatermarkCarriesAcrossSnips:
         return overlay
 
     def test_a_fresh_session_starts_off_in_the_bottom_right_at_seventy(self):
-        choice = overlay_module.WatermarkChoice()
+        choice = WatermarkChoice()
 
         assert (choice.enabled, choice.corner, choice.opacity) == (False, "br", 70)
 
@@ -15100,7 +15107,7 @@ class TestWatermarkCarriesAcrossSnips:
 
         assert overlay._bar._watermark.toolTip() == tokens.WATERMARK_UNSET
         assert not overlay._bar._watermark.is_on
-        assert overlay_module.watermark_session.enabled
+        assert watermarking.watermark_session.enabled
 
 
 class TestWatermarkMenuStaysClickable:
@@ -15175,7 +15182,7 @@ class TestWatermarkMenuStaysClickable:
         for corner in ("tl", "tr", "bl", "br"):
             self._click(overlay, menu._corner_buttons[corner])
 
-            assert overlay_module.watermark_session.corner == corner
+            assert watermarking.watermark_session.corner == corner
             assert not menu.isHidden()
             assert overlay._tool_hint.isHidden()
 
@@ -15535,7 +15542,7 @@ class TestASaveThatCannotBeWritten:
         def refuse(_image, _directory=None):
             raise OSError("no space left on device")
 
-        monkeypatch.setattr(overlay_module.output, "save_image", refuse)
+        monkeypatch.setattr(output_module, "save_image", refuse)
         overlay = self._overlay()
 
         assert overlay.save() is None
@@ -15546,7 +15553,7 @@ class TestASaveThatCannotBeWritten:
         def refuse(_image, _directory=None):
             raise OSError("read-only file system")
 
-        monkeypatch.setattr(overlay_module.output, "save_image", refuse)
+        monkeypatch.setattr(output_module, "save_image", refuse)
         captured = []
         overlay = self._overlay()
         overlay._on_captured = lambda image, path: captured.append((image, path))
@@ -15813,7 +15820,7 @@ class TestTheOverlayTakesTheKeyboard:
     def test_showing_it_asks_the_seam_for_the_keyboard(self, monkeypatch):
         asked = []
         monkeypatch.setattr(
-            overlay_module.platform.current, "take_keyboard_focus",
+            platform.current, "take_keyboard_focus",
             lambda widget: asked.append(widget) or True,
         )
         frame = make_frame(image_size=(120, 90), logical_size=(120, 90))
@@ -15830,7 +15837,7 @@ class TestTheOverlayTakesTheKeyboard:
         # Best-effort: a snip whose keyboard shortcuts are unavailable is
         # still a snip, and the mouse works either way.
         monkeypatch.setattr(
-            overlay_module.platform.current, "take_keyboard_focus", lambda widget: False
+            platform.current, "take_keyboard_focus", lambda widget: False
         )
         frame = make_frame(image_size=(120, 90), logical_size=(120, 90))
         overlay = OverlayWindow(frame)
@@ -16147,7 +16154,7 @@ class TestChipsStayOnTheSelectionsMonitor:
     @pytest.fixture(autouse=True)
     def _no_desktop_chrome(self, monkeypatch):
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: QMargins()
+            platform.current, "reserved_margins", lambda screen: QMargins()
         )
 
     def _overlay(self, absolute_selection: QRectF) -> OverlayWindow:
@@ -16235,7 +16242,7 @@ class TestTheOverlayTakesTheKeyboardBackAfterADelay:
     def _reopened_after_a_delay(self, monkeypatch, backend):
         asked = []
         monkeypatch.setattr(
-            overlay_module.platform.current, "take_keyboard_focus",
+            platform.current, "take_keyboard_focus",
             lambda widget: asked.append(widget) or True,
         )
         frame = make_frame(image_size=(600, 600), logical_size=(600, 600))
@@ -16494,7 +16501,7 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
     def _clean_slate(self, monkeypatch):
         _close_stray_toplevel_windows()
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: QMargins()
+            platform.current, "reserved_margins", lambda screen: QMargins()
         )
 
     def _open(self):
@@ -16509,7 +16516,7 @@ class TestOneWindowPerScreenKeepsToItsOwnScreen:
             widget._frame.logical_origin.x(): widget
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow)
-            and widget._on_dismissed is active._on_dismissed
+            and widget._on_dismissed == active._on_dismissed
         }
         assert active is members[0.0]
         return members[0.0], members[1600.0]

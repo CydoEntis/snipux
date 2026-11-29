@@ -7,10 +7,10 @@ whatever space the caller keeps it in, which for `OverlayWindow` is its own
 window-local logical pixels -- and returns a path, a rect or a `Handle` in
 that same space. Nothing here holds state, paints, or knows about a window.
 
-Separate from `overlay.py` because it is the one part of selection that is
+Separate from the overlay's window because it is the one part of selection that is
 pure arithmetic: `OverlayWindow` decides what the selection *is* and what a
 press on a handle means, and asks this module only where things are.
-Nothing in this module imports `overlay.py`.
+Nothing in this module imports the overlay's window.
 """
 
 from __future__ import annotations

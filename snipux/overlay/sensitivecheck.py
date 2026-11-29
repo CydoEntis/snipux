@@ -12,7 +12,7 @@ into the boxes to add.
 
 Separate from `sensitive.py`, which finds sensitive values in text and
 knows nothing of threads, windows or where a selection is. Nothing in
-this module imports `overlay.py`.
+this module imports the overlay's window.
 
 Coordinates: recognition runs on a crop of the frozen frame and answers
 in that crop's image pixels; `rects_to_hide` returns window-local logical
