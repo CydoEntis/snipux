@@ -23,7 +23,6 @@ from snipux.shapes import (
     render_selection,
 )
 from snipux.shapes.finalize import DROP_THRESHOLD
-from snipux.shapes.renderer import apply_crop
 from tests.shapes_support import BACKGROUND, BLUE, RED, make_image
 
 
@@ -173,62 +172,9 @@ class TestCropShape:
         assert result.pixelColor(40, 40) == QColor(BACKGROUND)  # interior: untouched
 
 
-class TestApplyCrop:
-    def _frame(self, image_size=(100, 100), logical_size=None, fill_color=BACKGROUND):
-        image = make_image(size=image_size, fill_color=fill_color)
-        logical_size = logical_size or QSizeF(*image_size)
-        return Frame(image=image, logical_origin=QPointF(0, 0), logical_size=logical_size)
-
-    def test_restricts_image_to_the_crop_rect(self):
-        frame = self._frame(image_size=(100, 100))
-        crop_rect = QRectF(10, 10, 40, 30)
-
-        result = apply_crop(frame, [], crop_rect)
-
-        assert result.image.width() == 40
-        assert result.image.height() == 30
-
-    def test_bakes_in_annotations_before_cropping(self):
-        frame = self._frame(image_size=(100, 100))
-        # A stroke straddling the crop boundary, thick enough to paint
-        # solidly at (25, 25) crop-relative == (35, 35) image-absolute.
-        mark = Pen(
-            colour=RED, stroke_width=100, points=[QPointF(20, 20), QPointF(50, 50)]
-        )
-        crop_rect = QRectF(10, 10, 40, 40)
-
-        result = apply_crop(frame, [mark], crop_rect)
-
-        assert result.image.pixelColor(25, 25) == RED
-
-    def test_logical_geometry_scales_with_the_crop(self):
-        # scale_x == scale_y == 2: image pixels are twice logical units.
-        frame = self._frame(image_size=(200, 150), logical_size=QSizeF(100, 75))
-        frame.logical_origin = QPointF(5, 5)
-        crop_rect = QRectF(20, 20, 60, 40)
-
-        result = apply_crop(frame, [], crop_rect)
-
-        assert result.logical_origin == QPointF(5 + 10, 5 + 10)
-        assert result.logical_size == QSizeF(30, 20)
-
-    def test_zero_area_crop_produces_an_empty_image(self):
-        # Canvas is expected to guard against this before calling
-        # apply_crop (see test_editor.py), but apply_crop itself must not
-        # raise if it's ever called with a degenerate rect.
-        frame = self._frame(image_size=(100, 100))
-        crop_rect = QRectF(10, 10, 0, 0)
-
-        result = apply_crop(frame, [], crop_rect)
-
-        assert result.image.width() == 0
-        assert result.image.height() == 0
-
-
 class TestRenderSelection:
-    """SNX-34: the export path for OverlayWindow's ink layer. Unlike
-    apply_crop (used by the old editor Canvas), the shapes passed in here
-    are in overlay-window coordinates -- local to `frame`'s own top-left,
+    """SNX-34: the export path for OverlayWindow's ink layer. The
+    shapes passed in here are in overlay-window coordinates -- local to `frame`'s own top-left,
     the same space `selection` is in -- not already matching the base
     image's own pixel space.
     """

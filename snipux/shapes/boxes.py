@@ -95,16 +95,7 @@ class Crop(Shape):
     """A dashed, unfilled rectangle: the live marquee blur and pixelate show
     while they are dragged.
 
-    Historically this was only ever a transient in-progress shape: the old
-    editor's Canvas built one live during a crop drag, purely so the
-    drag got the same live-preview path as Rectangle/Ellipse/etc, and the
-    actual crop was performed by `apply_crop()` once the drag ended, which
-    flattens and replaces the base image rather than adding to the shape
-    list — see its docstring. `OverlayWindow._paint_in_progress_shape`
-    still borrows this same dashed style for blur/pixelate's own live
-    preview, for the same "cheap marquee, not the real effect" reason.
-
-    SNX-64 also made it a Crop tool on the bar, committed, erased and
+    SNX-64 made it a Crop tool on the bar, committed, erased and
     exported the way Rectangle is, and `hit_test` below is what made those
     marks erasable. #78 took the tool away again: it drew a box called Crop
     that cropped nothing, Rectangle draws the same box with a dashed line,

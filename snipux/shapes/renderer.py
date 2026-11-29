@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QPointF, QRectF, QSizeF
+from PyQt6.QtCore import QPointF, QRectF
 from PyQt6.QtGui import QImage, QPainter
 
 from snipux.capture import Frame
 
 from .base import Shape
 from .obscuring import ObscuringShape
-from .pixels import rounded_pixel_rect
 from .spotlight import Spotlight
 from .transform import transformed
 from .watermark import Watermark
@@ -81,48 +80,6 @@ def render(base_image: QImage, shapes: list[Shape]) -> QImage:
     finally:
         flattening.close()
     return flattening.image
-
-
-def apply_crop(frame: Frame, shapes: list[Shape], crop_rect: QRectF) -> Frame:
-    """Flatten `shapes` onto `frame.image`, then replace it outright with
-    the pixels inside `crop_rect` (image-pixel coordinates, already
-    normalized by the caller).
-
-    Unlike every other shape, cropping isn't appended to a persistent shape
-    list — it flattens what exists (so an annotation half-covering the crop
-    region survives inside it) and produces a new base `Frame`, which is
-    why this is a plain function rather than a method on `Crop`. Callers
-    (Canvas.mouseReleaseEvent) are expected to clear their shape list after
-    calling this, since it's now baked into the returned Frame's image.
-    """
-    flattened = render(frame.image, shapes)
-
-    pixel_rect = rounded_pixel_rect(crop_rect).intersected(flattened.rect())
-    if pixel_rect.width() <= 0 or pixel_rect.height() <= 0:
-        # QImage.copy() treats a null (0x0) QRect as "copy the whole
-        # image" rather than "copy nothing" — not what a degenerate crop
-        # means here, so this is constructed directly instead.
-        cropped_image = QImage()
-    else:
-        cropped_image = flattened.copy(pixel_rect)
-
-    # Inverts Frame.crop()'s own pixels-per-logical-unit scaling
-    # (capture, scale_x/scale_y) rather than re-deriving it, so a future
-    # fix to that scaling math only has to land in one place.
-    scale_x = frame.image.width() / frame.logical_size.width()
-    scale_y = frame.image.height() / frame.logical_size.height()
-    new_logical_origin = frame.logical_origin + QPointF(
-        pixel_rect.x() / scale_x, pixel_rect.y() / scale_y
-    )
-    new_logical_size = QSizeF(
-        pixel_rect.width() / scale_x, pixel_rect.height() / scale_y
-    )
-
-    return Frame(
-        image=cropped_image,
-        logical_origin=new_logical_origin,
-        logical_size=new_logical_size,
-    )
 
 
 def _into_crop(cropped: Frame, origin: QPointF):

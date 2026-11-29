@@ -17,10 +17,6 @@ class _Divider(QWidget):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        # Hyprland's recording-control placement hook targets this exact
-        # frameless window after the fullscreen selection overlay closes.
-        # Keep it stable and regex-safe; it is not user-facing chrome.
-        self.setWindowTitle("snipux-recording-controls")
         self.setFixedSize(1, tokens.FlowMetric.DIVIDER_H)
 
     def paintEvent(self, event) -> None:
