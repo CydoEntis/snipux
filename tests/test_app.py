@@ -6850,6 +6850,22 @@ class TestAppControllerHistoryPanel:
         assert qapp.clipboard().text() == "wanted"
         assert raised == []
 
+    def test_a_copied_recording_that_is_gone_is_not_listed(
+        self, make_controller, tmp_path
+    ):
+        controller = self._make(make_controller)
+        app.output.copy_text_to_clipboard("still here")
+        path = tmp_path / "clip.mp4"
+        path.write_bytes(b"x")
+        app.output.copy_file_to_clipboard(path)
+        controller.open_history()
+        assert len(controller._history_panel.cards) == 2
+
+        path.unlink()
+        controller._history_panel.copy_requested.emit(app.output.copy_history()[0])
+
+        assert len(controller._history_panel.cards) == 1
+
     def test_a_copied_recording_that_is_gone_says_so(self, make_controller, monkeypatch, tmp_path):
         controller = self._make(make_controller)
         path = tmp_path / "clip.mp4"

@@ -2136,7 +2136,7 @@ class AppController:
         """Refresh the tray's Copy history section: newest first, a click
         copies that entry again. Shown only while it has rows, the same
         as Recent, and placed just below it."""
-        items = output.copy_history()
+        items = self._live_copy_history()
         self._copy_history_menu.clear()
         for item in items:
             action = self._copy_history_menu.addAction(self._copy_history_label(item))
@@ -2170,7 +2170,7 @@ class AppController:
             self._history_panel.raise_()
             self._history_panel.activateWindow()
             return
-        panel = history.HistoryPanel(output.copy_history(), self._existing_recent_captures())
+        panel = history.HistoryPanel(self._live_copy_history(), self._existing_recent_captures())
         panel.copy_requested.connect(self._on_history_copy)
         panel.open_requested.connect(self._on_history_open)
         panel.destroyed.connect(lambda *_: self._forget_history_panel(panel))
@@ -2185,10 +2185,18 @@ class AppController:
     def _existing_recent_captures(self) -> list[Path]:
         return [path for path in setup_desktop.load_recent_captures() if path.exists()]
 
+    def _live_copy_history(self) -> list:
+        """What was copied and can be copied again: a copied recording is a
+        reference to a file, and there is nothing to list once it is gone."""
+        return [
+            item for item in output.copy_history()
+            if item.kind != "file" or item.value.exists()
+        ]
+
     def _refresh_history_panel(self) -> None:
         panel = getattr(self, "_history_panel", None)
         if panel is not None:
-            panel.refresh(output.copy_history(), self._existing_recent_captures())
+            panel.refresh(self._live_copy_history(), self._existing_recent_captures())
 
     def _on_history_copy(self, entry) -> None:
         """A click in the panel: a copy goes back on the clipboard as it
@@ -2197,6 +2205,7 @@ class AppController:
         if isinstance(entry, Path):
             if not self._still_there(entry):
                 self._rebuild_recent_menu()
+                self._refresh_history_panel()
                 return
             image = QImage()
             if entry.suffix.lower() not in history.VIDEO_SUFFIXES:
@@ -2207,6 +2216,7 @@ class AppController:
                 output.copy_image_to_clipboard(image)
         else:
             if entry.kind == "file" and not self._still_there(entry.value):
+                self._refresh_history_panel()
                 return
             output.recopy(entry)
         if self._history_panel is not None:
