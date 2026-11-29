@@ -15,6 +15,7 @@ install.sh put it back.
 
 import json
 import os
+import posixpath
 import shutil
 import subprocess
 import sys
@@ -1400,7 +1401,8 @@ class TestHyprlandShortcut:
         assert setup_desktop._HYPR_LUA_BEGIN in text
         assert 'o.bind("CTRL + ALT + S", "Snipux snip", ' in text
         # The fast path to the resident, then the full AppImage as fallback.
-        assert "nc -U /tmp/snipux-resident" in text
+        resident = posixpath.join("/tmp", handoff.SERVER_NAME)
+        assert f"nc -U {resident}" in text
         assert "exec /home/me/Applications/Snipux.AppImage --snip" in text
         assert 'o.bind("SUPER + B"' in text
         assert list(tmp_path.glob("bindings.lua.snipux.bak*"))
@@ -1478,7 +1480,7 @@ class TestHyprlandShortcut:
         self, tmp_path, monkeypatch
     ):
         monkeypatch.setenv("TMPDIR", str(tmp_path))
-        nc_socket = f"{tmp_path.as_posix()}/{handoff.SERVER_NAME}"
+        nc_socket = handoff.SERVER_NAME
         record = tmp_path / "record"
         nc = tmp_path / "bin" / "nc"
         nc.parent.mkdir()

@@ -47,6 +47,9 @@ use it; the commit history has the detail.
 - **Failures show without a tray icon.** On a desktop with no tray, "Snip
   failed" and every other message went to a terminal nobody had open. They
   are desktop notifications there now.
+- **Each person on a shared computer has their own Snipux.** On Linux, a
+  second user logged in on the same machine found the first one's: their
+  shortcut did nothing and their Snipux would not start.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 

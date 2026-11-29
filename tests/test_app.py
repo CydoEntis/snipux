@@ -8,6 +8,7 @@ import subprocess
 import threading
 import time
 import sys
+import tempfile
 import weakref
 from pathlib import Path
 from types import SimpleNamespace
@@ -1688,6 +1689,105 @@ class TestTheCannotListenMessage:
 
         assert "snipux-resident" in message
         assert "Check that" not in message
+
+
+@skip_on_windows("a named pipe, not a socket with a path and an owner")
+class TestOneResidentPerUser:
+    """The socket was one name in /tmp for the whole machine, so a second
+    person logged in had no snipux: the first one's answered for both."""
+
+    def _name(self, monkeypatch, tmp_path, *, tmpdir=None, runtime=None):
+        for variable, value in (("TMPDIR", tmpdir), ("XDG_RUNTIME_DIR", runtime)):
+            if value is None:
+                monkeypatch.delenv(variable, raising=False)
+            else:
+                monkeypatch.setenv(variable, str(value))
+        return handoff._server_name()
+
+    def test_it_is_in_the_sessions_own_runtime_folder(self, monkeypatch, tmp_path):
+        with tempfile.TemporaryDirectory(prefix="sx", dir="/tmp") as runtime:
+            name = self._name(monkeypatch, tmp_path, runtime=runtime)
+
+            assert name == f"{runtime}/snipux-resident"
+
+    def test_without_one_the_user_is_in_the_name(self, monkeypatch, tmp_path):
+        names = []
+        for user in (1000, 1001):
+            monkeypatch.setattr(handoff.os, "getuid", lambda user=user: user)
+            names.append(self._name(monkeypatch, tmp_path))
+
+        assert names == ["/tmp/snipux-resident-1000", "/tmp/snipux-resident-1001"]
+
+    def test_a_runtime_folder_that_is_not_ours_is_not_used(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(handoff, "is_foreign", lambda path: True)
+
+        assert self._name(monkeypatch, tmp_path, runtime=tmp_path).startswith("/tmp/snipux")
+
+    def test_a_path_too_long_for_a_socket_is_not_used(self, monkeypatch, tmp_path):
+        deep = tmp_path / ("x" * 100)
+        deep.mkdir()
+
+        assert self._name(monkeypatch, tmp_path, runtime=deep).startswith("/tmp/snipux")
+
+    def test_a_launch_given_its_own_tmpdir_keeps_to_it(self, monkeypatch, tmp_path):
+        name = self._name(monkeypatch, tmp_path, tmpdir=tmp_path, runtime="/run/user/7")
+
+        assert Path(name).parent == tmp_path
+
+    @pytest.fixture
+    def addressed(self, monkeypatch, tmp_path):
+        """The default name and the old one, both in this test's folder --
+        short, as a socket's path must be."""
+        with tempfile.TemporaryDirectory(prefix="sx", dir="/tmp") as folder:
+            monkeypatch.setenv("TMPDIR", folder)
+            name = f"{folder}/new"
+            monkeypatch.setattr(handoff, "SERVER_NAME", name)
+            monkeypatch.setattr(handoff, "LEGACY_SERVER_NAME", f"{folder}/old")
+            yield name, f"{folder}/old"
+
+    def _listen(self, name):
+        # Held for the whole test, for the reason `TestHandoff._resident` is.
+        self._older = QLocalSocketTransport(name)
+        assert self._older.try_claim()
+        heard = []
+        self._older.listen(
+            lambda: heard.append("snip"), lambda: None, lambda path: None, lambda editor: None
+        )
+        return heard
+
+    @staticmethod
+    def _wait_for(heard):
+        deadline = time.monotonic() + 2
+        while not heard and time.monotonic() < deadline:
+            QTest.qWait(10)
+
+    def test_a_resident_left_by_an_upgrade_is_found_and_not_joined(self, addressed):
+        new, old = addressed
+        heard = self._listen(old)
+
+        launch = QLocalSocketTransport(new)
+
+        assert launch.try_claim() is False
+        launch.send_snip_request()
+        self._wait_for(heard)
+        assert heard == ["snip"]
+        assert os.path.exists(old), "the old resident's socket must be left alone"
+
+    def test_forwarding_finds_it_too(self, addressed):
+        new, old = addressed
+        heard = self._listen(old)
+
+        assert handoff.forward(["--snip"], server_name=new) is True
+        self._wait_for(heard)
+        assert heard == ["snip"]
+
+    def test_somebody_elses_socket_is_never_connected_to(self, addressed, monkeypatch):
+        new, old = addressed
+        self._listen(old)
+        monkeypatch.setattr(handoff.os, "getuid", lambda: os.geteuid() + 1)
+
+        assert old not in handoff.addresses(new)
+        assert handoff.forward(["--snip"], server_name=new) is False
 
 
 class TestListeningPlace:

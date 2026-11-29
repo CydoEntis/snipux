@@ -490,8 +490,9 @@ def _hyprland_snip_command(exec_path: Path) -> str:
 
     The socket's path is resolved here rather than left to ``$TMPDIR`` at
     press time: ``$`` means something to hyprland.conf, and the resident
-    listens where `handoff.socket_path` says for the environment it started
-    in, which a Hyprland session shares. It is joined with POSIX rules on
+    listens where `handoff.SERVER_NAME` says for the environment it started
+    in, which a Hyprland session shares. One written by 1.4.1 or older names
+    a socket that is gone, and so takes the full command until --setup. It is joined with POSIX rules on
     purpose: this string is written into a Linux compositor config even
     when the helper runs on a Windows test runner.
     """

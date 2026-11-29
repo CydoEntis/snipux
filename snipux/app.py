@@ -1183,14 +1183,14 @@ def _cannot_listen_message(server_name: str) -> str:
         message += (
             f" Check that {folder} exists, can be written to, and has a short"
             " path: a socket's full path must fit in 107 bytes. Snipux uses"
-            " $TMPDIR for this when it is set."
+            " $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not."
         )
     return message
 
 
 class QLocalSocketTransport(Transport):
     """Real `Transport`, backed by `QtNetwork`'s `QLocalServer`/
-    `QLocalSocket` bound to a fixed, well-known server name.
+    `QLocalSocket` bound to a well-known name, one per user.
 
     Not a new dependency: `QtNetwork` ships inside the `PyQt6` wheel
     alongside `QtCore`/`QtGui`/`QtWidgets`, the same way capture.py already
@@ -1224,7 +1224,7 @@ class QLocalSocketTransport(Transport):
         self._server: QLocalServer | None = None
 
     def try_claim(self) -> bool:
-        if self._answers():
+        if self._resident() is not None:
             # A live server answered: another instance already owns this
             # name.
             return False
@@ -1246,7 +1246,7 @@ class QLocalSocketTransport(Transport):
             # on to become primary and a second tray icon/overlay would
             # start. The winner is listening by now, so it answers.
             self._server = None
-            if self._answers():
+            if self._resident() is not None:
                 return False
             # Nobody answered, before or after, and nothing here could
             # listen either -- a missing or unwritable temp folder, or a
@@ -1264,13 +1264,24 @@ class QLocalSocketTransport(Transport):
         self._server.close()
         self._server = None
 
-    def _answers(self) -> bool:
-        probe = QLocalSocket()
-        probe.connectToServer(self._server_name)
-        if not probe.waitForConnected(self._CONNECT_TIMEOUT_MS):
-            return False
-        probe.disconnectFromServer()
-        return True
+    def _resident(self) -> str | None:
+        """The name a resident answers on: its own, or the one 1.4.1 and
+        older listen on, which an upgrade leaves running."""
+        for name in handoff.addresses(self._server_name):
+            probe = QLocalSocket()
+            probe.connectToServer(name)
+            if probe.waitForConnected(self._CONNECT_TIMEOUT_MS):
+                probe.disconnectFromServer()
+                return name
+        return None
+
+    def _connect(self) -> QLocalSocket | None:
+        for name in handoff.addresses(self._server_name):
+            socket = QLocalSocket()
+            socket.connectToServer(name)
+            if socket.waitForConnected(self._CONNECT_TIMEOUT_MS):
+                return socket
+        return None
 
     def send_snip_request(self) -> None:
         self._send(self._REQUEST_BYTE)
@@ -1290,9 +1301,8 @@ class QLocalSocketTransport(Transport):
         the wait at once; one that is merely busy keeps the connection open
         and answers when its event loop comes back.
         """
-        socket = QLocalSocket()
-        socket.connectToServer(self._server_name)
-        if not socket.waitForConnected(self._CONNECT_TIMEOUT_MS):
+        socket = self._connect()
+        if socket is None:
             return Delivery.UNREACHABLE
         socket.write(payload)
         socket.waitForBytesWritten(self._CONNECT_TIMEOUT_MS)
@@ -1307,9 +1317,8 @@ class QLocalSocketTransport(Transport):
         return delivery
 
     def _send(self, payload: bytes) -> None:
-        socket = QLocalSocket()
-        socket.connectToServer(self._server_name)
-        if not socket.waitForConnected(self._CONNECT_TIMEOUT_MS):
+        socket = self._connect()
+        if socket is None:
             return
         socket.write(payload)
         # Flushed before disconnecting: this process exits the moment

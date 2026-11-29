@@ -12,7 +12,7 @@ and only for something the user just asked for.
 | Facility | Used for | Notes |
 | --- | --- | --- |
 | Clipboard (`QClipboard`) | Copy, player copy | Written only when the user clicks Copy. Never read in the background; no clipboard history. |
-| Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--editor`, `snipux FILE`) hands its request to the running one | Local only, fixed server name. Carries a command or a file's path, never pixels. |
+| Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--editor`, `snipux FILE`) hands its request to the running one | Local only, one per user: a socket in `$XDG_RUNTIME_DIR` (in `$TMPDIR` when that is set, `/tmp` when neither is) or a named pipe on Windows. A socket owned by anyone else is never connected to. Carries a command or a file's path, never pixels. |
 | Files | saving captures, `config.json` and friends | Only the save/recording folders, the config folder, and a file the user opened. |
 | `pip` (subprocess) | `snipux --update` | Only when the user runs it. Refused in the standalone exe; an AppImage replaces itself instead (see Linux). |
 | `ffmpeg` (subprocess) | H.264 and GIF export | Optional, found on `PATH`, never installed by us. |

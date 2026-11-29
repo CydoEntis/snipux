@@ -9,9 +9,8 @@ imports nothing but the standard library, so a request to a resident that is
 already up costs little more than starting Python.
 
 It speaks the resident's own protocol and nothing more. On a POSIX system Qt's
-`QLocalServer` listens on a Unix-domain socket named `SERVER_NAME` in the
-directory `QDir::tempPath()` resolves to -- `$TMPDIR` when it is set, `/tmp`
-otherwise -- and a request is one byte (see `app.QLocalSocketTransport`), or
+`QLocalServer` listens on the Unix-domain socket `SERVER_NAME` is the path of
+-- one per user, see `_server_name` -- and a request is one byte (see `app.QLocalSocketTransport`), or
 that byte followed by a path to open. Where there is no such socket to reach
 -- no resident yet, a stale socket file left by one that died, Windows'
 named pipes -- `forward` says so, and the caller takes the full path, which
@@ -32,9 +31,56 @@ import os
 import socket
 import sys
 
+# A Unix socket's path has to fit in `sun_path`: 108 bytes on Linux, 104 on
+# macOS, the terminating NUL included.
+_SUN_PATH_MAX = 100
+_BASE_NAME = "snipux-resident"
+
+
+def _server_name() -> str:
+    """The resident's listening name: the path of a socket only this user's
+    snipux uses. Everywhere else it is a named pipe, by its bare name.
+
+    It was one name in `/tmp` for the whole machine, so a second person
+    logged in on it had no resident of their own: the shortcut found the
+    first one's socket and could neither use it nor replace it.
+
+    `$TMPDIR` first: a launch given one has been put somewhere of its own,
+    and is not to reach the resident outside it. Otherwise the session's
+    runtime folder, which no other user can write to, and `/tmp` with the
+    user in the name where there is none.
+    """
+    if not hasattr(os, "getuid"):
+        return _BASE_NAME
+    named = f"{_BASE_NAME}-{os.getuid()}"
+    temporary = os.environ.get("TMPDIR")
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if temporary:
+        return os.path.abspath(os.path.join(temporary, named))
+    if runtime and os.path.isdir(runtime) and not is_foreign(runtime):
+        path = os.path.join(runtime, _BASE_NAME)
+        if len(os.fsencode(path)) <= _SUN_PATH_MAX:
+            return path
+    return os.path.join("/tmp", named)
+
+
+def is_foreign(path: str) -> bool:
+    """Whether `path` exists and belongs to another user. In a folder anyone
+    can write to, a socket under our name may be somebody else's, and what is
+    sent to it -- paths -- is not for them."""
+    try:
+        return os.lstat(path).st_uid != os.getuid()
+    except (AttributeError, OSError):
+        return False
+
+
 # The resident's listening name and its request bytes. `app.QLocalSocketTransport`
 # reads these rather than repeating them, so the two ends cannot drift apart.
-SERVER_NAME = "snipux-resident"
+SERVER_NAME = _server_name()
+# What every version to 1.4.1 listened on. Only ever asked, never listened on
+# or removed: an upgrade leaves the old resident running, and it must be found
+# rather than joined by a second one.
+LEGACY_SERVER_NAME = _BASE_NAME
 SNIP_REQUEST = b"S"
 SETTINGS_REQUEST = b"T"
 OPEN_REQUEST_PREFIX = b"O"
@@ -74,8 +120,9 @@ BUSY_MESSAGE = (
 
 
 def socket_path(server_name: str = SERVER_NAME) -> str:
-    """Where `QLocalServer` puts `server_name` on a POSIX system:
-    `QDir::tempPath()`, which is `$TMPDIR` when set and `/tmp` otherwise.
+    """Where `QLocalServer` puts `server_name` on a POSIX system: there, when
+    it is a path, and otherwise in `QDir::tempPath()`, which is `$TMPDIR`
+    when set and `/tmp` when not.
     """
     return os.path.join(os.environ.get("TMPDIR") or "/tmp", server_name)
 
@@ -86,6 +133,17 @@ def listening_place(server_name: str = SERVER_NAME) -> str:
     named pipe instead (Windows).
     """
     return socket_path(server_name) if hasattr(socket, "AF_UNIX") else server_name
+
+
+def addresses(server_name: str = SERVER_NAME) -> list[str]:
+    """The sockets a resident of this user's may be listening on, as names
+    for `QLocalSocket`: its own, then the one an older version used."""
+    names = [server_name]
+    if server_name == SERVER_NAME != LEGACY_SERVER_NAME:
+        names.append(LEGACY_SERVER_NAME)
+    if not hasattr(socket, "AF_UNIX"):
+        return names
+    return [name for name in names if not is_foreign(socket_path(name))]
 
 
 # A copy of `tokens.EDITOR_IMAGE_SUFFIXES` + `EDITOR_RECORDING_SUFFIXES`,
@@ -144,10 +202,16 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
         return False
     if not hasattr(socket, "AF_UNIX"):
         return False
+    return any(
+        _deliver(payload, socket_path(name)) for name in addresses(server_name)
+    )
+
+
+def _deliver(payload: bytes, path: str) -> bool:
     try:
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as connection:
             connection.settimeout(_CONNECT_TIMEOUT_S)
-            connection.connect(socket_path(server_name))
+            connection.connect(path)
             connection.sendall(payload)
             if payload[:1] not in ACKED_REQUESTS:
                 return True
