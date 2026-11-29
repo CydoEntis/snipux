@@ -177,7 +177,7 @@ class OverlayWindow(QWidget):
       itself at the edge.
     - Chrome must never reach the export. `rendered_image()` flattens
       `_marks` onto the selection's crop of the frozen frame; it never
-      touches `_bar`, `_style_popover`, `_toast`, `_hud`, `_popover`,
+      touches `bar`, `_style_popover`, `_toast`, `_hud`, `_popover`,
       `_family_menus`, `_watermark_menu`, `_close_button` or any other
       widget painted over the overlay, so none of that chrome can ever leak
       into a copy or a save. The watermark's preview is the one thing laid
@@ -185,7 +185,7 @@ class OverlayWindow(QWidget):
       mark the preview shows (`_active_watermark`).
 
     Everything else here is chrome and mode-handling built around those
-    three constraints. `FloatingBar` (`_bar`) is the real child widget
+    three constraints. `FloatingBar` (`bar`) is the real child widget
     driving undo/redo/clear/copy/save and the active tool; `StylePopover`
     opens over its style dot for whichever tool is active, unless that tool
     has nothing to style. A press
@@ -215,7 +215,7 @@ class OverlayWindow(QWidget):
     (`_shortcuts_suppressed`). `_close_button` (SNX-80) is Esc's visible
     counterpart: a fixed-corner control that discards any ink and closes in
     a single click, shown for as long as this window is regardless of
-    `selection.rect`, active tool or ink state -- unlike `_bar` and the chips,
+    `selection.rect`, active tool or ink state -- unlike `bar` and the chips,
     which only exist once a selection does.
     """
 
@@ -615,31 +615,31 @@ class OverlayWindow(QWidget):
         # never shows the window (most of this file's own tests, which grab()
         # an unshown widget to sample pixels) never has the bar painted over
         # whatever they're sampling.
-        self._bar = FloatingBar(self)
-        self._bar.hide()
-        self._bar.undoRequested.connect(self.undo)
-        self._bar.redoRequested.connect(self.redo)
-        self._bar.clearRequested.connect(self.clear)
-        self._bar.copyRequested.connect(self._on_bar_copy)
-        self._bar.saveRequested.connect(self._on_bar_save)
-        self._bar.openRequested.connect(self._on_bar_open)
-        self._bar.pinRequested.connect(self._on_bar_pin)
-        self._bar.destinationMenuRequested.connect(self._open_destination_menu)
-        self._bar.toolSelected.connect(self._on_tool_selected)
+        self.bar = FloatingBar(self)
+        self.bar.hide()
+        self.bar.undoRequested.connect(self.undo)
+        self.bar.redoRequested.connect(self.redo)
+        self.bar.clearRequested.connect(self.clear)
+        self.bar.copyRequested.connect(self._on_bar_copy)
+        self.bar.saveRequested.connect(self._on_bar_save)
+        self.bar.openRequested.connect(self._on_bar_open)
+        self.bar.pinRequested.connect(self._on_bar_pin)
+        self.bar.destinationMenuRequested.connect(self._open_destination_menu)
+        self.bar.toolSelected.connect(self._on_tool_selected)
         # Bound, not a lambda: a lambda holding this window, kept by a bar
         # this window owns, is a cycle Python cannot see into, and the
         # window -- frozen frame and all -- would never be freed.
-        self._bar.toolPicked.connect(self._on_tool_picked)
-        self._bar.familyMenuRequested.connect(self._toggle_family_menu)
-        self._bar.styleRequested.connect(self._toggle_style)
+        self.bar.toolPicked.connect(self._on_tool_picked)
+        self.bar.familyMenuRequested.connect(self._toggle_family_menu)
+        self.bar.styleRequested.connect(self._toggle_style)
         # #50: the bar can be dragged, and where it was dragged to when a
         # selection left it no room -- which monitor, and where on it -- is
         # where it goes the next time one does. A bad stored value reads as
         # None, and None is automatic placement.
-        self._bar.set_remembered_position(setup_desktop.load_bar_position())
-        self._bar.dragStarted.connect(self._on_bar_drag_started)
-        self._bar.dragMoved.connect(self._on_bar_dragged)
-        self._bar.positionRemembered.connect(self._remember_bar_position)
+        self.bar.set_remembered_position(setup_desktop.load_bar_position())
+        self.bar.dragStarted.connect(self._on_bar_drag_started)
+        self.bar.dragMoved.connect(self._on_bar_dragged)
+        self.bar.positionRemembered.connect(self._remember_bar_position)
 
     def _build_style_popover_and_tool_hint(self) -> None:
         """`__init__`, step four: the session's tool styles, the popover that
@@ -677,36 +677,36 @@ class OverlayWindow(QWidget):
         # The handoff's own surface -- see snipux/chooser.py and
         # docs/design/handoff-chooser.md. It owns mode, destination and
         # delay; this window owns everything downstream of them.
-        self._chooser = Chooser(self)
-        self._chooser.modeChosen.connect(self._on_chooser_mode)
-        self._chooser.fireImmediately.connect(self._on_chooser_immediate)
-        self._chooser.cancelled.connect(self._cancel)
-        self._chooser.set_after(setup_desktop.load_after_capture())
-        self._chooser.set_record_after_default(setup_desktop.load_recording_after())
+        self.chooser = Chooser(self)
+        self.chooser.modeChosen.connect(self._on_chooser_mode)
+        self.chooser.fireImmediately.connect(self._on_chooser_immediate)
+        self.chooser.cancelled.connect(self._cancel)
+        self.chooser.set_after(setup_desktop.load_after_capture())
+        self.chooser.set_record_after_default(setup_desktop.load_recording_after())
         # Connected *after* the two seeds above, not before: seeding is this
         # window adopting what is already stored, and a connection made
         # first would answer it by writing the same value straight back.
         # Only a real change from here on is the user choosing something.
-        self._chooser.afterChanged.connect(self._remember_destination)
+        self.chooser.afterChanged.connect(self._remember_destination)
         # The row can change the destination while the bar is up now -- it
         # reopens over a selection -- so the split button's face follows.
         # A bound method, never a lambda: PyQt holds a lambda slot as long as
         # its sender lives, and one closing over this window keeps every
         # closed overlay alive, and on screen, for the rest of the process.
-        self._chooser.afterChanged.connect(self._on_chooser_after_changed)
+        self.chooser.afterChanged.connect(self._on_chooser_after_changed)
         # `Tab` is greyed unless a browser page can actually be found. Asked
         # once, here, rather than on every menu open: enumerating windows
         # walks the whole desktop, and the answer cannot change while a
         # frozen frame is on screen.
         self._browser_tab = self._geometry_provider.browser_viewport()
-        self._chooser.set_browser_available(self._browser_tab is not None)
+        self.chooser.set_browser_available(self._browser_tab is not None)
         # Active window is asked here for the same reason, and for one that
         # decides whether it works at all: this window is not on screen yet,
         # so the focused window is still the one the user was in. Once the
         # chooser is up, snipux is the focused window, and asking when the
         # row is picked could only ever find it.
         self._active_window = self._geometry_provider.active_window()
-        self._chooser.set_active_window_available(
+        self.chooser.set_active_window_available(
             self._active_window is not None,
             design.tokens.ACTIVE_WINDOW_UNAVAILABLE
             if self._geometry_provider.is_available()
@@ -715,27 +715,27 @@ class OverlayWindow(QWidget):
         # Whether Full screen fires on the pick or arms (#53): the monitors
         # this window covers, which on Wayland with several is only the
         # interactive one -- the others cannot be offered from here.
-        self._chooser.set_monitor_count(len(self.desk.monitors))
+        self.chooser.set_monitor_count(len(self.desk.monitors))
         # Hide sensitive: seeded and persisted the way the reuse toggle is,
         # and greyed on a machine that cannot read text out of an image.
-        self._chooser.set_hide_sensitive(setup_desktop.load_hide_sensitive())
-        self._chooser.set_hide_sensitive_available(
+        self.chooser.set_hide_sensitive(setup_desktop.load_hide_sensitive())
+        self.chooser.set_hide_sensitive_available(
             platform.current.recognizes_text(),
             platform.current.text_recognition_unavailable_reason(),
         )
-        self._chooser.hideSensitiveChanged.connect(setup_desktop.save_hide_sensitive)
-        self._chooser.hideSensitiveChanged.connect(self._on_hide_sensitive_changed)
+        self.chooser.hideSensitiveChanged.connect(setup_desktop.save_hide_sensitive)
+        self.chooser.hideSensitiveChanged.connect(self._on_hide_sensitive_changed)
         # The record side's own flag, seeded and persisted identically: the
         # stored value is the one Settings edits, so the row and Settings can
         # never disagree about it. Greyed with its reason where the platform
         # cannot honour it -- Windows records whatever QScreenCapture shows,
         # which is why the Settings switch there had no effect at all.
-        self._chooser.set_record_cursor(setup_desktop.load_recording_draw_cursor())
-        self._chooser.set_record_cursor_available(
+        self.chooser.set_record_cursor(setup_desktop.load_recording_draw_cursor())
+        self.chooser.set_record_cursor_available(
             platform.current.records_cursor(),
             platform.current.cursor_toggle_unavailable_reason(),
         )
-        self._chooser.recordCursorChanged.connect(
+        self.chooser.recordCursorChanged.connect(
             setup_desktop.save_recording_draw_cursor
         )
         # `kind` (the stills/record switch) is deliberately not remembered:
@@ -746,16 +746,16 @@ class OverlayWindow(QWidget):
         # `tokens.KIND_DEFAULT`, so there is nothing to set here.
         # Not remembered, but acted on: the switch is on a row that reopens
         # over a selection.
-        self._chooser.kindChanged.connect(self._on_chooser_kind_changed)
+        self.chooser.kindChanged.connect(self._on_chooser_kind_changed)
         # Last region is a mode (#66). What it would restore is worked out
         # against this frame. The stored reuse-last-region preference was a
         # toggle meaning "open on the last region", and is now that mode
         # chosen: seeded after the kind, because opening on a rectangle is
         # stills-only, and written whenever a pick moves onto or off it.
         self._seed_last_region()
-        self._chooser.set_reuse_last_region(setup_desktop.load_reuse_last_region())
-        self._chooser.reuseLastRegionChanged.connect(setup_desktop.save_reuse_last_region)
-        self._chooser.hide_all()
+        self.chooser.set_reuse_last_region(setup_desktop.load_reuse_last_region())
+        self.chooser.reuseLastRegionChanged.connect(setup_desktop.save_reuse_last_region)
+        self.chooser.hide_all()
 
     def _build_bar_menus(self) -> None:
         """`__init__`, step six: the capture-mode popover with the capture
@@ -764,7 +764,7 @@ class OverlayWindow(QWidget):
         """
         # The capture-mode popover: opened from the bar's chip click via
         # `_toggle_capture_popover`, positioned by the popover's own
-        # `reposition` against `_bar`'s geometry. `_capture_mode`/`_delay`
+        # `reposition` against `bar`'s geometry. `_capture_mode`/`_delay`
         # start at `tokens.CAPTURE_MODES`/`tokens.DELAYS`' own first
         # entries; `_dispatch_capture_mode`/`_start_delayed_capture` are
         # what read them back, and the chip's own label is kept in sync by
@@ -819,8 +819,8 @@ class OverlayWindow(QWidget):
         # The row's delay is the same delay (#73). Connected here rather than
         # beside the chooser's other signals, because `_delay` and
         # `_popover` have to exist before the first change can land.
-        self._chooser.delayChanged.connect(self._on_delay_changed)
-        self._bar.captureChipClicked.connect(self._toggle_capture_popover)
+        self.chooser.delayChanged.connect(self._on_delay_changed)
+        self.bar.captureChipClicked.connect(self._toggle_capture_popover)
 
         # The notched slots' menus, one per family -- see `FamilyMenu` for
         # why they belong to this window rather than to the bar. One is open
@@ -840,17 +840,17 @@ class OverlayWindow(QWidget):
         self._watermark_menu.hide()
         self._watermark_menu.cornerPicked.connect(self._on_watermark_corner)
         self._watermark_menu.opacityChanged.connect(self._on_watermark_opacity)
-        self._bar.watermarkToggled.connect(self._toggle_watermark)
-        self._bar.watermarkMenuRequested.connect(self._toggle_watermark_menu)
+        self.bar.watermarkToggled.connect(self._toggle_watermark)
+        self.bar.watermarkMenuRequested.connect(self._toggle_watermark_menu)
         self._watermark_content, unavailable = watermark_content()
         self._watermark_style = watermark_text_style()
-        self._bar.set_watermark_unavailable(unavailable)
+        self.bar.set_watermark_unavailable(unavailable)
         self._sync_watermark()
         # Hovering a control names it in the strip, and only there -- see
         # `ToolHintStrip` and `FloatingBar.eventFilter`.
-        self._bar.toolHovered.connect(self._preview_tool)
-        self._bar.controlHovered.connect(self._preview_control)
-        self._bar.toolUnhovered.connect(self._sync_tool_hint)
+        self.bar.toolHovered.connect(self._preview_tool)
+        self.bar.controlHovered.connect(self._preview_control)
+        self.bar.toolUnhovered.connect(self._sync_tool_hint)
 
     def _build_notices_and_close_button(self, hints_enabled: bool) -> None:
         """`__init__`, last of the chrome: the toast, the destination menu's
@@ -860,7 +860,7 @@ class OverlayWindow(QWidget):
         # `clear`/`discard` below all share -- see `_show_toast` for the
         # `self.isVisible()` gate that keeps it from painting into this
         # window's own many pixel-sampling tests, none of which call
-        # `.show()`, the same reason `_sync_bar_visibility` gates `_bar`.
+        # `.show()`, the same reason `_sync_bar_visibility` gates `bar`.
         self._toast = Toast(self)
         # The caret's destination menu, and the guard that stops the
         # press which dismissed it from reopening it (MenuReopenGuard).
@@ -874,7 +874,7 @@ class OverlayWindow(QWidget):
 
         # The top hint HUD (SNX-46): behind the `hints` preference the spec
         # puts it behind -- SNX-65 changed the default to off. A real child
-        # widget the same way `_bar`/`_toast` are -- see `_sync_hud_visibility`
+        # widget the same way `bar`/`_toast` are -- see `_sync_hud_visibility`
         # for the same `self.isVisible()` gate those two already use, here
         # paired with `_hints_enabled` so turning the preference off hides
         # the bar immediately regardless of this window's own visibility.
@@ -894,7 +894,7 @@ class OverlayWindow(QWidget):
         # window's own geometry is set once at construction and never
         # resized afterwards (a fullscreen overlay), so there is no
         # resizeEvent to keep a fixed corner offset in sync with. Starts
-        # hidden, like `_bar`/`_style_popover`/`_toast`/`_hud`, so a caller that
+        # hidden, like `bar`/`_style_popover`/`_toast`/`_hud`, so a caller that
         # never shows this window (most of this file's own tests, which
         # `grab()` an unshown widget to sample pixels) never has it painted
         # over whatever they're sampling; `showEvent`/`hideEvent` are what
@@ -927,7 +927,7 @@ class OverlayWindow(QWidget):
         destination into the stills one would leave the stills chooser
         seeded from a value its own menu cannot show.
         """
-        if self._chooser.kind == "record":
+        if self.chooser.kind == "record":
             setup_desktop.save_recording_after(after)
         else:
             setup_desktop.save_after_capture(after)
@@ -966,7 +966,7 @@ class OverlayWindow(QWidget):
     def _on_tool_selected(self, tool: str) -> None:
         """Wire the bar's tool buttons to the eraser's hit-testing
         arm/disarm (see `set_eraser_active`), the style dot and popover, and
-        the strip naming the tool. `mousePressEvent`/`_start_stroke` read `self._bar.
+        the strip naming the tool. `mousePressEvent`/`_start_stroke` read `self.bar.
         active_tool` directly at press time rather than this class keeping
         a second copy of it -- `FloatingBar` is already the one place a
         click and a shortcut key (`keyPressEvent`'s tool letters) both
@@ -986,7 +986,7 @@ class OverlayWindow(QWidget):
         if self.selection.rect is not None and not self._picking_window:
             # Reaching for a tool is back to work on the selection, so a row
             # reopened over it steps aside.
-            self._chooser.collapse()
+            self.chooser.collapse()
         self.set_eraser_active(tool == "eraser")
         self.set_eyedropper_active(tool == "eyedropper")
         for menu in self._family_menus.values():
@@ -1003,7 +1003,7 @@ class OverlayWindow(QWidget):
         clicked on the bar has already closed it (`_on_tool_picked`).
         """
         self._style_popover.set_tool(tool)
-        self._bar.set_style_preview(self._styles.of(tool))
+        self.bar.set_style_preview(self._styles.of(tool))
         if self._style_popover.isHidden():
             return
         if design.tokens.STYLE_SECTIONS.get(tool):
@@ -1014,11 +1014,11 @@ class OverlayWindow(QWidget):
 
     def _on_style_changed(self, tool: str) -> None:
         """A pick or a style key: the dot shows it at once."""
-        if tool == self._bar.active_tool:
-            self._bar.set_style_preview(self._styles.of(tool))
+        if tool == self.bar.active_tool:
+            self.bar.set_style_preview(self._styles.of(tool))
 
     def _on_style_open_changed(self, open_: bool) -> None:
-        self._bar.set_style_open(open_)
+        self.bar.set_style_open(open_)
         self._sync_tool_hint()
 
     # -- capture-mode popover (SNX-44) --------------------------------------
@@ -1035,7 +1035,7 @@ class OverlayWindow(QWidget):
         if self._popover.isVisible():
             self._popover.hide()
             return
-        self._popover.reposition(self._bar.geometry(), self._bar_bounds())
+        self._popover.reposition(self.bar.geometry(), self._bar_bounds())
         self._popover.show()
         self._popover.raise_()
 
@@ -1057,9 +1057,9 @@ class OverlayWindow(QWidget):
             self._sync_tool_hint()
             return
         self._close_bar_menus()
-        menu.set_current(self._bar.family_choice(family))
+        menu.set_current(self.bar.family_choice(family))
         menu.reposition(
-            self._bar.slot_rect(family, self), self._bar.geometry(), self._bar_bounds()
+            self.bar.slot_rect(family, self), self.bar.geometry(), self._bar_bounds()
         )
         menu.show()
         menu.raise_()
@@ -1070,7 +1070,7 @@ class OverlayWindow(QWidget):
         takes -- whatever else is open closes -- then the sibling is armed.
         """
         self._close_bar_menus()
-        self._bar.select_tool(tool)
+        self.bar.select_tool(tool)
 
     def _on_tool_picked(self, _tool: str) -> None:
         """A tool clicked on the bar closes whatever menu is open."""
@@ -1110,8 +1110,8 @@ class OverlayWindow(QWidget):
         if not self._style_popover.isHidden():
             self._style_popover.hide()
             return
-        tool = self._bar.active_tool
-        if not self._bar.isVisible() or not design.tokens.STYLE_SECTIONS.get(tool):
+        tool = self.bar.active_tool
+        if not self.bar.isVisible() or not design.tokens.STYLE_SECTIONS.get(tool):
             return
         self._close_bar_menus()
         self._style_popover.set_tool(tool)
@@ -1121,7 +1121,7 @@ class OverlayWindow(QWidget):
 
     def _place_style_popover(self) -> None:
         self._style_popover.reposition(
-            self._bar.style_dot_rect(self), self._bar.geometry(), self._bar_bounds()
+            self.bar.style_dot_rect(self), self.bar.geometry(), self._bar_bounds()
         )
 
     # -- dragging the bar (#50) ------------------------------------------------
@@ -1164,7 +1164,7 @@ class OverlayWindow(QWidget):
     def _sync_watermark(self) -> None:
         """Put the session's watermark on the slot and in its menu, and
         repaint the preview."""
-        self._bar.set_watermark_on(self._watermark_on())
+        self.bar.set_watermark_on(self._watermark_on())
         self._watermark_menu.set_corner(watermarking.watermark_session.corner)
         self._watermark_menu.set_opacity(watermarking.watermark_session.opacity)
         self.update()
@@ -1191,7 +1191,7 @@ class OverlayWindow(QWidget):
         self._close_bar_menus()
         self._sync_watermark()
         menu.reposition(
-            self._bar.watermark_rect(self), self._bar.geometry(), self._bar_bounds()
+            self.bar.watermark_rect(self), self.bar.geometry(), self._bar_bounds()
         )
         menu.show()
         menu.raise_()
@@ -1232,7 +1232,7 @@ class OverlayWindow(QWidget):
         pixels, which the export counts in the same frame pixels. Not while
         a recording is being framed: the watermark belongs to stills.
         """
-        if self._chooser.kind == "record" or self._armed_for_recording:
+        if self.chooser.kind == "record" or self._armed_for_recording:
             return
         mark = self._active_watermark()
         if mark is None:
@@ -1275,12 +1275,12 @@ class OverlayWindow(QWidget):
         # whatever the newly-picked mode does instead.
         self._region_drag_anchor = None
         self._capture_mode = mode
-        self._bar.set_capture_mode(mode)
+        self.bar.set_capture_mode(mode)
         # `announce=False`: this is the two surfaces agreeing on one value,
         # not a fresh choice. Announcing would re-emit `modeChosen` straight
         # back into this method -- one piece of state, two surfaces, and
         # exactly one of them originating each change.
-        self._chooser.set_mode(mode, announce=False)
+        self.chooser.set_mode(mode, announce=False)
 
         if self._delay != design.tokens.DELAYS[0]:
             self._start_delayed_capture(mode)
@@ -1527,7 +1527,7 @@ class OverlayWindow(QWidget):
         if self.desk.replace_frame(frame):
             self._chooser_monitor = None
             self._hovered_monitor = None
-            self._chooser.set_monitor_count(len(self.desk.monitors))
+            self.chooser.set_monitor_count(len(self.desk.monitors))
         # The pinned size first, or a desk that changed during the wait is
         # squeezed into the old one by the setGeometry after it.
         self.setFixedSize(
@@ -1578,9 +1578,9 @@ class OverlayWindow(QWidget):
             self._show_toast("window", "Window capture isn't available on this session")
             fallback = design.tokens.CAPTURE_MODES[0][0]  # "Region"
             self._capture_mode = fallback
-            self._bar.set_capture_mode(fallback)
+            self.bar.set_capture_mode(fallback)
             self._popover.set_mode(fallback)
-            self._chooser.set_mode(fallback, announce=False)
+            self.chooser.set_mode(fallback, announce=False)
             return
         self._picking_window = True
         # Whatever was selected before (if anything) is not a Window-mode
@@ -1615,7 +1615,7 @@ class OverlayWindow(QWidget):
         """
         self.selection.opened_on_region = False
         self.set_selection(rect)
-        if self._chooser.kind == "record":
+        if self.chooser.kind == "record":
             # Recording has no annotate-in-place and no bar to press Copy
             # or Save on (docs/design/recording.md: "There is no
             # annotate-in-place for a video"), so the stills bar stays
@@ -1653,7 +1653,7 @@ class OverlayWindow(QWidget):
             self._sync_bar_visibility()
             self._sync_chooser_visibility()
             if self._on_recording_requested is not None:
-                # `self.outcome` (== `self._chooser.after`) is one of
+                # `self.outcome` (== `self.chooser.after`) is one of
                 # `tokens.RECORDING_AFTER`'s ids here -- `_land_recording` is what
                 # actually acts on it, once the file is real; this branch
                 # only ever hands the choice along.
@@ -1756,7 +1756,7 @@ class OverlayWindow(QWidget):
         another is still out does not start a second; it marks the first
         to be thrown away and read again for whatever is selected then.
         """
-        if self.selection.rect is None or not self._chooser.hide_sensitive:
+        if self.selection.rect is None or not self.chooser.hide_sensitive:
             return False
         current = platform.current
         if not current.recognizes_text():
@@ -1817,9 +1817,9 @@ class OverlayWindow(QWidget):
         the read never saw; one only moved inside what was read costs no
         second read.
         """
-        if self.selection.rect is None or not self._chooser.hide_sensitive:
+        if self.selection.rect is None or not self.chooser.hide_sensitive:
             return False
-        if self._chooser.kind == "record" or not platform.current.recognizes_text():
+        if self.chooser.kind == "record" or not platform.current.recognizes_text():
             return False
         selection = QRectF(self.selection.rect)
         return not any(
@@ -2118,7 +2118,7 @@ class OverlayWindow(QWidget):
         """
         self._picking_monitor = False
         self._hovered_monitor = None
-        self._chooser.reopen()
+        self.chooser.reopen()
         self._sync_chooser_visibility()
         self._apply_idle_cursor()
         self.update()
@@ -2235,7 +2235,7 @@ class OverlayWindow(QWidget):
         # Read off the chooser, not straight from config: it is seeded from
         # the same value, and it opens on Last region only when there is a
         # rectangle here to restore.
-        if not self._chooser.reuse_last_region:
+        if not self.chooser.reuse_last_region:
             return
         usable, _reason = self._usable_last_region()
         if usable is None:
@@ -2278,7 +2278,7 @@ class OverlayWindow(QWidget):
     def _seed_last_region(self) -> None:
         """Tell the chooser what Last region would restore on this frame."""
         usable, reason = self._usable_last_region()
-        self._chooser.set_last_region(None if usable is None else usable.size(), reason)
+        self.chooser.set_last_region(None if usable is None else usable.size(), reason)
 
     def _select_last_region(self) -> None:
         """Last region chosen from the row, or with Shift+R: frame the
@@ -2424,7 +2424,7 @@ class OverlayWindow(QWidget):
         and the chooser's tab belong to the capture rather than the bar, and
         stay on the capture's monitor, where #49 and #66 put them.
         """
-        bounds = self._bar.current_bounds
+        bounds = self.bar.current_bounds
         return QRectF(bounds) if bounds is not None else self._chrome_bounds()
 
     def _bar_elsewhere(self) -> QRectF | None:
@@ -2444,7 +2444,7 @@ class OverlayWindow(QWidget):
             return None
         own = self._chrome_monitor()
         selection = self.desk.to_absolute_rect(QRectF(self.selection.rect))
-        size = self._bar.sizeHint()
+        size = self.bar.sizeHint()
         margin = design.tokens.BarMetric.BAR_EDGE_MARGIN
         for other in monitors.other_screens_nearest_first(
             own, self.desk.covered_monitors(), selection
@@ -2470,7 +2470,7 @@ class OverlayWindow(QWidget):
             return
         self._delay = delay
         self._delay_waited = False
-        self._chooser.set_delay(delay)
+        self.chooser.set_delay(delay)
         self._popover.set_delay(delay)
 
     # Why the last save failed, or None. Read by app.py's notice.
@@ -2485,7 +2485,7 @@ class OverlayWindow(QWidget):
         already said" are the same answer -- and the per-snip control is
         allowed to differ without writing back, per the handoff.
         """
-        return self._chooser.after
+        return self.chooser.after
 
     def _sync_chooser_visibility(self) -> None:
         """Put the chooser in the state the selection calls for (#66).
@@ -2507,16 +2507,16 @@ class OverlayWindow(QWidget):
         """
         selected = self.selection.rect is not None and not self._picking_window
         if selected and not self._chooser_had_selection:
-            self._chooser.collapse()
-        elif not selected and self._chooser.phase != "choosing":
-            self._chooser.reopen()
+            self.chooser.collapse()
+        elif not selected and self.chooser.phase != "choosing":
+            self.chooser.reopen()
         self._chooser_had_selection = selected
         if (
             not self.isVisible()
             or not self._session_active
             or self._armed_for_recording
         ):
-            self._chooser.hide_all()
+            self.chooser.hide_all()
             return
         monitor = self._chrome_monitor() if selected else self._active_screen_rect()
         # The chooser hangs from the top edge, so it is the surface the
@@ -2527,7 +2527,7 @@ class OverlayWindow(QWidget):
         # agree only while the window is exactly where it was put, and on
         # Wayland a client is never told where its window is -- so a primary
         # monitor anywhere but the desktop's origin put the row off it.
-        self._chooser.set_screen(
+        self.chooser.set_screen(
             self.desk.usable_area(monitor),
             QPoint(
                 round(self.desk.frame.logical_origin.x()),
@@ -2626,8 +2626,8 @@ class OverlayWindow(QWidget):
             "edit": "Copy",
             "save": "Save",
             "review": "Open",
-        }.get(self._chooser.after, "Copy")
-        self._bar.set_destination(face)
+        }.get(self.chooser.after, "Copy")
+        self.bar.set_destination(face)
 
     def _on_chooser_after_changed(self, _after: str) -> None:
         self._sync_bar_destination()
@@ -2691,7 +2691,7 @@ class OverlayWindow(QWidget):
         self._session_active = bool(active)
         if not active:
             self._ants_timer.stop()
-            self._bar.hide()
+            self.bar.hide()
             self._style_popover.hide()
             self._tool_hint.hide()
             self._popover.hide()
@@ -2701,7 +2701,7 @@ class OverlayWindow(QWidget):
             self._toast.hide()
             self._hud.hide()
             self._close_button.hide()
-            self._chooser.hide_all()
+            self.chooser.hide_all()
             return
         if not self.isVisible():
             return
@@ -2730,21 +2730,21 @@ class OverlayWindow(QWidget):
         keeps_recalled = (
             self.selection.recalled
             and self.selection.rect is not None
-            and other._chooser.kind == "stills"
+            and other.chooser.kind == "stills"
             and not other._picking_window
             and not other._picking_monitor
         )
         self._capture_mode = other._capture_mode
         self._delay = other._delay
         self._delay_waited = other._delay_waited
-        self._chooser.set_kind(other._chooser.kind)
-        self._chooser.set_after(other._chooser.after)
-        self._chooser.set_delay(other._chooser.delay)
+        self.chooser.set_kind(other.chooser.kind)
+        self.chooser.set_after(other.chooser.after)
+        self.chooser.set_delay(other.chooser.delay)
         if not keeps_recalled:
-            self._chooser.set_mode(other._chooser.mode, announce=False)
-        self._chooser.set_hide_sensitive(other._chooser.hide_sensitive)
-        self._chooser.set_record_cursor(other._chooser.record_cursor)
-        self._bar.set_capture_mode(other._capture_mode)
+            self.chooser.set_mode(other.chooser.mode, announce=False)
+        self.chooser.set_hide_sensitive(other.chooser.hide_sensitive)
+        self.chooser.set_record_cursor(other.chooser.record_cursor)
+        self.bar.set_capture_mode(other._capture_mode)
         self._popover.set_delay(other._delay)
         self._picking_window = other._picking_window
         self._picking_monitor = other._picking_monitor
@@ -2752,7 +2752,7 @@ class OverlayWindow(QWidget):
         self._hovered_monitor = None
         if not keeps_recalled:
             self.set_selection(None)
-            self._chooser.reopen()
+            self.chooser.reopen()
         self._sync_chooser_visibility()
         self._apply_idle_cursor()
 
@@ -2786,13 +2786,13 @@ class OverlayWindow(QWidget):
             not self._session_active
             or self._armed_for_recording
             or self._picking_window
-            or self._chooser.kind == "record"
+            or self.chooser.kind == "record"
             # Except over the rectangle Last region opened on: no release is
             # coming to finish it, and without the bar there was nothing to
             # press and no tool to use, only a region to drag out again.
             or (self.outcome == "instant" and not self.selection.opened_on_region)
         ):
-            self._bar.hide()
+            self.bar.hide()
             self._style_popover.hide()
             self._popover.hide()
             self._tool_hint.hide()
@@ -2802,11 +2802,11 @@ class OverlayWindow(QWidget):
         elif self.selection.rect is not None and self.isVisible():
             self._sync_bar_destination()
             self._arm_default_tool()
-            self._bar.reposition(self.selection.rect, self._chrome_bounds(), self._bar_elsewhere())
-            self._bar.show()
+            self.bar.reposition(self.selection.rect, self._chrome_bounds(), self._bar_elsewhere())
+            self.bar.show()
             self._sync_tool_hint()
         else:
-            self._bar.hide()
+            self.bar.hide()
             self._style_popover.hide()
             self._popover.hide()
             self._tool_hint.hide()
@@ -2876,7 +2876,7 @@ class OverlayWindow(QWidget):
         self._armed_default_tool = True
         if (
             self._opening_tool != design.tokens.OPENING_TOOL_NONE
-            and self._bar.active_tool is None
+            and self.bar.active_tool is None
             and not self._eraser_active
             and not self._eyedropper_active
         ):
@@ -2884,7 +2884,7 @@ class OverlayWindow(QWidget):
             # The flag is kept through it: the user has not picked anything
             # yet, so flipping to record still arms nothing.
             recalled = self.selection.recalled
-            self._bar.select_tool(self._opening_tool)
+            self.bar.select_tool(self._opening_tool)
             self.selection.recalled = recalled
 
     def _sync_tool_hint(self) -> None:
@@ -2912,8 +2912,8 @@ class OverlayWindow(QWidget):
         single source of truth for "is this window's chrome allowed to be on
         screen right now", and everything here hangs off it.
         """
-        tool = self._bar.active_tool
-        if not (self._bar.isVisible() and tool) or self._bar_menu_open():
+        tool = self.bar.active_tool
+        if not (self.bar.isVisible() and tool) or self._bar_menu_open():
             self._tool_hint.hide()
             return
         # Told the tool each time, so it never names whichever it showed last.
@@ -2960,7 +2960,7 @@ class OverlayWindow(QWidget):
         """
         strip = self._tool_hint
         metric = design.tokens.Metric
-        bar_geometry = self._bar.geometry()
+        bar_geometry = self.bar.geometry()
         bounds = self._bar_bounds()
         size = strip.sizeHint()
         center_x = bar_geometry.center().x()
@@ -2973,15 +2973,15 @@ class OverlayWindow(QWidget):
         strip.setGeometry(round(left), round(top), size.width(), size.height())
 
     def _sync_bar_undo_redo(self) -> None:
-        self._bar.set_undo_enabled(self.can_undo)
-        self._bar.set_redo_enabled(self.can_redo)
+        self.bar.set_undo_enabled(self.can_undo)
+        self.bar.set_redo_enabled(self.can_redo)
 
     # -- toast (SNX-45) ------------------------------------------------------
 
     def _show_toast(self, icon_name: str, text: str) -> None:
         """Show `_toast` for `icon_name`/`text`, gated on `self.isVisible()`.
 
-        Mirrors `_sync_bar_visibility`'s own guard on `_bar`: a child
+        Mirrors `_sync_bar_visibility`'s own guard on `bar`: a child
         widget's `.show()` call is enough to make Qt paint it into a
         `grab()` of this window regardless of whether this window itself
         was ever shown, and none of this file's many other pixel-sampling
@@ -3004,7 +3004,7 @@ class OverlayWindow(QWidget):
         default off as of SNX-65). Turning it off hides `_hud` immediately;
         turning it back on shows it again as soon as `_sync_hud_visibility`'s
         other gate -- `self.isVisible()` -- is also true, same as flipping
-        `selection.rect` does for `_bar`.
+        `selection.rect` does for `bar`.
         """
         self._hints_enabled = enabled
         self._sync_hud_visibility()
@@ -3482,7 +3482,7 @@ class OverlayWindow(QWidget):
         """
         if self._held_for_sensitive_check(self._on_bar_open):
             return
-        self._chooser.set_after("review")
+        self.chooser.set_after("review")
         self._save_after_closing()
 
     def _on_bar_pin(self) -> None:
@@ -3513,12 +3513,12 @@ class OverlayWindow(QWidget):
         -- it has to paint above the hint pill below the bar, and a parent
         carrying an effect would trap it.
         """
-        if self._menu_guard.blocks_reopen(self._bar._action):
+        if self._menu_guard.blocks_reopen(self.bar._action):
             # The press that dismissed this menu, reaching the caret only
             # now that the popup has gone -- clicking the caret again has
             # to close the menu, not reopen it. See MenuReopenGuard.
             return
-        current = self._bar.destination()
+        current = self.bar.destination()
         rows = [
             (name, name, note, key, "")
             for name, note, key in (
@@ -3545,7 +3545,7 @@ class OverlayWindow(QWidget):
         # No parent to find this window through, so its glass is told.
         menu.glass.set_host(self)
         menu.chosen.connect(self._on_destination_chosen)
-        anchor = self._bar._action
+        anchor = self.bar._action
         top_left = anchor.mapToGlobal(anchor.rect().topLeft())
         menu.open_below(QRect(top_left, anchor.size()))
         self._destination_menu = menu
@@ -3594,15 +3594,15 @@ class OverlayWindow(QWidget):
         (`set_after("review")`) and is left alone -- the two routes agree,
         and the face click is the one that was never wrong.
         """
-        self._bar.set_destination(destination)
+        self.bar.set_destination(destination)
         after = self._DESTINATION_OUTCOMES.get(destination)
         if after is not None:
             # A per-snip override, exactly like the chooser's own: this
             # deliberately does not write back to Settings, per the
             # handoff's rule that the per-snip control may differ from the
             # stored preference without changing it.
-            self._chooser.set_after(after)
-        self._bar._on_destination_activated(destination)
+            self.chooser.set_after(after)
+        self.bar._on_destination_activated(destination)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -3645,7 +3645,7 @@ class OverlayWindow(QWidget):
         self._ants_timer.stop()
         # A window-sized image; not worth holding while nothing shows it.
         self._ink_layers.release_ink_layer()
-        self._bar.hide()
+        self.bar.hide()
         self._style_popover.hide()
         self._tool_hint.hide()
         self._popover.hide()
@@ -3655,7 +3655,7 @@ class OverlayWindow(QWidget):
         self._toast.hide()
         self._hud.hide()
         self._close_button.hide()
-        self._chooser.hide()
+        self.chooser.hide()
 
     def closeEvent(self, event) -> None:
         # Transparent before the unmap, never after. Mutter stages an unmap
@@ -3903,11 +3903,11 @@ class OverlayWindow(QWidget):
             self.selection.rect is not None
             and not self._picking_window
             and not self._armed_for_recording
-            and self._chooser.phase == "choosing"
+            and self.chooser.phase == "choosing"
         ):
             # The row reopened over a selection: stepping back is folding it
             # away again, before anything is discarded.
-            self._chooser.collapse()
+            self.chooser.collapse()
         elif self._ink_in_selection():
             # Only ink that is showing, and that somebody drew. Marks a redrawn selection left
             # behind are kept on purpose (`mousePressEvent`), and stopping
@@ -3926,7 +3926,7 @@ class OverlayWindow(QWidget):
             # rather than leaving a bar attached to a region this window
             # just dropped.
             self.set_selection(None)
-            self._chooser.reopen()
+            self.chooser.reopen()
             self._sync_chooser_visibility()
             self._apply_idle_cursor()
         else:
@@ -4012,7 +4012,7 @@ class OverlayWindow(QWidget):
         if (
             self.selection.rect is None
             and not self._shortcuts_suppressed()
-            and self._chooser.handle_key(key, event.text(), modifiers)
+            and self.chooser.handle_key(key, event.text(), modifiers)
         ):
             return
 
@@ -4022,10 +4022,10 @@ class OverlayWindow(QWidget):
         # advertises is its own again for as long as it is on screen.
         if (
             self.selection.rect is not None
-            and self._chooser.phase == "choosing"
+            and self.chooser.phase == "choosing"
             and key != Qt.Key.Key_Escape
             and not self._shortcuts_suppressed()
-            and self._chooser.handle_key(key, event.text(), modifiers)
+            and self.chooser.handle_key(key, event.text(), modifiers)
         ):
             return
 
@@ -4039,10 +4039,10 @@ class OverlayWindow(QWidget):
             and not self._armed_for_recording
             and not self._shortcuts_suppressed()
         ):
-            if self._chooser.phase == "collapsed":
-                self._chooser.reopen()
+            if self.chooser.phase == "collapsed":
+                self.chooser.reopen()
             else:
-                self._chooser.collapse()
+                self.chooser.collapse()
             return
 
         # Escape is the way out of this modal, full-screen window and must
@@ -4115,7 +4115,7 @@ class OverlayWindow(QWidget):
                 # here it was whatever the last move drew, down to nothing
                 # at all -- and an empty crop came out as the whole screen.
                 return
-            if self._chooser.kind == "record":
+            if self.chooser.kind == "record":
                 # On the record side and not armed: the recording was
                 # refused, or the region is one this window recalled. Enter
                 # asks for the recording; it never means a screenshot here.
@@ -4139,7 +4139,7 @@ class OverlayWindow(QWidget):
                 self.selection.rect is not None
                 and self._region_drag_anchor is None
                 and not self._armed_for_recording
-                and self._chooser.kind != "record"
+                and self.chooser.kind != "record"
             ):
                 self._copy_from_key()
             return
@@ -4165,7 +4165,7 @@ class OverlayWindow(QWidget):
             super().keyPressEvent(event)
             return
 
-        if self._bar.handle_tool_key(key):
+        if self.bar.handle_tool_key(key):
             return
 
         # 1-7, [ ] and D style the active tool, whether the popover is open
@@ -4286,13 +4286,13 @@ class OverlayWindow(QWidget):
         if (
             self.selection.rect is not None
             and not self._picking_window
-            and self._chooser.phase == "choosing"
+            and self.chooser.phase == "choosing"
         ):
             # A press on the frame with the row reopened over a selection is
             # getting back to work on it, so the row steps aside as it did
             # when the selection first appeared. The press still does
             # whatever it would have.
-            self._chooser.collapse()
+            self.chooser.collapse()
         if self._picking_window:
             # A press while armed is always a pick, never a resize or a
             # stroke -- returns unconditionally, the same "stop event
@@ -4364,7 +4364,7 @@ class OverlayWindow(QWidget):
         return (
             self._eraser_active
             or self._eyedropper_active
-            or self._bar.active_tool is not None
+            or self.bar.active_tool is not None
         )
 
     def _press_works_on_selection(self, pos: QPointF) -> bool:
@@ -4385,10 +4385,10 @@ class OverlayWindow(QWidget):
             return False
         if not self.selection.recalled:
             return True
-        return self._tool_in_hand() and self._chooser.kind != "record"
+        return self._tool_in_hand() and self.chooser.kind != "record"
 
     def _start_stroke(self, pos: QPointF) -> None:
-        """Begin a mark for whichever tool `self._bar.active_tool` names,
+        """Begin a mark for whichever tool `self.bar.active_tool` names,
         at `pos` (this widget's own window coordinates -- the same space
         `_marks` lives in). Only ever reached from `mousePressEvent` for a
         press that missed every resize handle, landed inside the
@@ -4406,7 +4406,7 @@ class OverlayWindow(QWidget):
         no-op, mirroring editor.py's own `Canvas._new_in_progress_shape`
         guard on `self._tool is None`.
         """
-        tool = self._bar.active_tool
+        tool = self.bar.active_tool
         style = self._styles.of(tool)
         colour = QColor(style.colour)
 
@@ -4650,7 +4650,7 @@ class OverlayWindow(QWidget):
             or self._erasing
             or self._active_handle is not None
             or self._region_drag_anchor is not None
-            or self._bar.is_dragging
+            or self.bar.is_dragging
         )
 
     def _end_drags(self, pos: QPointF | None = None) -> None:
@@ -4680,7 +4680,7 @@ class OverlayWindow(QWidget):
             self._sync_chrome_fade()
 
     def _end_open_drags(self, pos: QPointF | None) -> None:
-        self._bar.end_drag()
+        self.bar.end_drag()
         self._erasing = False
         reframed = self._active_handle is not None
         self._active_handle = None
@@ -4747,7 +4747,7 @@ class OverlayWindow(QWidget):
         if (
             self._delay != design.tokens.DELAYS[0]
             and not self._delay_waited
-            and self._chooser.kind != "record"
+            and self.chooser.kind != "record"
         ):
             # Dragging without picking a mode first is picking Region, and
             # the delay is for that as much as for any other. Recording
@@ -5244,7 +5244,7 @@ class OverlayWindow(QWidget):
         # film, in the vocabulary of a feature that does not apply to it.
         # The handoff's own live chip appends the frame rate here instead;
         # until that exists, the size alone is the honest half.
-        if self._chooser.kind == "record":
+        if self.chooser.kind == "record":
             return f"{width} × {height}", ""
         count = len(self._marks_in_selection())
         unit = "mark" if count == 1 else "marks"
@@ -5465,7 +5465,7 @@ class OverlayWindow(QWidget):
         menu -- a top-level popup, so mapped in from global coordinates.
         """
         widgets = [
-            self._bar,
+            self.bar,
             self._tool_hint,
             self._toast,
             self._style_popover,
@@ -5513,7 +5513,7 @@ class OverlayWindow(QWidget):
         return []
 
     def _fading_chrome(self) -> tuple[QWidget, ...]:
-        return (self._bar, self._tool_hint)
+        return (self.bar, self._tool_hint)
 
     def _sync_chrome_fade(self) -> None:
         """Fade the bar and the tool hint while the active tool works under
@@ -5533,7 +5533,7 @@ class OverlayWindow(QWidget):
             faded = (
                 bool(working)
                 and widget.isVisible()
-                and not self._bar.is_dragging
+                and not self.bar.is_dragging
                 and not (not dragging and widget.underMouse())
                 and any(QRectF(widget.geometry()).intersects(rect) for rect in working)
             )

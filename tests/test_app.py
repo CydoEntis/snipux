@@ -6559,7 +6559,7 @@ class TestAppControllerOverlayDismissal:
 
         # The overlay's bar leads with a split action now, not a pair of
         # icon buttons; its face fires whichever destination it shows.
-        first_overlay._bar._action.activated.emit("Copy")
+        first_overlay.bar._action.activated.emit("Copy")
 
         # The bug: this used to still be `first_overlay`, still isVisible(),
         # forever -- so the request below was silently swallowed.
@@ -6576,7 +6576,7 @@ class TestAppControllerOverlayDismissal:
         monkeypatch.setattr(app.Path, "home", lambda: tmp_path)
         controller, first_overlay = self._start_capture_with_selection(make_controller)
 
-        first_overlay._bar._action.activated.emit("Save")
+        first_overlay.bar._action.activated.emit("Save")
 
         assert controller._overlay is None
 
@@ -8505,7 +8505,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         controller = self._controller(make_controller)
         overlay, said = self._snip(controller, monkeypatch, "edit")
 
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
 
         assert controller._overlay is None
         assert said == []
@@ -8525,7 +8525,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         controller = self._controller(make_controller)
         overlay, said = self._snip(controller, monkeypatch, "edit")
 
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
         writing.go.set()
         self._landed()
 
@@ -8539,7 +8539,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         controller = self._controller(make_controller)
         overlay, _said = self._snip(controller, monkeypatch, "edit")
 
-        overlay._bar.openRequested.emit()
+        overlay.bar.openRequested.emit()
         assert controller._reviews == []
         writing.go.set()
         self._landed()
@@ -8554,7 +8554,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
     ):
         controller = self._controller(make_controller)
         overlay, _said = self._snip(controller, monkeypatch, "edit")
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
         # The next snip is already open, and headed for the review window,
         # when the first one's file lands.
         newer, _ = self._snip(controller, monkeypatch, "review")
@@ -8573,7 +8573,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         overlay, said = self._snip(controller, monkeypatch, "edit")
         QGuiApplication.clipboard().clear()
 
-        overlay._bar.saveRequested.emit()
+        overlay.bar.saveRequested.emit()
         writing.go.set()
         self._landed()
 
@@ -9092,19 +9092,19 @@ class TestChooserKindIntegration:
 
         controller.start_capture()
 
-        assert controller._overlay._chooser.kind == "stills"
+        assert controller._overlay.chooser.kind == "stills"
 
     def test_the_snip_after_a_recording_one_opens_on_stills_again(self, make_controller):
         # The side is deliberately not remembered: a snip that starts filming
         # because the session before was a recording is the bug this stops.
         controller = self._controller(make_controller)
         controller.start_capture()
-        controller._overlay._chooser.set_kind("record")
+        controller._overlay.chooser.set_kind("record")
         controller._overlay.close()
 
         controller.start_capture()
 
-        assert controller._overlay._chooser.kind == "stills"
+        assert controller._overlay.chooser.kind == "stills"
 
 
 class TestQApplicationLifetime:
@@ -9500,7 +9500,7 @@ class TestTheChoosersOutcomeWins:
         self, make_controller, monkeypatch
     ):
         controller = self._controller(make_controller, monkeypatch, stored_review=False)
-        controller._overlay._chooser.set_after("review")
+        controller._overlay.chooser.set_after("review")
 
         controller._overlay.copy()
 
@@ -9511,7 +9511,7 @@ class TestTheChoosersOutcomeWins:
         self, make_controller, monkeypatch, outcome
     ):
         controller = self._controller(make_controller, monkeypatch, stored_review=True)
-        controller._overlay._chooser.set_after(outcome)
+        controller._overlay.chooser.set_after(outcome)
 
         controller._overlay.copy()
 
@@ -11451,12 +11451,12 @@ class TestARefusedRecordingAnswersNo:
         overlay = OverlayWindow(
             make_capture_frame(), on_recording_requested=controller._on_recording_requested
         )
-        overlay._chooser.set_kind("record")
+        overlay.chooser.set_kind("record")
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
         overlay._commit_selection(QRect(10, 20, 60, 40))
 
         assert overlay._armed_for_recording is False
-        assert overlay._chooser.tab.isVisible()
+        assert overlay.chooser.tab.isVisible()
         overlay.close()

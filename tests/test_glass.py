@@ -294,14 +294,14 @@ class TestTheOverlayIsTheHost:
         return selection
 
     def test_the_row_and_its_hint(self):
-        chooser = self.overlay._chooser
+        chooser = self.overlay.chooser
         for surface in (chooser.row, chooser.hint):
             absolute = _absolute(surface, self.frame)
             assert self.LEFT.contains(absolute.center())
             self._assert_cropped_from(surface, absolute)
 
     def test_the_mode_menu_a_window_of_its_own(self):
-        chooser = self.overlay._chooser
+        chooser = self.overlay.chooser
         chooser._toggle_menu()
         menu = chooser._menu
         assert menu.isWindow()
@@ -314,7 +314,7 @@ class TestTheOverlayIsTheHost:
         self._select_on_the_left_monitor()
         overlay = self.overlay
 
-        for surface in (overlay._bar, overlay._chooser.tab, overlay._tool_hint):
+        for surface in (overlay.bar, overlay.chooser.tab, overlay._tool_hint):
             absolute = _absolute(surface, self.frame)
             assert self.LEFT.contains(absolute.center())
             self._assert_cropped_from(surface, absolute)
@@ -352,9 +352,9 @@ class TestTheOverlayIsTheHost:
         self._select_on_the_left_monitor()
         overlay = self.overlay
         overlay._toggle_style()
-        chooser = overlay._chooser
+        chooser = overlay.chooser
         surfaces = [
-            overlay._bar, overlay._tool_hint, overlay._style_popover, overlay._popover,
+            overlay.bar, overlay._tool_hint, overlay._style_popover, overlay._popover,
             overlay._watermark_menu, *overlay._family_menus.values(), chooser.row, chooser.hint,
         ]
 
@@ -369,9 +369,9 @@ class TestTheOverlayIsTheHost:
         selection = self._select_on_the_left_monitor()
         overlay = self.overlay
         overlay._toggle_style()
-        for surface in (overlay._bar, overlay._style_popover):
+        for surface in (overlay.bar, overlay._style_popover):
             surface.grab()
-        assert overlay._bar.glass.backdrop() is not None
+        assert overlay.bar.glass.backdrop() is not None
 
         exported = overlay.rendered_image()
 
