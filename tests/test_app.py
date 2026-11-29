@@ -7175,7 +7175,7 @@ class TestAppControllerRecentCaptures:
         def never(*_args):
             raise AssertionError("the saved file was read back")
 
-        monkeypatch.setattr(app.history, "QImageReader", never)
+        monkeypatch.setattr(app.history.thumbnails, "QImageReader", never)
         controller._on_captured(image, saved)
 
         assert not controller._recent_menu.actions()[0].icon().isNull()
