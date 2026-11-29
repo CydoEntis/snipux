@@ -32,28 +32,27 @@ mood ("add", not "added"/"adds"), and has no trailing period.
 
 ### Scopes
 
-The scope is the area the change is about, usually the module name without
-`.py`. Use the one that matches what a reader would look for:
+The scope is the area the change is about, usually the package or module name. Use the one that matches what a reader would look for:
 
 | Scope        | Covers                                                        |
 | ------------ | ------------------------------------------------------------- |
-| `overlay`    | `overlay.py` -- selection, in-place annotation, the frozen frame -- and the modules split out of it: `toolbar.py`, `popovers.py`, `watermark.py`, `overlaychrome.py`, `selectionframe.py`, `inklayers.py`, `loupe.py`, `sensitivecheck.py` |
-| `chooser`    | `chooser.py` -- the pre-snip row                              |
-| `flowbars`   | `flowbars.py` -- the post-selection bars                      |
-| `shapes`     | `shapes.py`, `marks.py` -- annotation model, ink, undo        |
-| `capture`    | `capture.py` -- frames and capture backends                   |
-| `recording`  | `recording.py` -- recording backends                          |
-| `player`     | `player.py` -- the trim editor and export                     |
-| `editor`     | `editor.py` -- the window over every open file                |
-| `review`     | `review.py` -- the image editor                               |
+| `overlay`    | `overlay/` -- selection, in-place annotation, the frozen frame -- and `toolbar/`, `popovers/`, `watermark.py`, `overlaychrome.py` |
+| `chooser`    | `chooser/` -- the pre-snip row                              |
+| `flowbars`   | `flowbars/` -- the post-selection bars                      |
+| `shapes`     | `shapes/`, `marks/` -- annotation model, ink, undo        |
+| `capture`    | `capture/` -- frames and capture backends                   |
+| `recording`  | `recording/` -- recording backends                          |
+| `player`     | `player/` -- the trim editor and export                     |
+| `editor`     | `editor/`, `annotate/` -- the window over every open file                |
+| `review`     | `review/` -- the image editor                               |
 | `pin`        | `pin.py` -- pinned snips                                      |
-| `ocr`        | `sensitive.py`, `textsnap.py`, `platform/windows_ocr.py`, `platform/tesseract_ocr.py` |
-| `settings`   | `settings.py` and the config it edits                         |
-| `tray`       | `app.py`'s tray menu and controller                           |
-| `cli`        | `handoff.py` and `app.py`'s command line                      |
-| `setup`      | `setup_desktop.py`, installers, shortcuts, autostart          |
+| `ocr`        | `sensitive/`, `textsnap/`, `platform/windows_ocr.py`, `platform/tesseract_ocr.py` |
+| `settings`   | `settings/` and `config/`                         |
+| `tray`       | `app/tray/`, `app/recents/` and the controller                           |
+| `cli`        | `handoff.py` and `app/`'s command line                      |
+| `setup`      | `setup_desktop/`, installers, shortcuts, autostart          |
 | `platform`   | `platform/` -- use `platform` even for one OS                 |
-| `design`     | `design/`, `glass.py`, `winchrome.py`, `docs/design/`         |
+| `design`     | `design/`, `glass.py`, `winchrome/`, `docs/design/`         |
 | `release`    | version bump + changelog                                      |
 | `deps`       | adding or bumping a dependency                                |
 

@@ -1,0 +1,159 @@
+"""Whether the shortcut being chosen is already somebody else's.
+
+What the window itself holds for the other shortcut comes first: no desktop
+knows of it until it is saved.
+
+The rest is platform-specific (SNX-93): GNOME's custom keybindings are
+introspectable, so
+the banner can list every schema already bound to a combination by name
+(`setup_desktop.find_shortcut_conflicts_named`); Windows has no such registry,
+so `platform.current.find_shortcut_conflict()` -- the Windows Snipping Tool's
+own Win+Shift+S, plus an actual `RegisterHotKey` probe for anything else
+holding the key -- stands in instead. Both paths branch on
+`HotkeyEventFilter.is_available()`, the same capability check `app`'s own
+platform-dependent paths already use, not `sys.platform` directly. A Hyprland
+session has its bindings in a file, which is read instead of asking GNOME.
+"""
+
+from __future__ import annotations
+
+from PyQt6.QtWidgets import QLabel, QWidget
+
+from .. import platform, setup_desktop
+from ..design import tokens
+from ..platform.windows import HotkeyEventFilter
+from ..winchrome import ui_font
+from .style import rgba
+
+
+class ConflictBanner(QLabel):
+    """The clear/clash box directly under the recorder.
+
+    Under the field rather than in a tooltip or a dialog on Save, because a
+    clash is information about the choice being made right now.
+    """
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setWordWrap(True)
+        self.setFont(ui_font(11.5, 400))
+
+    def show_for(
+        self,
+        shortcut: str,
+        action: setup_desktop.ShortcutAction = setup_desktop.SNIP,
+        other: str | None = None,
+    ) -> None:
+        """Say whether `shortcut` is clear for `action`, where `other` is what
+        the window holds for the other Snipux shortcut."""
+        clash, text = _verdict(shortcut, action, other)
+        win = tokens.Win
+        fg = win.ERR_FG if clash else win.OK_FG
+        bg, border = ("ERR_BG", "ERR_BORDER") if clash else ("OK_BG", "OK_BORDER")
+        self.setText(text)
+        self.setStyleSheet(
+            f"color: {fg}; background: {rgba(bg)}; border: 1px solid {rgba(border)};"
+            " border-radius: 8px; padding: 9px 11px;"
+        )
+
+
+def _verdict(
+    shortcut: str, action: setup_desktop.ShortcutAction, other: str | None
+) -> tuple[bool, str]:
+    """Whether there is a clash, and what to say."""
+    if not shortcut:
+        return False, "No shortcut. Recording still starts from the overlay's Record switch."
+    if setup_desktop.same_shortcut(shortcut, other):
+        return True, (
+            f"✕  {shortcut} is used by both shortcuts here. One "
+            "combination cannot start a snip and a recording."
+        )
+    if HotkeyEventFilter.is_available():
+        return _windows_verdict(shortcut)
+    if setup_desktop.is_hyprland_session():
+        return _hyprland_verdict(shortcut)
+    return _gnome_verdict(shortcut, action)
+
+
+def _windows_verdict(shortcut: str) -> tuple[bool, str]:
+    holder = platform.current.find_shortcut_conflict(shortcut)
+    if holder is not None:
+        return True, f"✕  {shortcut} is already used by {holder}."
+    return False, f"✓  {shortcut} is free to register."
+
+
+def _hyprland_verdict(shortcut: str) -> tuple[bool, str]:
+    holder = setup_desktop.find_hyprland_conflict(shortcut)
+    if holder is not None:
+        return True, f"✕  {shortcut} is already {holder}. Snipux will not bind over it."
+    return False, f"✓  No Hyprland binding uses {shortcut}."
+
+
+def _gnome_verdict(
+    shortcut: str, action: setup_desktop.ShortcutAction
+) -> tuple[bool, str]:
+    conflicts = setup_desktop.find_shortcut_conflicts_named(shortcut)
+    if not conflicts:
+        return False, f"✓  No GNOME shortcut uses {shortcut}."
+    outcome = (
+        "Snipux will not bind over it."
+        if action is setup_desktop.RECORD
+        else "GNOME will not warn you — it will just fire the wrong one."
+    )
+    return True, f"✕  {shortcut} is already {conflicts[0][1]}. {outcome}"
+
+
+def why_it_is_checked() -> str:
+    """What the check can and cannot see, for under the banner."""
+    if HotkeyEventFilter.is_available():
+        return (
+            "Windows keeps no registry of who owns a shortcut the way "
+            "GNOME does, so this checks the one thing that is always "
+            "already taken — the Windows Snipping Tool's own "
+            "Win+Shift+S — and, for everything else, whether Windows "
+            "itself refuses to register the combination."
+        )
+    return (
+        "GNOME accepts two applications claiming the same combination "
+        "without a word, then fires whichever it likes. This check is the "
+        "only warning you get — and it cannot see applications that "
+        "grab a key directly rather than through GNOME."
+    )
+
+
+def record_note() -> str:
+    """What the record shortcut does, for under its banner."""
+    note = (
+        "Opens the same overlay already switched to Record: drag a region "
+        "and it is armed to record. While a recording is running, either "
+        "shortcut stops it."
+    )
+    if not HotkeyEventFilter.is_available():
+        return note
+    # AltGr is Ctrl+Alt to Windows, so on a layout that types with it
+    # (German, French, Polish, ...) AltGr+R would fire this. Said here
+    # because the default is exactly that shape.
+    return note + (
+        " On keyboard layouts with AltGr, Windows treats AltGr as "
+        "Ctrl+Alt, so AltGr and the same letter fires it too; choose "
+        "another combination if that gets in the way of typing."
+    )
+
+
+def refused_by(shortcut: str, saved: str | None) -> str | None:
+    """Who holds `shortcut`, which is `saved` on disk, where that can be told and so a Save must not go
+    through: closing the window and reporting the failure only afterwards
+    would look like a save that quietly did nothing.
+
+    Windows, unlike GNOME, can actually tell a taken combination apart from
+    a free one (see `find_shortcut_conflict`'s own docstring), which is why
+    a clash is refused there and merely warned about above.
+    """
+    if not shortcut or not HotkeyEventFilter.is_available():
+        return None
+    # Only a *new* combination is checked. The probe cannot tell the
+    # saved one apart from a registration this process failed to make
+    # at startup, and refusing it then blocked every other setting too.
+    if setup_desktop.same_shortcut(shortcut, saved):
+        return None
+    return platform.current.find_shortcut_conflict(shortcut)

@@ -1,0 +1,235 @@
+"""The ink layer: the marks, the stroke being drawn, and the label being typed.
+
+Window-local throughout, and clipped to the selection only when painted or
+exported, so re-framing moves the clip over marks that never move.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+from PyQt6.QtCore import QPointF, QRectF
+from PyQt6.QtGui import QColor
+
+from snipux.labeleditor import TextLabelEditor
+from snipux.marks import MarkStore, begin_stroke, extend_stroke, snap_to_text
+from snipux.overlay.inklayers import InkLayers
+from snipux.overlay.part import OverlayPart
+from snipux.shapes import (
+    Callout,
+    Highlighter,
+    Shape,
+    StepMarker,
+    finalize_mark,
+    next_step_number,
+)
+
+
+class Ink(OverlayPart):
+    def __init__(self, window):
+        super().__init__(window)
+        self.store = MarkStore(window)
+        self.store.changed.connect(self._on_changed)
+        # What a repaint composes from the frame and the committed marks.
+        self.layers = InkLayers()
+        # Marks and the field's host are in the same space here, so it
+        # needs no mapping.
+        self.text_editor = TextLabelEditor(window, self.store)
+        # The mark a drag is building. Never while a handle is being
+        # dragged: one press starts one or the other.
+        self.in_progress: Shape | None = None
+        # A callout whose drag is done and whose text is being typed: not a
+        # mark until the label editor commits, and painted from here until
+        # then.
+        self.pending_callout: Callout | None = None
+        # For the whole of an eraser press, so it can be swept.
+        self.erasing = False
+        # Every box Hide sensitive has put on this frame, whether or not it
+        # is still among the marks. One that is not was taken off by the
+        # user, and is never put back.
+        self.auto_boxes: list[Shape] = []
+
+    def reset(self) -> None:
+        """A new frame: nothing drawn on the old one is kept. The label goes
+        first: a callout being typed is added by abandoning it."""
+        self.text_editor.abandon()
+        self.in_progress = None
+        self.erasing = False
+        self.auto_boxes = []
+        # A fresh set, not only new marks: the base layer is keyed on the
+        # frame's id, which a freed frame can hand on to its successor.
+        self.layers = InkLayers()
+        self.store.reset()
+
+    def add(self, shape: Shape) -> None:
+        """Append `shape`, whose points are window-local -- the space mouse
+        events and the selection are in -- and never relative to the selection.
+        That is what lets a re-frame leave every mark where it was drawn.
+        """
+        self.store.add(shape)
+
+    @property
+    def marks(self) -> tuple[Shape, ...]:
+        """In paint order."""
+        return self.store.marks
+
+    def in_selection(self) -> list[Shape]:
+        """The marks that can show inside the current selection: what the
+        size chip counts and what Escape's first stage is for.
+
+        Not all of `marks`. They live in window coordinates and are left
+        where they were drawn when the selection is redrawn elsewhere, so
+        that selecting the old area again brings them back -- which leaves
+        ink in the store that is nowhere on screen.
+        """
+        if self.window.selection.rect is None:
+            return []
+        selection = QRectF(self.window.selection.rect)
+        return self.layers.marks_in(self.marks, selection)
+
+    def drawn_in_selection(self) -> list[Shape]:
+        """`in_selection` without the boxes Hide sensitive put down: what
+        Escape's first stage discards.
+        """
+        return [
+            mark for mark in self.in_selection()
+            if not any(mark is box for box in self.auto_boxes)
+        ]
+
+    def _on_changed(self) -> None:
+        """The one place anything reacts to the ink changing, however the
+        change arrived.
+        """
+        self.layers.marks_changed()
+        self.window.bar_host.sync_history()
+        self.window.update()
+
+    @property
+    def can_undo(self) -> bool:
+        return self.store.can_undo
+
+    @property
+    def can_redo(self) -> bool:
+        return self.store.can_redo
+
+    def undo(self) -> None:
+        self.store.undo()
+
+    def redo(self) -> None:
+        self.store.redo()
+
+    def clear(self) -> None:
+        """A step of history like any other: it is the most destructive button
+        on the bar, and it sits next to redo.
+        """
+        if self.store.clear():
+            self.window.notices.say("trash", "Ink cleared")
+
+    def discard(self) -> None:
+        """Escape's first stage. Unlike `clear` there is no undoing it: Escape is
+        a leave-immediately gesture, not a button a mis-aimed click can land on.
+
+        All but the boxes Hide sensitive put down. Nobody drew those, and
+        the snip is still open and one key from being copied: dropping them
+        with the ink let what they covered leave in it.
+        """
+        self.store.reset(keep=self.auto_boxes)
+        self.window.notices.say("trash", "Ink discarded")
+
+    def empty(self) -> None:
+        """Everything, with no toast: the snip is closing."""
+        self.store.reset()
+
+    def erase_at(self, point: QPointF) -> Shape | None:
+        """Remove and return the topmost mark under `point` (window-local), or
+        None: not every click lands on ink.
+        """
+        return self.store.erase(point)
+
+    def start_stroke(self, pos: QPointF) -> None:
+        """Begin a mark for the tool in hand at `pos` (window-local): a drag
+        for most, a whole mark on the press for a step, a label for text."""
+        window = self.window
+        tool = window.bar.active_tool
+        style = window.tools.styles.of(tool)
+        colour = QColor(style.colour)
+        if tool == "step":
+            self.add(
+                StepMarker(
+                    colour=colour,
+                    stroke_width=style.size,
+                    point=pos,
+                    number=next_step_number(self.marks),
+                )
+            )
+            return
+        if tool == "text":
+            self._start_text_entry(pos, colour)
+            return
+        self.in_progress = begin_stroke(
+            tool,
+            pos,
+            colour=colour,
+            stroke_width=style.size,
+            blur_strength=style.strength,
+            fill=style.fill,
+            dash=style.dash,
+        )
+        if self.in_progress is not None:
+            window.update()  # something to show from the very first pixel
+
+    def extend_stroke(self, pos: QPointF) -> None:
+        extend_stroke(self.in_progress, pos)
+        self.window.update()
+
+    def _start_text_entry(self, pos: QPointF, colour: QColor) -> None:
+        """Open the label editor at `pos`. It commits whatever label was open
+        first, against the position and style that one was typed at: a click
+        away from the field never blurs it, so nothing else would.
+        """
+        self.text_editor.begin(pos, colour, self.window.tools.styles.of("text").size)
+
+    def start_callout_text_entry(self, shape: Callout) -> None:
+        """Open the label editor over a just-dragged callout's body.
+
+        `shape` is not in the mark store yet: committing adds it, once, with
+        its text baked in, so undo removes body, tail and text together.
+        """
+        self.text_editor.begin(
+            shape.body_rect().topLeft(),
+            shape.colour,
+            shape.stroke_width,
+            on_commit=self._commit_callout,
+        )
+        # After `begin`, which commits whatever label was open before it --
+        # another callout, as likely as not.
+        self.pending_callout = shape
+        self.window.update()
+
+    def _commit_callout(self, text: str) -> None:
+        shape, self.pending_callout = self.pending_callout, None
+        if shape is not None:
+            self.add(replace(shape, text=text))
+
+    def end_stroke(self) -> None:
+        """Commit the stroke as it stands, or drop one too small to mean."""
+        window = self.window
+        shape, self.in_progress = self.in_progress, None
+        if shape is None:
+            return
+        committed = finalize_mark(shape)
+        snaps_to_text = window.tools.styles.of("highlighter").snap == "text"
+        if isinstance(committed, Highlighter) and snaps_to_text:
+            # Against the frozen frame, never the live screen: the pixels
+            # under the sweep are the ones the user was looking at.
+            desk = window.desk
+            committed = snap_to_text(
+                committed, desk.frame.image, *desk.frame_scale(window.rect())
+            )
+        if isinstance(committed, Callout):
+            self.start_callout_text_entry(committed)
+        elif committed is not None:
+            self.add(committed)
+        else:
+            # The live preview was showing up to the instant it ended.
+            window.update()

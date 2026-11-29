@@ -1,0 +1,80 @@
+"""The app's icon, and the one that says it is recording."""
+
+from __future__ import annotations
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor, QIcon, QPainter, QPixmap
+
+from snipux import design
+
+# design.PACKAGE_DIR (SNX-96) rather than a second Path(__file__)-based
+# guess: it already knows the difference between a source checkout/pip
+# install and a PyInstaller bundle, and this logo ships inside the bundle
+# the same way the rest of design/ does.
+_LOGO_DIR = design.PACKAGE_DIR / "design" / "logo"
+
+
+def load_app_icon() -> QIcon:
+    """Build a multi-resolution QIcon from the vendored
+    `design/logo/snipux-<size>.png` files -- the same PNGs
+    `setup_desktop.install_icons()` copies into the user's hicolor icon
+    theme. Adding every size lets Qt pick the closest match itself for
+    whatever the tray, window titlebar, or Alt-Tab switcher asks for,
+    rather than scaling a single pixmap up or down.
+
+    Falls back to the small drawn placeholder this used to always be when
+    the artwork directory is missing or none of the files in it load as a
+    real image -- SNX-81's acceptance criterion is that a broken or
+    absent icon must not stop the tray (and the whole resident process)
+    from starting, the same "a failure must not stop the rest" rule
+    CLAUDE.md states for capture backends, applied here.
+    """
+    icon = QIcon()
+    if _LOGO_DIR.is_dir():
+        for path in sorted(_LOGO_DIR.glob("snipux-*.png")):
+            icon.addFile(str(path))
+
+    if icon.isNull():
+        pixmap = QPixmap(32, 32)
+        pixmap.fill(QColor(60, 110, 200))
+        return QIcon(pixmap)
+    return icon
+
+
+# The tray renders at one small size regardless of how many resolutions
+# `icon` carries -- unlike the taskbar/window-switcher use `load_app_icon`'s
+# own docstring is about -- so a single fixed size is representative enough
+# to paint the recording dot onto.
+_TRAY_ICON_PIXMAP_SIZE = 64
+
+
+def build_recording_icon(icon: QIcon) -> QIcon:
+    """Derive the "recording" tray icon from the idle one: the same
+    artwork with a filled dot painted over it, in
+    `design.tokens.Color.DANGER_SOLID` -- the same red `overlay`'s own
+    "Clear ink" button already uses for its danger/alert state (there as
+    the translucent `DANGER_BG`; this dot needs it opaque, hence the
+    sibling token -- see `DANGER_SOLID`'s own comment in tokens.py), rather
+    than inventing a new colour.
+
+    Built once, by `TrayIcon`, and swapped for the idle icon
+    whenever a recording starts/stops -- not
+    redrawn per recording.
+    """
+    base = icon.pixmap(_TRAY_ICON_PIXMAP_SIZE, _TRAY_ICON_PIXMAP_SIZE)
+    pixmap = QPixmap(base)
+
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(design.color("DANGER_SOLID"))
+    diameter = round(pixmap.width() * 0.42)
+    painter.drawEllipse(
+        pixmap.width() - diameter, pixmap.height() - diameter, diameter, diameter
+    )
+    # Closed before the QIcon below reads the pixmap -- never leave a
+    # QPainter open across a read of the pixmap it is painting, per
+    # CLAUDE.md.
+    painter.end()
+
+    return QIcon(pixmap)

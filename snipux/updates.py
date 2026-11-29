@@ -78,7 +78,7 @@ def _network_errors() -> tuple[type[BaseException], ...]:
     follows. (`URLError` is an `OSError`.)
 
     A function, and `urllib`, `http.client` and `hashlib` imported where
-    they are used, because `app.py` imports this module at startup and
+    they are used, because `app` imports this module at startup and
     those three cost it 19 ms of a 150 ms import -- `ssl` and `email`
     among them -- for a request made once a day, off the UI thread.
     """

@@ -1,0 +1,83 @@
+"""The keys of a window with `AnnotationTools`: undo and redo, Escape's
+stages, the selected mark's, and the bar's own."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from PyQt6.QtCore import QPointF, Qt
+
+if TYPE_CHECKING:
+    from .canvas import InkCanvas
+    from .tools import AnnotationTools
+
+_NONE = Qt.KeyboardModifier.NoModifier
+_CONTROL = Qt.KeyboardModifier.ControlModifier
+_SHIFT = Qt.KeyboardModifier.ShiftModifier
+
+# Which method of the store each shortcut is.
+_HISTORY = {
+    (Qt.Key.Key_Z, _CONTROL): "undo",
+    (Qt.Key.Key_Z, _CONTROL | _SHIFT): "redo",
+    (Qt.Key.Key_Y, _CONTROL): "redo",
+}
+
+_STEPS = {
+    Qt.Key.Key_Left: QPointF(-1, 0), Qt.Key.Key_Right: QPointF(1, 0),
+    Qt.Key.Key_Up: QPointF(0, -1), Qt.Key.Key_Down: QPointF(0, 1),
+}
+
+
+def handle_tool_key(window: AnnotationTools, event) -> bool:
+    """Whether `event` was one of these keys."""
+    typing = window._canvas.labels.is_active()
+    key, modifiers = event.key(), event.modifiers()
+    # A label being typed keeps its own Ctrl+Z, which undoes typing.
+    history = None if typing else _HISTORY.get((key, modifiers))
+    if history is not None:
+        getattr(window._store, history)()
+        return True
+    if key == Qt.Key.Key_Escape:
+        return _escape(window, typing)
+    if not typing and _handle_selection_key(window._canvas, key, modifiers):
+        return True
+    # A label being typed into keeps its own letters, and a letter held
+    # with a modifier is somebody else's shortcut.
+    return (
+        window._canvas.is_annotating()
+        and modifiers == _NONE
+        and (
+            window._bar.handle_tool_key(key)
+            or window.styling.popover.handle_key(key)
+        )
+    )
+
+
+def _escape(window: AnnotationTools, typing: bool) -> bool:
+    """Abandon a label being typed, then close a menu, then let go of the
+    selected mark, then leave edit mode -- the same staged retreat the
+    overlay offers, so a half-typed label never costs the window.
+    """
+    canvas = window._canvas
+    if typing:
+        canvas.labels.abandon()
+    elif window._close_bar_menus():
+        pass
+    elif canvas.selected is not None:
+        canvas.selection.select(None)
+    elif canvas.is_annotating():
+        window._set_annotating(False)
+    else:
+        return False
+    return True
+
+
+def _handle_selection_key(canvas: InkCanvas, key: int, modifiers) -> bool:
+    if canvas.selected is None:
+        return False
+    if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+        return canvas.selection.delete()
+    step = _STEPS.get(key)
+    if step is None or modifiers & ~(_SHIFT | Qt.KeyboardModifier.KeypadModifier):
+        return False
+    return canvas.selection.nudge(step * 10 if modifiers & _SHIFT else step)

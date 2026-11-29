@@ -48,8 +48,8 @@ _REPO_ROOT = _PACKAGING_DIR.parent
 _SNIPUX_DIR = _REPO_ROOT / "snipux"
 
 # One (source, destination) pair per asset directory PACKAGE_DIR-based code
-# reads at runtime -- design/__init__.py's icons/fonts, app.py's tray/window
-# logo, and setup_desktop.py's .desktop template (SNX-73). That list lives in
+# reads at runtime -- design/__init__.py's icons/fonts, app's tray/window
+# logo, and setup_desktop's .desktop template (SNX-73). That list lives in
 # packaging/bundle_data.py because the Linux spec needs exactly the same one,
 # and an asset that reaches one bundle but not the other fails on a user's
 # machine rather than at build time.
@@ -137,7 +137,7 @@ _EXE_OPTIONS = dict(
     # arguments) to keep it in the ones that don't need a window at all --
     # a terminal running one of those flags is still there to attach to.
     # `snipux.platform.windows.reattach_console()`, called first thing by
-    # `app.py`'s `cli()`, is what makes both halves true at once:
+    # `app`'s `cli()`, is what makes both halves true at once:
     # `AttachConsole(ATTACH_PARENT_PROCESS)` reattaches to a real caller's
     # console when there is one (a terminal), and points stdout/stderr at
     # `os.devnull` instead when there isn't (Explorer, a shortcut) -- so
@@ -163,7 +163,7 @@ if not _ONEDIR:
     # exe too, as plain data. On first run it copies what its bootloader
     # has just unpacked to %LOCALAPPDATA%\snipux\_internal, puts this exe
     # beside it, and from then on starts from there with nothing to unpack
-    # (snipux/platform/windows_portable.py, whose FOLDER_EXE is this path).
+    # (snipux/platform/windows_portable, whose FOLDER_EXE is this path).
     exe = EXE(
         pyz,
         a.scripts,

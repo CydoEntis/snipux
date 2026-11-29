@@ -309,6 +309,7 @@ CAPTURE_MODES = [
     ("Full screen",   "monitor",      "The whole monitor you are on"),
     ("Active window", "windowActive", "The window you are in"),
     ("Browser",       "panel",        "Your browser page, no toolbars"),
+    ("Scroll",        "scroll",       "A region longer than the screen"),
 ]
 
 # The mode that captures a browser's page area. Named because three modules
@@ -319,6 +320,10 @@ BROWSER_MODE = "Browser"
 # The mode that captures the window the user was in when the snip started.
 # Named for the same three readers as BROWSER_MODE.
 ACTIVE_WINDOW_MODE = "Active window"
+
+# The mode that joins a region into one tall picture while the user scrolls
+# it. Framed like Region; the overlay then gives way to the scrolling bar.
+SCROLL_MODE = "Scroll"
 
 
 
@@ -637,6 +642,8 @@ GNOME_KNOWN = {
 }
 
 SHORTCUT_DEFAULT = "Control+Alt+S"
+# The second global shortcut: the same overlay, opened on the record side.
+RECORD_SHORTCUT_DEFAULT = "Control+Alt+R"
 
 # Delay: the trigger's label when nothing is set, which is also the stored
 # value. It was "No delay" on the trigger and "Off" in `DELAYS`, so the
@@ -679,6 +686,7 @@ MODE_NEXT_STEP = {
     "Full screen":   "Grabs this monitor the moment you choose it",
     "Active window": "Grabs your focused window the moment you choose it",
     "Browser":       "Grabs your browser's page the moment you choose it",
+    "Scroll":        "Drag around the part that scrolls, then scroll it",
     # LAST_REGION_MODE, below. Seen when the row is reopened over the
     # region it restored, or opens on it.
     "Last region":   "Your last capture's rectangle -- drag to frame another",
@@ -701,6 +709,7 @@ MULTI_MONITOR_NEXT_STEP = {
 
 MODE_KEYS = {
     "R": "Region", "W": "Window", "F": "Full screen", "B": "Browser",
+    "S": SCROLL_MODE,
     # A is also Arrow on the stills bar, and the two are never live at the
     # same moment: the chooser takes keys only while nothing is selected,
     # and the bar exists only once something is. That split already lets R
@@ -809,6 +818,9 @@ RECORD_DISABLED_MODES = {
     # a page that scrolls itself is a different feature entirely, not this
     # one with a video codec on the end.
     "Browser": "Screenshots only",
+    # Nothing to film: the user scrolls a live window, and joining is what
+    # makes it one picture.
+    SCROLL_MODE: "Screenshots only",
 }
 
 # The record side's "then" vocabulary: Copy, Save and Open -- never Edit or
@@ -911,7 +923,7 @@ FILL_CYCLE = [("outline", "Outline only"), ("filled", "Filled"), ("both", "Outli
 # The handoff writes each pattern as an SVG dash array string ("9 7", "none").
 # Here it is the numbers, (on, off), the way ANTS_DASH is, and () for solid.
 # They are pixels, not the multiples of the pen width QPen counts a pattern
-# in -- shapes._line_pen converts.
+# in -- shapes.style.line_pen converts.
 DASH_CYCLE = [("solid", (), "Solid"), ("dashed", (9, 7), "Dashed"), ("dotted", (2, 5), "Dotted")]
 
 # Of the STROKE colour, so a filled shape has no second colour to reconcile.

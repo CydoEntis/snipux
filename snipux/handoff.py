@@ -1,7 +1,8 @@
 """Hand a request to the resident snipux without loading Qt first.
 
-Pressing the shortcut runs `snipux --snip`, a fresh process whose only job is
-to tell the snipux already running to take a snip. Through `app.py` that
+Pressing the shortcut runs `snipux --snip` (or `--record`, for the record
+shortcut), a fresh process whose only job is to tell the snipux already running
+to take a snip. Through `app` that
 process imported the whole application, PyQt6 included, and built a
 `QApplication` before it could send a single byte: about 160ms of a snip's
 roughly 475ms, measured from the key press on an X11 GNOME desk. This module
@@ -83,6 +84,10 @@ SERVER_NAME = _server_name()
 LEGACY_SERVER_NAME = _BASE_NAME
 SNIP_REQUEST = b"S"
 SETTINGS_REQUEST = b"T"
+# The overlay, opened on the record side -- what the record shortcut sends.
+# A resident from before it drops the byte without a word, like any other
+# it does not know; only a new snipux ever binds the key that sends it.
+RECORD_REQUEST = b"R"
 OPEN_REQUEST_PREFIX = b"O"
 HISTORY_REQUEST = b"H"
 QUIT_REQUEST = b"Q"
@@ -106,6 +111,7 @@ _EDITOR_FLAGS = {"--editor": "image", "--image-editor": "image", "--video-editor
 _REQUESTS = {
     "--snip": SNIP_REQUEST,
     "--settings": SETTINGS_REQUEST,
+    "--record": RECORD_REQUEST,
     "--history": HISTORY_REQUEST,
     "--quit": QUIT_REQUEST,
     **{flag: EDITOR_REQUESTS[editor] for flag, editor in _EDITOR_FLAGS.items()},
@@ -178,7 +184,7 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
     """Send the request `arguments` names to a running resident, and say
     whether it was delivered.
 
-    Only a lone `--snip`, `--settings`, `--history`, `--quit`, `--editor` (or the older
+    Only a lone `--snip`, `--record`, `--settings`, `--history`, `--quit`, `--editor` (or the older
     `--image-editor`, `--video-editor`), or the path of an existing file an editor opens
     (alone, or after one of the editor flags) is a request; anything else
     belongs to the full CLI. False whenever the

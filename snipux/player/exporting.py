@@ -1,0 +1,228 @@
+"""Writing the edit to a file, and copying that file."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, pyqtSignal
+
+from .. import output
+from ..design import tokens
+from .canvas import VideoCanvas
+from .cropping import CropMode
+from .edit import Edit
+from .export import (
+    FfmpegExporter,
+    GifExporter,
+    Mp4Exporter,
+    export_availability,
+    export_frame,
+    system_ffmpeg,
+)
+from .export.base import Export
+from .footer.status import FooterStatus
+from .playback import Playback
+
+
+class Exporting(QObject):
+    """The one export there can be at a time."""
+
+    exported = pyqtSignal(str)
+    starting = pyqtSignal()
+    # One has been written, whether or not it is what is on screen.
+    written = pyqtSignal()
+
+    def __init__(
+        self,
+        edit: Edit,
+        canvas: VideoCanvas,
+        playback: Playback,
+        crop_mode: CropMode,
+        status: FooterStatus,
+        parent: QObject | None = None,
+    ):
+        super().__init__(parent)
+        self._edit = edit
+        self._canvas = canvas
+        self._playback = playback
+        self._crop_mode = crop_mode
+        self._status = status
+        self.format = tokens.EXPORT_DEFAULT
+        self.busy = False
+        self.exporter: Export | None = None
+        # The edit the export running is of.
+        self._exported_edit: tuple = ()
+        # Copy pressed over an unexported edit: the export runs first and
+        # its result is what gets copied.
+        self._copy_when_exported = False
+
+    # -- what can be written ------------------------------------------------
+
+    def unavailable(self) -> dict[str, str]:
+        """`export_availability` for the recording that is open."""
+        return export_availability(
+            self._edit.trim.trimmed,
+            webm_needs_encoding=not self._edit.is_the_recording_already("webm"),
+        )
+
+    def _refusal(self) -> str:
+        reason = self.unavailable().get(self.format, "")
+        trim = self._edit.trim
+        if not reason and self.format != "frame" and trim.cuts and not trim.segments:
+            return "Everything is cut out, so there is nothing to export"
+        return reason
+
+    # -- one export ----------------------------------------------------------
+
+    def run(self) -> None:
+        self.starting.emit()
+        if self.busy:
+            return
+        self._settle()
+        refusal = self._refusal()
+        if refusal:
+            self.forget_copy()
+            self._status.report(refusal, ok=False)
+        elif self.format == "frame":
+            self._write_frame()
+        elif self._edit.is_the_recording_already(self.format):
+            # Nothing to change, so nothing to write: re-encoding would
+            # cost time and a generation of quality to produce the clip
+            # that is already on disk. True with or without ffmpeg.
+            self._edit.mark_saved()
+            self._status.report(
+                f"No edits to export — it is already {self._edit.path.name}", ok=True
+            )
+        else:
+            self._start()
+
+    def _settle(self) -> None:
+        """Whatever is half done to the edit is part of it."""
+        self._canvas.labels.commit()
+        self._crop_mode.apply()
+
+    def _write_frame(self) -> None:
+        destination = self._edit.destination(self.format)
+        try:
+            written = export_frame(self._canvas.marked_frame(), destination)
+        except (ValueError, OSError) as error:
+            self._status.report(str(error), ok=False)
+            return
+        # A still is not the clip: exporting one frame does not mean the
+        # trim has been written anywhere, so it must not clear the dirty
+        # mark.
+        self._end()
+        self.forget_copy()
+        self._announce(written)
+
+    def _start(self) -> None:
+        self._say_progress(0)
+        self.exporter = self._make_exporter(self._edit.destination(self.format))
+        self.exporter.progressed.connect(self._on_progress)
+        self.exporter.finished.connect(self.finish)
+        self.exporter.failed.connect(self.fail)
+        self.busy = True
+        self._exported_edit = self._edit.now()
+        self.exporter.start()
+
+    def _make_exporter(self, destination: Path) -> Export:
+        edit = self._edit
+        common = {
+            "marks": list(edit.store.marks), "crop": edit.crop.kept, "parent": self
+        }
+        binary = system_ffmpeg()
+        if binary is not None:
+            return FfmpegExporter(
+                edit.path, destination, edit.trim, self.format,
+                muted=edit.muted, binary=binary, fps=edit.trim.fps,
+                size=self._canvas.source_size, has_sound=self._playback.has_sound(),
+                **common,
+            )
+        if self.format == "gif":
+            return GifExporter(edit.path, destination, edit.trim, **common)
+        return Mp4Exporter(
+            edit.path, destination, edit.trim, muted=edit.muted, **common
+        )
+
+    # -- what it reports -----------------------------------------------------
+
+    def _on_progress(self, fraction: float) -> None:
+        if self.busy:
+            self._say_progress(int(fraction * 100))
+
+    def _say_progress(self, percent: int) -> None:
+        self._status.say(f"Exporting… {percent}%", ok=True)
+
+    def fail(self, why: str) -> None:
+        self._end()
+        self.forget_copy()
+        self._status.report(why, ok=False)
+
+    def finish(self, written: str) -> None:
+        self._end()
+        copy, self._copy_when_exported = self._copy_when_exported, False
+        # Edited since, what is on screen is a trim that exists nowhere but
+        # in this window.
+        if self._edit.now() != self._exported_edit:
+            self._announce(
+                written,
+                ". Not copied: the edit has changed since"
+                if copy else ". The edit has changed since",
+            )
+            return
+        path = Path(written)
+        self._edit.mark_saved(path)
+        self._announce(written)
+        if copy:
+            output.copy_file_to_clipboard(path)
+            self._status.report(f"Saved and copied {path.name}", ok=True)
+
+    def _announce(self, written: str, remark: str = "") -> None:
+        self.written.emit()
+        self._status.report(f"Saved to {Path(written).name}{remark}", ok=True)
+        self.exported.emit(written)
+
+    def _end(self) -> None:
+        self.busy = False
+        self.exporter = None
+
+    def cancel(self) -> None:
+        exporter = self.exporter
+        self._end()
+        self.forget_copy()
+        if exporter is not None:
+            exporter.cancel()
+
+    # -- copying ---------------------------------------------------------------
+
+    def forget_copy(self) -> None:
+        """Whatever Copy was waiting for is not coming."""
+        self._copy_when_exported = False
+
+    def copy_file(self) -> None:
+        """A file *reference*, not the bytes.
+
+        Pastes into a chat, an upload field or a file manager, and does
+        nothing in an image editor -- the same rule the capture flow's Copy
+        follows for a recording.
+        """
+        # `output.copy_file_to_clipboard`, not a QMimeData built here: that
+        # helper also sets the `x-special/gnome-copied-files` flavour, which
+        # is the only one Nautilus reads for a paste, and percent-encodes
+        # the URI. Every default filename contains spaces, so a hand-built
+        # copy failed to paste into a GNOME file manager every single time.
+        if self.busy:
+            self._status.say("Wait for the export to finish first", ok=False)
+            return
+        self._settle()
+        if not self._edit.saved and self.format != "frame":
+            # An edit that has not been written anywhere. Copying the
+            # recording it was made on handed over the untrimmed original
+            # with nothing to say so; the clip on screen is what Copy
+            # means, so it is written first and that file is copied.
+            self._copy_when_exported = True
+            self.run()
+            return
+        target = self._edit.shown_path
+        output.copy_file_to_clipboard(target)
+        self._status.report(f"Copied {target.name}", ok=True)

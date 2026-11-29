@@ -1,0 +1,128 @@
+"""From a tool's name and a drag to the mark being drawn."""
+
+from __future__ import annotations
+
+from dataclasses import fields, replace
+
+from PyQt6.QtCore import QPointF, QRectF
+from PyQt6.QtGui import QImage
+
+from snipux import shapes, textsnap
+from snipux.design import tokens
+from snipux.shapes import Shape
+
+
+# Tool name -> Shape subclass. Kept here rather than in overlay because
+# the review window's Annotate mode builds marks from the very same tool
+# names -- the design's "one tool set, one mark model, two places it can
+# appear". A tool added to one surface is a tool both surfaces get.
+FREEHAND_TOOLS = {"pen": shapes.Pen, "highlighter": shapes.Highlighter}
+
+TWO_POINT_TOOLS = {
+    "arrow": shapes.Arrow,
+    "rect": shapes.Rectangle,
+    "ellipse": shapes.Ellipse,
+    "line": shapes.Line,
+    "callout": shapes.Callout,
+}
+
+# The redaction family: one tool per sibling, so which one a drag commits is
+# the tool itself rather than a mode read off a tray.
+REDACTION_TOOLS = {
+    "blur": shapes.Blur,
+    "pixelate": shapes.Pixelate,
+    "blackout": shapes.Blackout,
+    "spotlight": shapes.Spotlight,
+}
+
+
+def begin_stroke(
+    tool: str | None,
+    point: QPointF,
+    *,
+    colour,
+    stroke_width: int,
+    step_number: int = 1,
+    blur_strength: int | None = None,
+    fill: str = "outline",
+    dash: str = "solid",
+) -> Shape | None:
+    """The shape a press with `tool` starts, or None if that tool has no
+    drag gesture (`step` commits on the click; `text` opens an editor; the
+    eraser removes rather than adds).
+
+    `point` is in whatever space the caller draws in -- window coordinates
+    for the overlay, image coordinates for the review window. The shape
+    neither knows nor cares, which is what lets one factory serve both.
+
+    `fill` and `dash` are `FILL_CYCLE`/`DASH_CYCLE` names, and reach only a
+    shape that has them: a rectangle or ellipse takes both, a line or arrow
+    only `dash`, every other tool neither. The handoff remembers a style per
+    tool with both keys in it whether that tool uses them or not, so a
+    caller can pass one straight through. The defaults are the look every
+    mark had before either existed.
+    """
+    if tool in FREEHAND_TOOLS:
+        return FREEHAND_TOOLS[tool](
+            colour=colour, stroke_width=stroke_width, points=[point]
+        )
+    if tool in TWO_POINT_TOOLS:
+        shape_class = TWO_POINT_TOOLS[tool]
+        taken = {each.name for each in fields(shape_class)}
+        style = {
+            name: value for name, value in (("fill", fill), ("dash", dash)) if name in taken
+        }
+        return shape_class(
+            colour=colour, stroke_width=stroke_width, start=point, end=point, **style
+        )
+    if tool in REDACTION_TOOLS:
+        extra = {} if blur_strength is None else {"strength": blur_strength}
+        return REDACTION_TOOLS[tool](
+            colour=colour, stroke_width=stroke_width, start=point, end=point, **extra
+        )
+    return None
+
+
+def extend_stroke(shape: Shape, point: QPointF) -> None:
+    """Grow an in-progress `shape` to `point`.
+
+    Freehand strokes append a point; every other shape moves its `end`.
+    Both classes share those field names, so this one split covers all of
+    them.
+    """
+    if isinstance(shape, (shapes.Pen, shapes.Highlighter)):
+        shape.points.append(point)
+    else:
+        shape.end = point
+
+
+def snap_to_text(
+    shape: Shape, image: QImage, scale_x: float = 1.0, scale_y: float = 1.0
+) -> Shape:
+    """`shape` fitted to the lines of text it swept in `image`, when it is a
+    highlighter that swept any; otherwise `shape` itself.
+
+    Shared by the overlay and the review window for the reason the tool
+    tables above are: one mark model, two places it is drawn.
+
+    Coordinates: `shape` is in its caller's space, and `scale_x`/`scale_y`
+    are `image`'s pixels per unit of that space along each axis -- the
+    frozen frame's pixels per logical pixel on the overlay, above 1 on a
+    scaled display, and exactly 1 in the review window, whose marks are
+    already image pixels. `textsnap` works wholly in `image`'s pixels, and
+    the bands come back here converted into `shape`'s space.
+    """
+    if not isinstance(shape, shapes.Highlighter) or image.isNull():
+        return shape
+    if scale_x <= 0 or scale_y <= 0:
+        return shape
+    in_pixels = [QPointF(point.x() * scale_x, point.y() * scale_y) for point in shape.points]
+    # The width the sweep was painted at, which is how far it reached.
+    width = shape.stroke_width * tokens.Metric.HIGHLIGHT_MULT * (scale_x + scale_y) / 2
+    bands = textsnap.text_bands(image, in_pixels, width)
+    if not bands:
+        return shape
+    return replace(shape, bands=[
+        QRectF(band.x() / scale_x, band.y() / scale_y, band.width() / scale_x, band.height() / scale_y)
+        for band in bands
+    ])

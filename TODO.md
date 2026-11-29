@@ -223,12 +223,50 @@ What was fixed meanwhile: `_sync_bar_destination` mapped `edit` to the
 Copy face through a `.get` default, so the most common setting reached its
 face by accident. It is now spelled out with the reason.
 
+## The record shortcut: to test by hand
+
+Built against fakes only (`--record`, Ctrl+Alt+R): no real overlay, Hyprland,
+GNOME or Windows desk has run it, nor has the check of Omarchy's defaults met
+a real Omarchy. `docs/screenshots/settings.png` does not show its section yet.
+
+On Omarchy/Hyprland:
+
+1. `snipux --setup` reports binding Ctrl+Alt+R, or says the key is taken and
+   was left alone. `~/.config/hypr/bindings.lua` holds both blocks, and a
+   `bindings.lua.snipux.bak*` backup was made.
+2. Press Ctrl+Alt+R: the overlay opens on Record with no rectangle selected,
+   even with Last region on.
+3. Drag a region: armed, not captured. Press Record, then stop it with either
+   shortcut.
+4. Ctrl+Alt+S, then Ctrl+Alt+R while that overlay is open: the same overlay
+   flips to Record.
+5. Ctrl+Alt+S on its own afterwards opens on stills again.
+6. During a scrolling screenshot, Ctrl+Alt+R is Done, as Ctrl+Alt+S is.
+7. In Settings change the record shortcut and Save: only the record block in
+   `bindings.lua` changes.
+8. Swap the two shortcuts in Settings and Save: both work, one block each.
+9. Clear and Save: the record block is gone, the snip block untouched, and
+   Ctrl+Alt+R does nothing.
+10. Set both fields to one combination and Save: refused, nothing written.
+11. `snipux --setup --record-shortcut off`, then `snipux --setup`: still off.
+12. `snipux --remove` takes out both blocks and leaves every other line.
+13. Start an install that predates this without `--setup` or saving Settings:
+    `bindings.lua` is not modified. Open Settings and press Save with nothing
+    changed: the key is bound.
+
+On GNOME: the same, with the `snipux-record` slot under Settings, Keyboard,
+Custom Shortcuts in place of the Hyprland block.
+
+On Windows: steps 2 to 10. A layout with AltGr fires it on AltGr+R, as the
+note in Settings says.
+
 ## Windows: four jobs -- 1, 2 and 4 are done; 3 needs a human
 
 Written up from the Linux side on 2026-08-28 and worked on the Windows box
 the same day. Jobs 1, 2 and 4 are built and measured. **Job 3 cannot be
 done from a terminal at all** -- it is watching the flow with your eyes,
-and it is the only one left.
+and it was the only one left until job 5 (below, added 2026-10-23) listed
+what the Hyprland work found that Windows has not yet been asked about.
 
 ### 1 · The recorder always records the primary screen -- FIXED
 
@@ -300,9 +338,26 @@ post-selection flow changed and none of it has run there:
   that goes *inside* the region;
 - audio is a live control on Windows (`records_audio()` returns True
   there) and its menu has never been opened on a machine that can act on
-  it -- this is the only platform where all three sources are selectable,
-  and nothing has ever verified that choosing one changes what is
+  it -- nothing has ever verified that choosing one changes what is
   recorded;
+- **System sound (WASAPI loopback) has never run on Windows.** The COM calls
+  are tested against vtables built from the headers, and everything after
+  them against a real `QMediaRecorder` on Linux. To try by hand, with System
+  picked:
+  1. play a video with clapping or speech, record a region of it for ten
+     seconds, and check lips and sound agree;
+  2. record five silent seconds, then start music: it must start where it
+     did;
+  3. pause for ten seconds in the middle of the music and resume: the file
+     is the two halves, still in step;
+  4. plug headphones in halfway, and pull them out again;
+  5. disable every output in Sound settings mid-recording: it goes on silent
+     and says so within three seconds; enable one again and the sound is back;
+  6. set the output to 44.1 kHz, then to 5.1 or 7.1, under its Advanced
+     settings, and record each;
+  7. record for half an hour and check the sound has not drifted;
+  8. with no output device at all, System is greyed with "No speakers or
+     headphones found";
 - stopping leaves the bar up for six seconds with a summary and Discard;
 - **pause/resume (#87) has never run against a real recorder.** Tests
   cover both paths with faked frames and a faked `QMediaRecorder`, but
@@ -346,6 +401,62 @@ same wall the player's exporter hit. It also has no need for it: the
 delay that change fixes is GNOME's ~500ms D-Bus round trip, which Qt's
 local objects do not pay. **Do not flip that flag without measuring that
 Windows is slow, and confirming stop() still works from the UI thread.**
+
+### 5 · Does Windows have what the Hyprland work found? -- NOT CHECKED
+
+Written 2026-10-23, from a session on Linux/Hyprland that fixed several
+things no test could see (release 1.2.2). Nothing below has been run on
+Windows. Each item says what was wrong there and what the Windows version of
+the question is. **Test the installed `snipux.exe` / installer build, not a
+checkout** -- the biggest Linux bug (below, "bundle environment") only existed
+inside the packaged AppImage, and every number measured from a checkout was
+blind to it.
+
+Already shared with Windows by 1.2.2, no action: the daily update check no
+longer raises (`UpdateCheck` now emits a `Release`), and icons and resolved
+fonts are cached, which cut the overlay build from ~62ms to ~37ms on Linux.
+The Windows size of that win is unmeasured.
+
+- **How long a snip takes.** Linux went from ~336ms (key press to first
+  paint, real keybind) to ~125-150ms. Find the Windows number: stamp the
+  hotkey press, `start_capture`, the end of `capture()`, `show_on_screen` and
+  the first `paintEvent`, and report each step. Check `/proc/loadavg`'s
+  Windows equivalent first -- the Linux measurements were ruined for hours by
+  other projects' test runs; a timing taken under load means nothing.
+- **Bundle environment leaking into children.** On Linux the AppImage's
+  `LD_LIBRARY_PATH` made every `hyprctl` die, which is what made the desktop
+  shrink on every snip (see `snipux/hostenv.py`). A PyInstaller build on
+  Windows has its own version of this: a `_MEIPASS` directory on `PATH` that
+  a child program can load DLLs from. The thing to try is a child that
+  ships its own libraries -- export a video from the packaged exe with a
+  system `ffmpeg` on PATH, and confirm it is the system one that runs and
+  that it works. `hostenv.py` does nothing on Windows today; if this fails
+  it needs a Windows branch.
+- **Keyboard focus on open.** Press the hotkey and press Esc or Enter at once,
+  without clicking, ten times. On Linux the snip held the keyboard in 0 of 8
+  tries before the fix. `take_keyboard_focus` already exists on Windows
+  (`platform/windows/foreground.py`), so this is a check, not a known bug; the
+  foreground-lock rule is the way it would fail.
+- **Window open animation / flash.** On Linux the compositor animated the
+  snip window opening, so the whole desktop appeared to shrink and spring
+  back. Look at the Windows open and close for any scale or fade, and for a
+  hard dim on a bright window. Record the screen at 60fps and look at the
+  frames if the eye cannot tell.
+- **Copies that vanish.** The Linux cause was another project's tests
+  (`cargo test` in seshi, through `arboard`) overwriting the clipboard, and
+  on Linux a clipboard dies with the program that set it. Windows keeps the
+  data, so the same cause would show as the *wrong* thing pasting (the
+  tests' text) rather than nothing. When it happens, write down which:
+  empty, or something else. Then copy a snip, run the seshi (or any other
+  project's) test suite, and paste. Until 2026-11-29 Snipux's own suite did
+  this as well, wherever `wl-copy` was installed.
+- **The update notice.** Needs a newer release than the running build. Run an
+  older build and confirm the tray says an update is available.
+
+Left as it is on purpose: the Hyprland-only work (the `nc` shortcut fast
+path, `grim` over a pipe, `hyprctl` batching and prefetch, the overlay rule
+and explicit focus) has no Windows counterpart, because Windows captures
+with GDI and has no compositor to ask.
 
 ## The recording flow was fixed, and so was the recorder underneath it
 
@@ -401,7 +512,7 @@ only recording was driven.
 
 **The portable exe's first run as the tray app.** The portable exe now
 installs itself as the onedir build and finishes every launch from it
-(`platform/windows_portable.py`). Driven for real with `--help` only,
+(`platform/windows_portable/`). Driven for real with `--help` only,
 against a scratch `SNIPUX_INSTALL_DIR`: a first run, a run over an old
 single-file copy, over an older folder build, beside the installer's
 `unins000.exe`, and into a folder that cannot be made. Not watched,
@@ -412,15 +523,69 @@ because each needs the tray app started:
   it, and the downloaded file then deletable;
 - a newer portable exe run while the old one is in the tray. It cannot
   replace a running install: it says so in snipux.log and pokes the
-  running one, so updating is still quit, then run the new file. The tray's
-  Update still sends a portable user to the Releases page for the same
-  reason;
+  running one, so by hand updating is still quit, then run the new file;
 - `snipux.exe --list-backends` typed in a terminal printing there, once;
 - Smart App Control. The portable exe exists for the machines it refuses
   the installer on, and nobody has seen whether it lets the folder exe the
   portable one writes start. If it does not, the trial start fails, the
   log says so, and the exe runs as it did before -- but that fallback has
   only been tested, not watched there.
+
+**The portable exe updating itself.** Built on Linux with the processes and
+the file locks faked, and never run on Windows. To watch it: set
+`SNIPUX_INSTALL_DIR` to a scratch folder, build `dist\snipux.exe` twice with
+two version numbers (both with this code), and run the older one from there.
+A stand-in for the GitHub API (docs/releasing.md, "Trying the update") serves
+the newer one as `snipux.exe` with its `digest`.
+
+1. Tray -> Check for updates -> Update to X. One tray icon goes and comes
+   back, "Updated to Snipux X." shows, Settings names the new version, and the
+   folder holds only `snipux.exe` and `_internal` (and `snipux.ico`). Ten
+   seconds later `%TEMP%\snipux-update-*` is gone.
+2. Again with Settings open and something changed in it; press Cancel. It must
+   say nothing was installed, and picking Update again must work.
+3. Again while recording: it waits for the recording.
+4. Make the new build crash at startup (raise in `become_resident`). The old
+   one must come back, with a message box.
+5. Make the new folder exe fail `--help`. The same, without the new one ever
+   in the folder.
+6. Fill the disk, or deny write on the folder. A message, the old one running.
+7. Hold a file of `_internal` open in another program during the update. The
+   swap must undo itself and the old one start.
+8. The fallback: put the single file itself at `<folder>\snipux.exe` with no
+   `_internal`, run that, and update.
+9. Defender on, and Smart App Control on if a machine has it: how long the
+   tray is frozen between the click and "Updating Snipux…" (it waits up to 45
+   seconds for the download to come up; a few are expected).
+10. A pip install and the installer's build still update as they did.
+
+**Scrolling screenshots, on a real screen.** The joining is tested against
+pages drawn for it, down to the pixel, and the rest against a pretend screen.
+Nobody has watched a real program being scrolled. On Windows, in turn:
+
+- press the shortcut, `S`, drag round a long page in a browser, and scroll to
+  the bottom with the wheel. Nothing of the overlay, the outline or the bar
+  should be in the picture, its header should be there once, and no line of
+  text should be missing or doubled;
+- again with a chat, a code editor, a PDF, a folder in Explorer and a settings
+  page;
+- scroll back up halfway and down again; the picture should not change;
+- spin the wheel hard: the bar should say "Too fast", and scrolling back a
+  little should put it right;
+- frame a whole monitor: the bar stands over it and must not be in the picture;
+- on a monitor at 125% or 150%, and on one whose scale differs from the other;
+- click the bar and press Enter; then Esc on another go;
+- leave it running on a page with a video in it;
+- Capture and finish, save, annotate and review in turn, and once with Hide
+  sensitive on.
+
+On X11 look as well for the program stuttering while it is scrolled: grabs are
+made on the UI thread there. On Hyprland, whether the bar and outline land
+where they should.
+
+Known limits: a side panel inside the frame that does not scroll comes out in
+pieces, so frame only the part that scrolls. Rows that are all the same, and a
+blank stretch taller than the frame, cannot be joined, and the bar says so.
 
 **Wayland: driven headless, not yet on a physical desk.** On 2026-09-21
 snipux ran end to end in a real GNOME 46 Wayland session. It was

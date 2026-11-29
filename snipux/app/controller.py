@@ -1,0 +1,283 @@
+"""The resident app: the pieces of it, and what each is told of the others."""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import Callable
+
+from PyQt6.QtCore import QRectF
+from PyQt6.QtWidgets import QApplication, QWidget
+
+from snipux import output
+from snipux.app import first_launch
+from snipux.app.editors import EditorWindows
+from snipux.app.notices import Notices
+from snipux.app.pins import Pins
+from snipux.app.recents.copies import RecentCopies
+from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
+from snipux.app.recents.panel import HistoryPanels
+from snipux.app.recents.saves import RecentSaves
+from snipux.app.recorder.flow import RecordingFlow
+from snipux.app.recorder.recovery import LeftoverTakes
+from snipux.app.recorder.takes import sweep_recording_temp_dir
+from snipux.app.registries import build_default_geometry_provider
+from snipux.app.screens import Screens
+from snipux.app.scrolling.flow import ScrollFlow
+from snipux.app.settings_window import SettingsWindow, report_problem
+from snipux.app.shortcut import CaptureShortcut
+from snipux.app.snip.captured import CapturedSnips
+from snipux.app.snip.flow import SnipFlow
+from snipux.app.snip.open_overlay import OpenOverlay
+from snipux.app.transport import Transport
+from snipux.app.tray.clicks import TrayClicks
+from snipux.app.tray.icon import TrayIcon
+from snipux.app.tray.menu import TrayMenu
+from snipux.app.tray.recording_status import RecordingStatus
+from snipux.app.updating import arrival
+from snipux.app.updating.check import UpdateChecker
+from snipux.app.updating.install import UpdateInstaller
+from snipux.app.updating.restart import UpdateRestart
+from snipux.capture import BackendRegistry, GeometryProvider
+from snipux.recording import RecorderRegistry
+
+
+class AppController:
+    """Builds and connects everything the resident process is made of, and
+    answers what a later launch, or `resident.py`, asks of it.
+
+    Testable without ever calling `QApplication.exec()`: nothing in
+    `__init__` or its methods blocks. What is None in the arguments is built
+    for real; a test injects its own.
+    """
+
+    def __init__(
+        self,
+        registry: BackendRegistry,
+        transport: Transport,
+        monitor_geometries: list[QRectF] | None = None,
+        geometry_provider: GeometryProvider | None = None,
+        recorder_registry: RecorderRegistry | None = None,
+        disk_usage: Callable[[str], object] = shutil.disk_usage,
+    ):
+        # Before anything else, so a previous run of this same process that
+        # died mid-recording never gets a chance to have its leftover temp
+        # file mistaken for a live one.
+        leftovers = sweep_recording_temp_dir()
+
+        # Must happen before any overlay window is ever shown. Without it,
+        # Qt's default behavior quits the whole application the moment the
+        # last visible window closes — exactly what happens the first time
+        # an overlay is dismissed without ink.
+        QApplication.instance().setQuitOnLastWindowClosed(False)
+
+        self._transport = transport
+        self._build_tray()
+        self._build_recents()
+        self.editors = EditorWindows(self.saves, self.notices)
+        self.pins = Pins()
+        self.shortcut = CaptureShortcut(self.notices)
+        self.settings = SettingsWindow(self.shortcut, self._on_settings_saved)
+        self.leftover_takes = LeftoverTakes(self.notices, leftovers)
+        self._build_snipping(
+            registry, Screens(monitor_geometries), geometry_provider,
+            recorder_registry, disk_usage,
+        )
+        self._build_updating()
+        self._answer_the_tray()
+        self._keep_the_lists_current()
+        self.tray.appear()
+        self._listen()
+
+    def _build_tray(self) -> None:
+        self.tray = TrayIcon()
+        self.menu = TrayMenu()
+        self.clicks = TrayClicks()
+        self.notices = Notices(self.tray)
+
+    def _build_recents(self) -> None:
+        self.saves = RecentSaves(self.notices)
+        self.copies = RecentCopies(self.notices)
+        self.copies_menu = RecentCopiesMenu(self.menu, self.copies)
+        self.saves_menu = RecentSavesMenu(self.menu, self.saves, self.copies_menu)
+        self.history = HistoryPanels(self.copies, self.saves, self.notices)
+
+    def _build_snipping(
+        self,
+        registry: BackendRegistry,
+        screens: Screens,
+        geometry_provider: GeometryProvider | None,
+        recorder_registry: RecorderRegistry | None,
+        disk_usage: Callable[[str], object],
+    ) -> None:
+        self.overlay = OpenOverlay()
+        self.recording = RecordingFlow(
+            recorder_registry, screens, self.overlay,
+            RecordingStatus(self.tray, self.menu),
+            self.notices, self.saves, self.editors,
+            disk_usage=disk_usage, quit=self.quit,
+        )
+        self.captured = CapturedSnips(
+            self.overlay, self.saves, self.editors, self.notices
+        )
+        self.scrolling = ScrollFlow(registry, screens, self.captured, self.notices)
+        if geometry_provider is None:
+            geometry_provider = build_default_geometry_provider()
+        self.snips = SnipFlow(
+            registry, geometry_provider, screens, self.overlay, self.recording,
+            self.scrolling, self.captured, self.pins, self.notices,
+        )
+
+    def _build_updating(self) -> None:
+        self.update_checker = UpdateChecker(self.menu, self.notices)
+        self.update_restart = UpdateRestart(
+            self.update_checker, self.notices, self._transport,
+            windows=self._ordinary_windows, listen=self._listen, quit=self.quit,
+        )
+        self.update_installer = UpdateInstaller(
+            self.update_checker, self.notices,
+            busy=self._busy_with_a_recording, on_screen=self._is_on_screen,
+            restart=self.update_restart.restart,
+        )
+
+    def _answer_the_tray(self) -> None:
+        self.menu.snip_action.triggered.connect(self.start_capture)
+        self.menu.history_action.triggered.connect(self.open_history)
+        self.menu.editor_action.triggered.connect(lambda checked=False: self.open_editor())
+        self.menu.settings_action.triggered.connect(self.open_settings)
+        self.menu.discard_action.triggered.connect(self.recording.discard)
+        self.menu.update_action.triggered.connect(self.update_installer.on_menu_item)
+        self.menu.report_action.triggered.connect(report_problem)
+        self.menu.quit_action.triggered.connect(self.quit)
+        self.tray.set_menu(self.menu.qt)
+        self.tray.qt.activated.connect(self.clicks.on_activated)
+        self.clicks.clicked.connect(self.open_history)
+        self.clicks.doubleClicked.connect(self.open_settings)
+
+    def _keep_the_lists_current(self) -> None:
+        self.saves.changed.connect(self.saves_menu.rebuild)
+        self.saves_menu.rebuilt.connect(self.editors.refresh_recent)
+        self.editors.exported.connect(self._on_exported)
+        self.menu.qt.aboutToShow.connect(self.saves_menu.rebuild)
+        # A copy can come from the overlay, a review window or a pin, none
+        # of which go through this controller, so output tells us
+        # instead of the menu relying on `aboutToShow` alone.
+        output.set_copy_history_listener(self._on_copies_changed)
+        # Rows only. Their pictures mean decoding every recent save -- about
+        # 70 ms for each 4K PNG -- and that was paid here, before the tray
+        # icon was on screen. `warm_recent_thumbnails` adds them afterwards.
+        self.saves_menu.rebuild(thumbnails=False)
+        self._on_copies_changed()
+
+    def _listen(self) -> None:
+        self._transport.listen(
+            self.start_capture,
+            self.open_settings,
+            self.open_path,
+            self.open_editor,
+            self.open_history,
+            self.quit,
+            self.start_recording_capture,
+        )
+
+    # -- what a later launch asks for --
+
+    def start_capture(self) -> None:
+        self.snips.start()
+
+    def start_recording_capture(self) -> None:
+        """The record shortcut: a snip with the overlay opened on its record
+        side. One funnel on purpose -- everything the snip shortcut means
+        while a recording or a scrolling screenshot is under way, this means
+        too."""
+        self.snips.start(kind="record")
+
+    def open_settings(self) -> None:
+        self.settings.open()
+
+    def open_path(self, path: Path) -> None:
+        self.editors.open_path(path)
+
+    def open_editor(self, editor: str = "image") -> None:
+        """`editor` is what an older launcher asked for, from when there were
+        two; both are this one window now."""
+        self.editors.open()
+
+    def open_history(self) -> None:
+        self.history.open()
+
+    def quit(self) -> None:
+        # Here and not only in `aboutToQuit`, while there is still an event
+        # loop to keep the screen alive and a tray to say where it went.
+        self.recording.save_before_quitting()
+        self.scrolling.open_before_quitting()
+        # Closes every window first, so one with work to lose can refuse.
+        QApplication.instance().quit()
+
+    # -- what becoming the resident asks for --
+
+    def install_hotkey_listener(self) -> None:
+        self.shortcut.listen(self.start_capture, self.start_recording_capture)
+
+    def run_first_launch_setup(self) -> None:
+        first_launch.set_up_once(self.notices.say)
+
+    def recover_leftover_takes(self) -> None:
+        self.leftover_takes.recover()
+
+    def check_for_updates_daily(self) -> None:
+        self.update_checker.check_daily()
+
+    def confirm_update(self) -> None:
+        arrival.confirm(self.notices.say)
+
+    def warm_recent_thumbnails(self) -> None:
+        self.saves_menu.warm_thumbnails()
+
+    def warm_first_snip(self) -> None:
+        self.snips.warm_up()
+
+    def finish_recording_work(self) -> None:
+        """`aboutToQuit`: leave nothing half-done. Quitting is settled by
+        now, however it came about -- a session ending goes through neither
+        `quit` nor any window's close. An export still running is stopped:
+        the recording it is of is already safe."""
+        self.recording.finish_work()
+        self.editors.cancel_exports()
+
+    # -- what one piece needs to know of the others --
+
+    def _on_settings_saved(self) -> None:
+        self.tray.apply_settings()
+        self.saves_menu.rebuild()
+        self.shortcut.bind_if_changed()
+
+    def _on_exported(self, written: str) -> None:
+        """An export is a capture like any other: it goes in Recent, where
+        the recording it was cut from already is. Without this the only
+        trace of a trimmed clip was a status line that faded in seconds."""
+        self.saves.add(Path(written))
+        self.history.refresh()
+
+    def _on_copies_changed(self) -> None:
+        self.copies_menu.rebuild()
+        self.history.refresh()
+
+    def _busy_with_a_recording(self) -> str | None:
+        """Why snipux cannot be replaced by a new version just now."""
+        if self.recording.state.is_running:
+            return "A recording is running."
+        if self.scrolling.is_running:
+            return "A scrolling screenshot is being taken."
+        if self.recording.is_converting or self.editors.is_exporting:
+            return "A recording is still being exported."
+        return None
+
+    def _ordinary_windows(self) -> list[QWidget]:
+        windows = (self.settings.dialog, self.editors.window)
+        return [window for window in windows if window is not None]
+
+    def _is_on_screen(self) -> bool:
+        more = (self.overlay.window, self.recording.bar.widget)
+        windows = [*self._ordinary_windows(), *(w for w in more if w is not None)]
+        return any(window.isVisible() for window in windows)

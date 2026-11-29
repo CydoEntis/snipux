@@ -139,13 +139,13 @@ def open_player(path: Path):
     window.resize(1320, 860)
     window.show()
     wait_for(lambda: window.state.duration > 0, "the recording to load")
-    wait_for(lambda: window._probes_started and window._filmstrip._done
-             and (window._waveform is None or window.rail._peaks), "the filmstrip and waveform")
+    wait_for(lambda: window.probes.started and window.probes.filmstrip._done
+             and (window.probes.waveform is None or window.rail.film.peaks), "the filmstrip and waveform")
     return window
 
 
 def seek(window, seconds: float) -> None:
-    window.player.setPosition(int(seconds * 1000))
+    window.playback.player.setPosition(int(seconds * 1000))
     wait_for(lambda: abs(window.state.position - seconds) < 0.1, "a seek")
     settle(150)
 
@@ -153,9 +153,9 @@ def seek(window, seconds: float) -> None:
 def trim(window, start: float, end: float, playhead: float) -> None:
     """Set the trim the way a person does: seek, then Start here / End here."""
     seek(window, start)
-    window.mark_in()
+    window.trimming.mark_in()
     seek(window, end)
-    window.mark_out()
+    window.trimming.mark_out()
     seek(window, playhead)
 
 
@@ -257,12 +257,12 @@ def clip_snip(stage: Stage, out: Path) -> list[Path]:
     drag(reel, overlay, QPointF(tip.x() - 250, tip.y() + 150), tip, 0.9)
     reel.hold(0.6)
 
-    copy = overlay._bar._action
+    copy = overlay.bar._action
     reel.move(QPointF(copy.mapTo(overlay, QPoint(28, copy.height() // 2))), 0.8)
     reel.click()
     reel.hold(0.2)
     # The Copy button's own path: copy, then dismiss.
-    overlay._on_bar_copy()
+    overlay.delivery.copy_and_close()
     after = scene.image.copy()
     reel.source = lambda: os_balloon(after, "Snipux", "Copied to clipboard", 1.0)
     reel.hold(2.2)
@@ -275,10 +275,10 @@ def clip_hide_sensitive(stage: Stage, out: Path) -> list[Path]:
     scene = desk.build_scene()
     encoder = Encoder(out, "hide-sensitive")
     overlay = shots.open_overlay_with_ocr(scene)
-    overlay._chooser.set_hide_sensitive(False)
+    overlay.chooser.set_hide_sensitive(False)
     reel = Reel(encoder, lambda: compose(overlay), QPointF(1200, 700))
     reel.hold(0.8)
-    flag = overlay._chooser.row.hide_flag
+    flag = overlay.chooser.row.hide_flag
     reel.hold(0.4)
     click_widget(reel, flag, overlay, 1.0)
     reel.hold(1.0)
@@ -302,7 +302,7 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
     overlay = shots.open_overlay(scene)
     reel = Reel(encoder, lambda: compose(overlay), QPointF(1100, 700))
     reel.hold(0.4)
-    click_widget(reel, overlay._chooser.row.record, overlay, 0.7)
+    click_widget(reel, overlay.chooser.row.record, overlay, 0.7)
     reel.hold(0.5)
     region = QRectF(RECORD_SELECTION)
     drag(reel, overlay, region.topLeft(), region.bottomRight(), 1.3)
@@ -335,17 +335,17 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
     reel.source = lambda: on_desktop(compose(window), scene)
     reel.hold(0.5)
     canvas_origin = player_origin(window, scene)
-    for at, button in ((1.6, window.mark_in_button), (10.2, window.mark_out_button)):
+    for at, button in ((1.6, window.panel.mark_in_button), (10.2, window.panel.mark_out_button)):
         seek(window, at)
         reel.hold(0.3)
         reel.move(canvas_origin + centre_in(button, window), 0.7)
         reel.click()
         button.clicked.emit()
         reel.hold(0.6)
-    export = window.export_button
+    export = window.footer_bar.export_button
     reel.move(canvas_origin + QPointF(export.mapTo(window, QPoint(export.width() // 3, export.height() // 2))), 0.8)
     reel.click()
-    window.run_export()
+    window.exporting.run()
     reel.hold(1.8)
     close_all()
     return encoder.close()
@@ -364,15 +364,15 @@ def recording_desktop(t: float, region: QRectF, red: QColor) -> QImage:
 
 
 def place_live_bar(region: QRectF):
-    """The live bar as a window of its own, where app.py places it once the
+    """The live bar as a window of its own, where app places it once the
     overlay has closed and recording has begun."""
-    from snipux.app import _place_recording_hud
+    from snipux.app.recorder.placement import place_recording_hud
     from snipux.flowbars import RecordingBar
 
     bar = RecordingBar()
     bar.set_live("00:00")
     bar.adjustSize()
-    spot = _place_recording_hud(region, [QRectF(0, 0, 1600, 1000)], bar.sizeHint())
+    spot = place_recording_hud(region, [QRectF(0, 0, 1600, 1000)], bar.sizeHint())
     bar.move(QRectF(spot).center().toPoint() - bar.rect().center())
     bar.show()
     settle(100)

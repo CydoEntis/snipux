@@ -52,7 +52,7 @@ ln -s ../../opt/snipux/snipux "$STAGE/usr/bin/snipux"
 
 # A system-level entry, so snipux is in the application list the moment it is
 # installed rather than only after its first run. The user-level entry that
-# first launch writes (app.py's run_first_launch_setup) lands on the same
+# first launch writes (app's run_first_launch_setup) lands on the same
 # filename in $XDG_DATA_HOME, which XDG resolves ahead of this one -- so the
 # two never show as duplicate launchers, and the later, more specific one
 # wins. That first run is still what binds the GNOME shortcut and the

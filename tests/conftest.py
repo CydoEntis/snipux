@@ -1,6 +1,6 @@
 """Shared pytest fixtures and platform-skip helpers.
 
-snipux's one architectural rule is Linux-only (capture.py grabs the virtual
+snipux's one architectural rule is Linux-only (capture grabs the virtual
 desktop through X11/Wayland compositor APIs), but the suite itself runs on
 whatever the developer is sitting at -- CLAUDE.md is explicit that day-to-day
 development happens on Windows and in an Ubuntu VM. A red run that nobody can
@@ -24,6 +24,7 @@ the other.
 """
 
 import os
+import shutil
 import sys
 import time
 from pathlib import Path
@@ -69,7 +70,8 @@ if sys.platform == "win32":
 
 import pytest
 
-from snipux import ffmpeg, setup_desktop
+from snipux import ffmpeg
+from snipux.config import store as config_store
 from snipux.marks import session_styles
 from snipux.platform import Platform, linux, tesseract_ocr
 
@@ -100,6 +102,29 @@ def _fresh_design_caches():
     design.clear_caches()
     yield
     design.clear_caches()
+
+
+@pytest.fixture(autouse=True)
+def _no_desktop_programs():
+    """Every test starts on a machine without the programs that change the
+    desktop it runs on. A test that copies a snip otherwise put it on the
+    developer's own clipboard, over whatever was there.
+
+    A test that needs one says so, by monkeypatching `shutil.which` again. Not
+    through `monkeypatch` itself: asked for this early it would be undone after
+    the fixtures below, which check what a test left behind.
+    """
+    real_which = shutil.which
+    missing = {"gsettings", "hyprctl", "notify-send", "wl-copy", "xdg-open"}
+
+    def which(name, *rest, **named):
+        return None if name in missing else real_which(name, *rest, **named)
+
+    shutil.which = which
+    try:
+        yield
+    finally:
+        shutil.which = real_which
 
 
 @pytest.fixture(autouse=True)
@@ -168,12 +193,12 @@ def _isolated_config(tmp_path):
     real `~/.config/snipux/` (or `%APPDATA%`/`XDG_CONFIG_HOME` equivalent) --
     SNX-126.
 
-    `setup_desktop.config_path()` is the one seam every `load_*`/`save_*`
-    helper in that module already funnels through, `config_dir=None`
-    meaning "the real location" -- so patching it here, autouse, isolates
-    the whole suite in one place rather than requiring every test that
-    happens to build an `OverlayWindow`/`Chooser`/`AppController` to
-    remember to mock `load_after_capture`/`save_last_region`/etc. itself.
+    `config.store.default_config_dir()` is the one seam every `load_*`/
+    `save_*` helper already funnels through, `config_dir=None` meaning "the
+    real location" -- so patching it here, autouse, isolates the whole suite
+    in one place rather than requiring every test that happens to build an
+    `OverlayWindow`/`Chooser`/`AppController` to remember to mock
+    `load_after_capture`/`save_last_region`/etc. itself.
     Before this, a real `~/.config/snipux/config.json` left over from
     actually running snipux was read straight into fresh test overlays, so
     the suite's result depended on how this machine last used the app -- the
@@ -195,14 +220,62 @@ def _isolated_config(tmp_path):
     flakiness this ticket exists to remove.
     """
     fake_dir = tmp_path / "config"
-    real_config_path = setup_desktop.config_path
-    setup_desktop.config_path = (
-        lambda config_dir=None: real_config_path(fake_dir if config_dir is None else config_dir)
-    )
+    real_default_config_dir = config_store.default_config_dir
+    config_store.default_config_dir = lambda: fake_dir
     try:
         yield
     finally:
-        setup_desktop.config_path = real_config_path
+        config_store.default_config_dir = real_default_config_dir
+
+
+@pytest.fixture
+def never_touch_the_real_desktop(monkeypatch):
+    """For tests that call the real `run_setup`/`run_remove` and the steps
+    inside them.
+
+    Every argument such a test does not pass falls back to a real location,
+    the GNOME shortcut to whatever gsettings actually has. Nothing about the
+    test names says so, which is precisely the problem --
+    `run_setup(exec_path=Path("/opt/snipux/..."))` reads as a fixture and is
+    in fact a write, straight into the developer's own keybinding, pointing
+    it at a path that does not exist. Their shortcut then silently does
+    nothing until the next install.sh, which looks exactly like the
+    application being broken. It happened twice.
+
+    `shutil.which` returning None for gsettings is the whole guard: every
+    gsettings path in setup_desktop checks it first and degrades to a
+    reported note, which is behaviour worth exercising anyway. A test that
+    genuinely wants gsettings (TestBindGnomeShortcut) monkeypatches
+    `which` itself, and that overrides this.
+    """
+    real_which = shutil.which
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
+    monkeypatch.delenv("HYPRLAND_INSTANCE_SIGNATURE", raising=False)
+    monkeypatch.setattr(
+        shutil, "which", lambda name: None if name == "gsettings" else real_which(name)
+    )
+
+
+@pytest.fixture
+def gnome_conflict_check(monkeypatch):
+    """Every test of Settings builds a `SettingsWindow`/`ConflictBanner`
+    against whatever OS actually runs pytest -- forcing
+    `HotkeyEventFilter.is_available()` off by default keeps that pinned to
+    GNOME's own behaviour (the AC these tests otherwise exist to protect,
+    "the Linux behaviour of this window is unchanged") regardless of that
+    host, rather than a `SettingsWindow()` on a Windows dev box silently
+    starting to probe a real, system-wide hotkey on every construction.
+    `test_app.py`'s `TestWindowsHotkeyIntegration` states this the same way,
+    explicitly, per test, rather than relying on it -- the handful of tests
+    that want the Windows path override it back to `True`.
+    """
+    from snipux import setup_desktop
+    from snipux.platform.windows import HotkeyEventFilter
+
+    monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+    # And off Hyprland, whose own check reads the bindings file: this
+    # suite is run on a Hyprland desk as well as on CI, which has none.
+    monkeypatch.setattr(setup_desktop, "is_hyprland_session", lambda: False)
 
 
 # What a test must never be able to reach: this machine's own home. Read
@@ -277,11 +350,70 @@ def disconnect_quit_time_unbind() -> None:
     application = QCoreApplication.instance()
     if application is None:
         return
-    while True:
-        try:
-            application.aboutToQuit.disconnect(platform.current.unbind_shortcut)
-        except (TypeError, RuntimeError):
-            return   # not connected (any more)
+    # Both: the record shortcut's unbind is connected beside the snip one's.
+    for name in ("unbind_shortcut", "unbind_record_shortcut"):
+        while True:
+            try:
+                application.aboutToQuit.disconnect(getattr(platform.current, name))
+            except (TypeError, RuntimeError):
+                break   # not connected (any more)
+
+
+@pytest.fixture(autouse=True)
+def _no_omarchy_defaults():
+    """Every test starts on a machine with no Omarchy default bindings.
+
+    A Hyprland bind is refused when one of Omarchy's own binds already
+    holds the key, and those are read from `/usr/share/omarchy`, which an
+    Omarchy desk has and CI does not. A test that is about them points
+    `DEFAULT_BINDINGS_DIR` at a folder of its own.
+    """
+    from snipux.setup_desktop import omarchy
+
+    real = omarchy.DEFAULT_BINDINGS_DIR
+    omarchy.DEFAULT_BINDINGS_DIR = Path("no-omarchy-bindings-here")
+    try:
+        yield
+    finally:
+        omarchy.DEFAULT_BINDINGS_DIR = real
+
+
+_RECORD_SHORTCUT_STUBS = {
+    "bind_record_shortcut": lambda shortcut=None: "",
+    "unbind_record_shortcut": lambda: "",
+    "holds_record_shortcut": lambda: True,
+}
+
+
+@pytest.fixture(autouse=True)
+def _no_real_record_shortcut():
+    """Every test starts with the record shortcut's operations inert on
+    `platform.current`.
+
+    The controller binds it wherever it binds the snip shortcut -- at
+    startup on Windows, on Save in Settings -- and the many
+    tests that stub `bind_shortcut` to keep off the real OS were written
+    before there was a second one to stub. Left real, each of them would
+    make a genuine `RegisterHotKey` on a Windows runner, or write a
+    Hyprland bind and reload the compositor on a developer's desk.
+
+    Only the instance `platform.current`: a test of the real thing builds
+    its own `LinuxPlatform()`/`WindowsPlatform()`, or sets its own stub over
+    this one. By hand rather than through
+    `monkeypatch`, for the teardown-ordering reason `_isolated_config`
+    gives.
+    """
+    from snipux import platform
+
+    held = vars(platform.current)
+    before = {name: held[name] for name in _RECORD_SHORTCUT_STUBS if name in held}
+    held.update(_RECORD_SHORTCUT_STUBS)
+    try:
+        yield
+    finally:
+        for name in _RECORD_SHORTCUT_STUBS:
+            held.pop(name, None)
+        held.update(before)
 
 
 @pytest.fixture(autouse=True)
@@ -294,7 +426,7 @@ def _no_unbind_outlives_its_test():
 
 class FakeRegistry:
     """An in-memory stand-in for the slice of `winreg` that
-    `platform/windows.py` uses, so no test can write this machine's real
+    `platform/windows/` uses, so no test can write this machine's real
     registry and the same tests run on Linux, which has no `winreg` at all.
 
     `keys` maps a lower-cased key path to its values, as the registry
@@ -365,18 +497,18 @@ def fake_registry():
     """Every test gets `FakeRegistry` in place of `winreg`, and Explorer is
     never told about an association change. Restored by hand for the same
     reason `_isolated_config` is."""
-    from snipux.platform import windows
+    from snipux.platform.windows import open_with
 
     registry = FakeRegistry()
-    real_winreg = windows.winreg
-    real_announce = windows._announce_association_change
-    windows.winreg = registry
-    windows._announce_association_change = lambda: None
+    real_winreg = open_with.winreg
+    real_announce = open_with.announce_association_change
+    open_with.winreg = registry
+    open_with.announce_association_change = lambda: None
     try:
         yield registry
     finally:
-        windows.winreg = real_winreg
-        windows._announce_association_change = real_announce
+        open_with.winreg = real_winreg
+        open_with.announce_association_change = real_announce
 
 
 @pytest.fixture(autouse=True)
@@ -448,9 +580,9 @@ def _fresh_watermark_session():
     try:
         yield
     finally:
-        overlay = sys.modules.get("snipux.overlay")
-        if overlay is not None:
-            overlay.watermark_session = overlay.WatermarkChoice()
+        watermarking = sys.modules.get("snipux.overlay.watermarking")
+        if watermarking is not None:
+            watermarking.watermark_session = watermarking.WatermarkChoice()
 
 
 @pytest.fixture(autouse=True)
