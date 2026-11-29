@@ -513,8 +513,8 @@ class TestTheClipboardIsSettledBeforeTheOverlayCloses:
             def sync():
                 events.append("sync")
 
-        monkeypatch.setattr(output, "QGuiApplication", Recorded)
-        monkeypatch.setattr(output.shutil, "which", lambda binary: None)
+        monkeypatch.setattr(output.clipboard, "QGuiApplication", Recorded)
+        monkeypatch.setattr(output.wlcopy.shutil, "which", lambda binary: None)
         return output, events
 
     def test_an_image(self, monkeypatch):
@@ -6699,7 +6699,7 @@ class TestAppControllerCopyHistory:
 
     @pytest.fixture(autouse=True)
     def _no_wl_copy(self, monkeypatch):
-        monkeypatch.setattr(app.output.shutil, "which", lambda name: None)
+        monkeypatch.setattr(app.output.wlcopy.shutil, "which", lambda name: None)
 
     def _make(self, make_controller):
         return make_controller(
@@ -6775,7 +6775,7 @@ class TestAppControllerHistoryPanel:
 
     @pytest.fixture(autouse=True)
     def _no_wl_copy(self, monkeypatch):
-        monkeypatch.setattr(app.output.shutil, "which", lambda name: None)
+        monkeypatch.setattr(app.output.wlcopy.shutil, "which", lambda name: None)
 
     def _make(self, make_controller):
         return make_controller(
@@ -8469,7 +8469,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         folder = tmp_path / "snips"
         monkeypatch.setattr(overlay_module.setup_desktop, "load_save_folder", lambda *a, **k: folder)
         state = SimpleNamespace(folder=folder, go=threading.Event(), error=None)
-        really_write = overlay_module.output.write_image
+        really_write = overlay_module.output.files.write_image
 
         def write_image(image, path):
             assert state.go.wait(10), "the test never let the write finish"
@@ -8477,7 +8477,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
                 raise state.error
             really_write(image, path)
 
-        monkeypatch.setattr(overlay_module.output, "write_image", write_image)
+        monkeypatch.setattr(overlay_module.output.files, "write_image", write_image)
         yield state
         state.go.set()
         self._landed()

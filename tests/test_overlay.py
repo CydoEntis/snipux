@@ -15581,7 +15581,7 @@ class TestASaveDoesNotHoldTheOverlayOpen:
         folder = tmp_path / "snips"
         monkeypatch.setattr(setup_desktop, "load_save_folder", lambda *a, **k: folder)
         state = SimpleNamespace(folder=folder, go=threading.Event(), error=None)
-        really_write = output_module.write_image
+        really_write = output_module.files.write_image
 
         def write_image(image, path):
             assert state.go.wait(10), "the test never let the write finish"
@@ -15589,7 +15589,7 @@ class TestASaveDoesNotHoldTheOverlayOpen:
                 raise state.error
             really_write(image, path)
 
-        monkeypatch.setattr(output_module, "write_image", write_image)
+        monkeypatch.setattr(output_module.files, "write_image", write_image)
         yield state
         state.go.set()
         _wait_until(lambda: not output_module.saves_in_flight())

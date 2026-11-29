@@ -1,0 +1,28 @@
+"""Where a finished capture goes: the clipboard, or a file.
+
+These lived in `app.py`, which left `overlay.py` and `pin.py` importing the
+application controller from inside their own methods to reach them -- an
+import cycle kept alive by deferring it. They need nothing from the
+controller, so they sit here, below every view, and `app.py` re-exports
+them for its own callers.
+
+Every copy also lands in the copy history, for the same reason: it is
+the one place all copies pass through.
+"""
+
+from .clipboard import (
+    copy_file_to_clipboard,
+    copy_image_to_clipboard,
+    copy_text_to_clipboard,
+    recopy,
+)
+from .files import _promised_paths, _unused_path, display_path, save_image
+from .history import (
+    CopiedItem,
+    _copy_history,
+    clear_copy_history,
+    copy_history,
+    set_copy_history_listener,
+)
+from .later import save_image_later, saves_in_flight
+from .wlcopy import copies_in_flight
