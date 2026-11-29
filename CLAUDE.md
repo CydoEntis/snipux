@@ -22,6 +22,13 @@ codebase. A capture backend that grabs pixels mid-drag instead of up front
 would spread that platform dependency into every module downstream of it,
 on every OS, forever.
 
+Scrolling screenshots are the one sanctioned exception. One picture of
+something longer than the screen cannot come from one grab, so once the region
+is framed on the frozen frame and the overlay has gone, `scrolling/` grabs it
+again and again while the user scrolls. The overlay knows nothing of it and
+still grabs once. It uses the same capture backends, and only those nobody
+notices (`CaptureBackend.is_unnoticed`).
+
 ## Target platform
 
 Linux and Windows, at full feature parity. macOS is out of scope for now.
@@ -53,7 +60,7 @@ PyQt6, so keep platform-specific code confined to the `platform/` package
 snipux/
   app/          the CLI, the resident and its socket, the crash log, and
                 AppController, which wires controllers that own their state:
-                tray/, recents/, snip/, recorder/, updating/
+                tray/, recents/, snip/, recorder/, scrolling/, updating/
   handoff.py    forwards `snipux --snip` / `--settings` to the running snipux
                 over its socket without loading Qt; anything else goes on to
                 app/entry.py's CLI
@@ -73,6 +80,9 @@ snipux/
                 delivery, chooser and bar wiring, painting, multi-monitor
                 group (its pre-snip chooser diverges from the handoff -- see
                 docs/design/pre-snip-chooser.md)
+  scrolling/    scrolling screenshots: joining/ places and joins frames and
+                knows no widget, watching.py grabs them off the UI thread.
+                app/scrolling/ puts up the bar and delivers the picture
   chooser/      the docked pre-snip row: Choices is state and rules, the
                 rest shows them
   toolbar/      the floating annotation bar the overlay and the editor both
@@ -246,6 +256,5 @@ public repo where they do not belong.
 
 ## Out of scope for now
 
-Scrolling / full-page capture is a later milestone. Do not build toward it
-speculatively, but do not make it impossible either — the capture layer should
-not assume one frame per session.
+Scrolling a page *for* the user, and scrolling sideways. A scrolling
+screenshot is scrolled by the user, which is what makes it work in any program.

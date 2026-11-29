@@ -50,6 +50,12 @@ global hotkey registers one chord; snipux does not see other keystrokes.
 Pin is greyed on Wayland: a client cannot place its own window or keep it on
 top there.
 
+Scroll takes the region's picture several times a second, from the moment it
+is framed until Done or Cancel and never otherwise: through Qt under X11 and
+through `grim` on Hyprland, and nothing is shown by either. Every other Wayland
+desktop grabs through the portal, which may ask or flash, so Scroll is greyed
+there (`follows_scrolling()`).
+
 ## Windows
 
 | Facility | Used for | What the user sees |
@@ -58,7 +64,8 @@ top there.
 | `QScreenCapture` -> `QMediaRecorder` | recording, pause/resume | Windows' own recording indicator. H.264 video. No cursor option -- the pointer is never in the file, so the chooser row's pointer flag and the Settings switch are both greyed with that reason. |
 | `QAudioInput` (default input device) | Mic audio in a recording | Only when the user picks Mic; each recording starts Muted. Windows may ask for microphone access. System (desktop) sound is greyed: Qt cannot capture it. |
 | `user32.RegisterHotKey` / `UnregisterHotKey` | the global shortcut | One chord (`MOD_NOREPEAT`). |
-| `user32.SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` | keeping snipux's own bars out of a recording | Nothing. Windows 10 2004+. |
+| `user32.SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` | keeping snipux's own bars out of a recording or a scrolling screenshot | Nothing. Windows 10 2004+. |
+| `BitBlt` from the screen, several times a second | Scroll, from the moment a region is framed until Done or Cancel | Nothing but snipux's own outline and bar, which are excluded from the grabs. |
 | `kernel32.AttachConsole` | printing `--help`/`--update` output from the windowless launcher | Nothing. |
 | COM `IShellLinkW` / `IPersistFile` (raw `ctypes`) | Start Menu and Startup shortcuts, and the editor's Start Menu shortcut (`SetArguments` carries its flag) | Written by `--setup` / first run of the exe; undone by `--remove`. |
 | `winreg`, `HKCU\Software\Classes` | "Open with" for images and recordings: a ProgID for images and one for recordings, `OpenWithProgids` on each suffix, `Applications\<launcher>.exe` for the name | Per user, no elevation. Does not set itself as the default -- that is `UserChoice`, which nothing here writes. Written by `--setup`; undone by `--remove`, which leaves other apps' values on the same suffixes alone. |

@@ -21,13 +21,15 @@ only once its scope, acceptance criteria and how to verify it are clear.
 
 - [x] `done` Region, window, full screen, last region
 - [x] `done` Active window (A) and Full screen following the pointer across monitors
-- [x] `done` Browser mode: the page area of the browser in front, and full-page scroll-and-stitch
+- [x] `done` Browser mode: the page area of the browser in front
+- [x] `dev` Scroll mode: one tall picture of anything longer than the screen, in any program, while you scroll it (Windows, X11, Hyprland)
 - [x] `done` Delay before capture, chosen on the chooser row
 - [x] `done` Hide sensitive: black out passwords and keys found by OCR (Windows; Linux with a system tesseract)
 - [x] `done` Nudge the selection with the arrow keys
 - [x] `done` Open an image you already have (`snipux shot.png`, or drop it on the review window)
 - [ ] `now` Find the page inside a browser window on Linux X11 (#81, needs a real desktop)
-- [ ] `later` Scrolling capture beyond the browser -- the capture layer must not assume one frame per session
+- [x] `declined` Scrolling the page for the user, as 0.4 did: it needs to know the program, and pages that redraw as they scroll broke it
+- [ ] `later` Scrolling sideways
 
 ## Annotate
 

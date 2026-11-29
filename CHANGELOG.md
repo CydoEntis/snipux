@@ -5,6 +5,14 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **Scrolling screenshots.** Choose Scroll (`S`) above the screen, frame the
+  part that scrolls, and scroll down: Snipux joins what it sees into one tall
+  picture, in any program. Press Done, or your snip shortcut, when you have
+  enough. It says so when you go too fast, and scrolling back up does no harm.
+  On Windows, X11 and Hyprland; greyed on other Wayland desktops.
+
 ### Fixed
 
 - **Save As… works in the editor.** The button reported an internal error.

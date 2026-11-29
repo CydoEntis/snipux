@@ -41,7 +41,9 @@ as another row.
 Browser ships today, and greys itself with its reason wherever it cannot
 work. Active window captures the focused app with nothing to aim at: it
 answers the same question, what to capture, so it is a row beside the others
-rather than a new control.
+rather than a new control. Scroll (`S`) is a row for the same reason: it is
+framed like Region, and greyed with its reason where the desktop has no quiet
+way to grab.
 
 ---
 
