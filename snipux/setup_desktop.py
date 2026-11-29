@@ -1846,13 +1846,15 @@ def remove_own_files(config_dir: Path | None = None) -> None:
     that leaves it empty: `--remove`'s last step, on every platform.
 
     By name, not the folder whole: a file somebody else put there is not
-    ours to delete, and a snip or a recording never lives in it. The two
+    ours to delete, and a snip or a recording never lives in it. Nor is the
+    hide list: it is the one file in there the user wrote, at length, and an
+    uninstall is as often a reinstall. The two
     logs go last, since a note about anything failing before them is written
     to one.
     """
     folder = config_path(config_dir).parent
     kept = watermark_folder(config_dir)
-    paths = [hide_list_path(config_dir)]
+    paths = []
     name = load_watermark_image_name(config_dir)
     if name is not None:
         paths.append(kept / name)

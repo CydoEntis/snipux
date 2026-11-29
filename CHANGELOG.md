@@ -39,12 +39,11 @@ use it; the commit history has the detail.
 
 ### Fixed
 
-- **`snipux --remove` removes everything Snipux keeps**: its settings, hide
-  list, watermark image and logs as well. Your snips and recordings stay.
+- **`snipux --remove` removes everything Snipux keeps**: its settings,
+  watermark image and logs as well. Your snips, recordings and Hide sensitive
+  word list stay.
 - **Report a problem works with no browser set up**: the report's link is put
   on the clipboard and you are told, where nothing happened before.
-- **The GIF choice names what it needs** when it is greyed out: ffmpeg.
-
 - **History copies without an error.** Clicking an entry rebuilt the list
   under the click and reported an internal error. An entry whose file is gone
   now says so instead of "Copied to clipboard", and cards are no longer cut
