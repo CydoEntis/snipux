@@ -45,14 +45,30 @@ where the install lives: `windows/` passes that in.
 """
 
 from .build import FOLDER_EXE, is_folder_build, is_this_process, owned_by_installer
-from .install import remove_libraries
+from .finish import finish_update, is_update
+from .install import confirm, remove_libraries
 from .launch import hand_off
+from .update import (
+    ASSET_NAME,
+    can_update,
+    is_portable_install,
+    manual_hint,
+    start_update,
+)
 
 __all__ = [
+    "ASSET_NAME",
     "FOLDER_EXE",
+    "can_update",
+    "confirm",
+    "finish_update",
     "hand_off",
     "is_folder_build",
+    "is_portable_install",
     "is_this_process",
+    "is_update",
+    "manual_hint",
     "owned_by_installer",
     "remove_libraries",
+    "start_update",
 ]

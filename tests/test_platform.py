@@ -444,9 +444,10 @@ class TestUpdatingItself:
 
         assert windows.WindowsPlatform().update_asset_name("1.2.0") == "snipux-setup-1.2.0.exe"
 
-    def test_the_portable_build_does_not_update_itself_yet(self, monkeypatch, tmp_path):
-        # No uninstaller beside it, so it was not installed -- replacing a
-        # running file is its own piece of work.
+    def test_a_build_run_from_anywhere_else_does_not_update_itself(
+        self, monkeypatch, tmp_path
+    ):
+        # What an update replaces is the install, which this is not.
         exe = tmp_path / "snipux.exe"
         exe.write_text("")
         monkeypatch.setattr(sys, "frozen", True, raising=False)

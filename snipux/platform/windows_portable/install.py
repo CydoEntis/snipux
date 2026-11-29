@@ -42,8 +42,8 @@ def install_folder_build(
         _stage(folder_exe, staging)
         if not _starts(staging / target.name):
             raise InstallError(
-                f"The copy of Snipux prepared in {staging} did not start, so it "
-                f"was not installed to {target.parent}."
+                f"The copy prepared for {target.parent} did not start, so it was "
+                "not put there."
             )
 
     _install(target, assemble, keep_replaced)
@@ -214,7 +214,7 @@ def restore(target: Path) -> None:
     except OSError as exc:
         raise InstallError(f"{exc}.") from exc
     _discard(staging)
-    _discard(replaced)
+    confirm(target)
 
 
 def remove_libraries(target: Path) -> None:

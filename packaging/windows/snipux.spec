@@ -163,7 +163,7 @@ if not _ONEDIR:
     # exe too, as plain data. On first run it copies what its bootloader
     # has just unpacked to %LOCALAPPDATA%\snipux\_internal, puts this exe
     # beside it, and from then on starts from there with nothing to unpack
-    # (snipux/platform/windows_portable.py, whose FOLDER_EXE is this path).
+    # (snipux/platform/windows_portable, whose FOLDER_EXE is this path).
     exe = EXE(
         pyz,
         a.scripts,
