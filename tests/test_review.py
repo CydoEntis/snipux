@@ -1426,11 +1426,16 @@ class TestFamilySlots:
 
         QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
 
+        assert window._bar.active_tool == "blur", "the first click arms, wherever it lands"
+        assert not window._family_menus["redact"].isVisibleTo(window._canvas)
+
+        QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
+
         assert window._family_menus["redact"].isVisibleTo(window._canvas)
-        assert window._bar.active_tool != "blur", "the notch opens, it does not arm"
 
     def test_a_row_arms_its_sibling_and_the_slot_shows_it(self):
         window = self._editing()
+        window._bar.select_tool("rect")
         QTest.mouseClick(window._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
         menu = window._family_menus["shapes"]
 
@@ -1448,9 +1453,9 @@ class TestFamilySlots:
 
         assert window._bar._tool_buttons["shapes"]._icon_name == "line"
 
-    def test_a_press_on_the_image_closes_the_menu_and_draws_nothing(self):
+    def test_a_press_on_the_image_closes_the_menu_and_draws(self):
         window = self._editing()
-        window._bar.select_tool("pen")
+        window._bar.select_tool("rect")
         QTest.mouseClick(window._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
         canvas = window._canvas
         canvas.resize(1020, 600)
@@ -1458,7 +1463,7 @@ class TestFamilySlots:
         QApplication.sendEvent(canvas, _press(canvas, 400, 300))
 
         assert not window._family_menus["shapes"].isVisibleTo(canvas)
-        assert canvas._in_progress is None
+        assert canvas._in_progress is not None
 
     @pytest.mark.parametrize(
         "key,tool",

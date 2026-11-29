@@ -421,6 +421,7 @@ class OverlayWindow(QWidget):
         on_recording_start: "Callable[[], None] | None" = None,
         on_recording_reframed: "Callable[[QRectF], None] | None" = None,
         interaction_gate: "Callable[[OverlayWindow, bool], bool] | None" = None,
+        session_key_target: "Callable[[], OverlayWindow] | None" = None,
         on_session_hide: "Callable[[OverlayWindow], None] | None" = None,
         on_session_restore: "Callable[[OverlayWindow, Frame | None], Frame | None] | None" = None,
     ):
@@ -460,6 +461,8 @@ class OverlayWindow(QWidget):
         # entering another output adopts the uncommitted chooser state,
         # while a committed selection leaves every other surface inert.
         self._interaction_gate = interaction_gate
+        # Which of those windows a key press is for -- see `keyPressEvent`.
+        self._session_key_target = session_key_target
         self._session_active = True
         self._on_session_hide = on_session_hide
         self._on_session_restore = on_session_restore
@@ -953,11 +956,14 @@ class OverlayWindow(QWidget):
         self._last_opening_tool: str | None = None
         # True while `_selection` is a rectangle this window recalled by
         # itself (`_preselect_last_region`) and the user has not yet
-        # adopted it by doing anything to it. It is the one selection
-        # nobody asked for, so until it is adopted a press anywhere reframes
-        # rather than draws, and no tool is armed over it -- see
-        # `_adopt_selection`.
+        # adopted it by drawing in it, resizing it or picking a tool. Until
+        # then flipping to record does not arm it, and a press inside it with
+        # no tool armed reframes -- see `_press_works_on_selection`.
         self._recalled_selection = False
+        # True from that recall for as long as the rectangle stands, adopted
+        # or not. It was never committed, so `instant` has nothing that will
+        # finish it and the bar has to stay up -- see `_sync_bar_visibility`.
+        self._opened_on_region = False
         self._delay: str = design.tokens.DELAYS[0]
         self._popover = CaptureModePopover(self)
         self._popover.hide()
@@ -993,9 +999,10 @@ class OverlayWindow(QWidget):
         self._watermark_style = watermark_text_style()
         self._bar.set_watermark_unavailable(unavailable)
         self._sync_watermark()
-        # Hovering a tool names it -- see `ToolHintStrip`. Not Qt's tooltip,
-        # which on an always-on-top frameless window is a coin toss.
+        # Hovering a control names it in the strip, and only there -- see
+        # `ToolHintStrip` and `FloatingBar.eventFilter`.
         self._bar.toolHovered.connect(self._preview_tool)
+        self._bar.controlHovered.connect(self._preview_control)
         self._bar.toolUnhovered.connect(self._sync_tool_hint)
 
     def _build_notices_and_close_button(self, hints_enabled: bool) -> None:
@@ -1084,6 +1091,7 @@ class OverlayWindow(QWidget):
         chrome_before = self._selection_chrome_region()
         if rect is None:
             self._selection_anchor = None
+            self._opened_on_region = False
         # Every other route to a selection is one the user asked for, so
         # the recall flag is cleared here and re-set by
         # `_preselect_last_region` alone. The browser flag goes the same
@@ -1482,8 +1490,12 @@ class OverlayWindow(QWidget):
             self._select_active_window()
         elif mode == design.tokens.LAST_REGION_MODE:
             self._select_last_region()
-        # Region needs nothing: the row stays up and the frame already takes
-        # a drag. The Window branch repaints the cursor on every move, but
+        elif self._recalled_selection:
+            # Region, over the rectangle Last region opened on: the user
+            # wants to drag another, and this one may leave nowhere to start.
+            self.set_selection(None)
+        # Region otherwise needs nothing: the row stays up and the frame
+        # already takes a drag. The Window branch repaints the cursor on every move, but
         # Region has nothing to preview, so it is set here.
         self._apply_idle_cursor()
 
@@ -1719,6 +1731,7 @@ class OverlayWindow(QWidget):
         this check it could never do anything but copy -- the "Save
         silently" destination the old three-way menu had lost.
         """
+        self._opened_on_region = False
         self.set_selection(rect)
         if self._chooser.kind == "record":
             # Recording has no annotate-in-place and no bar to press Copy
@@ -2198,9 +2211,10 @@ class OverlayWindow(QWidget):
         something" means -- it is the moment `instant` finishes the snip and
         the moment a recording arms -- and neither should happen because an
         overlay opened. What the user gets is the rectangle already framed
-        with the toolbar on it: press Copy or Save to take it, drag a new
-        box anywhere outside it to frame something else instead (which
-        `mousePressEvent` already supports), or nudge an edge to adjust it.
+        with the toolbar on it and the opening tool armed: draw in it, press
+        Copy or Save to take it, drag a new box anywhere outside it to frame
+        something else instead (which `mousePressEvent` already supports),
+        or nudge an edge to adjust it.
         Nothing is captured until they say so.
 
         Stills only, and that needs no check of its own any more: every
@@ -2258,6 +2272,8 @@ class OverlayWindow(QWidget):
         # Set *after* `set_selection`, which clears it: this is the one
         # caller for which the flag must survive.
         self._recalled_selection = True
+        self._opened_on_region = True
+        self._sync_bar_visibility()
         self._hide_sensitive_text()
 
     def _usable_last_region(self) -> "tuple[QRectF | None, str]":
@@ -2854,7 +2870,10 @@ class OverlayWindow(QWidget):
             or self._armed_for_recording
             or self._picking_window
             or self._chooser.kind == "record"
-            or self.outcome == "instant"
+            # Except over the rectangle Last region opened on: no release is
+            # coming to finish it, and without the bar there was nothing to
+            # press and no tool to use, only a region to drag out again.
+            or (self.outcome == "instant" and not self._opened_on_region)
         ):
             self._bar.hide()
             self._style_popover.hide()
@@ -2890,7 +2909,17 @@ class OverlayWindow(QWidget):
             or self._bar_menu_open()
         ):
             return
-        self._tool_hint.set_tool(tool)
+        self._tool_hint.set_tool(tool, hovered=True)
+        self._tool_hint.show()
+        self._tool_hint.raise_()
+        self._reposition_tool_hint()
+
+    def _preview_control(self, text: str) -> None:
+        """Say what the control under the cursor does -- undo, the style
+        dot, the watermark -- on the same terms as `_preview_tool`."""
+        if not self.isVisible() or not text or self._bar_menu_open():
+            return
+        self._tool_hint.set_description(text)
         self._tool_hint.show()
         self._tool_hint.raise_()
         self._reposition_tool_hint()
@@ -2925,14 +2954,6 @@ class OverlayWindow(QWidget):
         selection can still be reframed by its handles or replaced by a
         drag outside it.
         """
-        if self._recalled_selection:
-            # Nothing is armed over a region the user did not ask for --
-            # and the latch is deliberately not spent, so the pen still
-            # arms for whatever selection they do make. Arming here was the
-            # other half of "it comes up on every screenshot and i dont
-            # want it to": on a recalled region the size of a monitor,
-            # every press landed inside it and drew.
-            return
         if self._armed_default_tool:
             return
         self._armed_default_tool = True
@@ -2942,7 +2963,12 @@ class OverlayWindow(QWidget):
             and not self._eraser_active
             and not self._eyedropper_active
         ):
+            # Last region opens on a rectangle and a tool, ready to mark up.
+            # The flag is kept through it: the user has not picked anything
+            # yet, so flipping to record still arms nothing.
+            recalled = self._recalled_selection
             self._bar.select_tool(self._opening_tool)
+            self._recalled_selection = recalled
 
     def _sync_tool_hint(self) -> None:
         """Name the active tool under the bar, and say what it does, while
@@ -4035,6 +4061,15 @@ class OverlayWindow(QWidget):
         self._text_editor.abandon()
 
     def keyPressEvent(self, event) -> None:
+        # With a window per monitor, the one holding the keyboard is not
+        # always the one being worked on: hovering another monitor moves the
+        # session there and leaves the keyboard behind. A key is for the
+        # window the session is on. Handled here instead, P for the pen on
+        # one monitor threw away the selection on the other.
+        target = self._session_key_target() if self._session_key_target else self
+        if target is not self:
+            target.keyPressEvent(event)
+            return
         if not self._accept_session_interaction(replace_selection=True):
             return
         key = event.key()
@@ -4325,11 +4360,19 @@ class OverlayWindow(QWidget):
             # resize or an erase underneath the popover in the same press.
             self._popover.hide()
             return
-        if self._close_bar_menus():
+        if self._close_bar_menus() and not (
+            self._tool_in_hand()
+            and self._handle_at(event.position()) is None
+            and self._press_works_on_selection(event.position())
+        ):
             # A press outside the bar's open menu or popover closes it and
-            # does nothing more. A press *on* one never gets this far -- see
-            # `_Chrome` -- or this line would close the menu before the row
-            # under the pointer could take the click.
+            # does nothing more -- unless a tool is armed and the press is
+            # inside the selection, where it is the next mark and goes on to
+            # be drawn. Swallowing that one read as the tool not having been
+            # picked: choose a colour, drag, and nothing is drawn. A press
+            # *on* a menu never gets this far -- see `_Chrome` -- or this
+            # line would close it before the row under the pointer could
+            # take the click.
             return
         if (
             self._selection is not None
@@ -4353,20 +4396,9 @@ class OverlayWindow(QWidget):
             return
         handle = self._handle_at(event.position())
         if handle is None:
-            # `not self._recalled_selection`: a rectangle this window
-            # recalled by itself is a suggestion, not a selection, so a
-            # press inside it starts a fresh drag exactly as a press on
-            # bare overlay does. Without this the preference was a trap --
-            # a recalled region covering a whole monitor left nowhere
-            # outside it to press, so there was no way to frame anything
-            # else short of Esc. The handles still resize it (this branch
-            # is only reached when `_handle_at` found none), and adopting
-            # it any other way clears the flag.
-            if (
-                self._selection is not None
-                and not self._recalled_selection
-                and QRectF(self._selection).contains(event.position())
-            ):
+            if self._press_works_on_selection(event.position()):
+                # Using a tool on a recalled rectangle is adopting it.
+                self._recalled_selection = False
                 if self._eraser_active:
                     # Armed for the whole press so the eraser can be swept
                     # across a group of marks rather than aimed at each one
@@ -4407,6 +4439,7 @@ class OverlayWindow(QWidget):
                 # covers is captured, and re-selecting the old region brings
                 # them all back. Clearing them here would make a stray click
                 # destroy annotation work that Ctrl+Z could not bring back.
+                self._opened_on_region = False
                 self._region_drag_anchor = event.position()
                 self._selection_anchor = event.position()
                 self.set_selection(QRect(event.position().toPoint(), QSize(0, 0)))
@@ -4417,6 +4450,33 @@ class OverlayWindow(QWidget):
         self._recalled_selection = False
         self._active_handle = handle
         self._resize_anchor = QRect(self._selection)
+
+    def _tool_in_hand(self) -> bool:
+        return (
+            self._eraser_active
+            or self._eyedropper_active
+            or self._bar.active_tool is not None
+        )
+
+    def _press_works_on_selection(self, pos: QPointF) -> bool:
+        """Whether a press at `pos` (window-local logical), clear of every
+        handle, is work on the selection rather than the start of a new one.
+
+        A rectangle this window recalled by itself is worked on only with a
+        tool armed, which is how it opens unless Settings arms none. It used
+        to be reframed by every press until a tool was picked by hand, so
+        Last region never opened ready to mark up. With no tool armed a press
+        inside it can only mean another rectangle. Nor is it worked on
+        from the record side, where there is nothing to draw on.
+
+        One covering the whole monitor leaves no outside to press. Esc, or
+        Region from the row, lets it go (`_dispatch_capture_mode`).
+        """
+        if self._selection is None or not QRectF(self._selection).contains(pos):
+            return False
+        if not self._recalled_selection:
+            return True
+        return self._tool_in_hand() and self._chooser.kind != "record"
 
     def _start_stroke(self, pos: QPointF) -> None:
         """Begin a mark for whichever tool `self._bar.active_tool` names,
@@ -5889,6 +5949,7 @@ def open_overlay(
             on_recording_start=on_recording_start,
             on_recording_reframed=on_recording_reframed,
             interaction_gate=_may_interact,
+            session_key_target=lambda: active,
             on_session_hide=_hide_group,
             on_session_restore=_restore_group,
         )

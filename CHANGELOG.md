@@ -5,6 +5,29 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Fixed
+
+- **One description per button.** Hovering a button showed two on Windows:
+  a tooltip, and the line under the toolbar or the capture row. Only the
+  line is left, and it now also gives the tool's key, and describes undo,
+  clear, the colour dot and the watermark.
+- **Clicking a tool always picks it.** A click in the corner of the shapes
+  or redaction button opened its menu and left the old tool selected. The
+  first click now selects the tool wherever it lands; click it again, or
+  right-click, for the menu.
+- **The first drag after picking a colour or a shape draws.** With the
+  colour panel or a menu open, that drag only closed it. This goes for the
+  editor too.
+- **Last region opens ready to draw.** It framed the region with no tool
+  selected, and dragging inside it started a new region. Your opening tool
+  is selected now and drags inside draw. To frame somewhere else, drag
+  outside the region, press Esc, or pick Region.
+- **Last region shows its toolbar with Instant.** It came up with no
+  toolbar at all, so there was nothing to do but drag another region.
+- **Keys go to the monitor you are working on.** With a window per monitor
+  (Wayland, or Windows monitors of different scale), pressing a tool's key
+  could throw away the selection on the other monitor.
+
 ## 1.4.1 — 2026-11-23
 
 ### Added

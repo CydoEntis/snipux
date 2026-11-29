@@ -594,11 +594,11 @@ class ReviewWindow(WinWindow):
         self._bar.clearRequested.connect(self._store.clear)
         self._bar.copyRequested.connect(self.copy)
         self._bar.saveRequested.connect(lambda: self._set_annotating(False))
-        # Hovering a tool names it. Not Qt's tooltip: that depends on a
-        # wake-up timer this bar's buttons were not feeding, and on a
-        # translucent frameless parent it is unreliable anyway. The strip is
-        # already on screen and already says exactly this.
+        # Hovering a control names it, in the strip and not in Qt's tooltip
+        # (`FloatingBar.eventFilter`): the strip is already on screen and
+        # already says exactly this.
         self._bar.toolHovered.connect(self._preview_tool)
+        self._bar.controlHovered.connect(self._preview_control)
         self._bar.toolUnhovered.connect(self._sync_tool_hint)
 
         # The overlay's own style popover, over the same per-tool style,
@@ -629,8 +629,8 @@ class ReviewWindow(WinWindow):
         for menu in self._family_menus.values():
             menu.hide()
             menu.siblingPicked.connect(self._on_family_sibling_picked)
-        # A press on the image while a menu is open closes the menu and does
-        # nothing else, as on the overlay. The canvas knows nothing of the
+        # A press on the image closes an open menu, and draws as well when a
+        # tool is armed, as on the overlay. The canvas knows nothing of the
         # bar's menus, so this window watches its presses for it.
         self._canvas.installEventFilter(self)
 
@@ -740,7 +740,9 @@ class ReviewWindow(WinWindow):
             and self._close_bar_menus()
         ):
             self._canvas.end_drag()
-            return True
+            # With a tool armed the press is the next mark, and closing the
+            # menu is incidental to it.
+            return not (self._canvas.is_annotating() and self._bar.active_tool)
         return super().eventFilter(watched, event)
 
     def _preview_tool(self, tool: str) -> None:
@@ -756,7 +758,16 @@ class ReviewWindow(WinWindow):
             or not self._style_popover.isHidden()
         ):
             return
-        self._tool_hint.set_tool(tool)
+        self._tool_hint.set_tool(tool, hovered=True)
+        self._tool_hint.show()
+        self._tool_hint.raise_()
+        self._place_strip(self._tool_hint)
+
+    def _preview_control(self, text: str) -> None:
+        """Say what the control under the cursor does, as for a tool."""
+        if not self._canvas.is_annotating() or not text or not self._style_popover.isHidden():
+            return
+        self._tool_hint.set_description(text)
         self._tool_hint.show()
         self._tool_hint.raise_()
         self._place_strip(self._tool_hint)

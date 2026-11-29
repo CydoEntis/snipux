@@ -30,7 +30,7 @@ from __future__ import annotations
 import math
 from typing import NamedTuple
 
-from PyQt6.QtCore import QPoint, QRectF, QSizeF, Qt, pyqtSignal
+from PyQt6.QtCore import QEvent, QPoint, QRectF, QSizeF, Qt, pyqtSignal
 from PyQt6.QtGui import (
     QColor,
     QFont,
@@ -166,6 +166,17 @@ class _Surface(QWidget):
     """
 
     hovered = pyqtSignal(QWidget, bool)
+
+    # Set on a control the hint pill speaks for, so it is not described
+    # twice. Where Qt's tooltip does appear -- Windows -- both were up. The
+    # text stays set: the pill and a screen reader use it.
+    explained_by_pill = False
+
+    def event(self, event) -> bool:
+        if event.type() == QEvent.Type.ToolTip and self.explained_by_pill:
+            event.accept()
+            return True
+        return super().event(event)
 
     def __init__(self, parent=None, *, clickable: bool = True):
         super().__init__(parent)
@@ -1172,6 +1183,9 @@ class Chooser(QWidget):
             row.hide_flag, row.cursor_flag, row.delay_flag,
         ):
             control.hovered.connect(self._on_control_hovered)
+            control.explained_by_pill = True
+        # The pill under the row is already naming this one's mode.
+        row.mode_chip.explained_by_pill = True
 
         self._record_cursor_reason = ""
         self._screen_rect = screen_rect
@@ -1636,9 +1650,8 @@ class Chooser(QWidget):
         """Borrow the hint pill to say what a control does.
 
         The pill is the row's one line of prose, and the mode's next step
-        is not urgent while the pointer is on something else. Tooltips are
-        set too, but on an always-on-top frameless window they are a coin
-        toss.
+        is not urgent while the pointer is on something else. It speaks
+        instead of Qt's tooltip (`_Surface.explained_by_pill`).
         """
         if hovered:
             self._explaining = control
