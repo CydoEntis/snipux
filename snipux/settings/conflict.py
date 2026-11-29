@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QLabel, QWidget
 from .. import platform, setup_desktop
 from ..design import tokens
 from ..platform.windows import HotkeyEventFilter
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 from .style import rgba
 
 
@@ -33,7 +33,7 @@ class ConflictBanner(QLabel):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setWordWrap(True)
-        self.setFont(_ui_font(11.5, 400))
+        self.setFont(ui_font(11.5, 400))
 
     def show_for(self, shortcut: str) -> None:
         if HotkeyEventFilter.is_available():

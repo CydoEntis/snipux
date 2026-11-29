@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 from .. import setup_desktop
 from ..design import tokens
 from ..player import PlayerWindow
-from ..winchrome import EmptyState, WinWindow, _TitleBarButton, _ui_font
+from ..winchrome import EmptyState, WinWindow, TitleBarButton, ui_font
 from .files import FILE_FILTER, Page, Unopenable, open_page, same_file, saved_captures
 from .metrics import PAGE_MIN_W, SIDEBAR_W, WINDOW_MIN_H
 from .sidebar import Sidebar
@@ -71,12 +71,12 @@ class EditorWindow(WinWindow):
 
     def _build_title_extras(self) -> None:
         row = self.title_bar.layout()
-        self.sidebar_button = _TitleBarButton("panel")
+        self.sidebar_button = TitleBarButton("panel")
         self.sidebar_button.clicked.connect(self._toggle_sidebar)
         row.insertWidget(0, self.sidebar_button)
 
         self.unsaved_label = QLabel()
-        self.unsaved_label.setFont(_ui_font(11, 400))
+        self.unsaved_label.setFont(ui_font(11, 400))
         self.unsaved_label.setStyleSheet(f"color: {tokens.Win.WARN_FG};")
         # Before the stretch and the three window buttons.
         row.insertWidget(row.count() - 4, self.unsaved_label)

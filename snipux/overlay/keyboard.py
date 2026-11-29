@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
 
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.reframing import NUDGE_KEY_DELTAS
-from snipux.popovers import _STEP_KEY_CODES
+from snipux.popovers import STEP_KEY_CODES
 
 _CONTROL = Qt.KeyboardModifier.ControlModifier
 _SHIFT = Qt.KeyboardModifier.ShiftModifier
@@ -38,7 +38,7 @@ class Keyboard(OverlayPart):
 
     def _focused_child(self) -> QWidget | None:
         """The child holding keyboard focus, counting a hidden one as none. With no
-        button able to take focus (see `_CloseButton`), a label the text tool
+        button able to take focus (see `CloseButton`), a label the text tool
         hides has nowhere to hand it on to, and Qt leaves it named as the focus
         widget -- where it would swallow Escape and suppress every shortcut after
         the first label.
@@ -277,7 +277,7 @@ class Keyboard(OverlayPart):
         )
         return bool(
             alt_gr
-            and event.key() in _STEP_KEY_CODES
+            and event.key() in STEP_KEY_CODES
             and self.window.tools.style_popover.handle_key(event.key())
         )
 

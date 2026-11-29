@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QPushButton, QVBoxLa
 
 from ..config.colour import hex_or_none
 from ..design import tokens
-from ..winchrome import _mono_font, _ui_font
+from ..winchrome import mono_font, ui_font
 from .style import field_style
 
 
@@ -92,7 +92,7 @@ class ColourPopup(QFrame):
         win = tokens.Win
         button = QPushButton(label)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFont(_ui_font(12.5, 600 if selected else 500))
+        button.setFont(ui_font(12.5, 600 if selected else 500))
         button.setIcon(QIcon(dot_pixmap(colours)))
         button.setIconSize(QSize(14, 14))
         button.setStyleSheet(
@@ -120,7 +120,7 @@ class ColourPopup(QFrame):
         field.setPlaceholderText("#RRGGBB")
         field.setAccessibleName("Colour as #RRGGBB")
         field.setMaxLength(7)
-        field.setFont(_mono_font(12))
+        field.setFont(mono_font(12))
         field.setFixedHeight(28)
         field.setStyleSheet(field_style())
         field.returnPressed.connect(self._take_hex)

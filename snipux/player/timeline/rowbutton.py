@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter
 from PyQt6.QtWidgets import QWidget
 
 from ...design import tokens
-from ...winchrome import _mono_font, _ui_font
+from ...winchrome import mono_font, ui_font
 
 _M = tokens.PlayerMetric
 _C = tokens.PlayerColor
@@ -47,14 +47,14 @@ class RowButton(QWidget):
         self.setFixedWidth(self._natural_width(fits))
 
     def _natural_width(self, fits: str) -> int:
-        metrics = QFontMetrics(_ui_font(11.5, 500))
+        metrics = QFontMetrics(ui_font(11.5, 500))
         # Room for what else it is going to say, so that saying it moves
         # nothing.
         width = 20 + max(metrics.horizontalAdvance(each) for each in (self._text, fits))
         if self._edge:
             width += 8
         if self._shortcut:
-            width += 6 + QFontMetrics(_mono_font(10)).horizontalAdvance(self._shortcut)
+            width += 6 + QFontMetrics(mono_font(10)).horizontalAdvance(self._shortcut)
         return width
 
     def set_text(self, text: str) -> None:
@@ -122,7 +122,7 @@ class RowButton(QWidget):
         painter.fillRect(QRectF(x, (self.height() - 11) / 2, 2, 11), QColor(_C.TRIM))
 
     def _paint_text(self, painter: QPainter, x: float) -> int:
-        painter.setFont(_ui_font(11.5, 500))
+        painter.setFont(ui_font(11.5, 500))
         painter.setPen(self._text_colour())
         width = QFontMetrics(painter.font()).horizontalAdvance(self._text)
         painter.drawText(QRectF(x, 0, width, self.height()), _LEFT_MIDDLE, self._text)
@@ -134,7 +134,7 @@ class RowButton(QWidget):
         return QColor(tokens.Win.TEXT_SECONDARY if self._flat else tokens.Win.TEXT_BODY)
 
     def _paint_shortcut(self, painter: QPainter, x: float) -> None:
-        painter.setFont(_mono_font(10))
+        painter.setFont(mono_font(10))
         painter.setPen(QColor(tokens.Win.TEXT_FAINT))
         painter.drawText(
             QRectF(x, 0, self.width() - x, self.height()), _LEFT_MIDDLE, self._shortcut

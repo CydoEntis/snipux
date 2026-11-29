@@ -6,7 +6,7 @@ from PyQt6.QtGui import QFont
 from PyQt6.QtWidgets import QLabel, QWidget
 
 from ..design import tokens
-from .fonts import _mono_font, _ui_font
+from .fonts import mono_font, ui_font
 
 
 class SectionHeading(QLabel):
@@ -14,7 +14,7 @@ class SectionHeading(QLabel):
 
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text.upper(), parent)
-        font = _ui_font(10.5, 600)
+        font = ui_font(10.5, 600)
         font.setLetterSpacing(QFont.SpacingType.PercentageSpacing, 110)
         self.setFont(font)
         self.setStyleSheet(f"color: {tokens.Win.TEXT_SECTION};")
@@ -30,7 +30,7 @@ class Badge(QLabel):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setFont(_mono_font(11.5))
+        self.setFont(mono_font(11.5))
         self.setStyleSheet(
             "background: rgba(18, 20, 24, 0.88);"
             f" border: 1px solid {tokens.Win.SEGMENT_BORDER};"

@@ -30,7 +30,7 @@ class _SwatchButton(QPushButton):
 
     def __init__(self, name: str, hex_colour: str, key: str, parent=None):
         super().__init__(parent)
-        # Keys belong to the overlay -- see _CloseButton.
+        # Keys belong to the overlay -- see CloseButton.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self._colour = QColor(hex_colour)
@@ -107,7 +107,7 @@ class _CustomColorButton(QPushButton):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        # Keys belong to the overlay -- see _CloseButton.
+        # Keys belong to the overlay -- see CloseButton.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         metric = design.tokens.BarMetric
         _fit_to_the_colour_row(self)

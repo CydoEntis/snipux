@@ -54,7 +54,7 @@ class _IconButton(QPushButton):
         parent=None,
     ):
         super().__init__(parent)
-        # Keys belong to the overlay -- see _CloseButton.
+        # Keys belong to the overlay -- see CloseButton.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         metric = design.tokens.BarMetric
         self._icon_name = icon_name
@@ -201,7 +201,7 @@ class _PillButton(QPushButton):
         parent=None,
     ):
         super().__init__(parent)
-        # Keys belong to the overlay -- see _CloseButton.
+        # Keys belong to the overlay -- see CloseButton.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         # Qt's tooltip wake-up timer is driven by mouse moves over the

@@ -17,7 +17,7 @@ from PyQt6.QtWidgets import (
 
 from .. import setup_desktop
 from ..design import tokens
-from ..winchrome import SecondaryButton, _ui_font
+from ..winchrome import SecondaryButton, ui_font
 from .text import note_label
 
 
@@ -178,7 +178,7 @@ def _thumb_label() -> QLabel:
     thumb = QLabel()
     thumb.setFixedSize(mark.THUMB_W, mark.THUMB_H)
     thumb.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    thumb.setFont(_ui_font(11.5, 400))
+    thumb.setFont(ui_font(11.5, 400))
     thumb.setStyleSheet(
         f"QLabel {{ background: {win.FIELD_BG}; border: 1px solid {win.FIELD_BORDER};"
         f" border-radius: {tokens.WinMetric.CONTROL_RADIUS}px; color: {win.TEXT_FAINT}; }}"

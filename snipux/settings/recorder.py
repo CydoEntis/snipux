@@ -7,7 +7,7 @@ from PyQt6.QtGui import QKeyEvent, QKeySequence
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 from ..design import tokens
-from ..winchrome import SecondaryButton, _mono_font
+from ..winchrome import SecondaryButton, mono_font
 
 # Qt modifier -> the token used in the normalised name. Order is fixed at
 # Control, Alt, Shift, Super by the design, because this exact string is what
@@ -87,7 +87,7 @@ class ShortcutRecorder(QWidget):
 
         self._field = QLabel()
         self._field.setFixedHeight(tokens.WinMetric.RECORDER_H)
-        self._field.setFont(_mono_font(13))
+        self._field.setFont(mono_font(13))
         self._field.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         row.addWidget(self._field, 1)
 

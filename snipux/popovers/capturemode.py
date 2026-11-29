@@ -17,12 +17,12 @@ from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QVBoxLayout
 
 from snipux import design, glass
-from snipux.toolbar import _Chrome
+from snipux.toolbar import BarChrome
 
 from .capturerows import _CaptureModeRow, _DelayRow, _MenuSeparator
 
 
-class CaptureModePopover(_Chrome):
+class CaptureModePopover(BarChrome):
     """The overlay redesign's capture-mode popover: `tokens.CAPTURE_MODES`
     as a list of rows, a separator, then the delay row -- per
     docs/design/overlay-redesign.md's "Capture-mode popover" section.

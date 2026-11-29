@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QMenu, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 from .style import CONTROL_W, dropdown_style, menu_style, paint_chevron
 
 
@@ -32,7 +32,7 @@ class Select(QPushButton):
         self._value = current if current in values else values[0]
         self._menu: QMenu | None = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(_ui_font(12.5, 500))
+        self.setFont(ui_font(12.5, 500))
         self.setFixedSize(CONTROL_W, tokens.WinMetric.CONTROL_H)
         self.setIconSize(QSize(15, 15))
         self.setStyleSheet(dropdown_style(10))
@@ -71,7 +71,7 @@ class Select(QPushButton):
         menu = QMenu(self)
         menu.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         menu.setStyleSheet(menu_style())
-        menu.setFont(_ui_font(12.5, 500))
+        menu.setFont(ui_font(12.5, 500))
         menu.setMinimumWidth(self.width())
         for value, label, glyph in self._options:
             action = menu.addAction(label)
@@ -81,7 +81,7 @@ class Select(QPushButton):
             if current:
                 # The current choice is the bold one: a tick column would
                 # push every label right for the sake of one row.
-                font = _ui_font(12.5, 600)
+                font = ui_font(12.5, 600)
                 action.setFont(font)
             action.triggered.connect(lambda _checked=False, v=value: self._choose(v))
         self._menu = menu

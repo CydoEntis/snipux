@@ -7,7 +7,7 @@ from PyQt6.QtCore import QSize
 from PyQt6.QtWidgets import QLabel
 
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 from .edit import Edit
 from .times import format_clock
 
@@ -24,7 +24,7 @@ class PendingLabel(QLabel):
 
     def __init__(self):
         super().__init__()
-        self.setFont(_ui_font(11, 400))
+        self.setFont(ui_font(11, 400))
 
     def show_edit(self, edit: Edit) -> None:
         pending = (

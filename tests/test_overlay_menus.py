@@ -1036,7 +1036,7 @@ class TestPopoverChildrenAreNeverClippedBelowSizeHint:
 
 class TestAPressOnChromeIsNotAPressOnTheOverlay:
     """The bar, the trays, the popovers, the toast and the HUD swallow
-    their own presses -- see `overlay._Chrome`.
+    their own presses -- see `overlay.BarChrome`.
 
     The class above is the rule this one is the exception to: a press on
     the dimmed frame starts a fresh region drag, which is right for the
@@ -1096,7 +1096,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
     def test_a_press_on_a_divider_inside_the_bar_stops_at_the_bar(self):
         # The dividers, pills and separators carry nothing of their own:
         # their presses reach a container that consumes, which is why
-        # `_Chrome` is only on the containers.
+        # `BarChrome` is only on the containers.
         overlay = self._overlay()
         before = self._selected(overlay)
         divider = overlay.bar.findChild(_Divider)

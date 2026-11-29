@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QPushButton, QWidget
 
 from ..design import tokens
-from .fonts import _ui_font
+from .fonts import ui_font
 
 
 class SecondaryButton(QPushButton):
@@ -15,7 +15,7 @@ class SecondaryButton(QPushButton):
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(_ui_font(12.5, 500))
+        self.setFont(ui_font(12.5, 500))
         self.setFixedHeight(tokens.WinMetric.FOOTER_BTN_H)
         win, metric = tokens.Win, tokens.WinMetric
         self.setStyleSheet(
@@ -36,7 +36,7 @@ class AccentButton(QPushButton):
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(_ui_font(12.5, 600))
+        self.setFont(ui_font(12.5, 600))
         self.setFixedHeight(tokens.WinMetric.FOOTER_BTN_H)
         metric = tokens.WinMetric
         self.setStyleSheet(

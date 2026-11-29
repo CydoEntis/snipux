@@ -76,7 +76,7 @@ def tool_key(tool: str) -> str:
     return _TOOL_SHORTCUT_KEYS.get(tool, "")
 
 
-def _bar_keys() -> list[str]:
+def bar_keys() -> list[str]:
     """Every tool key, in the order the bar's slots run -- the shapes
     family's letters where its slot is, and the redaction family's one key
     where that slot is.

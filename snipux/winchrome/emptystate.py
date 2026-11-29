@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from .. import design
 from ..design import tokens
 from .buttons import AccentButton
-from .fonts import _ui_font
+from .fonts import ui_font
 
 
 def open_filter(label: str, suffixes: tuple[str, ...]) -> str:
@@ -74,15 +74,15 @@ class EmptyState(QWidget):
         outer.setAlignment(Qt.AlignmentFlag.AlignCenter)
         outer.addWidget(self.card, 0, Qt.AlignmentFlag.AlignCenter)
 
-        self.heading = self._label(heading, _ui_font(15, 600), win.TEXT_PRIMARY)
-        self.line = self._label(line, _ui_font(12.5, 400), win.TEXT_MUTED)
+        self.heading = self._label(heading, ui_font(15, 600), win.TEXT_PRIMARY)
+        self.line = self._label(line, ui_font(12.5, 400), win.TEXT_MUTED)
         self.open_button = AccentButton("Open…")
         self.open_button.clicked.connect(self.openRequested)
         shortcut = QKeySequence(QKeySequence.StandardKey.Open).toString(
             QKeySequence.SequenceFormat.NativeText
         )
         self.hint = self._label(
-            f"or drop a file here  ·  {shortcut}", _ui_font(11.5, 400), win.TEXT_FAINT
+            f"or drop a file here  ·  {shortcut}", ui_font(11.5, 400), win.TEXT_FAINT
         )
         self._fill_card(self._icon_well(icon_name))
 

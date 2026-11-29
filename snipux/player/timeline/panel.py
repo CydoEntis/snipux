@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ...design import tokens
-from ...winchrome import _ui_font
+from ...winchrome import ui_font
 from ..rail import TimelineRail
 from ..trim import TrimState
 from .readout import TrimReadout
@@ -53,7 +53,7 @@ class TimelinePanel(QWidget):
 
     def _make_heading(self) -> None:
         self._heading = QLabel("TRIM")
-        self._heading.setFont(_ui_font(10.5, 600))
+        self._heading.setFont(ui_font(10.5, 600))
         self._heading.setStyleSheet(
             f"color: {tokens.Win.TEXT_SECTION}; letter-spacing: 1px; border: none;"
         )

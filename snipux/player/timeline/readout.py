@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QLabel, QSizePolicy, QWidget
 
 from ...design import tokens
 from ...shapes import Shape
-from ...winchrome import _mono_font
+from ...winchrome import mono_font
 from ..times import format_clock, format_timecode
 from ..trim import TrimState
 
@@ -25,7 +25,7 @@ class TrimReadout(QLabel):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setFont(_mono_font(11.5))
+        self.setFont(mono_font(11.5))
         self.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED}; border: none;")
         self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         # As wide as the row has left over, and never what stops the window

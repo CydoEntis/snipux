@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from snipux import design, glass
 
-from .chrome import _Chrome
+from .chrome import BarChrome
 from .tools import FAMILY_TOOLTIP_TAILS, _tool_label, family_of, tool_glyph, tool_key
 
 
@@ -71,7 +71,7 @@ class _ToolPill(QWidget):
         painter.end()
 
 
-class ToolHintStrip(_Chrome):
+class ToolHintStrip(BarChrome):
     """Names the active tool and says what it does.
 
     A glyph is not self-explanatory at 15px and a tooltip is a hover away

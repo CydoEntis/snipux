@@ -8,11 +8,11 @@ from snipux import setup_desktop
 
 from . import placement
 from .buttons import _Divider
-from .chrome import _Chrome
+from .chrome import BarChrome
 from .placer import BarPlacer
 
 
-class DraggableChrome(_Chrome):
+class DraggableChrome(BarChrome):
     """The half of `FloatingBar` that is where it sits.
 
     The bar can be dragged by its own surface -- the padding round the row,
@@ -91,7 +91,7 @@ class DraggableChrome(_Chrome):
 
     def mousePressEvent(self, event) -> None:
         # Accepted whatever happens next, as every piece of chrome's press
-        # is -- see `_Chrome`.
+        # is -- see `BarChrome`.
         event.accept()
         # A press while one is still open means its release was lost.
         self.end_drag()

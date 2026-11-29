@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
-from .fonts import _mono_font, _ui_font
+from .fonts import mono_font, ui_font
 
 # Every icon size is the same mark drawn at its own resolution -- see
 # design/logo/generate_icons.py. The title bar mark below picks from the
@@ -48,7 +48,7 @@ def title_bar_mark_pixmap() -> QPixmap:
     return pixmap
 
 
-class _TitleBarButton(QPushButton):
+class TitleBarButton(QPushButton):
     """Minimise / maximise / close. Close alone gets a red hover, the way
     every GNOME title bar behaves.
     """
@@ -91,13 +91,13 @@ class TitleBar(QWidget):
         self.setFixedHeight(tokens.WinMetric.TITLEBAR_H)
         self.setStyleSheet("background: transparent;")
         self.mark = _mark_label()
-        self.label = _text_label(_ui_font(12.5, 500), tokens.Win.TEXT_TITLE)
+        self.label = _text_label(ui_font(12.5, 500), tokens.Win.TEXT_TITLE)
         self.label.setText(title)
-        self.detail = _text_label(_mono_font(11), tokens.Win.TEXT_FAINT)
-        self.minimise_button = _TitleBarButton("minimize")
-        self.maximise_button = _TitleBarButton("maximize")
+        self.detail = _text_label(mono_font(11), tokens.Win.TEXT_FAINT)
+        self.minimise_button = TitleBarButton("minimize")
+        self.maximise_button = TitleBarButton("maximize")
         self.maximise_button.setToolTip("Maximize")
-        self.close_button = _TitleBarButton("close", danger=True)
+        self.close_button = TitleBarButton("close", danger=True)
 
         row = QHBoxLayout(self)
         row.setContentsMargins(13, 0, 8, 0)

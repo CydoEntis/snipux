@@ -15,7 +15,7 @@ from PyQt6.QtWidgets import (
 
 from .. import design
 from ..design import tokens
-from ..winchrome import _mono_font
+from ..winchrome import mono_font
 from .entrytext import EntryText, RowEditor
 from .style import rgba
 from .text import note_label
@@ -78,7 +78,7 @@ class EntryRow(QWidget):
     def _build_editor(self) -> RowEditor:
         editor = RowEditor()
         editor.setAccessibleName("Entry")
-        editor.setFont(_mono_font(12))
+        editor.setFont(mono_font(12))
         editor.setStyleSheet(
             "QLineEdit { background: transparent; border: none; padding: 0;"
             f" color: {tokens.Win.TEXT_PRIMARY}; }}"

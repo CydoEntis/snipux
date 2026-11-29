@@ -125,7 +125,7 @@ class OverlayWindow(QWidget):
     def _add_chrome(self, hints_enabled: bool) -> None:
         """In this order, which is the order the widgets stack in."""
         # The window itself can take keyboard focus -- the buttons over it
-        # cannot (see _CloseButton) -- so a label the text tool hides hands
+        # cannot (see CloseButton) -- so a label the text tool hides hands
         # focus back here. Hiding a focused field is what commits it
         # (`editingFinished`), and with nowhere to hand focus on to, it
         # stayed focused and a callout's body was never committed. Tab

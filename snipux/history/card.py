@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 
 from .. import output
 from ..design import tokens
-from ..winchrome import _mono_font, _ui_font
+from ..winchrome import mono_font, ui_font
 from .metrics import CARD_PAD, PREVIEW_MAX_H, PREVIEW_W, TEXT_PREVIEW_LINES
 from .thumbnails import saved_thumbnail
 
@@ -105,7 +105,7 @@ class Card(QFrame):
         policy.setHorizontalPolicy(QSizePolicy.Policy.Ignored)
         preview.setSizePolicy(policy)
         preview.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        preview.setFont(_ui_font(12.5, 400))
+        preview.setFont(ui_font(12.5, 400))
         preview.setStyleSheet(f"color: {tokens.Win.TEXT_BODY}; background: transparent;")
         # Measured from the font in use, not a fixed height: the line count
         # is what is meant, and fonts differ between machines.
@@ -114,7 +114,7 @@ class Card(QFrame):
 
     def _preview_name(self, name: str) -> None:
         win = tokens.Win
-        self.preview.setFont(_ui_font(12.5, 500))
+        self.preview.setFont(ui_font(12.5, 500))
         # A long file name would widen the card past the viewport.
         self.preview.setText(self.preview.fontMetrics().elidedText(
             name, Qt.TextElideMode.ElideMiddle, PREVIEW_W
@@ -128,7 +128,7 @@ class Card(QFrame):
         row = QHBoxLayout()
         row.setContentsMargins(0, 0, 0, 0)
         self.caption = QLabel(caption)
-        self.caption.setFont(_mono_font(11.0))
+        self.caption.setFont(mono_font(11.0))
         self.caption.setStyleSheet(
             f"color: {tokens.Win.TEXT_MUTED}; background: transparent;"
         )
@@ -161,7 +161,7 @@ def _open_button() -> QPushButton:
     win = tokens.Win
     button = QPushButton("Open")
     button.setCursor(Qt.CursorShape.PointingHandCursor)
-    button.setFont(_ui_font(11.5, 500))
+    button.setFont(ui_font(11.5, 500))
     button.setToolTip("Open with the default app")
     button.setStyleSheet(
         f"QPushButton {{ background: transparent; border: none;"

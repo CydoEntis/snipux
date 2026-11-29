@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import (
 
 from .. import design, output
 from ..design import tokens
-from ..winchrome import _ui_font, scrollbar_style
+from ..winchrome import ui_font, scrollbar_style
 from .card import Card, copied_card, saved_card
 from .metrics import CARD_GAP, EDGE_GAP, PAD, PANEL_W
 
@@ -66,7 +66,7 @@ class HistoryPanel(QWidget):
     def _build_header(self) -> QHBoxLayout:
         header = QHBoxLayout()
         title = QLabel("History")
-        title.setFont(_ui_font(14.0, 600))
+        title.setFont(ui_font(14.0, 600))
         title.setStyleSheet(f"color: {tokens.Win.TEXT_PRIMARY};")
         header.addWidget(title, 1)
         self.close_button = _close_button()
@@ -212,7 +212,7 @@ def _tab_button(name: str) -> QPushButton:
     button = QPushButton(name)
     button.setCheckable(True)
     button.setCursor(Qt.CursorShape.PointingHandCursor)
-    button.setFont(_ui_font(12.5, 500))
+    button.setFont(ui_font(12.5, 500))
     button.setFixedHeight(30)
     button.setStyleSheet(
         f"QPushButton {{ background: {win.CHROME_BG}; color: {win.TEXT_MUTED};"
@@ -232,6 +232,6 @@ def _empty_note(tab: str) -> QLabel:
         if tab == "Copied" else "Nothing saved yet."
     )
     note.setWordWrap(True)
-    note.setFont(_ui_font(12.5, 400))
+    note.setFont(ui_font(12.5, 400))
     note.setStyleSheet(f"color: {tokens.Win.TEXT_NOTE};")
     return note

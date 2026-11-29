@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QKeyEvent
 from PyQt6.QtWidgets import QLabel, QLineEdit, QSizePolicy, QWidget
 
-from ..winchrome import _mono_font
+from ..winchrome import mono_font
 
 
 class EntryText(QLabel):
@@ -24,7 +24,7 @@ class EntryText(QLabel):
         # Plain, always: an entry is whatever the user typed, and `<b>` in
         # a hide list is text to hide, not markup to render.
         self.setTextFormat(Qt.TextFormat.PlainText)
-        self.setFont(_mono_font(12))
+        self.setFont(mono_font(12))
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.set_full_text(text)
 

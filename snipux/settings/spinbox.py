@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QSpinBox, QWidget
 
 from .. import design
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 
 _STEP_W = 22
 
@@ -36,7 +36,7 @@ class SpinBox(QSpinBox):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setFixedHeight(tokens.WinMetric.CONTROL_H)
-        self.setFont(_ui_font(12.5, 500))
+        self.setFont(ui_font(12.5, 500))
         self.setStyleSheet(_spin_style())
 
     def paintEvent(self, event) -> None:

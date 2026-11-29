@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSlider, QWidget
 
 from ..design import tokens
-from ..winchrome import _mono_font
+from ..winchrome import mono_font
 from .style import CONTROL_W
 
 
@@ -40,7 +40,7 @@ class SliderControl(QWidget):
         self.slider.valueChanged.connect(self._on_value)
         row.addWidget(self.slider, 1)
         self.readout = QLabel()
-        self.readout.setFont(_mono_font(12))
+        self.readout.setFont(mono_font(12))
         self.readout.setFixedWidth(40)
         self.readout.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.readout.setStyleSheet(f"color: {win.TEXT_SECONDARY};")

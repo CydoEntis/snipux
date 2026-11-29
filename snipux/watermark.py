@@ -33,7 +33,7 @@ from PyQt6.QtWidgets import (
 )
 
 from snipux import design, glass, setup_desktop
-from snipux.toolbar import _Chrome
+from snipux.toolbar import BarChrome
 
 
 @dataclass
@@ -109,7 +109,7 @@ class _CornerButton(QPushButton):
 
     def __init__(self, corner: str, name: str, parent=None):
         super().__init__(parent)
-        # Keys belong to the overlay -- see _CloseButton.
+        # Keys belong to the overlay -- see CloseButton.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.corner = corner
         self._selected = False
@@ -201,7 +201,7 @@ class _CornerButton(QPushButton):
         )
 
 
-class WatermarkMenu(_Chrome):
+class WatermarkMenu(BarChrome):
     """The watermark slot's menu: which corner the mark goes in, and how
     strongly it shows.
 

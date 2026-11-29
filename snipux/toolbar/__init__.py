@@ -9,7 +9,7 @@ clicked and the window that owns them decides what it means.
 Separate from `overlay.py` because the bar is shared annotation chrome, not
 part of the frozen-frame overlay -- `review.py` builds the same bar -- and
 because it changes for its own reasons (a new tool, a new slot, a restyle)
-that have nothing to do with selection or painting the frame. `_Chrome`,
+that have nothing to do with selection or painting the frame. `BarChrome`,
 the press-swallowing base every piece of overlay chrome is built on, lives
 here too, so the popovers and the smaller chrome can build on it without
 importing the overlay. Nothing in this package imports `overlay.py`.
@@ -25,20 +25,20 @@ can never leave the selection's monitor.
 
 from .bar import FloatingBar
 from .buttons import _Divider, _PillButton
-from .chrome import _Chrome
+from .chrome import BarChrome
 from .hintstrip import ToolHintStrip, _ToolPill
 from .notch import _Notch
-from .tools import _TOOL_SHORTCUT_KEYS, _bar_keys, _tool_label
+from .tools import _TOOL_SHORTCUT_KEYS, bar_keys, _tool_label
 
 __all__ = [
     "FloatingBar",
     "ToolHintStrip",
-    "_Chrome",
+    "BarChrome",
     "_Divider",
     "_Notch",
     "_PillButton",
     "_TOOL_SHORTCUT_KEYS",
     "_ToolPill",
-    "_bar_keys",
+    "bar_keys",
     "_tool_label",
 ]

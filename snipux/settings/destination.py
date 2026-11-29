@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
 
 from .. import setup_desktop
 from ..design import tokens
-from ..winchrome import SecondaryButton, _mono_font
+from ..winchrome import SecondaryButton, mono_font
 from .text import mono_field
 
 
@@ -40,7 +40,7 @@ class Destination(QObject):
         self.filename = mono_field(pattern, pattern_name)
         self.filename.textChanged.connect(self._refresh)
         self.preview = QLabel()
-        self.preview.setFont(_mono_font(11.5))
+        self.preview.setFont(mono_font(11.5))
         self.preview.setStyleSheet(f"color: {tokens.Win.PATH_FG};")
         self.preview.setWordWrap(True)
         self._refresh()

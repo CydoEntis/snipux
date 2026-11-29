@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..design import tokens
-from ..winchrome import Switch, _ui_font
+from ..winchrome import Switch, ui_font
 from .spinbox import SpinBox
 from .text import note_label
 
@@ -22,7 +22,7 @@ def _label_and_note(label: str, note: str) -> QVBoxLayout:
     text = QVBoxLayout()
     text.setSpacing(2)
     title = QLabel(label)
-    title.setFont(_ui_font(12.5, 500))
+    title.setFont(ui_font(12.5, 500))
     title.setStyleSheet(f"color: {tokens.Win.TEXT_BODY};")
     text.addWidget(title)
     if note:

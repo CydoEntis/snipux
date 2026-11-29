@@ -382,7 +382,7 @@ class TestControlsLandOnTheCapturesMonitor:
     # the capture's monitor wherever the bar goes (#50). The tab is the
     # chooser row folded once there is a selection (#66): it names the
     # capture's mode and destination and reopens the row over the capture.
-    _THE_CAPTURES_OWN = {"Toast", "_CloseButton", "_Tab"}
+    _THE_CAPTURES_OWN = {"Toast", "CloseButton", "_Tab"}
 
     def _off(self, overlay, monitor: QRectF, bar_on: QRectF | None = None) -> list[str]:
         """Every visible piece of chrome that is not where it belongs: the
@@ -408,7 +408,7 @@ class TestControlsLandOnTheCapturesMonitor:
         overlay.menus.toggle_capture()
         overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"FloatingBar", "StylePopover", "Toast", "_CloseButton"} <= set(names), names
+        assert {"FloatingBar", "StylePopover", "Toast", "CloseButton"} <= set(names), names
         assert self._off(overlay, monitor, bar_on) == []
         # A family menu is placed by a path of its own too, and closes the
         # style popover as it opens -- one menu at a time -- so it is
@@ -508,7 +508,7 @@ class TestControlsLandOnTheCapturesMonitor:
         overlay = self._overlay(monkeypatch, monitor)
 
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"ChooserRow", "_HintPill", "_CloseButton"} <= set(names), names
+        assert {"ChooserRow", "_HintPill", "CloseButton"} <= set(names), names
         assert self._off(overlay, monitor) == []
 
     @ON_EACH_MONITOR

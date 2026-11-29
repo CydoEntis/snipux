@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLineEdit, QSizePolicy, QWidget
 from .. import design, setup_desktop
 from ..design import tokens
 from ..shapes import Watermark
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 from .rows import SwitchRow
 from .style import field_style
 from .watermarkcolour import WatermarkColour
@@ -99,7 +99,7 @@ def _text_field(text: str) -> QLineEdit:
     field = QLineEdit(text)
     field.setPlaceholderText("Your name, a team, a project")
     field.setMaxLength(tokens.WatermarkMetric.TEXT_MAX_CHARS)
-    field.setFont(_ui_font(12.5, 400))
+    field.setFont(ui_font(12.5, 400))
     field.setFixedHeight(tokens.WinMetric.CONTROL_H)
     field.setStyleSheet(field_style())
     field.setAccessibleName("Watermark text")

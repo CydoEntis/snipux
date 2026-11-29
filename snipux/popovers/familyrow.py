@@ -33,7 +33,7 @@ class _FamilyRow(QPushButton):
         parent=None,
     ):
         super().__init__(parent)
-        # Keys belong to the overlay -- see _CloseButton.
+        # Keys belong to the overlay -- see CloseButton.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.tool = tool
         self._glyph = glyph

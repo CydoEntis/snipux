@@ -75,7 +75,7 @@ developer's 1.0 display -- which is why the suite must also pass at
   nobody reads.
 - Prefer the version a new contributor can read.
 - Side effects (files, clipboard, subprocesses, D-Bus, Win32) happen at the
-  edges -- `app.py`, backends, `setup_desktop.py`, `platform/` -- where a test
+  edges -- `app`, backends, `setup_desktop`, `platform/` -- where a test
   can swap them. Take a `runner=`/`config_dir=` style parameter rather than
   reaching for a global.
 
@@ -110,7 +110,7 @@ developer's 1.0 display -- which is why the suite must also pass at
 
 - **Never leave a `QPainter` open across a read of the pixmap it paints.**
   End the painter first. The obscuring tools depend on this.
-- Views emit signals; the controller in `app.py` decides what they mean.
+- Views emit signals; the controller in `app` decides what they mean.
 - Keep work off the paint path: cache what is expensive (`glass.py` exists
   for this).
 - Never block the event loop on a subprocess or D-Bus call longer than a
@@ -134,7 +134,7 @@ developer's 1.0 display -- which is why the suite must also pass at
 - Test painting with `QWidget.grab()`; it runs a full `paintEvent` offscreen.
 - Test behaviour, not implementation. **Never compute the expected value by
   calling the code under test.**
-- Don't seed state the app never sets; start from what `app.py` builds.
+- Don't seed state the app never sets; start from what `app` builds.
 - A test must not depend on this machine's fonts: measure with the
   `QFontMetrics` of the font in use and leave slack when counting text pixels.
 - A path that only works on one OS is tested by faking `platform.current` and

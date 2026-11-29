@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ... import design, output
 from ...design import tokens
-from ...winchrome import _mono_font, _ui_font
+from ...winchrome import mono_font, ui_font
 
 _C = tokens.PlayerColor
 
@@ -47,14 +47,14 @@ class FooterStatus(QWidget):
         self._icon.setFixedSize(_ICON, _ICON)
         row.addWidget(self._icon)
         self.label = QLabel()
-        self.label.setFont(_ui_font(12, 500))
+        self.label.setFont(ui_font(12, 500))
         row.addWidget(self.label)
         row.addStretch()
         return row
 
     def _build_path(self) -> QLabel:
         self.path_label = QLabel()
-        self.path_label.setFont(_mono_font(11.5))
+        self.path_label.setFont(mono_font(11.5))
         self.path_label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
         # Cut to fit, so it is never what stops the window getting smaller.
         self.path_label.setMinimumWidth(1)

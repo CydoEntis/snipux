@@ -13,10 +13,10 @@ frame; `settings/` and the editors fill it.
 
 from .buttons import AccentButton, SecondaryButton
 from .emptystate import EmptyState, open_filter
-from .fonts import _mono_font, _ui_font
+from .fonts import mono_font, ui_font
 from .labels import Badge, SectionHeading
 from .scrollbar import SCROLLBAR_W, scrollbar_style
 from .switch import Switch
-from .titlebar import _TitleBarButton
+from .titlebar import TitleBarButton
 from .window import WinWindow
 from .zoom import ZoomBadge

@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QAbstractButton, QPushButton, QSizePolicy, QWidget
 
 from .. import design
 from ..design import tokens
-from ..winchrome import _mono_font, _ui_font
+from ..winchrome import mono_font, ui_font
 from .metrics import TILE_W
 
 # Logical pixels.
@@ -25,7 +25,7 @@ _CLOSE = 22
 _LEFT_MIDDLE = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 
 
-class _CloseButton(QPushButton):
+class CloseButton(QPushButton):
     def __init__(self, name: str, parent: QWidget):
         super().__init__(parent)
         self.setIcon(design.icon("close", tokens.Win.TEXT_PRIMARY))
@@ -78,13 +78,13 @@ class FileTile(QAbstractButton):
         self._recording = recording
         self._unsaved = False
         self._thumbnail: QImage | None = None
-        self._name_font = _ui_font(12, 500)
-        self._note_font = _mono_font(10.5)
+        self._name_font = ui_font(12, 500)
+        self._note_font = mono_font(10.5)
         self.set_thumbnail(image)
 
         self.close_button: QPushButton | None = None
         if closable:
-            self.close_button = _CloseButton(name, self)
+            self.close_button = CloseButton(name, self)
             self.close_button.clicked.connect(self._emit_close)
 
     def _behave_as_a_button(self) -> None:

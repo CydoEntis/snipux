@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QGridLayout, QWidget
 
 from .. import platform, setup_desktop
 from ..design import tokens
-from ..winchrome import SecondaryButton, SectionHeading, _ui_font
+from ..winchrome import SecondaryButton, SectionHeading, ui_font
 from .destination import Destination
 from .pane import Pane
 from .radio import RadioGroup
@@ -86,7 +86,7 @@ class SavingPane(Pane):
         for index, (token, label) in enumerate(tokens.FILENAME_TOKENS):
             chip = SecondaryButton(f"{token}  {label}")
             chip.setFixedHeight(26)
-            chip.setFont(_ui_font(11, 500))
+            chip.setFont(ui_font(11, 500))
             chip.clicked.connect(lambda _c, t=token: snips.append(t))
             chips.addWidget(chip, index // _CHIPS_ACROSS, index % _CHIPS_ACROSS)
         return widget

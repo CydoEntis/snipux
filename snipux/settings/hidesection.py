@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ..design import tokens
-from ..winchrome import SecondaryButton, _mono_font, _ui_font, scrollbar_style
+from ..winchrome import SecondaryButton, mono_font, ui_font, scrollbar_style
 from .entrylist import EntryList
 from .style import field_style
 from .text import note_label
@@ -60,12 +60,12 @@ class HideListSection(QWidget):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(metric.ENTRY_GAP)
         heading = QLabel(title)
-        heading.setFont(_ui_font(12.5, 600))
+        heading.setFont(ui_font(12.5, 600))
         heading.setStyleSheet(f"color: {tokens.Win.TEXT_PRIMARY};")
         row.addWidget(heading, 1)
         self.as_text = SecondaryButton("Edit as text")
         self.as_text.setCheckable(True)
-        self.as_text.setFont(_ui_font(11, 500))
+        self.as_text.setFont(ui_font(11, 500))
         self.as_text.setFixedHeight(metric.HIDE_TOGGLE_H)
         self.as_text.toggled.connect(self._show_as_text)
         row.addWidget(self.as_text)
@@ -74,7 +74,7 @@ class HideListSection(QWidget):
     def _build_text(self, title: str) -> QPlainTextEdit:
         text = QPlainTextEdit()
         text.setAccessibleName(title)
-        text.setFont(_mono_font(12))
+        text.setFont(mono_font(12))
         text.setFixedHeight(tokens.WinMetric.HIDE_TEXT_H)
         text.setStyleSheet(
             field_style().replace("QLineEdit", "QPlainTextEdit") + scrollbar_style()

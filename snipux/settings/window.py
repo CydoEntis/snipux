@@ -26,7 +26,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ..design import tokens
-from ..winchrome import AccentButton, SecondaryButton, WinWindow, _ui_font, scrollbar_style
+from ..winchrome import AccentButton, SecondaryButton, WinWindow, ui_font, scrollbar_style
 from .annotation import AnnotationPane
 from .capture import CapturePane
 from .changes import Changes
@@ -109,7 +109,7 @@ class SettingsWindow(WinWindow):
 
     def _build_footer_contents(self) -> None:
         self._dirty_label = QLabel()
-        self._dirty_label.setFont(_ui_font(12, 400))
+        self._dirty_label.setFont(ui_font(12, 400))
         self.footer_left.addWidget(self._dirty_label)
 
         cancel = SecondaryButton("Cancel")

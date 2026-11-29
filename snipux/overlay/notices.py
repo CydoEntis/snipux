@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from snipux import design
 from snipux.overlay.part import OverlayPart
-from snipux.overlaychrome import HintHUD, Toast, _CloseButton
+from snipux.overlaychrome import HintHUD, Toast, CloseButton
 
 # How far the close button is from its monitor's corner.
 CLOSE_BUTTON_MARGIN = 16
@@ -21,7 +21,7 @@ class Notices(OverlayPart):
         # Escape's visible counterpart: it discards any ink and closes in
         # one click, and is up for as long as the window is, whatever is
         # selected or armed.
-        self.close_button = _CloseButton(window)
+        self.close_button = CloseButton(window)
         self.close_button.clicked.connect(window.cancel)
         self.close_button.hide()
 
@@ -48,7 +48,7 @@ class Notices(OverlayPart):
         # reserves along the monitor's top and right edges.
         bounds = self.window.placement.bounds()
         self.close_button.move(
-            round(bounds.right() - CLOSE_BUTTON_MARGIN - _CloseButton._SIZE),
+            round(bounds.right() - CLOSE_BUTTON_MARGIN - CloseButton._SIZE),
             round(bounds.top() + CLOSE_BUTTON_MARGIN),
         )
 

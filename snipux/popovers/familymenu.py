@@ -13,13 +13,13 @@ from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtWidgets import QVBoxLayout
 
 from snipux import design
-from snipux.toolbar import _Chrome
+from snipux.toolbar import BarChrome
 
 from .familyrow import _FamilyRow
 from .surface import menu_geometry, paint_menu
 
 
-class FamilyMenu(_Chrome):
+class FamilyMenu(BarChrome):
     """A family slot's menu: every sibling, the one the slot shows ticked,
     and a pick that arms the sibling picked.
 
@@ -31,7 +31,7 @@ class FamilyMenu(_Chrome):
     a press outside a popup is replayed underneath or swallowed depending on
     the platform. As a child, the window's own press handler decides what a
     press outside the menu means -- close it, and nothing else -- and
-    `_Chrome` keeps a press on the menu from ever reaching that handler.
+    `BarChrome` keeps a press on the menu from ever reaching that handler.
     """
 
     siblingPicked = pyqtSignal(str)

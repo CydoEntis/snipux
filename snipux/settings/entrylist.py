@@ -6,7 +6,7 @@ from PyQt6.QtCore import pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..design import tokens
-from ..winchrome import SecondaryButton, _ui_font
+from ..winchrome import SecondaryButton, ui_font
 from .entryrow import EntryRow
 from .text import mono_field
 
@@ -54,7 +54,7 @@ class EntryList(QWidget):
         column.addLayout(add_row)
 
         self._add_note = QLabel("Already in the list.")
-        self._add_note.setFont(_ui_font(11.5, 400))
+        self._add_note.setFont(ui_font(11.5, 400))
         self._add_note.setStyleSheet(f"color: {tokens.Win.WARN_FG};")
         self._add_note.hide()
         column.addWidget(self._add_note)

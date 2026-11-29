@@ -1,7 +1,7 @@
 """The popovers and menus that open off the floating bar: the style popover,
 the capture-mode popover and the family menus.
 
-Each is a small `_Chrome` surface that the bar's owner places by the control
+Each is a small `BarChrome` surface that the bar's owner places by the control
 that opened it -- `StylePopover` by the style dot, `CaptureModePopover` by the
 capture chip, a `FamilyMenu` by a notched slot -- and each reports a pick as a
 signal and decides nothing itself.
@@ -16,7 +16,7 @@ from .capturemode import CaptureModePopover
 from .capturerows import _CaptureModeRow, _DelayRow, _MenuSeparator
 from .cycles import _CycleButton
 from .familymenu import FamilyMenu
-from .stylekeys import _STEP_KEY_CODES
+from .stylekeys import STEP_KEY_CODES
 from .stylepopover import StylePopover
 from .swatches import _CustomColorButton, _SwatchButton
 
@@ -29,6 +29,6 @@ __all__ = [
     "_CycleButton",
     "_DelayRow",
     "_MenuSeparator",
-    "_STEP_KEY_CODES",
+    "STEP_KEY_CODES",
     "_SwatchButton",
 ]

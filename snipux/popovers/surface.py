@@ -6,7 +6,7 @@ from PyQt6.QtCore import QRect, QRectF, QSize, Qt
 from PyQt6.QtGui import QPainter
 
 from snipux import design, glass
-from snipux.toolbar import _Chrome
+from snipux.toolbar import BarChrome
 
 
 def menu_geometry(size: QSize, anchor: QRect, bar: QRect, bounds: QRectF) -> QRect:
@@ -28,7 +28,7 @@ def menu_geometry(size: QSize, anchor: QRect, bar: QRect, bounds: QRectF) -> QRe
     return QRect(round(left), round(top), width, height)
 
 
-def paint_menu(surface: _Chrome) -> None:
+def paint_menu(surface: BarChrome) -> None:
     """`surface`'s glass, fill and border."""
     painter = QPainter(surface)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)

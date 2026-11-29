@@ -8,13 +8,13 @@ from PyQt6.QtWidgets import QComboBox, QLabel, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 
 
 def style_label(text: str) -> QLabel:
     """What one row of the text mark's style is about."""
     label = QLabel(text)
-    label.setFont(_ui_font(12.5, 500))
+    label.setFont(ui_font(12.5, 500))
     label.setStyleSheet(f"color: {tokens.Win.TEXT_BODY};")
     label.setFixedWidth(tokens.WatermarkMetric.STYLE_LABEL_W)
     return label
@@ -98,7 +98,7 @@ class FontCombo(QComboBox):
 
     def __init__(self, current: str, parent: QWidget | None = None):
         super().__init__(parent)
-        self.setFont(_ui_font(12.5, 400))
+        self.setFont(ui_font(12.5, 400))
         self.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self.setFixedWidth(tokens.WatermarkMetric.FONT_COMBO_W)
         self.setMaxVisibleItems(16)

@@ -17,7 +17,7 @@ SWATCH_KEY_CODES = {
     for number in range(1, len(design.tokens.INK_SWATCHES) + 1)
 }
 # [ thinner, ] thicker -- or, for a redaction, weaker and stronger.
-_STEP_KEY_CODES = {Qt.Key.Key_BracketLeft: -1, Qt.Key.Key_BracketRight: 1}
+STEP_KEY_CODES = {Qt.Key.Key_BracketLeft: -1, Qt.Key.Key_BracketRight: 1}
 LINE_STYLE_KEY_CODE = Qt.Key.Key_D
 LINE_STYLE_KEY = "D"
 STEP_KEYS = "[ ]"

@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import QWidget
 from snipux import glass
 
 
-class _Chrome(QWidget):
+class BarChrome(QWidget):
     """A chrome widget that sits over the frame and swallows its own presses.
 
     A Qt widget that leaves a mouse press unaccepted hands it to its

@@ -21,17 +21,17 @@ from PyQt6.QtWidgets import QColorDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from snipux import design
 from snipux.marks import ToolStyle, ToolStyles
-from snipux.toolbar import _Chrome
+from snipux.toolbar import BarChrome
 
 from .cycles import _CycleButton
 from .cyclesteps import cycle_of, cycle_step, cycle_tooltip
 from .sliders import style_readout, style_slider
-from .stylekeys import _STEP_KEY_CODES, LINE_STYLE_KEY_CODE, STEP_KEYS, SWATCH_KEY_CODES
+from .stylekeys import STEP_KEY_CODES, LINE_STYLE_KEY_CODE, STEP_KEYS, SWATCH_KEY_CODES
 from .surface import menu_geometry, paint_menu
 from .swatches import _CustomColorButton, _SwatchButton
 
 
-class StylePopover(_Chrome):
+class StylePopover(BarChrome):
     """The style dot's popover: the active tool's style, and only the parts
     of it that tool can use.
 
@@ -245,8 +245,8 @@ class StylePopover(_Chrome):
             _name, hex_colour = design.tokens.INK_SWATCHES[SWATCH_KEY_CODES[key]]
             self._apply(colour=hex_colour)
             return True
-        if key in _STEP_KEY_CODES:
-            step = _STEP_KEY_CODES[key]
+        if key in STEP_KEY_CODES:
+            step = STEP_KEY_CODES[key]
             style = self._styles.of(self._tool)
             if "size" in sections:
                 self._apply(size=style.size + step)

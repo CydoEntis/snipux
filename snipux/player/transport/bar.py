@@ -7,7 +7,7 @@ from PyQt6.QtGui import QPainter, QPainterPath
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ...design import tokens
-from ...winchrome import _mono_font
+from ...winchrome import mono_font
 from ..colours import rgba
 from ..times import format_clock, format_timecode
 from .button import BarButton
@@ -71,7 +71,7 @@ class TransportBar(QWidget):
         self.forward_button.clicked.connect(self._step_forward)
 
         self.time_label = QLabel("00:00.00 / 00:00")
-        self.time_label.setFont(_mono_font(12, 500))
+        self.time_label.setFont(mono_font(12, 500))
         self.time_label.setStyleSheet(f"color: {_C.TIME_FG}; background: transparent;")
 
         self.mute_button = BarButton("speaker")

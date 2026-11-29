@@ -6,7 +6,7 @@ from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ..design import tokens
-from .fonts import _mono_font
+from .fonts import mono_font
 
 
 class _ZoomStep(QLabel):
@@ -23,7 +23,7 @@ class _ZoomStep(QLabel):
 
     def __init__(self, glyph: str, parent: QWidget | None = None):
         super().__init__(glyph, parent)
-        self.setFont(_mono_font(11.5))
+        self.setFont(mono_font(11.5))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._enabled_look = True
@@ -84,7 +84,7 @@ class ZoomBadge(QWidget):
         self._minus = _ZoomStep("−", self)
         self._minus.setAccessibleName("Zoom out")
         self._percent = QLabel(self)
-        self._percent.setFont(_mono_font(11.5))
+        self._percent.setFont(mono_font(11.5))
         self._percent.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self._percent.setStyleSheet(
             f"background: transparent; border: none; color: {tokens.Win.TEXT_SECONDARY};"

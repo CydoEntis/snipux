@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayou
 from .. import history
 from ..design import tokens
 from ..player import PlayerWindow
-from ..winchrome import SecondaryButton, SectionHeading, _ui_font
+from ..winchrome import SecondaryButton, SectionHeading, ui_font
 from .files import Page, is_recording, same_file
 from .metrics import SIDEBAR_PAD, SIDEBAR_W, TILE_W
 from .tile import FileTile
@@ -189,7 +189,7 @@ class Sidebar(QWidget):
 def _empty_note() -> QLabel:
     note = QLabel("What you save with Snipux shows up here.")
     note.setWordWrap(True)
-    note.setFont(_ui_font(12, 400))
+    note.setFont(ui_font(12, 400))
     note.setStyleSheet(f"color: {tokens.Win.TEXT_NOTE};")
     note.setFixedWidth(TILE_W)
     return note

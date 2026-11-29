@@ -8,7 +8,7 @@ from PyQt6.QtCore import QObject, Qt, pyqtSignal
 from PyQt6.QtWidgets import QPushButton
 
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 from .colourpicker import ColourPicker
 from .rows import ControlRow
 from .select import Select
@@ -79,7 +79,7 @@ class ToolDefaults(QObject):
         win = tokens.Win
         button = QPushButton("Reset all tools")
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFont(_ui_font(11.5, 500))
+        button.setFont(ui_font(11.5, 500))
         button.setStyleSheet(
             f"QPushButton {{ border: none; background: transparent; color: {win.TEXT_MUTED}; }}"
             f"QPushButton:hover {{ color: {win.TEXT_PRIMARY}; }}"

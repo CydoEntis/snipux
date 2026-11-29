@@ -14,7 +14,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 
 
 class _RadioRing(QWidget):
@@ -82,12 +82,12 @@ class RadioCard(QPushButton):
         text = QVBoxLayout()
         text.setSpacing(3)
         self._title = QLabel(label)
-        self._title.setFont(_ui_font(12.5, 500))
+        self._title.setFont(ui_font(12.5, 500))
         text.addWidget(self._title)
         self._sub = None
         if note:
             self._sub = QLabel(note)
-            self._sub.setFont(_ui_font(11.5, 400))
+            self._sub.setFont(ui_font(11.5, 400))
             self._sub.setWordWrap(True)
             self._sub.setStyleSheet(f"color: {tokens.Win.TEXT_NOTE}; background: transparent;")
             text.addWidget(self._sub)

@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QWidget
 
 from ... import design
 from ...design import tokens
-from ...winchrome import _ui_font
+from ...winchrome import ui_font
 from ..colours import rgba
 
 _M = tokens.PlayerMetric
@@ -45,7 +45,7 @@ class SplitExportButton(QWidget):
                 return
 
     def _fit_width(self) -> None:
-        metrics = QFontMetrics(_ui_font(12.5, 600))
+        metrics = QFontMetrics(ui_font(12.5, 600))
         self.setFixedWidth(
             30 + 15 + 7 + metrics.horizontalAdvance(self._face) + _M.SPLIT_CARET_W
         )
@@ -100,7 +100,7 @@ class SplitExportButton(QWidget):
     def _paint_face(self, painter: QPainter, seam: float, ink: QColor) -> None:
         glyph = design.icon("save", ink).pixmap(QSize(15, 15))
         painter.drawPixmap(QPointF(15, (self.height() - 15) / 2), glyph)
-        painter.setFont(_ui_font(12.5, 600))
+        painter.setFont(ui_font(12.5, 600))
         painter.setPen(ink)
         painter.drawText(
             QRectF(15 + 15 + 7, 0, seam - 37, self.height()),

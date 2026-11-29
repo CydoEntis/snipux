@@ -37,7 +37,7 @@ class Pointer(OverlayPart):
 
     def _dismisses_a_menu(self, pos: QPointF) -> bool:
         """A press outside an open menu closes it and does nothing more. A
-        press *on* one never gets here -- see `_Chrome`."""
+        press *on* one never gets here -- see `BarChrome`."""
         window = self.window
         if window.menus.dismiss_capture(pos.toPoint()):
             window.menus.capture.hide()

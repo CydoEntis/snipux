@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QButtonGroup, QLabel, QPushButton, QVBoxLayout, QWid
 
 from .. import design
 from ..design import tokens
-from ..winchrome import SecondaryButton, _ui_font
+from ..winchrome import SecondaryButton, ui_font
 
 
 class NavRow(QPushButton):
@@ -18,7 +18,7 @@ class NavRow(QPushButton):
         metric = tokens.WinMetric
         self.setCheckable(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(_ui_font(12.5, 500))
+        self.setFont(ui_font(12.5, 500))
         self.setIcon(design.icon(icon_name, tokens.Win.ICON_IDLE))
         self.setIconSize(QSize(metric.NAV_ICON, metric.NAV_ICON))
         self._icon_name = icon_name
@@ -113,7 +113,7 @@ class NavRail(QWidget):
 
     def _add_footer(self, column: QVBoxLayout, can_report: bool) -> None:
         self.version_label = QLabel(version_line())
-        self.version_label.setFont(_ui_font(11, 400))
+        self.version_label.setFont(ui_font(11, 400))
         self.version_label.setStyleSheet(f"color: {tokens.Win.TEXT_FAINT};")
         # The rail's width is fixed (NAV_W); a version line can run longer
         # than that, and this label has no room to grow into. Wrap rather

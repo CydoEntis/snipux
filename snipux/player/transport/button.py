@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QWidget
 
 from ... import design
 from ...design import tokens
-from ...winchrome import _mono_font, _ui_font
+from ...winchrome import mono_font, ui_font
 from ..colours import rgba
 
 _M = tokens.PlayerMetric
@@ -66,7 +66,7 @@ class BarButton(QWidget):
         return width
 
     def _text_font(self) -> QFont:
-        return _ui_font(11.5, 500) if self._glyph else _mono_font(11.5, 500)
+        return ui_font(11.5, 500) if self._glyph else mono_font(11.5, 500)
 
     def set_glyph(self, glyph: str) -> None:
         self._glyph = glyph

@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QLabel, QPushButton, QVBoxLayout
 
 from .. import output
 from ..design import tokens
-from ..winchrome import AccentButton, SecondaryButton, WinWindow, _mono_font, _ui_font
+from ..winchrome import AccentButton, SecondaryButton, WinWindow, mono_font, ui_font
 
 
 class ReviewFooter:
@@ -29,7 +29,7 @@ class ReviewFooter:
         stacked.setSpacing(1)
         stacked.addStretch()
         self.status = QLabel()
-        self.status.setFont(_ui_font(12, 500))
+        self.status.setFont(ui_font(12, 500))
         stacked.addWidget(self.status)
         self.path_label = self._path_button()
         stacked.addWidget(self.path_label)
@@ -43,7 +43,7 @@ class ReviewFooter:
         button = QPushButton()
         button.setFlat(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFont(_mono_font(11.5))
+        button.setFont(mono_font(11.5))
         button.setStyleSheet(
             f"QPushButton {{ border: none; background: transparent; text-align: left;"
             f" color: {tokens.Win.TEXT_MUTED}; padding: 0; }}"

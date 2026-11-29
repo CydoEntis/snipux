@@ -154,7 +154,7 @@ should not be uploaded to a release.
 symlinks `/usr/bin/snipux`, and ships a system `.desktop` entry and the
 hicolor icons so Snipux is in the application list before it has ever run.
 The AppImage installs nothing. In both cases the *first launch* is still
-what writes the autostart entry and binds the GNOME shortcut (`app.py`'s
+what writes the autostart entry and binds the GNOME shortcut (`app`'s
 `run_first_launch_setup`), because neither is something a package can write
 on a user's behalf. The user-level `.desktop` that first launch also writes
 shadows the system one by XDG precedence rather than appearing beside it,

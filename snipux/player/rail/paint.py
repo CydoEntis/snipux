@@ -6,7 +6,7 @@ from PyQt6.QtCore import QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen
 
 from ...design import tokens
-from ...winchrome import _mono_font
+from ...winchrome import mono_font
 from ..colours import rgba
 from ..times import format_clock, format_timecode
 from .cuts import RailCuts
@@ -37,7 +37,7 @@ def ruler(painter: QPainter, layout: RailLayout) -> None:
     painter.drawLine(0, _M.RULER_H, layout.width, _M.RULER_H)
     if layout.state.duration <= 0:
         return
-    painter.setFont(_mono_font(9))
+    painter.setFont(mono_font(9))
     second = 0
     while second <= layout.state.duration:
         x = layout.x_for(second)
@@ -199,7 +199,7 @@ def playhead(painter: QPainter, layout: RailLayout, height: int) -> None:
     )
 
     label = format_timecode(layout.state.position)
-    font = _mono_font(9.5, 600)
+    font = mono_font(9.5, 600)
     width = QFontMetrics(font).horizontalAdvance(label) + 10
     # Kept inside the rail: at either end the flag would otherwise hang
     # off the edge and be clipped by the rounded corner.

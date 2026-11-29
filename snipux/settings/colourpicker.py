@@ -7,7 +7,7 @@ from PyQt6.QtGui import QPainter
 from PyQt6.QtWidgets import QPushButton, QWidget
 
 from ..design import tokens
-from ..winchrome import _ui_font
+from ..winchrome import ui_font
 from .colourpopup import ColourPopup, paint_dot
 from .style import CONTROL_W, dropdown_style, paint_chevron
 
@@ -43,7 +43,7 @@ class ColourPicker(QPushButton):
         self._inherit_colours = list(inherit_colours)
         self._popup: ColourPopup | None = None
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setFont(_ui_font(12.5, 500))
+        self.setFont(ui_font(12.5, 500))
         self.setFixedSize(CONTROL_W, tokens.WinMetric.CONTROL_H)
         self.setStyleSheet(dropdown_style(34))
         self.clicked.connect(self._open)
