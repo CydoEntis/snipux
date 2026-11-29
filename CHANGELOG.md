@@ -14,15 +14,57 @@ use it; the commit history has the detail.
   save first. Ctrl+Tab goes to the next file, Ctrl+W closes one, and the
   button at the left of the title bar hides the list.
 
+- **`snipux --history` and `snipux --quit`**, for desktops with no tray icon.
+  Both are also under Snipux's icon in the app menu once `snipux --setup` has
+  been run again.
+
 ### Changed
+
+- **Settings, the editor and the history work without a mouse and with a screen
+  reader**: every control says what it is, Tab shows where it is, and history
+  cards and hide-list rows answer Enter. Grey text and switches that are off are
+  a little lighter, so they can be read.
 
 - **Snipux Editor in the app menu** replaces Snipux Image Editor and Snipux
   Video Editor, and **Open editor** in the tray replaces "Edit an image" and
   "Edit a recording". Files already set to open with Snipux still do, and
   `snipux --editor` joins the two older commands, which keep working.
 
+- **The Tray & startup page works.** Start with the session, the tray icon
+  and the recent saves in the tray menu all do what they say now; before,
+  nothing on that page did anything. With the icon off, `snipux --settings`
+  opens Settings.
+- **Shutter sound and Save at native resolution are gone** from Settings.
+  Neither ever did anything.
+
 ### Fixed
 
+- **`snipux --remove` removes everything Snipux keeps**: its settings, hide
+  list, watermark image and logs as well. Your snips and recordings stay.
+- **Report a problem works with no browser set up**: the report's link is put
+  on the clipboard and you are told, where nothing happened before.
+- **The GIF choice names what it needs** when it is greyed out: ffmpeg.
+
+- **History copies without an error.** Clicking an entry rebuilt the list
+  under the click and reported an internal error. An entry whose file is gone
+  now says so instead of "Copied to clipboard", and cards are no longer cut
+  off down the right when the list scrolls.
+- **File name tokens all work.** Settings offered %c as a counter and %w as
+  the active window; what they wrote was a whole date with colons, which
+  Windows cannot save, and a number. Both are gone, and a pattern still using
+  them is saved without them.
+- **The frame rate can be read on a light theme.** Settings showed it in
+  black on near-black.
+- **Settings keeps what you changed.** Closing the window with changes in it
+  asks first, however you close it. Save writes only what you changed, so it
+  no longer undoes something set from the capture row meanwhile, and it only
+  rebinds the shortcut when you changed the shortcut.
+- **Failures show without a tray icon.** On a desktop with no tray, "Snip
+  failed" and every other message went to a terminal nobody had open. They
+  are desktop notifications there now.
+- **Each person on a shared computer has their own Snipux.** On Linux, a
+  second user logged in on the same machine found the first one's: their
+  shortcut did nothing and their Snipux would not start.
 - **The editor's footer fits.** The file's path sat against the bottom edge
   of the window, and a long one pushed the buttons off the side.
 

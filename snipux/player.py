@@ -1271,7 +1271,7 @@ def _mid_frame_ms(frame: int, fps: float) -> int:
 # why. A missing row reads as a bug; a greyed row with a reason reads as a
 # limit. See snipux/__init__.py for why H.264 itself is not assumed either.
 EXPORT_UNAVAILABLE = {
-    "gif": "No GIF encoder in this build",
+    "gif": "Needs ffmpeg installed",
     "webm": "Needs a VP9 encoder to re-encode",   # only when trimmed; see below
 }
 

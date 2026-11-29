@@ -22,7 +22,7 @@ from pathlib import Path
 from urllib.parse import quote, urlencode
 
 from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, QUrl
-from PyQt6.QtGui import QDesktopServices
+from PyQt6.QtGui import QDesktopServices, QGuiApplication
 from PyQt6.QtWidgets import QMessageBox
 
 from snipux import __version__, platform
@@ -162,5 +162,19 @@ def open_report(crash_log_path: Path, notes_path: Path | None = None) -> str:
     if (log is not None or notes is not None) and not ask_to_include_log():
         log = notes = None
     url = issue_url(environment(), log, notes=notes)
-    QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii")))
+    if not QDesktopServices.openUrl(QUrl.fromEncoded(url.encode("ascii"))):
+        # No browser, or none this desktop knows of. The report is the link,
+        # so nothing is lost by taking it somewhere that has one.
+        QGuiApplication.clipboard().setText(url)
+        tell_the_link_was_copied()
     return url
+
+
+def tell_the_link_was_copied() -> None:
+    QMessageBox.information(
+        None,
+        "Report a problem",
+        "Snipux could not open your browser.\n\n"
+        "The report's link is on your clipboard: paste it into a browser to "
+        "see the report and post it.",
+    )

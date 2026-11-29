@@ -12,7 +12,7 @@ and only for something the user just asked for.
 | Facility | Used for | Notes |
 | --- | --- | --- |
 | Clipboard (`QClipboard`) | Copy, player copy | Written only when the user clicks Copy. Never read in the background; no clipboard history. |
-| Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--editor`, `snipux FILE`) hands its request to the running one | Local only, fixed server name. Carries a command or a file's path, never pixels. |
+| Local socket (`QLocalServer`/`QLocalSocket`) | a second `snipux --snip` (or `--settings`, `--history`, `--quit`, `--editor`, `snipux FILE`) hands its request to the running one | Local only, one per user: a socket in `$XDG_RUNTIME_DIR` (in `$TMPDIR` when that is set, `/tmp` when neither is) or a named pipe on Windows. A socket owned by anyone else is never connected to. Carries a command or a file's path, never pixels. |
 | Files | saving captures, `config.json` and friends | Only the save/recording folders, the config folder, and a file the user opened. |
 | `pip` (subprocess) | `snipux --update` | Only when the user runs it. Refused in the standalone exe; an AppImage replaces itself instead (see Linux). |
 | `ffmpeg` (subprocess) | H.264 and GIF export | Optional, found on `PATH`, never installed by us. |
@@ -32,6 +32,7 @@ global hotkey registers one chord; snipux does not see other keystrokes.
 | Facility | Used for | What the user sees |
 | --- | --- | --- |
 | `org.freedesktop.portal.Screenshot` (D-Bus, via jeepney) | the one-shot grab on Wayland | GNOME asks once, before the first snip -- "Allow Snipux to Take Screenshots?" -- and remembers the answer. It names the app by the systemd scope it runs in: started from its desktop entry or at login, that is Snipux; started from a terminal, it is asked as that terminal. The prompt gives up after 25 seconds. The portal leaves its PNG behind (GNOME's in the Pictures folder); snipux removes that one file once it has read it, and only if it was made for this request. |
+| `org.freedesktop.Notifications` (D-Bus, via jeepney) | saying a snip was copied, saved or failed when there is no tray icon to show a balloon from | A desktop notification. With a tray icon, the balloon is the icon's own and this is not used. |
 | `org.gnome.Shell.Screenshot` | a grab on GNOME older than 41, which answered any caller | Nothing. GNOME 41 and later refuse callers not on its allowlist ("Screenshot is not allowed"), so the portal is the route there. |
 | `org.gnome.Shell.Screencast` / `ScreencastArea` | recording | GNOME's recording indicator. WebM; the interface has no audio and no pause. |
 | `gpu-screen-recorder` | region/full-desktop recording on Wayland compositors such as Hyprland | MP4. Started only after the frozen-frame selection; stopped with SIGINT so the container is finalized. Can record the default output or input when selected. Pause and resume are SIGUSR2, in place in the one file. |

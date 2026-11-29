@@ -78,10 +78,10 @@ One flat JSON object. Keys in use today:
 
 ```text
 after_capture               last_tool                   save_folder
-bar_position                native_resolution           setup_complete
-default_ink                 recent_captures             shortcut
-default_tool                recording_after             tool_defaults
-filename_pattern            recording_draw_cursor       tray_toggles
+bar_position                recent_captures             setup_complete
+default_ink                 recording_after             shortcut
+default_tool                recording_draw_cursor       tool_defaults
+filename_pattern                                        tray_toggles
 hide_sensitive              recording_filename_pattern  update_checked_on
 hints_enabled               recording_folder            watermark_backing
 instant_saves               recording_frame_rate        watermark_color
@@ -90,6 +90,10 @@ integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
 editor_sidebar                                          watermark_text
 ```
+
+`snipux --remove` deletes `config.json`, `hide-list.txt`, the watermark copy
+and both logs, then the folder if nothing else is in it. Snips and recordings
+are never touched.
 
 ### Rules
 

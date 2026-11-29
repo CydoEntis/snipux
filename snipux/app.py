@@ -810,6 +810,8 @@ _ACTION_FLAGS = (
     ("list_backends", "--list-backends"),
     ("snip", "--snip"),
     ("settings", "--settings"),
+    ("history", "--history"),
+    ("quit", "--quit"),
     ("setup", "--setup"),
     ("remove", "--remove"),
     ("update", "--update"),
@@ -871,6 +873,17 @@ def _build_parser() -> argparse.ArgumentParser:
         "tray icon, e.g. stock GNOME without the AppIndicator extension",
     )
     group.add_argument(
+        "--history",
+        action="store_true",
+        help="show what Snipux recently copied and saved -- the tray's Show "
+        "history, for a desktop with no tray icon",
+    )
+    group.add_argument(
+        "--quit",
+        action="store_true",
+        help="stop the Snipux that is running. Does nothing when none is",
+    )
+    group.add_argument(
         "--editor",
         action="store_true",
         help="open the editor window, to open or drop a screenshot or a "
@@ -896,8 +909,9 @@ def _build_parser() -> argparse.ArgumentParser:
         "--remove",
         action="store_true",
         help="undo everything --setup did -- the desktop/Start Menu entry, "
-        "autostart entry, installed icons, bound shortcut and remembered "
-        "shortcut choice -- run this before `pipx uninstall snipux` so "
+        "autostart entry, installed icons and bound shortcut -- and delete "
+        "Snipux's settings, hide list, watermark image and logs. Your snips "
+        "and recordings are kept. Run this before `pipx uninstall snipux` so "
         "nothing is left behind",
     )
     group.add_argument(
@@ -1239,6 +1253,27 @@ def main(
         transport.send_settings_request()
         return 0
 
+    if args.history:
+        if transport is None:
+            transport = QLocalSocketTransport()
+        _ensure_qapplication()
+        if transport.try_claim():
+            if registry is None:
+                registry = build_default_registry()
+            return _become_resident(registry, transport, open_history_immediately=True)
+        return _report_delivery(transport.send_history_request())
+
+    if args.quit:
+        # Never claims: asking for a Snipux to stop must not start one.
+        if transport is None:
+            transport = QLocalSocketTransport()
+        _ensure_qapplication()
+        delivery = transport.send_quit_request()
+        if delivery is Delivery.UNREACHABLE:
+            print("Snipux is not running.")
+            return 0
+        return _report_delivery(delivery)
+
     editor = (
         "video" if args.video_editor
         else "image" if args.editor or args.image_editor
@@ -1370,16 +1405,30 @@ class Transport(ABC):
         """
 
     @abstractmethod
+    def send_history_request(self) -> Delivery:
+        """Ask the primary instance to show its history -- `--history`."""
+
+    @abstractmethod
+    def send_quit_request(self) -> Delivery:
+        """Ask the primary instance to quit -- `--quit`, and the only way to
+        on a desktop with no tray icon. `Delivery.UNREACHABLE` when there is
+        none, which is why this is not preceded by a `try_claim()`.
+        """
+
+    @abstractmethod
     def listen(
         self,
         on_snip_request: Callable[[], None],
         on_settings_request: Callable[[], None],
         on_open_request: Callable[[Path], None],
         on_editor_request: Callable[[str], None],
+        on_history_request: Callable[[], None] | None = None,
+        on_quit_request: Callable[[], None] | None = None,
     ) -> None:
         """Primary-instance only: call `on_snip_request` for every snip
         request, `on_settings_request` for every Settings request,
-        `on_open_request` for every path, and `on_editor_request` for every
+        `on_open_request` for every path, `on_history_request` and
+        `on_quit_request` for those, and `on_editor_request` for every
         editor ("image" or "video"), that a later, non-primary launch
         forwards.
         """
@@ -1411,14 +1460,14 @@ def _cannot_listen_message(server_name: str) -> str:
         message += (
             f" Check that {folder} exists, can be written to, and has a short"
             " path: a socket's full path must fit in 107 bytes. Snipux uses"
-            " $TMPDIR for this when it is set."
+            " $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not."
         )
     return message
 
 
 class QLocalSocketTransport(Transport):
     """Real `Transport`, backed by `QtNetwork`'s `QLocalServer`/
-    `QLocalSocket` bound to a fixed, well-known server name.
+    `QLocalSocket` bound to a well-known name, one per user.
 
     Not a new dependency: `QtNetwork` ships inside the `PyQt6` wheel
     alongside `QtCore`/`QtGui`/`QtWidgets`, the same way capture.py already
@@ -1452,7 +1501,7 @@ class QLocalSocketTransport(Transport):
         self._server: QLocalServer | None = None
 
     def try_claim(self) -> bool:
-        if self._answers():
+        if self._resident() is not None:
             # A live server answered: another instance already owns this
             # name.
             return False
@@ -1474,7 +1523,7 @@ class QLocalSocketTransport(Transport):
             # on to become primary and a second tray icon/overlay would
             # start. The winner is listening by now, so it answers.
             self._server = None
-            if self._answers():
+            if self._resident() is not None:
                 return False
             # Nobody answered, before or after, and nothing here could
             # listen either -- a missing or unwritable temp folder, or a
@@ -1492,13 +1541,24 @@ class QLocalSocketTransport(Transport):
         self._server.close()
         self._server = None
 
-    def _answers(self) -> bool:
-        probe = QLocalSocket()
-        probe.connectToServer(self._server_name)
-        if not probe.waitForConnected(self._CONNECT_TIMEOUT_MS):
-            return False
-        probe.disconnectFromServer()
-        return True
+    def _resident(self) -> str | None:
+        """The name a resident answers on: its own, or the one 1.4.1 and
+        older listen on, which an upgrade leaves running."""
+        for name in handoff.addresses(self._server_name):
+            probe = QLocalSocket()
+            probe.connectToServer(name)
+            if probe.waitForConnected(self._CONNECT_TIMEOUT_MS):
+                probe.disconnectFromServer()
+                return name
+        return None
+
+    def _connect(self) -> QLocalSocket | None:
+        for name in handoff.addresses(self._server_name):
+            socket = QLocalSocket()
+            socket.connectToServer(name)
+            if socket.waitForConnected(self._CONNECT_TIMEOUT_MS):
+                return socket
+        return None
 
     def send_snip_request(self) -> None:
         self._send(self._REQUEST_BYTE)
@@ -1512,15 +1572,20 @@ class QLocalSocketTransport(Transport):
     def send_editor_request(self, editor: str) -> Delivery:
         return self._send_expecting_ack(handoff.EDITOR_REQUESTS[editor])
 
+    def send_history_request(self) -> Delivery:
+        return self._send_expecting_ack(handoff.HISTORY_REQUEST)
+
+    def send_quit_request(self) -> Delivery:
+        return self._send_expecting_ack(handoff.QUIT_REQUEST)
+
     def _send_expecting_ack(self, payload: bytes) -> Delivery:
         """Send `payload` and tell a hang-up from silence. A resident from
         before the editors disconnects as soon as it has read, which ends
         the wait at once; one that is merely busy keeps the connection open
         and answers when its event loop comes back.
         """
-        socket = QLocalSocket()
-        socket.connectToServer(self._server_name)
-        if not socket.waitForConnected(self._CONNECT_TIMEOUT_MS):
+        socket = self._connect()
+        if socket is None:
             return Delivery.UNREACHABLE
         socket.write(payload)
         socket.waitForBytesWritten(self._CONNECT_TIMEOUT_MS)
@@ -1535,9 +1600,8 @@ class QLocalSocketTransport(Transport):
         return delivery
 
     def _send(self, payload: bytes) -> None:
-        socket = QLocalSocket()
-        socket.connectToServer(self._server_name)
-        if not socket.waitForConnected(self._CONNECT_TIMEOUT_MS):
+        socket = self._connect()
+        if socket is None:
             return
         socket.write(payload)
         # Flushed before disconnecting: this process exits the moment
@@ -1552,6 +1616,8 @@ class QLocalSocketTransport(Transport):
         on_settings_request: Callable[[], None],
         on_open_request: Callable[[Path], None],
         on_editor_request: Callable[[str], None],
+        on_history_request: Callable[[], None] | None = None,
+        on_quit_request: Callable[[], None] | None = None,
     ) -> None:
         if self._server is None:
             raise RuntimeError("listen() called before a successful try_claim()")
@@ -1583,7 +1649,8 @@ class QLocalSocketTransport(Transport):
                 timeout.timeout.disconnect(answer)
                 received = connection.readAll().data()
                 handle = self._recognise(
-                    received, on_snip_request, on_settings_request, on_open_request, on_editor_request
+                    received, on_snip_request, on_settings_request, on_open_request,
+                    on_editor_request, on_history_request, on_quit_request,
                 )
                 # Acked once recognised and before it is acted on: the
                 # launcher is waiting, and opening a window takes a moment.
@@ -1618,6 +1685,8 @@ class QLocalSocketTransport(Transport):
         on_settings_request: Callable[[], None],
         on_open_request: Callable[[Path], None],
         on_editor_request: Callable[[str], None],
+        on_history_request: Callable[[], None] | None = None,
+        on_quit_request: Callable[[], None] | None = None,
     ) -> Callable[[], None] | None:
         """What `received` asks for, ready to run, or None for a probe or
         anything malformed -- which is then neither acted on nor acked."""
@@ -1632,6 +1701,12 @@ class QLocalSocketTransport(Transport):
         for editor, request in handoff.EDITOR_REQUESTS.items():
             if received == request:
                 return lambda: on_editor_request(editor)
+        # The whole message, not its first byte: quitting is not something
+        # to do for a request that only begins like one.
+        if received == handoff.HISTORY_REQUEST:
+            return on_history_request
+        if received == handoff.QUIT_REQUEST:
+            return on_quit_request
         return None
 
 
@@ -1832,6 +1907,11 @@ class AppController:
         # Held for the same reason `_overlay` is: a parentless widget is
         # fair game for the GC while its window is still on screen.
         self._settings: SettingsDialog | None = None
+        # The combination the OS has now, as far as this process knows: what
+        # a Save in Settings is compared with. None when nothing has been
+        # seen to take.
+        self._bound_shortcut: str | None = None
+        self._bind_failed = False
         self._history_panel: history.HistoryPanel | None = None
         self._editor: EditorWindow | None = None
         self._pins: list[PinWindow] = []
@@ -1849,6 +1929,15 @@ class AppController:
         # the menu costs nothing unshown), but show() itself is gated on
         # this check.
         self._tray_available = QSystemTrayIcon.isSystemTrayAvailable()
+        # The other half: Settings can turn the icon off on a desktop that
+        # would show one. `_tray_shown` is the question anything putting a
+        # message somewhere has to ask.
+        self._tray_wanted = setup_desktop.load_tray_toggles()["tray"]
+
+        self._balloon_timer = QTimer()
+        self._balloon_timer.setSingleShot(True)
+        self._balloon_timer.setInterval(self._BALLOON_MS)
+        self._balloon_timer.timeout.connect(self._show_or_hide_tray_icon)
 
         # The window icon is set here, not left to whatever an individual
         # window (the overlay, later a dialog) might set for itself, so
@@ -1906,11 +1995,9 @@ class AppController:
         self.discard_action = menu.addAction("Discard recording")
         self.discard_action.triggered.connect(self._discard_recording)
         self.discard_action.setEnabled(False)
-        # Asked for, never automatic: nothing here checks on a timer or at
-        # startup (see updates.py). Without this item there is no way at all
-        # to find out a release happened short of visiting the repository,
-        # which is how 1.0.1 could have gone unnoticed by everyone already
-        # running 1.0.0.
+        # Asks now. Snipux also looks once a day by itself (see updates.py),
+        # and all either can do is change this item's text: installing is
+        # only ever a click.
         self.update_action = menu.addAction("Check for updates")
         self.update_action.triggered.connect(self._on_update_action)
         self.report_action = menu.addAction("Report a problem...")
@@ -1939,7 +2026,7 @@ class AppController:
         self._rebuild_copy_history_menu()
 
         if self._tray_available:
-            self._tray_icon.show()
+            self._show_or_hide_tray_icon()
         else:
             # Told once, on stdout, rather than left to be discovered by
             # `ps`/pkill: the keybinding (--snip) is still the way in with
@@ -1949,7 +2036,7 @@ class AppController:
                 "No system tray detected -- Snipux will run without a tray "
                 "icon or menu. It is still listening for snip requests "
                 "(e.g. via `snipux --snip`, typically bound to a key); to "
-                "quit it, kill this process."
+                "quit it, run `snipux --quit`."
             )
             # Not the last word. Started at login, Snipux is up seconds
             # before the panel that hosts tray icons is, and asking only
@@ -1961,8 +2048,16 @@ class AppController:
             self._tray_watch.timeout.connect(self._look_for_the_tray)
             self._tray_watch.start()
 
+        self._listen()
+
+    def _listen(self) -> None:
         self._transport.listen(
-            self.start_capture, self.open_settings, self.open_path, self.open_editor
+            self.start_capture,
+            self.open_settings,
+            self.open_path,
+            self.open_editor,
+            self.open_history,
+            self._quit,
         )
 
     def _rebuild_recent_menu(self, *, thumbnails: bool = True) -> None:
@@ -1994,6 +2089,10 @@ class AppController:
         survivors = [path for path in stored if path.exists()]
         if survivors != stored:
             setup_desktop.save_recent_captures(survivors)
+        if not setup_desktop.load_tray_toggles()["recent"]:
+            # Off in Settings. The list itself is kept: the history panel and
+            # the editor show it too.
+            survivors = []
 
         self._recent_menu.clear()
         for path in survivors:
@@ -2096,8 +2195,7 @@ class AppController:
         was; a saved file goes on as its picture, or as the file itself for
         a recording -- the same two shapes a fresh one would have had."""
         if isinstance(entry, Path):
-            if not entry.exists():
-                self._report_shortcut(f"{entry.name} is gone -- it was moved, renamed or deleted.")
+            if not self._still_there(entry):
                 self._rebuild_recent_menu()
                 return
             image = QImage()
@@ -2108,6 +2206,8 @@ class AppController:
             else:
                 output.copy_image_to_clipboard(image)
         else:
+            if entry.kind == "file" and not self._still_there(entry.value):
+                return
             output.recopy(entry)
         if self._history_panel is not None:
             self._history_panel.close()
@@ -2131,7 +2231,18 @@ class AppController:
             text = text[: self._COPY_HISTORY_LABEL_CHARS - 1] + "…"
         return f"“{text}”  ·  {when}"
 
+    def _still_there(self, path: Path) -> bool:
+        """Whether `path` can be copied, saying so when it cannot. Copying a
+        file puts a reference to it on the clipboard, so a missing one would
+        copy without complaint and paste nothing."""
+        if path.exists():
+            return True
+        self._report_shortcut(f"{path.name} is gone -- it was moved, renamed or deleted.")
+        return False
+
     def _recopy(self, item) -> None:
+        if item.kind == "file" and not self._still_there(item.value):
+            return
         output.recopy(item)
         self._report_shortcut("Copied to clipboard")
 
@@ -2191,6 +2302,10 @@ class AppController:
         while it is open.
         """
         if self._settings is None or not self._settings.isVisible():
+            if HotkeyEventFilter.is_available():
+                self._bound_shortcut = getattr(platform.current, "registered_shortcut", None)
+            elif not self._bind_failed:
+                self._bound_shortcut = setup_desktop.load_shortcut()
             self._settings = SettingsDialog(
                 on_saved=self._on_settings_saved, on_report_problem=self.report_problem
             )
@@ -2209,8 +2324,24 @@ class AppController:
         own. The platform seam chooses Windows' live `RegisterHotKey`, GNOME's
         custom keybinding, or Hyprland's config binding. Bypassing it on Linux
         made Settings try GNOME even in a Hyprland session.
+
+        Only when it changed, or when the last try did not take. Binding on
+        every Save put back a shortcut the user had since changed in GNOME's
+        own settings, and announced a shortcut nobody had touched.
         """
+        self._tray_wanted = setup_desktop.load_tray_toggles()["tray"]
+        if self._tray_available:
+            self._show_or_hide_tray_icon()
+        self._rebuild_recent_menu()
+
+        shortcut = setup_desktop.load_shortcut()
+        if shortcut == self._bound_shortcut:
+            return
         message = platform.current.bind_shortcut()
+        # Linux's report is all there is to go by: the shortcut belongs to
+        # the desktop, which says nothing back.
+        self._bind_failed = not message.startswith("Bound")
+        self._bound_shortcut = None if self._bind_failed else shortcut
         self._report_shortcut(message)
 
     # How often to look for a tray that was not there at startup. A panel
@@ -2218,24 +2349,57 @@ class AppController:
     # is one cached answer from Qt.
     _TRAY_WATCH_MS = 3000
 
+    # How long an icon that is turned off stays up for one balloon.
+    _BALLOON_MS = 8000
+
     def _look_for_the_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self._tray_watch.stop()
         self._tray_available = True
-        self._tray_icon.show()
+        self._show_or_hide_tray_icon()
+
+    @property
+    def _tray_shown(self) -> bool:
+        return self._tray_available and self._tray_wanted
+
+    def _show_or_hide_tray_icon(self) -> None:
+        if self._tray_shown:
+            self._tray_icon.show()
+        else:
+            self._tray_icon.hide()
 
     def _report_shortcut(self, message: str) -> None:
-        """Show a bind/rebind report to the user -- the tray (or stdout with
-        no tray available), same as every other place this controller
-        reports something the user didn't directly ask to see mid-flow.
-        Shared by `_on_settings_saved()` and `install_hotkey_listener()`
-        rather than each inlining the same tray-or-print check.
+        """Tell the user how something they asked for went."""
+        self._notify(message)
+
+    def _notify(self, message: str, *, title: str = "Snipux", warning: bool = False) -> None:
+        """Say `message` outside any window: the tray's balloon, or a
+        desktop notification of our own where there is no icon to hang one
+        from (SNX-54).
+
+        What a warning says is kept in the log as well whenever there is no
+        icon, and so is anything the desktop has no other way to show.
         """
-        if self._tray_available:
-            self._tray_icon.showMessage("Snipux", message, QSystemTrayIcon.MessageIcon.Information)
+        if self._tray_shown:
+            icon = QSystemTrayIcon.MessageIcon
+            self._tray_icon.showMessage(
+                title, message, icon.Warning if warning else icon.Information
+            )
+            return
+        line = message if title == "Snipux" else f"{title}: {message}"
+        notified = platform.current.notify(title, message)
+        if not notified and self._tray_available:
+            # Windows, with the icon turned off: a balloon can only hang
+            # from an icon, so it is put up for as long as the balloon is.
+            self._tray_icon.show()
+            self._tray_icon.showMessage(title, message)
+            self._balloon_timer.start()
+            notified = True
+        if warning or not notified:
+            log.note(line)
         else:
-            print(message)
+            print(line)
 
     def install_hotkey_listener(self) -> None:
         """Register the Windows global capture hotkey (defaulting to
@@ -2634,20 +2798,8 @@ class AppController:
             # same "a failure must not stop the rest" spirit CLAUDE.md
             # states for backends, applied one level up here -- but silently
             # returning to idle left a Print Screen press with no feedback
-            # at all, indistinguishable from the key doing nothing. Reported
-            # through the existing tray icon rather than a new window, since
-            # the resident process otherwise never shows one -- except a
-            # balloon message has nowhere to appear when there's no tray
-            # icon shown to hang it off of (SNX-54), so that case falls
-            # back to stdout instead of calling showMessage() into a void.
-            if self._tray_available:
-                self._tray_icon.showMessage(
-                    "Snip failed",
-                    str(exc),
-                    QSystemTrayIcon.MessageIcon.Warning,
-                )
-            else:
-                log.note(f"Snip failed: {exc}")
+            # at all, indistinguishable from the key doing nothing.
+            self._notify(str(exc), title="Snip failed", warning=True)
             return
 
         captured = time.perf_counter()
@@ -2914,12 +3066,7 @@ class AppController:
         _present(window)
 
     def _warn(self, message: str) -> None:
-        if self._tray_available:
-            self._tray_icon.showMessage(
-                "Snipux", message, QSystemTrayIcon.MessageIcon.Warning
-            )
-        else:
-            log.note(message)
+        self._notify(message, warning=True)
 
     def open_image_path(self, path: Path) -> None:
         """Open an image you already have in a fresh review window, with
@@ -3198,6 +3345,16 @@ class AppController:
         """
         release = self._available_update
         version = release.version if release is not None else ""
+        # Asked before anything is let go of: a window that refuses to close
+        # cancels the quit below, and by then this process would be one
+        # nothing can reach, beside the one just started.
+        if self._settings is not None and self._settings.isVisible():
+            if not self._settings.close():
+                self._report_shortcut(
+                    f"Snipux {version} is installed. Quit Snipux and open it "
+                    "again to use it."
+                )
+                return
         self._transport.release()
         relaunched = platform.current.relaunch_after_update()
         if relaunched is None:
@@ -3212,10 +3369,7 @@ class AppController:
             # snipux beside this one.
             try:
                 if self._transport.try_claim():
-                    self._transport.listen(
-                        self.start_capture, self.open_settings,
-                        self.open_path, self.open_editor,
-                    )
+                    self._listen()
             except ClaimError as exc:
                 log.note(f"Note: {exc}")
             self._available_update = None
@@ -4387,7 +4541,7 @@ class AppController:
             else:
                 self._recording_hud.set_live(text, size=self._live_readout())
             self._reposition_recording_bar()
-        elif not self._tray_available:
+        elif not self._tray_shown:
             print(f"Snipux is recording -- {text}")
 
         self._check_recording_disk_space()
@@ -5219,6 +5373,7 @@ def _become_resident(
     open_settings_immediately: bool = False,
     open_path_immediately: Path | None = None,
     open_editor_immediately: str | None = None,
+    open_history_immediately: bool = False,
 ) -> int:
     """Build the `QApplication`/`AppController` and run the event loop.
 
@@ -5314,6 +5469,8 @@ def _become_resident(
         controller.open_path(open_path_immediately)
     if open_editor_immediately is not None:
         controller.open_editor(open_editor_immediately)
+    if open_history_immediately:
+        controller.open_history()
     return app.exec()
 
 
@@ -5347,6 +5504,26 @@ def _present(window: QWidget) -> None:
     window.raise_()
     window.activateWindow()
     platform.current.take_keyboard_focus(window)
+
+
+def _report_delivery(delivery: Delivery) -> int:
+    """Finish a request only the resident can act on, saying so in the
+    terminal it was typed in when it did not."""
+    if delivery is Delivery.ACKNOWLEDGED:
+        return 0
+    if delivery is Delivery.NO_ANSWER:
+        print(handoff.BUSY_MESSAGE, file=sys.stderr)
+        return 0
+    if delivery is Delivery.IGNORED:
+        print(
+            "snipux: the Snipux that is already running is an older version and "
+            "does not understand this. Quit it from the tray and start it again "
+            "to finish updating.",
+            file=sys.stderr,
+        )
+        return 1
+    print("snipux: the Snipux that was running stopped. Try again.", file=sys.stderr)
+    return 1
 
 
 def _after_delivery(delivery: Delivery, *, path: Path | None = None) -> int:

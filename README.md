@@ -355,8 +355,7 @@ py -m pip install --upgrade snipux
 Nothing else to run: the shortcut and hotkey point at a location that does not
 change between versions.
 
-**Check it worked:** tray → Settings, bottom-left, e.g.
-`Snipux 1.0.2 / Qt 6.11.0 · Windows`.
+**Check it worked:** tray → Settings, bottom-left, e.g. `Snipux 1.4.1`.
 
 > `--upgrade` compares versions, so **every release needs a new version
 > number** in `pyproject.toml`. Left the same, pip decides the requirement is
@@ -445,7 +444,8 @@ it. That warning only sees GNOME's own shortcuts — an application that grabs a
 key directly owns it just as effectively and can't be detected, so "No GNOME
 shortcut uses this" is not a promise the key is free.
 
-No tray icon? `snipux --settings` opens the same window.
+No tray icon? `snipux --settings` opens the same window, `snipux --history`
+shows what you recently copied and saved, and `snipux --quit` stops Snipux.
 
 ## Using Snipux
 
@@ -479,6 +479,9 @@ startup cost on every snip.
 | **Region** | Any rectangle you drag |
 | **Window** | One application's window |
 | **Full screen** | The whole monitor you are on — not every monitor |
+| **Active window** | The window you are in, without picking it |
+| **Browser** | Your browser's page, without its toolbars |
+| **Last region** | The region you captured last, ready to draw on |
 
 ### What happens after a snip
 
@@ -573,7 +576,7 @@ Set the same way as a snip's destination:
 
 | Destination | What it does |
 |-------------|--------------|
-| **Copy to the clipboard** | The video goes to the clipboard as a file reference and the file is deleted. Paste it somewhere that accepts a file. *(default)* |
+| **Copy to the clipboard** | The video goes to the clipboard as a file reference, and into no folder of yours: Snipux tidies it away when it next starts. Paste it somewhere that accepts a file. *(default)* |
 | **Save to a folder** | Moved into your recordings folder |
 | **Open in the player** | Saved as above, then opened in the trim editor |
 
@@ -631,10 +634,15 @@ hidden from you either way.
 | `P` | Pen | Drag to draw freehand |
 | `H` | Highlighter | Sweep over the text that matters and it snaps to the lines, one band per line. Its style button switches it to freehand |
 | `A` | Arrow | Drag from tail to head |
-| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`) and Straight line (`L`): click it again once it is picked to open that menu |
+| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
 | `T` | Text | Click, then type into the label |
-| `B` | Blur | Drag over anything private to obscure it |
+| `C` | Callout | Drag from the thing it points to, then type |
+| `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
+| | Pixelate | The same, in blocks |
+| | Blackout | Covers it completely: nothing underneath is left to recover |
+| | Spotlight | Dims everything except what you drag over |
+| `I` | Eyedropper | Click a pixel to copy its colour as hex |
 | `E` | Eraser | Click a mark to remove it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
 | `Enter` | — | Copy the annotated snip to the clipboard and close the overlay |
@@ -671,19 +679,22 @@ before adding the log.
 | `snipuxw` | The same, with no console window. On Windows this is what the Start Menu and Startup entries run, and what a bare `snipux` starts before giving the terminal back — so closing the terminal does not close Snipux |
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
+| `snipux --history` | Show what you recently copied and saved |
+| `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
 | `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
 | `snipux --setup --shortcut '…'` | Same, binding a specific accelerator and remembering it |
-| `snipux --remove` | Undo everything `--setup` wrote |
+| `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, hide list, watermark image and logs. Snips and recordings are kept |
 | `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |
 
 ## Uninstall
 
 Run `snipux --remove` **first**, so the desktop entry, the autostart entry,
-the installed icons and the bound shortcut all go with it. Then remove the
-package the way it was installed.
+the installed icons and the bound shortcut all go with it. So do Snipux's own
+settings, hide list, watermark image and logs; your snips and recordings stay.
+Then remove the package the way it was installed.
 
 Installed with pipx:
 
@@ -720,10 +731,10 @@ On Windows, `snipux --remove` also removes the copy of itself it relocated into
 unless the
 [AppIndicator and KStatusNotifierItem Support](https://extensions.gnome.org/extension/615/appindicator-support/)
 GNOME Shell extension is installed and enabled. Without it, Snipux still runs
-and still answers the shortcut — it just prints a notice to stdout on startup
-and has no tray icon or Quit menu item. Use `snipux --settings` to reach
-Settings, and kill the process to quit. Install the extension if you want the
-icon and menu back.
+and still answers the shortcut, and says what it has to say in desktop
+notifications instead. Use `snipux --settings`, `snipux --history` and
+`snipux --quit` — or the same three under Snipux's icon in the app grid — in
+place of the menu. Install the extension if you want the icon and menu back.
 
 **Capture fails, or a permission prompt appears every time.** On Wayland,
 capture goes through `xdg-desktop-portal`, which owns the permission prompt

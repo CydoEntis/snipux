@@ -10,6 +10,7 @@ import subprocess
 import threading
 import time
 import sys
+import tempfile
 import weakref
 from pathlib import Path
 from types import SimpleNamespace
@@ -884,7 +885,25 @@ class FakeTransport(Transport):
             primary_on_editor_request(editor)
         return self._state["acknowledges"]
 
-    def listen(self, on_request, on_settings_request, on_open_request, on_editor_request) -> None:
+    def send_history_request(self) -> "app.Delivery":
+        return self._forward("primary_on_history_request")
+
+    def send_quit_request(self) -> "app.Delivery":
+        return self._forward("primary_on_quit_request")
+
+    def _forward(self, handler) -> "app.Delivery":
+        if not self._state["claimed"]:
+            return app.Delivery.UNREACHABLE
+        if self._state[handler] is not None:
+            self._state[handler]()
+        return self._state["acknowledges"]
+
+    def listen(
+        self, on_request, on_settings_request, on_open_request, on_editor_request,
+        on_history_request=None, on_quit_request=None,
+    ) -> None:
+        self._state["primary_on_history_request"] = on_history_request
+        self._state["primary_on_quit_request"] = on_quit_request
         self._state["primary_on_request"] = on_request
         self._state["primary_on_settings_request"] = on_settings_request
         self._state["primary_on_open_request"] = on_open_request
@@ -901,6 +920,8 @@ def make_transport_state() -> dict:
         # Delivery.IGNORED models a resident from before the editors.
         "acknowledges": app.Delivery.ACKNOWLEDGED,
         "primary_on_request": None,
+        "primary_on_history_request": None,
+        "primary_on_quit_request": None,
         "primary_on_settings_request": None,
         "primary_on_open_request": None,
         "primary_on_editor_request": None,
@@ -1331,19 +1352,81 @@ class TestAResidentFromBeforeTheEditors:
         assert opened_here == []
 
 
+class TestHistoryAndQuitFlags:
+    """The tray menu's two jobs nothing else could do, for a desktop that
+    shows no tray."""
+
+    def test_quit_asks_the_running_one_to_stop(self):
+        state = make_transport_state()
+        state["claimed"] = True
+        asked = []
+        state["primary_on_quit_request"] = lambda: asked.append("quit")
+
+        assert main(["--quit"], transport=FakeTransport(state)) == 0
+        assert asked == ["quit"]
+
+    def test_quit_with_none_running_starts_none(self, monkeypatch, capsys):
+        monkeypatch.setattr(
+            app, "_become_resident", lambda *a, **k: pytest.fail("started a resident to quit")
+        )
+        state = make_transport_state()
+
+        assert main(["--quit"], transport=FakeTransport(state)) == 0
+        assert state["claimed"] is False
+        assert "not running" in capsys.readouterr().out
+
+    @pytest.mark.parametrize("flag", ["--quit", "--history"])
+    def test_an_older_resident_is_named_rather_than_silently_ignored(self, flag, capsys):
+        state = make_transport_state()
+        state["claimed"] = True
+        state["acknowledges"] = app.Delivery.IGNORED
+
+        assert main([flag], transport=FakeTransport(state)) == 1
+        assert "older version" in capsys.readouterr().err
+
+    def test_history_is_shown_by_the_running_one(self):
+        state = make_transport_state()
+        state["claimed"] = True
+        asked = []
+        state["primary_on_history_request"] = lambda: asked.append("history")
+
+        assert main(["--history"], transport=FakeTransport(state)) == 0
+        assert asked == ["history"]
+
+    def test_history_starts_one_showing_it_when_none_runs(self, monkeypatch):
+        started = []
+        monkeypatch.setattr(
+            app, "_become_resident", lambda *a, **kwargs: started.append(kwargs) or 0
+        )
+
+        assert main(
+            ["--history"], registry=BackendRegistry(), transport=FakeTransport(make_transport_state())
+        ) == 0
+        assert started == [{"open_history_immediately": True}]
+
+    def test_the_resident_listens_for_both(self, make_controller):
+        state = make_transport_state()
+        controller = make_controller(BackendRegistry(), FakeTransport(state))
+
+        assert state["primary_on_history_request"] == controller.open_history
+        assert state["primary_on_quit_request"] == controller._quit
+
+
 class TestWhatTheResidentAcks:
     """Only a request the resident recognised is acked -- a malformed one
     gets the hang-up an older resident would give."""
 
     @pytest.mark.parametrize(
         "received,acted",
-        [(b"I", True), (b"V", True), (b"P/x/shot.png", True), (b"P", False), (b"Ix", False), (b"", False)],
+        [(b"I", True), (b"V", True), (b"P/x/shot.png", True), (b"P", False), (b"Ix", False), (b"", False),
+         (b"H", True), (b"Q", True), (b"Qx", False), (b"Hx", False)],
     )
     def test_only_a_recognised_request_is_handled(self, received, acted):
         transport = app.QLocalSocketTransport("snipux-unused")
 
         handle = transport._recognise(
-            received, lambda: None, lambda: None, lambda path: None, lambda editor: None
+            received, lambda: None, lambda: None, lambda path: None, lambda editor: None,
+            lambda: None, lambda: None,
         )
 
         assert (handle is not None) is acted
@@ -1714,6 +1797,105 @@ class TestTheCannotListenMessage:
         assert "Check that" not in message
 
 
+@skip_on_windows("a named pipe, not a socket with a path and an owner")
+class TestOneResidentPerUser:
+    """The socket was one name in /tmp for the whole machine, so a second
+    person logged in had no snipux: the first one's answered for both."""
+
+    def _name(self, monkeypatch, tmp_path, *, tmpdir=None, runtime=None):
+        for variable, value in (("TMPDIR", tmpdir), ("XDG_RUNTIME_DIR", runtime)):
+            if value is None:
+                monkeypatch.delenv(variable, raising=False)
+            else:
+                monkeypatch.setenv(variable, str(value))
+        return handoff._server_name()
+
+    def test_it_is_in_the_sessions_own_runtime_folder(self, monkeypatch, tmp_path):
+        with tempfile.TemporaryDirectory(prefix="sx", dir="/tmp") as runtime:
+            name = self._name(monkeypatch, tmp_path, runtime=runtime)
+
+            assert name == f"{runtime}/snipux-resident"
+
+    def test_without_one_the_user_is_in_the_name(self, monkeypatch, tmp_path):
+        names = []
+        for user in (1000, 1001):
+            monkeypatch.setattr(handoff.os, "getuid", lambda user=user: user)
+            names.append(self._name(monkeypatch, tmp_path))
+
+        assert names == ["/tmp/snipux-resident-1000", "/tmp/snipux-resident-1001"]
+
+    def test_a_runtime_folder_that_is_not_ours_is_not_used(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(handoff, "is_foreign", lambda path: True)
+
+        assert self._name(monkeypatch, tmp_path, runtime=tmp_path).startswith("/tmp/snipux")
+
+    def test_a_path_too_long_for_a_socket_is_not_used(self, monkeypatch, tmp_path):
+        deep = tmp_path / ("x" * 100)
+        deep.mkdir()
+
+        assert self._name(monkeypatch, tmp_path, runtime=deep).startswith("/tmp/snipux")
+
+    def test_a_launch_given_its_own_tmpdir_keeps_to_it(self, monkeypatch, tmp_path):
+        name = self._name(monkeypatch, tmp_path, tmpdir=tmp_path, runtime="/run/user/7")
+
+        assert Path(name).parent == tmp_path
+
+    @pytest.fixture
+    def addressed(self, monkeypatch, tmp_path):
+        """The default name and the old one, both in this test's folder --
+        short, as a socket's path must be."""
+        with tempfile.TemporaryDirectory(prefix="sx", dir="/tmp") as folder:
+            monkeypatch.setenv("TMPDIR", folder)
+            name = f"{folder}/new"
+            monkeypatch.setattr(handoff, "SERVER_NAME", name)
+            monkeypatch.setattr(handoff, "LEGACY_SERVER_NAME", f"{folder}/old")
+            yield name, f"{folder}/old"
+
+    def _listen(self, name):
+        # Held for the whole test, for the reason `TestHandoff._resident` is.
+        self._older = QLocalSocketTransport(name)
+        assert self._older.try_claim()
+        heard = []
+        self._older.listen(
+            lambda: heard.append("snip"), lambda: None, lambda path: None, lambda editor: None
+        )
+        return heard
+
+    @staticmethod
+    def _wait_for(heard):
+        deadline = time.monotonic() + 2
+        while not heard and time.monotonic() < deadline:
+            QTest.qWait(10)
+
+    def test_a_resident_left_by_an_upgrade_is_found_and_not_joined(self, addressed):
+        new, old = addressed
+        heard = self._listen(old)
+
+        launch = QLocalSocketTransport(new)
+
+        assert launch.try_claim() is False
+        launch.send_snip_request()
+        self._wait_for(heard)
+        assert heard == ["snip"]
+        assert os.path.exists(old), "the old resident's socket must be left alone"
+
+    def test_forwarding_finds_it_too(self, addressed):
+        new, old = addressed
+        heard = self._listen(old)
+
+        assert handoff.forward(["--snip"], server_name=new) is True
+        self._wait_for(heard)
+        assert heard == ["snip"]
+
+    def test_somebody_elses_socket_is_never_connected_to(self, addressed, monkeypatch):
+        new, old = addressed
+        self._listen(old)
+        monkeypatch.setattr(handoff.os, "getuid", lambda: os.geteuid() + 1)
+
+        assert old not in handoff.addresses(new)
+        assert handoff.forward(["--snip"], server_name=new) is False
+
+
 class TestListeningPlace:
     def test_is_the_socket_path_where_there_are_unix_sockets(self, monkeypatch):
         monkeypatch.setattr(
@@ -1937,6 +2119,8 @@ class TestHandoff:
             lambda: heard.append("settings"),
             lambda path: heard.append(("open", path)),
             lambda editor: heard.append(("editor", editor)),
+            lambda: heard.append("history"),
+            lambda: heard.append("quit"),
         )
         return name, heard
 
@@ -2051,6 +2235,14 @@ class TestHandoff:
 
         assert self._forward_from_another_process(name, [flag]) == "True"
         assert heard == [("editor", editor)]
+
+    @skip_on_windows(_NO_SOCKET_FILE)
+    @pytest.mark.parametrize("request_", ["history", "quit"])
+    def test_a_resident_acknowledges_history_and_quit(self, tmp_path, request_):
+        name, heard = self._resident(tmp_path)
+
+        assert self._forward_from_another_process(name, [f"--{request_}"]) == "True"
+        assert heard == [request_]
 
     def test_nothing_listening_is_not_delivered(self, tmp_path):
         assert handoff.forward(["--snip"], server_name=f"snipux-nobody-{tmp_path.name}") is False
@@ -6416,7 +6608,7 @@ class TestAppControllerTrayMenu:
         opened = []
         monkeypatch.setattr(
             app.report.QDesktopServices, "openUrl",
-            lambda url: opened.append(bytes(url.toEncoded()).decode()),
+            lambda url: not opened.append(bytes(url.toEncoded()).decode()),
         )
         monkeypatch.setattr(app.report, "environment", lambda: "ENVIRONMENT")
         # A controller built with no tray has already noted that in
@@ -6434,7 +6626,7 @@ class TestAppControllerTrayMenu:
         opened = []
         monkeypatch.setattr(
             app.report.QDesktopServices, "openUrl",
-            lambda url: opened.append(bytes(url.toEncoded()).decode()),
+            lambda url: not opened.append(bytes(url.toEncoded()).decode()),
         )
         monkeypatch.setattr(app.report, "environment", lambda: "ENVIRONMENT")
         # A controller built with no tray has already noted that in
@@ -6639,6 +6831,43 @@ class TestAppControllerHistoryPanel:
 
         assert qapp.clipboard().text() == "wanted"
 
+    def test_a_real_click_survives_the_list_being_rebuilt_under_it(
+        self, make_controller, qapp, monkeypatch
+    ):
+        # The copy rebuilds the panel while the clicked card is still in its
+        # own mouse handler; PyQt reports an exception there through here.
+        raised = []
+        monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
+        controller = self._make(make_controller)
+        app.output.copy_text_to_clipboard("wanted")
+        app.output.copy_text_to_clipboard("later")
+        controller.open_history()
+        card = controller._history_panel.cards[1]
+
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))
+        qapp.processEvents()
+
+        assert qapp.clipboard().text() == "wanted"
+        assert raised == []
+
+    def test_a_copied_recording_that_is_gone_says_so(self, make_controller, monkeypatch, tmp_path):
+        controller = self._make(make_controller)
+        path = tmp_path / "clip.mp4"
+        path.write_bytes(b"x")
+        app.output.copy_file_to_clipboard(path)
+        path.unlink()
+        said, recopied = [], []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        monkeypatch.setattr(app.output, "recopy", recopied.append)
+        controller.open_history()
+
+        controller._history_panel.copy_requested.emit(app.output.copy_history()[0])
+        controller._copy_history_menu.actions()[0].trigger()
+        controller._history_panel.close()
+
+        assert recopied == []
+        assert len(said) == 2 and all("clip.mp4 is gone" in message for message in said)
+
     def test_open_goes_to_the_default_app(self, make_controller, monkeypatch, tmp_path):
         controller = self._make(make_controller)
         path = self._saved(tmp_path)
@@ -6649,6 +6878,152 @@ class TestAppControllerHistoryPanel:
         controller._history_panel.open_requested.emit(path)
 
         assert [Path(url.toLocalFile()) for url in opened] == [path]
+
+
+class TestReportingWithNoTray:
+    """Stock GNOME shows no tray icon, so nothing hung off one is seen."""
+
+    def _make(self, make_controller, monkeypatch, *, tray, notifies=True):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: tray)
+        )
+        controller = make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+        shown, sent, noted = [], [], []
+        monkeypatch.setattr(
+            controller._tray_icon, "showMessage", lambda *args: shown.append(args[:2])
+        )
+        monkeypatch.setattr(
+            app.platform.current,
+            "notify",
+            lambda title, message: sent.append((title, message)) or notifies,
+        )
+        monkeypatch.setattr(app.log, "note", lambda line, **kwargs: noted.append(line))
+        return controller, shown, sent, noted
+
+    def test_a_failed_snip_is_a_desktop_notification_and_is_logged(
+        self, make_controller, monkeypatch
+    ):
+        controller, shown, sent, noted = self._make(make_controller, monkeypatch, tray=False)
+
+        controller.start_capture()
+
+        assert shown == []
+        assert [title for title, _message in sent] == ["Snip failed"]
+        assert noted[-1].startswith("Snip failed: ")
+
+    @pytest.mark.parametrize("say", ["_report_shortcut", "_warn"])
+    def test_every_other_report_goes_the_same_way(self, make_controller, monkeypatch, say):
+        controller, _shown, sent, _noted = self._make(make_controller, monkeypatch, tray=False)
+
+        getattr(controller, say)("something happened")
+
+        assert sent == [("Snipux", "something happened")]
+
+    def test_with_nowhere_to_show_it_it_is_logged(self, make_controller, monkeypatch):
+        controller, _shown, _sent, noted = self._make(
+            make_controller, monkeypatch, tray=False, notifies=False
+        )
+
+        controller._report_shortcut("something happened")
+
+        assert noted[-1] == "something happened"
+
+    def test_a_tray_icon_keeps_its_own_balloon(self, make_controller, monkeypatch):
+        controller, shown, sent, _noted = self._make(make_controller, monkeypatch, tray=True)
+
+        controller._warn("something happened")
+
+        assert shown == [("Snipux", "something happened")]
+        assert sent == []
+
+
+class TestTheTrayToggles:
+    def _make(self, make_controller, monkeypatch, *, host=True, **toggles):
+        app.setup_desktop.save_tray_toggles(toggles)
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: host)
+        )
+        return make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+
+    def test_the_icon_is_not_shown_when_turned_off(self, make_controller, monkeypatch):
+        controller = self._make(make_controller, monkeypatch, tray=False)
+
+        assert not controller._tray_icon.isVisible()
+
+    def test_a_tray_that_turns_up_later_does_not_show_it_either(
+        self, make_controller, monkeypatch
+    ):
+        controller = self._make(make_controller, monkeypatch, host=False, tray=False)
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+
+        controller._look_for_the_tray()
+
+        assert not controller._tray_icon.isVisible()
+
+    def test_saving_settings_applies_it_at_once(self, make_controller, monkeypatch):
+        controller = self._make(make_controller, monkeypatch)
+        controller._bound_shortcut = app.setup_desktop.load_shortcut()
+        assert controller._tray_icon.isVisible()
+
+        app.setup_desktop.save_tray_toggles({"tray": False})
+        controller._on_settings_saved()
+        assert not controller._tray_icon.isVisible()
+
+        app.setup_desktop.save_tray_toggles({"tray": True})
+        controller._on_settings_saved()
+        assert controller._tray_icon.isVisible()
+
+    def test_a_hidden_icon_shows_no_balloon_where_the_desktop_notifies(
+        self, make_controller, monkeypatch
+    ):
+        controller = self._make(make_controller, monkeypatch, tray=False)
+        sent = []
+        monkeypatch.setattr(
+            app.platform.current, "notify", lambda *args: sent.append(args) or True
+        )
+
+        controller._warn("something happened")
+
+        assert sent == [("Snipux", "something happened")]
+        assert not controller._tray_icon.isVisible()
+
+    def test_where_it_does_not_the_icon_is_up_for_the_balloon_only(
+        self, make_controller, monkeypatch
+    ):
+        controller = self._make(make_controller, monkeypatch, tray=False)
+        shown = []
+        monkeypatch.setattr(
+            controller._tray_icon, "showMessage", lambda *args: shown.append(args)
+        )
+
+        controller._warn("something happened")
+        assert shown and controller._tray_icon.isVisible()
+
+        controller._balloon_timer.timeout.emit()
+        assert not controller._tray_icon.isVisible()
+
+    def test_recent_saves_can_be_left_out_of_the_menu(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        path = tmp_path / "snip.png"
+        path.write_bytes(b"x")
+        app.setup_desktop.add_recent_capture(path)
+        controller = self._make(make_controller, monkeypatch, recent=False)
+        rows = lambda: [action.text() for action in controller._tray_menu.actions()]  # noqa: E731
+        assert "Recent saves" not in rows()
+        # Out of the menu, not forgotten.
+        assert app.setup_desktop.load_recent_captures() == [path]
+
+        app.setup_desktop.save_tray_toggles({"recent": True})
+        controller._bound_shortcut = app.setup_desktop.load_shortcut()
+        controller._on_settings_saved()
+        assert "Recent saves" in rows()
 
 
 class TestAppControllerTrayEditor:
@@ -7460,6 +7835,34 @@ class TestWindowsHotkeyIntegration:
         controller._on_settings_saved()
 
         assert bind_calls == [None]
+
+
+    @pytest.mark.parametrize("reports", ["Bound Control+Alt+S.", "Note: could not bind."])
+    def test_settings_saved_leaves_an_unchanged_shortcut_alone(
+        self, make_controller, monkeypatch, reports
+    ):
+        # Rebinding on every Save put back a shortcut changed since in
+        # GNOME's own settings. One that failed to take is tried again.
+        monkeypatch.setattr(app.HotkeyEventFilter, "is_available", staticmethod(lambda: False))
+        bound = []
+        monkeypatch.setattr(
+            app.platform.current, "bind_shortcut", lambda shortcut=None: bound.append(1) or reports
+        )
+        controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
+        controller.open_settings()
+
+        controller._on_settings_saved()
+        assert bound == []
+
+        app.setup_desktop.save_shortcut("Control+Alt+K")
+        controller._on_settings_saved()
+        controller._on_settings_saved()
+        controller._settings.close()
+        controller.open_settings()
+        controller._on_settings_saved()
+
+        assert len(bound) == (1 if reports.startswith("Bound") else 3)
+        controller._settings.close()
 
 
 class TestRunFirstLaunchSetup:
@@ -10814,6 +11217,25 @@ class TestRestartingIntoTheUpdate:
             ("quit",),
         ]
 
+    def test_unsaved_settings_kept_open_leave_this_one_listening(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        # A window that will not close cancels the quit, and the socket is
+        # gone by then: nothing could reach this process again.
+        controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
+        monkeypatch.setattr(
+            app.QMessageBox, "question", lambda *a, **k: app.QMessageBox.StandardButton.Cancel
+        )
+        controller.open_settings()
+        controller._settings._mark_dirty()
+
+        controller._on_update_downloaded(str(tmp_path / "Snipux.AppImage"))
+
+        assert [event[0] for event in events] == ["said"]
+        assert "Quit Snipux" in events[0][1]
+        controller._settings._dirty = False
+        controller._settings.close()
+
     def test_an_installer_that_restarts_snipux_itself_is_left_to(
         self, make_controller, monkeypatch, tmp_path
     ):
@@ -10843,6 +11265,7 @@ class TestRestartingIntoTheUpdate:
         assert reclaimed[1] == (
             controller.start_capture, controller.open_settings,
             controller.open_path, controller.open_editor,
+            controller.open_history, controller._quit,
         )
         said = events[-1][1]
         assert "99.0.0 is installed" in said and "Quit Snipux" in said

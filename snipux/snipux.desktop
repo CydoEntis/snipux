@@ -6,14 +6,24 @@ Exec=__SNIPUX_LAUNCHER__ --settings
 Icon=snipux
 Categories=Graphics;Utility;
 Terminal=false
-Actions=Snip;Settings;
+Actions=Snip;History;Settings;Quit;
 
 [Desktop Action Snip]
 Name=New capture
 Exec=__SNIPUX_LAUNCHER__ --snip
 Icon=snipux
 
+[Desktop Action History]
+Name=History
+Exec=__SNIPUX_LAUNCHER__ --history
+Icon=snipux
+
 [Desktop Action Settings]
 Name=Settings
 Exec=__SNIPUX_LAUNCHER__ --settings
+Icon=snipux
+
+[Desktop Action Quit]
+Name=Quit
+Exec=__SNIPUX_LAUNCHER__ --quit
 Icon=snipux

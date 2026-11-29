@@ -28,6 +28,7 @@ platform-dependent paths already use, not `sys.platform` directly.
 
 from __future__ import annotations
 
+import copy
 from pathlib import Path
 from typing import Callable
 
@@ -166,6 +167,7 @@ class ShortcutRecorder(QWidget):
         row.addWidget(self._field, 1)
 
         self._button = SecondaryButton("Record")
+        self._button.setAccessibleDescription("Records a new snip shortcut")
         self._button.clicked.connect(self._toggle)
         row.addWidget(self._button)
 
@@ -338,7 +340,7 @@ class _RadioRing(QWidget):
         metric = tokens.WinMetric
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        ring = QColor(tokens.Color.ACCENT if self._selected else "#4a505b")
+        ring = QColor(tokens.Color.ACCENT if self._selected else tokens.Win.RADIO_RING)
         painter.setPen(ring)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawEllipse(QRectF(self.rect()).adjusted(0.75, 0.75, -0.75, -0.75))
@@ -397,6 +399,8 @@ class RadioCard(QPushButton):
             text.addWidget(self._sub)
         row.addLayout(text, 1)
 
+        self.setAccessibleName(label)
+        self.setAccessibleDescription(note)
         self._unavailable_reason = ""
         self.setMinimumHeight(row.sizeHint().height())
         self.toggled.connect(lambda _checked: self._refresh())
@@ -414,6 +418,7 @@ class RadioCard(QPushButton):
         self._unavailable_reason = reason
         self.setChecked(False)
         self.setEnabled(False)
+        self.setAccessibleDescription(reason)
         if self._sub is not None:
             self._sub.setText(reason)
         self._refresh()
@@ -436,6 +441,7 @@ class RadioCard(QPushButton):
             f"QPushButton {{ text-align: left; border-radius: 9px;"
             f" background: {background}; border: 1px solid {border}; }}"
             f"QPushButton:hover {{ background: {tokens.Win.ROW_HOVER}; }}"
+            f"QPushButton:focus {{ border-color: {tokens.Win.ICON_IDLE}; }}"
         )
 
 
@@ -464,6 +470,8 @@ class SwitchRow(QWidget):
 
         self.switch = Switch()
         self.switch.setChecked(checked)
+        self.switch.setAccessibleName(label)
+        self.switch.setAccessibleDescription(note)
         row.addWidget(self.switch, 0, Qt.AlignmentFlag.AlignTop)
 
 
@@ -505,6 +513,9 @@ class _ControlRow(QWidget):
         row.setAlignment(text, align)
 
         self.control = control
+        # The slider inside, where there is one: that is what takes focus.
+        named = getattr(control, "slider", control)
+        named.setAccessibleName(label)
         row.addWidget(control, 0, align)
 
 
@@ -518,6 +529,7 @@ def _dropdown_style(padding_left: int) -> str:
         f" border-radius: {metric.CONTROL_RADIUS}px; color: {win.TEXT_PRIMARY};"
         f" padding: 0 30px 0 {padding_left}px; }}"
         f"QPushButton:hover {{ border-color: {win.CONTROL_BORDER_HOVER}; }}"
+        f"QPushButton:focus {{ border-color: {win.ICON_IDLE}; }}"
     )
 
 
@@ -589,6 +601,7 @@ class Select(QPushButton):
             (label, glyph) for value, label, glyph in self._options if value == self._value
         )
         self.setText(label)
+        self.setAccessibleDescription(label)
         self.setIcon(design.icon(glyph, tokens.Win.TEXT_SECONDARY) if glyph else QIcon())
 
     def paintEvent(self, event) -> None:
@@ -662,12 +675,13 @@ class _Swatch(QPushButton):
         self.setFixedSize(24, 24)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setToolTip(f"{name} · {colour.upper()}")
+        self.setAccessibleName(name)
         self.setStyleSheet("QPushButton { border: none; background: transparent; }")
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         _paint_dot(painter, QRectF(4, 4, 16, 16), [self.colour])
-        if self._selected or self.underMouse():
+        if self._selected or self.underMouse() or self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
             ring = tokens.Win.ICON_ACTIVE if self._selected else tokens.Win.ICON_IDLE
             painter.setPen(QPen(QColor(ring), 1.5))
@@ -720,6 +734,7 @@ class _ColourPopup(QFrame):
 
         self.hex = QLineEdit(current.upper() if current else "")
         self.hex.setPlaceholderText("#RRGGBB")
+        self.hex.setAccessibleName("Colour as #RRGGBB")
         self.hex.setMaxLength(7)
         self.hex.setFont(_mono_font(12))
         self.hex.setFixedHeight(28)
@@ -813,6 +828,7 @@ class ColourPicker(QPushButton):
 
     def _refresh(self) -> None:
         self.setText(self._inherit_label if self._value is None else _swatch_name(self._value))
+        self.setAccessibleDescription(self.text())
         self.update()
 
     def paintEvent(self, event) -> None:
@@ -894,6 +910,52 @@ class SliderControl(QWidget):
         self.changed.emit(value)
 
 
+def _spin_style() -> str:
+    """The number field, in the text field's colours. Unstyled it took the
+    desktop's: black digits on this window's near-black on a light theme."""
+    win, metric = tokens.Win, tokens.WinMetric
+    return (
+        f"QSpinBox {{ background: {win.FIELD_BG}; color: {win.TEXT_PRIMARY};"
+        f" border: 1px solid {win.FIELD_BORDER};"
+        f" border-radius: {metric.CONTROL_RADIUS}px; padding: 0 0 0 11px; }}"
+        f"QSpinBox:hover, QSpinBox:focus {{ border-color: {win.CONTROL_BORDER_HOVER}; }}"
+        f"QSpinBox::up-button, QSpinBox::down-button {{ border: none;"
+        f" background: transparent; width: {_SPIN_STEP_W}px; }}"
+        "QSpinBox::up-arrow, QSpinBox::down-arrow { image: none; width: 0; height: 0; }"
+    )
+
+
+_SPIN_STEP_W = 22
+
+
+class _SpinBox(QSpinBox):
+    """A number field whose two steps are this window's own chevrons: the
+    platform draws its arrows in a palette colour the stylesheet above
+    leaves black on black."""
+
+    def __init__(self, parent: QWidget | None = None):
+        super().__init__(parent)
+        self.setFixedHeight(tokens.WinMetric.CONTROL_H)
+        self.setFont(_ui_font(12.5, 500))
+        self.setStyleSheet(_spin_style())
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        size = 10
+        pixmap = design.icon("chevron", tokens.Win.ICON_IDLE).pixmap(
+            QSize(size, size), self.devicePixelRatioF()
+        )
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        x = self.width() - _SPIN_STEP_W + (_SPIN_STEP_W - size) // 2 - 1
+        middle = self.height() / 2
+        painter.drawPixmap(x, round(middle + 2), pixmap)
+        painter.translate(x, middle - 2)
+        painter.scale(1, -1)
+        painter.drawPixmap(0, 0, pixmap)
+        painter.end()
+
+
 class SpinRow(QWidget):
     """Label, optional note, and a bounded spin box pushed to the right --
     the numeric-control sibling of `SwitchRow`, for a setting that isn't a
@@ -928,10 +990,11 @@ class SpinRow(QWidget):
             text.addWidget(sub)
         row.addLayout(text, 1)
 
-        self.spin = QSpinBox()
+        self.spin = _SpinBox()
         self.spin.setRange(minimum, maximum)
         self.spin.setValue(value)
-        self.spin.setFixedHeight(tokens.WinMetric.CONTROL_H)
+        self.spin.setAccessibleName(label)
+        self.spin.setAccessibleDescription(note)
         row.addWidget(self.spin, 0, Qt.AlignmentFlag.AlignTop)
 
 
@@ -1010,6 +1073,7 @@ def _field_style() -> str:
         f" border: 1px solid {win.FIELD_BORDER};"
         f" border-radius: {metric.CONTROL_RADIUS}px;"
         f" color: {win.TEXT_PRIMARY}; padding: 0 11px; }}"
+        f"QLineEdit:focus {{ border-color: {win.ICON_IDLE}; }}"
     )
 
 
@@ -1114,6 +1178,8 @@ class _EntryRow(QWidget):
         # A plain frame is not sent hover events unless it asks, and without
         # them its stylesheet's :hover never applies.
         self._frame.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self._frame.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self._frame.setAccessibleDescription("Enter to edit, Delete to remove")
         line = QHBoxLayout(self._frame)
         line.setContentsMargins(metric.ENTRY_TEXT_INSET, 0, metric.ENTRY_REMOVE_INSET, 0)
         line.setSpacing(metric.ENTRY_GAP)
@@ -1122,6 +1188,7 @@ class _EntryRow(QWidget):
         line.addWidget(self._text, 1)
 
         self._editor = _RowEditor()
+        self._editor.setAccessibleName("Entry")
         self._editor.setFont(_mono_font(12))
         self._editor.setStyleSheet(
             "QLineEdit { background: transparent; border: none; padding: 0;"
@@ -1142,8 +1209,10 @@ class _EntryRow(QWidget):
             "QPushButton { background: transparent; border: none;"
             f" border-radius: {metric.ENTRY_REMOVE_RADIUS}px; }}"
             f"QPushButton:hover {{ background: {win.CONTROL_BG_HOVER}; }}"
+            f"QPushButton:focus {{ border: 1px solid {win.ICON_IDLE}; }}"
         )
         self._remove.clicked.connect(self.remove_requested)
+        self._name_for(entry)
         line.addWidget(self._remove)
         column.addWidget(self._frame)
 
@@ -1160,8 +1229,13 @@ class _EntryRow(QWidget):
     def entry(self) -> str:
         return self._entry
 
+    def _name_for(self, entry: str) -> None:
+        self._frame.setAccessibleName(entry)
+        self._remove.setAccessibleName(f"Remove {entry}")
+
     def set_entry(self, entry: str) -> None:
         self._entry = entry
+        self._name_for(entry)
         self._text.set_full_text(entry)
 
     def is_editing(self) -> bool:
@@ -1184,6 +1258,21 @@ class _EntryRow(QWidget):
         self._editor.setFocus(Qt.FocusReason.MouseFocusReason)
         self._refresh()
 
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        # The frame's, passed up: the editor keeps its own.
+        if self._frame.hasFocus():
+            if event.key() in (
+                Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space, Qt.Key.Key_F2,
+            ):
+                self.begin_edit()
+                event.accept()
+                return
+            if event.key() == Qt.Key.Key_Delete:
+                event.accept()
+                self.remove_requested.emit()
+                return
+        super().keyPressEvent(event)
+
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.begin_edit()
@@ -1200,6 +1289,10 @@ class _EntryRow(QWidget):
         # one that Escape just abandoned.
         self._editing = False
         text = self._editor.text()
+        if self._editor.hasFocus():
+            # Enter or Escape, not focus moving elsewhere: the row keeps the
+            # keyboard rather than it jumping to whatever comes next.
+            self._frame.setFocus(Qt.FocusReason.OtherFocusReason)
         self._editor.hide()
         self._text.show()
         self._refresh()
@@ -1218,6 +1311,7 @@ class _EntryRow(QWidget):
             ""
             if self._editing or self._problem
             else f"#entryRow:hover {{ border-color: {win.CONTROL_BORDER_HOVER}; }}"
+            f"#entryRow:focus {{ border-color: {win.ICON_IDLE}; }}"
         )
         self._frame.setStyleSheet(
             f"#entryRow {{ background: {fill}; border: 1px solid {border};"
@@ -1261,6 +1355,7 @@ class EntryList(QWidget):
         add_row.setSpacing(metric.ENTRY_GAP)
         self._add_field = QLineEdit()
         self._add_field.setPlaceholderText(placeholder)
+        self._add_field.setAccessibleName(placeholder)
         self._add_field.setFont(_mono_font(12))
         self._add_field.setFixedHeight(metric.CONTROL_H)
         self._add_field.setStyleSheet(_field_style())
@@ -1414,6 +1509,7 @@ class _HideListSection(QWidget):
         column.addWidget(self.rows)
 
         self.text = QPlainTextEdit()
+        self.text.setAccessibleName(title)
         self.text.setFont(_mono_font(12))
         self.text.setFixedHeight(metric.HIDE_TEXT_H)
         self.text.setStyleSheet(
@@ -1490,6 +1586,8 @@ class _NavRow(QPushButton):
             f" color: {colour}; border: none;"
             f" border-radius: {metric.NAV_ROW_RADIUS}px;"
             f" padding: {metric.NAV_ROW_PAD[0]}px {metric.NAV_ROW_PAD[1]}px; }}"
+            + f"QPushButton:focus {{ border: 1px solid {win.ICON_IDLE};"
+            f" padding: {metric.NAV_ROW_PAD[0] - 1}px {metric.NAV_ROW_PAD[1] - 1}px; }}"
             + (
                 ""
                 if checked
@@ -1549,6 +1647,12 @@ class SettingsWindow(WinWindow):
         self._build_footer_contents()
         self._nav_group.buttons()[0].setChecked(True)
         self._refresh_dirty()
+        # What every control said when it was last known to match the disk,
+        # so Save can write what changed and leave the rest alone. Read off
+        # the controls rather than the config: a control may not be able to
+        # show what is stored (the GIF card, with no ffmpeg), and that is
+        # not an edit.
+        self._stored = self._values()
 
     # -- structure -------------------------------------------------------
 
@@ -1577,6 +1681,7 @@ class SettingsWindow(WinWindow):
             # "&" in a button label is Qt's mnemonic marker: "Tray & startup"
             # renders as "Tray _startup" unless it is doubled.
             row = _NavRow(icon_name, label.replace("&", "&&"))
+            row.setAccessibleName(label)
             self._nav_group.addButton(row, index)
             column.addWidget(row)
         self._nav_group.idClicked.connect(self._show_pane)
@@ -1584,7 +1689,7 @@ class SettingsWindow(WinWindow):
         column.addStretch()
         self._version_label = QLabel(setup_desktop.version_line())
         self._version_label.setFont(_ui_font(11, 400))
-        self._version_label.setStyleSheet(f"color: {tokens.Win.TEXT_DISABLED};")
+        self._version_label.setStyleSheet(f"color: {tokens.Win.TEXT_FAINT};")
         # The rail's width is fixed (NAV_W); a version/Qt/session-type line
         # can run longer than that on some platforms, and this label has no
         # room to grow into. Wrap rather than let Qt silently clip it to a
@@ -1735,6 +1840,7 @@ class SettingsWindow(WinWindow):
         self._hide_file.setFont(_mono_font(12))
         self._hide_file.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._hide_file.setStyleSheet(_field_style())
+        self._hide_file.setAccessibleName("Hide list file")
         where = QLabel(
             "The same list as a plain text file -- edit it here, or by hand, "
             "or copy it to another machine."
@@ -1810,7 +1916,9 @@ class SettingsWindow(WinWindow):
         self._folder.setFont(_mono_font(12))
         self._folder.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._folder.setStyleSheet(_field_style())
+        self._folder.setAccessibleName("Folder")
         choose = SecondaryButton("Choose…")
+        choose.setAccessibleName("Choose the folder")
         choose.clicked.connect(self._choose_folder)
         folder_row.addWidget(self._folder, 1)
         folder_row.addWidget(choose)
@@ -1822,6 +1930,7 @@ class SettingsWindow(WinWindow):
         self._filename.setFont(_mono_font(12))
         self._filename.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._filename.setStyleSheet(_field_style())
+        self._filename.setAccessibleName("Filename")
         self._filename.textChanged.connect(self._refresh_preview)
 
         self._preview = QLabel()
@@ -1843,13 +1952,6 @@ class SettingsWindow(WinWindow):
             chips.addWidget(chip, index // 4, index % 4)
         chip_row = QWidget()
         chip_row.setLayout(chips)
-
-        self._native = SwitchRow(
-            "Save at native resolution",
-            "On writes 2× pixels on HiDPI; off saves what you saw.",
-            setup_desktop.load_native_resolution(self._config_dir),
-        )
-        self._native.switch.toggled.connect(lambda _c: self._mark_dirty())
 
         self._frame_rate = SpinRow(
             "Recording frame rate",
@@ -1913,7 +2015,9 @@ class SettingsWindow(WinWindow):
         self._recording_folder.setFont(_mono_font(12))
         self._recording_folder.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._recording_folder.setStyleSheet(_field_style())
+        self._recording_folder.setAccessibleName("Recordings folder")
         choose_recording = SecondaryButton("Choose…")
+        choose_recording.setAccessibleName("Choose the recordings folder")
         choose_recording.clicked.connect(self._choose_recording_folder)
         recording_folder_row.addWidget(self._recording_folder, 1)
         recording_folder_row.addWidget(choose_recording)
@@ -1927,6 +2031,7 @@ class SettingsWindow(WinWindow):
         self._recording_filename.setFont(_mono_font(12))
         self._recording_filename.setFixedHeight(tokens.WinMetric.CONTROL_H)
         self._recording_filename.setStyleSheet(_field_style())
+        self._recording_filename.setAccessibleName("Recording filename")
         self._recording_filename.textChanged.connect(self._refresh_recording_preview)
 
         self._recording_preview = QLabel()
@@ -1945,7 +2050,6 @@ class SettingsWindow(WinWindow):
             self._preview,
             chip_row,
             None,
-            self._native,
             SectionHeading("Recording"),
             self._frame_rate,
             self._draw_cursor,
@@ -2190,6 +2294,7 @@ class SettingsWindow(WinWindow):
         self._watermark_text.setFont(_ui_font(12.5, 400))
         self._watermark_text.setFixedHeight(metric.CONTROL_H)
         self._watermark_text.setStyleSheet(_field_style())
+        self._watermark_text.setAccessibleName("Watermark text")
         # `textEdited`, not `textChanged`: only typing is an edit.
         self._watermark_text.textEdited.connect(self._on_watermark_text_edited)
         text_style = self._watermark_text_style_rows()
@@ -2203,6 +2308,7 @@ class SettingsWindow(WinWindow):
             f" border-radius: {metric.CONTROL_RADIUS}px; color: {win.TEXT_FAINT}; }}"
         )
         choose = SecondaryButton("Choose…")
+        choose.setAccessibleName("Choose the watermark image")
         choose.clicked.connect(lambda _checked=False: self._choose_watermark_image())
         self._watermark_remove = SecondaryButton("Remove")
         self._watermark_remove.clicked.connect(lambda _checked=False: self._remove_watermark_image())
@@ -2317,6 +2423,7 @@ class SettingsWindow(WinWindow):
             f"QComboBox QAbstractItemView {{ background: {win.FIELD_BG};"
             f" color: {win.TEXT_PRIMARY}; selection-background-color: {win.ROW_HOVER}; }}"
         )
+        self._watermark_font.setAccessibleName("Watermark font")
         self._watermark_font.addItem(tokens.WATERMARK_FONT_DEFAULT_LABEL, "")
         stored_font = setup_desktop.load_watermark_font(self._config_dir)
         families = sorted(
@@ -2551,6 +2658,12 @@ class SettingsWindow(WinWindow):
         self._tray_rows: dict[str, SwitchRow] = {}
         rows: list[QWidget] = [SectionHeading("Tray & startup")]
         stored = setup_desktop.load_tray_toggles(self._config_dir)
+        # What is true, not what was last chosen here: the desktop's own
+        # startup settings change this as well.
+        try:
+            stored["startup"] = platform.current.starts_at_login()
+        except platform.UnimplementedPlatformError:
+            pass
         for identifier, label, note, default in tokens.TRAY_TOGGLES:
             row = SwitchRow(label, note, stored.get(identifier, default))
             row.switch.toggled.connect(lambda _c: self._mark_dirty())
@@ -2645,16 +2758,122 @@ class SettingsWindow(WinWindow):
             self._mark_dirty()
 
     def _cancel(self) -> None:
-        if self._dirty:
-            answer = QMessageBox.question(
-                self,
-                "Discard changes?",
-                "Settings have been changed but not saved. Discard them?",
-                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-            )
-            if answer != QMessageBox.StandardButton.Discard:
-                return
         self.close()
+
+    def closeEvent(self, event) -> None:
+        # Here and not in `_cancel`, so the title bar, Alt+F4 and quitting
+        # ask as well.
+        if self._dirty and not self._confirm_discard():
+            event.ignore()
+            return
+        self._dirty = False
+        super().closeEvent(event)
+
+    def _confirm_discard(self) -> bool:
+        answer = QMessageBox.question(
+            self,
+            "Discard changes?",
+            "Settings have been changed but not saved. Discard them?",
+            QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
+        )
+        return answer == QMessageBox.StandardButton.Discard
+
+    def _values(self) -> dict:
+        """What the controls say, under the names `setup_desktop` saves each
+        one by."""
+        return {
+            "shortcut": self._recorder.shortcut_value(),
+            "after_capture": tokens.AFTER_CAPTURE[self._after_group.checkedId()][0],
+            "instant_saves": self._instant_saves.switch.isChecked(),
+            "save_folder": self._folder.text(),
+            "filename_pattern": self._filename.text(),
+            "recording_frame_rate": self._frame_rate.spin.value(),
+            "recording_draw_cursor": self._draw_cursor.switch.isChecked(),
+            "recording_after": tokens.RECORDING_AFTER[
+                self._recording_after_group.checkedId()
+            ][0],
+            "recording_folder": self._recording_folder.text(),
+            "recording_filename_pattern": self._recording_filename.text(),
+            "default_tool": self._opening_tool.value(),
+            "default_ink": self._default_ink.value(),
+            "tool_defaults": copy.deepcopy(self._tool_edits),
+            "remember_tool": self._remember_tool.switch.isChecked(),
+            "hints_enabled": self._show_hints.switch.isChecked(),
+            "watermark_kind": tokens.WATERMARK_KINDS[
+                self._watermark_kind_group.checkedId()
+            ][0],
+            "watermark_text": self._watermark_text.text(),
+            "watermark_color": self._watermark_color,
+            "watermark_font": self._watermark_font.currentData() or "",
+            "watermark_backing": self._watermark_backing.switch.isChecked(),
+            "hide_list": self._hide_list_entries(),
+            "tray_toggles": {
+                key: row.switch.isChecked() for key, row in self._tray_rows.items()
+            },
+        }
+
+    def _write(self, name: str, value) -> str:
+        """Save one of `_values`. Why it could not be, or "" when it was.
+
+        Every save_* returns False rather than raising when the write fails
+        -- a read-only config directory, a full disk.
+        """
+        if name == "hide_list":
+            saved = setup_desktop.save_hide_list(
+                value["words"], value["labels"], value["patterns"], self._config_dir
+            )
+        elif name == "tray_toggles":
+            # Only the ones changed. What "startup" shows comes from outside
+            # the config, and seeing it off is not the user turning it off.
+            before = self._stored[name]
+            changed = {key: on for key, on in value.items() if on != before[key]}
+            if "startup" in changed and not self._set_start_at_login(changed["startup"]):
+                return "Snipux could not change whether it starts with the session."
+            saved = setup_desktop.save_tray_toggles(changed, self._config_dir)
+        else:
+            saved = getattr(setup_desktop, f"save_{name}")(value, self._config_dir)
+        return "" if saved else self._cannot_write()
+
+    def _cannot_write(self) -> str:
+        return (
+            f"Snipux could not write to {setup_desktop.config_path(self._config_dir)}.\n\n"
+            "Check the folder still exists and is writable, then try again."
+        )
+
+    @staticmethod
+    def _set_start_at_login(enabled: bool) -> bool:
+        try:
+            return platform.current.set_start_at_login(enabled)
+        except platform.UnimplementedPlatformError:
+            return False
+
+    def _write_changes(self) -> list[str]:
+        """Write what was changed on this visit, and only that: Settings can
+        sit open for hours, and the chooser, the overlay and the editor
+        write some of the same keys meanwhile. Returns what could not be
+        written, each problem once.
+        """
+        problems = []
+        for name, value in self._values().items():
+            if value == self._stored[name]:
+                continue
+            problem = self._write(name, value)
+            if not problem:
+                self._stored[name] = value
+            problems.append(problem)
+        if self._watermark_image_source is not None:
+            if setup_desktop.save_watermark_image(
+                self._watermark_image_source, self._config_dir
+            ):
+                self._watermark_image_source = None
+            else:
+                problems.append(self._cannot_write())
+        elif self._watermark_image_removed:
+            if setup_desktop.clear_watermark_image(self._config_dir):
+                self._watermark_image_removed = False
+            else:
+                problems.append(self._cannot_write())
+        return list(dict.fromkeys(filter(None, problems)))
 
     def _save(self) -> None:
         shortcut = self._recorder.shortcut_value()
@@ -2692,90 +2911,15 @@ class SettingsWindow(WinWindow):
             )
             return
 
-        # Every save_* returns False rather than raising when the write
-        # fails -- a read-only config directory, a full disk. Discarding
-        # those returns meant Settings closed on "Everything saved" having
-        # saved nothing, which is the one outcome worse than an error.
-        written = [
-            setup_desktop.save_shortcut(shortcut, self._config_dir),
-            setup_desktop.save_after_capture(
-                tokens.AFTER_CAPTURE[self._after_group.checkedId()][0], self._config_dir
-            ),
-            setup_desktop.save_instant_saves(
-                self._instant_saves.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_save_folder(self._folder.text(), self._config_dir),
-            setup_desktop.save_filename_pattern(self._filename.text(), self._config_dir),
-            setup_desktop.save_native_resolution(
-                self._native.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_recording_frame_rate(
-                self._frame_rate.spin.value(), self._config_dir
-            ),
-            setup_desktop.save_recording_draw_cursor(
-                self._draw_cursor.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_recording_after(
-                tokens.RECORDING_AFTER[self._recording_after_group.checkedId()][0],
-                self._config_dir,
-            ),
-            setup_desktop.save_recording_folder(
-                self._recording_folder.text(), self._config_dir
-            ),
-            setup_desktop.save_recording_filename_pattern(
-                self._recording_filename.text(), self._config_dir
-            ),
-            setup_desktop.save_default_tool(self._opening_tool.value(), self._config_dir),
-            setup_desktop.save_default_ink(self._default_ink.value(), self._config_dir),
-            setup_desktop.save_tool_defaults(self._tool_edits, self._config_dir),
-            setup_desktop.save_remember_tool(
-                self._remember_tool.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_hints_enabled(
-                self._show_hints.switch.isChecked(), self._config_dir
-            ),
-            setup_desktop.save_watermark_kind(
-                tokens.WATERMARK_KINDS[self._watermark_kind_group.checkedId()][0],
-                self._config_dir,
-            ),
-            setup_desktop.save_watermark_text(self._watermark_text.text(), self._config_dir),
-            setup_desktop.save_watermark_color(self._watermark_color, self._config_dir),
-            setup_desktop.save_watermark_font(self._watermark_font.currentData() or "", self._config_dir),
-            setup_desktop.save_watermark_backing(
-                self._watermark_backing.switch.isChecked(), self._config_dir
-            ),
-        ]
-        if self._watermark_image_source is not None:
-            written.append(
-                setup_desktop.save_watermark_image(
-                    self._watermark_image_source, self._config_dir
-                )
-            )
-        elif self._watermark_image_removed:
-            written.append(setup_desktop.clear_watermark_image(self._config_dir))
-        entries = self._hide_list_entries()
-        written.append(
-            setup_desktop.save_hide_list(
-                entries["words"], entries["labels"], entries["patterns"], self._config_dir
-            )
-        )
-        written.append(
-            setup_desktop.save_tray_toggles(
-                {key: row.switch.isChecked() for key, row in self._tray_rows.items()},
-                self._config_dir,
-            )
-        )
-        if not all(written):
+        problems = self._write_changes()
+        if problems:
             # Stays open and stays dirty: the window closing is what tells
             # the user their settings are somewhere safe, so a window that
             # closes on a failed write is the app lying about it. Every
             # value is still in the controls, so a fixed permission and a
             # second Save loses nothing.
             QMessageBox.warning(
-                self,
-                "Could not save your settings",
-                f"Snipux could not write to {setup_desktop.config_path(self._config_dir)}.\n\n"
-                "Check the folder still exists and is writable, then try again.",
+                self, "Could not save your settings", "\n\n".join(problems)
             )
             return
         self._dirty = False
