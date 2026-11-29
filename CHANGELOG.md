@@ -72,6 +72,10 @@ use it; the commit history has the detail.
   the new picture, the countdown itself could be in it, and a monitor
   plugged in, unplugged or resized meanwhile left the overlay the wrong
   size.
+- **A save that fails leaves you the picture.** It was said to be on the
+  clipboard instead, which on Wayland was often not so, and the snip was
+  gone. It now opens in the editor, whatever you had chosen, and closing
+  that asks first.
 
 ## 1.4.1 — 2026-11-23
 

@@ -2429,6 +2429,8 @@ class AppController:
         startup, so toggling it in Settings takes effect on the next snip
         instead of the next launch.
 
+        A snip that could not be saved opens it whatever was asked for.
+
         `outcome` and `save_error` come with a save that was written after
         its overlay closed (`OverlayWindow._save_after_closing`): that
         overlay is no longer `self._overlay` to ask, and a newer snip's may
@@ -2455,19 +2457,28 @@ class AppController:
             opening_review = outcome == "review"
         else:
             opening_review = setup_desktop.load_review_window()
-        if opening_review and save_error is not None:
-            # The review window shows the snip but not that its save failed.
+        if save_error is not None:
+            # Whatever was chosen. The write failed after the overlay closed,
+            # and on Wayland a window that has closed can no longer put
+            # anything on the clipboard -- so the copy made in the file's
+            # place may not have landed, and a window holding the picture is
+            # the one place it certainly is. It does not say that its save
+            # failed, so the notice does.
             self._notify_capture(None, save_error=save_error)
+            opening_review = True
 
         if not opening_review:
             # Nothing else is about to appear, so this is the only
             # confirmation there will be -- see `_notify_capture`.
-            self._notify_capture(path, save_error=save_error)
+            self._notify_capture(path)
             return
         # A copy of the image, not the overlay's own: the overlay is about
         # to close, and `rendered_image()` hands back a QImage backed by
         # buffers it owns.
-        self._show_editor(ReviewWindow(image.copy(), saved_path=path))
+        page = ReviewWindow(image.copy(), saved_path=path)
+        if save_error is not None:
+            page.mark_unsaved()
+        self._show_editor(page)
 
     def open_path(self, path: Path) -> None:
         """`snipux PATH`, here or forwarded over the socket: a recording
@@ -2613,7 +2624,7 @@ class AppController:
         that go", and a full path elides to uselessness in a balloon.
         """
         if save_error is not None:
-            message = f"Could not save: {save_error}. Copied to clipboard instead."
+            message = f"Could not save: {save_error}. The snip is open in the editor."
         elif path is None:
             message = "Copied to clipboard"
         else:

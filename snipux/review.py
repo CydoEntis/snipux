@@ -948,6 +948,12 @@ class ReviewWindow(WinWindow):
     def has_unsaved_work(self) -> bool:
         return self._dirty
 
+    def mark_unsaved(self) -> None:
+        """This picture is nowhere else -- its save failed -- so closing the
+        window asks first, as it does for unsaved ink."""
+        self._dirty = True
+        self._refresh_status()
+
     def discard_unsaved_work(self) -> None:
         self._dirty = False
 

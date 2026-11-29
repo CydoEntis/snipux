@@ -7160,6 +7160,9 @@ class TestACaptureIsConfirmed:
         assert len(said) == 1
         assert "Could not save" in said[0] and "access denied" in said[0]
         assert QGuiApplication.clipboard().image().size() == QSize(100, 80)
+        for review in controller._reviews:
+            review.discard_unsaved_work()
+            review.close()
 
     def test_a_failed_save_is_reported_even_when_review_opens(
         self, make_controller, monkeypatch
@@ -7183,6 +7186,7 @@ class TestACaptureIsConfirmed:
         assert any("Could not save" in line for line in said)
         assert len(controller._reviews) == 1
         for review in controller._reviews:
+            review.discard_unsaved_work()
             review.close()
 
     def test_an_instant_capture_says_so_too(self, make_controller, monkeypatch):
@@ -7379,7 +7383,15 @@ class TestASaveLandsAfterItsOverlayHasGone:
 
         assert len(said) == 1
         assert "Could not save" in said[0] and "access denied" in said[0]
-        assert QGuiApplication.clipboard().image().size() == QSize(100, 80)
+        # A closed overlay's copy may never reach a Wayland clipboard: the
+        # snip is in a window of its own, and nothing claims it was copied.
+        assert "clipboard" not in said[0]
+        [review] = controller._reviews
+        assert review._canvas.rendered_image().size() == QSize(100, 80)
+        # The only place it is, so closing it asks.
+        assert review.has_unsaved_work
+        review.discard_unsaved_work()
+        review.close()
         assert setup_desktop.load_recent_captures() == []
 
 
