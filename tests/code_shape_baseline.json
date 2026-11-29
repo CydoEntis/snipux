@@ -130,8 +130,5 @@
  "snipux/toolbar.py::_SplitAction.paintEvent": 53,
  "snipux/toolbar.py::FloatingBar.__init__": 186,
  "snipux/toolbar.py::FloatingBar.placement": 63,
- "snipux/watermark.py::WatermarkMenu.__init__": 80,
- "snipux/winchrome.py": 1025,
- "snipux/winchrome.py::WinWindow.__init__": 55,
- "snipux/winchrome.py::WinWindow._handle_edge_event": 53
+ "snipux/watermark.py::WatermarkMenu.__init__": 80
 }
