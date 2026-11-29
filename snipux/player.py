@@ -1329,7 +1329,7 @@ class VideoCanvas(InkCanvas):
 
     def clear(self) -> None:
         """Back to no picture, ready for another file."""
-        self._drop_document()
+        self.drop_document()
         self._frame = None
         self._source_size = QSize(0, 0)
         self._zoom = 100
@@ -1357,7 +1357,7 @@ class VideoCanvas(InkCanvas):
     def shown_at(self) -> float:
         return self._shown_at
 
-    def _showing(self, mark: Shape) -> bool:
+    def showing(self, mark: Shape) -> bool:
         return mark.shows_at(self._shown_at)
 
     def current_frame(self) -> QImage | None:
@@ -1435,7 +1435,7 @@ class VideoCanvas(InkCanvas):
             crop = self.pending_crop
             self._crop = None if crop == self._whole() else crop
         self._cropping = self._crop_grip = None
-        self._set_tool_cursor()
+        self.set_tool_cursor()
         self.update()
 
     def crop_to_whole(self) -> None:
@@ -1454,7 +1454,7 @@ class VideoCanvas(InkCanvas):
 
     def _crop_grip_at(self, position: QPointF) -> str | None:
         """What a press at `position` (the video's pixels) takes hold of."""
-        reach = _M.CROP_REACH / (self._scale() or 1.0)
+        reach = _M.CROP_REACH / (self.scale() or 1.0)
         near = {
             name: (point - position).manhattanLength()
             for name, point in markedit.box_handles(self._cropping).items()
@@ -1494,8 +1494,8 @@ class VideoCanvas(InkCanvas):
     def _paint_crop(self, painter: QPainter) -> None:
         whole = self.video_rect()
         kept = QRectF(
-            self._to_widget(self._cropping.topLeft()),
-            self._to_widget(self._cropping.bottomRight()),
+            self.to_widget(self._cropping.topLeft()),
+            self.to_widget(self._cropping.bottomRight()),
         )
         outside = QPainterPath()
         outside.addRect(whole)
@@ -1530,13 +1530,13 @@ class VideoCanvas(InkCanvas):
     def _has_frame(self) -> bool:
         return self._frame is not None and not self._frame.isNull()
 
-    def _document(self) -> QImage:
+    def document(self) -> QImage:
         return self._frame if self._frame is not None else QImage()
 
     def document_rect(self) -> QRectF:
         # All of the picture, the cropped-off part too: marks are in pixels
         # of the whole of it.
-        shown, view, scale = self.video_rect(), self._view(), self._scale()
+        shown, view, scale = self.video_rect(), self._view(), self.scale()
         return QRectF(
             shown.topLeft() - QPointF(view.topLeft()) * scale,
             QSizeF(self._source_size) * scale,
@@ -1544,7 +1544,7 @@ class VideoCanvas(InkCanvas):
 
     # -- geometry -------------------------------------------------------
 
-    def _scale(self) -> float:
+    def scale(self) -> float:
         if self._source_size.isEmpty():
             return 1.0
         available_w = max(1, self.width() - 2 * _CANVAS_MARGIN)
@@ -1560,7 +1560,7 @@ class VideoCanvas(InkCanvas):
         """Where the picture is on the canvas: the part of it that shows."""
         if self._source_size.isEmpty():
             return QRectF()
-        scale = self._scale()
+        scale = self.scale()
         width = self._view().width() * scale
         height = self._view().height() * scale
         middle = (self.height() + _CANVAS_MARGIN - self._floor) / 2
@@ -3835,7 +3835,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             span = None
         mark = self.canvas.selected
         if span != mark.span:
-            self.canvas.replace_selected(replace(mark, span=span), merging=merging)
+            self.canvas.selection.replace(replace(mark, span=span), merging=merging)
 
     def _copy_document(self) -> None:
         self.copy_file()
@@ -4049,16 +4049,16 @@ class PlayerWindow(AnnotationTools, WinWindow):
             self.canvas.height() - self.transport.y()
             + 2 * tokens.WinMetric.REVIEW_BAR_BOTTOM + self._bar.sizeHint().height()
         )
-        for widget in (self._bar, self._tool_hint, self._style_popover, self._toast,
-                       *self._family_menus.values()):
+        for widget in (self._bar, self.hint.strip, self.styling.popover, self._toast,
+                       *self.bar_menus.families.values()):
             widget.raise_()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self._hide_menus()
         self._place_floating()
-        if hasattr(self, "_tool_hint"):
-            self._sync_tool_hint()
+        if hasattr(self, "hint"):
+            self.hint.sync()
         self._elide_path()
         self._fit_status()
 
@@ -4177,7 +4177,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         if self._handle_tool_key(event):
             event.accept()
             return
-        if self.canvas.has_active_label():
+        if self.canvas.labels.is_active():
             # What the field has no use for is not the window's either.
             return
         actions = {
@@ -4351,7 +4351,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._close_menu()
         if self._export_busy:
             return
-        self.canvas.commit_text()
+        self.canvas.labels.commit()
         self._end_crop(apply=True)
         reason = self._export_unavailable().get(self._format)
         if reason:
@@ -4506,7 +4506,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         if self._export_busy:
             self._set_status("Wait for the export to finish first", ok=False)
             return
-        self.canvas.commit_text()
+        self.canvas.labels.commit()
         self._end_crop(apply=True)
         if not self._saved and self._format != "frame":
             # An edit that has not been written anywhere. Copying the

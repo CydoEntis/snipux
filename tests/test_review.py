@@ -18,14 +18,14 @@ from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from snipux import annotate
 from snipux import output as output_module
-from snipux import review as review_module
 from snipux import setup_desktop, shapes
 from snipux.design import tokens
 from snipux.marks import MarkStore, session_styles
-from snipux.overlay import FloatingBar
-from snipux.review import ImageCanvas, ReviewWindow
+from snipux.review import ReviewWindow, saving
+from snipux.review import window as review_module
+from snipux.review.canvas import ImageCanvas
+from snipux.toolbar import FloatingBar
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -95,19 +95,19 @@ class TestStatusAndPath:
     def test_a_saved_snip_reads_saved(self, tmp_path):
         window = ReviewWindow(make_image(), saved_path=tmp_path / "shot.png")
 
-        assert "Saved" in window._status.text()
+        assert "Saved" in window.footer_bar.status.text()
 
     def test_a_copied_snip_says_it_is_not_on_disk(self):
         # The distinction that matters: a copied snip is one clipboard write
         # away from being gone.
         window = ReviewWindow(make_image())
 
-        assert "not saved" in window._status.text().lower()
+        assert "not saved" in window.footer_bar.status.text().lower()
 
     def test_paths_under_home_are_shown_relative_to_it(self):
         path = Path.home() / "Pictures" / "snipux" / "shot.png"
 
-        displayed = ReviewWindow._display_path(path)
+        displayed = output_module.display_path(path)
 
         assert displayed == f"~{os.sep}Pictures{os.sep}snipux{os.sep}shot.png"
 
@@ -118,7 +118,7 @@ class TestStatusAndPath:
         # `relative_to()` supply the platform's own separator for the rest,
         # spelling one path two ways in the label whose only job is saying
         # where the file is.
-        displayed = ReviewWindow._display_path(
+        displayed = output_module.display_path(
             Path.home() / "Pictures" / "snipux" / "shot.png"
         )
 
@@ -126,10 +126,10 @@ class TestStatusAndPath:
         assert foreign not in displayed
 
     def test_show_in_folder_is_disabled_until_there_is_a_file(self, tmp_path):
-        assert not ReviewWindow(make_image())._folder_button.isEnabled()
+        assert not ReviewWindow(make_image()).footer_bar.folder_button.isEnabled()
         assert ReviewWindow(
             make_image(), saved_path=tmp_path / "shot.png"
-        )._folder_button.isEnabled()
+        ).footer_bar.folder_button.isEnabled()
 
 
 class TestZoomCluster:
@@ -147,22 +147,22 @@ class TestZoomCluster:
     def test_clicking_plus_actually_enlarges_the_drawn_image(self):
         window = ReviewWindow(make_image(400, 300))
         window.resize(1000, 700)
-        before = window._canvas.image_rect().width()
+        before = window._canvas.document_rect().width()
 
         QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
 
         assert window._canvas.zoom == 120
-        assert window._canvas.image_rect().width() > before
+        assert window._canvas.document_rect().width() > before
 
     def test_clicking_minus_actually_shrinks_the_drawn_image(self):
         window = ReviewWindow(make_image(400, 300))
         window.resize(1000, 700)
-        before = window._canvas.image_rect().width()
+        before = window._canvas.document_rect().width()
 
         QTest.mouseClick(window._zoom_badge._minus, Qt.MouseButton.LeftButton)
 
         assert window._canvas.zoom == 80
-        assert window._canvas.image_rect().width() < before
+        assert window._canvas.document_rect().width() < before
 
     def test_it_steps_by_the_amount_the_design_specifies(self):
         _low, _high, step = tokens.WinMetric.ZOOM_STEPS
@@ -319,7 +319,7 @@ class TestAnnotateMode:
             shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
         )
 
-        assert "Edited" in window._status.text()
+        assert "Edited" in window.footer_bar.status.text()
 
     def test_undo_and_redo_run_through_the_shared_store(self):
         window = ReviewWindow(make_image())
@@ -348,7 +348,7 @@ class TestImageCoordinates:
 
     def test_the_centre_of_the_widget_is_the_centre_of_the_image(self):
         canvas = self._canvas()
-        rect = canvas.image_rect()
+        rect = canvas.document_rect()
 
         centre = canvas.to_image(rect.center())
 
@@ -371,7 +371,7 @@ class TestImageCoordinates:
 
         for zoom in (60, 100, 160):
             canvas.set_zoom(zoom)
-            centre = canvas.to_image(canvas.image_rect().center())
+            centre = canvas.to_image(canvas.document_rect().center())
             assert centre.x() == pytest.approx(400, abs=1)
 
     def test_zoom_is_clamped_to_the_range_the_design_offers(self):
@@ -432,12 +432,12 @@ class TestExport:
         window._store.add(
             shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
         )
-        assert "Edited" in window._status.text()
+        assert "Edited" in window.footer_bar.status.text()
 
         window.save_as(tmp_path / "shot.png")
 
-        assert "Saved" in window._status.text()
-        assert window._folder_button.isEnabled()
+        assert "Saved" in window.footer_bar.status.text()
+        assert window.footer_bar.folder_button.isEnabled()
 
     def test_copy_clears_the_dirty_state(self):
         window = ReviewWindow(make_image(64, 64))
@@ -447,7 +447,7 @@ class TestExport:
 
         window.copy()
 
-        assert "Edited" not in window._status.text()
+        assert "Edited" not in window.footer_bar.status.text()
 
     def test_the_export_carries_the_ink(self, tmp_path):
         # Marks are already in image coordinates, so the export needs no
@@ -488,7 +488,7 @@ class TestSave:
         assert result == target
         reloaded = QImage(str(target))
         assert (reloaded.width(), reloaded.height()) == (40, 30)
-        assert "Saved" in window._status.text()
+        assert "Saved" in window.footer_bar.status.text()
 
     def test_with_nothing_saved_yet_falls_through_to_save_as(self):
         window = ReviewWindow(make_image())
@@ -523,13 +523,13 @@ class TestSave:
         monkeypatch.setattr(setup_desktop, "load_save_folder", lambda: tmp_path)
         window = ReviewWindow(make_image(), saved_path=Path("/elsewhere/friend.gif"))
 
-        assert window._suggested_path() == tmp_path / "snip.png"
+        assert saving.suggested_path(window.document_path) == tmp_path / "snip.png"
 
     def test_save_as_suggests_the_original_path_for_a_png(self, tmp_path):
         target = tmp_path / "shot.png"
         window = ReviewWindow(make_image(), saved_path=target)
 
-        assert window._suggested_path() == target
+        assert saving.suggested_path(window.document_path) == target
 
 
 class _FakeDropEvent:
@@ -687,13 +687,13 @@ class TestTheImageEditorOnItsOwn:
 
         assert window.title_label.text() == "Image Editor"
         assert window._pages.currentWidget() is window._empty
-        assert window._open_button.isEnabled()
+        assert window.footer_bar.open_button.isEnabled()
         for button in (
-            window._copy_button,
-            window._save_button,
-            window._save_as_button,
+            window.footer_bar.copy_button,
+            window.footer_bar.save_button,
+            window.footer_bar.save_as_button,
             window._annotate_button,
-            window._folder_button,
+            window.footer_bar.folder_button,
         ):
             assert not button.isEnabled()
 
@@ -707,7 +707,7 @@ class TestTheImageEditorOnItsOwn:
         window = ReviewWindow(make_image(40, 30))
 
         assert window._pages.currentWidget() is window._canvas
-        assert window._copy_button.isEnabled()
+        assert window.footer_bar.copy_button.isEnabled()
 
     def test_a_dropped_file_fills_the_empty_editor(self, tmp_path):
         window = ReviewWindow()
@@ -718,8 +718,8 @@ class TestTheImageEditorOnItsOwn:
 
         assert window._pages.currentWidget() is window._canvas
         assert window.title_label.text() == "shared.png"
-        assert window._copy_button.isEnabled()
-        assert window._folder_button.isEnabled()
+        assert window.footer_bar.copy_button.isEnabled()
+        assert window.footer_bar.folder_button.isEnabled()
 
     def test_a_hovering_file_lights_the_drop_zone(self, tmp_path):
         window = ReviewWindow()
@@ -767,7 +767,7 @@ class TestOpenAnotherImage:
             QFileDialog, "getOpenFileName", lambda *a, **k: (str(target), "")
         )
 
-        window._open_button.click()
+        window.footer_bar.open_button.click()
 
         assert window.title_label.text() == "next.png"
 
@@ -775,7 +775,7 @@ class TestOpenAnotherImage:
         window = ReviewWindow(make_image(100, 100))
         monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: ("", ""))
 
-        window._open_button.click()
+        window.footer_bar.open_button.click()
 
         assert window.title_label.text() == "Unsaved snip"
         assert window._canvas._image.width() == 100
@@ -814,24 +814,24 @@ class TestEveryToolSurvivesAPaint:
         # Painting it would raise; it has to go through the composite.
         window = self._drawn("blur")
 
-        composite = window._canvas._composited()
+        composite = window._canvas.ink.composited()
 
         assert composite is not window._canvas._image
 
     def test_the_composite_is_cached_between_paints(self):
         # Re-sampling every obscuring mark on every frame would stall.
         window = self._drawn("blur")
-        first = window._canvas._composited()
+        first = window._canvas.ink.composited()
 
-        assert window._canvas._composited() is first
+        assert window._canvas.ink.composited() is first
 
     def test_the_composite_is_recomputed_when_marks_change(self):
         window = self._drawn("blur")
-        first = window._canvas._composited()
+        first = window._canvas.ink.composited()
 
         window._store.undo()
 
-        assert window._canvas._composited() is not first
+        assert window._canvas.ink.composited() is not first
 
 
 class TestTheStylePopoverIsReachable:
@@ -869,24 +869,24 @@ class TestTheStylePopoverIsReachable:
 
         window._bar.select_tool("pen")
 
-        assert not window._style_popover.isVisibleTo(window._canvas)
+        assert not window.styling.popover.isVisibleTo(window._canvas)
 
     def test_the_style_dot_opens_it_for_the_active_tool(self):
         window = self._opened("pen")
 
-        assert window._style_popover.isVisibleTo(window._canvas)
-        assert window._style_popover.sections() == ["color", "size"]
+        assert window.styling.popover.isVisibleTo(window._canvas)
+        assert window.styling.popover.sections() == ["color", "size"]
         assert window._bar._style_dot.is_open
 
     def test_for_a_redaction_it_offers_the_strength_alone(self):
         window = self._opened("blur")
 
-        assert window._style_popover.sections() == ["strength"]
+        assert window.styling.popover.sections() == ["strength"]
 
     def test_the_eraser_does_not_open_it(self):
         window = self._opened("eraser")
 
-        assert not window._style_popover.isVisibleTo(window._canvas)
+        assert not window.styling.popover.isVisibleTo(window._canvas)
 
     def test_it_opens_above_the_bar(self):
         window = ReviewWindow(make_image(900, 600))
@@ -897,12 +897,12 @@ class TestTheStylePopoverIsReachable:
 
         window._toggle_style()
 
-        assert window._style_popover.isVisible()
-        assert window._style_popover.geometry().bottom() < window._bar.geometry().top()
+        assert window.styling.popover.isVisible()
+        assert window.styling.popover.geometry().bottom() < window._bar.geometry().top()
 
     def test_it_stays_open_across_picks_and_keys(self):
         window = self._opened("rect")
-        popover = window._style_popover
+        popover = window.styling.popover
 
         QTest.mouseClick(popover._swatch_buttons[tokens.INK_SWATCHES[2][1]], Qt.MouseButton.LeftButton)
         QTest.mouseClick(popover._fill_button, Qt.MouseButton.LeftButton)
@@ -913,7 +913,7 @@ class TestTheStylePopoverIsReachable:
     def test_the_stroke_slider_sets_the_next_marks_stroke(self):
         window = self._opened("pen")
 
-        window._style_popover._size_slider.setValue(22)
+        window.styling.popover._size_slider.setValue(22)
 
         assert self._drag(window, "pen").stroke_width == 22
 
@@ -921,15 +921,15 @@ class TestTheStylePopoverIsReachable:
         window = self._opened("rect")
         _name, hex_colour = tokens.INK_SWATCHES[5]
 
-        QTest.mouseClick(window._style_popover._swatch_buttons[hex_colour], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.styling.popover._swatch_buttons[hex_colour], Qt.MouseButton.LeftButton)
 
         assert self._drag(window, "rect").colour == QColor(hex_colour)
 
     def test_a_fill_and_line_pick_reach_the_next_mark(self):
         window = self._opened("ellipse")
 
-        QTest.mouseClick(window._style_popover._fill_button, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(window._style_popover._dash_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.styling.popover._fill_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.styling.popover._dash_button, Qt.MouseButton.LeftButton)
 
         mark = self._drag(window, "ellipse")
         assert (mark.fill, mark.dash) == ("filled", "dashed")
@@ -937,7 +937,7 @@ class TestTheStylePopoverIsReachable:
     def test_a_strength_reaches_the_next_redaction(self):
         window = self._opened("pixelate")
 
-        window._style_popover._strength_slider.setValue(14)
+        window.styling.popover._strength_slider.setValue(14)
 
         assert self._drag(window, "pixelate").strength == 14
 
@@ -945,21 +945,21 @@ class TestTheStylePopoverIsReachable:
         window = self._opened("pen")
         _name, red = tokens.INK_SWATCHES[1]
 
-        QTest.mouseClick(window._style_popover._swatch_buttons[red], Qt.MouseButton.LeftButton)
-        window._style_popover._size_slider.setValue(11)
+        QTest.mouseClick(window.styling.popover._swatch_buttons[red], Qt.MouseButton.LeftButton)
+        window.styling.popover._size_slider.setValue(11)
 
         assert (window._bar._style_dot.style.colour, window._bar._style_dot.style.size) == (red, 11)
 
     def test_the_style_keys_work_while_editing(self):
         window = self._editing()
         window._bar.select_tool("arrow")
-        seed = window._styles.of("arrow")
+        seed = window.styling.styles.of("arrow")
 
         QTest.keyClick(window, Qt.Key.Key_2)
         QTest.keyClick(window, Qt.Key.Key_BracketRight)
         QTest.keyClick(window, Qt.Key.Key_D)
 
-        style = window._styles.of("arrow")
+        style = window.styling.styles.of("arrow")
         assert (style.colour, style.size, style.dash) == (
             tokens.INK_SWATCHES[1][1], seed.size + 1, "dashed"
         )
@@ -967,11 +967,11 @@ class TestTheStylePopoverIsReachable:
     def test_the_style_keys_do_nothing_while_not_editing(self):
         window = ReviewWindow(make_image())
         window._bar.select_tool("pen")
-        before = window._styles.of("pen")
+        before = window.styling.styles.of("pen")
 
         QTest.keyClick(window, Qt.Key.Key_2)
 
-        assert window._styles.of("pen") == before
+        assert window.styling.styles.of("pen") == before
 
     def test_it_draws_with_the_style_the_overlay_left_for_the_session(self):
         session_styles.update("pen", colour="#123456", size=9)
@@ -986,7 +986,7 @@ class TestTheStylePopoverIsReachable:
 
         window._set_annotating(False)
 
-        assert not window._style_popover.isVisibleTo(window._canvas)
+        assert not window.styling.popover.isVisibleTo(window._canvas)
         assert not window._bar._style_dot.is_open
 
 
@@ -1022,15 +1022,15 @@ class TestTextTool:
 
         window._canvas.mousePressEvent(_press(window._canvas, 500, 300))
 
-        assert window._canvas._text_editor.field is not None
+        assert window._canvas.labels.editor.field is not None
         assert len(window._store) == 0
 
     def test_typing_then_finishing_commits_a_text_mark(self):
         window = self._editing()
         window._canvas.mousePressEvent(_press(window._canvas, 500, 300))
 
-        window._canvas._text_editor.field.setText("hello")
-        window._canvas._text_editor.commit()
+        window._canvas.labels.editor.field.setText("hello")
+        window._canvas.labels.editor.commit()
 
         assert len(window._store) == 1
         assert window._store.marks[0].text == "hello"
@@ -1039,13 +1039,13 @@ class TestTextTool:
         window = self._editing()
         canvas = window._canvas
         canvas.mousePressEvent(_press(canvas, 500, 300))
-        canvas._text_editor.field.setText("one")
-        canvas._text_editor.commit()
+        canvas.labels.editor.field.setText("one")
+        canvas.labels.editor.commit()
 
         canvas.mousePressEvent(_press(canvas, 520, 340))
 
         assert [mark.text for mark in window._store.marks] == ["one"]
-        assert canvas._text_editor.field.text() == ""
+        assert canvas.labels.editor.field.text() == ""
 
     def test_a_label_still_being_typed_is_in_the_picture(self):
         # The bar's Copy takes no focus, so nothing ended the edit and the
@@ -1054,7 +1054,7 @@ class TestTextTool:
         canvas = window._canvas
         bare = canvas.rendered_image()
         canvas.mousePressEvent(_press(canvas, 500, 300))
-        canvas._text_editor.field.setText("hello")
+        canvas.labels.editor.field.setText("hello")
 
         image = canvas.rendered_image()
 
@@ -1068,8 +1068,8 @@ class TestTextTool:
         canvas = window._canvas
 
         canvas.mousePressEvent(_press(canvas, 500, 300))
-        canvas._text_editor.field.setText("x")
-        canvas._text_editor.commit()
+        canvas.labels.editor.field.setText("x")
+        canvas.labels.editor.commit()
 
         expected = canvas.to_image(QPointF(500, 300))
         assert window._store.marks[0].point == expected
@@ -1078,7 +1078,7 @@ class TestTextTool:
         window = self._editing()
         window._canvas.mousePressEvent(_press(window._canvas, 500, 300))
 
-        window._canvas._text_editor.commit()
+        window._canvas.labels.editor.commit()
 
         assert len(window._store) == 0
 
@@ -1088,7 +1088,7 @@ class TestTextTool:
         window = self._editing()
         canvas = window._canvas
         canvas.mousePressEvent(_press(canvas, 400, 250))
-        canvas._text_editor.field.setText("first")
+        canvas.labels.editor.field.setText("first")
 
         canvas.mousePressEvent(_press(canvas, 600, 350))
 
@@ -1099,7 +1099,7 @@ class TestTextTool:
         window = self._editing()
         canvas = window._canvas
         canvas.mousePressEvent(_press(canvas, 400, 250))
-        canvas._text_editor.field.setText("kept")
+        canvas.labels.editor.field.setText("kept")
 
         canvas.set_tool("pen")
         canvas.mousePressEvent(_press(canvas, 500, 300))
@@ -1109,7 +1109,7 @@ class TestTextTool:
     def test_leaving_edit_mode_commits_it(self):
         window = self._editing()
         window._canvas.mousePressEvent(_press(window._canvas, 400, 250))
-        window._canvas._text_editor.field.setText("saved on exit")
+        window._canvas.labels.editor.field.setText("saved on exit")
 
         window._set_annotating(False)
 
@@ -1118,9 +1118,9 @@ class TestTextTool:
     def test_abandon_drops_it_without_committing(self):
         window = self._editing()
         window._canvas.mousePressEvent(_press(window._canvas, 400, 250))
-        window._canvas._text_editor.field.setText("discarded")
+        window._canvas.labels.editor.field.setText("discarded")
 
-        window._canvas.abandon_text()
+        window._canvas.labels.abandon()
 
         assert len(window._store) == 0
 
@@ -1128,8 +1128,8 @@ class TestTextTool:
         window = self._editing()
         canvas = window._canvas
         canvas.mousePressEvent(_press(canvas, 500, 300))
-        canvas._text_editor.field.setText("exported")
-        canvas._text_editor.commit()
+        canvas.labels.editor.field.setText("exported")
+        canvas.labels.editor.commit()
 
         target = window.save_as(tmp_path / "with-text.png")
 
@@ -1162,8 +1162,8 @@ class TestCalloutInReviewWindow:
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
 
         assert len(window._store) == 0
-        assert canvas._text_editor.field is not None
-        assert not canvas._text_editor.field.isHidden()
+        assert canvas.labels.editor.field is not None
+        assert not canvas.labels.editor.field.isHidden()
 
     def test_typing_then_finishing_commits_one_callout_mark(self):
         window = self._editing()
@@ -1172,8 +1172,8 @@ class TestCalloutInReviewWindow:
         canvas.mouseMoveEvent(_move(canvas, 500, 380))
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
 
-        canvas._text_editor.field.setText("hello")
-        canvas._text_editor.commit()
+        canvas.labels.editor.field.setText("hello")
+        canvas.labels.editor.commit()
 
         assert len(window._store) == 1
         mark = window._store.marks[0]
@@ -1187,7 +1187,7 @@ class TestCalloutInReviewWindow:
         canvas.mouseMoveEvent(_move(canvas, 500, 380))
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
 
-        canvas._text_editor.commit()
+        canvas.labels.editor.commit()
 
         assert len(window._store) == 1
         assert window._store.marks[0].text == ""
@@ -1198,8 +1198,8 @@ class TestCalloutInReviewWindow:
         canvas.mousePressEvent(_press(canvas, 400, 300))
         canvas.mouseMoveEvent(_move(canvas, 500, 380))
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-        canvas._text_editor.field.setText("hello")
-        canvas._text_editor.commit()
+        canvas.labels.editor.field.setText("hello")
+        canvas.labels.editor.commit()
         assert len(window._store) == 1
 
         window._store.undo()
@@ -1217,8 +1217,8 @@ class TestCalloutInReviewWindow:
 
         canvas.grab()  # while the field is open and nothing is committed yet
 
-        canvas._text_editor.field.setText("hi")
-        canvas._text_editor.commit()
+        canvas.labels.editor.field.setText("hi")
+        canvas.labels.editor.commit()
         canvas.grab()  # and again once it is a real mark
 
         assert len(window._store) == 1
@@ -1229,10 +1229,10 @@ class TestCalloutInReviewWindow:
         canvas.mousePressEvent(_press(canvas, 400, 300))
         canvas.mouseMoveEvent(_move(canvas, 500, 380))
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-        canvas._text_editor.field.hide()  # it lies over the body
+        canvas.labels.editor.field.hide()  # it lies over the body
 
         pending = canvas.grab().toImage()
-        canvas._pending_callout = None
+        canvas.labels.pending_callout = None
 
         assert canvas.grab().toImage() != pending
 
@@ -1243,10 +1243,10 @@ class TestCalloutInReviewWindow:
         canvas.mouseMoveEvent(_move(canvas, 500, 380))
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
 
-        canvas.abandon_text()
+        canvas.labels.abandon()
 
         assert [type(mark) for mark in window._store.marks] == [shapes.Callout]
-        assert canvas._pending_callout is None
+        assert canvas.labels.pending_callout is None
 
 
 class TestThePopoverFollowsTheTool:
@@ -1260,9 +1260,9 @@ class TestThePopoverFollowsTheTool:
 
         QTest.keyClick(window, Qt.Key.Key_T)
 
-        assert window._style_popover.tool == "text"
-        assert window._style_popover.isVisibleTo(window._canvas)
-        assert window._style_popover._size_slider.toolTip() == "Text size — [ ]"
+        assert window.styling.popover.tool == "text"
+        assert window.styling.popover.isVisibleTo(window._canvas)
+        assert window.styling.popover._size_slider.toolTip() == "Text size — [ ]"
 
 
 class TestEveryToolIsNamedOnScreen:
@@ -1282,18 +1282,18 @@ class TestEveryToolIsNamedOnScreen:
         window = self._editing()
 
         window._bar.select_tool("eraser")
-        window._sync_tool_hint()
+        window.hint.sync()
 
-        assert window._tool_hint.isVisibleTo(window._canvas)
-        assert window._tool_hint._pill._text_label.text() == "Eraser"
+        assert window.hint.strip.isVisibleTo(window._canvas)
+        assert window.hint.strip._pill._text_label.text() == "Eraser"
 
     def test_the_eraser_says_what_it_does(self):
         window = self._editing()
 
         window._bar.select_tool("eraser")
-        window._sync_tool_hint()
+        window.hint.sync()
 
-        assert window._tool_hint._hint.text() == tokens.TOOL_HINTS["eraser"]
+        assert window.hint.strip._hint.text() == tokens.TOOL_HINTS["eraser"]
 
     def test_a_draw_tool_is_named_too_until_the_style_popover_opens(self):
         # The strip names every tool, and gives way to the popover rather
@@ -1301,26 +1301,26 @@ class TestEveryToolIsNamedOnScreen:
         window = self._editing()
         window._bar.select_tool("pen")
 
-        assert window._tool_hint.isVisibleTo(window._canvas)
-        assert window._tool_hint._pill._text_label.text() == "Pen"
+        assert window.hint.strip.isVisibleTo(window._canvas)
+        assert window.hint.strip._pill._text_label.text() == "Pen"
 
         window._toggle_style()
 
-        assert not window._tool_hint.isVisibleTo(window._canvas)
-        assert window._style_popover.isVisibleTo(window._canvas)
+        assert not window.hint.strip.isVisibleTo(window._canvas)
+        assert window.styling.popover.isVisibleTo(window._canvas)
 
         window._toggle_style()
 
-        assert window._tool_hint.isVisibleTo(window._canvas)
+        assert window.hint.strip.isVisibleTo(window._canvas)
 
     def test_leaving_edit_mode_puts_the_strip_away(self):
         window = self._editing()
         window._bar.select_tool("eraser")
-        window._sync_tool_hint()
+        window.hint.sync()
 
         window._set_annotating(False)
 
-        assert not window._tool_hint.isVisibleTo(window._canvas)
+        assert not window.hint.strip.isVisibleTo(window._canvas)
 
 
 class TestToolButtonsCarryTooltips:
@@ -1433,7 +1433,7 @@ class TestFamilySlots:
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
         QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 
-        assert window._family_menus["shapes"].isVisibleTo(window._canvas)
+        assert window.bar_menus.families["shapes"].isVisibleTo(window._canvas)
         assert window._bar.active_tool == "rect"
 
     def test_clicking_it_once_more_closes_the_menu(self):
@@ -1443,7 +1443,7 @@ class TestFamilySlots:
         for _ in range(3):
             QTest.mouseClick(button, Qt.MouseButton.LeftButton)
 
-        assert not window._family_menus["shapes"].isVisibleTo(window._canvas)
+        assert not window.bar_menus.families["shapes"].isVisibleTo(window._canvas)
         assert window._bar.active_tool == "rect"
 
     def test_the_notch_opens_the_family_menu(self):
@@ -1453,17 +1453,17 @@ class TestFamilySlots:
         QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
 
         assert window._bar.active_tool == "blur", "the first click arms, wherever it lands"
-        assert not window._family_menus["redact"].isVisibleTo(window._canvas)
+        assert not window.bar_menus.families["redact"].isVisibleTo(window._canvas)
 
         QTest.mouseClick(notch, Qt.MouseButton.LeftButton)
 
-        assert window._family_menus["redact"].isVisibleTo(window._canvas)
+        assert window.bar_menus.families["redact"].isVisibleTo(window._canvas)
 
     def test_a_row_arms_its_sibling_and_the_slot_shows_it(self):
         window = self._editing()
         window._bar.select_tool("rect")
         QTest.mouseClick(window._bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
-        menu = window._family_menus["shapes"]
+        menu = window.bar_menus.families["shapes"]
 
         QTest.mouseClick(menu._rows["ellipse"], Qt.MouseButton.LeftButton)
 
@@ -1488,8 +1488,8 @@ class TestFamilySlots:
 
         QApplication.sendEvent(canvas, _press(canvas, 400, 300))
 
-        assert not window._family_menus["shapes"].isVisibleTo(canvas)
-        assert canvas._in_progress is not None
+        assert not window.bar_menus.families["shapes"].isVisibleTo(canvas)
+        assert canvas.drawing.stroke is not None
 
     @pytest.mark.parametrize(
         "key,tool",
@@ -1532,11 +1532,11 @@ class TestHoverNamesTheTool:
         window.resize(1020, 700)
         window._set_annotating(True)
         window._bar.select_tool("pen")
-        window._sync_tool_hint()
+        window.hint.sync()
 
         window._bar._tool_buttons["eraser"].hovered.emit("eraser")
 
-        assert window._tool_hint._pill._text_label.text() == "Eraser"
+        assert window.hint.strip._pill._text_label.text() == "Eraser"
         assert window._bar.active_tool == "pen", "hovering must not arm anything"
 
     def test_hovering_leaves_an_open_style_popover_alone(self):
@@ -1548,11 +1548,11 @@ class TestHoverNamesTheTool:
         window._toggle_style()
 
         window._bar._tool_buttons["eraser"].hovered.emit("eraser")
-        on_hover = window._tool_hint.isVisibleTo(window._canvas)
+        on_hover = window.hint.strip.isVisibleTo(window._canvas)
         window._bar._tool_buttons["eraser"].unhovered.emit()
 
         assert not on_hover
-        assert window._style_popover.isVisibleTo(window._canvas)
+        assert window.styling.popover.isVisibleTo(window._canvas)
 
 
 class TestCopyConfirms:
@@ -1621,9 +1621,9 @@ class TestLabelsAreClickableAndNotBlackBoxes:
         window.resize(1020, 700)
         window._set_annotating(True)
 
-        window._canvas._text_editor.begin(QPointF(200, 200), QColor("#e3ff4f"), 6)
+        window._canvas.labels.editor.begin(QPointF(200, 200), QColor("#e3ff4f"), 6)
 
-        style = window._canvas._text_editor.field.styleSheet()
+        style = window._canvas.labels.editor.field.styleSheet()
         assert "background: rgba(" in style, "an unstyled QLineEdit paints an opaque box"
         assert "border-radius" in style
 
@@ -1657,8 +1657,8 @@ class TestEraserSweeps:
             window._store.add(self._pen_at(x, 200))
         assert len(window._store) == 3
 
-        start = canvas.image_rect().topLeft()
-        scale = canvas._scale()
+        start = canvas.document_rect().topLeft()
+        scale = canvas.scale()
         canvas.mousePressEvent(
             _press(canvas, start.x() + 100 * scale, start.y() + 200 * scale)
         )
@@ -1676,8 +1676,8 @@ class TestEraserSweeps:
         window = self._editing()
         canvas = window._canvas
         window._store.add(self._pen_at(100, 200))
-        start = canvas.image_rect().topLeft()
-        scale = canvas._scale()
+        start = canvas.document_rect().topLeft()
+        scale = canvas.scale()
         canvas.mousePressEvent(_press(canvas, start.x() + 400 * scale, start.y() + 50 * scale))
         canvas.mouseReleaseEvent(_release(canvas, start.x() + 400 * scale, start.y() + 50 * scale))
 
@@ -1719,8 +1719,8 @@ class TestToastClearsTheBar:
         window._set_annotating(True)
         window._bar.select_tool("pen")
         window._toggle_style()
-        popover = window._style_popover.geometry()
-        assert window._style_popover.isVisible()
+        popover = window.styling.popover.geometry()
+        assert window.styling.popover.isVisible()
 
         window.copy()
 
@@ -1759,7 +1759,7 @@ class TestADragEndsWithoutItsRelease:
 
         canvas.mouseMoveEvent(_hover(canvas, 700, 500))
 
-        assert canvas._in_progress is None
+        assert canvas.drawing.stroke is None
         assert len(window._store) == 1
         # As the drag stood at its last move, not where the pointer went on to.
         assert window._store.marks[0].end == canvas.to_image(QPointF(500, 380))
@@ -1788,7 +1788,7 @@ class TestADragEndsWithoutItsRelease:
 
         QApplication.sendEvent(canvas, QEvent(QEvent.Type.WindowDeactivate))
 
-        assert canvas._in_progress is None
+        assert canvas.drawing.stroke is None
         assert len(window._store) == 1
 
 
@@ -1859,7 +1859,7 @@ class TestTheHighlighterSnapsToTextHere:
         canvas = window._canvas
         canvas.resize(1020, 600)
         window._bar.select_tool("highlighter")
-        rect = canvas.image_rect()
+        rect = canvas.document_rect()
         scale = rect.width() / 600
 
         def on_screen(x, y):
@@ -2016,7 +2016,7 @@ class TestTwoSpotlightsPreviewAsTheySave:
                 )
             )
 
-        shown = window._canvas._composited()
+        shown = window._canvas.ink.composited()
         saved = window._canvas.rendered_image()
 
         for point in ((70, 70), (230, 230), (150, 150)):
@@ -2044,7 +2044,7 @@ class TestABlurPreviewsAsItSaves:
         shown = canvas.grab().toImage().scaled(396, 296)
         saved = canvas.rendered_image()
 
-        left, top = canvas.image_rect().topLeft().toPoint().x(), canvas.image_rect().top()
+        left, top = canvas.document_rect().topLeft().toPoint().x(), canvas.document_rect().top()
         for x, y in ((40, 40), (20, 60), (65, 110), (200, 150)):
             got, want = shown.pixelColor(left + x, round(top) + y), saved.pixelColor(x, y)
             assert all(
@@ -2065,9 +2065,9 @@ class TestTheEyedropper:
 
     def test_a_click_copies_the_colour_under_it_and_draws_nothing(self, monkeypatch):
         copied = []
-        monkeypatch.setattr(annotate.output, "copy_text_to_clipboard", copied.append)
+        monkeypatch.setattr(output_module, "copy_text_to_clipboard", copied.append)
         window = self._window()
-        centre = window._canvas.image_rect().center()
+        centre = window._canvas.document_rect().center()
 
         window._canvas.mousePressEvent(_press(window._canvas, centre.x(), centre.y()))
 
@@ -2077,9 +2077,9 @@ class TestTheEyedropper:
 
     def test_off_the_picture_there_is_no_colour(self, monkeypatch):
         copied = []
-        monkeypatch.setattr(annotate.output, "copy_text_to_clipboard", copied.append)
+        monkeypatch.setattr(output_module, "copy_text_to_clipboard", copied.append)
         window = self._window()
-        edge = window._canvas.image_rect().topLeft()
+        edge = window._canvas.document_rect().topLeft()
 
         window._canvas.mousePressEvent(_press(window._canvas, edge.x() - 1, edge.y() + 5))
 
@@ -2110,7 +2110,7 @@ class TestSelectingAMark:
 
     @staticmethod
     def _at(window, x, y):
-        return window._canvas._to_widget(QPointF(x, y))
+        return window._canvas.to_widget(QPointF(x, y))
 
     def _click(self, window, x, y):
         point = self._at(window, x, y)
@@ -2212,15 +2212,15 @@ class TestSelectingAMark:
 
     def test_the_popover_styles_the_mark_and_not_the_tool(self, window):
         self._box(window)
-        before = window._styles.of("rect")
+        before = window.styling.styles.of("rect")
         self._click(window, 100, 180)
 
-        window._mark_styles.update("rect", colour="#00ff00", size=11)
-        window._on_style_changed("rect")
+        window.styling.mark_styles.update("rect", colour="#00ff00", size=11)
+        window.styling.on_changed("rect")
 
         mark = window._store.marks[0]
         assert mark.colour == QColor("#00ff00") and mark.stroke_width == 11
-        assert window._styles.of("rect") == before
+        assert window.styling.styles.of("rect") == before
 
     def test_the_dot_shows_the_marks_style(self, window):
         self._box(window)
@@ -2262,7 +2262,7 @@ class TestSelectingAMark:
         point = self._at(window, middle.x(), middle.y()).toPoint()
 
         QTest.mouseDClick(window._canvas, Qt.MouseButton.LeftButton, pos=point)
-        editor = window._canvas._text_editor
+        editor = window._canvas.labels.editor
         assert editor.field.text() == "one"
         editor.field.setText("two")
         editor.commit()
@@ -2271,13 +2271,13 @@ class TestSelectingAMark:
 
     def test_escape_keeps_the_words_there_were(self, window):
         mark = self._box(window, shapes.Callout, text="one")
-        window._canvas.select(mark)
+        window._canvas.selection.select(mark)
 
-        window._canvas._retype(mark)
-        window._canvas._text_editor.field.setText("two")
-        window._canvas._text_editor.abandon()
+        window._canvas.labels.retype(mark)
+        window._canvas.labels.editor.field.setText("two")
+        window._canvas.labels.editor.abandon()
 
-        assert window._store.marks[0] is mark and window._canvas._retyped is None
+        assert window._store.marks[0] is mark and window._canvas.labels.retyped is None
 
     def test_the_outline_is_in_no_export(self, window):
         self._box(window)

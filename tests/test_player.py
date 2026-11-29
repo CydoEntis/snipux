@@ -1601,7 +1601,7 @@ class TestDrawingOnARecording:
         """A drag between two points of the video's own pixels."""
         canvas = window.canvas
         window._bar.select_tool(tool)
-        start, end = (canvas._to_widget(QPointF(*p)) for p in (start, end))
+        start, end = (canvas.to_widget(QPointF(*p)) for p in (start, end))
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
         canvas.mouseMoveEvent(_drag_to(end))
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
@@ -1650,7 +1650,7 @@ class TestDrawingOnARecording:
 
         for colour in ("#ffffff", "#00ff00"):
             window.canvas.set_frame(_picture(colour))
-            shown = window.canvas._composited()
+            shown = window.canvas.ink.composited()
             assert shown.pixelColor(20, 20) == QColor(tokens.BLACKOUT_FILL)
             assert shown.pixelColor(80, 50) == QColor(colour)
 
@@ -1680,7 +1680,7 @@ class TestDrawingOnARecording:
         window._bar.select_tool("text")
         QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
                          pos=window.canvas.video_rect().center().toPoint())
-        window.canvas._text_editor.field.setText("here")
+        window.canvas.labels.editor.field.setText("here")
 
         window.run_export()
 
@@ -1781,7 +1781,7 @@ class TestWhenAMarkIsThere:
     def mark(self, window):
         mark = _mark(Blackout)
         window._store.add(mark)
-        window.canvas.select(mark)
+        window.canvas.selection.select(mark)
         return mark
 
     @staticmethod
@@ -1837,19 +1837,19 @@ class TestWhenAMarkIsThere:
 
     def test_it_is_on_screen_then_and_only_then(self, window, mark):
         window._set_span(3.0, 5.0)
-        window.canvas.select(None)
+        window.canvas.selection.select(None)
 
         for at, shown in ((2.0, False), (4.0, True), (6.0, False)):
             window.canvas.set_frame(_picture("#ffffff"), at)
             picture = window.canvas.marked_frame()
             assert (picture.pixelColor(20, 20) != QColor("#ffffff")) is shown
-            assert window.canvas._composited().pixelColor(20, 20) == picture.pixelColor(20, 20)
+            assert window.canvas.ink.composited().pixelColor(20, 20) == picture.pixelColor(20, 20)
 
     def test_what_is_not_there_is_not_clicked_or_erased(self, window, mark):
         window._set_span(3.0, 5.0)
-        window.canvas.select(None)
+        window.canvas.selection.select(None)
         window.canvas.set_frame(_picture(), 6.0)
-        middle = window.canvas._to_widget(QPointF(25, 20)).toPoint()
+        middle = window.canvas.to_widget(QPointF(25, 20)).toPoint()
 
         QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton, pos=middle)
         assert window.canvas.selected is None
@@ -1870,7 +1870,7 @@ class TestWhenAMarkIsThere:
     def test_the_row_is_the_marks_only_while_one_is_selected(self, window, mark):
         assert not window.show_from_button.isHidden() and window.mark_in_button.isHidden()
 
-        window.canvas.select(None)
+        window.canvas.selection.select(None)
 
         assert window.show_from_button.isHidden() and not window.mark_in_button.isHidden()
 
@@ -2264,7 +2264,7 @@ class TestCropping:
     def _drag(window, start, end):
         """Between two points of the video's own pixels."""
         canvas = window.canvas
-        start, end = (canvas._to_widget(QPointF(*p)) for p in (start, end))
+        start, end = (canvas.to_widget(QPointF(*p)) for p in (start, end))
         QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
         canvas.mouseMoveEvent(_drag_to(end))
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
@@ -2424,7 +2424,7 @@ class TestCropping:
 
         shot = canvas.grab().toImage()
 
-        corner = canvas._to_widget(QPointF(100, 60)) * shot.devicePixelRatio()
+        corner = canvas.to_widget(QPointF(100, 60)) * shot.devicePixelRatio()
         assert shot.pixelColor(corner.toPoint()) == QColor(tokens.Color.ACCENT)
 
     @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
