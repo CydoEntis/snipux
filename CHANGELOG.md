@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.5.0 — 2026-11-28
+
 ### Added
 
 - **Draw on a recording.** The player has the same Edit button and the same
