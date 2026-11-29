@@ -63,7 +63,10 @@ def _how_to_replace_this_build() -> str:
             "Download the newest snipux .deb and install it over this "
             "one: sudo apt install ./snipux_<version>_amd64.deb"
         )
-    return "Download the newest snipux.exe and run it -- it replaces this copy."
+    return (
+        "Pick Check for updates in the Snipux tray menu, or quit Snipux, then "
+        "download the newest snipux.exe and run it -- it replaces this copy."
+    )
 
 
 def _update_with_pip(run) -> int:

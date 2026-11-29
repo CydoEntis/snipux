@@ -136,6 +136,8 @@ def _settle_in(controller: AppController) -> None:
     # overlay needs it. Once the loop is idle, so the first snip after
     # launch is not the one that pays for it.
     QTimer.singleShot(0, design.font_families)
+    # From the event loop: reaching it is what "it started" means.
+    QTimer.singleShot(0, controller.confirm_update)
 
 
 def run_resident_app(

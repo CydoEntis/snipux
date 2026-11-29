@@ -5,6 +5,15 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **The portable `snipux.exe` updates itself on Windows.** Pick Update to X in
+  the tray, as with the installer and the AppImage: the new version is
+  downloaded, checked, put in place and started. If it does not start, the
+  version you had is put back and Snipux tells you. The version you are on now
+  still has to be replaced by hand once: quit Snipux, then download the new
+  `snipux.exe` and run it.
+
 ### Fixed
 
 - **Save As… works in the editor.** The button reported an internal error.

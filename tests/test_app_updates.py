@@ -29,6 +29,7 @@ from snipux.app import commands
 from snipux.app.commands import main
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.update_command import UPDATE_TARGET, run_update
+from snipux.app.updating import arrival
 from snipux.capture import BackendRegistry
 
 
@@ -981,6 +982,50 @@ class TestRestartingIntoTheUpdate:
         # The update is done; the menu must not offer to install it again.
         assert controller.update_checker.available is None
 
+    def test_an_update_that_would_not_start_leaves_this_one_listening(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, events = self._installed(make_controller, monkeypatch, relaunched=None)
+
+        def would_not_start():
+            raise platform.UpdateError("Windows would not start the update.")
+
+        monkeypatch.setattr(platform.current, "relaunch_after_update", would_not_start)
+        listening = []
+        monkeypatch.setattr(controller._transport, "try_claim", lambda: True)
+        monkeypatch.setattr(
+            controller._transport, "listen", lambda *callbacks: listening.append(1)
+        )
+
+        controller.update_installer.on_downloaded(str(tmp_path / "snipux.exe"))
+
+        assert events[-1] == ("said", "Windows would not start the update.")
+        assert ("quit",) not in events and listening == [1]
+        # Nothing was installed, so it is still there to pick.
+        assert controller.update_checker.available is not None
+
+    def test_what_is_said_about_a_window_kept_open_is_the_platforms(
+        self, make_controller, monkeypatch
+    ):
+        controller, events = self._installed(make_controller, monkeypatch, relaunched=None)
+
+        class KeptOpen:
+            def isVisible(self):
+                return True
+
+            def close(self):
+                return False
+
+        monkeypatch.setattr(controller.editors, "window", KeptOpen())
+        monkeypatch.setattr(
+            platform.current, "update_kept_waiting", lambda version: f"{version} waits."
+        )
+
+        controller.update_restart.restart()
+        controller.editors.window = None
+
+        assert events == [("said", "99.0.0 waits.")]
+
     def test_releasing_the_real_socket_lets_the_next_launch_claim_it(self, qapp):
         name = f"snipux-test-release-{os.getpid()}-{id(self)}"
         old = QLocalSocketTransport(name)
@@ -1004,3 +1049,39 @@ class TestRestartingIntoTheUpdate:
 
         transport.release()
         transport.release()
+
+
+class TestComingUpAfterAnUpdate:
+    @pytest.fixture
+    def later(self, monkeypatch):
+        """What is put off until the updater has ended."""
+        calls = []
+        monkeypatch.setattr(
+            arrival.QTimer, "singleShot", lambda _ms, call: calls.append(call)
+        )
+        return calls
+
+    def test_the_first_start_says_so_and_clears_the_download(self, monkeypatch, later):
+        said = []
+        removed = []
+        monkeypatch.setattr(platform.current, "confirm_update", lambda: True)
+        monkeypatch.setattr(updates, "remove_old_downloads", lambda: removed.append(1))
+
+        arrival.confirm(said.append)
+
+        assert said == [f"Updated to Snipux {__version__}."]
+        assert removed == [], "what installed it is still running from there"
+        for call in later:
+            call()
+        assert removed == [1]
+
+    def test_every_other_start_says_nothing(self, monkeypatch, later):
+        said = []
+        monkeypatch.setattr(platform.current, "confirm_update", lambda: False)
+
+        arrival.confirm(said.append)
+
+        assert said == [] and later == []
+
+    def test_no_platform_has_one_to_confirm_by_default(self):
+        assert platform.Platform.confirm_update(object()) is False

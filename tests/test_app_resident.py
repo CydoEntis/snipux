@@ -304,6 +304,47 @@ class TestRunResidentApp:
             created[0].tray.qt.hide()
 
 
+    def test_an_update_is_confirmed_from_the_event_loop_not_before_it(
+        self, monkeypatch
+    ):
+        # Reaching the loop is what says the new version started; the one
+        # before it is only dropped then.
+        calls = []
+        seen = []
+
+        def run_the_loop(_self):
+            seen.append(list(calls))
+            QApplication.processEvents()
+            return 0
+
+        monkeypatch.setattr(QApplication, "exec", run_the_loop)
+        created = []
+
+        class TrackingAppController(AppController):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                created.append(self)
+
+            # On this one only: another test's launch may still have its own
+            # queued on the application they share.
+            def confirm_update(self):
+                calls.append(True)
+
+            def warm_first_snip(self):
+                pass
+
+        monkeypatch.setattr(resident, "AppController", TrackingAppController)
+
+        try:
+            run_resident_app(
+                registry=BackendRegistry(), transport=FakeTransport(make_transport_state())
+            )
+
+            assert seen == [[]] and calls == [True]
+        finally:
+            created[0].tray.qt.hide()
+
+
 class TestTheQuitTimeUnbindDoesNotOutliveItsTest:
     """`install_hotkey_listener()` leaves `unbind_shortcut` connected to the
     one `QApplication` every test shares. conftest takes it off again after
