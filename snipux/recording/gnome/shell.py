@@ -304,7 +304,7 @@ def _call_screencast_area(connection, shell, rect: QRectF, path: str, options: R
     # Round left/top/right/bottom independently and take the
     # difference for width/height, not independently-rounded
     # width/height, so adjacent regions stay pixel-aligned -- same
-    # reasoning as Frame.crop() in capture.py.
+    # reasoning as Frame.crop().
     left = round(rect.left())
     top = round(rect.top())
     right = round(rect.left() + rect.width())

@@ -11,7 +11,7 @@ class UpdateError(Exception):
 
 
 class UnimplementedPlatformError(NotImplementedError):
-    """Raised by a stub platform implementation (`windows.py`/`darwin.py`
+    """Raised by a stub platform implementation (`windows/`/`darwin.py`
     today) for an operation that platform doesn't support yet. Names both
     the platform and the operation, rather than a bare
     `NotImplementedError` that gives no clue which operation

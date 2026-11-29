@@ -41,7 +41,7 @@ class Capabilities(ABC):
         implemented yet raises `UnimplementedPlatformError` here rather
         than handing back a registry containing a placeholder backend:
         recording has no `--list-backends`-style caller yet that needs a
-        real answer on every platform, and `recording.py` has no
+        real answer on every platform, and `recording` has no
         `UnsupportedPlatformBackend` of its own to construct one from.
         """
 

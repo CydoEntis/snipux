@@ -15,7 +15,7 @@ def rect_to_screen_pixels(rect: QRectF, screen_geometry: QRectF, ratio: float) -
 
     A pure function of its arguments -- no `QScreen` touched -- so the
     crop-rect arithmetic is unit-testable without a display, the same
-    reason `Frame.crop()` in capture.py stays a plain calculation. Same
+    reason `Frame.crop()` stays a plain calculation. Same
     left/top/right/bottom-independently-rounded, width/height-as-difference
     pattern as `Frame.crop()` and `GnomeScreencastBackend
     ._call_screencast_area()`: an independently-rounded width/height can

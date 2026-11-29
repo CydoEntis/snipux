@@ -13,7 +13,7 @@ macOS's own, not Linux's XDG one -- in place of `~/Pictures` via
 change.
 
 `build_capture_registry()` (SNX-86) does not raise, unlike the rest of this
-class -- see `windows.py`'s docstring for why: `--list-backends` and
+class -- see `Platform.build_capture_registry()` for why: `--list-backends` and
 `app.build_default_registry()` both need a real, always-answering registry,
 not an exception. It answers with a registry containing one
 `capture.UnsupportedPlatformBackend`, naming this platform. No real backend
@@ -23,7 +23,7 @@ is constructed here -- that is later work, not this ticket's.
 `build_capture_registry()` is: it raises `UnimplementedPlatformError`
 naming itself and the operation, same as every other method above.
 Recording has no `--list-backends`-style caller yet that needs a real,
-always-answering registry, and `recording.py` has no
+always-answering registry, and `recording` has no
 `UnsupportedPlatformBackend` of its own to hand back one that says so --
 see `Platform.build_recording_registry()`'s own docstring.
 """
@@ -37,7 +37,7 @@ from snipux import capture
 
 from .base import Platform, UnimplementedPlatformError
 
-# Type-only, like `RecorderRegistry`: `capture.py` imports this package at
+# Type-only, like `RecorderRegistry`: the capture package imports this one at
 # its top, so a name imported out of it here could still be undefined.
 if TYPE_CHECKING:
     from snipux.capture import BackendRegistry

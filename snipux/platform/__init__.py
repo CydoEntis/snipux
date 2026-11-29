@@ -66,8 +66,8 @@ def is_windows() -> bool:
     For the few places below the seam -- a backend's own `is_available()`,
     an error message -- that need the answer without a `Platform` object.
     Read live rather than cached, so a test that sets `sys.platform` sees
-    its own value. Defined above `current` on purpose: `capture.py`,
-    `recording.py` and `setup_desktop.py` import this package at their top,
+    its own value. Defined above `current` on purpose: `capture`,
+    `recording` and `setup_desktop` import this package at their top,
     while `_select()` below imports modules that import them back, so these
     must already exist when that cycle re-enters this half-built module.
     """

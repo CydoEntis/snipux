@@ -114,7 +114,7 @@ class WindowsPlatform(Platform):
 
     def bind_shortcut(self, shortcut: str | None = None) -> str:
         """(Re)register the global hotkey via Win32's `RegisterHotKey` --
-        Windows' own equivalent of `linux.py`'s GNOME custom-keybinding
+        Windows' own equivalent of Linux's GNOME custom-keybinding
         dance, except the registration is held by this process for as long
         as it runs rather than remembered by a desktop service (SNX-91).
         `shortcut` defaults to whatever `setup_desktop` remembers

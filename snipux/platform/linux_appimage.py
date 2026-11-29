@@ -15,8 +15,8 @@ under a temporary name in the same folder and moved over the old one with
 would change the pages a running program is executing from, and a power
 cut halfway would leave a file that is neither version.
 
-Kept apart from linux.py for the reason windows_portable.py is apart from
-windows.py: it is file handling with no Qt in it, and it is tested with a
+Kept apart from linux/ for the reason windows_portable.py is apart from
+windows/: it is file handling with no Qt in it, and it is tested with a
 folder and a fake launcher rather than with a platform.
 """
 
