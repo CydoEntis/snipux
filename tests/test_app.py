@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import socket
 import subprocess
 import threading
@@ -19,6 +20,7 @@ import pytest
 from PyQt6.QtCore import (
     QCoreApplication,
     QEvent,
+    QEventLoop,
     QMargins,
     QMimeData,
     QObject,
@@ -2500,6 +2502,7 @@ def make_controller():
         # recording and never explicitly stops it would otherwise leave a
         # real top-level widget (the HUD) and a live QTimer behind for
         # whatever test runs next.
+        controller._stop_watching_for_termination()
         if controller._recording_hud is not None:
             controller._recording_hud.close()
         if controller._recording_elapsed_timer is not None:
@@ -5019,7 +5022,8 @@ class TestAppControllerLandingRecordingAsGif:
 
         controller._stop_recording()
 
-        landed = next(tmp_path.iterdir())
+        # Files only: the Recent list is kept in a folder in here too.
+        landed = next(p for p in tmp_path.iterdir() if p.is_file())
         assert landed.suffix == ".gif"
         assert landed.exists()
         # The raw recording was only ever staging for the GIF, so it is
@@ -5049,7 +5053,8 @@ class TestAppControllerLandingRecordingAsGif:
 
         controller._stop_recording()
 
-        landed = next(tmp_path.iterdir())
+        # Files only: the Recent list is kept in a folder in here too.
+        landed = next(p for p in tmp_path.iterdir() if p.is_file())
         assert produced, "landing as gif never asked preview_filename for a name"
         assert landed == Path(produced[-1])
         assert landed.suffix == ".gif"
@@ -5068,9 +5073,272 @@ class TestAppControllerLandingRecordingAsGif:
 
         controller._stop_recording()
 
-        landed = next(tmp_path.iterdir())
+        # Files only: the Recent list is kept in a folder in here too.
+        landed = next(p for p in tmp_path.iterdir() if p.is_file())
         assert landed.suffix != ".gif"
         assert not temp_path.exists()
+
+
+class _SlowFfmpegExporter(_FakeFfmpegExporter):
+    """One that is still converting until the test says otherwise."""
+
+    made: list = []
+
+    def start(self):
+        type(self).made.append(self)
+        self.cancelled = False
+
+    def cancel(self):
+        self.cancelled = True
+
+
+class TestAGifThatIsNotMade:
+    """The recording a GIF was to be made from is the only copy of it."""
+
+    @pytest.fixture(autouse=True)
+    def _ffmpeg(self, monkeypatch):
+        _SlowFfmpegExporter.made = []
+        monkeypatch.setattr(app, "system_ffmpeg", lambda: "/usr/bin/ffmpeg")
+        monkeypatch.setattr(app, "FfmpegExporter", _SlowFfmpegExporter)
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+
+    def _stopped(self, make_controller, monkeypatch, controller=None):
+        controller = controller or make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([FakeRecordingBackend()]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", "gif")
+        _backend, path, _after = controller._active_recording
+        Path(path).write_bytes(b"the take")
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        controller._stop_recording()
+        return controller, Path(path), said
+
+    def test_a_failed_conversion_saves_the_recording_instead(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, temp, said = self._stopped(make_controller, monkeypatch)
+
+        _SlowFfmpegExporter.made[0].failed.emit("it broke")
+
+        (kept,) = tmp_path.glob("*.mp4")
+        assert kept.read_bytes() == b"the take"
+        assert len(said) == 1 and "it broke" in said[0] and str(kept) in said[0]
+        assert controller._gif_landings == []
+
+    def test_a_folder_that_cannot_be_made_does_not_leave_the_bar_saving(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        blocked = tmp_path / "a-file"
+        blocked.write_text("not a folder")
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_folder", lambda: blocked / "recordings"
+        )
+
+        controller, _temp, said = self._stopped(make_controller, monkeypatch)
+
+        assert controller._recording_hud is None
+        (kept,) = app._recovered_folder().iterdir()
+        assert kept.read_bytes() == b"the take"
+        assert str(kept) in said[0]
+
+    def test_a_finished_gif_is_in_recent(self, make_controller, monkeypatch, tmp_path):
+        self._stopped(make_controller, monkeypatch)
+        exporter = _SlowFfmpegExporter.made[0]
+        exporter.destination.write_bytes(b"gif")
+
+        exporter.finished.emit(str(exporter.destination))
+
+        recent = [Path(path) for path in setup_desktop.load_recent_captures()]
+        assert exporter.destination in recent
+
+    def test_a_second_one_while_the_first_converts_loses_neither(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        monkeypatch.setattr(
+            app.setup_desktop, "load_recording_filename_pattern", lambda: "clip"
+        )
+        controller, _temp, _said = self._stopped(make_controller, monkeypatch)
+        self._stopped(make_controller, monkeypatch, controller)
+        first, second = _SlowFfmpegExporter.made
+
+        assert first.destination != second.destination
+        for exporter in (first, second):
+            exporter.destination.write_bytes(b"gif")
+            exporter.finished.emit(str(exporter.destination))
+        assert len(list(tmp_path.glob("*.gif"))) == 2
+        assert app.output._promised_paths == set()
+
+    def test_quitting_meanwhile_saves_the_recording(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, _temp, said = self._stopped(make_controller, monkeypatch)
+
+        controller._finish_recording_work()
+
+        assert _SlowFfmpegExporter.made[0].cancelled
+        (kept,) = tmp_path.glob("*.mp4")
+        assert kept.read_bytes() == b"the take"
+
+
+class TestQuittingWhileRecording:
+    """Quit, an update and the session ending all used to leave the only
+    copy of the recording for the next launch to delete."""
+
+    @pytest.fixture(autouse=True)
+    def _no_real_quit(self, monkeypatch):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+        self.quits = []
+        monkeypatch.setattr(
+            app.QApplication, "quit", lambda *_: self.quits.append(True), raising=False
+        )
+
+    def _recording(self, make_controller, monkeypatch, after="save", backend=None):
+        backend = backend or FakeRecordingBackend()
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([backend]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", after)
+        _backend, path, _after = controller._active_recording
+        Path(path).write_bytes(b"the take")
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+        return controller, backend, said
+
+    @pytest.mark.parametrize("after", ["save", "instant", "open", "gif"])
+    def test_the_recording_is_stopped_and_saved_first(
+        self, make_controller, monkeypatch, tmp_path, after
+    ):
+        # Whatever it was for: a clipboard, a player and a conversion all
+        # end with the process.
+        copied = []
+        monkeypatch.setattr(app, "copy_file_to_clipboard", copied.append)
+        controller, backend, said = self._recording(make_controller, monkeypatch, after)
+
+        controller._quit()
+
+        assert backend.stop_calls == [True]
+        (kept,) = tmp_path.glob("*.mp4")
+        assert kept.read_bytes() == b"the take"
+        assert copied == [] and controller._players == []
+        assert self.quits == [True]
+
+    def test_the_session_ending_saves_it_too_and_only_once(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, backend, _said = self._recording(make_controller, monkeypatch)
+
+        controller._finish_recording_work()
+        controller._finish_recording_work()
+
+        assert backend.stop_calls == [True]
+        assert len(list(tmp_path.glob("*.mp4"))) == 1
+
+    def test_the_next_recording_goes_where_it_is_asked_to(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        # Quit can be refused, by a window with work to lose.
+        controller, _backend, _said = self._recording(make_controller, monkeypatch)
+        controller._quit()
+        copied = []
+        monkeypatch.setattr(app, "copy_file_to_clipboard", copied.append)
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", "instant")
+
+        controller._stop_recording()
+
+        assert len(copied) == 1
+
+    def test_a_recorder_still_starting_is_stopped_and_saved(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        class _SlowStart(FakeRecordingBackend):
+            starts_off_thread = True
+
+            def __init__(self):
+                super().__init__()
+                self.entered = threading.Event()
+                self.release = threading.Event()
+
+            def start(self, rect, path):
+                self.entered.set()
+                self.release.wait(20)
+                Path(path).write_bytes(b"the take")
+                return super().start(rect, path)
+
+        backend = _SlowStart()
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([backend]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+
+        def quit_meanwhile():
+            if not backend.entered.is_set():
+                return
+            poll.stop()
+            controller._quit()
+            # What the real quit() does to the loop waiting on the worker.
+            # Not `exit()`: it also ends every loop any later test starts.
+            loops[-1].quit()
+            backend.release.set()
+
+        loops = []
+
+        class _Loop(QEventLoop):
+            def __init__(self):
+                super().__init__()
+                loops.append(self)
+
+        # A class, so the flags read off it are still there.
+        monkeypatch.setattr(app, "QEventLoop", _Loop)
+
+        poll = QTimer()
+        poll.setInterval(5)
+        poll.timeout.connect(quit_meanwhile)
+        poll.start()
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
+
+        assert backend.stop_calls == [True], "left a recorder running"
+        assert [path.read_bytes() for path in tmp_path.glob("*.mp4")] == [b"the take"]
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="POSIX signals")
+    def test_being_told_to_go_saves_it(self, make_controller, monkeypatch, tmp_path):
+        controller, backend, _said = self._recording(make_controller, monkeypatch)
+
+        os.kill(os.getpid(), signal.SIGTERM)
+        deadline = time.monotonic() + 10
+        while not self.quits and time.monotonic() < deadline:
+            QApplication.processEvents()
+
+        assert backend.stop_calls == [True] and self.quits
+        assert signal.getsignal(signal.SIGTERM) is signal.SIG_DFL
+
+    def test_an_update_is_not_downloaded_or_installed_meanwhile(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        controller, _backend, said = self._recording(make_controller, monkeypatch)
+        installed = []
+        monkeypatch.setattr(
+            app.platform.current, "install_update", installed.append, raising=False
+        )
+
+        controller.install_available_update()
+        controller._on_update_downloaded(tmp_path / "Snipux.AppImage")
+
+        assert installed == []
+        assert controller._update_download is None
+        assert len(said) == 2 and all("recording is running" in line for line in said)
 
 
 class TestTheBarStaysUpAfterARecordingLands:

@@ -2282,9 +2282,9 @@ class PlayerWindow(WinWindow):
 
     def discard_unsaved_work(self) -> None:
         self._saved = True
-        self._cancel_export()
+        self.cancel_export()
 
-    def _cancel_export(self) -> None:
+    def cancel_export(self) -> None:
         exporter, self._exporter = self._exporter, None
         self._export_busy = False
         self._copy_when_exported = False
@@ -2765,7 +2765,7 @@ class PlayerWindow(WinWindow):
         if self.has_unsaved_work and not self._confirm_discard():
             event.ignore()
             return
-        self._cancel_export()
+        self.cancel_export()
         # Stopped explicitly: a QMediaPlayer left playing keeps its decoder
         # and its audio device alive after the window is gone.
         self.player.stop()

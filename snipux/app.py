@@ -31,6 +31,7 @@ import errno
 import gc
 import os
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -39,7 +40,9 @@ import threading
 import time
 import traceback
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from enum import Enum
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -218,6 +221,7 @@ class _RecorderStarter(QObject):
         self._options = options
         self.result: tuple | None = None
         self.error: Exception | None = None
+        self._finished = threading.Event()
 
     def run(self) -> None:
         """Worker thread. Never touches a widget."""
@@ -227,9 +231,18 @@ class _RecorderStarter(QObject):
             )
         except Exception as exc:  # noqa: BLE001 - handed back, not swallowed
             self.error = exc
+        finally:
+            self._finished.set()
         # Queued, because this object lives on the UI thread: the receiver
         # runs there, which is what makes the result safe to read.
         self.done.emit()
+
+
+    def wait_until_finished(self) -> None:
+        """Block until `start()` has returned, for the reason
+        `_RecorderStopper` gives. A recorder still starting when the app
+        leaves would otherwise be a child process nobody ever stops."""
+        self._finished.wait()
 
 
 class _RecorderStopper(QObject):
@@ -461,6 +474,18 @@ def _sweep_recording_temp_dir() -> list[Path]:
         except OSError as exc:
             log.note(f"Note: {leftover} could not be deleted: {exc}")
     return kept
+
+
+@dataclass
+class _GifLanding:
+    """One recording on its way to being a GIF, and what is left to say
+    when it is. `source` is the only copy of the recording until then."""
+
+    exporter: FfmpegExporter
+    source: Path
+    destination: Path
+    elapsed: str
+    reason: str | None
 
 
 class _TakeRecovery(QObject):
@@ -1788,7 +1813,14 @@ class AppController:
         # same as `player.py`'s own `self._exporter`, because a Qt parent
         # keeps the C++ side alive but not the Python wrapper carrying this
         # method's signal connections. See `_land_recording_as_gif`.
-        self._gif_exporter: FfmpegExporter | None = None
+        # More than one, because nothing stops a second recording while the
+        # first is still being converted.
+        self._gif_landings: list[_GifLanding] = []
+        # Set while what is being recorded must be saved and nothing else:
+        # the app is leaving, and a clipboard, a player or a conversion
+        # would not outlive it.
+        self._save_before_quitting = False
+        self._watching_for_termination = False
         # The red outline around what is being recorded. The overlay is
         # gone by then and took the frame with it, so without this there is
         # nothing on screen saying which region is live.
@@ -2387,7 +2419,84 @@ class AppController:
         setup_desktop.save_integration_revision(setup_desktop.INTEGRATION_REVISION)
 
     def _quit(self) -> None:
+        # Here and not only in `aboutToQuit`, while there is still an event
+        # loop to keep the screen alive and a tray to say where it went.
+        self._save_running_recording()
+        # Closes every window first, so one with work to lose can refuse.
         QApplication.instance().quit()
+
+    def _finish_recording_work(self) -> None:
+        """`aboutToQuit`: leave nothing half-done. Quitting is settled by
+        now, however it came about -- a session ending goes through neither
+        `_quit` nor any window's close.
+
+        A recording being converted to a GIF is saved as the video it is,
+        and an export still running is stopped: the recording it is of is
+        already safe.
+        """
+        self._save_running_recording()
+        for landing in list(self._gif_landings):
+            landing.exporter.cancel()
+            self._land_instead_of_gif(landing, "Snipux closed before the GIF was made.")
+        for player in self._players:
+            player.cancel_export()
+
+    def _save_running_recording(self) -> None:
+        """Stop and save whatever is being recorded, because snipux is about
+        to go. Safe to call twice.
+
+        Not asked about: there is one sensible answer, and the process may
+        be gone before a question could be. Quitting used to leave the only
+        copy for the next launch to delete, and the recorder itself running
+        with nothing to stop it.
+        """
+        if self._starting_recording:
+            # There is nothing to stop yet. Quitting ends the wait for it,
+            # and `_start_armed_recording` acts on this.
+            if self._pending_start_request != "discard":
+                self._pending_start_request = "quit"
+        elif self._stopping_recording:
+            self._save_before_quitting = True
+        elif self._active_recording is not None:
+            self._save_before_quitting = True
+            self._stop_recording()
+
+    def _watch_for_termination(self) -> None:
+        """Save the recording when the session ends by asking the process to
+        go, which is how a Linux logout ends one.
+
+        Only while recording, and never over a handler somebody else set:
+        Python runs one between its own instructions, and an idle snipux
+        executes none for minutes -- it would have stopped being possible to
+        `kill` it at all. A recording ticks every second.
+        """
+        try:
+            if signal.getsignal(signal.SIGTERM) is signal.SIG_DFL:
+                # Not from in here, which may be inside any Qt call.
+                signal.signal(
+                    signal.SIGTERM, lambda *_: QTimer.singleShot(0, self._quit)
+                )
+                self._watching_for_termination = True
+        except ValueError:
+            # Not the main thread.
+            pass
+
+    def _stop_watching_for_termination(self) -> None:
+        if self._watching_for_termination:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            self._watching_for_termination = False
+
+    def _busy_with_a_recording(self) -> str | None:
+        """Why snipux cannot be replaced by a new version just now."""
+        if (
+            self._starting_recording
+            or self._stopping_recording
+            or self._active_recording is not None
+        ):
+            return "A recording is running."
+        if self._gif_landings or any(player.is_exporting for player in self._players):
+            return "A recording is still being exported."
+        return None
 
     def _real_monitor_geometries(self) -> list[QRectF]:
         return [QRectF(screen.geometry()) for screen in QGuiApplication.screens()]
@@ -2966,6 +3075,10 @@ class AppController:
         `opener` and `temp_dir` are passed only by tests, which must reach
         neither the network nor the real temp directory.
         """
+        busy = self._busy_with_a_recording()
+        if busy is not None:
+            self._report_shortcut(f"{busy} Update Snipux when it is done.")
+            return
         if self._update_download is not None:
             # A second click while the first is still arriving: two
             # downloads would race to replace the same file.
@@ -3017,6 +3130,16 @@ class AppController:
                 return
             self._report_shortcut(
                 "Could not download the update. Try again when you are online."
+            )
+            return
+        # Asked here too, and before installing rather than before the
+        # restart: on Windows installing is what starts the program that
+        # closes this one.
+        busy = self._busy_with_a_recording()
+        if busy is not None:
+            self._report_shortcut(
+                f"{busy} The update was not installed; pick Update again when "
+                "it is done."
             )
             return
         try:
@@ -3920,6 +4043,9 @@ class AppController:
         pending, self._pending_start_request = self._pending_start_request, None
         if pending == "discard":
             self._discard_recording()
+        elif pending == "quit":
+            self._save_before_quitting = True
+            self._stop_recording()
         elif pending == "stop":
             # Asked for while the backend was still starting. Honoured now
             # rather than leaving a recording running that the user has
@@ -3975,6 +4101,7 @@ class AppController:
         try:
             QThreadPool.globalInstance().start(starter.run)
             loop.exec()
+            starter.wait_until_finished()
         finally:
             self._starting_recording = False
 
@@ -4133,6 +4260,7 @@ class AppController:
         self._recording_elapsed_timer.setInterval(1000)
         self._recording_elapsed_timer.timeout.connect(self._on_recording_tick)
         self._recording_elapsed_timer.start()
+        self._watch_for_termination()
 
         # Not gated on `self._tray_available`: every other piece of tray
         # state this class builds (`setContextMenu`, the icon itself) is
@@ -4397,7 +4525,12 @@ class AppController:
             self._teardown_recording_ui(keep_bar=True)
             self._show_saving_bar()
             try:
-                self._stop_recorder_responsively(backend)
+                try:
+                    self._stop_recorder_responsively(backend)
+                finally:
+                    # Asked after the wait: Quit may have come during it.
+                    if self._save_before_quitting:
+                        after = "save"
             except RecordingPartsError as exc:
                 stopped = False
                 self._keep_recording_parts(exc.parts)
@@ -4417,6 +4550,8 @@ class AppController:
         finally:
             self._active_recording = None
             self._stopping_recording = False
+            self._save_before_quitting = False
+            self._stop_watching_for_termination()
 
         if stopped and after == "gif":
             self._land_recording_as_gif(Path(path), elapsed, reason=reason)
@@ -4695,61 +4830,84 @@ class AppController:
         take.
         """
         binary = system_ffmpeg()
-        if binary is None:
-            self._report_shortcut(f"{EXPORT_UNAVAILABLE['gif']}.")
+        destination = exporter = None
+        problem = f"{EXPORT_UNAVAILABLE['gif']}."
+        if binary is not None:
             try:
-                landed = self._land_recording(str(source), "save", reason=reason)
-            except OSError as exc:
-                self._report_shortcut(f"Saving the recording failed: {exc}")
-                self._close_recording_bar()
-                return
-            self._show_finished_bar(landed, elapsed)
+                destination = _unused_recording_path(
+                    setup_desktop.load_recording_folder(), "gif"
+                )
+                state = TrimState(
+                    duration=_GIF_LAND_DURATION_CAP_S,
+                    start=0.0,
+                    end=_GIF_LAND_DURATION_CAP_S,
+                )
+                exporter = FfmpegExporter(
+                    source, destination, state, "gif", muted=True, binary=binary
+                )
+            except (OSError, ValueError) as exc:
+                problem = f"Converting to GIF failed: {exc}."
+        landing = _GifLanding(exporter, source, destination, elapsed, reason)
+        if exporter is None:
+            self._land_instead_of_gif(landing, problem)
             return
-
-        folder = setup_desktop.load_recording_folder()
-        folder.mkdir(parents=True, exist_ok=True)
-        destination = Path(
-            setup_desktop.preview_filename(
-                folder, setup_desktop.load_recording_filename_pattern(), extension="gif"
-            )
-        )
-        state = TrimState(
-            duration=_GIF_LAND_DURATION_CAP_S, start=0.0, end=_GIF_LAND_DURATION_CAP_S
-        )
-        exporter = FfmpegExporter(source, destination, state, "gif", muted=True, binary=binary)
-        self._gif_exporter = exporter
-        exporter.finished.connect(
-            lambda _written: self._on_gif_landed(source, destination, elapsed, reason=reason)
-        )
-        exporter.failed.connect(self._on_gif_land_failed)
+        self._gif_landings.append(landing)
+        # Nothing is on disk under it until the GIF is finished.
+        output._promised_paths.add(destination)
+        exporter.finished.connect(partial(self._on_gif_landed, landing))
+        exporter.failed.connect(partial(self._on_gif_land_failed, landing))
         exporter.start()
 
-    def _on_gif_landed(
-        self, source: Path, destination: Path, elapsed: str, *, reason: str | None
-    ) -> None:
+    def _forget_gif(self, landing: _GifLanding) -> bool:
+        """Take `landing` off the list, and say whether the bar is still
+        its to change: a recording started since has the bar now."""
+        output._promised_paths.discard(landing.destination)
+        if landing in self._gif_landings:
+            self._gif_landings.remove(landing)
+        return (
+            self._armed_recording is None
+            and self._active_recording is None
+            and not self._starting_recording
+        )
+
+    def _on_gif_landed(self, landing: _GifLanding, written: str) -> None:
         """`_land_recording_as_gif`'s success path: the raw recording was
         only ever staging for the GIF, so it is discarded rather than
         landed alongside it -- landing both would defeat the point of a
         destination that skips the trip through the player.
         """
-        self._gif_exporter = None
-        source.unlink(missing_ok=True)
-        if reason is not None:
-            self._report_shortcut(f"{reason} Saved to {destination}")
+        owns_bar = self._forget_gif(landing)
+        destination = Path(written)
+        _remove_take(landing.source)
+        setup_desktop.add_recent_capture(destination)
+        self._rebuild_recent_menu()
+        if landing.reason is not None:
+            self._report_shortcut(f"{landing.reason} Saved to {destination}")
         else:
             self._report_shortcut(f"Recording saved to {destination}")
-        self._show_finished_bar(destination, elapsed)
+        if owns_bar:
+            self._show_finished_bar(destination, landing.elapsed)
 
-    def _on_gif_land_failed(self, why: str) -> None:
-        """`_land_recording_as_gif`'s failure path. The raw recording is
-        left at its temp path rather than landed as a fallback here, the
-        same "left for the next sweep" outcome `_land_recording` itself
-        leaves a failed move in -- `_clean_up_crashed_recording_temp_files()`
-        takes it on the next startup either way.
-        """
-        self._gif_exporter = None
-        self._report_shortcut(f"Converting to GIF failed: {why}")
-        self._close_recording_bar()
+    def _on_gif_land_failed(self, landing: _GifLanding, why: str) -> None:
+        self._land_instead_of_gif(landing, f"Converting to GIF failed: {why}.")
+
+    def _land_instead_of_gif(self, landing: _GifLanding, why: str) -> None:
+        """Save the recording itself where the GIF would have gone. It is
+        the only copy there is, and a conversion that failed is no reason
+        to lose it."""
+        owns_bar = self._forget_gif(landing)
+        said = why if landing.reason is None else f"{landing.reason} {why}"
+        try:
+            landed = self._land_recording(str(landing.source), "save", reason=said)
+        except Exception as exc:  # noqa: BLE001 - reported, not swallowed
+            self._report_failed_take(
+                f"{said} Saving the recording failed", exc, landing.source
+            )
+            if owns_bar:
+                self._close_recording_bar()
+            return
+        if owns_bar:
+            self._show_finished_bar(landed, landing.elapsed)
 
     def _discard_recording(self) -> None:
         """Tray action (recording.md ticket 9): stop the in-progress
@@ -4786,6 +4944,8 @@ class AppController:
         finally:
             self._active_recording = None
             self._stopping_recording = False
+            self._save_before_quitting = False
+            self._stop_watching_for_termination()
         try:
             Path(path).unlink(missing_ok=True)
         except OSError as exc:
@@ -5060,6 +5220,7 @@ def _become_resident(
 
     controller = AppController(registry, transport)
     report.append(controller._report_shortcut)
+    app.aboutToQuit.connect(controller._finish_recording_work)
     controller.install_hotkey_listener()
     controller.run_first_launch_setup()
     controller.recover_leftover_takes()

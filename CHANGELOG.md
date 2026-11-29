@@ -51,6 +51,11 @@ use it; the commit history has the detail.
   the next time Snipux started, and nothing said where it was. It goes to
   your recordings folder now, or to `Videos/snipux/Recovered`, and the
   notice gives the full path.
+- **Quitting while recording saves the recording.** It was lost, and the
+  recorder could go on running with nothing to stop it. The same goes for an
+  update, which now waits until you have finished, and for logging out.
+- **A GIF that cannot be made leaves you the recording**, saved as a video,
+  and finished GIFs are in Recent.
 - **A recording never replaces an earlier one.** With a name pattern without
   the time in it, the second recording overwrote the first. It is saved as
   "name (2)" now, as a snip is.
