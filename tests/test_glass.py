@@ -314,7 +314,7 @@ class TestTheOverlayIsTheHost:
         self._select_on_the_left_monitor()
         overlay = self.overlay
 
-        for surface in (overlay.bar, overlay.chooser.tab, overlay._tool_hint):
+        for surface in (overlay.bar, overlay.chooser.tab, overlay.tool_hint.strip):
             absolute = _absolute(surface, self.frame)
             assert self.LEFT.contains(absolute.center())
             self._assert_cropped_from(surface, absolute)
@@ -323,18 +323,18 @@ class TestTheOverlayIsTheHost:
         self._select_on_the_left_monitor()
         overlay = self.overlay
 
-        overlay._toggle_family_menu("shapes")
-        menu = overlay._family_menus["shapes"]
+        overlay.menus.toggle_family("shapes")
+        menu = overlay.menus.families["shapes"]
         self._assert_cropped_from(menu, _absolute(menu, self.frame))
 
-        overlay._toggle_style()
-        popover = overlay._style_popover
+        overlay.tools.toggle_style()
+        popover = overlay.tools.style_popover
         self._assert_cropped_from(popover, _absolute(popover, self.frame))
 
         # Opened straight from the notch's handler: with nothing in Settings
         # the slot is greyed, but the menu is still the bar's menu.
-        overlay._toggle_watermark_menu()
-        watermark = overlay._watermark_menu
+        overlay.watermark.toggle_menu()
+        watermark = overlay.watermark.menu
         self._assert_cropped_from(watermark, _absolute(watermark, self.frame))
 
     def test_the_destination_menu_a_window_with_no_parent(self):
@@ -351,11 +351,11 @@ class TestTheOverlayIsTheHost:
         # opacity among the surfaces; the dimmed style dot is not a surface.
         self._select_on_the_left_monitor()
         overlay = self.overlay
-        overlay._toggle_style()
+        overlay.tools.toggle_style()
         chooser = overlay.chooser
         surfaces = [
-            overlay.bar, overlay._tool_hint, overlay._style_popover, overlay._popover,
-            overlay._watermark_menu, *overlay._family_menus.values(), chooser.row, chooser.hint,
+            overlay.bar, overlay.tool_hint.strip, overlay.tools.style_popover, overlay.menus.capture,
+            overlay.watermark.menu, *overlay.menus.families.values(), chooser.row, chooser.hint,
         ]
 
         for surface in surfaces:
@@ -368,8 +368,8 @@ class TestTheOverlayIsTheHost:
         before = self.frame.image.copy()
         selection = self._select_on_the_left_monitor()
         overlay = self.overlay
-        overlay._toggle_style()
-        for surface in (overlay.bar, overlay._style_popover):
+        overlay.tools.toggle_style()
+        for surface in (overlay.bar, overlay.tools.style_popover):
             surface.grab()
         assert overlay.bar.glass.backdrop() is not None
 

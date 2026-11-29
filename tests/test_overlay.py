@@ -498,7 +498,7 @@ class TestOverlayWindowMarks:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(50, 50, 100, 100))
         overlay.bar.select_tool("ellipse")
-        overlay._styles.update("ellipse", colour="#ff0000", size=6)
+        overlay.tools.styles.update("ellipse", colour="#ff0000", size=6)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 80))
         QTest.mouseMove(overlay, QPoint(120, 120))
@@ -823,7 +823,7 @@ class TestEraserTool:
         top = self._mark((20, 20), (80, 80), colour=self.BLUE)  # coincides with `bottom`
         overlay.ink.add(bottom)
         overlay.ink.add(top)
-        overlay.set_eraser_active(True)
+        overlay.tools.set_eraser_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 50))
 
@@ -845,7 +845,7 @@ class TestEraserTool:
         overlay = self._overlay()
         mark = self._mark((20, 20), (80, 80))
         overlay.ink.add(mark)
-        overlay.set_eraser_active(True)
+        overlay.tools.set_eraser_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(150, 150))
 
@@ -893,7 +893,7 @@ class TestEraserTool:
         # through the overlay, not only through shapes.py's own hit tests.
         overlay = self._overlay()
         overlay.ink.add(mark)
-        overlay.set_eraser_active(True)
+        overlay.tools.set_eraser_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=hit_point)
 
@@ -901,7 +901,7 @@ class TestEraserTool:
 
     def test_cursor_is_a_pointer_over_the_selection_while_the_eraser_is_active(self):
         overlay = self._overlay(selection=QRect(50, 50, 100, 80))
-        overlay.set_eraser_active(True)
+        overlay.tools.set_eraser_active(True)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
@@ -1116,7 +1116,7 @@ class TestEyedropperLoupeClearsTheChrome:
 
     def test_with_no_clear_corner_it_goes_above_left_inside_the_monitor(self, monkeypatch):
         overlay = self._overlay()
-        monkeypatch.setattr(overlay, "_chrome_to_keep_clear", lambda: [QRectF(self.MONITOR)])
+        monkeypatch.setattr(overlay.fade, "rects_to_keep_clear", lambda: [QRectF(self.MONITOR)])
         cursor = QPointF(60, 60)
 
         box, _readout = self._rects(overlay, cursor)
@@ -1126,9 +1126,9 @@ class TestEyedropperLoupeClearsTheChrome:
 
     def test_an_open_style_popover_is_kept_clear_too(self):
         overlay = self._overlay()
-        overlay._toggle_style()
-        popover = QRectF(overlay._style_popover.geometry())
-        assert overlay._style_popover.isVisible()
+        overlay.tools.toggle_style()
+        popover = QRectF(overlay.tools.style_popover.geometry())
+        assert overlay.tools.style_popover.isVisible()
         cursor = QPointF(popover.left() + 10, popover.top() - 30)
 
         box, readout = self._rects(overlay, cursor)
@@ -1168,7 +1168,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         _send_move(overlay, self._just_above(overlay.bar))
 
-        assert overlay.is_chrome_faded(overlay.bar)
+        assert overlay.fade.is_faded(overlay.bar)
         effect = overlay.bar.graphicsEffect()
         assert effect.opacity() == tokens.BarMetric.WORKING_OPACITY
 
@@ -1179,7 +1179,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         _send_move(overlay, QPoint(100, 100))
 
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
         assert overlay.bar.graphicsEffect() is None
 
     def test_disarming_the_eyedropper_brings_the_bar_back(self):
@@ -1189,7 +1189,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         overlay.eyedropper.set_active(False)
 
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
 
     def test_a_hover_elsewhere_leaves_the_bar_alone(self):
         overlay = self._overlay()
@@ -1197,24 +1197,24 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         _send_move(overlay, QPoint(100, 100))
 
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
 
     def test_no_tool_means_no_fade(self):
         overlay = self._overlay()
 
         _send_move(overlay, self._just_above(overlay.bar))
 
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
 
     def test_reaching_the_bar_brings_it_back_so_it_can_be_clicked(self):
         overlay = self._overlay()
         overlay.eyedropper.set_active(True)
         _send_move(overlay, self._just_above(overlay.bar))
-        assert overlay.is_chrome_faded(overlay.bar)
+        assert overlay.fade.is_faded(overlay.bar)
 
         QApplication.sendEvent(overlay.bar, QEvent(QEvent.Type.Enter))
 
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
 
     def test_a_stroke_passing_under_the_bar_fades_it_until_release(self):
         overlay = self._overlay()
@@ -1224,28 +1224,28 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=start)
         _send_move(overlay, start + QPoint(0, 40), Qt.MouseButton.LeftButton)
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
         _send_move(overlay, bar.center(), Qt.MouseButton.LeftButton)
-        assert overlay.is_chrome_faded(overlay.bar)
+        assert overlay.fade.is_faded(overlay.bar)
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=bar.center())
 
-        assert not overlay.is_chrome_faded(overlay.bar)
+        assert not overlay.fade.is_faded(overlay.bar)
         assert len(overlay.ink.marks) == 1
 
     def test_the_tool_hint_fades_too(self):
         overlay = self._overlay()
         overlay.bar.select_tool("pen")
-        hint = overlay._tool_hint
+        hint = overlay.tool_hint.strip
         assert hint.isVisible()
         start = QPoint(hint.geometry().center().x(), hint.geometry().top() - 150)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=start)
         _send_move(overlay, hint.geometry().center(), Qt.MouseButton.LeftButton)
 
-        assert overlay.is_chrome_faded(hint)
+        assert overlay.fade.is_faded(hint)
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=hint.geometry().center())
-        assert not overlay.is_chrome_faded(hint)
+        assert not overlay.fade.is_faded(hint)
 
     def test_a_pick_under_the_bar_reads_the_frame_not_the_bar(self, monkeypatch):
         overlay = self._overlay()
@@ -1278,7 +1278,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         assert bar_pixels(overlay.rendered_image()) == {BASE_COLOR}
         _send_move(overlay, self._just_above(overlay.bar))
-        assert overlay.is_chrome_faded(overlay.bar)
+        assert overlay.fade.is_faded(overlay.bar)
         assert bar_pixels(overlay.rendered_image()) == {BASE_COLOR}
 
 
@@ -1288,7 +1288,7 @@ class TestDrawingTools:
     it (via shapes.finalize_mark) or discards it if it never reached the
     spec's minimum size. A committed mark takes its colour, stroke,
     fill, line style and -- for a redaction -- strength from the active
-    tool's own style (`_styles`), and its shape class from the tool, per
+    tool's own style (`tools.styles`), and its shape class from the tool, per
     docs/design/overlay-redesign.md's "Drawing".
     """
 
@@ -1369,7 +1369,7 @@ class TestDrawingTools:
         overlay.bar.select_tool("rect")
         # Solid: the rectangle's seed is dashed, and a dash gap could fall
         # on the pixel sampled.
-        overlay._styles.update("rect", colour="#ff0000", size=6, dash="solid", fill="outline")
+        overlay.tools.styles.update("rect", colour="#ff0000", size=6, dash="solid", fill="outline")
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         QTest.mouseMove(overlay, QPoint(80, 60))
@@ -1415,7 +1415,7 @@ class TestDrawingTools:
     def test_restored_shape_tools_take_colour_and_stroke_from_their_own_style(self, tool):
         overlay = self._overlay()
         overlay.bar.select_tool(tool)
-        overlay._styles.update(tool, colour="#38bdf8", size=9)
+        overlay.tools.styles.update(tool, colour="#38bdf8", size=9)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         QTest.mouseMove(overlay, QPoint(80, 60))
@@ -1428,7 +1428,7 @@ class TestDrawingTools:
     def test_blur_press_move_release_commits_a_blur_shape(self):
         overlay = self._overlay()
         overlay.bar.select_tool("blur")
-        overlay._styles.update("blur", strength=12)
+        overlay.tools.styles.update("blur", strength=12)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         QTest.mouseMove(overlay, QPoint(80, 60))
@@ -1547,7 +1547,7 @@ class TestDrawingTools:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
         overlay.bar.select_tool("text")
-        overlay._styles.update("text", colour="#123456", size=5)
+        overlay.tools.styles.update("text", colour="#123456", size=5)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
@@ -1556,7 +1556,7 @@ class TestDrawingTools:
         # Changed before the second click, so the assertions below can tell
         # apart "the first label kept its own colour/size" from "it silently
         # picked up whatever the text tool's style holds at commit time."
-        overlay._styles.update("text", colour="#abcdef", size=12)
+        overlay.tools.styles.update("text", colour="#abcdef", size=12)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 80))
         QApplication.processEvents()
@@ -1764,7 +1764,7 @@ class TestDrawingTools:
     def test_committed_mark_takes_the_tools_own_colour_and_stroke(self):
         overlay = self._overlay()
         overlay.bar.select_tool("pen")
-        overlay._styles.update("pen", colour="#123456", size=17)
+        overlay.tools.styles.update("pen", colour="#123456", size=17)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         QTest.mouseMove(overlay, QPoint(40, 40))
@@ -2784,7 +2784,7 @@ class TestToast:
     the single-instance-replaces-and-restarts-the-timer behaviour the
     spec's "Toast" section describes. `TestOverlayWindowToasts` below
     covers the four callers (`copy`/`save`/`clear`/`discard`) that drive
-    this widget through `OverlayWindow._show_toast`.
+    this widget through `OverlayWindow.notices.say`.
     """
 
     def test_show_message_sets_the_icon_and_the_text(self):
@@ -3893,8 +3893,8 @@ class TestTheBarWithNoRoomAnywhere:
 
     def test_a_drag_closes_an_open_family_menu(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
-        overlay._toggle_family_menu("shapes")
-        menu = overlay._family_menus["shapes"]
+        overlay.menus.toggle_family("shapes")
+        menu = overlay.menus.families["shapes"]
         assert not menu.isHidden()
 
         _drag_bar(overlay.bar, QPointF(0, -400))
@@ -3905,8 +3905,8 @@ class TestTheBarWithNoRoomAnywhere:
         # #69's menu is anchored to its slot, as a family's is, so a bar on
         # the move takes it down the same way.
         overlay = self._whole(self._overlay(monkeypatch))
-        overlay._toggle_watermark_menu()
-        menu = overlay._watermark_menu
+        overlay.watermark.toggle_menu()
+        menu = overlay.watermark.menu
         assert not menu.isHidden()
 
         _drag_bar(overlay.bar, QPointF(0, -400))
@@ -3916,14 +3916,14 @@ class TestTheBarWithNoRoomAnywhere:
     def test_a_drag_closes_the_style_popover_and_the_tool_hint_follows(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
         overlay.bar.select_tool("pen")
-        overlay._toggle_style()
-        assert overlay._style_popover.isVisible()
+        overlay.tools.toggle_style()
+        assert overlay.tools.style_popover.isVisible()
 
         _drag_bar(overlay.bar, QPointF(0, -400))
 
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
         assert not overlay.bar._style_dot.is_open
-        hint = overlay._tool_hint
+        hint = overlay.tool_hint.strip
         assert hint.isVisible()
         assert hint.geometry().center().x() == pytest.approx(
             overlay.bar.geometry().center().x(), abs=1
@@ -3932,11 +3932,11 @@ class TestTheBarWithNoRoomAnywhere:
 
     def test_a_press_that_goes_nowhere_leaves_a_menu_open(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
-        overlay._toggle_family_menu("redact")
+        overlay.menus.toggle_family("redact")
 
         _drag_bar(overlay.bar, QPointF(1, 1))
 
-        assert not overlay._family_menus["redact"].isHidden()
+        assert not overlay.menus.families["redact"].isHidden()
 
     def test_a_bar_dragged_over_the_selection_is_not_in_the_export(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch, size=(600, 600)))
@@ -4022,17 +4022,17 @@ class TestADraggedBarClearsTheDock:
         _drag_bar(overlay.bar, QPointF(5000, 5000))
         bounds = overlay.placement.bounds()
 
-        assert overlay._tool_hint.isVisible()
-        assert bounds.contains(QRectF(overlay._tool_hint.geometry()))
+        assert overlay.tool_hint.strip.isVisible()
+        assert bounds.contains(QRectF(overlay.tool_hint.strip.geometry()))
 
-        overlay._toggle_family_menu("redact")
-        assert bounds.contains(QRectF(overlay._family_menus["redact"].geometry()))
+        overlay.menus.toggle_family("redact")
+        assert bounds.contains(QRectF(overlay.menus.families["redact"].geometry()))
 
-        overlay._toggle_style()
-        assert overlay._style_popover.isVisible()
+        overlay.tools.toggle_style()
+        assert overlay.tools.style_popover.isVisible()
         # 216px wide, so unlike the tray it replaced it fits across even the
         # offscreen screen at 1.5x, 533 logical px.
-        assert bounds.contains(QRectF(overlay._style_popover.geometry()))
+        assert bounds.contains(QRectF(overlay.tools.style_popover.geometry()))
 
 
 class TestFloatingBarActiveTool:
@@ -4343,7 +4343,7 @@ class TestOneDescriptionAtATime:
 
         self._enter(overlay.bar._tool_buttons["shapes"])
 
-        strip = overlay._tool_hint
+        strip = overlay.tool_hint.strip
         assert strip._pill._text_label.text() == "Rect"
         assert strip._hint.text().endswith("click again for more shapes")
         assert strip._key.text() == "R"
@@ -4354,7 +4354,7 @@ class TestOneDescriptionAtATime:
 
         self._enter(undo)
 
-        strip = overlay._tool_hint
+        strip = overlay.tool_hint.strip
         assert strip._hint.text() == undo.toolTip()
         assert strip._pill.isHidden() and strip._key.isHidden()
 
@@ -4460,16 +4460,16 @@ class TestFloatingBarIntegration:
 
         QTest.mouseClick(overlay.bar._tool_buttons["eraser"], Qt.MouseButton.LeftButton)
 
-        assert overlay._eraser_active
+        assert overlay.tools.eraser_active
 
     def test_clicking_a_different_tool_disarms_the_eraser(self):
         overlay = self._overlay()
         QTest.mouseClick(overlay.bar._tool_buttons["eraser"], Qt.MouseButton.LeftButton)
-        assert overlay._eraser_active
+        assert overlay.tools.eraser_active
 
         QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
 
-        assert not overlay._eraser_active
+        assert not overlay.tools.eraser_active
 
     def test_copy_button_click_copies_the_current_marks(self, monkeypatch):
         calls = []
@@ -4794,7 +4794,7 @@ class TestStyleDot:
 
         QTest.mouseClick(dot, Qt.MouseButton.LeftButton)
 
-        assert overlay._style_popover.isHidden()
+        assert overlay.tools.style_popover.isHidden()
         assert not dot.is_open
         assert dot.toolTip() == "Eraser has nothing to style"
 
@@ -4812,20 +4812,20 @@ class TestStyleDot:
         dot = overlay.bar._style_dot
 
         QTest.mouseClick(dot, Qt.MouseButton.LeftButton)
-        assert overlay._style_popover.isVisible()
+        assert overlay.tools.style_popover.isVisible()
         assert dot.is_open
 
         QTest.mouseClick(dot, Qt.MouseButton.LeftButton)
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
         assert not dot.is_open
-        assert overlay._tool_hint.isVisible()
+        assert overlay.tool_hint.strip.isVisible()
 
     def test_the_active_tools_own_style_is_what_it_shows(self):
         overlay = _styled_overlay()
 
         overlay.bar.select_tool("rect")
 
-        assert overlay.bar._style_dot.style == overlay._styles.of("rect")
+        assert overlay.bar._style_dot.style == overlay.tools.styles.of("rect")
 
     def test_opening_a_family_menu_closes_the_popover(self):
         # One menu at a time, and the popover counts as one.
@@ -4835,8 +4835,8 @@ class TestStyleDot:
 
         QTest.mouseClick(overlay.bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
 
-        assert overlay._family_menus["shapes"].isVisible()
-        assert not overlay._style_popover.isVisible()
+        assert overlay.menus.families["shapes"].isVisible()
+        assert not overlay.tools.style_popover.isVisible()
 
 
 class TestStylePopoverSections:
@@ -5224,41 +5224,41 @@ class TestStyleShortcuts:
 
         QTest.keyClick(overlay, getattr(Qt.Key, f"Key_{number}"))
 
-        assert overlay._styles.of("pen").colour == hex_colour
+        assert overlay.tools.styles.of("pen").colour == hex_colour
         assert overlay.bar._style_dot.style.colour == hex_colour
 
     def test_right_bracket_thickens_and_left_bracket_thins(self):
         overlay = self._overlay()
-        start = overlay._styles.of("pen").size
+        start = overlay.tools.styles.of("pen").size
 
         QTest.keyClick(overlay, Qt.Key.Key_BracketRight)
-        thicker = overlay._styles.of("pen").size
+        thicker = overlay.tools.styles.of("pen").size
         QTest.keyClick(overlay, Qt.Key.Key_BracketLeft)
         QTest.keyClick(overlay, Qt.Key.Key_BracketLeft)
 
         assert thicker == start + 1
-        assert overlay._styles.of("pen").size == start - 1
+        assert overlay.tools.styles.of("pen").size == start - 1
         assert overlay.bar._style_dot.style.size == start - 1
 
     def test_the_brackets_stop_at_the_ends_of_the_range(self):
         overlay = self._overlay()
         low, high = tokens.STROKE_RANGE
-        overlay._styles.update("pen", size=low)
+        overlay.tools.styles.update("pen", size=low)
 
         QTest.keyClick(overlay, Qt.Key.Key_BracketLeft)
-        at_low = overlay._styles.of("pen").size
-        overlay._styles.update("pen", size=high)
+        at_low = overlay.tools.styles.of("pen").size
+        overlay.tools.styles.update("pen", size=high)
         QTest.keyClick(overlay, Qt.Key.Key_BracketRight)
 
-        assert (at_low, overlay._styles.of("pen").size) == (low, high)
+        assert (at_low, overlay.tools.styles.of("pen").size) == (low, high)
 
     def test_the_brackets_step_a_redactions_strength(self):
         overlay = self._overlay("pixelate")
-        start = overlay._styles.of("pixelate").strength
+        start = overlay.tools.styles.of("pixelate").strength
 
         QTest.keyClick(overlay, Qt.Key.Key_BracketRight)
 
-        assert overlay._styles.of("pixelate").strength == start + 1
+        assert overlay.tools.styles.of("pixelate").strength == start + 1
 
     def test_d_cycles_the_line_style(self):
         overlay = self._overlay("arrow")
@@ -5266,7 +5266,7 @@ class TestStyleShortcuts:
         seen = []
         for _ in range(3):
             QTest.keyClick(overlay, Qt.Key.Key_D)
-            seen.append(overlay._styles.of("arrow").dash)
+            seen.append(overlay.tools.styles.of("arrow").dash)
 
         assert seen == ["dashed", "dotted", "solid"]
 
@@ -5279,9 +5279,9 @@ class TestStyleShortcuts:
         QTest.keyClick(blur, Qt.Key.Key_2)
         QTest.keyClick(eraser, Qt.Key.Key_BracketRight)
 
-        assert pen._styles.of("pen") == ToolStyles().of("pen")
-        assert blur._styles.of("blur") == ToolStyles().of("blur")
-        assert eraser._styles.of("eraser") == ToolStyles().of("eraser")
+        assert pen.tools.styles.of("pen") == ToolStyles().of("pen")
+        assert blur.tools.styles.of("blur") == ToolStyles().of("blur")
+        assert eraser.tools.styles.of("eraser") == ToolStyles().of("eraser")
 
     def test_a_key_styles_only_the_active_tool(self):
         overlay = self._overlay("pen")
@@ -5289,8 +5289,8 @@ class TestStyleShortcuts:
         QTest.keyClick(overlay, Qt.Key.Key_2)
         QTest.keyClick(overlay, Qt.Key.Key_R)
 
-        assert overlay._styles.of("rect") == ToolStyles().of("rect")
-        assert overlay.bar._style_dot.style == overlay._styles.of("rect")
+        assert overlay.tools.styles.of("rect") == ToolStyles().of("rect")
+        assert overlay.bar._style_dot.style == overlay.tools.styles.of("rect")
 
     def test_the_keys_yield_to_a_label_being_typed(self):
         overlay = self._overlay("pen")
@@ -5299,7 +5299,7 @@ class TestStyleShortcuts:
 
         QTest.keyClick(overlay, Qt.Key.Key_2)
 
-        assert overlay._styles.of("pen") == ToolStyles().of("pen")
+        assert overlay.tools.styles.of("pen") == ToolStyles().of("pen")
 
 
 class TestStylePopoverOverlayIntegration:
@@ -5313,7 +5313,7 @@ class TestStylePopoverOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
 
-        popover = overlay._style_popover.geometry()
+        popover = overlay.tools.style_popover.geometry()
         bar = overlay.bar.geometry()
         dot = overlay.bar.style_dot_rect(overlay)
         assert popover.bottom() + tokens.BarMetric.MENU_OFFSET < bar.top()
@@ -5323,7 +5323,7 @@ class TestStylePopoverOverlayIntegration:
         overlay = _styled_overlay()
         overlay.bar.select_tool("rect")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        popover = overlay._style_popover
+        popover = overlay.tools.style_popover
         monkeypatch.setattr(QColorDialog, "getColor", staticmethod(lambda *a, **k: QColor("#123456")))
 
         still_open = []
@@ -5349,34 +5349,34 @@ class TestStylePopoverOverlayIntegration:
         overlay = _styled_overlay()
         overlay.bar.select_tool("pen")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        popover = overlay._style_popover
+        popover = overlay.tools.style_popover
 
         QTest.keyClick(overlay, Qt.Key.Key_3)
         QTest.keyClick(overlay, Qt.Key.Key_BracketRight)
 
         _name, hex_colour = tokens.INK_SWATCHES[2]
         assert popover._swatch_buttons[hex_colour].is_selected
-        assert popover._size_slider.value() == overlay._styles.of("pen").size
-        assert popover._size_readout.text() == f"{overlay._styles.of('pen').size}px"
+        assert popover._size_slider.value() == overlay.tools.styles.of("pen").size
+        assert popover._size_readout.text() == f"{overlay.tools.styles.of('pen').size}px"
 
     def test_a_tools_style_survives_a_switch_to_another_and_back(self):
         overlay = _styled_overlay()
         overlay.bar.select_tool("rect")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        popover = overlay._style_popover
+        popover = overlay.tools.style_popover
         _name, violet = tokens.INK_SWATCHES[4]
         QTest.mouseClick(popover._swatch_buttons[violet], Qt.MouseButton.LeftButton)
         QTest.mouseClick(popover._fill_button, Qt.MouseButton.LeftButton)
         popover._size_slider.setValue(14)
-        rect = overlay._styles.of("rect")
-        pen = overlay._styles.of("pen")
+        rect = overlay.tools.styles.of("rect")
+        pen = overlay.tools.styles.of("pen")
 
         QTest.keyClick(overlay, Qt.Key.Key_P)
         on_the_pen = (popover.tool, overlay.bar._style_dot.style)
         QTest.keyClick(overlay, Qt.Key.Key_R)
 
         assert on_the_pen == ("pen", pen)
-        assert overlay._styles.of("rect") == rect
+        assert overlay.tools.styles.of("rect") == rect
         assert (rect.colour, rect.size) == (violet, 14)
         assert popover._swatch_buttons[violet].is_selected
         assert popover._fill_button.state == rect.fill
@@ -5386,8 +5386,8 @@ class TestStylePopoverOverlayIntegration:
         overlay = _styled_overlay()
         overlay.bar.select_tool("ellipse")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(overlay._style_popover._fill_button, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(overlay._style_popover._dash_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.tools.style_popover._fill_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.tools.style_popover._dash_button, Qt.MouseButton.LeftButton)
         # Closed first: a press on the frame while it is open only closes it.
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
@@ -5405,7 +5405,7 @@ class TestStylePopoverOverlayIntegration:
         overlay = _styled_overlay()
         overlay.bar.select_tool("blur")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        overlay._style_popover._strength_slider.setValue(17)
+        overlay.tools.style_popover._strength_slider.setValue(17)
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(450, 250))
@@ -5420,7 +5420,7 @@ class TestStylePopoverOverlayIntegration:
         overlay = _styled_overlay()
         overlay.bar.select_tool("blur")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        popover = overlay._style_popover
+        popover = overlay.tools.style_popover
 
         QTest.keyClick(overlay, Qt.Key.Key_P)
 
@@ -5435,7 +5435,7 @@ class TestStylePopoverOverlayIntegration:
 
         QTest.keyClick(overlay, Qt.Key.Key_E)
 
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
         assert not overlay.bar._style_dot.is_open
 
     def test_clicking_another_tool_closes_it(self):
@@ -5445,8 +5445,8 @@ class TestStylePopoverOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._tool_buttons["text"], Qt.MouseButton.LeftButton)
 
-        assert not overlay._style_popover.isVisible()
-        assert overlay._tool_hint.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
+        assert overlay.tool_hint.strip.isVisible()
 
     def test_escape_closes_it_before_anything_else(self):
         overlay = _styled_overlay()
@@ -5456,22 +5456,22 @@ class TestStylePopoverOverlayIntegration:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
         assert overlay.selection.rect == selection
 
     def test_the_tool_hint_gives_way_to_it_and_comes_back(self):
         overlay = _styled_overlay()
         overlay.bar.select_tool("pen")
-        assert overlay._tool_hint.isVisible()
+        assert overlay.tool_hint.strip.isVisible()
 
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        while_open = overlay._tool_hint.isVisible()
+        while_open = overlay.tool_hint.strip.isVisible()
         overlay.bar._tool_buttons["eraser"].hovered.emit("eraser")
-        on_hover = overlay._tool_hint.isVisible()
+        on_hover = overlay.tool_hint.strip.isVisible()
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
 
         assert (while_open, on_hover) == (False, False)
-        assert overlay._tool_hint.isVisible()
+        assert overlay.tool_hint.strip.isVisible()
 
     def test_it_hides_when_the_selection_is_cleared(self):
         overlay = _styled_overlay()
@@ -5480,7 +5480,7 @@ class TestStylePopoverOverlayIntegration:
 
         overlay.set_selection(None)
 
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
         assert not overlay.bar._style_dot.is_open
 
     def test_it_stays_down_while_the_overlay_itself_is_not_shown(self):
@@ -5491,22 +5491,22 @@ class TestStylePopoverOverlayIntegration:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(50, 50, 50, 50))
 
-        overlay._on_tool_selected("pen")
-        overlay._toggle_style()
+        overlay.tools.on_selected("pen")
+        overlay.tools.toggle_style()
 
-        assert overlay._style_popover.isHidden()
+        assert overlay.tools.style_popover.isHidden()
 
     def test_a_click_on_its_slider_leaves_the_keys_with_the_window(self):
         overlay = _styled_overlay()
         overlay.bar.select_tool("pen")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        slider = overlay._style_popover._size_slider
+        slider = overlay.tools.style_popover._size_slider
 
         QTest.mouseClick(slider, Qt.MouseButton.LeftButton, pos=QPoint(slider.width() - 3, slider.height() // 2))
         QTest.keyClick(overlay, Qt.Key.Key_6)
 
         assert overlay.focusWidget() is not slider
-        assert overlay._styles.of("pen").colour == tokens.INK_SWATCHES[5][1]
+        assert overlay.tools.styles.of("pen").colour == tokens.INK_SWATCHES[5][1]
 
     def test_the_style_is_there_on_the_next_snip(self):
         # Remembered for the session: every overlay is built fresh, and the
@@ -5519,15 +5519,15 @@ class TestStylePopoverOverlayIntegration:
         second = _styled_overlay()
         second.bar.select_tool("pen")
 
-        assert second._styles is session_styles
-        assert second._styles.of("pen").colour == tokens.INK_SWATCHES[2][1]
+        assert second.tools.styles is session_styles
+        assert second.tools.styles.of("pen").colour == tokens.INK_SWATCHES[2][1]
         assert second.bar._style_dot.style.colour == tokens.INK_SWATCHES[2][1]
 
 
 class TestOverlayWindowToasts:
     """SNX-45: `copy`/`save`/`clear`/`discard` each toast the message and
     glyph docs/design/overlay-redesign.md's "Toast" section names, through
-    the same `_toast` instance -- `TestToast` above covers that widget's
+    the same `notices.toast` instance -- `TestToast` above covers that widget's
     own content/positioning/timer behaviour in isolation.
     """
 
@@ -5547,8 +5547,8 @@ class TestOverlayWindowToasts:
 
         overlay.copy()
 
-        assert overlay._toast.isVisible()
-        assert overlay._toast._text_label.text() == "Copied to clipboard"
+        assert overlay.notices.toast.isVisible()
+        assert overlay.notices.toast._text_label.text() == "Copied to clipboard"
 
     def test_save_shows_the_saved_toast(self, monkeypatch, tmp_path):
         monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
@@ -5556,11 +5556,11 @@ class TestOverlayWindowToasts:
 
         overlay.save()
 
-        assert overlay._toast.isVisible()
+        assert overlay.notices.toast.isVisible()
         # os.sep, not a literal "/": the toast renders the folder through
         # `output.display_path`, which uses the platform's own separator so
         # one path is never spelled two ways in a single string.
-        assert overlay._toast._text_label.text() == (
+        assert overlay.notices.toast._text_label.text() == (
             f"Saved to ~{os.sep}Pictures{os.sep}snipux"
         )
 
@@ -5571,8 +5571,8 @@ class TestOverlayWindowToasts:
 
         overlay.eyedropper.pick_at(QPointF(50, 50))
 
-        assert overlay._toast.isVisible()
-        assert overlay._toast._text_label.text() == "Copied #3b82f6"
+        assert overlay.notices.toast.isVisible()
+        assert overlay.notices.toast._text_label.text() == "Copied #3b82f6"
 
     def test_clear_shows_the_ink_cleared_toast(self):
         overlay = self._overlay()
@@ -5583,8 +5583,8 @@ class TestOverlayWindowToasts:
         overlay.ink.clear()
 
         assert overlay.ink.marks == ()
-        assert overlay._toast.isVisible()
-        assert overlay._toast._text_label.text() == "Ink cleared"
+        assert overlay.notices.toast.isVisible()
+        assert overlay.notices.toast._text_label.text() == "Ink cleared"
 
     def test_discard_shows_the_ink_discarded_toast_and_empties_the_ink_layer(self):
         overlay = self._overlay()
@@ -5595,8 +5595,8 @@ class TestOverlayWindowToasts:
         overlay.ink.discard()
 
         assert overlay.ink.marks == ()
-        assert overlay._toast.isVisible()
-        assert overlay._toast._text_label.text() == "Ink discarded"
+        assert overlay.notices.toast.isVisible()
+        assert overlay.notices.toast._text_label.text() == "Ink discarded"
 
     def test_a_toast_raised_while_the_first_is_showing_replaces_it(self):
         overlay = self._overlay()
@@ -5607,12 +5607,12 @@ class TestOverlayWindowToasts:
         )
 
         overlay.ink.clear()
-        assert overlay._toast._text_label.text() == "Ink cleared"
+        assert overlay.notices.toast._text_label.text() == "Ink cleared"
         overlay.ink.discard()
 
-        # Still the one `_toast` instance -- its message overwritten, not a
+        # Still the one `notices.toast` instance -- its message overwritten, not a
         # second toast stacked alongside the first.
-        assert overlay._toast._text_label.text() == "Ink discarded"
+        assert overlay.notices.toast._text_label.text() == "Ink discarded"
 
     def test_toast_stays_hidden_while_the_overlay_itself_is_not_shown(self, monkeypatch):
         # Mirrors test_bar_stays_hidden_and_unpainted_while_the_overlay_itself_is_not_shown
@@ -5628,7 +5628,7 @@ class TestOverlayWindowToasts:
         overlay.ink.clear()
         overlay.ink.discard()
 
-        assert not overlay._toast.isVisible()
+        assert not overlay.notices.toast.isVisible()
 
 
 class TestToastExcludedFromExport:
@@ -5647,11 +5647,11 @@ class TestToastExcludedFromExport:
         QTest.qWaitForWindowExposed(overlay)
 
         overlay.copy()
-        assert overlay._toast.isVisible()  # actually on screen, not a no-op
+        assert overlay.notices.toast.isVisible()  # actually on screen, not a no-op
 
         rendered = overlay.rendered_image()
 
-        toast_center = overlay._toast.geometry().center()
+        toast_center = overlay.notices.toast.geometry().center()
         assert pixel(rendered, toast_center) == QColor(10, 20, 30)
 
 
@@ -5871,7 +5871,7 @@ class TestCaptureModePopoverOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
 
-        assert overlay._popover.isVisible()
+        assert overlay.menus.capture.isVisible()
 
     def test_clicking_the_chip_again_closes_the_popover(self):
         overlay = self._overlay()
@@ -5879,11 +5879,11 @@ class TestCaptureModePopoverOverlayIntegration:
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(400, 200, 200, 150))
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        assert overlay._popover.isVisible()
+        assert overlay.menus.capture.isVisible()
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
 
-        assert not overlay._popover.isVisible()
+        assert not overlay.menus.capture.isVisible()
 
     def test_popover_opens_above_the_bar_when_the_selection_sits_low(self):
         overlay = self._overlay()
@@ -5895,7 +5895,7 @@ class TestCaptureModePopoverOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
 
-        assert overlay._popover.geometry().bottom() < overlay.bar.geometry().top()
+        assert overlay.menus.capture.geometry().bottom() < overlay.bar.geometry().top()
 
     def test_popover_opens_below_the_bar_when_the_selection_sits_high(self):
         overlay = self._overlay()
@@ -5907,7 +5907,7 @@ class TestCaptureModePopoverOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
 
-        assert overlay._popover.geometry().top() > overlay.bar.geometry().bottom() - 1
+        assert overlay.menus.capture.geometry().top() > overlay.bar.geometry().bottom() - 1
 
     def test_picking_a_mode_records_it_and_updates_the_chip_label(self):
         overlay = self._overlay()
@@ -5924,11 +5924,11 @@ class TestCaptureModePopoverOverlayIntegration:
         # finish the snip underneath it.
         target_label = "Window"
 
-        QTest.mouseClick(overlay._popover._rows[target_label], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.menus.capture._rows[target_label], Qt.MouseButton.LeftButton)
 
         assert overlay._capture_mode == target_label
         assert overlay.bar._chip._text_label.text() == target_label
-        assert not overlay._popover.isVisible()
+        assert not overlay.menus.capture.isVisible()
 
     def test_switching_back_to_region_shrinks_and_recentres_the_bar(self):
         """SNX-68: Region's own label is short enough to fit at the bar's
@@ -5950,15 +5950,15 @@ class TestCaptureModePopoverOverlayIntegration:
         # post-selection bars have no mode control), so there is nothing on
         # it to click. What this test is actually about -- that picking a
         # mode leaves the bar centred on the selection -- is unchanged.
-        overlay._toggle_capture_popover()
+        overlay.menus.toggle_capture()
         full_screen_label = tokens.CAPTURE_MODES[2][0]
-        QTest.mouseClick(overlay._popover._rows[full_screen_label], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.menus.capture._rows[full_screen_label], Qt.MouseButton.LeftButton)
         expected_center = round(overlay.selection.rect.center().x())
         assert abs(overlay.bar.geometry().center().x() - expected_center) <= 1
 
-        overlay._toggle_capture_popover()
+        overlay.menus.toggle_capture()
         region_label = tokens.CAPTURE_MODES[0][0]
-        QTest.mouseClick(overlay._popover._rows[region_label], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.menus.capture._rows[region_label], Qt.MouseButton.LeftButton)
 
         # Region never touches `selection.rect` on its own, so the selection
         # -- and therefore where the bar ought to be centred -- is
@@ -5973,7 +5973,7 @@ class TestCaptureModePopoverOverlayIntegration:
         overlay.set_selection(QRect(400, 200, 200, 150))
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
 
-        QTest.mouseClick(overlay._popover._delay_row, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
 
         assert overlay._delay == tokens.DELAYS[1]
 
@@ -5983,14 +5983,14 @@ class TestCaptureModePopoverOverlayIntegration:
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(400, 200, 200, 150))
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        assert overlay._popover.isVisible()
+        assert overlay.menus.capture.isVisible()
         original_mode = overlay._capture_mode
 
         # A point on the frozen desktop, far from both the popover and any
         # other chrome -- the top-left corner is always clear of both.
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
 
-        assert not overlay._popover.isVisible()
+        assert not overlay.menus.capture.isVisible()
         assert overlay._capture_mode == original_mode
 
     def test_popover_hides_when_the_overlay_is_hidden(self):
@@ -5999,11 +5999,11 @@ class TestCaptureModePopoverOverlayIntegration:
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(400, 200, 200, 150))
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        assert overlay._popover.isVisible()
+        assert overlay.menus.capture.isVisible()
 
         overlay.hide()
 
-        assert not overlay._popover.isVisible()
+        assert not overlay.menus.capture.isVisible()
 
     def test_popover_hides_when_the_selection_is_cleared(self):
         overlay = self._overlay()
@@ -6011,11 +6011,11 @@ class TestCaptureModePopoverOverlayIntegration:
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(400, 200, 200, 150))
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        assert overlay._popover.isVisible()
+        assert overlay.menus.capture.isVisible()
 
         overlay.set_selection(None)
 
-        assert not overlay._popover.isVisible()
+        assert not overlay.menus.capture.isVisible()
 
 
 class TestFamilyMenuComposition:
@@ -6107,7 +6107,7 @@ class TestFamilyMenuOverlayIntegration:
             # The first click anywhere on a slot arms it; the menu is next.
             QTest.mouseClick(slot, Qt.MouseButton.LeftButton)
         QTest.mouseClick(slot.notch, Qt.MouseButton.LeftButton)
-        return overlay._family_menus[family]
+        return overlay.menus.families[family]
 
     @pytest.mark.parametrize("family", ["shapes", "redact"])
     def test_a_notch_opens_its_menu(self, family):
@@ -6130,7 +6130,7 @@ class TestFamilyMenuOverlayIntegration:
 
         overlay.bar._tool_buttons["redact"].rightClicked.emit()
 
-        assert overlay._family_menus["redact"].isVisible()
+        assert overlay.menus.families["redact"].isVisible()
 
     def test_one_menu_is_open_at_a_time(self):
         overlay = self._overlay()
@@ -6138,8 +6138,8 @@ class TestFamilyMenuOverlayIntegration:
 
         self._notch(overlay, "redact")
 
-        assert overlay._family_menus["redact"].isVisible()
-        assert not overlay._family_menus["shapes"].isVisible()
+        assert overlay.menus.families["redact"].isVisible()
+        assert not overlay.menus.families["shapes"].isVisible()
 
     def test_picking_a_sibling_arms_it_and_the_slot_shows_it(self):
         overlay = self._overlay()
@@ -6177,7 +6177,7 @@ class TestFamilyMenuOverlayIntegration:
         QTest.mouseClick(overlay.bar._tool_buttons["shapes"], Qt.MouseButton.LeftButton)
 
         assert overlay.bar.active_tool == "ellipse"
-        assert not overlay._family_menus["shapes"].isVisible(), "a click uses the slot"
+        assert not overlay.menus.families["shapes"].isVisible(), "a click uses the slot"
 
     def test_reopening_ticks_the_sibling_the_slot_shows(self):
         overlay = self._overlay()
@@ -6321,7 +6321,7 @@ class TestFamilyMenuRowsStayClickable:
         overlay = self._overlay(placement)
         bar = overlay.bar
         slot = bar._tool_buttons["shapes"]
-        menu = overlay._family_menus["shapes"]
+        menu = overlay.menus.families["shapes"]
 
         for tool in ("ellipse", "rect", "line", "arrow", "rect"):
             self._move_to(overlay, slot)
@@ -6329,7 +6329,7 @@ class TestFamilyMenuRowsStayClickable:
                 self._click(overlay, slot)
             self._click(overlay, slot._notch)
             assert not menu.isHidden()
-            assert overlay._tool_hint.isHidden()
+            assert overlay.tool_hint.strip.isHidden()
             row = menu._rows[tool]
             hit = overlay.childAt(row.mapTo(overlay, row.rect().center()))
             assert hit is row or row.isAncestorOf(hit), f"{tool} row is under {type(hit).__name__}"
@@ -6338,30 +6338,30 @@ class TestFamilyMenuRowsStayClickable:
 
             assert bar.active_tool == tool
             assert menu.isHidden()
-            assert overlay._tool_hint.isVisible()
+            assert overlay.tool_hint.strip.isVisible()
 
     def test_hovering_the_slots_with_a_menu_open_keeps_the_hint_away(self):
         overlay = self._overlay("above")
         bar = overlay.bar
         bar.select_tool("blur")
         self._click(overlay, bar._tool_buttons["redact"]._notch)
-        assert not overlay._family_menus["redact"].isHidden()
+        assert not overlay.menus.families["redact"].isHidden()
 
         for slot in bar._tool_buttons.values():
             self._move_to(overlay, slot)
-            assert overlay._tool_hint.isHidden()
+            assert overlay.tool_hint.strip.isHidden()
 
     def test_closing_the_menu_brings_the_hint_back(self):
         overlay = self._overlay("above")
         notch = overlay.bar._tool_buttons["shapes"]._notch
         overlay.bar.select_tool("rect")
         self._click(overlay, notch)
-        assert overlay._tool_hint.isHidden()
+        assert overlay.tool_hint.strip.isHidden()
 
         self._click(overlay, notch)
 
-        assert overlay._family_menus["shapes"].isHidden()
-        assert overlay._tool_hint.isVisible()
+        assert overlay.menus.families["shapes"].isHidden()
+        assert overlay.tool_hint.strip.isVisible()
 
 
 class TestAnArmedFamilySlotOpensItsMenu:
@@ -6406,7 +6406,7 @@ class TestAnArmedFamilySlotOpensItsMenu:
         overlay = self._overlay()
         bar = overlay.bar
         slot = bar._tool_buttons["shapes"]
-        menu = overlay._family_menus["shapes"]
+        menu = overlay.menus.families["shapes"]
         self._click(overlay, slot)
         assert bar.active_tool == "rect"
         assert menu.isHidden(), "the first click arms the shape the slot shows"
@@ -6426,7 +6426,7 @@ class TestAnArmedFamilySlotOpensItsMenu:
         overlay = self._overlay()
         bar = overlay.bar
         slot = bar._tool_buttons[family]
-        menu = overlay._family_menus[family]
+        menu = overlay.menus.families[family]
         self._click(overlay, slot)
         armed = bar.active_tool
 
@@ -6444,12 +6444,12 @@ class TestAnArmedFamilySlotOpensItsMenu:
         slot = bar._tool_buttons["shapes"]
         self._click(overlay, slot)
         self._click(overlay, bar._style_dot)
-        assert not overlay._style_popover.isHidden()
+        assert not overlay.tools.style_popover.isHidden()
 
         self._click(overlay, slot)
 
-        assert overlay._style_popover.isHidden()
-        assert not overlay._family_menus["shapes"].isHidden()
+        assert overlay.tools.style_popover.isHidden()
+        assert not overlay.menus.families["shapes"].isHidden()
 
     def test_a_press_just_off_the_triangle_still_opens_the_menu(self):
         overlay = self._overlay()
@@ -6463,7 +6463,7 @@ class TestAnArmedFamilySlotOpensItsMenu:
         # triangle is drawn in.
         self._click(overlay, slot, QPoint(side - 11, side - 11))
 
-        assert not overlay._family_menus["shapes"].isHidden()
+        assert not overlay.menus.families["shapes"].isHidden()
         assert bar.active_tool == armed
 
 
@@ -6758,7 +6758,7 @@ class TestCaptureModeWindowIntegration:
     def _pick_window_mode(self, overlay):
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
         QTest.mouseClick(
-            overlay._popover._rows[self.WINDOW_LABEL], Qt.MouseButton.LeftButton
+            overlay.menus.capture._rows[self.WINDOW_LABEL], Qt.MouseButton.LeftButton
         )
 
     def test_picking_window_arms_picking_and_clears_the_prior_selection(self):
@@ -6845,13 +6845,13 @@ class TestCaptureModeWindowIntegration:
         assert not overlay._picking_window
         assert overlay._capture_mode == self.REGION_LABEL
         assert overlay.bar._chip._text_label.text() == self.REGION_LABEL
-        assert overlay._popover.mode == self.REGION_LABEL
+        assert overlay.menus.capture.mode == self.REGION_LABEL
         # The chooser is the third surface showing this value: leaving it
         # on "Window" would have its tab naming a mode that was just
         # refused while the chip below it read "Region".
         assert overlay.chooser.mode == self.REGION_LABEL
-        assert overlay._toast.isVisible()
-        assert "window" in overlay._toast._text_label.text().lower()
+        assert overlay.notices.toast.isVisible()
+        assert "window" in overlay.notices.toast._text_label.text().lower()
 
     def test_unavailable_provider_toasts_and_never_queries_window_at(self):
         provider = Mock(spec=GeometryProvider)
@@ -6862,7 +6862,7 @@ class TestCaptureModeWindowIntegration:
 
         assert not overlay._picking_window
         assert overlay._capture_mode == self.REGION_LABEL
-        assert overlay._toast.isVisible()
+        assert overlay.notices.toast.isVisible()
         provider.window_at.assert_not_called()
 
 
@@ -7345,7 +7345,7 @@ class TestCaptureModeFullScreenIntegration:
     def _pick_full_screen(self, overlay):
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
         QTest.mouseClick(
-            overlay._popover._rows[self.FULL_SCREEN_LABEL], Qt.MouseButton.LeftButton
+            overlay.menus.capture._rows[self.FULL_SCREEN_LABEL], Qt.MouseButton.LeftButton
         )
 
     def test_selects_the_whole_window_on_a_single_monitor(self):
@@ -7479,10 +7479,10 @@ class TestCaptureModeDelayIntegration:
     def _open_popover_and_set_delay(self, overlay, delay_clicks=1):
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
         for _ in range(delay_clicks):
-            QTest.mouseClick(overlay._popover._delay_row, Qt.MouseButton.LeftButton)
+            QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
 
     def _confirm_mode(self, overlay, label):
-        QTest.mouseClick(overlay._popover._rows[label], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.menus.capture._rows[label], Qt.MouseButton.LeftButton)
 
     def test_confirming_a_mode_with_a_delay_hides_the_overlay_before_the_wait_begins(self):
         overlay = self._overlay()
@@ -7562,9 +7562,9 @@ class TestCaptureModeDelayIntegration:
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
         _name, target_hex = tokens.INK_SWATCHES[3]
         QTest.mouseClick(
-            overlay._style_popover._swatch_buttons[target_hex], Qt.MouseButton.LeftButton
+            overlay.tools.style_popover._swatch_buttons[target_hex], Qt.MouseButton.LeftButton
         )
-        overlay._style_popover._size_slider.setValue(21)
+        overlay.tools.style_popover._size_slider.setValue(21)
         QTest.keyClick(overlay, Qt.Key.Key_Escape)  # closes the popover, nothing more
         self._open_popover_and_set_delay(overlay)
         self._confirm_mode(overlay, self.REGION_LABEL)
@@ -7574,9 +7574,9 @@ class TestCaptureModeDelayIntegration:
         _wait_for_the_grab(overlay)
 
         assert overlay.bar.active_tool == "pen"
-        assert overlay._styles.of("pen").colour == target_hex
-        assert overlay._styles.of("pen").size == 21
-        assert overlay.bar._style_dot.style == overlay._styles.of("pen")
+        assert overlay.tools.styles.of("pen").colour == target_hex
+        assert overlay.tools.styles.of("pen").size == 21
+        assert overlay.bar._style_dot.style == overlay.tools.styles.of("pen")
 
     def test_delayed_window_pick_still_arms_window_picking_on_the_new_frame(self):
         # The picked mode isn't forgotten across the wait -- Window and Full
@@ -7610,8 +7610,8 @@ class TestCaptureModeDelayIntegration:
 
         assert overlay.isVisible()
         assert overlay.desk.frame is original_frame
-        assert overlay._toast.isVisible()
-        assert "capture failed" in overlay._toast._text_label.text()
+        assert overlay.notices.toast.isVisible()
+        assert "capture failed" in overlay.notices.toast._text_label.text()
 
     # -- the countdown is gone before the picture is taken -------------------
 
@@ -7876,14 +7876,14 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
         self._pick_delay_on_the_row(overlay, "5s")
 
         assert overlay._delay == "5s"
-        assert overlay._popover.delay == "5s"
+        assert overlay.menus.capture.delay == "5s"
 
     def test_the_row_shows_the_popovers_delay(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(100, 100, 300, 200))
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
 
-        QTest.mouseClick(overlay._popover._delay_row, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
 
         assert overlay._delay == tokens.DELAYS[1]
         assert overlay.chooser.delay == tokens.DELAYS[1]
@@ -8249,11 +8249,11 @@ class TestHintHUDFill:
 
 
 class TestHintHUDOverlayIntegration:
-    """SNX-46: `HintHUD` wired into `OverlayWindow` as `_hud`, behind the
+    """SNX-46: `HintHUD` wired into `OverlayWindow` as `notices.hud`, behind the
     `hints` preference the spec's "Top hint HUD" section puts it behind --
     default off as of SNX-65, since the banner read as a stray element
     across the top of every capture rather than help -- and gated on this
-    window's own visibility the same way `bar`/`_toast` already are
+    window's own visibility the same way `bar`/`notices.toast` already are
     (`TestFloatingBarIntegration`/`TestOverlayWindowToasts` above document
     why).
     """
@@ -8265,7 +8265,7 @@ class TestHintHUDOverlayIntegration:
     def test_hints_enabled_defaults_to_false(self):
         overlay = self._overlay()
 
-        assert not overlay.hints_enabled
+        assert not overlay.notices.hints_enabled
 
     def test_hud_becomes_visible_once_the_overlay_is_shown(self):
         overlay = self._overlay(hints_enabled=True)
@@ -8273,12 +8273,12 @@ class TestHintHUDOverlayIntegration:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
 
     def test_hud_spans_the_full_window_width_at_the_token_height(self):
         overlay = self._overlay(size=(800, 600))
 
-        assert overlay._hud.geometry() == QRect(0, 0, 800, tokens.Metric.HUD_H)
+        assert overlay.notices.hud.geometry() == QRect(0, 0, 800, tokens.Metric.HUD_H)
 
     def test_hud_stays_hidden_while_the_overlay_itself_is_not_shown(self):
         # Mirrors
@@ -8290,37 +8290,37 @@ class TestHintHUDOverlayIntegration:
         # default-off alone would already keep it hidden here.
         overlay = self._overlay(hints_enabled=True)
 
-        assert not overlay._hud.isVisible()
+        assert not overlay.notices.hud.isVisible()
 
     def test_set_hints_enabled_false_hides_the_hud_immediately(self):
         overlay = self._overlay(hints_enabled=True)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
 
-        overlay.set_hints_enabled(False)
+        overlay.notices.set_hints_enabled(False)
 
-        assert not overlay._hud.isVisible()
-        assert not overlay.hints_enabled
+        assert not overlay.notices.hud.isVisible()
+        assert not overlay.notices.hints_enabled
 
     def test_set_hints_enabled_true_shows_it_again(self):
         overlay = self._overlay(hints_enabled=True)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        overlay.set_hints_enabled(False)
-        assert not overlay._hud.isVisible()
+        overlay.notices.set_hints_enabled(False)
+        assert not overlay.notices.hud.isVisible()
 
-        overlay.set_hints_enabled(True)
+        overlay.notices.set_hints_enabled(True)
 
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
 
     def test_constructor_can_start_with_the_preference_off(self):
         overlay = self._overlay(hints_enabled=False)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        assert not overlay.hints_enabled
-        assert not overlay._hud.isVisible()
+        assert not overlay.notices.hints_enabled
+        assert not overlay.notices.hud.isVisible()
 
     def test_constructor_can_start_with_the_preference_on(self):
         # The AC's "still reachable... for a user who wants to see the
@@ -8330,18 +8330,18 @@ class TestHintHUDOverlayIntegration:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        assert overlay.hints_enabled
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hints_enabled
+        assert overlay.notices.hud.isVisible()
 
     def test_hud_hides_again_once_the_overlay_itself_is_hidden(self):
         overlay = self._overlay(hints_enabled=True)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
 
         overlay.hide()
 
-        assert not overlay._hud.isVisible()
+        assert not overlay.notices.hud.isVisible()
 
 
 class TestReframingClearsTheShownHUD:
@@ -8364,7 +8364,7 @@ class TestReframingClearsTheShownHUD:
         overlay = OverlayWindow(frame, hints_enabled=True)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
         overlay.set_selection(QRect(100, 100, 150, 100))
         press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
@@ -8375,7 +8375,7 @@ class TestReframingClearsTheShownHUD:
         # QRect.bottom() is inclusive (top + height - 1) -- the same trap
         # `selection.bracket_path`/`FloatingBarIntegration` already document -- so
         # the clamped selection's top must clear it, not just equal it.
-        assert overlay.selection.rect.y() > overlay._hud.geometry().bottom()
+        assert overlay.selection.rect.y() > overlay.notices.hud.geometry().bottom()
 
     def test_dragging_the_top_left_corner_off_screen_reaches_the_top_with_hints_off(self):
         # SNX-65 AC: "the selection can use the screen space the HUD
@@ -8386,7 +8386,7 @@ class TestReframingClearsTheShownHUD:
         overlay = OverlayWindow(frame)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        assert not overlay._hud.isVisible()
+        assert not overlay.notices.hud.isVisible()
         overlay.set_selection(QRect(100, 100, 150, 100))
         press = overlay.selection.corner_hit_rect(Handle.TOP_LEFT).center().toPoint()
 
@@ -8407,12 +8407,12 @@ class TestHintHUDExcludedFromExport:
         overlay.set_selection(QRect(52, 52, 200, 150))
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        assert overlay._hud.isVisible()  # actually on screen, not a no-op
+        assert overlay.notices.hud.isVisible()  # actually on screen, not a no-op
 
         with_hud = overlay.rendered_image()
 
-        overlay.set_hints_enabled(False)
-        assert not overlay._hud.isVisible()
+        overlay.notices.set_hints_enabled(False)
+        assert not overlay.notices.hud.isVisible()
 
         without_hud = overlay.rendered_image()
 
@@ -8421,7 +8421,7 @@ class TestHintHUDExcludedFromExport:
 
 class TestHintPreferenceKeyboardToggle:
     """SNX-65 AC: the hint text stays reachable, without editing a file, for
-    a user who wants to see the shortcuts -- `?` flips `_hints_enabled` the
+    a user who wants to see the shortcuts -- `?` flips `notices.hints_enabled` the
     same way a caller driving `set_hints_enabled` directly would.
     """
 
@@ -8435,21 +8435,21 @@ class TestHintPreferenceKeyboardToggle:
 
     def test_question_mark_turns_the_hud_on_from_the_default_off_state(self):
         overlay = self._overlay()
-        assert not overlay._hud.isVisible()
+        assert not overlay.notices.hud.isVisible()
 
         QTest.keyClick(overlay, Qt.Key.Key_Question)
 
-        assert overlay.hints_enabled
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hints_enabled
+        assert overlay.notices.hud.isVisible()
 
     def test_question_mark_turns_the_hud_back_off(self):
         overlay = self._overlay(hints_enabled=True)
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
 
         QTest.keyClick(overlay, Qt.Key.Key_Question)
 
-        assert not overlay.hints_enabled
-        assert not overlay._hud.isVisible()
+        assert not overlay.notices.hints_enabled
+        assert not overlay.notices.hud.isVisible()
 
     def test_question_mark_is_suppressed_while_shortcuts_are_suppressed(self):
         # Mirrors the tool-letter shortcuts' own suppression while a
@@ -8468,7 +8468,7 @@ class TestHintPreferenceKeyboardToggle:
 
         QTest.keyClick(overlay, Qt.Key.Key_Question)
 
-        assert not overlay.hints_enabled
+        assert not overlay.notices.hints_enabled
 
 
 class TestKeyboardToolShortcuts:
@@ -8499,16 +8499,16 @@ class TestKeyboardToolShortcuts:
 
         QTest.keyClick(overlay, Qt.Key.Key_E)
 
-        assert overlay._eraser_active
+        assert overlay.tools.eraser_active
 
     def test_switching_tool_by_key_disarms_the_eraser(self):
         overlay = self._overlay()
         QTest.keyClick(overlay, Qt.Key.Key_E)
-        assert overlay._eraser_active
+        assert overlay.tools.eraser_active
 
         QTest.keyClick(overlay, Qt.Key.Key_P)
 
-        assert not overlay._eraser_active
+        assert not overlay.tools.eraser_active
         assert overlay.bar.active_tool == "pen"
 
 
@@ -8952,8 +8952,8 @@ class TestKeyboardEscapeTwoStage:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay.ink.marks == ()
-        assert overlay._toast.isVisible()
-        assert overlay._toast._text_label.text() == "Ink discarded"
+        assert overlay.notices.toast.isVisible()
+        assert overlay.notices.toast._text_label.text() == "Ink discarded"
         assert overlay.isVisible()
 
     def test_second_escape_with_nothing_left_closes_without_capturing(self, monkeypatch):
@@ -9016,7 +9016,7 @@ class TestCloseButton:
         # with before they've dragged anything at all.
         overlay = self._overlay(with_selection=False)
 
-        assert overlay._close_button.isVisible()
+        assert overlay.notices.close_button.isVisible()
         assert not overlay.bar.isVisible()
 
     def test_stays_visible_regardless_of_active_tool_and_ink_present(self):
@@ -9026,7 +9026,7 @@ class TestCloseButton:
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
-        assert overlay._close_button.isVisible()
+        assert overlay.notices.close_button.isVisible()
 
     def test_hidden_while_the_overlay_itself_is_not_shown(self):
         # Mirrors `bar`'s own "stays hidden and unpainted" guarantee --
@@ -9035,12 +9035,12 @@ class TestCloseButton:
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
         overlay = OverlayWindow(frame)
 
-        assert not overlay._close_button.isVisible()
+        assert not overlay.notices.close_button.isVisible()
 
     def test_tooltip_names_escape(self):
         overlay = self._overlay()
 
-        assert "Escape" in overlay._close_button.toolTip()
+        assert "Escape" in overlay.notices.close_button.toolTip()
 
     def test_click_discards_ink_and_closes_without_capturing(self, monkeypatch):
         calls = []
@@ -9052,7 +9052,7 @@ class TestCloseButton:
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
-        QTest.mouseClick(overlay._close_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.notices.close_button, Qt.MouseButton.LeftButton)
 
         assert overlay.ink.marks == ()
         assert not overlay.isVisible()
@@ -9061,7 +9061,7 @@ class TestCloseButton:
     def test_click_before_any_selection_still_closes(self):
         overlay = self._overlay(with_selection=False)
 
-        QTest.mouseClick(overlay._close_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.notices.close_button, Qt.MouseButton.LeftButton)
 
         assert not overlay.isVisible()
 
@@ -9078,7 +9078,7 @@ class TestCloseButton:
 
         rendered = overlay.rendered_image()
 
-        button_center = overlay._close_button.geometry().center()
+        button_center = overlay.notices.close_button.geometry().center()
         assert pixel(rendered, button_center) == QColor(10, 20, 30)
 
 
@@ -9975,7 +9975,7 @@ class TestHideSensitiveText:
         self._failing(recognizer, monkeypatch)
         overlay = self._overlay()
         said = []
-        monkeypatch.setattr(overlay, "_show_toast", lambda icon, text: said.append(text))
+        monkeypatch.setattr(overlay.notices, "say", lambda icon, text: said.append(text))
 
         overlay._commit_selection(self.SELECTION)
 
@@ -9996,7 +9996,7 @@ class TestHideSensitiveText:
         overlay._commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
         said = []
-        monkeypatch.setattr(overlay, "_show_toast", lambda icon, text: said.append(text))
+        monkeypatch.setattr(overlay.notices, "say", lambda icon, text: said.append(text))
 
         overlay.show()
         try:
@@ -10160,7 +10160,7 @@ class TestHideSensitiveText:
         ]
         overlay = self._overlay()
         said = []
-        overlay._show_toast = lambda icon, text: said.append(text)
+        overlay.notices.say = lambda icon, text: said.append(text)
 
         overlay._commit_selection(self.SELECTION)
 
@@ -10301,13 +10301,13 @@ class TestHideSensitiveText:
 
         overlay._commit_selection(self.SELECTION)
 
-        assert overlay._toast.isVisible()
-        assert overlay._toast._text_label.text() == "Checking for sensitive text\u2026"
+        assert overlay.notices.toast.isVisible()
+        assert overlay.notices.toast._text_label.text() == "Checking for sensitive text\u2026"
         # It stays for as long as the read does, not for a toast's few seconds.
-        assert not overlay._toast._timer.isActive()
+        assert not overlay.notices.toast._timer.isActive()
         recognizer.release()
         _settle_sensitive_check(overlay)
-        assert overlay._toast._text_label.text() == "Hid 1 item"
+        assert overlay.notices.toast._text_label.text() == "Hid 1 item"
         overlay.close()
 
     def test_the_checking_notice_goes_when_nothing_needed_hiding(self, recognizer):
@@ -10315,12 +10315,12 @@ class TestHideSensitiveText:
         recognizer.hold()
         overlay = self._shown(self._overlay())
         overlay._commit_selection(self.SELECTION)
-        assert overlay._toast.isVisible()
+        assert overlay.notices.toast.isVisible()
 
         recognizer.release()
         _settle_sensitive_check(overlay)
 
-        assert not overlay._toast.isVisible()
+        assert not overlay.notices.toast.isVisible()
         overlay.close()
 
     def test_a_check_begun_before_the_overlay_is_on_screen_is_said_once_it_is(
@@ -10332,7 +10332,7 @@ class TestHideSensitiveText:
 
         self._shown(overlay)
 
-        assert overlay._toast._text_label.text() == "Checking for sensitive text\u2026"
+        assert overlay.notices.toast._text_label.text() == "Checking for sensitive text\u2026"
         overlay.close()
 
     def test_an_instant_snip_is_not_copied_until_its_check_comes_back(
@@ -10430,7 +10430,7 @@ class TestHideSensitiveText:
 
         assert copied == []
         assert overlay.isVisible()
-        assert "was not hidden" in overlay._toast._text_label.text()
+        assert "was not hidden" in overlay.notices.toast._text_label.text()
         overlay.bar.copyRequested.emit()
         assert len(copied) == 1
 
@@ -10496,7 +10496,7 @@ class TestHideSensitiveText:
         monkeypatch.setattr(log, "note", lambda text: None)
         overlay = self._overlay()
         said = []
-        monkeypatch.setattr(overlay, "_show_toast", lambda icon, text: said.append(text))
+        monkeypatch.setattr(overlay.notices, "say", lambda icon, text: said.append(text))
 
         overlay._commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
@@ -11892,18 +11892,18 @@ class TestChromeStaysOnTheSelectionsMonitor:
     def test_the_style_popover_stays_on_the_selections_monitor(self):
         overlay = self._overlay(QRect(300, 950, 600, 250))
         overlay.bar.select_tool("arrow")
-        overlay._toggle_style()
+        overlay.tools.toggle_style()
 
-        popover = overlay._style_popover.geometry()
+        popover = overlay.tools.style_popover.geometry()
 
-        assert overlay._style_popover.isVisible()
+        assert overlay.tools.style_popover.isVisible()
         assert self._on_a_monitor(popover), f"popover at {popover} is on no monitor"
 
     def test_capture_popover_stays_on_the_selections_monitor(self):
         overlay = self._overlay(QRect(300, 1000, 600, 250))
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        popover = overlay._popover.geometry()
+        popover = overlay.menus.capture.geometry()
 
         assert self._on_a_monitor(popover), f"popover at {popover} is on no monitor"
 
@@ -11996,15 +11996,15 @@ class TestChromeStaysOnTheSelectionsMonitor:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        button = overlay._close_button.geometry()
+        button = overlay.notices.close_button.geometry()
 
-        assert overlay._close_button.isVisible()
+        assert overlay.notices.close_button.isVisible()
         assert self._on_a_monitor(button), f"cancel button at {button} is on no monitor"
 
     def test_cancel_button_follows_the_selection_to_its_monitor(self):
         overlay = self._overlay(QRect(300, 700, 600, 250))
 
-        button = overlay._close_button.geometry()
+        button = overlay.notices.close_button.geometry()
 
         assert QRectF(STAGGERED_LEFT).contains(QRectF(button))
         assert button.top() >= STAGGERED_LEFT.top()
@@ -12016,8 +12016,8 @@ class TestChromeStaysOnTheSelectionsMonitor:
         # of the centre one, ~2900px away from what the user was looking at.
         overlay = self._overlay(QRect(300, 700, 600, 250))
 
-        overlay._show_toast("save", "Saved to ~/Pictures/snipux")
-        toast = overlay._toast.geometry()
+        overlay.notices.say("save", "Saved to ~/Pictures/snipux")
+        toast = overlay.notices.toast.geometry()
 
         assert self._on_a_monitor(toast), f"toast at {toast} is on no monitor"
         assert QRectF(STAGGERED_LEFT).contains(QRectF(toast))
@@ -12031,7 +12031,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
         overlay = self._overlay(QRect(300, 250, 600, 120))
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        popover = overlay._popover.geometry()
+        popover = overlay.menus.capture.geometry()
 
         assert self._on_a_monitor(popover), f"popover at {popover} is on no monitor"
         assert popover.top() >= STAGGERED_LEFT.top()
@@ -12323,20 +12323,20 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         before = self._selected(overlay)
         overlay.bar.select_tool("arrow")
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        assert overlay._popover.isVisible()
+        assert overlay.menus.capture.isVisible()
 
-        self._press(overlay._popover, self._background_of(overlay._popover))
+        self._press(overlay.menus.capture, self._background_of(overlay.menus.capture))
 
-        assert overlay._popover.isVisible(), "only a press outside closes it"
+        assert overlay.menus.capture.isVisible(), "only a press outside closes it"
         assert overlay.selection.rect == before
         assert overlay.ink.in_progress is None
 
     def test_a_press_on_the_toast_keeps_the_selection(self):
         overlay = self._overlay()
         before = self._selected(overlay)
-        overlay._show_toast("copy", "Copied to clipboard")
+        overlay.notices.say("copy", "Copied to clipboard")
 
-        self._press(overlay._toast)
+        self._press(overlay.notices.toast)
 
         assert overlay.selection.rect == before
 
@@ -12345,18 +12345,18 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         # strip it covers can no longer be dragged through. A toolbar
         # behaves the same way everywhere else.
         overlay = self._overlay()
-        overlay.set_hints_enabled(True)
+        overlay.notices.set_hints_enabled(True)
         before = self._selected(overlay)
-        assert overlay._hud.isVisible()
+        assert overlay.notices.hud.isVisible()
 
-        self._press(overlay._hud)
+        self._press(overlay.notices.hud)
 
         assert overlay.selection.rect == before
 
     def _open_family_menu(self, overlay, family: str) -> FamilyMenu:
         overlay.bar.select_tool(overlay.bar.family_choice(family))
         QTest.mouseClick(overlay.bar._tool_buttons[family].notch, Qt.MouseButton.LeftButton)
-        menu = overlay._family_menus[family]
+        menu = overlay.menus.families[family]
         assert menu.isVisible()
         return menu
 
@@ -12402,7 +12402,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        popover = overlay._style_popover
+        popover = overlay.tools.style_popover
         assert popover.isVisible()
 
         self._press(popover, self._background_of(popover))
@@ -12419,14 +12419,14 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay.bar.select_tool("pen")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
         _name, violet = tokens.INK_SWATCHES[4]
-        swatch = overlay._style_popover._swatch_buttons[violet]
+        swatch = overlay.tools.style_popover._swatch_buttons[violet]
         centre = swatch.rect().center()
 
         QTest.mousePress(swatch, Qt.MouseButton.LeftButton, pos=centre)
         QTest.mouseRelease(swatch, Qt.MouseButton.LeftButton, pos=centre)
 
-        assert overlay._style_popover.isVisible()
-        assert overlay._styles.of("pen").colour == violet
+        assert overlay.tools.style_popover.isVisible()
+        assert overlay.tools.styles.of("pen").colour == violet
         assert overlay.ink.in_progress is None
         assert overlay.selection.rect == before
         assert overlay.ink.marks == ()
@@ -12455,11 +12455,11 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._selected(overlay)
         overlay.bar.select_tool("pen")
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        assert overlay._style_popover.isVisible()
+        assert overlay.tools.style_popover.isVisible()
 
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
 
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
         assert [type(mark) for mark in overlay.ink.marks] == [Pen]
 
     def test_a_press_outside_the_selection_with_a_menu_open_only_closes_it(self):
@@ -12822,7 +12822,7 @@ class TestCaptureChooser:
         # Same corner, same bar: a close button under it cannot be clicked,
         # and it is the only visible way to cancel a snip.
         overlay = self._overlay()
-        flush = overlay._close_button.geometry().top()
+        flush = overlay.notices.close_button.geometry().top()
         monkeypatch.setattr(
             platform.current,
             "reserved_margins",
@@ -12830,9 +12830,9 @@ class TestCaptureChooser:
         )
         overlay.desk._reserved.clear()
 
-        overlay._reposition_close_button()
+        overlay.notices.place_close_button()
 
-        assert overlay._close_button.geometry().top() == flush + 32
+        assert overlay.notices.close_button.geometry().top() == flush + 32
 
     def test_the_delay_defaults_to_none_and_is_selectable(self):
         overlay = self._overlay()
@@ -12883,10 +12883,10 @@ class TestChromeClearsTheDesktopsOwnDock:
         overlay = self._overlay(monkeypatch)
         overlay.set_selection(overlay.rect())
 
-        overlay._preview_tool("pen")
+        overlay.tool_hint.preview_tool("pen")
 
-        assert overlay._tool_hint.isVisible()
-        hint = overlay._tool_hint.geometry()
+        assert overlay.tool_hint.strip.isVisible()
+        hint = overlay.tool_hint.strip.geometry()
         assert hint.bottom() <= overlay.rect().bottom() - self.DOCK.bottom()
 
     def test_every_edge_the_desktop_reserves_is_left_out(self, monkeypatch):
@@ -13020,16 +13020,16 @@ class TestControlsLandOnTheCapturesMonitor:
         assert monitor.contains(capture), f"captured {capture}, not on {monitor}"
         # Each of these is placed by its own code path.
         overlay.bar.select_tool("pen")
-        overlay._toggle_style()
-        overlay._toggle_capture_popover()
-        overlay._show_toast("save", "Saved")
+        overlay.tools.toggle_style()
+        overlay.menus.toggle_capture()
+        overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
         assert {"FloatingBar", "StylePopover", "Toast", "_CloseButton"} <= set(names), names
         assert self._off(overlay, monitor, bar_on) == []
         # A family menu is placed by a path of its own too, and closes the
         # style popover as it opens -- one menu at a time -- so it is
         # checked apart.
-        overlay._toggle_family_menu("shapes")
+        overlay.menus.toggle_family("shapes")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
         assert "FamilyMenu" in names, names
         assert self._off(overlay, monitor, bar_on) == []
@@ -13310,24 +13310,24 @@ class TestTheBarWithNoRoomBesideTheSelection:
         assert self._inside(usable).contains(bar), f"bar at {bar}"
 
         overlay.bar.select_tool("pen")
-        assert_inside("tool hint", overlay._tool_hint)
+        assert_inside("tool hint", overlay.tool_hint.strip)
         for family in ("shapes", "redact"):
-            overlay._toggle_family_menu(family)
-            assert_inside(f"{family} menu", overlay._family_menus[family])
-        overlay._toggle_style()
-        assert_inside("style popover", overlay._style_popover)
-        overlay._toggle_watermark_menu()
-        assert_inside("watermark menu", overlay._watermark_menu)
-        overlay._toggle_capture_popover()
-        assert_inside("capture popover", overlay._popover)
+            overlay.menus.toggle_family(family)
+            assert_inside(f"{family} menu", overlay.menus.families[family])
+        overlay.tools.toggle_style()
+        assert_inside("style popover", overlay.tools.style_popover)
+        overlay.watermark.toggle_menu()
+        assert_inside("watermark menu", overlay.watermark.menu)
+        overlay.menus.toggle_capture()
+        assert_inside("capture popover", overlay.menus.capture)
 
         # And nothing else that is up is left behind in a gap, whatever the
         # bar comes to carry. What stays with the capture is checked on the
         # capture's monitor in the test below; the chooser itself draws
         # nothing.
         stays = {
-            overlay._close_button,
-            overlay._toast,
+            overlay.notices.close_button,
+            overlay.notices.toast,
             overlay.chooser,
             overlay.chooser.tab,
         }
@@ -13343,11 +13343,11 @@ class TestTheBarWithNoRoomBesideTheSelection:
         _drag_bar(overlay.bar, QPointF(2000, -400))
         assert ABOVE_SECOND.contains(self._absolute(overlay.bar))
 
-        overlay._show_toast("save", "Saved")
+        overlay.notices.say("save", "Saved")
 
         for name, widget in (
-            ("close button", overlay._close_button),
-            ("toast", overlay._toast),
+            ("close button", overlay.notices.close_button),
+            ("toast", overlay.notices.toast),
             ("chooser tab", overlay.chooser.tab),
         ):
             assert widget.isVisible(), name
@@ -13433,8 +13433,8 @@ class TestTheBarWithNoRoomBesideTheSelection:
         assert dragged.topLeft() == before.topLeft() + QPointF(-600, -500)
         assert self._inside(ABOVE_MAIN).contains(dragged)
         # The strip naming the tool crossed with it.
-        hint = self._absolute(first._tool_hint)
-        assert first._tool_hint.isVisible()
+        hint = self._absolute(first.tool_hint.strip)
+        assert first.tool_hint.strip.isVisible()
         assert ABOVE_MAIN.contains(hint), f"hint at {hint}"
         assert setup_desktop.load_bar_position().monitor == self.OWN
 
@@ -13518,7 +13518,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         overlay = self._overlay(monkeypatch)
         self._take_whole(overlay, ABOVE_MAIN)
         overlay.bar.select_tool("pen")
-        overlay._toggle_style()
+        overlay.tools.toggle_style()
         untouched = QImage(2560, 1440, QImage.Format.Format_RGB32)
         untouched.fill(BASE_COLOR)
 
@@ -14603,7 +14603,7 @@ class TestWatermarkOverlayIntegration:
     @staticmethod
     def _notch(overlay):
         QTest.mouseClick(overlay.bar._watermark.notch, Qt.MouseButton.LeftButton)
-        return overlay._watermark_menu
+        return overlay.watermark.menu
 
     def test_with_nothing_in_settings_the_slot_is_greyed_with_why(self):
         overlay = self._overlay()
@@ -14615,8 +14615,8 @@ class TestWatermarkOverlayIntegration:
         assert slot.isVisible()
         assert slot.toolTip() == tokens.WATERMARK_UNSET
         assert not watermarking.watermark_session.enabled
-        assert not overlay._watermark_menu.isVisible()
-        assert overlay._active_watermark() is None
+        assert not overlay.watermark.menu.isVisible()
+        assert overlay.watermark.mark() is None
 
     def test_image_chosen_with_none_kept_is_greyed_as_unset(self):
         setup_desktop.save_watermark_kind("image")
@@ -14658,7 +14658,7 @@ class TestWatermarkOverlayIntegration:
 
         assert overlay.bar._watermark.is_on
         assert overlay.bar._watermark.toolTip() == tokens.WATERMARK_TOOLTIP_ON
-        assert overlay._active_watermark().text == "acme · internal"
+        assert overlay.watermark.mark().text == "acme · internal"
 
     def test_pressing_it_again_switches_it_off(self):
         setup_desktop.save_watermark_text("acme")
@@ -14668,7 +14668,7 @@ class TestWatermarkOverlayIntegration:
         QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
 
         assert not overlay.bar._watermark.is_on
-        assert overlay._active_watermark() is None
+        assert overlay.watermark.mark() is None
 
     def test_the_notch_opens_its_menu_and_again_closes_it(self):
         setup_desktop.save_watermark_text("acme")
@@ -14708,24 +14708,24 @@ class TestWatermarkOverlayIntegration:
         menu = self._notch(overlay)
 
         QTest.mouseClick(overlay.bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
-        assert overlay._family_menus["shapes"].isVisible()
+        assert overlay.menus.families["shapes"].isVisible()
         assert not menu.isVisible()
 
         self._notch(overlay)
         assert menu.isVisible()
-        assert not overlay._family_menus["shapes"].isVisible()
+        assert not overlay.menus.families["shapes"].isVisible()
 
     def test_opening_it_closes_the_style_popover(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
         QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        assert overlay._style_popover.isVisible()
+        assert overlay.tools.style_popover.isVisible()
 
         menu = self._notch(overlay)
 
         assert menu.isVisible()
-        assert not overlay._style_popover.isVisible()
+        assert not overlay.tools.style_popover.isVisible()
 
     def test_opening_the_style_popover_closes_it(self):
         setup_desktop.save_watermark_text("acme")
@@ -14735,7 +14735,7 @@ class TestWatermarkOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
 
-        assert overlay._style_popover.isVisible()
+        assert overlay.tools.style_popover.isVisible()
         assert not menu.isVisible()
 
     def test_switching_it_closes_an_open_menu(self):
@@ -14743,11 +14743,11 @@ class TestWatermarkOverlayIntegration:
         overlay = self._overlay()
         overlay.bar.select_tool("blur")
         QTest.mouseClick(overlay.bar._tool_buttons["redact"].notch, Qt.MouseButton.LeftButton)
-        assert overlay._family_menus["redact"].isVisible()
+        assert overlay.menus.families["redact"].isVisible()
 
         QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
 
-        assert not overlay._family_menus["redact"].isVisible()
+        assert not overlay.menus.families["redact"].isVisible()
 
     def test_a_press_outside_closes_it_and_does_nothing_else(self):
         setup_desktop.save_watermark_text("acme")
@@ -14795,7 +14795,7 @@ class TestWatermarkOverlayIntegration:
         QTest.mouseClick(menu._corner_buttons["tl"], Qt.MouseButton.LeftButton)
         menu._slider.setValue(35)
 
-        mark = overlay._active_watermark()
+        mark = overlay.watermark.mark()
         assert (mark.corner, mark.opacity) == ("tl", 35)
         assert menu.isVisible()
 
@@ -14955,7 +14955,7 @@ class TestWatermarkTextStyleInOverlay:
         return overlay
 
     def test_the_mark_carries_the_kept_style(self):
-        mark = self._overlay()._active_watermark()
+        mark = self._overlay().watermark.mark()
 
         assert mark.color == QColor("#ff00ff")
         assert mark.font_family == "Georgia"
@@ -14979,7 +14979,7 @@ class TestWatermarkTextStyleInOverlay:
         after = OverlayWindow(make_frame(image_size=(400, 300), logical_size=(400, 300)))
         after.set_selection(self.SELECTION)
 
-        assert after._active_watermark().color == QColor("#00ff00")
+        assert after.watermark.mark().color == QColor("#00ff00")
 
 
 class TestWatermarkIsNotAMark:
@@ -15076,16 +15076,16 @@ class TestWatermarkCarriesAcrossSnips:
         first = self._overlay()
         QTest.mouseClick(first.bar._watermark, Qt.MouseButton.LeftButton)
         QTest.mouseClick(first.bar._watermark.notch, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(first._watermark_menu._corner_buttons["tl"], Qt.MouseButton.LeftButton)
-        first._watermark_menu._slider.setValue(40)
+        QTest.mouseClick(first.watermark.menu._corner_buttons["tl"], Qt.MouseButton.LeftButton)
+        first.watermark.menu._slider.setValue(40)
         first.close()
 
         second = self._overlay()
 
         assert second.bar._watermark.is_on
-        mark = second._active_watermark()
+        mark = second.watermark.mark()
         assert (mark.corner, mark.opacity) == ("tl", 40)
-        assert (second._watermark_menu.corner, second._watermark_menu.opacity) == ("tl", 40)
+        assert (second.watermark.menu.corner, second.watermark.menu.opacity) == ("tl", 40)
 
     def test_the_content_is_read_fresh_for_each_snip(self):
         setup_desktop.save_watermark_text("first")
@@ -15096,7 +15096,7 @@ class TestWatermarkCarriesAcrossSnips:
         setup_desktop.save_watermark_text("second")
         second = self._overlay()
 
-        assert second._active_watermark().text == "second"
+        assert second.watermark.mark().text == "second"
 
     def test_content_removed_in_settings_greys_the_next_snip_without_losing_the_toggle(self):
         setup_desktop.save_watermark_text("acme")
@@ -15158,7 +15158,7 @@ class TestWatermarkMenuStaysClickable:
         self._move_to(overlay, bar._tool_buttons["pen"])
         self._move_to(overlay, bar._watermark)
         self._click(overlay, bar._watermark.notch)
-        menu = overlay._watermark_menu
+        menu = overlay.watermark.menu
         assert not menu.isHidden()
         return menu
 
@@ -15167,7 +15167,7 @@ class TestWatermarkMenuStaysClickable:
         overlay = self._overlay(placement)
         menu = self._open(overlay)
 
-        assert overlay._tool_hint.isHidden()
+        assert overlay.tool_hint.strip.isHidden()
         for control in (*menu._corner_buttons.values(), menu._slider):
             hit = overlay.childAt(control.mapTo(overlay, control.rect().center()))
             assert hit is control or control.isAncestorOf(hit), (
@@ -15184,7 +15184,7 @@ class TestWatermarkMenuStaysClickable:
 
             assert watermarking.watermark_session.corner == corner
             assert not menu.isHidden()
-            assert overlay._tool_hint.isHidden()
+            assert overlay.tool_hint.strip.isHidden()
 
     def test_hovering_the_slots_with_it_open_keeps_the_hint_away(self):
         overlay = self._overlay("above")
@@ -15193,7 +15193,7 @@ class TestWatermarkMenuStaysClickable:
 
         for slot in (*bar._tool_buttons.values(), bar._style_dot, bar._watermark):
             self._move_to(overlay, slot)
-            assert overlay._tool_hint.isHidden()
+            assert overlay.tool_hint.strip.isHidden()
 
     def test_closing_it_brings_the_hint_back(self):
         overlay = self._overlay("above")
@@ -15201,8 +15201,8 @@ class TestWatermarkMenuStaysClickable:
 
         self._click(overlay, overlay.bar._watermark.notch)
 
-        assert overlay._watermark_menu.isHidden()
-        assert overlay._tool_hint.isVisible()
+        assert overlay.watermark.menu.isHidden()
+        assert overlay.tool_hint.strip.isVisible()
 
     @pytest.mark.parametrize("where", ["top-left", "bottom-right"])
     def test_it_and_the_style_popover_close_each_other_and_fit_the_monitor(self, where):
@@ -15222,7 +15222,7 @@ class TestWatermarkMenuStaysClickable:
             overlay.set_selection(QRect(width - 124, height - 64, 120, 60))
         QApplication.processEvents()
         bar = overlay.bar
-        menu, popover = overlay._watermark_menu, overlay._style_popover
+        menu, popover = overlay.watermark.menu, overlay.tools.style_popover
         bounds = overlay.placement.bar_bounds()
         assert bar.active_tool == "pen"
 
@@ -15301,7 +15301,7 @@ class TestTheHighlighterSnapsToText:
 
     def test_freehand_keeps_the_sweep_as_drawn(self):
         overlay = self._text_overlay()
-        overlay._styles.update("highlighter", snap="free")
+        overlay.tools.styles.update("highlighter", snap="free")
 
         self._sweep(overlay)
 
@@ -15378,7 +15378,7 @@ class TestKeysReachTheOverlayNotItsButtons:
         # layouts that is the only way to type [ and ].
         overlay = _styled_overlay(selection=QRect(400, 200, 300, 200))
         overlay.bar.select_tool("pen")
-        before = overlay._style_popover._styles.of("pen").size
+        before = overlay.tools.style_popover._styles.of("pen").size
 
         QTest.keyClick(
             overlay,
@@ -15386,7 +15386,7 @@ class TestKeysReachTheOverlayNotItsButtons:
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier,
         )
 
-        assert overlay._style_popover._styles.of("pen").size == before + 1
+        assert overlay.tools.style_popover._styles.of("pen").size == before + 1
 
     def test_a_hidden_label_hands_focus_back_to_the_overlay(self):
         # Hiding a focused field is what commits it; with no button to take
@@ -15505,8 +15505,8 @@ class TestSavedStyleDefaultsReachTheOverlay:
 
         overlay = _styled_overlay()
 
-        assert overlay._styles.of("pen").colour == "#ff8800"
-        assert (overlay._styles.of("rect").colour, overlay._styles.of("rect").dash) == (
+        assert overlay.tools.styles.of("pen").colour == "#ff8800"
+        assert (overlay.tools.styles.of("rect").colour, overlay.tools.styles.of("rect").dash) == (
             "#00ff00", "dotted"
         )
         # The style dot shows the armed tool's seeded colour.
@@ -15515,12 +15515,12 @@ class TestSavedStyleDefaultsReachTheOverlay:
     def test_the_next_snip_keeps_a_colour_picked_on_this_one(self):
         setup_desktop.save_default_ink("#ff8800")
         first = _styled_overlay()
-        first._styles.update("pen", colour="#123456")
+        first.tools.styles.update("pen", colour="#123456")
         first.close()
 
         second = _styled_overlay()
 
-        assert second._styles.of("pen").colour == "#123456"
+        assert second.tools.styles.of("pen").colour == "#123456"
 
 
 class TestASaveThatCannotBeWritten:
@@ -15546,8 +15546,8 @@ class TestASaveThatCannotBeWritten:
         overlay = self._overlay()
 
         assert overlay.save() is None
-        assert overlay._toast.isVisible()
-        assert "no space left on device" in overlay._toast._text_label.text()
+        assert overlay.notices.toast.isVisible()
+        assert "no space left on device" in overlay.notices.toast._text_label.text()
 
     def test_the_snip_is_still_reported_so_it_is_not_lost(self, monkeypatch):
         def refuse(_image, _directory=None):
@@ -15970,7 +15970,7 @@ class TestWindowModeShowsNoToolbarWhilePicking:
 
         assert overlay.selection.rect == self.WINDOW_RECT.toRect()
         assert not overlay.bar.isVisible()
-        assert not overlay._tool_hint.isVisible()
+        assert not overlay.tool_hint.strip.isVisible()
         assert overlay.bar.active_tool is None
 
     def test_clicking_the_window_brings_the_toolbar_up(self):
@@ -16369,7 +16369,7 @@ class TestSwitchingToRecordOverASelection:
         overlay.chooser.set_kind("record")
 
         assert not overlay.bar.isVisible()
-        assert not overlay._tool_hint.isVisible()
+        assert not overlay.tool_hint.strip.isVisible()
 
     def test_enter_then_starts_the_recording_and_takes_no_screenshot(self, monkeypatch):
         copied = []
@@ -16628,7 +16628,7 @@ class TestInkOutsideTheSelectionIsNotCounted:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay.selection.rect is None
-        assert not overlay._toast.isVisible()
+        assert not overlay.notices.toast.isVisible()
 
     def test_the_ink_left_behind_comes_back_with_its_area(self):
         overlay = self._overlay_with_ink_at_the_top_left()

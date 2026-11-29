@@ -24,7 +24,7 @@ class Eyedropper(OverlayPart):
 
     def set_active(self, active: bool) -> None:
         self.active = active
-        self.window._sync_chrome_fade()
+        self.window.fade.sync()
 
     def is_over(self, cursor: QPointF | None) -> bool:
         """Whether a press at `cursor` would pick a colour. Outside the
@@ -45,7 +45,7 @@ class Eyedropper(OverlayPart):
     def pick_at(self, point: QPointF) -> None:
         hex_value = hex_of(self.color_at(point))
         output.copy_text_to_clipboard(hex_value)
-        self.window._show_toast("eyedropper", f"Copied {hex_value}")
+        self.window.notices.say("eyedropper", f"Copied {hex_value}")
 
     def rects(self, cursor: QPointF) -> tuple[QRectF, QRectF]:
         """Where the loupe box and its hex chip go, window-local: clear of
@@ -54,7 +54,7 @@ class Eyedropper(OverlayPart):
         desk = self.window.desk
         readout_size = chips.icon_chip_size(hex_of(self.color_at(cursor)))
         monitor = desk.to_local_rect(desk.monitor_at(desk.to_absolute(cursor)))
-        chrome = self.window._chrome_to_keep_clear()
+        chrome = self.window.fade.rects_to_keep_clear()
         return loupe.rects(cursor, readout_size, monitor, chrome)
 
     def region(self, cursor: QPointF | None) -> QRegion:

@@ -154,4 +154,4 @@ class Placement(OverlayPart):
         self.window._sync_chooser_visibility()
         # The close button answers the same question the row does
         # (`monitor`), so it crosses with it.
-        self.window._reposition_close_button()
+        self.window.notices.place_close_button()

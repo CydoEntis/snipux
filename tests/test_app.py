@@ -2830,7 +2830,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay.hints_enabled is True
+        assert controller._overlay.notices.hints_enabled is True
 
     def test_start_capture_passes_the_controllers_geometry_provider_to_the_overlay(
         self, make_controller

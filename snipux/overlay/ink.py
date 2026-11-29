@@ -122,7 +122,7 @@ class Ink(OverlayPart):
         on the bar, and it sits next to redo.
         """
         if self.store.clear():
-            self.window._show_toast("trash", "Ink cleared")
+            self.window.notices.say("trash", "Ink cleared")
 
     def discard(self) -> None:
         """Escape's first stage. Unlike `clear` there is no undoing it: Escape is
@@ -133,7 +133,7 @@ class Ink(OverlayPart):
         with the ink let what they covered leave in it.
         """
         self.store.reset(keep=self.auto_boxes)
-        self.window._show_toast("trash", "Ink discarded")
+        self.window.notices.say("trash", "Ink discarded")
 
     def empty(self) -> None:
         """Everything, with no toast: the snip is closing."""
@@ -149,7 +149,7 @@ class Ink(OverlayPart):
         """Begin a mark for the tool in hand at `pos` (window-local): a drag
         for most, a whole mark on the press for a step, a label for text."""
         tool = self.window.bar.active_tool
-        style = self.window._styles.of(tool)
+        style = self.window.tools.styles.of(tool)
         colour = QColor(style.colour)
         if tool == "step":
             self.add(
@@ -185,7 +185,7 @@ class Ink(OverlayPart):
         first, against the position and style that one was typed at: a click
         away from the field never blurs it, so nothing else would.
         """
-        self.text_editor.begin(pos, colour, self.window._styles.of("text").size)
+        self.text_editor.begin(pos, colour, self.window.tools.styles.of("text").size)
 
     def start_callout_text_entry(self, shape: Callout) -> None:
         """Open the label editor over a just-dragged callout's body.
@@ -215,7 +215,7 @@ class Ink(OverlayPart):
         if shape is None:
             return
         committed = finalize_mark(shape)
-        if isinstance(committed, Highlighter) and self.window._styles.of("highlighter").snap == "text":
+        if isinstance(committed, Highlighter) and self.window.tools.styles.of("highlighter").snap == "text":
             # Against the frozen frame, never the live screen: the pixels
             # under the sweep are the ones the user was looking at.
             desk = self.window.desk
