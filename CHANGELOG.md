@@ -62,6 +62,8 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **On Windows, opening the editor while Snipux is busy no longer starts a
+  second Snipux** now and then.
 - **`snipux --remove` removes everything Snipux keeps**: its settings,
   watermark image and logs as well. Your snips, recordings and Hide sensitive
   word list stay.

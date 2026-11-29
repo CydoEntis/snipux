@@ -1492,9 +1492,11 @@ class QLocalSocketTransport(Transport):
     _REQUEST_BYTE = handoff.SNIP_REQUEST
     _SETTINGS_REQUEST_BYTE = handoff.SETTINGS_REQUEST
     _OPEN_REQUEST_PREFIX = handoff.OPEN_REQUEST_PREFIX
-    # Long enough that a request is never lost to scheduling, short enough
-    # that a probe (which sends nothing) doesn't hold the handler up.
-    _READ_TIMEOUT_MS = 200
+    # For a connection that says nothing: a probe hangs up before it. Long
+    # enough that a request which comes while the resident is busy is read
+    # before its time is up.
+    _READ_TIMEOUT_MS = 2000
+    _ACK_WRITE_TIMEOUT_MS = 200
 
     def __init__(self, server_name: str = SERVER_NAME):
         self._server_name = server_name
@@ -1589,7 +1591,11 @@ class QLocalSocketTransport(Transport):
             return Delivery.UNREACHABLE
         socket.write(payload)
         socket.waitForBytesWritten(self._CONNECT_TIMEOUT_MS)
-        if socket.waitForReadyRead(int(handoff.ACK_TIMEOUT_S * 1000)):
+        # Asked for first: on Windows the wait above can take the answer in as
+        # well, and this one would then wait for a second.
+        if socket.bytesAvailable() or socket.waitForReadyRead(
+            int(handoff.ACK_TIMEOUT_S * 1000)
+        ):
             replied = bytes(socket.read(len(handoff.ACK)))
             delivery = Delivery.ACKNOWLEDGED if replied == handoff.ACK else Delivery.IGNORED
         elif socket.state() == QLocalSocket.LocalSocketState.ConnectedState:
@@ -1656,9 +1662,17 @@ class QLocalSocketTransport(Transport):
                 # launcher is waiting, and opening a window takes a moment.
                 if handle is not None and received[:1] in handoff.ACKED_REQUESTS:
                     connection.write(handoff.ACK)
-                    connection.waitForBytesWritten(self._READ_TIMEOUT_MS)
-                connection.disconnectFromServer()
-                connection.deleteLater()
+                    connection.waitForBytesWritten(self._ACK_WRITE_TIMEOUT_MS)
+                    # The launcher hangs up, having read it. Hanging up first
+                    # throws away, on Windows, what it has not read yet, and
+                    # it opened a second snipux. `deleteLater` is Qt's own
+                    # and no call back into Python.
+                    connection.disconnected.connect(connection.deleteLater)
+                    timeout.timeout.connect(connection.deleteLater)
+                    timeout.start(self._READ_TIMEOUT_MS)
+                else:
+                    connection.disconnectFromServer()
+                    connection.deleteLater()
                 if handle is not None:
                     handle()
 
