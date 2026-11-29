@@ -35,7 +35,7 @@ def other_screens_nearest_first(
     Where a bar goes when the monitor it belongs on leaves it nowhere to
     sit: the recording bar when the whole of `home` is being recorded
     (`app`), and where a drag can take the stills bar when a selection is
-    essentially the whole of `home` (`OverlayWindow._bar_elsewhere`, #50).
+    essentially the whole of `home` (`OverlayWindow.placement.bar_elsewhere`, #50).
     Nearest, so the bar turns up beside the work rather than three displays
     away, where it is a control nobody looks at. A monitor `rect` reaches
     into is excluded outright: a bar there would be in the recording, which

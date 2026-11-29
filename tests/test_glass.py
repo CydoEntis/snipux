@@ -29,7 +29,7 @@ from snipux.chooser import ChooserRow
 from snipux.design import bar_color, tokens
 from snipux.marks import ToolStyles
 from snipux import platform
-from snipux.overlay import OverlayWindow, window as overlay_module
+from snipux.overlay import OverlayWindow, placement as overlay_module
 from snipux.popovers import FamilyMenu, StylePopover
 from snipux.toolbar import FloatingBar
 from snipux.watermark import WatermarkMenu

@@ -44,7 +44,7 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import QColor, QCursor, QImage, QMouseEvent, QPainter, QScreen
+from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import (
     QGraphicsOpacityEffect,
     QLineEdit,
@@ -75,6 +75,7 @@ from snipux.overlay.providers import GeometryProvider, UnsupportedGeometryProvid
 from snipux.marks import ToolStyles, session_styles
 from snipux.overlaychrome import _CloseButton, DelayCountdown, HintHUD, Toast
 from snipux.popovers import CaptureModePopover, FamilyMenu, _STEP_KEY_CODES, StylePopover
+from snipux.overlay.placement import Placement
 from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.selectionframe import (
@@ -215,6 +216,7 @@ class OverlayWindow(QWidget):
         super().__init__(parent)
         self.desk = Desk(frame, monitor_geometries)
         self.selection = Selection()
+        self.placement = Placement(self)
         self.ink = Ink(self)
         self.eyedropper = Eyedropper(self)
         self.ink_painter = InkPainter(self)
@@ -399,22 +401,10 @@ class OverlayWindow(QWidget):
         selection, the pointer, the picking modes, drags, ink and the tools
         -- all at rest. No chrome yet.
         """
-        # The monitor `_sync_chooser_visibility` last placed the chooser row
-        # against, so `_follow_pointer_to_its_monitor` can tell a real
-        # crossing from an ordinary move. None until first placed.
-        self._chooser_monitor: QRectF | None = None
         # Whether `_sync_chooser_visibility` last saw a selection, so the
         # row collapses to its tab once, as one appears, rather than on every
         # sync -- which would undo the tab or Space reopening it.
         self._chooser_had_selection = False
-        # SNX-48: last-known pointer position over the frozen desktop
-        # itself (window-local logical coords, the same space `selection.rect`
-        # lives in) -- tracked from ordinary mouse-move events, so
-        # `_active_screen_rect` can answer "which display is the cursor on"
-        # from real moves, and reaches for
-        # `QCursor.pos()` -- global state no test can steer offscreen --
-        # only before the first one. None until the first move.
-        self._cursor_pos: QPointF | None = None
         # True from the moment Window mode is armed (`_enter_window_mode`)
         # until a click lands on a window (`_confirm_window_pick`), per
         # the spec's "hover highlights the window under the cursor...
@@ -465,7 +455,6 @@ class OverlayWindow(QWidget):
         # docs/design/overlay-redesign.md's "Drawing": "hit-testable only
         # while the eraser is active," so ordinary drawing never pays for it.
         self._eraser_active = False
-
 
     def _build_bar(self) -> None:
         """`__init__`, step three: the floating bar, hidden, and what each of
@@ -894,7 +883,7 @@ class OverlayWindow(QWidget):
         if self._popover.isVisible():
             self._popover.hide()
             return
-        self._popover.reposition(self.bar.geometry(), self._bar_bounds())
+        self._popover.reposition(self.bar.geometry(), self.placement.bar_bounds())
         self._popover.show()
         self._popover.raise_()
 
@@ -918,7 +907,7 @@ class OverlayWindow(QWidget):
         self._close_bar_menus()
         menu.set_current(self.bar.family_choice(family))
         menu.reposition(
-            self.bar.slot_rect(family, self), self.bar.geometry(), self._bar_bounds()
+            self.bar.slot_rect(family, self), self.bar.geometry(), self.placement.bar_bounds()
         )
         menu.show()
         menu.raise_()
@@ -980,7 +969,7 @@ class OverlayWindow(QWidget):
 
     def _place_style_popover(self) -> None:
         self._style_popover.reposition(
-            self.bar.style_dot_rect(self), self.bar.geometry(), self._bar_bounds()
+            self.bar.style_dot_rect(self), self.bar.geometry(), self.placement.bar_bounds()
         )
 
     # -- dragging the bar (#50) ------------------------------------------------
@@ -1000,7 +989,7 @@ class OverlayWindow(QWidget):
 
     def _on_bar_dragged(self) -> None:
         """What still hangs off the bar -- the strip naming the tool --
-        follows it, clamped into `_bar_bounds`: the usable area of whichever
+        follows it, clamped into `placement.bar_bounds`: the usable area of whichever
         monitor the drag has taken the bar to.
         """
         self._sync_tool_hint()
@@ -1050,7 +1039,7 @@ class OverlayWindow(QWidget):
         self._close_bar_menus()
         self._sync_watermark()
         menu.reposition(
-            self.bar.watermark_rect(self), self.bar.geometry(), self._bar_bounds()
+            self.bar.watermark_rect(self), self.bar.geometry(), self.placement.bar_bounds()
         )
         menu.show()
         menu.raise_()
@@ -1237,7 +1226,7 @@ class OverlayWindow(QWidget):
         # a gap, and with a monitor mounted above two others it is the one
         # corner all three share, splitting the countdown across them.
         # Absolute, because the countdown is a top-level window of its own.
-        self._countdown.show_centered_on(self._chrome_monitor().toRect())
+        self._countdown.show_centered_on(self.placement.monitor().toRect())
 
         if self._delay_timer is None:
             self._delay_timer = QTimer(self)
@@ -1375,7 +1364,7 @@ class OverlayWindow(QWidget):
         self._checked = None
         self._check_waived = None
         if self.desk.replace_frame(frame):
-            self._chooser_monitor = None
+            self.placement.chooser_monitor = None
             self._hovered_monitor = None
             self.chooser.set_monitor_count(len(self.desk.monitors))
         # The pinned size first, or a desk that changed during the wait is
@@ -1858,7 +1847,7 @@ class OverlayWindow(QWidget):
         rather than one mis-click ending the mode for good.
         """
         # No drag, so no anchor: the picked window's own rect is what
-        # `_chrome_bounds` should resolve against.
+        # `placement.bounds` should resolve against.
         self.selection.anchor = None
         rect = self._geometry_provider.window_at(self.desk.to_absolute(pos))
         if rect is None:
@@ -1876,7 +1865,7 @@ class OverlayWindow(QWidget):
         one; with more to choose between, `_enter_monitor_mode` arms
         instead (#53).
 
-        The display is `_active_screen_rect`'s: the monitor under the last
+        The display is `placement.active_monitor`'s: the monitor under the last
         tracked move or, before any move has reached this window, the one
         the OS has the pointer on -- the monitor the chooser row was just
         picked from. It used to fall back to this window's own centre, which
@@ -1886,9 +1875,9 @@ class OverlayWindow(QWidget):
         captured the first, and put the toolbar there with it (#49).
         """
         # No drag, so no anchor: the picked display's own rect is what
-        # `_chrome_bounds` should resolve against.
+        # `placement.bounds` should resolve against.
         self.selection.anchor = None
-        rect = self._active_screen_rect()
+        rect = self.placement.active_monitor()
         self._commit_selection(self.desk.to_local_rect(rect).toRect())
 
     def _take_hovered_window(self) -> bool:
@@ -1929,13 +1918,13 @@ class OverlayWindow(QWidget):
         to change your mind: the chooser had stood down by then, so the
         other monitors could no longer be offered.
 
-        The preview opens on `_active_screen_rect`, the monitor the chooser
+        The preview opens on `placement.active_monitor`, the monitor the chooser
         was just picked from, so something is highlighted before the pointer
         moves at all.
         """
         self._picking_monitor = True
         self.set_selection(None)
-        start = self._active_screen_rect()
+        start = self.placement.active_monitor()
         self._hovered_monitor = start if start in self.desk.monitors else None
         self._sync_chooser_visibility()
         self.update()
@@ -1953,7 +1942,7 @@ class OverlayWindow(QWidget):
         self._picking_monitor = False
         self._hovered_monitor = None
         # No drag, so no anchor: the monitor's own rect is what
-        # `_chrome_bounds` should resolve against.
+        # `placement.bounds` should resolve against.
         self.selection.anchor = None
         self._commit_selection(self.desk.to_local_rect(monitor).toRect())
 
@@ -1995,7 +1984,7 @@ class OverlayWindow(QWidget):
         case.
         """
         # No drag, so no anchor -- the page's own monitor is what
-        # `_chrome_bounds` should resolve against, as for Window and Full
+        # `placement.bounds` should resolve against, as for Window and Full
         # screen above.
         self.selection.anchor = None
         if self._browser_tab is None:
@@ -2091,7 +2080,7 @@ class OverlayWindow(QWidget):
         if usable is None:
             return
         # No drag, so no anchor -- the recalled rectangle's own monitor is
-        # what `_chrome_bounds` should resolve against, exactly as for
+        # what `placement.bounds` should resolve against, exactly as for
         # Window and Full screen above.
         self.selection.anchor = None
         # `usable` is absolute; `selection.rect` is window-local.
@@ -2165,148 +2154,6 @@ class OverlayWindow(QWidget):
         """
         return self.desk.frame.image, QRectF(self.rect())
 
-    def _chrome_bounds(self) -> QRectF:
-        """The rect every piece of floating chrome -- bar, popovers, menus
-        -- must stay inside, in this window's own local coordinates.
-
-        This is the monitor the current selection sits on, **not**
-        `self.rect()`. On X11 this one window spans the whole virtual
-        desktop, so its own rect is the union of every monitor, and a
-        union is not a place chrome can safely be put: monitors of
-        different heights, or mounted at different vertical offsets, leave
-        gaps inside that union which no monitor displays. Chrome clamped
-        to the union lands in one of those gaps and is invisible even
-        though it is, technically, inside the window.
-
-        The monitor is where the selection's drag *started*
-        (`selection.anchor`), for as long as a fair share of the selection
-        is still on it -- `ANCHOR_MONITOR_SHARE`. "The monitor I ran the
-        selection on" is what a user means by this, and it is the one answer
-        that cannot surprise them while the two monitors are anywhere near
-        even: a drag begun on the left monitor and carried a little way past
-        the bezel would otherwise hand its toolbar to the middle monitor the
-        instant a few more pixels of the rectangle landed there, moving the
-        controls away from the screen being worked on for no reason the user
-        can see.
-
-        A press that lands just the wrong side of a bezel is the other half
-        of it, and was reported: a region drawn over the whole of the right
-        monitor, begun a few pixels inside the left one, put the toolbar on
-        the left monitor -- a screen away from every pixel being marked up.
-        Once the starting monitor holds less than a share of the selection,
-        the monitor the selection is actually on wins.
-
-        Largest overlap with the selection is that answer, and the fallback
-        for selections that never came from a drag at all -- Window and Full
-        screen pick a rect outright -- and it beats "whichever monitor holds
-        the centre" for those, since a rect can perfectly well have its
-        centre in a gap.
-        With no selection it is the monitor being worked on
-        (`_active_screen_rect`), the one the chooser row is on. Never the
-        window's centre: that is the virtual desktop's centre, and with a
-        monitor mounted above two others it is the single point all three
-        share, which put the close button -- and Full screen's whole capture
-        -- on the first monitor listed wherever the user was (#49). A
-        selection that overlaps no monitor (it lies entirely inside a gap)
-        falls back to `desk.monitor_at`, whose own last resort is the frame's
-        full span.
-
-        That monitor is then inset by whatever the desktop's own chrome
-        reserves on it (`desk.usable_area`). The close button and the toast are
-        clamped into this rect. So are the bar, its menus and tool hint and
-        the popovers, through `_bar_bounds` -- except while a drag has taken
-        the bar to another monitor (#50). A dock paints over this window:
-        before the inset, a selection reaching the bottom of the monitor put
-        the whole bar under a bottom dock, where none of it could be clicked.
-        """
-        return self.desk.to_local_rect(self.desk.usable_area(self._chrome_monitor()))
-
-    # How much of the selection has to remain on the monitor its drag began
-    # on for that monitor to keep the chrome -- see `_chrome_bounds`. A third
-    # holds the bezel-spill case the rule exists for, where the two monitors
-    # are near even, and lets go when the selection has plainly moved next
-    # door.
-    ANCHOR_MONITOR_SHARE = 1 / 3
-
-    def _chrome_monitor(self) -> QRectF:
-        """The monitor `_chrome_bounds` is carved from, in absolute
-        coordinates, chosen by the rules that method's docstring gives.
-        """
-        if self.selection.rect is not None:
-            selection = QRectF(self.selection.rect)
-            total = selection.width() * selection.height()
-            started_on: QRectF | None = None
-            if self.selection.anchor is not None:
-                anchor = self.desk.to_absolute(self.selection.anchor)
-                for geometry in self.desk.monitors:
-                    if geometry.contains(anchor):
-                        started_on = geometry
-                        break
-            best: QRectF | None = None
-            best_area = 0.0
-            for geometry in self.desk.monitors:
-                overlap = self.desk.to_local_rect(geometry).intersected(selection)
-                area = overlap.width() * overlap.height()
-                if geometry == started_on and (
-                    total <= 0 or area >= total * self.ANCHOR_MONITOR_SHARE
-                ):
-                    return geometry
-                if area > best_area:
-                    best, best_area = geometry, area
-            if best is not None:
-                return best
-            return self.desk.monitor_at(self.desk.to_absolute(selection.center()))
-        return self._active_screen_rect()
-
-    def _bar_bounds(self) -> QRectF:
-        """The rect the stills bar and everything hung off it -- its family
-        menus, the style popover, the tool hint and the capture popover -- must
-        stay inside, in this window's own local logical coordinates.
-
-        `_chrome_bounds`, unless a drag has carried the bar to another
-        monitor, or a place remembered from one has put it there (#50).
-        Then it is that monitor's usable area, `FloatingBar.current_bounds`:
-        a menu clamped into the selection's monitor on behalf of a bar on
-        the next one would open across the gap between the two, where
-        nothing is drawn.
-
-        Only what hangs off the bar follows it. The close button, the toast
-        and the chooser's tab belong to the capture rather than the bar, and
-        stay on the capture's monitor, where #49 and #66 put them.
-        """
-        bounds = self.bar.current_bounds
-        return QRectF(bounds) if bounds is not None else self._chrome_bounds()
-
-    def _bar_elsewhere(self) -> QRectF | None:
-        """The usable area of the monitor a drag can carry the stills bar to
-        when the selection leaves it no room on its own, in this window's
-        own local logical coordinates, or None when there is no such monitor.
-
-        The monitor nearest the selection's (`_chrome_monitor`) that none of
-        the selection reaches into, as `other_screens_nearest_first` already
-        picks one for the recording bar. Only monitors this window covers
-        are candidates, so on Wayland, where it covers the one interactive
-        output, there is never another. A monitor whose usable area cannot
-        hold the bar inside its margins is passed over: the bar would hang
-        off it into the gap beside it.
-        """
-        if self.selection.rect is None or len(self.desk.monitors) < 2:
-            return None
-        own = self._chrome_monitor()
-        selection = self.desk.to_absolute_rect(QRectF(self.selection.rect))
-        size = self.bar.sizeHint()
-        margin = design.tokens.BarMetric.BAR_EDGE_MARGIN
-        for other in monitors.other_screens_nearest_first(
-            own, self.desk.covered_monitors(), selection
-        ):
-            usable = self.desk.usable_area(other)
-            if (
-                usable.width() >= size.width() + 2 * margin
-                and usable.height() >= size.height() + 2 * margin
-            ):
-                return self.desk.to_local_rect(usable)
-        return None
-
     def _on_delay_changed(self, delay: str) -> None:
         """One delay, set from either surface: the chooser row or the
         floating bar's popover. `_delay` is what the capture reads, so both
@@ -2341,13 +2188,13 @@ class OverlayWindow(QWidget):
         """Put the chooser in the state the selection calls for (#66).
 
         Nothing selected: the row, on the monitor being worked on
-        (`_active_screen_rect`), because there is still a question to
+        (`placement.active_monitor`), because there is still a question to
         answer. A Window-mode hover is not a selection -- nothing is chosen
         until the click -- so the row stays up through it, as it does
         through Full screen's monitor preview.
 
         Selected: the row collapses to its tab the moment a selection
-        appears, on the selection's own monitor (`_chrome_monitor`), since
+        appears, on the selection's own monitor (`placement.monitor`), since
         every piece of chrome goes where the capture is (#49). The tab or
         Space reopens the row over the selection without disturbing it.
 
@@ -2368,7 +2215,7 @@ class OverlayWindow(QWidget):
         ):
             self.chooser.hide_all()
             return
-        monitor = self._chrome_monitor() if selected else self._active_screen_rect()
+        monitor = self.placement.monitor() if selected else self.placement.active_monitor()
         # The chooser hangs from the top edge, so it is the surface the
         # desktop's own bar hides -- give it the part of the monitor it can
         # actually use.
@@ -2384,77 +2231,6 @@ class OverlayWindow(QWidget):
                 round(self.desk.frame.logical_origin.y()),
             ),
         )
-
-    def _active_screen_rect(self) -> QRectF:
-        """The monitor the snip opened on, in absolute coordinates.
-
-        The handoff is emphatic that everything here positions against a
-        monitor and never the virtual desktop: on a staggered multi-monitor
-        setup the desktop's centre is a gap between screens. `screenAt` is
-        the pointer's own monitor -- the one being looked at -- with the
-        primary as the fallback the handoff names.
-
-        `_cursor_pos` (tracked from real move events) is preferred over
-        `QCursor.pos()`, per this file's standing rule against reaching for
-        global cursor state: it is what lets the row follow the pointer
-        across a bezel (`_follow_pointer_to_its_monitor`) without a test
-        having to drive a system-wide cursor. The global position remains
-        the fallback for the one moment nothing has been tracked yet --
-        the overlay opening, before any move has happened.
-
-        Both are resolved against `desk.monitors`, never answered with
-        a `QScreen`'s own geometry: this window covers only those monitors
-        -- on Wayland with several, just the interactive one -- and a
-        monitor it does not cover is nowhere its chrome can be drawn. A
-        pointer on none of them gets the primary, as `interactive_geometry`
-        already decides it.
-
-        This is the one answer to "which monitor" while nothing is selected.
-        The close button, a toast, the delay countdown and Full screen's own
-        pick all take it through `_chrome_monitor`, so none of them can land
-        on a different monitor from the row (#49).
-        """
-        if self._cursor_pos is not None:
-            return self.desk.monitor_at(self.desk.to_absolute(self._cursor_pos))
-        pointer = self.desk.monitor_containing(QPointF(QCursor.pos()))
-        if pointer is not None:
-            return pointer
-        return monitors.interactive_geometry(self.desk.monitors)
-
-    def _follow_pointer_to_its_monitor(self) -> None:
-        """Move the chooser row to the monitor the pointer is now on.
-
-        The row is placed against one monitor, and which one was decided
-        when the overlay opened -- so pressing the shortcut while working
-        on one screen and then crossing to another to frame something left
-        every control back where you started. On a three-monitor desk that
-        is a round trip per snip, and it reads as the controls appearing on
-        the wrong screen: reported as "the controls pop up on the monitor
-        im focused on, not the monitor i started capturing on".
-
-        Only while the row is actually up. Once something is selected the
-        chooser has stood down and the floating bar takes over, and that
-        one is anchored to where the drag *started* on purpose
-        (`_chrome_bounds`) -- chrome that chased the pointer mid-drag would
-        be worse than chrome that stayed put.
-
-        Guarded on the monitor actually changing, because this runs from
-        `mouseMoveEvent`: re-laying the row out on every pixel of every
-        move would repaint it across the frozen frame for no visible
-        change.
-        """
-        if self._cursor_pos is None or self.selection.rect is not None:
-            return
-        if not self.isVisible():
-            return
-        monitor = self.desk.monitor_at(self.desk.to_absolute(self._cursor_pos))
-        if monitor == self._chooser_monitor:
-            return
-        self._chooser_monitor = monitor
-        self._sync_chooser_visibility()
-        # The close button answers the same question the row does
-        # (`_chrome_monitor`), so it crosses with it.
-        self._reposition_close_button()
 
     def _sync_bar_destination(self) -> None:
         """Put the chooser's destination on the split button's face.
@@ -2652,7 +2428,7 @@ class OverlayWindow(QWidget):
         elif self.selection.rect is not None and self.isVisible():
             self._sync_bar_destination()
             self._arm_default_tool()
-            self.bar.reposition(self.selection.rect, self._chrome_bounds(), self._bar_elsewhere())
+            self.bar.reposition(self.selection.rect, self.placement.bounds(), self.placement.bar_elsewhere())
             self.bar.show()
             self._sync_tool_hint()
         else:
@@ -2773,7 +2549,7 @@ class OverlayWindow(QWidget):
         self._reposition_tool_hint()
 
     def _reposition_close_button(self) -> None:
-        """Put the close button in the top-right corner of `_chrome_bounds`
+        """Put the close button in the top-right corner of `placement.bounds`
         -- the monitor the selection is on or, before there is one, the
         monitor the chooser row is on.
 
@@ -2787,9 +2563,9 @@ class OverlayWindow(QWidget):
         multi-monitor setups it matters most on. Esc still worked, which is
         why nothing caught it.
         """
-        # `_chrome_bounds` already stops short of whatever the desktop
+        # `placement.bounds` already stops short of whatever the desktop
         # reserves along the monitor's top and right edges.
-        bounds = self._chrome_bounds()
+        bounds = self.placement.bounds()
         self._close_button.move(
             round(bounds.right() - self._CLOSE_BUTTON_MARGIN - _CloseButton._SIZE),
             round(bounds.top() + self._CLOSE_BUTTON_MARGIN),
@@ -2800,7 +2576,7 @@ class OverlayWindow(QWidget):
         it -- where the old tray spec put its tray: "Sits 8px below the bar,
         centred on it."
 
-        Clamped into `_bar_bounds` afterwards, the same monitor rect the
+        Clamped into `placement.bar_bounds` afterwards, the same monitor rect the
         bar itself is clamped to: the bar can legitimately sit close enough
         to its monitor's bottom edge that a strip placed 8px below it would
         hang off that monitor -- on a multi-monitor desktop that means a gap
@@ -2811,7 +2587,7 @@ class OverlayWindow(QWidget):
         strip = self._tool_hint
         metric = design.tokens.Metric
         bar_geometry = self.bar.geometry()
-        bounds = self._bar_bounds()
+        bounds = self.placement.bar_bounds()
         size = strip.sizeHint()
         center_x = bar_geometry.center().x()
         top = bar_geometry.bottom() + metric.TRAY_OFFSET_Y
@@ -2840,7 +2616,7 @@ class OverlayWindow(QWidget):
         actually is, same as the bar and popovers already do.
         """
         if self.isVisible():
-            self._toast.show_message(icon_name, text, self._chrome_bounds())
+            self._toast.show_message(icon_name, text, self.placement.bounds())
 
     # -- top hint HUD (SNX-46) -----------------------------------------------
 
@@ -3258,7 +3034,7 @@ class OverlayWindow(QWidget):
         # above -- it has no preference or selection state to check, it is
         # simply on for as long as this window is.
         # Placed again here, not just in __init__: with nothing selected
-        # `_chrome_bounds` follows the pointer, which may have moved between
+        # `placement.bounds` follows the pointer, which may have moved between
         # building this window and showing it.
         self._reposition_close_button()
         self._close_button.show()
@@ -3979,16 +3755,16 @@ class OverlayWindow(QWidget):
         # "which display is the cursor on" from -- see its own docstring
         # for why this beats `QCursor.pos()`. Before the eraser's branch,
         # which returns early, so its sweep can fade the chrome it crosses.
-        previous_cursor = self._cursor_pos
-        self._cursor_pos = event.position()
+        previous_cursor = self.placement.cursor_pos
+        self.placement.cursor_pos = event.position()
         if self.ink.erasing:
             self.ink.erase_at(event.position())
             self._sync_chrome_fade()
             return
         # Before anything is selected the chooser row belongs on whichever
         # monitor is being looked at, which changes as the pointer crosses
-        # a bezel -- see `_follow_pointer_to_its_monitor`.
-        self._follow_pointer_to_its_monitor()
+        # a bezel -- see `placement.follow_pointer`.
+        self.placement.follow_pointer()
         if self.eyedropper.active:
             # Nothing else here already repaints on a plain hover (no
             # button held) -- the loupe (`_paint_eyedropper`) needs one on
@@ -3997,7 +3773,7 @@ class OverlayWindow(QWidget):
             # and where it is now: the rest of the desktop has not changed.
             self.update(
                 self.eyedropper.region(previous_cursor)
-                + self.eyedropper.region(self._cursor_pos)
+                + self.eyedropper.region(self.placement.cursor_pos)
             )
 
         if self._picking_window:
@@ -4370,7 +4146,7 @@ class OverlayWindow(QWidget):
         hovers the selection; the pointer's neighbourhood while a stroke or
         an eraser sweep is under way. Empty when no tool is working.
         """
-        cursor = self._cursor_pos
+        cursor = self.placement.cursor_pos
         if cursor is None:
             return []
         reach = design.tokens.BarMetric.WORKING_REACH

@@ -82,7 +82,7 @@ from snipux.overlay import (
     open_overlay,
     selectionframe,
     watermarking,
-    window,
+    placement,
 )
 from snipux.overlay.desk import Desk
 from snipux.overlay.selectionframe import Handle, HANDLE_CURSORS
@@ -3726,7 +3726,7 @@ class TestTheBarWithNoRoomAnywhere:
         return overlay
 
     def _inside(self, overlay: OverlayWindow) -> QRectF:
-        bounds = overlay._chrome_bounds()
+        bounds = overlay.placement.bounds()
         return bounds.adjusted(self.MARGIN, self.MARGIN, -self.MARGIN, -self.MARGIN)
 
     def test_with_nothing_remembered_it_sits_where_it_always_has(self, monkeypatch):
@@ -3734,7 +3734,7 @@ class TestTheBarWithNoRoomAnywhere:
 
         bar = QRectF(overlay.bar.geometry())
 
-        assert bar.bottom() == overlay._chrome_bounds().bottom() - self.MARGIN
+        assert bar.bottom() == overlay.placement.bounds().bottom() - self.MARGIN
         assert self._inside(overlay).contains(bar)
 
     def test_a_drag_moves_it_off_what_it_covered(self, monkeypatch):
@@ -3752,7 +3752,7 @@ class TestTheBarWithNoRoomAnywhere:
         _drag_bar(overlay.bar, QPointF(-400, -600))
 
         bar = overlay.bar
-        expected = FloatingBar.spot(QPointF(bar.pos()), overlay._chrome_bounds(), bar.size())
+        expected = FloatingBar.spot(QPointF(bar.pos()), overlay.placement.bounds(), bar.size())
         remembered = setup_desktop.load_bar_position()
         assert remembered.monitor == setup_desktop.BAR_ON_OWN_MONITOR
         assert remembered.spot == pytest.approx(expected)
@@ -3774,7 +3774,7 @@ class TestTheBarWithNoRoomAnywhere:
         second = self._whole(self._overlay(monkeypatch, size=(1280, 800)))
 
         bar = second.bar
-        assert bar.pos() == FloatingBar.from_spot(spot, second._chrome_bounds(), bar.size())
+        assert bar.pos() == FloatingBar.from_spot(spot, second.placement.bounds(), bar.size())
         assert self._inside(second).contains(QRectF(bar.geometry()))
 
     def test_a_corner_it_was_dragged_into_is_that_corner_on_a_smaller_monitor(
@@ -3796,7 +3796,7 @@ class TestTheBarWithNoRoomAnywhere:
         bar = overlay.bar
         # Where the remembered place would have put it: over the selection.
         remembered = QRect(
-            FloatingBar.from_spot((0.5, 0.5), overlay._chrome_bounds(), bar.sizeHint()),
+            FloatingBar.from_spot((0.5, 0.5), overlay.placement.bounds(), bar.sizeHint()),
             bar.sizeHint(),
         )
         assert QRectF(remembered).intersects(QRectF(selection))
@@ -3815,7 +3815,7 @@ class TestTheBarWithNoRoomAnywhere:
         assert setup_desktop.load_bar_position() is None
         self._whole(overlay)
         bar = QRectF(overlay.bar.geometry())
-        assert bar.bottom() == overlay._chrome_bounds().bottom() - self.MARGIN
+        assert bar.bottom() == overlay.placement.bounds().bottom() - self.MARGIN
 
     def test_the_dragged_place_holds_while_the_snip_is_marked_up(self, monkeypatch):
         overlay = self._overlay(monkeypatch)
@@ -3844,7 +3844,7 @@ class TestTheBarWithNoRoomAnywhere:
         overlay = self._whole(self._overlay(monkeypatch))
 
         bar = QRectF(overlay.bar.geometry())
-        assert bar.bottom() == overlay._chrome_bounds().bottom() - self.MARGIN
+        assert bar.bottom() == overlay.placement.bounds().bottom() - self.MARGIN
 
     # -- a drag ends without its release, as a mark's does ----------------
 
@@ -3928,7 +3928,7 @@ class TestTheBarWithNoRoomAnywhere:
         assert hint.geometry().center().x() == pytest.approx(
             overlay.bar.geometry().center().x(), abs=1
         )
-        assert overlay._chrome_bounds().contains(QRectF(hint.geometry()))
+        assert overlay.placement.bounds().contains(QRectF(hint.geometry()))
 
     def test_a_press_that_goes_nowhere_leaves_a_menu_open(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
@@ -3953,7 +3953,7 @@ class TestTheBarWithNoRoomAnywhere:
 
 class TestADraggedBarClearsTheDock:
     """Dragged or remembered, the bar and everything hanging off it stay
-    inside `_chrome_bounds` -- the monitor less the top bar and the dock.
+    inside `placement.bounds` -- the monitor less the top bar and the dock.
     """
 
     DOCK = QMargins(0, 32, 0, 71)
@@ -3993,7 +3993,7 @@ class TestADraggedBarClearsTheDock:
         _drag_bar(overlay.bar, QPointF(0, 5000))
 
         bar = QRectF(overlay.bar.geometry())
-        self._assert_inside(overlay._chrome_bounds(), bar)
+        self._assert_inside(overlay.placement.bounds(), bar)
         assert bar.bottom() == overlay.rect().height() - self.DOCK.bottom() - self.MARGIN
 
     def test_dragging_it_up_stops_below_the_top_bar(self, monkeypatch):
@@ -4011,7 +4011,7 @@ class TestADraggedBarClearsTheDock:
         overlay = self._overlay(monkeypatch)
 
         bar = QRectF(overlay.bar.geometry())
-        self._assert_inside(overlay._chrome_bounds(), bar)
+        self._assert_inside(overlay.placement.bounds(), bar)
         assert bar.bottom() == overlay.rect().height() - self.DOCK.bottom() - self.MARGIN
 
     def test_menus_the_style_popover_and_the_hint_stay_inside_after_a_drag_into_a_corner(
@@ -4020,7 +4020,7 @@ class TestADraggedBarClearsTheDock:
         overlay = self._overlay(monkeypatch)
         overlay.bar.select_tool("pen")
         _drag_bar(overlay.bar, QPointF(5000, 5000))
-        bounds = overlay._chrome_bounds()
+        bounds = overlay.placement.bounds()
 
         assert overlay._tool_hint.isVisible()
         assert bounds.contains(QRectF(overlay._tool_hint.geometry()))
@@ -6244,7 +6244,7 @@ class TestFamilyMenuOverlayIntegration:
         bar = QRectF(overlay.bar.geometry())
         geometry = QRectF(menu.geometry())
         assert geometry.top() == bar.bottom() + tokens.BarMetric.MENU_OFFSET
-        assert overlay._chrome_bounds().contains(geometry)
+        assert overlay.placement.bounds().contains(geometry)
 
     def test_it_hides_when_the_overlay_is_hidden(self):
         overlay = self._overlay()
@@ -7362,7 +7362,7 @@ class TestCaptureModeFullScreenIntegration:
         # Throwaway move before the real one -- see the identical comment
         # on TestCaptureModeWindowIntegration._overlay; not folded into
         # this class's own _overlay() because the fallback test right
-        # below needs `_cursor_pos` to still be None when it starts.
+        # below needs `placement.cursor_pos` to still be None when it starts.
         QTest.mouseMove(overlay, QPoint(590, 590))
         QTest.mouseMove(overlay, QPoint(100, 100))  # inside `left`
 
@@ -10875,7 +10875,7 @@ class TestTheTabModeCapturesTheBrowsersPage:
         assert overlay.selection.rect is None
 
     def test_the_toolbar_lands_on_the_pages_own_monitor(self):
-        # No drag means no anchor, so `_chrome_bounds` falls back to
+        # No drag means no anchor, so `placement.bounds` falls back to
         # largest overlap -- which must still be the left monitor.
         overlay = self._overlay(QRectF(-1720, 300, 1280, 600))
 
@@ -11693,7 +11693,7 @@ class TestTheChooserRowFollowsThePointer:
     working on one screen and then crossing to another to frame something
     left every control back where you started.
 
-    `_cursor_pos` is set directly rather than through `QTest.mouseMove`:
+    `placement.cursor_pos` is set directly rather than through `QTest.mouseMove`:
     synthesising a *hover* onto a window that is not the OS-active one does
     not reliably deliver on Windows (conftest documents the same gap for
     the cursor-shape tests), and this behaviour is not about event
@@ -11717,8 +11717,8 @@ class TestTheChooserRowFollowsThePointer:
         return QRectF(overlay.chooser.row.geometry())
 
     def _point_at(self, overlay: OverlayWindow, monitor: QRectF) -> None:
-        overlay._cursor_pos = QPointF(monitor.center())
-        overlay._follow_pointer_to_its_monitor()
+        overlay.placement.cursor_pos = QPointF(monitor.center())
+        overlay.placement.follow_pointer()
 
     @pytest.mark.parametrize(
         "monitor", [STAGGERED_LEFT, STAGGERED_CENTRE, STAGGERED_RIGHT]
@@ -11749,8 +11749,8 @@ class TestTheChooserRowFollowsThePointer:
         calls = []
         overlay._sync_chooser_visibility = lambda: calls.append(1)
 
-        overlay._cursor_pos = QPointF(STAGGERED_CENTRE.center()) + QPointF(40, 30)
-        overlay._follow_pointer_to_its_monitor()
+        overlay.placement.cursor_pos = QPointF(STAGGERED_CENTRE.center()) + QPointF(40, 30)
+        overlay.placement.follow_pointer()
 
         assert calls == []
         assert self._row(overlay) == before
@@ -11770,13 +11770,13 @@ class TestTheChooserRowFollowsThePointer:
         assert calls == []
 
     def test_nothing_happens_before_the_pointer_has_ever_moved(self):
-        # `_cursor_pos` is None until the first real move, and the opening
-        # placement is `_active_screen_rect`'s own job.
+        # `placement.cursor_pos` is None until the first real move, and the opening
+        # placement is `placement.active_monitor`'s own job.
         overlay = self._overlay()
         calls = []
         overlay._sync_chooser_visibility = lambda: calls.append(1)
 
-        overlay._follow_pointer_to_its_monitor()
+        overlay.placement.follow_pointer()
 
         assert calls == []
 
@@ -11784,16 +11784,16 @@ class TestTheChooserRowFollowsThePointer:
         # Not `QCursor.pos()`: this file refuses global cursor state so a
         # test never has to drive a system-wide pointer.
         overlay = self._overlay()
-        overlay._cursor_pos = QPointF(STAGGERED_RIGHT.center())
+        overlay.placement.cursor_pos = QPointF(STAGGERED_RIGHT.center())
 
-        assert overlay._active_screen_rect() == STAGGERED_RIGHT
+        assert overlay.placement.active_monitor() == STAGGERED_RIGHT
 
     def test_before_any_move_it_is_the_monitor_the_os_has_the_pointer_on(
         self, monkeypatch
     ):
         _point_the_os_at(monkeypatch, STAGGERED_RIGHT)
 
-        assert self._overlay()._active_screen_rect() == STAGGERED_RIGHT
+        assert self._overlay().placement.active_monitor() == STAGGERED_RIGHT
 
     def test_a_pointer_on_no_monitor_this_window_covers_gets_one_it_does(
         self, monkeypatch
@@ -11806,7 +11806,7 @@ class TestTheChooserRowFollowsThePointer:
         # listed is the answer.
         _point_the_os_at(monkeypatch, QRectF(290, 10, 20, 20))
 
-        assert self._overlay()._active_screen_rect() == STAGGERED_CENTRE
+        assert self._overlay().placement.active_monitor() == STAGGERED_CENTRE
 
 
 class TestChromeStaysOnTheSelectionsMonitor:
@@ -11879,7 +11879,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
         # monitor, so that is where the chrome belongs.
         overlay = self._overlay(QRect(1820, 400, 400, 300))
 
-        assert overlay._chrome_bounds() == STAGGERED_CENTRE
+        assert overlay.placement.bounds() == STAGGERED_CENTRE
 
     def test_chrome_bounds_is_the_union_only_when_nothing_overlaps(self):
         # Entirely inside the gap above the left monitor -- no monitor
@@ -11887,7 +11887,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
         # frame's full span.
         overlay = self._overlay(QRect(300, 20, 200, 100))
 
-        assert overlay._chrome_bounds() == STAGGERED_UNION
+        assert overlay.placement.bounds() == STAGGERED_UNION
 
     def test_the_style_popover_stays_on_the_selections_monitor(self):
         overlay = self._overlay(QRect(300, 950, 600, 250))
@@ -11973,7 +11973,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
         overlay = self._overlay(QRect(1820, 400, 400, 300))
 
         assert overlay.selection.anchor is None
-        assert overlay._chrome_bounds() == STAGGERED_CENTRE
+        assert overlay.placement.bounds() == STAGGERED_CENTRE
 
     def test_clearing_the_selection_forgets_where_it_started(self):
         overlay = self._empty_overlay()
@@ -12783,7 +12783,7 @@ class TestCaptureChooser:
         overlay = self._overlay()
 
         row = overlay.chooser.row.geometry()
-        screen = overlay._active_screen_rect()
+        screen = overlay.placement.active_monitor()
         assert row.top() == round(screen.y() - overlay.geometry().top())
         assert abs(row.center().x() - (screen.center().x() - overlay.geometry().left())) <= 2
 
@@ -12800,7 +12800,7 @@ class TestCaptureChooser:
         )
         overlay = self._overlay()
 
-        screen = overlay._active_screen_rect()
+        screen = overlay.placement.active_monitor()
         top = round(screen.y() - overlay.geometry().top())
         assert overlay.chooser.row.geometry().top() == top + 32
 
@@ -12814,7 +12814,7 @@ class TestCaptureChooser:
 
         overlay.set_selection(QRect(100, 200, 300, 200))
 
-        screen = overlay._active_screen_rect()
+        screen = overlay.placement.active_monitor()
         top = round(screen.y() - overlay.geometry().top())
         assert overlay.chooser.tab.geometry().top() == top + 32
 
@@ -12892,7 +12892,7 @@ class TestChromeClearsTheDesktopsOwnDock:
     def test_every_edge_the_desktop_reserves_is_left_out(self, monkeypatch):
         overlay = self._overlay(monkeypatch, QMargins(64, 32, 0, 71))
 
-        assert overlay._chrome_bounds() == QRectF(overlay.rect()).marginsRemoved(
+        assert overlay.placement.bounds() == QRectF(overlay.rect()).marginsRemoved(
             QMarginsF(64, 32, 0, 71)
         )
 
@@ -12927,7 +12927,7 @@ def _point_the_os_at(monkeypatch, monitor: QRectF) -> None:
     later test in the process would then inherit.
     """
     monkeypatch.setattr(
-        window,
+        placement,
         "QCursor",
         SimpleNamespace(pos=lambda: monitor.center().toPoint()),
     )
@@ -13133,8 +13133,8 @@ class TestControlsLandOnTheCapturesMonitor:
         # stayed wherever the window's centre put it.
         overlay = self._overlay(monkeypatch, ABOVE_MAIN)
 
-        overlay._cursor_pos = QPointF(self._local(monitor.center()))
-        overlay._follow_pointer_to_its_monitor()
+        overlay.placement.cursor_pos = QPointF(self._local(monitor.center()))
+        overlay.placement.follow_pointer()
 
         assert self._off(overlay, monitor) == []
 
@@ -13268,7 +13268,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         assert bar.bottom() == usable.bottom() - self.MARGIN
         # Centred on the selection, which a dock down one side does not move.
         assert abs(bar.center().x() - monitor.center().x()) <= 1
-        assert overlay._bar_bounds() == overlay._chrome_bounds()
+        assert overlay.placement.bar_bounds() == overlay.placement.bounds()
 
     def test_a_drag_is_offered_no_monitor_the_selection_reaches_into(self, monkeypatch):
         overlay = self._overlay(monkeypatch)
@@ -13280,7 +13280,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
 
         bar = self._absolute(overlay.bar)
         assert self._inside(ABOVE_MAIN).contains(bar), f"bar at {bar}"
-        assert overlay._bar_elsewhere() == overlay.desk.to_local_rect(ABOVE_TOP)
+        assert overlay.placement.bar_elsewhere() == overlay.desk.to_local_rect(ABOVE_TOP)
 
     def test_a_monitor_too_small_to_hold_the_bar_is_not_offered_to_a_drag(self, monkeypatch):
         # A dock leaving the second monitor narrower than the bar.
@@ -13288,7 +13288,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
 
         self._take_whole(overlay, ABOVE_MAIN)
 
-        assert overlay._bar_elsewhere() == overlay.desk.to_local_rect(ABOVE_TOP)
+        assert overlay.placement.bar_elsewhere() == overlay.desk.to_local_rect(ABOVE_TOP)
 
     # -- what follows it onto another monitor, and what does not -------------
 
@@ -13366,7 +13366,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         bar = self._absolute(overlay.bar)
         assert ABOVE_MAIN.contains(bar)
         assert bar.top() == selection.bottom() + self.OFFSET
-        assert overlay._bar_bounds() == overlay._chrome_bounds()
+        assert overlay.placement.bar_bounds() == overlay.placement.bounds()
 
     def test_a_drag_beside_a_selection_with_room_stays_on_its_monitor(self, monkeypatch):
         overlay = self._overlay(monkeypatch)
@@ -13383,7 +13383,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
 
         bar = self._absolute(overlay.bar, origin)
 
-        assert overlay._bar_elsewhere() is None
+        assert overlay.placement.bar_elsewhere() is None
         assert bar.bottom() == ABOVE_TOP.bottom() - self.MARGIN
         assert self._inside(ABOVE_TOP).contains(bar)
 
@@ -14699,7 +14699,7 @@ class TestWatermarkOverlayIntegration:
 
         bar = QRectF(overlay.bar.geometry())
         assert QRectF(menu.geometry()).top() == bar.bottom() + tokens.BarMetric.MENU_OFFSET
-        assert overlay._chrome_bounds().contains(QRectF(menu.geometry()))
+        assert overlay.placement.bounds().contains(QRectF(menu.geometry()))
 
     def test_one_menu_is_open_at_a_time(self):
         setup_desktop.save_watermark_text("acme")
@@ -15223,7 +15223,7 @@ class TestWatermarkMenuStaysClickable:
         QApplication.processEvents()
         bar = overlay.bar
         menu, popover = overlay._watermark_menu, overlay._style_popover
-        bounds = overlay._bar_bounds()
+        bounds = overlay.placement.bar_bounds()
         assert bar.active_tool == "pen"
 
         self._click(overlay, bar._style_dot)

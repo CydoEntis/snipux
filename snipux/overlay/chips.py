@@ -66,7 +66,7 @@ class Chips(OverlayPart):
         inside the usable area of the selection's monitor."""
         return selectionframe.chip_rects(
             QRectF(self.window.selection.rect),
-            self.window._chrome_bounds(),
+            self.window.placement.bounds(),
             self._dimension_chip_size(),
             icon_chip_size(FROZEN_LABEL),
         )

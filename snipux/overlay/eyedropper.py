@@ -69,7 +69,7 @@ class Eyedropper(OverlayPart):
 
     def paint(self, painter: QPainter) -> None:
         window = self.window
-        cursor = window._cursor_pos
+        cursor = window.placement.cursor_pos
         if not self.active or not self.is_over(cursor):
             return
         zoomed = loupe.magnified(
