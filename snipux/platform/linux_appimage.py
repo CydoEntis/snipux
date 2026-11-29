@@ -33,7 +33,7 @@ from typing import Callable
 
 from snipux import hostenv, log
 
-from . import UpdateError
+from .base import UpdateError
 
 # What AppRun and PyInstaller export for the process they started. A new
 # AppImage sets its own; inheriting these would describe the old mount,

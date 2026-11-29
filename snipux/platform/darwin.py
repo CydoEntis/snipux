@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 
 from snipux import capture
 
-from . import Platform, UnimplementedPlatformError
+from .base import Platform, UnimplementedPlatformError
 
 # Type-only, like `RecorderRegistry`: `capture.py` imports this package at
 # its top, so a name imported out of it here could still be undefined.

@@ -1,0 +1,90 @@
+"""What an OS does to make Snipux an installed application."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from pathlib import Path
+
+
+class DesktopOperations(ABC):
+    """Launchers, the global shortcut, starting at login, where files go."""
+
+    # Why the global shortcut could not be bound, or None where it was. Set
+    # by whichever step binds it on this OS, which is not the same one on
+    # each: setup on Linux, the resident process on Windows.
+    shortcut_problem: str | None = None
+
+    @abstractmethod
+    def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
+        """Set up whatever makes an installed snipux launchable and
+        discoverable outside a terminal. `shortcut`, if given, is bound
+        (and remembered) instead of whatever default applies. Returns a
+        process exit code: 0 on success.
+        """
+
+    @abstractmethod
+    def install_editor_integration(self) -> int:
+        """Write only the image and video editors' launcher entries and
+        "Open with" registrations, and refresh the app icon -- the part of
+        `install_desktop_integration()` an upgrade from an older snipux is
+        missing. Leaves the shortcut and autostart alone, so
+        a user who changed either since is not overruled. Returns a process
+        exit code: 0 on success.
+        """
+
+    @abstractmethod
+    def remove_desktop_integration(self) -> int:
+        """Undo everything `install_desktop_integration()` did. Returns a
+        process exit code: 0 on success.
+        """
+
+    @abstractmethod
+    def starts_at_login(self) -> bool:
+        """Whether whatever starts snipux at login is in place."""
+
+    @abstractmethod
+    def set_start_at_login(self, enabled: bool) -> bool:
+        """Put that in place, or take it away, and say whether it worked.
+        Touches nothing else `install_desktop_integration()` writes."""
+
+    @abstractmethod
+    def bind_shortcut(self, shortcut: str | None = None) -> str:
+        """(Re)bind the global shortcut that starts a snip, without
+        touching the rest of desktop integration -- what Settings calls
+        after a user changes their shortcut. `shortcut` defaults to
+        whatever is already remembered. Returns a one-line, human-readable
+        report of what happened; never raises.
+        """
+
+    @abstractmethod
+    def unbind_shortcut(self) -> str:
+        """The counterpart to `bind_shortcut()`. Returns a one-line,
+        human-readable report; never raises.
+        """
+
+    @abstractmethod
+    def default_save_folder(self) -> Path:
+        """Where a snip should be saved when the user hasn't chosen
+        otherwise.
+        """
+
+    def set_app_identity(self) -> None:
+        """Tell the OS this process is Snipux, before any window exists.
+
+        Needed where the OS names a running app after its executable, and
+        that executable is the Python interpreter. Never raises; the
+        default does nothing, which is right where the OS already names
+        the app from its own entry (Linux's `.desktop` file).
+        """
+
+    def notify(self, title: str, message: str) -> bool:
+        """Put a notification on the desktop without a tray icon to hang it
+        from, and say whether one was handed over. What a resident with no
+        icon reports through: there, "Snip failed" went to a terminal nobody
+        has open.
+
+        False by default -- no way to, so the caller logs it instead. Never
+        raises and never blocks: it is called from the handlers of other
+        failures, on the UI thread.
+        """
+        return False

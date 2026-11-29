@@ -294,7 +294,7 @@ def _no_unbind_outlives_its_test():
 
 class FakeRegistry:
     """An in-memory stand-in for the slice of `winreg` that
-    `platform/windows.py` uses, so no test can write this machine's real
+    `platform/windows/` uses, so no test can write this machine's real
     registry and the same tests run on Linux, which has no `winreg` at all.
 
     `keys` maps a lower-cased key path to its values, as the registry
@@ -365,18 +365,18 @@ def fake_registry():
     """Every test gets `FakeRegistry` in place of `winreg`, and Explorer is
     never told about an association change. Restored by hand for the same
     reason `_isolated_config` is."""
-    from snipux.platform import windows
+    from snipux.platform.windows import open_with
 
     registry = FakeRegistry()
-    real_winreg = windows.winreg
-    real_announce = windows._announce_association_change
-    windows.winreg = registry
-    windows._announce_association_change = lambda: None
+    real_winreg = open_with.winreg
+    real_announce = open_with.announce_association_change
+    open_with.winreg = registry
+    open_with.announce_association_change = lambda: None
     try:
         yield registry
     finally:
-        windows.winreg = real_winreg
-        windows._announce_association_change = real_announce
+        open_with.winreg = real_winreg
+        open_with.announce_association_change = real_announce
 
 
 @pytest.fixture(autouse=True)
