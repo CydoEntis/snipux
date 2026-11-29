@@ -5,6 +5,61 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.6.0 — 2026-11-29
+
+### Added
+
+- **The portable `snipux.exe` updates itself on Windows.** Pick Update to X in
+  the tray, as with the installer and the AppImage: the new version is
+  downloaded, checked, put in place and started. If it does not start, the
+  version you had is put back and Snipux tells you. The version you are on now
+  still has to be replaced by hand once: quit Snipux, then download the new
+  `snipux.exe` and run it.
+- **Record what the computer plays, on Windows.** Pick System from the audio
+  menu on the recording bar and the sound you hear goes into the recording with
+  the picture, with nothing to install. It follows you to headphones plugged in
+  halfway. If there is nothing to listen to the recording goes on without it,
+  and you are told.
+- **Scrolling screenshots.** Choose Scroll (`S`) above the screen, frame the
+  part that scrolls, and scroll down: Snipux joins what it sees into one tall
+  picture, in any program. Press Done, or your snip shortcut, when you have
+  enough. It says so when you go too fast, and scrolling back up does no harm.
+  On Windows, X11 and Hyprland; greyed on other Wayland desktops.
+- **A shortcut that goes straight to recording.** Ctrl+Alt+R opens the same
+  overlay as Ctrl+Alt+S, already switched to Record: drag a region and it is
+  ready to record. Nothing records until you press Record, and while a
+  recording is running either shortcut stops it. Change the key under **Record
+  shortcut** in Settings, or press **Clear** to have none;
+  `snipux --setup --record-shortcut 'Super+Shift+V'` (or `off`) does the same
+  from a terminal. Snipux never takes a key something else already uses: it
+  tells you and leaves that alone. **On Linux, updating does not turn it on**:
+  open Settings and press Save, or run `snipux --setup`. On Windows it works
+  the next time Snipux starts; on a keyboard with AltGr, AltGr+R fires it too,
+  so pick another key or clear it if that gets in the way of typing.
+
+### Fixed
+
+- **Save As… works in the editor.** The button reported an internal error.
+- **A rare crash of the running Snipux**, when something connected to it and was
+  slow to say what it wanted.
+- **A snip no longer shrinks your maximised windows.** On Omarchy, a window
+  maximised on a workspace in the floating layout dropped back to its small
+  size the moment a snip started, on every monitor, and stayed that way
+  after the snip. It now looks the same after a snip as before it. The same
+  goes for starting a recording.
+- **The keyboard works after snipping an open menu.** On Omarchy, taking a
+  snip while another program had a menu or dropdown open left every key
+  going to that program: Esc closed its menu, then nothing Snipux listens
+  for did anything until you clicked on the snip. Snipux now takes the
+  keyboard as soon as that menu closes. The first key still goes to the
+  menu -- nothing can take the keyboard from an open one.
+- **The countdown's "1" leaves the screen before a recording starts.** It stayed
+  in the middle of the region until you pressed Stop.
+- **A recording that cannot be exported to MP4 says so** where Snipux could stop
+  with an error instead.
+- **A settings file edited by hand cannot stop Snipux working.** A value that
+  makes no sense is ignored, whatever it is.
+
 ## 1.5.0 — 2026-11-28
 
 ### Added

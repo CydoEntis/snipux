@@ -149,7 +149,7 @@ fi
 # bound would silently do nothing until a reboot.
 #
 # A bare launch (no --snip) is the resident/tray entry point
-# (run_resident_app() in snipux/app.py); if nothing is listening on its
+# (run_resident_app() in snipux/app/resident.py); if nothing is listening on its
 # single-instance socket yet it becomes the resident instance, and if
 # something already is, it forwards a snip request to it instead of
 # refusing to start. That forwarding is exactly right for the keybinding,

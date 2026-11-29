@@ -110,7 +110,7 @@ def cursor(handle: str) -> Qt.CursorShape:
 
 
 def moved(shape: Shape, by: QPointF) -> Shape:
-    return shapes._transformed(shape, lambda point: point + by)
+    return shapes.transformed(shape, lambda point: point + by)
 
 
 def resized(shape: Shape, handle: str, to: QPointF) -> Shape:

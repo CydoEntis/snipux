@@ -1,4 +1,4 @@
-"""`output.py`: where a finished capture goes.
+"""`output`: where a finished capture goes.
 
 The clipboard helpers are exercised through the windows that call them
 (test_review.py, test_player.py); what is here is the file-writing half,
@@ -44,7 +44,7 @@ class TestWriteImage:
         path = tmp_path / "snip.png"
 
         with pytest.raises(OSError):
-            output.write_image(QImage(), path)
+            output.files.write_image(QImage(), path)
 
         assert list(tmp_path.iterdir()) == []
 
@@ -61,7 +61,7 @@ class TestWriteImage:
 
         monkeypatch.setattr(QImage, "save", save)
 
-        output.write_image(make_image(), path)
+        output.files.write_image(make_image(), path)
 
         [(target, real_name_existed)] = seen_while_encoding
         assert target != path and target.parent == path.parent
@@ -77,13 +77,13 @@ class TestSaveImageLater:
     @pytest.fixture
     def held(self, qapp, monkeypatch):
         go = threading.Event()
-        really_write = output.write_image
+        really_write = output.files.write_image
 
         def write_image(image, path):
             assert go.wait(10), "the test never let the write finish"
             really_write(image, path)
 
-        monkeypatch.setattr(output, "write_image", write_image)
+        monkeypatch.setattr(output.files, "write_image", write_image)
         yield go
         go.set()
         wait_until(lambda: not output.saves_in_flight())
@@ -214,7 +214,7 @@ class TestSaveImage:
         # QImage.save() reports failure by returning False. That return used
         # to be discarded, so a full disk or a read-only folder produced a
         # path to a file that was never written -- which the overlay toasted
-        # as "Saved to ..." and app.py added to the Recent list. A null image
+        # as "Saved to ..." and app added to the Recent list. A null image
         # is the reproducible stand-in for any write Qt refuses.
         with pytest.raises(OSError):
             output.save_image(QImage(), tmp_path)
@@ -263,7 +263,7 @@ class TestCopyHistory:
     def _clipboard_without_wl_copy(self, qapp_for_clipboard, monkeypatch):
         # The clipboard needs an application, and a runner that happens to
         # have wl-copy must not have these tests start it.
-        monkeypatch.setattr(output.shutil, "which", lambda name: None)
+        monkeypatch.setattr(output.wlcopy.shutil, "which", lambda name: None)
 
     def test_newest_first_across_all_three_kinds(self, tmp_path):
         output.copy_text_to_clipboard("hello")
@@ -273,18 +273,18 @@ class TestCopyHistory:
         assert [item.kind for item in output.copy_history()] == ["file", "image", "text"]
 
     def test_only_the_last_ten_are_kept(self):
-        for index in range(output.COPY_HISTORY_MAX + 3):
+        for index in range(output.history.COPY_HISTORY_MAX + 3):
             output.copy_text_to_clipboard(f"copy {index}")
 
         values = [item.value for item in output.copy_history()]
-        assert len(values) == output.COPY_HISTORY_MAX
-        assert values[0] == f"copy {output.COPY_HISTORY_MAX + 2}"
+        assert len(values) == output.history.COPY_HISTORY_MAX
+        assert values[0] == f"copy {output.history.COPY_HISTORY_MAX + 2}"
         assert "copy 0" not in values
 
     def test_pictures_past_the_memory_budget_drop_the_oldest(self, monkeypatch):
         # Ten full-desktop copies at 5120x2880 were 590 MB held until quit.
         one = make_image(100, 100).sizeInBytes()
-        monkeypatch.setattr(output, "COPY_HISTORY_MAX_BYTES", 3 * one)
+        monkeypatch.setattr(output.history, "COPY_HISTORY_MAX_BYTES", 3 * one)
 
         for shade in range(5):
             image = make_image(100, 100)
@@ -295,7 +295,7 @@ class TestCopyHistory:
         assert kept == [4, 3, 2]
 
     def test_the_newest_copy_is_kept_even_when_it_alone_is_over_budget(self, monkeypatch):
-        monkeypatch.setattr(output, "COPY_HISTORY_MAX_BYTES", 1000)
+        monkeypatch.setattr(output.history, "COPY_HISTORY_MAX_BYTES", 1000)
         output.copy_image_to_clipboard(make_image(90, 90))
         output.copy_text_to_clipboard("small and old")
 
@@ -306,7 +306,7 @@ class TestCopyHistory:
 
     def test_text_and_files_do_not_use_up_the_picture_budget(self, monkeypatch, tmp_path):
         one = make_image(100, 100).sizeInBytes()
-        monkeypatch.setattr(output, "COPY_HISTORY_MAX_BYTES", one + 1000)
+        monkeypatch.setattr(output.history, "COPY_HISTORY_MAX_BYTES", one + 1000)
         output.copy_image_to_clipboard(make_image(100, 100))
 
         output.copy_text_to_clipboard("hello")
@@ -367,14 +367,14 @@ class TestWlCopyThatDoesNotAnswer:
             self.timeouts.append(timeout)
             raise subprocess.TimeoutExpired(argv, timeout)
 
-        monkeypatch.setattr(output.shutil, "which", lambda name: f"/usr/bin/{name}")
-        monkeypatch.setattr(output.subprocess, "run", hangs)
+        monkeypatch.setattr(output.wlcopy.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(output.wlcopy.subprocess, "run", hangs)
 
     def test_a_picture_is_still_copied_and_the_wait_is_bounded(self, qapp_for_clipboard):
         output.copy_image_to_clipboard(make_image())
         _copy_kept()
 
-        assert self.timeouts == [output.WL_COPY_TIMEOUT_SECONDS]
+        assert self.timeouts == [output.wlcopy.WL_COPY_TIMEOUT_SECONDS]
         assert qapp_for_clipboard.clipboard().image().size() == make_image().size()
 
     def test_text_and_a_file_are_bounded_the_same_way(self, qapp_for_clipboard, tmp_path):
@@ -382,7 +382,7 @@ class TestWlCopyThatDoesNotAnswer:
         _copy_kept()
         output.copy_file_to_clipboard(tmp_path / "clip.webm")
 
-        assert self.timeouts == [output.WL_COPY_TIMEOUT_SECONDS] * 2
+        assert self.timeouts == [output.wlcopy.WL_COPY_TIMEOUT_SECONDS] * 2
         assert [item.kind for item in output.copy_history()] == ["file", "text"]
 
     def test_it_says_what_that_means_for_the_copy(self, capsys):
@@ -399,7 +399,7 @@ class TestWlCopyThatDoesNotAnswer:
         def fails(argv, input=None, check=None, timeout=None):
             raise subprocess.CalledProcessError(1, argv)
 
-        monkeypatch.setattr(output.subprocess, "run", fails)
+        monkeypatch.setattr(output.wlcopy.subprocess, "run", fails)
 
         output.copy_text_to_clipboard("hello")
         _copy_kept()
@@ -431,8 +431,8 @@ class TestKeepingACopyPastQuit:
             self.started.set()
             assert self.go.wait(10), "the test never let wl-copy finish"
 
-        monkeypatch.setattr(output.shutil, "which", lambda name: f"/usr/bin/{name}")
-        monkeypatch.setattr(output.subprocess, "run", run)
+        monkeypatch.setattr(output.wlcopy.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(output.wlcopy.subprocess, "run", run)
         yield
         self.go.set()
         _copy_kept()
@@ -441,7 +441,7 @@ class TestKeepingACopyPastQuit:
         """`ownsClipboard()` answers each of `answers` in turn, the last
         repeating, over a real clipboard otherwise."""
         answers = list(answers)
-        real = output.QGuiApplication.clipboard()
+        real = output.clipboard.QGuiApplication.clipboard()
 
         class Clipboard:
             def setText(self, text):
@@ -462,25 +462,26 @@ class TestKeepingACopyPastQuit:
             def sync():
                 pass
 
-        monkeypatch.setattr(output, "QGuiApplication", Application)
+        monkeypatch.setattr(output.clipboard, "QGuiApplication", Application)
+        monkeypatch.setattr(output.wlcopy, "QGuiApplication", Application)
 
     def test_a_picture_is_encoded_and_handed_over_off_the_ui_thread(self, monkeypatch):
         encoding = threading.Event()
         encoded_on = []
-        really = output._png_bytes
+        really = output.clipboard._png_bytes
 
         def png_bytes(image):
             encoded_on.append(threading.current_thread())
             assert encoding.wait(10), "the test never let the encode finish"
             return really(image)
 
-        monkeypatch.setattr(output, "_png_bytes", png_bytes)
+        monkeypatch.setattr(output.clipboard, "_png_bytes", png_bytes)
 
         # Returning at all is the point: nothing has been encoded yet.
         output.copy_image_to_clipboard(make_image())
 
         assert self.calls == []
-        assert output.QGuiApplication.clipboard().image().size() == make_image().size()
+        assert output.clipboard.QGuiApplication.clipboard().image().size() == make_image().size()
         encoding.set()
         _copy_kept()
         here = threading.current_thread()
@@ -539,7 +540,7 @@ class TestKeepingACopyPastQuit:
 
     def test_a_quit_does_not_leave_it_waiting_on_the_ui_thread(self, monkeypatch):
         # No event loop left to answer: the copy is kept all the same.
-        monkeypatch.setattr(output, "_ASK_TIMEOUT_SECONDS", 0.05)
+        monkeypatch.setattr(output.wlcopy, "_ASK_TIMEOUT_SECONDS", 0.05)
         self._owned(monkeypatch, True)
 
         output.copy_text_to_clipboard("ours")
@@ -553,8 +554,8 @@ class TestKeepingACopyPastQuit:
         def breaks(image):
             raise ValueError("no")
 
-        monkeypatch.setattr(output.log, "note", lambda text: None)
-        monkeypatch.setattr(output, "_png_bytes", breaks)
+        monkeypatch.setattr(output.wlcopy.log, "note", lambda text: None)
+        monkeypatch.setattr(output.clipboard, "_png_bytes", breaks)
         output.copy_image_to_clipboard(make_image())
         _copy_kept()
 

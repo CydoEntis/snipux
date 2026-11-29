@@ -1,5 +1,5 @@
 """The portable exe installing itself as a folder build
-(`snipux/platform/windows_portable.py`).
+(`snipux/platform/windows_portable/`).
 
 Nothing here runs a real exe or a real build. The single-file build is
 faked the only way it can be told apart at runtime -- `sys.frozen`, and a
@@ -17,6 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from snipux.platform import windows_portable
+from snipux.platform.windows_portable import install
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -44,9 +45,9 @@ class _SingleFile:
         self.started: list[tuple[str, list[str], dict]] = []
         self.exit_code = 0
         self.probe_passes = True
-        monkeypatch.setattr(windows_portable.subprocess, "run", self._run)
-        monkeypatch.setattr(windows_portable.subprocess, "Popen", self._popen)
-        monkeypatch.setattr(windows_portable, "_starts", self._probe)
+        monkeypatch.setattr(install.subprocess, "run", self._run)
+        monkeypatch.setattr(install.subprocess, "Popen", self._popen)
+        monkeypatch.setattr(install, "_starts", self._probe)
         self.probed: list[Path] = []
 
     def _run(self, command, **kwargs):
@@ -55,6 +56,7 @@ class _SingleFile:
 
     def _popen(self, command, **kwargs):
         self.started.append(("popen", command, kwargs))
+        return SimpleNamespace()
 
     def _probe(self, exe: Path) -> bool:
         self.probed.append(exe)
@@ -200,7 +202,7 @@ class TestLaterRuns:
         def must_not_copy(*args, **kwargs):
             raise AssertionError("an install that is already this build was copied again")
 
-        monkeypatch.setattr(windows_portable.shutil, "copytree", must_not_copy)
+        monkeypatch.setattr(install.shutil, "copytree", must_not_copy)
 
         assert single_file.hand_off("--snip") == 0
         assert single_file.started[-1][1] == [str(single_file.target), "--snip"]
@@ -269,12 +271,12 @@ class TestFallingBack:
 
     def test_a_running_install_is_not_replaced(self, single_file, monkeypatch, capsys):
         single_file.install_an_older_build()
-        monkeypatch.setattr(windows_portable, "_in_use", lambda exe: True)
+        monkeypatch.setattr(install, "in_use", lambda exe: True)
 
         def must_not_copy(*args, **kwargs):
             raise AssertionError("copied a build that could not have been moved into place")
 
-        monkeypatch.setattr(windows_portable.shutil, "copytree", must_not_copy)
+        monkeypatch.setattr(install.shutil, "copytree", must_not_copy)
 
         assert single_file.hand_off() is None
 
@@ -287,18 +289,18 @@ class TestFallingBack:
         def read_only(*args, **kwargs):
             raise PermissionError("access is denied")
 
-        monkeypatch.setattr(windows_portable.shutil, "copytree", read_only)
+        monkeypatch.setattr(install.shutil, "copytree", read_only)
 
         assert single_file.hand_off() is None
 
         assert not single_file.target.exists()
-        assert "could not install Snipux" in capsys.readouterr().err
+        assert "Could not install Snipux" in capsys.readouterr().err
 
     def test_a_failure_is_written_to_the_log(self, single_file, monkeypatch):
         from snipux import log
 
         monkeypatch.setattr(
-            windows_portable.shutil,
+            install.shutil,
             "copytree",
             lambda *args, **kwargs: (_ for _ in ()).throw(OSError("disk full")),
         )
@@ -316,25 +318,25 @@ class TestFallingBack:
             raise PermissionError("access is denied")
 
         # The last step: by now the old build is out and the new libraries in.
-        monkeypatch.setattr(windows_portable.os, "replace", refuse)
+        monkeypatch.setattr(install.os, "replace", refuse)
 
         assert single_file.hand_off() is None
 
         self._assert_the_older_build_is_intact(single_file)
-        assert "could not install Snipux" in capsys.readouterr().err
+        assert "Could not install Snipux" in capsys.readouterr().err
 
     def test_libraries_that_cannot_be_moved_out_leave_the_exe_where_it_was(
         self, single_file, monkeypatch
     ):
         single_file.install_an_older_build()
-        real_rename = windows_portable.os.rename
+        real_rename = install.os.rename
 
         def libraries_are_loaded(source, destination):
             if Path(source) == single_file.libraries:
                 raise PermissionError("in use")
             real_rename(source, destination)
 
-        monkeypatch.setattr(windows_portable.os, "rename", libraries_are_loaded)
+        monkeypatch.setattr(install.os, "rename", libraries_are_loaded)
 
         assert single_file.hand_off() is None
 
@@ -346,7 +348,7 @@ class TestFallingBack:
         def blocked(command, **kwargs):
             raise OSError("blocked by an application control policy")
 
-        monkeypatch.setattr(windows_portable.subprocess, "run", blocked)
+        monkeypatch.setattr(install.subprocess, "run", blocked)
 
         assert single_file.hand_off("--snip") is None
         assert "could not start" in capsys.readouterr().err
@@ -362,14 +364,14 @@ class TestTryingTheStagedCopy:
                 raise outcome
             return SimpleNamespace(returncode=outcome)
 
-        monkeypatch.setattr(windows_portable.subprocess, "run", run)
+        monkeypatch.setattr(install.subprocess, "run", run)
         return commands
 
     def test_it_runs_help_with_nowhere_to_print(self, monkeypatch, tmp_path):
         commands = self._run_returning(monkeypatch, 0)
         exe = tmp_path / "snipux.exe"
 
-        assert windows_portable._starts(exe) is True
+        assert install._starts(exe) is True
 
         command, kwargs = commands[0]
         assert command == [str(exe), "--help"]
@@ -379,17 +381,17 @@ class TestTryingTheStagedCopy:
     def test_a_copy_that_exits_with_an_error_did_not_start(self, monkeypatch, tmp_path):
         self._run_returning(monkeypatch, 1)
 
-        assert windows_portable._starts(tmp_path / "snipux.exe") is False
+        assert install._starts(tmp_path / "snipux.exe") is False
 
     def test_a_copy_windows_refuses_to_run_did_not_start(self, monkeypatch, tmp_path):
         self._run_returning(monkeypatch, OSError("blocked"))
 
-        assert windows_portable._starts(tmp_path / "snipux.exe") is False
+        assert install._starts(tmp_path / "snipux.exe") is False
 
     def test_a_copy_that_hangs_did_not_start(self, monkeypatch, tmp_path):
         self._run_returning(monkeypatch, subprocess.TimeoutExpired("snipux.exe", 60))
 
-        assert windows_portable._starts(tmp_path / "snipux.exe") is False
+        assert install._starts(tmp_path / "snipux.exe") is False
 
 
 class TestInUse:
@@ -397,11 +399,11 @@ class TestInUse:
         exe = tmp_path / "snipux.exe"
         exe.write_bytes(b"exe")
 
-        assert windows_portable._in_use(exe) is False
+        assert install.in_use(exe) is False
         assert exe.read_bytes() == b"exe"
 
     def test_a_missing_file_is_not_in_use(self, tmp_path):
-        assert windows_portable._in_use(tmp_path / "snipux.exe") is False
+        assert install.in_use(tmp_path / "snipux.exe") is False
 
 
 def test_the_spec_bundles_the_folder_exe_where_this_module_looks():

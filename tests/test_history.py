@@ -1,4 +1,4 @@
-"""`history.py`: the panel of recent copies and saves."""
+"""`history`: the panel of recent copies and saves."""
 
 import datetime
 from pathlib import Path
@@ -10,6 +10,8 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from snipux import history, output
+from snipux.history import thumbnails
+from snipux.history.card import Card
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -35,16 +37,16 @@ def save_png(path: Path, image: QImage | None = None) -> Path:
 class TestSavedThumbnail:
     @pytest.fixture(autouse=True)
     def _empty_cache(self):
-        history._thumbnails.clear()
+        thumbnails._thumbnails.clear()
         yield
-        history._thumbnails.clear()
+        thumbnails._thumbnails.clear()
 
     def test_an_image_is_scaled_down_to_the_thumbnail_edge(self, tmp_path):
         path = save_png(tmp_path / "big.png", make_image(2000, 1000))
 
         thumb = history.saved_thumbnail(path)
 
-        assert thumb.width() == history._THUMB_EDGE
+        assert thumb.width() == thumbnails._THUMB_EDGE
 
     def test_the_file_is_decoded_at_thumbnail_size(self, tmp_path, monkeypatch):
         # Reading the whole picture and then shrinking it holds a full-size
@@ -52,18 +54,18 @@ class TestSavedThumbnail:
         path = save_png(tmp_path / "big.png", make_image(2000, 1000))
         asked_for = []
 
-        class WatchedReader(history.QImageReader):
+        class WatchedReader(thumbnails.QImageReader):
             def read(self):
                 asked_for.append(self.scaledSize())
                 return super().read()
 
-        monkeypatch.setattr(history, "QImageReader", WatchedReader)
+        monkeypatch.setattr(thumbnails, "QImageReader", WatchedReader)
 
         thumb = history.saved_thumbnail(path)
 
-        assert (thumb.width(), thumb.height()) == (history._THUMB_EDGE, history._THUMB_EDGE // 2)
+        assert (thumb.width(), thumb.height()) == (thumbnails._THUMB_EDGE, thumbnails._THUMB_EDGE // 2)
         assert [(size.width(), size.height()) for size in asked_for] == [
-            (history._THUMB_EDGE, history._THUMB_EDGE // 2)
+            (thumbnails._THUMB_EDGE, thumbnails._THUMB_EDGE // 2)
         ]
 
     def test_a_small_image_is_not_scaled_up(self, tmp_path):
@@ -82,9 +84,9 @@ class TestSavedThumbnail:
         def never(*_args):
             raise AssertionError("the file was read again")
 
-        monkeypatch.setattr(history, "QImageReader", never)
+        monkeypatch.setattr(thumbnails, "QImageReader", never)
         thumb = history.saved_thumbnail(path)
-        assert (thumb.width(), thumb.height()) == (history._THUMB_EDGE, history._THUMB_EDGE // 2)
+        assert (thumb.width(), thumb.height()) == (thumbnails._THUMB_EDGE, thumbnails._THUMB_EDGE // 2)
 
     def test_a_file_changed_since_it_was_remembered_is_read_again(self, tmp_path):
         import os
@@ -101,20 +103,20 @@ class TestSavedThumbnail:
         # Days of saves used to leave a thumbnail behind for every one.
         paths = [
             save_png(tmp_path / f"snip {n}.png", make_image(20, 20))
-            for n in range(history._THUMBNAIL_CACHE_MAX + 5)
+            for n in range(thumbnails._THUMBNAIL_CACHE_MAX + 5)
         ]
 
         for path in paths:
             history.saved_thumbnail(path)
 
-        assert len(history._thumbnails) == history._THUMBNAIL_CACHE_MAX
-        assert paths[-1] in history._thumbnails
-        assert paths[0] not in history._thumbnails
+        assert len(thumbnails._thumbnails) == thumbnails._THUMBNAIL_CACHE_MAX
+        assert paths[-1] in thumbnails._thumbnails
+        assert paths[0] not in thumbnails._thumbnails
 
     def test_a_thumbnail_just_asked_for_outlives_older_ones(self, tmp_path):
         paths = [
             save_png(tmp_path / f"snip {n}.png", make_image(20, 20))
-            for n in range(history._THUMBNAIL_CACHE_MAX)
+            for n in range(thumbnails._THUMBNAIL_CACHE_MAX)
         ]
         for path in paths:
             history.saved_thumbnail(path)
@@ -122,8 +124,8 @@ class TestSavedThumbnail:
         history.saved_thumbnail(paths[0])
         history.saved_thumbnail(save_png(tmp_path / "one more.png", make_image(20, 20)))
 
-        assert paths[0] in history._thumbnails
-        assert paths[1] not in history._thumbnails
+        assert paths[0] in thumbnails._thumbnails
+        assert paths[1] not in thumbnails._thumbnails
 
     def test_warming_fills_the_cache_and_then_says_so(self, tmp_path):
         path = save_png(tmp_path / "recent.png", make_image(2000, 1000))
@@ -134,7 +136,7 @@ class TestSavedThumbnail:
         warmup._run()
 
         assert done == [True]
-        assert path in history._thumbnails
+        assert path in thumbnails._thumbnails
 
     def test_a_recording_or_missing_file_has_none(self, tmp_path):
         video = tmp_path / "clip.mp4"
@@ -236,7 +238,7 @@ class TestHistoryFromTheKeyboard:
         panel = history.HistoryPanel([copied("text", "some words")], [])
         chosen = []
         panel.copy_requested.connect(chosen.append)
-        card = panel.findChildren(history._Card)[0]
+        card = panel.findChildren(Card)[0]
 
         assert card.focusPolicy() & Qt.FocusPolicy.TabFocus
         assert card.accessibleName().startswith("some words")

@@ -23,13 +23,16 @@ from PyQt6.QtGui import QColor, QImage, QPainter
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 
-import snipux.overlay as overlay_module
 from snipux import glass
 from snipux.capture import Frame
 from snipux.chooser import ChooserRow
 from snipux.design import bar_color, tokens
 from snipux.marks import ToolStyles
-from snipux.overlay import FamilyMenu, FloatingBar, OverlayWindow, StylePopover, WatermarkMenu
+from snipux import platform
+from snipux.overlay import OverlayWindow, placement as overlay_module
+from snipux.popovers import FamilyMenu, StylePopover
+from snipux.toolbar import FloatingBar
+from snipux.watermark import WatermarkMenu
 from snipux.review import ReviewWindow
 
 
@@ -264,7 +267,7 @@ class TestTheOverlayIsTheHost:
     @pytest.fixture(autouse=True)
     def _desk(self, monkeypatch, blurs):
         monkeypatch.setattr(
-            overlay_module.platform.current, "reserved_margins", lambda screen: QMargins()
+            platform.current, "reserved_margins", lambda screen: QMargins()
         )
         # The pointer is on the left monitor as far as the OS knows, so the
         # row opens there.
@@ -291,14 +294,14 @@ class TestTheOverlayIsTheHost:
         return selection
 
     def test_the_row_and_its_hint(self):
-        chooser = self.overlay._chooser
+        chooser = self.overlay.chooser
         for surface in (chooser.row, chooser.hint):
             absolute = _absolute(surface, self.frame)
             assert self.LEFT.contains(absolute.center())
             self._assert_cropped_from(surface, absolute)
 
     def test_the_mode_menu_a_window_of_its_own(self):
-        chooser = self.overlay._chooser
+        chooser = self.overlay.chooser
         chooser._toggle_menu()
         menu = chooser._menu
         assert menu.isWindow()
@@ -311,7 +314,7 @@ class TestTheOverlayIsTheHost:
         self._select_on_the_left_monitor()
         overlay = self.overlay
 
-        for surface in (overlay._bar, overlay._chooser.tab, overlay._tool_hint):
+        for surface in (overlay.bar, overlay.chooser.tab, overlay.tool_hint.strip):
             absolute = _absolute(surface, self.frame)
             assert self.LEFT.contains(absolute.center())
             self._assert_cropped_from(surface, absolute)
@@ -320,25 +323,25 @@ class TestTheOverlayIsTheHost:
         self._select_on_the_left_monitor()
         overlay = self.overlay
 
-        overlay._toggle_family_menu("shapes")
-        menu = overlay._family_menus["shapes"]
+        overlay.menus.toggle_family("shapes")
+        menu = overlay.menus.families["shapes"]
         self._assert_cropped_from(menu, _absolute(menu, self.frame))
 
-        overlay._toggle_style()
-        popover = overlay._style_popover
+        overlay.tools.toggle_style()
+        popover = overlay.tools.style_popover
         self._assert_cropped_from(popover, _absolute(popover, self.frame))
 
         # Opened straight from the notch's handler: with nothing in Settings
         # the slot is greyed, but the menu is still the bar's menu.
-        overlay._toggle_watermark_menu()
-        watermark = overlay._watermark_menu
+        overlay.watermark.toggle_menu()
+        watermark = overlay.watermark.menu
         self._assert_cropped_from(watermark, _absolute(watermark, self.frame))
 
     def test_the_destination_menu_a_window_with_no_parent(self):
         self._select_on_the_left_monitor()
 
-        self.overlay._open_destination_menu()
-        menu = self.overlay._destination_menu
+        self.overlay.destinations.open_menu()
+        menu = self.overlay.destinations.menu
 
         assert menu.parentWidget() is None
         self._assert_cropped_from(menu, QRectF(menu.geometry()))
@@ -348,11 +351,11 @@ class TestTheOverlayIsTheHost:
         # opacity among the surfaces; the dimmed style dot is not a surface.
         self._select_on_the_left_monitor()
         overlay = self.overlay
-        overlay._toggle_style()
-        chooser = overlay._chooser
+        overlay.tools.toggle_style()
+        chooser = overlay.chooser
         surfaces = [
-            overlay._bar, overlay._tool_hint, overlay._style_popover, overlay._popover,
-            overlay._watermark_menu, *overlay._family_menus.values(), chooser.row, chooser.hint,
+            overlay.bar, overlay.tool_hint.strip, overlay.tools.style_popover, overlay.menus.capture,
+            overlay.watermark.menu, *overlay.menus.families.values(), chooser.row, chooser.hint,
         ]
 
         for surface in surfaces:
@@ -365,12 +368,12 @@ class TestTheOverlayIsTheHost:
         before = self.frame.image.copy()
         selection = self._select_on_the_left_monitor()
         overlay = self.overlay
-        overlay._toggle_style()
-        for surface in (overlay._bar, overlay._style_popover):
+        overlay.tools.toggle_style()
+        for surface in (overlay.bar, overlay.tools.style_popover):
             surface.grab()
-        assert overlay._bar.glass.backdrop() is not None
+        assert overlay.bar.glass.backdrop() is not None
 
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         expected = self.frame.crop(QRectF(selection).translated(self.frame.logical_origin)).image
         assert _same_pixels(exported, expected)

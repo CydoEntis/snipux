@@ -21,7 +21,7 @@ this module is the only thing that resolves it into Qt objects.
 
 `PACKAGE_DIR` (SNX-96) is the other thing this module owns: the `snipux/`
 package directory every runtime asset — this module's own icons/fonts,
-app.py's tray/window logo, setup_desktop.py's `.desktop` template and
+app's tray/window logo, setup_desktop's `.desktop` template and
 Start-Menu icon — hangs off of. `Path(__file__).resolve().parent` (this
 file lives at `snipux/design/__init__.py`, so `.parent.parent` is
 `snipux/`) is correct for a source checkout and for a plain `pip install`,

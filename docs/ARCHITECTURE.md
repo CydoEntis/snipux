@@ -23,52 +23,63 @@ already in memory, so they behave the same everywhere.
 Recording follows it too: the frozen frame is how you choose the region, and
 the recorder starts only once you have chosen.
 
-The one sanctioned exception is full-page browser capture, which has to scroll
-and grab more than once (`docs/design/browser-capture.md`).
+The one sanctioned exception is scrolling screenshots: a picture longer than
+the screen cannot come from one grab. The region is framed on the frozen frame
+as ever, the overlay goes, and only then does `scrolling/` grab that region
+over and over while the user scrolls it, until Done. What keeps it contained:
+
+- the overlay still grabs once, and hands over nothing but a rectangle
+  (`ScrollRequest`);
+- grabs go through the capture backends, and only through those that say
+  nobody would notice (`CaptureBackend.is_unnoticed`): never the portal's
+  dialog or flash. Where there is none, `follows_scrolling()` greys the mode;
+- `scrolling/joining/` takes images and gives a picture. It knows no widget,
+  backend or platform, and leaves out what it cannot place rather than guess.
 
 ## Layers
 
 ```text
-entry        handoff.py  ->  app.py (CLI, tray, controller)
+entry        handoff.py  ->  app/ (CLI, tray, controllers)
                |
-views        editor.py  (holds review.py and player.py)
-             chooser.py  overlay.py  flowbars.py  review.py  player.py
-             pin.py  history.py  settings.py  winchrome.py  glass.py
-             toolbar.py  popovers.py  watermark.py  overlaychrome.py
-             selectionframe.py  inklayers.py  loupe.py  sensitivecheck.py
-             annotate.py
+views        editor/  (holds review/ and player/, both on annotate/)
+             overlay/  chooser/  toolbar/  popovers/  flowbars/
+             settings/  history/  pin.py  winchrome/  glass.py
+             overlaychrome.py  watermark.py  labeleditor.py
                |
-model        shapes.py  marks.py  markedit.py  sensitive.py  textsnap.py
+model        shapes/  marks/  markedit.py  sensitive/  textsnap/
+             scrolling/
                |
-backends     capture.py  recording.py
+services     output/  config/  updates.py
                |
-seam         platform/  (linux.py, tesseract_ocr.py, windows.py, windows_ocr.py, darwin.py)
+backends     capture/  recording/
+               |
+seam         platform/  (base/, linux/, hyprland/, windows/, darwin.py)
                |
 OS           D-Bus portals, GNOME Shell, X11 tools, Win32, WinRT, QtMultimedia
 ```
 
 Dependencies point **down**. A view may use the model and the backends; the
-model may not know about views; nothing below `app.py` should import it.
+model may not know about views; nothing below `app` should import it.
 
 | Layer     | Owns                                                               | Must not                                            |
 | --------- | ------------------------------------------------------------------ | --------------------------------------------------- |
 | entry     | parsing the command line, the tray, the single-instance socket, deciding what a click *means* | draw anything beyond the tray                       |
 | views     | painting and input; reporting what the user did                    | decide destinations, touch the filesystem directly, read `sys.platform` |
-| model     | annotation data, undo/redo, text finding, flattening to an image   | import a view or `app.py`                           |
+| model     | annotation data, undo/redo, text finding, flattening to an image   | import a view or `app`                              |
 | backends  | turning "give me a frame / start recording" into pixels or a file  | assume one frame per session; stop at the first failing backend |
 | seam      | every question whose answer depends on the OS                      | be bypassed                                         |
 
 ### Views report, the controller decides
 
-`flowbars.py` and `chooser.py` emit what was clicked; `app.py` decides whether
+`flowbars` and `chooser` emit what was clicked; `app` decides whether
 that is Copy, Save, Open, Pin or Record, and what happens afterwards. Keep it
 that way: a destination decided inside a view is a destination that cannot be
 changed from Settings.
 
 ### Backends and registries
 
-`capture.py` defines `Frame`, `CaptureBackend` and `BackendRegistry`.
-`recording.py` mirrors it with `RecordingBackend` and `RecorderRegistry`. A
+`capture/` defines `Frame`, `CaptureBackend` and `BackendRegistry`.
+`recording/` mirrors it with `RecordingBackend` and `RecorderRegistry`. A
 registry tries backends **in order**, collects every failure, and reports them
 together if none works. One broken backend never hides the next.
 
@@ -79,7 +90,7 @@ backends themselves.
 ### The platform seam
 
 `snipux/platform/__init__.py` defines the `Platform` ABC and picks the
-implementation. `linux.py` adapts `setup_desktop.py`; `windows.py` is a full
+implementation. `linux/` adapts `setup_desktop`; `windows/` is a full
 implementation (COM `IShellLinkW` shortcuts, `RegisterHotKey`, capture
 exclusion, QtMultimedia recording); `darwin.py` raises
 `UnimplementedPlatformError` naming the platform and the operation.
@@ -90,59 +101,25 @@ frozen frame has picked up a platform assumption.
 
 ## Where code lives
 
-```text
-snipux/
-  app.py            controller, tray, CLI, socket
-  output.py         clipboard and save helpers shared by app, overlay and pin
-  handoff.py        forwards --snip/--settings/an editor/a file to a running snipux without Qt
-  capture.py        Frame, capture backends and their registry
-  recording.py      recording backends and their registry
-  overlay.py        the frozen-frame overlay: selection and in-place annotation
-  toolbar.py        the floating annotation bar, its buttons and hint strip
-  popovers.py       the style popover, capture-mode popover and family menus
-  watermark.py      the watermark's session choice, Settings content and menu
-  overlaychrome.py  the hint HUD, toast, close button and delay countdown
-  selectionframe.py handles, brackets, hit targets and chip placement, as geometry
-  inklayers.py      the overlay's cached layers of frame and ink, and mark bounds
-  loupe.py          the eyedropper's loupe: what it magnifies and where it goes
-  sensitivecheck.py one Hide sensitive read: record, worker thread, rects to cover
-  chooser.py        the pre-snip row
-  flowbars.py       the post-selection bars (views only)
-  shapes.py         annotation data model and flattening renderer
-  marks.py          ink layer and undo/redo, shared by overlay and review
-  sensitive.py      finding things to hide (passwords, keys) in recognised text
-  gif.py            a GIF encoder, where there is no system ffmpeg
-  textsnap.py       snapping the highlighter to lines of text
-  editor.py         the editor window: every open screenshot and recording
-  annotate.py       drawing on a document: the canvas and bar review and player share
-  markedit.py       a mark's handles, and copies of it moved, resized or restyled
-  review.py         the image editor, a page of that window
-  player.py         recording player, trim and export
-  pin.py            a snip pinned on top of the screen
-  history.py        the history panel of recent copies and saves
-  settings.py       the Settings window
-  setup_desktop.py  config.json, desktop entries, icons, the GNOME shortcut
-  glass.py          cached blur behind bars and menus
-  winchrome.py      frameless title bar, controls and the editors' canvas badges
-  design/           icons, logo, fonts, design tokens
-  platform/         the seam (see above)
-tests/              pytest, one file per module
-docs/               standards, design handoffs and their divergences
-packaging/          the one-line installers, the Linux .deb and AppImage, the
-                    Windows exe and Inno installer, and the winget manifests
-```
+`CLAUDE.md` ("Layout") has a line per package. Each is a vertical slice: what
+a feature needs sits together, and its `__init__.py` names what others may
+import. Inside one, painting, input, state and side effects are different
+files, and the window that opens it only wires them.
 
 ## Rules that are easy to break
 
 - **Only `platform/` reads `sys.platform`.** Anything else asks
   `platform.is_windows()`, `platform.is_linux()` or `platform.os_name()`, or
   better, a `platform.current` operation. Those helpers are defined above
-  `current = _select()` so `capture.py` and `recording.py` can use them
+  `current = _select()` so `capture` and `recording` can use them
   despite the import cycle.
-- **Views don't import `app.py`.** Clipboard and save helpers live in
-  `output.py`, below the views; `app.py` re-exports them.
-- `shapes.py` imports `capture.py` for `Frame`, which `apply_crop()` builds
-  at runtime. That is a model using a lower layer's data type, and allowed.
+- **Views don't import `app`.** Clipboard and save helpers live in
+  `output/`, below the views.
+- **Starting up loads no window.** `app/` imports the overlay, the editors
+  and Settings in the functions that open them, and `app/preloading.py` loads
+  them a moment after the tray is up. One import at the top of a file there
+  undoes it, and `test_app_entry.py` says so.
+- `shapes` imports `capture` for `Frame`, which its renderer takes. That is a model using a lower layer's data type, and allowed.
 
 ## Known drift
 
@@ -150,41 +127,21 @@ Where the code does not yet match the rules above. Each is a refactor
 ticket, not a precedent: do not add to one, and take an entry off this list
 in the change that fixes it.
 
-`setup_desktop.py` owns `config.json` and sits beside the seam
-(`platform/linux.py` adapts it). The entry layer and `settings.py`, which
-is the window in front of it, are its intended callers. The backends and
-the model do not import it: a recorder is handed what it needs as
+`config/` owns `config.json`, and `setup_desktop` re-exports it. The entry
+layer and `settings/` are its intended callers. The backends and the model do
+not import it: a recorder is handed what it needs as
 `recording.RecordingOptions`.
 
-- **Views read settings themselves.** `overlay.py` has about twenty
-  `setup_desktop` calls (most `load_*`, some `save_*` for remembered
-  choices), `watermark.py` the seven that moved out of it, `review.py`
-  three, and `pin.py` and `player.py` one each. The rule is that the
-  controller reads a setting and hands it to the view.
-- **Views write files and pick where.** `review.py`'s Save and Save As
-  call `QImage.save()` and `mkdir()` directly instead of going through
-  `output.py`. `pin.py` saves through `output.save_image()` but chooses
-  the folder itself, and `player.py` holds its exporters and copies the
-  recording on an untrimmed export.
-- **`setup_desktop.py` imports `handoff.py`**, an entry-layer module, for
-  the socket name and the snip request byte that the Hyprland shortcut
-  writes directly. `handoff.py` imports only the standard library, so
-  nothing comes with it, but the two constants belong somewhere both can
-  reach without pointing up.
-- **`output.py` imports `setup_desktop.py`**, inside `save_image()`, for
-  the filename pattern.
-- **Private names cross modules.** `review.py`, `player.py` and
-  `history.py` import `_ui_font` and `_mono_font` from `winchrome.py`.
-  `overlay.py` takes `_STEP_KEY_CODES` from `popovers.py`,
-  `_CloseButton` from `overlaychrome.py`, `_hex_of` from `loupe.py`,
-  `_SensitiveCheck` and its worker from `sensitivecheck.py`, and
-  the handle tables (`_CORNER_HANDLES`, `_HANDLE_CURSORS` and the rest)
-  from `selectionframe.py`; `popovers.py`, `watermark.py`
-  and `overlaychrome.py` build on `toolbar._Chrome`; and `overlay.py`
-  re-exports a handful of the bar's and the menus' private widgets for
-  the tests that still import them from it.
-- **`marks.py` is listed as model and holds a widget**:
-  `TextLabelEditor` drives a `QLineEdit`.
+- **Views read settings themselves.** `overlay/` does it most, for remembered
+  choices; `watermark.py`, `review/`, `pin.py` and `player/` a few times each.
+  The rule is that the controller reads a setting and hands it to the view.
+- **Views write files and pick where.** `review/`'s Save and Save As call
+  `QImage.save()` and `mkdir()` themselves instead of going through `output`;
+  `pin.py` chooses the folder; `player/` runs its exporters.
+- **`setup_desktop` imports `handoff.py`**, an entry-layer module, for the
+  socket name and the request bytes the two Hyprland shortcuts write directly.
+- **`output` imports `setup_desktop`** for the filename pattern.
+- **Tests reach into privates** of the toolbar, the popovers and the chooser.
 
 ## Security and privacy
 

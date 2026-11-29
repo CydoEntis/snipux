@@ -45,8 +45,8 @@ the host-local logical rect it paints that image across; or None, where the
 host paints a ground of its own and its chrome keeps the fill it was designed
 with, with no blur and no fallback.
 
-A module of its own because `overlay.py` and `chooser.py` both paint glass,
-and `chooser.py` cannot import `overlay.py`.
+A module of its own because `overlay` and `chooser` both paint glass,
+and `chooser` cannot import `overlay`.
 """
 
 from __future__ import annotations
@@ -200,7 +200,7 @@ class Glass:
     """One surface's glass: the blurred crop of the frozen frame behind it,
     cached, and the paint that puts it under the surface's fill.
 
-    Built by the base every surface shares -- `toolbar._Chrome`,
+    Built by the base every surface shares -- `toolbar.BarChrome`,
     `chooser._Surface` -- and by the few that are plain widgets, so a surface
     has only to call `paint` from its `paintEvent`.
     """

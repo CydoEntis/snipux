@@ -75,7 +75,7 @@ Habits that actually catch things here:
 - **Read the thing back out of the real system.** `xclip` on the actual
   clipboard, `ffprobe` on the actual file, D-Bus introspection on the actual
   session — each of those has found a bug that mocks had hidden.
-- **Don't seed state the app never sets.** Start from what `app.py` builds.
+- **Don't seed state the app never sets.** Start from what `app` builds.
 - **For anything interaction-shaped, photograph or record the screen.** Twelve
   real faults in the capture flow were found by using the app and none by the
   suite. One chooser bug took four wrong guesses from reading code and two
@@ -125,8 +125,8 @@ Habits that actually catch things here:
 
 ## Adding a platform
 
-`snipux/platform/` is an ABC plus one implementation per OS. `linux.py` and
-`windows.py` are real; `darwin.py` is a stub that raises
+`snipux/platform/` is an ABC plus one implementation per OS. `linux` and
+`windows` are real; `darwin.py` is a stub that raises
 `UnimplementedPlatformError` naming both the platform and the operation for
 everything not built yet. Its module docstring is the guide.
 
@@ -137,7 +137,7 @@ issue, because it usually means something downstream of the frozen frame has
 picked up a platform assumption it shouldn't have.
 
 New platform code must pass headless too, the same way `tests/test_platform.py`
-already runs against `windows.py` and `darwin.py` without a display.
+already runs against `windows` and `darwin.py` without a display.
 
 ## Licence
 

@@ -90,7 +90,7 @@ Pause for a review in the Ubuntu VM, on both Wayland and X11.
 
 ## Operating rules
 
-- One worker. Shared files -- `overlay.py`, `app.py`, `flowbars.py` -- are
+- One worker. Shared files -- `overlay`, `app`, `flowbars` -- are
   changed serially.
 - Automatic merging stays off until Tugboat can wait for each merge before
   starting the next ticket.

@@ -6,7 +6,7 @@ Every test here grabs or drives the widget offscreen rather than calling
 window, which is exactly the condition under which dragging and resizing
 must take the manual fallback rather than `QWindow.startSystemMove`/
 `startSystemResize` -- the same "offscreen platform takes the fallback"
-rule `winchrome.py`'s own resize borders already rely on for their tests.
+rule `winchrome`'s own resize borders already rely on for their tests.
 """
 
 from __future__ import annotations

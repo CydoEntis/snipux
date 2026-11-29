@@ -27,16 +27,21 @@ issue that shows a problem the current approach cannot handle.
 
 The settings folder is `$XDG_CONFIG_HOME/snipux`, falling back to
 `~/.config/snipux` -- on every OS, Windows included, so one folder backs up
-everything. `setup_desktop.config_path()` is the one function that knows it.
+everything. `config/store.py` is the one module that knows it.
 
 `%LOCALAPPDATA%\snipux` holds the same thing whichever download put it
 there. The installer writes `snipux.exe`, `_internal\` and its own
 `unins000.*`. The portable `snipux.exe` writes the first two itself on its
-first run (`platform/windows_portable.py`), about 90 MB, and replaces them
-when a different version of the portable exe is run; there is never more
-than one version there. While it does, `.staging\` holds the copy being
+first run (`platform/windows_portable/`), about 90 MB, and replaces them
+when a different version of the portable exe is run, or the tray's Update
+runs one. While it does, `.staging\` holds the copy being
 prepared and `.replaced\` the one being swapped out; both are gone when it
-finishes, and one left by a run that was killed is deleted by the next. A
+finishes, and one left by a run that was killed is deleted by the next. An
+update keeps `.replaced\` until the new version has come up once (it is
+renamed `.discarded\` and deleted), and moves it back if the new version
+crashes first. The download itself is in `snipux-update-*` in the temp
+folder, with an empty `started` or `cancelled` file the two versions leave
+each other, and is deleted shortly after the new version starts. A
 folder with `unins000.exe` in it is the installer's, and the portable exe
 writes nothing to it.
 
@@ -81,7 +86,7 @@ after_capture               last_tool                   save_folder
 bar_position                recent_captures             setup_complete
 default_ink                 recording_after             shortcut
 default_tool                recording_draw_cursor       tool_defaults
-filename_pattern                                        tray_toggles
+filename_pattern            record_shortcut             tray_toggles
 hide_sensitive              recording_filename_pattern  update_checked_on
 hints_enabled               recording_folder            watermark_backing
 instant_saves               recording_frame_rate        watermark_color
@@ -90,6 +95,14 @@ integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
 editor_sidebar                                          watermark_text
 ```
+
+`record_shortcut` is the one key where "empty" and "missing" mean different
+things. Missing is the default, `Control+Alt+R` -- unless `shortcut` already
+holds that very combination, in which case the record shortcut starts off
+rather than taking a key the user gave to snipping. An empty string (or
+`null`, or `off` or `none` written by hand) is the user turning it off, and is
+written rather than removed so that it stays off. `load_record_shortcut()`
+returns `None` for off.
 
 `snipux --remove` deletes `config.json`, the watermark copy and both logs,
 then the folder if nothing else is in it. `hide-list.txt` stays: the user wrote
@@ -125,8 +138,9 @@ it. Snips and recordings are never touched.
 ### Adding a setting
 
 1. `load_<key>(config_dir=None)` with a sensible default and type checks.
-2. `save_<key>(value, config_dir=None) -> bool` via `_write_config`.
-3. A row in `settings.py`.
+2. `save_<key>(value, config_dir=None) -> bool` via `store.write`, in the `config/` module it
+   belongs to, re-exported by `config/__init__.py` and `setup_desktop`.
+3. A control on its page in `settings/`, and its name in that page's `values`.
 4. Tests with `tmp_path` as `config_dir`: default, round trip, and a
    corrupt or wrong-typed value.
 

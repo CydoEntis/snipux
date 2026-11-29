@@ -39,6 +39,8 @@ Scroll capture cannot obey that, and the project already knew:
 > speculatively, but do not make it impossible either — the capture layer
 > should not assume one frame per session.
 
+(That line is gone from CLAUDE.md now that scrolling screenshots exist.)
+
 So SNX-2 below is a *sanctioned exception*, not a violation — but it is an
 exception, and it earns a capture mode of its own rather than being smuggled
 into the existing one.
@@ -166,6 +168,12 @@ before writing the mode**, not after.
 > breaks every run. Coming back to this means a tolerant match -- accept
 > an overlap when most rows line up -- and git history has the first
 > attempt to start from. Everything below describes the intended feature.
+>
+> **What replaced it (after 1.5.0): the Scroll mode, `snipux/scrolling/`.** It
+> is not this design. The user scrolls, so it needs no browser, no driver and
+> no knowledge of the program; a frame is placed by how much of it agrees with
+> the last, so things that redraw themselves do not break it; and a frame that
+> cannot be placed is left out, never joined by guess.
 
 **Value.** The whole page, not the part that fits. The single most-requested
 thing screenshot tools get asked for.

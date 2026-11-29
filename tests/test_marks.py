@@ -1,4 +1,4 @@
-"""Tests for `snipux/marks.py` -- the mark model both annotatable surfaces
+"""Tests for `snipux/marks/` -- the mark model both annotatable surfaces
 share.
 
 `docs/design/handoff-windows.md` requires the review window's Annotate mode
@@ -74,8 +74,7 @@ class TestHistory:
         first, second, third = pen(1), pen(2), pen(3)
         for shape in (first, second, third):
             store.add(shape)
-        store._marks.pop(1)
-        store._undo.append(type(store._undo[0])("erase", 1, second))
+        store.remove(second)
 
         store.undo()
 

@@ -21,13 +21,15 @@ only once its scope, acceptance criteria and how to verify it are clear.
 
 - [x] `done` Region, window, full screen, last region
 - [x] `done` Active window (A) and Full screen following the pointer across monitors
-- [x] `done` Browser mode: the page area of the browser in front, and full-page scroll-and-stitch
+- [x] `done` Browser mode: the page area of the browser in front
+- [x] `dev` Scroll mode: one tall picture of anything longer than the screen, in any program, while you scroll it (Windows, X11, Hyprland)
 - [x] `done` Delay before capture, chosen on the chooser row
 - [x] `done` Hide sensitive: black out passwords and keys found by OCR (Windows; Linux with a system tesseract)
 - [x] `done` Nudge the selection with the arrow keys
 - [x] `done` Open an image you already have (`snipux shot.png`, or drop it on the review window)
 - [ ] `now` Find the page inside a browser window on Linux X11 (#81, needs a real desktop)
-- [ ] `later` Scrolling capture beyond the browser -- the capture layer must not assume one frame per session
+- [x] `declined` Scrolling the page for the user, as 0.4 did: it needs to know the program, and pages that redraw as they scroll broke it
+- [ ] `later` Scrolling sideways
 
 ## Annotate
 
@@ -76,13 +78,14 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Record the pointer, or not, from the chooser row as well as
       Settings (Linux; Windows' recorder has no cursor option)
 - [x] `done` Microphone audio in recordings (Windows)
-- [ ] `later` Desktop (system) sound on Windows -- Qt cannot capture it without a new dependency
+- [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg
 
 ## Desktop integration
 
 - [x] `done` Tray app, start at login, one-command setup and removal
 - [x] `done` Global shortcut (Ctrl+Alt+S), rebindable in Settings
+- [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Fast shortcut handoff to the running instance
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`
@@ -99,8 +102,10 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `dev` The AppImage updates itself from the tray's Update item (and
       `snipux --update`): verified against the release's SHA-256, replaced
       in place, previous version kept as a `.bak`, restarted
-- [ ] `next` The portable `snipux.exe` updating itself -- still told to
-      download the new one
+- [ ] `dev` The portable `snipux.exe` updates itself from the tray's Update
+      item: the verified download waits for the old version to quit, installs
+      itself, and puts the old one back if it does not start. Not yet watched
+      on Windows (TODO.md)
 - [x] `declined` Code signing -- recurring cost out of proportion for a free tool, for now (docs/releasing.md)
 
 ## Platforms

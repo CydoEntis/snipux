@@ -8,30 +8,30 @@ rather than inventing new ones.
 
 ```text
 key press / click
-  -> view (chooser.py, overlay.py, flowbars.py, ...)   emits a signal
-    -> controller (app.py)                             decides what it means
-      -> model (shapes.py, marks.py)                   flattens the annotation
-      -> backend (capture.py, recording.py)            gets pixels / a file
+  -> view (chooser, overlay, flowbars, ...)            emits a signal
+    -> controller (app)                                decides what it means
+      -> model (shapes, marks)                         flattens the annotation
+      -> backend (capture, recording)                  gets pixels / a file
       -> platform seam (platform/)                     anything OS-specific
       -> destination                                   clipboard, file, pin, player
 ```
 
 A view never decides a destination or checks the OS. It says "Copy was
-clicked", and `app.py` decides what that means. The actual clipboard and
-save calls live in `output.py`, so a view that must act directly (the
+clicked", and `app` decides what that means. The actual clipboard and
+save calls live in `output`, so a view that must act directly (the
 overlay's instant Copy, a pin's right-click menu) uses that, never `app`.
 
 ## Adding a feature
 
-1. **Where does it live?** A new tool is a shape in `shapes.py` plus its
-   button in `flowbars.py`. A new destination is a handler in `app.py`. A new
+1. **Where does it live?** A new tool is a shape in `shapes` plus its
+   button in `flowbars`. A new destination is a handler in `app`. A new
    OS behaviour is a method on `Platform`.
 2. **Does it need the OS?** Add it to the `Platform` ABC, implement it in
-   `linux.py` and `windows.py`, and have `darwin.py` raise
+   `linux` and `windows`, and have `darwin.py` raise
    `UnimplementedPlatformError`. If one OS can't do it, the view greys the
    control *and says why*, instead of hiding it.
 3. **Does it need a setting?** Add a `load_<key>`/`save_<key>` pair in
-   `setup_desktop.py` (see `docs/STORAGE.md`) and a row in `settings.py`.
+   `config/` (see `docs/STORAGE.md`) and a control on a page in `settings/`.
 4. **Test it headless**, faking the platform where it matters.
 5. **Changelog line**, written for someone who uses the tool.
 
@@ -48,7 +48,7 @@ class CaptureBackend(ABC):
 A `BackendRegistry` holds backends in preference order. `capture()` tries
 each available backend, collects each failure, and raises one `CaptureError`
 listing all of them only when none worked. `RecordingBackend`/`RecorderRegistry` in
-`recording.py` follow the same shape.
+`recording` follow the same shape.
 
 To add a backend: subclass, implement `is_available()` cheaply (no pixels, no
 dialogs), and add it to the right place in the platform's
@@ -89,11 +89,11 @@ point at a temp directory and never at the real one.
 
 ## Single instance
 
-`handoff.py` is the console entry point. For a lone `--snip`, `--settings`, `--history`, `--quit`,
-`--editor` (or the older `--image-editor`, `--video-editor`), or the path of an image or recording,
+`handoff.py` is the console entry point. For a lone `--snip`, `--record`, `--settings`, `--history`,
+`--quit`, `--editor` (or the older `--image-editor`, `--video-editor`), or the path of an image or recording,
 it connects to the running snipux over a `QLocalSocket` and forwards the
 request **without importing the app**, which is what makes the shortcut
-fast. Anything else goes on to `app.py`'s CLI. If no instance answers, the
+fast. Anything else goes on to `app`'s CLI. If no instance answers, the
 new process becomes the server.
 
 ## Graceful absence
@@ -118,7 +118,7 @@ the same wording standard as `CHANGELOG.md`.
 ## Testing
 
 - Views: `QWidget.grab()` and synthetic input, headless.
-- Controller: drive `app.py`'s real objects with the platform and backends
+- Controller: drive `app`'s real objects with the platform and backends
   faked.
 - Settings: a `tmp_path` as `config_dir`, including a corrupt file.
 - Backends: fake the subprocess/D-Bus/Win32 call, and remember that a mocked

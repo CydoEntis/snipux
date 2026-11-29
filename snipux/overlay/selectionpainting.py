@@ -1,0 +1,129 @@
+"""The scrim, and the selection's own frame: its stroke, brackets and handles.
+
+The scrim is painted, never a translucent child stacked over the window: a
+full-window child would sit above the ink and eat its mouse events.
+"""
+
+from __future__ import annotations
+
+import math
+
+from PyQt6.QtCore import QRectF, Qt, QTimer
+from PyQt6.QtGui import QPainter, QPainterPath, QPen, QRegion
+
+from snipux import design
+from snipux.overlay import selectionframe
+from snipux.overlay.part import OverlayPart
+from snipux.overlay.selectionframe import CORNER_HANDLES, EDGE_HANDLES
+
+# Antialiased edges and a pen's half-width reach a pixel or two past the
+# geometry they are drawn from; a partial repaint is padded by this.
+REPAINT_MARGIN = 4
+# Not paintEvent's own cadence, or the ants would run faster whenever
+# something else repaints.
+ANTS_TIMER_INTERVAL_MS = 33
+
+
+class SelectionPainter(OverlayPart):
+    def __init__(self, window):
+        super().__init__(window)
+        self.dash_offset = 0.0
+        self.ants_timer = QTimer(self)
+        self.ants_timer.setInterval(ANTS_TIMER_INTERVAL_MS)
+        self.ants_timer.timeout.connect(self.advance_ants)
+
+    def advance_ants(self) -> None:
+        """One animation frame: the share of a full dash cycle one timer
+        interval covers, so a lap takes `ANTS_PERIOD_MS` at any tick rate."""
+        metric = design.tokens.Metric
+        cycle = sum(metric.ANTS_DASH)
+        step = cycle * ANTS_TIMER_INTERVAL_MS / metric.ANTS_PERIOD_MS
+        self.dash_offset = (self.dash_offset + step) % cycle
+        if self.window.selection.rect is None:
+            # No stroke, so nothing on screen changed. This tick used to
+            # repaint every monitor 30 times a second for as long as the
+            # overlay was open.
+            return
+        self.window.update(self._stroke_region())
+
+    def _stroke_region(self) -> QRegion:
+        """The band the stroke is drawn in: all a tick of the ants changes."""
+        reach = math.ceil(design.tokens.Metric.SEL_STROKE_W) + 1
+        selection = QRectF(self.window.selection.rect).toAlignedRect()
+        return QRegion(selection.adjusted(-reach, -reach, reach, reach)) - QRegion(
+            selection.adjusted(reach, reach, -reach, -reach)
+        )
+
+    def chrome_region(self) -> QRegion:
+        """Everything painted because of the current selection, window-local:
+        the undimmed hole, the stroke, the handles and brackets that overhang
+        it, and the two chips above it. Empty with no selection.
+
+        What a change of selection has to repaint is this region before the
+        change joined with this region after it. The rest of the window --
+        most of several monitors -- is the same dimmed frame either way.
+        """
+        window = self.window
+        if window.selection.rect is None:
+            return QRegion()
+        margin = REPAINT_MARGIN
+        reach = margin + max(
+            selectionframe.CORNER_BRACKET_OFFSET,
+            selectionframe.EDGE_HANDLE_OFFSET,
+            selectionframe.CORNER_HIT_OFFSET,
+        )
+        selection = QRectF(window.selection.rect).toAlignedRect()
+        region = QRegion(selection.adjusted(-reach, -reach, reach, reach))
+        for chip in window.chips.rects():
+            region += chip.toAlignedRect().adjusted(-margin, -margin, margin, margin)
+        return region
+
+    def paint_scrim(self, painter: QPainter) -> None:
+        """One even-odd fill dims the window and leaves the selection out, so
+        there is no second step that could disagree at its edge."""
+        window = self.window
+        widget_rect = QRectF(window.rect())
+        path = QPainterPath()
+        path.addRect(widget_rect)
+        if window.selection.rect is not None:
+            hole = QRectF(window.selection.rect).intersected(widget_rect)
+            if not hole.isEmpty():
+                path.addRect(hole)
+        path.setFillRule(Qt.FillRule.OddEvenFill)
+        painter.fillPath(path, design.color("DIM"))
+
+    def paint_frame(self, painter: QPainter) -> None:
+        self._paint_stroke(painter)
+        self._paint_handles(painter)
+
+    def stroke_pens(self) -> tuple[QPen, QPen]:
+        """Two coincident pens, a solid one under an animated dashed one,
+        which reads as motion without either dominating."""
+        metric = design.tokens.Metric
+        solid = QPen(design.color("SEL_STROKE"))
+        solid.setWidthF(metric.SEL_STROKE_W)
+
+        dashed = QPen(design.color("SEL_ANTS"))
+        dashed.setWidthF(metric.SEL_STROKE_W)
+        dashed.setDashPattern(list(metric.ANTS_DASH))
+        dashed.setDashOffset(self.dash_offset)
+        return solid, dashed
+
+    def _paint_stroke(self, painter: QPainter) -> None:
+        # Inset half a pixel so a 1px pen lands on a crisp pixel line
+        # instead of straddling two.
+        rect = QRectF(self.window.selection.rect).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for pen in self.stroke_pens():
+            painter.setPen(pen)
+            painter.drawRect(rect)
+
+    def _paint_handles(self, painter: QPainter) -> None:
+        selection = self.window.selection
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(design.color("HANDLE"))
+        for handle in CORNER_HANDLES:
+            painter.drawPath(selection.bracket_path(handle))
+        radius = selectionframe.EDGE_HANDLE_RADIUS
+        for handle in EDGE_HANDLES:
+            painter.drawRoundedRect(selection.edge_handle_rect(handle), radius, radius)

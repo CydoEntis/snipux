@@ -10,7 +10,7 @@ asked once, at the destination menu (`overlay._open_destination_menu`),
 never here: by the time this constructor runs, pinning has already been
 allowed.
 
-Not built on `WinWindow` (`winchrome.py`): that chrome's entire shape is a
+Not built on `WinWindow` (`winchrome`): that chrome's entire shape is a
 title bar and an optional footer, and a pin has neither -- per the
 acceptance criteria it is dragged by grabbing the image itself and closed
 by Escape or a close affordance that only appears on hover, so there is no
@@ -117,7 +117,7 @@ class PinWindow(QWidget):
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
-            # `Tool`, the same reason `flowbars.py`'s HUDs need it
+            # `Tool`, the same reason `flowbars`'s HUDs need it
             # (TODO.md, "the capture flow"): a pin can be created and shown
             # before the fullscreen overlay it was cut from has finished
             # closing, and only this flag stacks a frameless window above

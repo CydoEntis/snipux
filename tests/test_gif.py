@@ -9,7 +9,8 @@ import pytest
 from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QRect
 from PyQt6.QtGui import QColor, QImage, QImageReader, QPainter
 
-from snipux import gif
+from snipux.player.export.gif.rows import changed_rect
+from snipux.player.export.gif.writer import GifWriter
 
 RGB = QImage.Format.Format_RGB32
 
@@ -17,7 +18,7 @@ RGB = QImage.Format.Format_RGB32
 def written(*frames, end):
     """`frames` -- (picture, when) -- as the bytes of a GIF."""
     out = io.BytesIO()
-    writer = gif.GifWriter(out, frames[0][0].width(), frames[0][0].height())
+    writer = GifWriter(out, frames[0][0].width(), frames[0][0].height())
     for image, at in frames:
         writer.add(image, at)
     writer.finish(end)
@@ -143,16 +144,16 @@ class TestChangedRect:
 
     def test_nothing(self):
         same = self._rows("aabb", "ccdd")
-        assert gif.changed_rect(same, list(same), 2).isEmpty()
+        assert changed_rect(same, list(same), 2).isEmpty()
 
     @pytest.mark.parametrize("x, y", [(0, 0), (4, 0), (2, 1), (0, 2), (4, 2)])
     def test_one_pixel(self, x, y):
         before = self._rows("a" * 10, "a" * 10, "a" * 10)
         after = list(before)
         after[y] = before[y][: x * 2] + b"zz" + before[y][x * 2 + 2:]
-        assert gif.changed_rect(before, after, 2) == QRect(x, y, 1, 1)
+        assert changed_rect(before, after, 2) == QRect(x, y, 1, 1)
 
     def test_two_apart(self):
         before = self._rows("a" * 10, "a" * 10, "a" * 10)
         after = self._rows("a" * 8 + "zz", "a" * 10, "aa" + "zz" + "a" * 6)
-        assert gif.changed_rect(before, after, 2) == QRect(1, 0, 4, 3)
+        assert changed_rect(before, after, 2) == QRect(1, 0, 4, 3)

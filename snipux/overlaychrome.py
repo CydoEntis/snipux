@@ -3,13 +3,13 @@ close button and the delay countdown.
 
 Four widgets that each say one thing and take no part in selecting or
 drawing: `HintHUD` lists the keys, `Toast` confirms what just happened,
-`_CloseButton` is the way out before anything is selected, and
+`CloseButton` is the way out before anything is selected, and
 `DelayCountdown` counts a delayed capture down. `OverlayWindow` builds,
-places and shows them; `review.py` uses the same `Toast`.
+places and shows them; `review` uses the same `Toast`.
 
-Separate from `overlay.py` because each is self-contained -- it is handed
+Separate from `overlay` because each is self-contained -- it is handed
 text or a number and paints it -- so none of them needs the window's state
-to be read or changed. Nothing in this module imports `overlay.py`.
+to be read or changed. Nothing in this module imports `overlay`.
 """
 
 from __future__ import annotations
@@ -18,8 +18,8 @@ from PyQt6.QtCore import QRect, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
-from snipux import design
-from snipux.toolbar import _Chrome, _bar_keys
+from snipux import design, platform
+from snipux.toolbar import BarChrome, bar_keys
 
 
 # ---------------------------------------------------------------------------
@@ -43,7 +43,7 @@ from snipux.toolbar import _Chrome, _bar_keys
 # shown; press `?` to bring it up for the session (`keyPressEvent` below).
 
 
-class HintHUD(_Chrome):
+class HintHUD(BarChrome):
     """The overlay's full-width top hint bar, per docs/design/overlay-
     redesign.md's "Top hint HUD" section: `Esc discard ink · Enter copy &
     dismiss · P H R O L A S T B E pick a tool · drag any edge to re-frame ·
@@ -67,12 +67,12 @@ class HintHUD(_Chrome):
     """
 
     # (text, is_key) in reading order. The key segment for the tool
-    # shortcuts is built from the bar's own slots (`_bar_keys`) rather than
+    # shortcuts is built from the bar's own slots (`bar_keys`) rather than
     # typed out -- if a shortcut or the slot order ever changes, this line
     # follows it instead of silently drifting out of sync the way a
     # hand-typed copy of the same letters could.
     def _segments(self) -> list[tuple[str, bool]]:
-        keys = " ".join(_bar_keys())
+        keys = " ".join(bar_keys())
         return [
             ("Esc", True),
             (" discard ink · ", False),
@@ -131,7 +131,7 @@ class HintHUD(_Chrome):
 # ---------------------------------------------------------------------------
 
 
-class Toast(_Chrome):
+class Toast(BarChrome):
     """The overlay redesign's toast: bottom centre, above everything, per
     docs/design/overlay-redesign.md's "Toast" section.
 
@@ -254,7 +254,7 @@ class Toast(_Chrome):
 # `_bar.active_tool` or `_marks` the way everything else in this file is.
 
 
-class _CloseButton(QPushButton):
+class CloseButton(QPushButton):
     """A small round button pinned to a fixed corner of the overlay: the
     one control guaranteed to be on screen, and clickable, from the moment
     the overlay opens to the moment it closes.
@@ -355,6 +355,9 @@ class DelayCountdown(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setFixedSize(self._SIZE, self._SIZE)
+        # A name of its own, so the desktop's record of this window can be
+        # told from any other of Snipux's (`keep_others_maximised`).
+        self.setWindowTitle("snipux-countdown")
 
         self._label = QLabel(self)
         self._label.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -375,6 +378,10 @@ class DelayCountdown(QWidget):
         """
         center = QRectF(geometry).center()
         self.move(round(center.x() - self._SIZE / 2), round(center.y() - self._SIZE / 2))
+        # The delay is for arranging the screen, and the screenshot that
+        # ends it must find the windows as they were arranged: a desktop
+        # that un-maximises one because this opened has to put it back.
+        platform.current.keep_others_maximised(self)
         self.show()
         self.raise_()
 

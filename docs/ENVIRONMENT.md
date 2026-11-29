@@ -27,7 +27,7 @@ libgstreamer-plugins-base1.0-0 libva2 libva-drm2` (see `.github/workflows/ci.yml
 
 ## Variables snipux reads
 
-Read at the edges only -- `capture.py`, `setup_desktop.py`, `platform/` --
+Read at the edges only -- `capture`, `setup_desktop`, `platform/` --
 never scattered through views.
 
 | Variable            | Read by              | Used for                                   |
@@ -49,7 +49,7 @@ never an error.
 | `QT_QPA_PLATFORM=offscreen` | run with no display. `tests/conftest.py` sets it by default. |
 | `QT_SCALE_FACTOR=1.5`     | the second required test run -- catches coordinate-space bugs |
 | `SNIPUX_DEMO=1`           | demo mode for marketing shots: Settings' footer shows no version number. `tools/marketing/shoot.py` sets it |
-| `SNIPUX_INSTALL_DIR`      | where the portable Windows exe installs itself, instead of `%LOCALAPPDATA%\snipux`. For trying a build's first run without touching the install the machine really has; read in `platform/windows.py`'s `_portable_exe_path()` and nowhere else |
+| `SNIPUX_INSTALL_DIR`      | where the portable Windows exe installs itself, instead of `%LOCALAPPDATA%\snipux`. For trying a build's first run without touching the install the machine really has; read in `platform/windows/`'s `_portable_exe_path()` and nowhere else |
 | `QT_QPA_FONTDIR`          | `conftest.py` points it at `C:\Windows\Fonts` on Windows, where the offscreen plugin otherwise finds no fonts at all |
 
 ## Tests and the real machine

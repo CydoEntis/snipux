@@ -78,25 +78,25 @@ def isolate_snipux(stage: Stage, replace=setattr) -> None:
     `replace` does the patching; a test passes `monkeypatch.setattr` so all
     of it is undone afterwards.
     """
-    from snipux import app, output, platform, setup_desktop
+    from snipux import output, platform, setup_desktop
+    from snipux.config import store
 
-    real_config_path = setup_desktop.config_path
     throwaway = stage.root / "config"
-    replace(setup_desktop, "config_path",
-            lambda config_dir=None: real_config_path(throwaway if config_dir is None else config_dir))
+    replace(store, "default_config_dir", lambda: throwaway)
     # The person's own snipux holds the real hotkey; probing for it would
     # report a conflict that only exists on this machine. Only Windows has
     # this probe; Linux asks GNOME by name, stubbed on the next line.
     if hasattr(platform.current, "find_shortcut_conflict"):
         replace(platform.current, "find_shortcut_conflict", lambda shortcut: None)
     replace(setup_desktop, "find_shortcut_conflicts_named", lambda shortcut: [])
+    # And never Hyprland's check, which reads the person's own bindings
+    # file: a shot taken on a Hyprland desk must look like any other.
+    replace(setup_desktop, "is_hyprland_session", lambda: False)
     # A shot's Copy must not land on the person's clipboard (wl-copy on
     # Linux reaches the real one even from an offscreen Qt). These three
-    # are every clipboard write snipux makes; app.py imports them by name,
-    # so its copies are replaced too.
+    # are every clipboard write snipux makes.
     for name in ("copy_image_to_clipboard", "copy_text_to_clipboard", "copy_file_to_clipboard"):
         replace(output, name, _no_clipboard)
-        replace(app, name, _no_clipboard)
 
 
 def _no_clipboard(value) -> None:

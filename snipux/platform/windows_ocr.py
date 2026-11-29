@@ -145,22 +145,10 @@ def recognize(image: QImage, *, runner=None, timeout: float = TIMEOUT_SECONDS) -
     paths: list[str] = []
     try:
         for scale in scales:
-            sent = image if scale == 1.0 else image.scaled(
-                max(1, round(image.width() * scale)),
-                max(1, round(image.height() * scale)),
-                Qt.AspectRatioMode.IgnoreAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
             handle, path = tempfile.mkstemp(prefix="snipux-ocr-", suffix=".bmp")
             os.close(handle)
             paths.append(os.path.abspath(path))
-            # BMP rather than PNG: this file lives for one call, and
-            # encoding a full-desktop PNG would cost more than the
-            # recognition itself.
-            if not sent.save(path, "BMP"):
-                raise RecognitionFailed(
-                    "the snip could not be written out for text recognition"
-                )
+            _write(image, scale, path)
         code, stdout = run(_command_for(paths), timeout)
     except subprocess.TimeoutExpired as exc:
         raise RecognitionFailed(
@@ -180,6 +168,21 @@ def recognize(image: QImage, *, runner=None, timeout: float = TIMEOUT_SECONDS) -
     if code != 0:
         raise RecognitionFailed(f"text recognition failed (PowerShell exit code {code})")
     return _parse(stdout, scales)
+
+
+def _write(image: QImage, scale: float, path: str) -> None:
+    sent = image if scale == 1.0 else image.scaled(
+        max(1, round(image.width() * scale)),
+        max(1, round(image.height() * scale)),
+        Qt.AspectRatioMode.IgnoreAspectRatio,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+    # BMP rather than PNG: this file lives for one call, and encoding a
+    # full-desktop PNG would cost more than the recognition itself.
+    if not sent.save(path, "BMP"):
+        raise RecognitionFailed(
+            "the snip could not be written out for text recognition"
+        )
 
 
 def _scales_for(width: int, height: int) -> list[float]:

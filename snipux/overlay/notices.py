@@ -1,0 +1,73 @@
+"""What the overlay says over the frame that is not the bar: the toast, the
+hint HUD and the close button."""
+
+from __future__ import annotations
+
+from snipux import design
+from snipux.overlay.part import OverlayPart
+from snipux.overlaychrome import HintHUD, Toast, CloseButton
+
+# How far the close button is from its monitor's corner.
+CLOSE_BUTTON_MARGIN = 16
+
+
+class Notices(OverlayPart):
+    def __init__(self, window, hints_enabled: bool):
+        super().__init__(window)
+        self.toast = Toast(window)
+        self.hints_enabled = hints_enabled
+        self.hud = HintHUD(window)
+        self.hud.hide()
+        # Escape's visible counterpart: it discards any ink and closes in
+        # one click, and is up for as long as the window is, whatever is
+        # selected or armed.
+        self.close_button = CloseButton(window)
+        self.close_button.clicked.connect(window.cancel)
+        self.close_button.hide()
+
+    def place(self) -> None:
+        self.hud.setGeometry(0, 0, self.window.width(), design.tokens.Metric.HUD_H)
+        self.place_close_button()
+
+    def show(self) -> None:
+        self.sync_hud()
+        self.place_close_button()
+        self.close_button.show()
+
+    def hide(self) -> None:
+        self.toast.hide()
+        self.hud.hide()
+        self.close_button.hide()
+
+    def place_close_button(self) -> None:
+        """In the top-right corner of the monitor the capture is on. The corner of
+        the window is the corner of the whole virtual desktop, which with a
+        rightmost monitor mounted lower is in a gap nothing shows.
+        """
+        # `placement.bounds` already stops short of whatever the desktop
+        # reserves along the monitor's top and right edges.
+        bounds = self.window.placement.bounds()
+        self.close_button.move(
+            round(bounds.right() - CLOSE_BUTTON_MARGIN - CloseButton._SIZE),
+            round(bounds.top() + CLOSE_BUTTON_MARGIN),
+        )
+
+    def say(self, icon_name: str, text: str) -> None:
+        """A toast, held back while the window is not on screen.
+
+        A child's own `show()` is enough to paint it into a `grab()` of a window
+        that was never shown, which every gate on `isVisible()` here is for.
+        """
+        if self.window.isVisible():
+            self.toast.show_message(icon_name, text, self.window.placement.bounds())
+
+    def set_hints_enabled(self, enabled: bool) -> None:
+        self.hints_enabled = enabled
+        self.sync_hud()
+
+    def sync_hud(self) -> None:
+        if self.hints_enabled and self.window.isVisible():
+            self.hud.show()
+            self.hud.raise_()
+        else:
+            self.hud.hide()

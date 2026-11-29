@@ -441,7 +441,7 @@ class TestPackagedDistribution:
 
     def test_every_vendored_logo_file_is_in_the_wheel(self, wheel_contents):
         # SNX-81: design/logo/*.png (the tray/app/desktop-entry artwork) is
-        # read at runtime by app.py's load_app_icon() and setup_desktop.py's
+        # read at runtime by app's load_app_icon() and setup_desktop's
         # install_icons() the same way icons/*.svg is read by design/
         # __init__.py -- the same undeclared-package-data gap SNX-56 fixed
         # for icons/*.svg would silently drop this too.
