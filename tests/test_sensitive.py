@@ -655,6 +655,16 @@ class TestTheUsersOwnWords:
 
         assert hidden_with([words], mine(words=["Иванов"])) == set()
 
+    @pytest.mark.parametrize("entry, read_as", [
+        ("김철수", "김철수에게"),  # a particle on the end
+        ("회사이름", "회사이롬"),  # and a misread in a longer one
+        ("李明", "李明"),
+    ])
+    def test_names_where_a_character_is_a_syllable(self, entry, read_as):
+        words = line("Sold", "by", read_as)
+
+        assert hidden_with([words], mine(words=[entry])) == {read_as}
+
     @pytest.mark.parametrize("read_as, hidden", [
         # One character to a word, or the whole phrase in one.
         (("株", "式", "会", "社", "秘", "密"), {"式", "会", "社", "秘"}),

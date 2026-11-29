@@ -104,7 +104,8 @@ use it; the commit history has the detail.
 - **Your own words to hide can be in any alphabet.** An entry in Cyrillic,
   Greek, Chinese or any other script than plain Latin was saved and then
   never matched. A line that could never match anything is now refused in
-  Settings, with the reason.
+  Settings, with the reason. A Chinese, Japanese or Korean one can be as
+  short as two characters.
 - **A callout stays put while you type in it.** Its body disappeared until
   the text was done, and Esc before typing anything deleted it.
 - **A delay works when you just drag.** It was ignored unless you also

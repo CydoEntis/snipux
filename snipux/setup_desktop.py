@@ -1465,6 +1465,9 @@ def save_hide_sensitive(enabled: bool, config_dir: Path | None = None) -> bool:
 # file, so the file explains itself to whoever opens it in an editor.
 HIDE_LIST_SECTIONS = ("words", "labels", "patterns")
 HIDE_LIST_MIN_LENGTH = 4
+# A whole name in Chinese, Japanese or Korean is two or three characters, and
+# one of those says as much as a Latin word does.
+HIDE_LIST_MIN_LENGTH_DENSE = 2
 _HIDE_LIST_PREAMBLE = (
     "# Things Snipux should black out in your screenshots, beyond what it",
     "# already finds on its own. One entry per line; lines starting with #",
@@ -1560,11 +1563,17 @@ def validate_hide_list(
                 complaints.append(
                     f"{line!r} has no letters or digits in it, so it would never be found"
                 )
-            elif len(line) < HIDE_LIST_MIN_LENGTH:
-                complaints.append(
-                    f"{line!r} is too short -- {HIDE_LIST_MIN_LENGTH} characters or "
-                    "more, or it will black out ordinary text"
+            else:
+                least = (
+                    HIDE_LIST_MIN_LENGTH_DENSE
+                    if sensitive.is_dense_entry(line)
+                    else HIDE_LIST_MIN_LENGTH
                 )
+                if len(line) < least:
+                    complaints.append(
+                        f"{line!r} is too short -- {least} characters or "
+                        "more, or it will black out ordinary text"
+                    )
     return complaints
 
 

@@ -1929,6 +1929,14 @@ class TestCheckingTheUsersOwnHideList:
 
         assert word.strip() in complaint and "too short" in complaint
 
+    @pytest.mark.parametrize("word", ["李明", "山田", "김철수", "김 철수"])
+    def test_a_short_name_is_fine_where_a_character_is_a_syllable(self, word):
+        assert setup_desktop.validate_hide_list([word], [], []) == []
+
+    @pytest.mark.parametrize("word", ["李", "bo李"])
+    def test_but_not_one_character_or_a_mixed_one(self, word):
+        assert len(setup_desktop.validate_hide_list([word], [], [])) == 1
+
     def test_a_short_label_is_caught_too(self):
         assert setup_desktop.validate_hide_list([], ["ID"], []) != []
 

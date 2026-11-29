@@ -335,10 +335,19 @@ def _custom_in_line(words: list[RecognizedWord], taken: set[int], custom: "Custo
 
     normalised = [_normalise(text) for text in texts]
     for entry in custom.words:
-        runs = _unspaced_runs if _is_unspaced(entry) else _entry_runs
-        for indexes in runs(normalised, entry, local):
-            local.update(indexes)
-            yield "custom", indexes
+        searches = [_unspaced_runs] if _is_unspaced(entry) else [_entry_runs]
+        if _is_hangul(entry):
+            # Both ways round: Korean has spaces, so a misread word can be
+            # forgiven, and fixes its particles to the end of a name, which
+            # only a look inside the word finds. A misread is not forgiven in
+            # two or three characters, where it is another name.
+            searches = [_unspaced_runs]
+            if len("".join(entry)) >= 4:
+                searches.append(_entry_runs)
+        for search in searches:
+            for indexes in search(normalised, entry, local):
+                local.update(indexes)
+                yield "custom", indexes
 
 
 # Pairs OCR swaps for each other in screen fonts. Folded on both sides
@@ -387,11 +396,32 @@ _UNSPACED = (
     (0x0E00, 0x0EFF), (0x1000, 0x109F), (0x1780, 0x17FF), (0x3040, 0x30FF),
     (0x3400, 0x4DBF), (0x4E00, 0x9FFF), (0xF900, 0xFAFF), (0x20000, 0x3FFFF),
 )
+_HANGUL = (0xAC00, 0xD7AF)
+
+
+def _is_hangul(entry: tuple[str, ...]) -> bool:
+    return any(_HANGUL[0] <= ord(char) <= _HANGUL[1] for part in entry for char in part)
 
 
 def _is_unspaced(entry: tuple[str, ...]) -> bool:
     return any(
         low <= ord(char) <= high for part in entry for char in part for low, high in _UNSPACED
+    )
+
+
+# Where one character is a syllable or a word: kana, Han and Hangul.
+_DENSE = (
+    (0x3040, 0x30FF), (0x3400, 0x4DBF), (0x4E00, 0x9FFF), _HANGUL,
+    (0xF900, 0xFAFF), (0x20000, 0x3FFFF),
+)
+
+
+def is_dense_entry(entry: str) -> bool:
+    """Whether an entry is in a script where two characters make a name."""
+    return all(
+        any(low <= ord(char) <= high for low, high in _DENSE)
+        for word in entry.split()
+        for char in _normalise(word)
     )
 
 
