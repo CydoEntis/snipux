@@ -535,12 +535,21 @@ class TestTheClipboardIsSettledBeforeTheOverlayCloses:
         assert events == ["set", "sync"]
 
 
+def _copy_kept() -> None:
+    """Let a copy finish its way to `wl-copy`, which is a worker's job."""
+    deadline = time.monotonic() + 10
+    while app.output.copies_in_flight():
+        assert time.monotonic() < deadline, "the copy never finished"
+        QTest.qWait(1)
+
+
 class TestCopyImageToClipboard:
     def test_always_places_the_image_on_the_qt_clipboard(self, monkeypatch):
         monkeypatch.setattr(app.shutil, "which", lambda binary: None)
         image = make_image()
 
         copy_image_to_clipboard(image)
+        _copy_kept()
 
         assert QGuiApplication.clipboard().image() == image
 
@@ -555,6 +564,7 @@ class TestCopyImageToClipboard:
         image = make_image(fill_color=qRgb(1, 2, 3))
 
         copy_image_to_clipboard(image)
+        _copy_kept()
 
         assert len(calls) == 1
         argv, piped_bytes = calls[0]
@@ -583,6 +593,7 @@ class TestCopyImageToClipboard:
         image = make_image(fill_color=qRgb(4, 5, 6))
 
         copy_image_to_clipboard(image)  # must not raise
+        _copy_kept()
 
         assert calls == []
         assert QGuiApplication.clipboard().image() == image
@@ -598,6 +609,7 @@ class TestCopyImageToClipboard:
         image = make_image()
 
         copy_image_to_clipboard(image)  # must not raise
+        _copy_kept()
 
         assert QGuiApplication.clipboard().image() == image
 
@@ -607,6 +619,7 @@ class TestCopyTextToClipboard:
         monkeypatch.setattr(app.shutil, "which", lambda binary: None)
 
         copy_text_to_clipboard("Hello, world.")
+        _copy_kept()
 
         assert QGuiApplication.clipboard().text() == "Hello, world."
 
@@ -620,6 +633,7 @@ class TestCopyTextToClipboard:
         monkeypatch.setattr(app.subprocess, "run", fake_run)
 
         copy_text_to_clipboard("Hello, world.")
+        _copy_kept()
 
         assert calls == [(["wl-copy", "--type", "text/plain"], b"Hello, world.")]
 
@@ -633,6 +647,7 @@ class TestCopyTextToClipboard:
         )
 
         copy_text_to_clipboard("Second line.")  # must not raise
+        _copy_kept()
 
         assert calls == []
         assert QGuiApplication.clipboard().text() == "Second line."
@@ -647,6 +662,7 @@ class TestCopyTextToClipboard:
         monkeypatch.setattr(app.subprocess, "run", raising_run)
 
         copy_text_to_clipboard("Still here.")  # must not raise
+        _copy_kept()
 
         assert QGuiApplication.clipboard().text() == "Still here."
 
@@ -665,6 +681,7 @@ class TestCopyFileToClipboard:
         path.write_bytes(b"fake video bytes")
 
         copy_file_to_clipboard(path)
+        _copy_kept()
 
         urls = QGuiApplication.clipboard().mimeData().urls()
         assert urls == [QUrl.fromLocalFile(str(path))]
@@ -683,6 +700,7 @@ class TestCopyFileToClipboard:
         path.write_bytes(b"fake video bytes")
 
         copy_file_to_clipboard(path)
+        _copy_kept()
 
         mime = QGuiApplication.clipboard().mimeData()
         payload = bytes(mime.data("x-special/gnome-copied-files").data())
@@ -715,6 +733,7 @@ class TestCopyFileToClipboard:
         path.write_bytes(b"fake video bytes")
 
         copy_file_to_clipboard(path)
+        _copy_kept()
 
         assert len(calls) == 1
         argv, piped_bytes = calls[0]
@@ -737,6 +756,7 @@ class TestCopyFileToClipboard:
         path.write_bytes(b"fake video bytes")
 
         copy_file_to_clipboard(path)  # must not raise
+        _copy_kept()
 
         urls = QGuiApplication.clipboard().mimeData().urls()
         assert urls == [QUrl.fromLocalFile(str(path))]
@@ -753,6 +773,7 @@ class TestCopyFileToClipboard:
         path.write_bytes(b"fake video bytes")
 
         copy_file_to_clipboard(path)  # must not raise
+        _copy_kept()
 
         assert calls == []
         urls = QGuiApplication.clipboard().mimeData().urls()

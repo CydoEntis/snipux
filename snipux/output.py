@@ -17,7 +17,8 @@ import os
 import shutil
 import subprocess
 import threading
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -136,24 +137,137 @@ def _notify_copy_history() -> None:
 
 
 # `wl-copy` hands the data to a child of its own and returns in a few
-# milliseconds. It runs on the UI thread, straight after a copy, so one that
-# never returns -- a compositor that will not take the selection -- froze
-# Snipux for good. Long enough for a loaded machine, short enough to sit
-# through once.
+# milliseconds -- or never, on a compositor that will not take the selection.
+# Long enough for a loaded machine, short enough to sit through once on the
+# way out.
 WL_COPY_TIMEOUT_SECONDS = 3.0
+# How long the worker below waits for the UI thread to answer a question. Only
+# a quit leaves one unanswered, and then the copy is the thing to keep.
+_ASK_TIMEOUT_SECONDS = 1.0
 
 
-def _pipe_to_wl_copy(mime_type: str, data: bytes) -> None:
-    """Hand `data` to `wl-copy` so the copy outlives this process. Best
-    effort: the Qt clipboard already holds it, so a failure here is noted
-    and never raised."""
-    try:
-        subprocess.run(
+@dataclass(eq=False)
+class _KeepJob:
+    """One copy on its way to `wl-copy`."""
+
+    # Run on the worker: a 4K picture takes 130-190 ms to encode.
+    encode: Callable[[], bytes]
+    run: Callable[..., object]
+    # Whether Snipux held the clipboard once this was put on it, and so
+    # whether no longer holding it means something else was copied since.
+    owned: bool
+    answered: threading.Event = field(default_factory=threading.Event)
+    still_owned: bool = True
+
+
+class _KeepRelay(QObject):
+    """Asks, from the worker, whether Snipux still holds the clipboard: only
+    the UI thread may look at it."""
+
+    asked = pyqtSignal(object)  # _KeepJob
+
+    def __init__(self):
+        super().__init__()
+        # Queued: emitted from the worker, answered on the UI thread.
+        self.asked.connect(self._answer, Qt.ConnectionType.QueuedConnection)
+
+    def _answer(self, job: _KeepJob) -> None:
+        job.still_owned = QGuiApplication.clipboard().ownsClipboard()
+        job.answered.set()
+
+
+_keep_lock = threading.Lock()
+# The newest copy not yet started on. One slot: a copy made while another is
+# waiting replaces it, as it has on the clipboard already.
+_keep_next: _KeepJob | None = None
+_keep_running = False
+_keep_relay: _KeepRelay | None = None
+
+
+def copies_in_flight() -> bool:
+    """Whether a copy is still on its way to `wl-copy`."""
+    with _keep_lock:
+        return _keep_running
+
+
+def _keep_after_quit(mime_type: str, encode: Callable[[], bytes]) -> None:
+    """Hand what was just put on the Qt clipboard to `wl-copy` as well, where
+    there is one, so it outlives this process. `encode` gives the bytes.
+
+    On a worker thread. Encoding and the wait for `wl-copy` used to happen on
+    the UI thread, ahead of the overlay closing, so every copy froze the
+    screen for as long as both took -- 3 seconds of it where `wl-copy` never
+    answered. The copy itself never waits on this: the caller has put it on
+    the clipboard and `_settle_clipboard` has seen it accepted.
+
+    Not a daemon thread: quitting waits for it, or the copy would die with
+    the process, which is the one thing this is for.
+    """
+    global _keep_next, _keep_running, _keep_relay
+    if shutil.which("wl-copy") is None:
+        return
+    if _keep_relay is None:
+        _keep_relay = _KeepRelay()
+    job = _KeepJob(
+        encode=encode,
+        run=partial(
+            subprocess.run,
             ["wl-copy", "--type", mime_type],
-            input=data,
             check=True,
             timeout=WL_COPY_TIMEOUT_SECONDS,
-        )
+        ),
+        owned=QGuiApplication.clipboard().ownsClipboard(),
+    )
+    with _keep_lock:
+        _keep_next = job
+        if _keep_running:
+            # A `wl-copy` for the last copy may land after this one was put
+            # on the clipboard and take it over. That is ours to put right,
+            # so it must not read as something copied elsewhere.
+            job.owned = False
+            return
+        _keep_running = True
+    threading.Thread(
+        target=_keep_copies, args=(_keep_relay,), name="snipux-wl-copy"
+    ).start()
+
+
+def _keep_copies(relay: _KeepRelay) -> None:
+    """The worker: one copy at a time, the newest only."""
+    global _keep_next, _keep_running
+    while True:
+        with _keep_lock:
+            job, _keep_next = _keep_next, None
+            if job is None:
+                _keep_running = False
+                return
+        try:
+            _keep_one(job, relay)
+        except Exception as exc:  # noqa: BLE001 -- the thread's outer boundary
+            # Left uncaught it would end the thread still marked running,
+            # and no later copy would be kept.
+            log.note(f"Note: handing the copy to wl-copy stopped unexpectedly: {exc!r}")
+
+
+def _keep_one(job: _KeepJob, relay: _KeepRelay) -> None:
+    data = job.encode()
+    if job.owned:
+        relay.asked.emit(job)
+        if job.answered.wait(_ASK_TIMEOUT_SECONDS) and not job.still_owned:
+            # Copied somewhere else while this was being encoded, and that
+            # is what the user means to paste.
+            return
+    with _keep_lock:
+        if _keep_next is not None:
+            return
+    _pipe_to_wl_copy(job.run, data)
+
+
+def _pipe_to_wl_copy(run: Callable[..., object], data: bytes) -> None:
+    """Best effort: the Qt clipboard already holds it, so a failure here is
+    noted and never raised."""
+    try:
+        run(input=data)
     except subprocess.TimeoutExpired:
         log.note(
             f"Note: wl-copy did not finish within {WL_COPY_TIMEOUT_SECONDS:g} "
@@ -165,6 +279,13 @@ def _pipe_to_wl_copy(mime_type: str, data: bytes) -> None:
             f"Note: wl-copy could not take the copy ({exc}). It is on the "
             "clipboard now, but may not still be there after Snipux quits."
         )
+
+
+def _png_bytes(image: QImage) -> bytes:
+    buffer = QBuffer()
+    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+    image.save(buffer, "PNG")
+    return buffer.data().data()
 
 
 def copy_image_to_clipboard(image: QImage) -> None:
@@ -179,21 +300,17 @@ def copy_image_to_clipboard(image: QImage) -> None:
     `_x11_shell_backend_available`'s check-first pattern in capture.py; the
     subprocess call itself is also guarded in case the binary vanishes
     between the check and the call, or runs but exits non-zero — either way
-    this must not raise.
+    this must not raise. Encoding and `wl-copy` run after this has returned;
+    see `_keep_after_quit`.
     """
     QGuiApplication.clipboard().setImage(image)
     _settle_clipboard()
     # A deep copy: callers hand over images backed by buffers they own and
-    # are about to free (the overlay's `rendered_image()`, for one).
-    _remember("image", image.copy())
-
-    if shutil.which("wl-copy") is None:
-        return
-
-    buffer = QBuffer()
-    buffer.open(QIODevice.OpenModeFlag.WriteOnly)
-    image.save(buffer, "PNG")
-    _pipe_to_wl_copy("image/png", buffer.data().data())
+    # are about to free (the overlay's `rendered_image()`, for one). Nothing
+    # writes to this one, so the worker may read it too.
+    kept = image.copy()
+    _remember("image", kept)
+    _keep_after_quit("image/png", partial(_png_bytes, kept))
 
 
 def copy_text_to_clipboard(text: str) -> None:
@@ -205,11 +322,7 @@ def copy_text_to_clipboard(text: str) -> None:
     QGuiApplication.clipboard().setText(text)
     _settle_clipboard()
     _remember("text", text)
-
-    if shutil.which("wl-copy") is None:
-        return
-
-    _pipe_to_wl_copy("text/plain", text.encode("utf-8"))
+    _keep_after_quit("text/plain", partial(text.encode, "utf-8"))
 
 
 def copy_file_to_clipboard(path: Path) -> None:
@@ -249,13 +362,10 @@ def copy_file_to_clipboard(path: Path) -> None:
     QGuiApplication.clipboard().setMimeData(mime)
     _settle_clipboard()
     _remember("file", path)
-
-    if shutil.which("wl-copy") is None:
-        return
-
     # Percent-encoded, for the same reason the GNOME flavour above is:
     # text/uri-list carries URIs, and a raw space is not one.
-    _pipe_to_wl_copy("text/uri-list", bytes(url.toEncoded()) + b"\n")
+    uris = bytes(url.toEncoded()) + b"\n"
+    _keep_after_quit("text/uri-list", lambda: uris)
 
 
 def display_path(path: Path | None) -> str:

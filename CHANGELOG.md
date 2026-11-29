@@ -76,6 +76,10 @@ use it; the commit history has the detail.
   clipboard instead, which on Wayland was often not so, and the snip was
   gone. It now opens in the editor, whatever you had chosen, and closing
   that asks first.
+- **Copy gets out of the way at once.** On Wayland the frozen screen stayed
+  up while the picture was prepared for the clipboard -- a third of a
+  second for a large one, and three seconds where `wl-copy` did not answer.
+  That now happens after the overlay has closed.
 
 ## 1.4.1 — 2026-11-23
 

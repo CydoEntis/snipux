@@ -404,6 +404,21 @@ def _no_save_outlives_its_test():
 
 
 @pytest.fixture(autouse=True)
+def _no_copy_outlives_its_test():
+    """Let a copy a test made finish its way to `wl-copy` before the next
+    test begins, for the reason a background save has to."""
+    yield
+    from PyQt6.QtTest import QTest
+
+    from snipux import output
+
+    deadline = time.monotonic() + 10
+    while output.copies_in_flight():
+        assert time.monotonic() < deadline, "a copy never finished"
+        QTest.qWait(1)
+
+
+@pytest.fixture(autouse=True)
 def _fresh_watermark_session():
     """Start every test with a fresh launch's watermark: off, bottom right,
     70%.

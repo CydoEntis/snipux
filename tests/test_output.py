@@ -348,9 +348,14 @@ class TestCopyHistory:
         assert heard == [1, 0]
 
 
+def _copy_kept() -> None:
+    """Let a copy finish its way to `wl-copy`, which is a worker's job."""
+    wait_until(lambda: not output.copies_in_flight())
+
+
 class TestWlCopyThatDoesNotAnswer:
-    """`wl-copy` runs on the UI thread; a compositor that never takes the
-    selection used to hang Snipux there for good."""
+    """A compositor that never takes the selection used to hang Snipux for
+    good, when `wl-copy` ran on the UI thread and unbounded."""
 
     @pytest.fixture(autouse=True)
     def _wl_copy_that_hangs(self, qapp_for_clipboard, monkeypatch):
@@ -367,12 +372,14 @@ class TestWlCopyThatDoesNotAnswer:
 
     def test_a_picture_is_still_copied_and_the_wait_is_bounded(self, qapp_for_clipboard):
         output.copy_image_to_clipboard(make_image())
+        _copy_kept()
 
         assert self.timeouts == [output.WL_COPY_TIMEOUT_SECONDS]
         assert qapp_for_clipboard.clipboard().image().size() == make_image().size()
 
     def test_text_and_a_file_are_bounded_the_same_way(self, qapp_for_clipboard, tmp_path):
         output.copy_text_to_clipboard("hello")
+        _copy_kept()
         output.copy_file_to_clipboard(tmp_path / "clip.webm")
 
         assert self.timeouts == [output.WL_COPY_TIMEOUT_SECONDS] * 2
@@ -380,6 +387,7 @@ class TestWlCopyThatDoesNotAnswer:
 
     def test_it_says_what_that_means_for_the_copy(self, capsys):
         output.copy_text_to_clipboard("hello")
+        _copy_kept()
 
         said = capsys.readouterr().out
         assert "wl-copy" in said and "did not finish" in said
@@ -394,6 +402,7 @@ class TestWlCopyThatDoesNotAnswer:
         monkeypatch.setattr(output.subprocess, "run", fails)
 
         output.copy_text_to_clipboard("hello")
+        _copy_kept()
 
         assert "wl-copy" in capsys.readouterr().out
 
@@ -403,3 +412,153 @@ def qapp_for_clipboard():
     from PyQt6.QtWidgets import QApplication
 
     return QApplication.instance() or QApplication([])
+
+
+class TestKeepingACopyPastQuit:
+    """The trip to `wl-copy`: off the UI thread, newest copy only, and never
+    over something copied elsewhere since. `wl-copy` is a stand-in that
+    waits for the test."""
+
+    @pytest.fixture(autouse=True)
+    def _wl_copy(self, qapp_for_clipboard, monkeypatch):
+        self.calls = []
+        self.go = threading.Event()
+        self.go.set()
+        self.started = threading.Event()
+
+        def run(argv, input=None, check=None, timeout=None):
+            self.calls.append((argv[-1], input, threading.current_thread()))
+            self.started.set()
+            assert self.go.wait(10), "the test never let wl-copy finish"
+
+        monkeypatch.setattr(output.shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(output.subprocess, "run", run)
+        yield
+        self.go.set()
+        _copy_kept()
+
+    def _owned(self, monkeypatch, *answers):
+        """`ownsClipboard()` answers each of `answers` in turn, the last
+        repeating, over a real clipboard otherwise."""
+        answers = list(answers)
+        real = output.QGuiApplication.clipboard()
+
+        class Clipboard:
+            def setText(self, text):
+                real.setText(text)
+
+            def setImage(self, image):
+                real.setImage(image)
+
+            def ownsClipboard(self):
+                return answers.pop(0) if len(answers) > 1 else answers[0]
+
+        class Application:
+            @staticmethod
+            def clipboard():
+                return Clipboard()
+
+            @staticmethod
+            def sync():
+                pass
+
+        monkeypatch.setattr(output, "QGuiApplication", Application)
+
+    def test_a_picture_is_encoded_and_handed_over_off_the_ui_thread(self, monkeypatch):
+        encoding = threading.Event()
+        encoded_on = []
+        really = output._png_bytes
+
+        def png_bytes(image):
+            encoded_on.append(threading.current_thread())
+            assert encoding.wait(10), "the test never let the encode finish"
+            return really(image)
+
+        monkeypatch.setattr(output, "_png_bytes", png_bytes)
+
+        # Returning at all is the point: nothing has been encoded yet.
+        output.copy_image_to_clipboard(make_image())
+
+        assert self.calls == []
+        assert output.QGuiApplication.clipboard().image().size() == make_image().size()
+        encoding.set()
+        _copy_kept()
+        here = threading.current_thread()
+        assert encoded_on and encoded_on[0] is not here
+        [(mime, data, thread)] = self.calls
+        assert mime == "image/png" and data.startswith(b"\x89PNG")
+        assert thread is not here
+        # Quitting has to wait for it.
+        assert not thread.daemon
+
+    def test_a_copy_returns_while_wl_copy_is_still_busy(self):
+        self.go.clear()
+
+        output.copy_text_to_clipboard("hello")
+
+        assert self.started.wait(10)
+        assert output.copies_in_flight()
+
+    def test_copies_made_meanwhile_leave_only_the_newest(self):
+        self.go.clear()
+        output.copy_text_to_clipboard("one")
+        assert self.started.wait(10)
+
+        output.copy_text_to_clipboard("two")
+        output.copy_text_to_clipboard("three")
+        self.go.set()
+        _copy_kept()
+
+        assert [data for _mime, data, _thread in self.calls] == [b"one", b"three"]
+
+    def test_something_copied_elsewhere_since_is_left_alone(self, monkeypatch):
+        self._owned(monkeypatch, True, False)
+
+        output.copy_text_to_clipboard("ours")
+        _copy_kept()
+
+        assert self.calls == []
+
+    def test_a_copy_still_on_the_clipboard_is_kept(self, monkeypatch):
+        self._owned(monkeypatch, True)
+
+        output.copy_text_to_clipboard("ours")
+        _copy_kept()
+
+        assert [data for _mime, data, _thread in self.calls] == [b"ours"]
+
+    def test_a_copy_qt_was_refused_still_reaches_wl_copy(self, monkeypatch):
+        # Not held to begin with, so not holding it says nothing about
+        # anything having replaced it -- and wl-copy is all that is left.
+        self._owned(monkeypatch, False)
+
+        output.copy_text_to_clipboard("ours")
+        _copy_kept()
+
+        assert [data for _mime, data, _thread in self.calls] == [b"ours"]
+
+    def test_a_quit_does_not_leave_it_waiting_on_the_ui_thread(self, monkeypatch):
+        # No event loop left to answer: the copy is kept all the same.
+        monkeypatch.setattr(output, "_ASK_TIMEOUT_SECONDS", 0.05)
+        self._owned(monkeypatch, True)
+
+        output.copy_text_to_clipboard("ours")
+        for thread in threading.enumerate():
+            if thread.name == "snipux-wl-copy":
+                thread.join(10)
+
+        assert [data for _mime, data, _thread in self.calls] == [b"ours"]
+
+    def test_an_encode_that_breaks_does_not_stop_the_next_copy(self, monkeypatch):
+        def breaks(image):
+            raise ValueError("no")
+
+        monkeypatch.setattr(output.log, "note", lambda text: None)
+        monkeypatch.setattr(output, "_png_bytes", breaks)
+        output.copy_image_to_clipboard(make_image())
+        _copy_kept()
+
+        output.copy_text_to_clipboard("after")
+        _copy_kept()
+
+        assert [data for _mime, data, _thread in self.calls] == [b"after"]
