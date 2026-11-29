@@ -1896,13 +1896,6 @@ class SettingsWindow(WinWindow):
         chip_row = QWidget()
         chip_row.setLayout(chips)
 
-        self._native = SwitchRow(
-            "Save at native resolution",
-            "On writes 2× pixels on HiDPI; off saves what you saw.",
-            setup_desktop.load_native_resolution(self._config_dir),
-        )
-        self._native.switch.toggled.connect(lambda _c: self._mark_dirty())
-
         self._frame_rate = SpinRow(
             "Recording frame rate",
             "GNOME recordings ask for this many frames per second. Windows "
@@ -1997,7 +1990,6 @@ class SettingsWindow(WinWindow):
             self._preview,
             chip_row,
             None,
-            self._native,
             SectionHeading("Recording"),
             self._frame_rate,
             self._draw_cursor,
@@ -2603,6 +2595,12 @@ class SettingsWindow(WinWindow):
         self._tray_rows: dict[str, SwitchRow] = {}
         rows: list[QWidget] = [SectionHeading("Tray & startup")]
         stored = setup_desktop.load_tray_toggles(self._config_dir)
+        # What is true, not what was last chosen here: the desktop's own
+        # startup settings change this as well.
+        try:
+            stored["startup"] = platform.current.starts_at_login()
+        except platform.UnimplementedPlatformError:
+            pass
         for identifier, label, note, default in tokens.TRAY_TOGGLES:
             row = SwitchRow(label, note, stored.get(identifier, default))
             row.switch.toggled.connect(lambda _c: self._mark_dirty())
@@ -2726,7 +2724,6 @@ class SettingsWindow(WinWindow):
             "instant_saves": self._instant_saves.switch.isChecked(),
             "save_folder": self._folder.text(),
             "filename_pattern": self._filename.text(),
-            "native_resolution": self._native.switch.isChecked(),
             "recording_frame_rate": self._frame_rate.spin.value(),
             "recording_draw_cursor": self._draw_cursor.switch.isChecked(),
             "recording_after": tokens.RECORDING_AFTER[
@@ -2752,42 +2749,68 @@ class SettingsWindow(WinWindow):
             },
         }
 
-    def _write(self, name: str, value) -> bool:
-        if name == "hide_list":
-            return setup_desktop.save_hide_list(
-                value["words"], value["labels"], value["patterns"], self._config_dir
-            )
-        return getattr(setup_desktop, f"save_{name}")(value, self._config_dir)
-
-    def _write_changes(self) -> bool:
-        """Write what was changed on this visit, and only that: Settings can
-        sit open for hours, and the chooser, the overlay and the editor
-        write some of the same keys meanwhile.
+    def _write(self, name: str, value) -> str:
+        """Save one of `_values`. Why it could not be, or "" when it was.
 
         Every save_* returns False rather than raising when the write fails
-        -- a read-only config directory, a full disk -- and so does this.
+        -- a read-only config directory, a full disk.
         """
-        written = []
+        if name == "hide_list":
+            saved = setup_desktop.save_hide_list(
+                value["words"], value["labels"], value["patterns"], self._config_dir
+            )
+        elif name == "tray_toggles":
+            # Only the ones changed. What "startup" shows comes from outside
+            # the config, and seeing it off is not the user turning it off.
+            before = self._stored[name]
+            changed = {key: on for key, on in value.items() if on != before[key]}
+            if "startup" in changed and not self._set_start_at_login(changed["startup"]):
+                return "Snipux could not change whether it starts with the session."
+            saved = setup_desktop.save_tray_toggles(changed, self._config_dir)
+        else:
+            saved = getattr(setup_desktop, f"save_{name}")(value, self._config_dir)
+        return "" if saved else self._cannot_write()
+
+    def _cannot_write(self) -> str:
+        return (
+            f"Snipux could not write to {setup_desktop.config_path(self._config_dir)}.\n\n"
+            "Check the folder still exists and is writable, then try again."
+        )
+
+    @staticmethod
+    def _set_start_at_login(enabled: bool) -> bool:
+        try:
+            return platform.current.set_start_at_login(enabled)
+        except platform.UnimplementedPlatformError:
+            return False
+
+    def _write_changes(self) -> list[str]:
+        """Write what was changed on this visit, and only that: Settings can
+        sit open for hours, and the chooser, the overlay and the editor
+        write some of the same keys meanwhile. Returns what could not be
+        written, each problem once.
+        """
+        problems = []
         for name, value in self._values().items():
             if value == self._stored[name]:
                 continue
-            saved = self._write(name, value)
-            if saved:
+            problem = self._write(name, value)
+            if not problem:
                 self._stored[name] = value
-            written.append(saved)
+            problems.append(problem)
         if self._watermark_image_source is not None:
-            saved = setup_desktop.save_watermark_image(
+            if setup_desktop.save_watermark_image(
                 self._watermark_image_source, self._config_dir
-            )
-            if saved:
+            ):
                 self._watermark_image_source = None
-            written.append(saved)
+            else:
+                problems.append(self._cannot_write())
         elif self._watermark_image_removed:
-            saved = setup_desktop.clear_watermark_image(self._config_dir)
-            if saved:
+            if setup_desktop.clear_watermark_image(self._config_dir):
                 self._watermark_image_removed = False
-            written.append(saved)
-        return all(written)
+            else:
+                problems.append(self._cannot_write())
+        return list(dict.fromkeys(filter(None, problems)))
 
     def _save(self) -> None:
         shortcut = self._recorder.shortcut_value()
@@ -2825,17 +2848,15 @@ class SettingsWindow(WinWindow):
             )
             return
 
-        if not self._write_changes():
+        problems = self._write_changes()
+        if problems:
             # Stays open and stays dirty: the window closing is what tells
             # the user their settings are somewhere safe, so a window that
             # closes on a failed write is the app lying about it. Every
             # value is still in the controls, so a fixed permission and a
             # second Save loses nothing.
             QMessageBox.warning(
-                self,
-                "Could not save your settings",
-                f"Snipux could not write to {setup_desktop.config_path(self._config_dir)}.\n\n"
-                "Check the folder still exists and is writable, then try again.",
+                self, "Could not save your settings", "\n\n".join(problems)
             )
             return
         self._dirty = False

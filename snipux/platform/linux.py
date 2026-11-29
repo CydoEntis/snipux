@@ -93,6 +93,12 @@ class LinuxPlatform(Platform):
     def remove_desktop_integration(self) -> int:
         return setup_desktop.run_remove()
 
+    def starts_at_login(self) -> bool:
+        return setup_desktop.starts_at_login()
+
+    def set_start_at_login(self, enabled: bool) -> bool:
+        return setup_desktop.set_start_at_login(enabled)
+
     def bind_shortcut(self, shortcut: str | None = None) -> str:
         # find_console_script()'s failure is reported here, not inside
         # bind_gnome_shortcut() -- the same split setup_desktop.run_setup()

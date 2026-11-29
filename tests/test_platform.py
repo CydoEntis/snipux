@@ -1164,6 +1164,64 @@ class TestSkipMapAnimation:
         assert widget.windowTitle() == ""
 
 
+class TestStartingAtLogin:
+    def test_linux_reads_and_writes_the_autostart_entry(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        monkeypatch.setattr(
+            setup_desktop, "find_console_script", lambda name="snipux": Path("/opt/snipux")
+        )
+        current = linux.LinuxPlatform()
+
+        assert current.starts_at_login() is False
+        assert current.set_start_at_login(True) is True
+        assert current.starts_at_login() is True
+        assert current.set_start_at_login(False) is True
+        assert current.starts_at_login() is False
+        assert list((tmp_path / "autostart").iterdir()) == []
+
+    @pytest.mark.parametrize("line", ["Hidden=true", "X-GNOME-Autostart-enabled = false"])
+    def test_an_entry_the_desktop_switched_off_does_not_count(self, monkeypatch, tmp_path, line):
+        monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+        (tmp_path / "autostart").mkdir()
+        (tmp_path / "autostart" / "snipux.desktop").write_text(f"[Desktop Entry]\n{line}\n")
+
+        assert linux.LinuxPlatform().starts_at_login() is False
+
+    def test_windows_reads_and_writes_the_startup_shortcut(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+        monkeypatch.setattr(windows, "_launcher_for_integration", lambda: Path("C:/snipuxw.exe"))
+        monkeypatch.setattr(
+            windows, "_create_shortcut", lambda lnk, target, **kw: bool(lnk.write_bytes(b"l"))
+        )
+        current = windows.WindowsPlatform()
+
+        assert current.starts_at_login() is False
+        assert current.set_start_at_login(True) is True
+        assert current.starts_at_login() is True
+        assert current.set_start_at_login(False) is True
+        assert current.starts_at_login() is False
+
+    def test_darwin_says_it_cannot(self):
+        with pytest.raises(UnimplementedPlatformError):
+            darwin.DarwinPlatform().set_start_at_login(True)
+
+    def test_setup_on_windows_leaves_startup_off(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("APPDATA", str(tmp_path))
+        monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
+        setup_desktop.save_tray_toggles({"startup": False})
+        monkeypatch.setattr(windows, "_launcher_for_integration", lambda: Path("C:/snipuxw.exe"))
+        monkeypatch.setattr(windows, "_write_editor_integration", lambda *args: None)
+        written = []
+        monkeypatch.setattr(
+            windows, "_create_shortcut", lambda lnk, target, **kw: written.append(lnk) or True
+        )
+
+        windows.WindowsPlatform().install_desktop_integration()
+
+        assert [lnk.parent.name for lnk in written] == ["Programs"]
+
+
 class TestLinuxNotifications:
     """What a resident with no tray icon reports through."""
 
@@ -1241,6 +1299,7 @@ class TestStubPlatforms:
         "install_desktop_integration",
         "install_editor_integration",
         "remove_desktop_integration",
+        "starts_at_login",
         "bind_shortcut",
         "unbind_shortcut",
         "default_save_folder",

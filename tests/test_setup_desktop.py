@@ -336,6 +336,43 @@ class TestRunSetup:
         assert sizes == vendored_sizes
 
 
+class TestStartingWithTheSession:
+    def _setup(self, tmp_path):
+        return setup_desktop.run_setup(
+            exec_path=Path("/opt/snipux"),
+            applications_dir=tmp_path / "applications",
+            autostart_dir=tmp_path / "autostart",
+            hicolor_dir=tmp_path / "hicolor",
+            config_dir=tmp_path / "config",
+            hypr_config_dir=tmp_path / "hypr",
+        )
+
+    def test_setup_does_not_put_back_an_entry_turned_off_in_settings(
+        self, tmp_path, monkeypatch
+    ):
+        # `install.sh` runs --setup on every upgrade, and a launch from a new
+        # path runs it again.
+        monkeypatch.setattr(setup_desktop, "bind_linux_shortcut", lambda *a, **k: "bound")
+        setup_desktop.save_tray_toggles({"startup": False}, tmp_path / "config")
+
+        assert self._setup(tmp_path) == 0
+
+        assert not (tmp_path / "autostart" / "snipux.desktop").exists()
+        assert (tmp_path / "applications" / "snipux.desktop").exists()
+
+    def test_a_toggle_saved_alone_keeps_the_others(self, tmp_path):
+        setup_desktop.save_tray_toggles({"startup": False, "tray": True}, tmp_path)
+
+        setup_desktop.save_tray_toggles({"tray": False}, tmp_path)
+
+        toggles = setup_desktop.load_tray_toggles(tmp_path)
+        assert toggles == {"startup": False, "tray": False, "recent": True}
+
+    def test_the_recent_toggle_names_the_real_number(self):
+        label = {row[0]: row[1] for row in tokens.TRAY_TOGGLES}["recent"]
+        assert f"last {setup_desktop.RECENT_CAPTURES_MAX} " in label
+
+
 class TestInstallIcons:
     """SNX-81: `install_icons()` is what places the vendored
     `design/logo/snipux-<size>.png` files into the layout GNOME's app list

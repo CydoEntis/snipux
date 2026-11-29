@@ -977,14 +977,6 @@ def preview_filename(folder: str | Path, pattern: str, extension: str = "png") -
     return str(Path(folder) / f"{stamped}.{extension}")
 
 
-def load_native_resolution(config_dir: Path | None = None) -> bool:
-    return _read_config(config_dir).get("native_resolution") is True
-
-
-def save_native_resolution(enabled: bool, config_dir: Path | None = None) -> bool:
-    return _write_config("native_resolution", bool(enabled), config_dir)
-
-
 def load_recording_frame_rate(config_dir: Path | None = None) -> int:
     """The frame rate a recording asks its backend for -- ticket 9's
     Settings row, consumed today by `GnomeScreencastBackend`'s `framerate`
@@ -1700,8 +1692,8 @@ def save_hints_enabled(enabled: bool, config_dir: Path | None = None) -> bool:
 
 
 def load_tray_toggles(config_dir: Path | None = None) -> dict:
-    """The four `tokens.TRAY_TOGGLES`, each falling back to its own default
-    rather than to False -- three of the four ship on.
+    """The `tokens.TRAY_TOGGLES`, each falling back to its own default
+    rather than to False -- they ship on.
     """
     stored = _read_config(config_dir).get("tray_toggles")
     stored = stored if isinstance(stored, dict) else {}
@@ -1712,7 +1704,15 @@ def load_tray_toggles(config_dir: Path | None = None) -> dict:
 
 
 def save_tray_toggles(values: dict, config_dir: Path | None = None) -> bool:
-    return _write_config("tray_toggles", {k: bool(v) for k, v in values.items()}, config_dir)
+    """Record `values`, leaving every toggle they do not name as it was."""
+    stored = _read_config(config_dir).get("tray_toggles")
+    known = {identifier for identifier, _label, _note, _default in tokens.TRAY_TOGGLES}
+    kept = {
+        key: value for key, value in stored.items() if key in known
+    } if isinstance(stored, dict) else {}
+    return _write_config(
+        "tray_toggles", {**kept, **{k: bool(v) for k, v in values.items()}}, config_dir
+    )
 
 
 def load_shortcut(config_dir: Path | None = None) -> str:
@@ -2199,10 +2199,7 @@ def run_setup(
             / "applications"
         )
     if autostart_dir is None:
-        autostart_dir = (
-            Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
-            / "autostart"
-        )
+        autostart_dir = _autostart_dir()
 
     # A shortcut given on the command line is validated *before* anything
     # is written: it is the one argument a user types by hand here, and
@@ -2227,9 +2224,14 @@ def run_setup(
         applications_dir, render_desktop_entry(exec_path), exec_path, "desktop"
     )
     _write_editor_entries(applications_dir, exec_path)
-    _write_entry(
-        autostart_dir, render_autostart_entry(exec_path), exec_path, "autostart"
-    )
+    if load_tray_toggles(config_dir)["startup"]:
+        _write_entry(
+            autostart_dir, render_autostart_entry(exec_path), exec_path, "autostart"
+        )
+    else:
+        # Turned off in Settings. This runs again on every upgrade, and the
+        # launch after one, and neither is the user asking for it back.
+        print("Autostart entry not written: starting with the session is off in Settings")
     install_icons(hicolor_dir)
     print(
         bind_linux_shortcut(
@@ -2240,6 +2242,39 @@ def run_setup(
     )
 
     return 0
+
+
+def _autostart_dir() -> Path:
+    return Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "autostart"
+
+
+# How a desktop's own startup settings turn an entry off without deleting it.
+_AUTOSTART_OFF = ("hidden=true", "x-gnome-autostart-enabled=false")
+
+
+def starts_at_login(autostart_dir: Path | None = None) -> bool:
+    """Whether the autostart entry is there and nothing has switched it off."""
+    path = (autostart_dir or _autostart_dir()) / "snipux.desktop"
+    try:
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    except OSError:
+        return False
+    return not any(line.replace(" ", "").lower() in _AUTOSTART_OFF for line in lines)
+
+
+def set_start_at_login(
+    enabled: bool, *, exec_path: Path | None = None, autostart_dir: Path | None = None
+) -> bool:
+    """Write or delete the autostart entry. False when it could not be."""
+    directory = autostart_dir or _autostart_dir()
+    if not enabled:
+        return _remove_entry(directory, "autostart")
+    if exec_path is None:
+        exec_path = find_console_script()
+    if exec_path is None:
+        log.note("Note: could not locate the installed snipux to start at login")
+        return False
+    return _write_entry(directory, render_autostart_entry(exec_path), exec_path, "autostart")
 
 
 def install_editor_entries(
@@ -2324,10 +2359,7 @@ def run_remove(
             / "applications"
         )
     if autostart_dir is None:
-        autostart_dir = (
-            Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
-            / "autostart"
-        )
+        autostart_dir = _autostart_dir()
 
     _remove_entry(applications_dir, "desktop")
     _remove_entry(applications_dir, "editor", EDITOR_ENTRY)

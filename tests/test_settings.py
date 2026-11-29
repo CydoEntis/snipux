@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import inspect
 import re
+from types import SimpleNamespace
 
 import pytest
 from PyQt6.QtCore import QEvent, QPointF, QSizeF, Qt
@@ -702,7 +703,6 @@ class TestSettingsWindow:
         self._choose_after(window, "review")
         window._instant_saves.switch.setChecked(True)
         window._filename.setText("shot-%Y")
-        window._native.switch.setChecked(True)
         window._show_hints.switch.setChecked(True)
 
         window._save()
@@ -711,7 +711,6 @@ class TestSettingsWindow:
         assert setup_desktop.load_after_capture(tmp_path) == "review"
         assert setup_desktop.load_instant_saves(tmp_path) is True
         assert setup_desktop.load_filename_pattern(tmp_path) == "shot-%Y"
-        assert setup_desktop.load_native_resolution(tmp_path) is True
         assert setup_desktop.load_hints_enabled(tmp_path) is True
 
     def test_instant_saves_is_off_by_default(self, tmp_path):
@@ -2080,6 +2079,71 @@ class TestSavingOnlyWhatChanged:
         window._save()
 
         assert setup_desktop.load_watermark_text(tmp_path) == ""
+
+
+class TestTheTrayPage:
+    @pytest.fixture
+    def login(self, monkeypatch):
+        """A login entry that only exists here."""
+        state = SimpleNamespace(on=True, works=True, set=[])
+
+        def set_start_at_login(enabled):
+            state.set.append(enabled)
+            state.on = enabled if state.works else state.on
+            return state.works
+
+        monkeypatch.setattr(platform.current, "starts_at_login", lambda: state.on)
+        monkeypatch.setattr(platform.current, "set_start_at_login", set_start_at_login)
+        return state
+
+    def test_every_toggle_on_it_does_something(self):
+        # "Shutter sound" and "Save at native resolution" were here for a
+        # year and nothing read either.
+        assert [row[0] for row in tokens.TRAY_TOGGLES] == ["startup", "tray", "recent"]
+
+    @pytest.mark.parametrize("on", [True, False])
+    def test_start_with_the_session_shows_what_is_true(self, tmp_path, login, on):
+        login.on = on
+        window = SettingsWindow(config_dir=tmp_path)
+
+        assert window._tray_rows["startup"].switch.isChecked() is on
+
+    def test_turning_it_off_takes_the_entry_away_and_is_remembered(self, tmp_path, login):
+        window = SettingsWindow(config_dir=tmp_path)
+        window._tray_rows["startup"].switch.setChecked(False)
+
+        window._save()
+
+        assert login.set == [False]
+        assert setup_desktop.load_tray_toggles(tmp_path)["startup"] is False
+
+    def test_another_toggle_leaves_a_missing_entry_alone(self, tmp_path, login):
+        # Missing because nothing was ever set up, perhaps: not the user
+        # asking for --setup to stop writing it.
+        login.on = False
+        window = SettingsWindow(config_dir=tmp_path)
+        window._tray_rows["tray"].switch.setChecked(False)
+
+        window._save()
+
+        assert login.set == []
+        assert setup_desktop.load_tray_toggles(tmp_path) == {
+            "startup": True, "tray": False, "recent": True,
+        }
+
+    def test_one_that_cannot_be_changed_says_so_and_stays_unsaved(
+        self, tmp_path, login, monkeypatch
+    ):
+        login.works = False
+        warned = []
+        monkeypatch.setattr(QMessageBox, "warning", lambda *args: warned.append(args[2]))
+        window = SettingsWindow(config_dir=tmp_path)
+        window._tray_rows["startup"].switch.setChecked(False)
+
+        window._save()
+
+        assert warned == ["Snipux could not change whether it starts with the session."]
+        assert window._dirty is True
 
 
 class TestClosingWithUnsavedChanges:

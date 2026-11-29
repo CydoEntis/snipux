@@ -611,9 +611,9 @@ TRAY_TOGGLES = [
     ("startup", "Start with the session",
      "Sits in the tray so the shortcut works from login.", True),
     ("tray", "Show a tray icon",
-     "Off means the shortcut is the only way in.", True),
-    ("sound", "Shutter sound", "", False),
-    ("recent", "Keep the last 10 snips in the tray menu",
+     "Off, the shortcut still works. Run snipux --settings to come back here "
+     "and snipux --quit to stop it.", True),
+    ("recent", "Show the last 5 saves in the tray menu",
      "Files stay on disk either way.", True),
 ]
 

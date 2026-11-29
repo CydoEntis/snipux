@@ -21,6 +21,13 @@ use it; the commit history has the detail.
   "Edit a recording". Files already set to open with Snipux still do, and
   `snipux --editor` joins the two older commands, which keep working.
 
+- **The Tray & startup page works.** Start with the session, the tray icon
+  and the recent saves in the tray menu all do what they say now; before,
+  nothing on that page did anything. With the icon off, `snipux --settings`
+  opens Settings.
+- **Shutter sound and Save at native resolution are gone** from Settings.
+  Neither ever did anything.
+
 ### Fixed
 
 - **History copies without an error.** Clicking an entry rebuilt the list

@@ -1277,9 +1277,13 @@ class WindowsPlatform(Platform):
         _write_shortcut(
             _start_menu_dir() / "snipux.lnk", exec_path, icon_path if has_icon else None, "Start Menu"
         )
-        _write_shortcut(
-            _startup_dir() / "snipux.lnk", exec_path, icon_path if has_icon else None, "Startup"
-        )
+        if setup_desktop.load_tray_toggles()["startup"]:
+            _write_shortcut(
+                _startup_dir() / "snipux.lnk", exec_path, icon_path if has_icon else None, "Startup"
+            )
+        else:
+            # Turned off in Settings -- see `setup_desktop.run_setup`.
+            print("Startup entry not written: starting with the session is off in Settings")
         _write_editor_integration(exec_path, icon_path if has_icon else None)
 
         return 0
@@ -1329,6 +1333,21 @@ class WindowsPlatform(Platform):
             print(f"Removed {setup_desktop.config_path()}.")
 
         return 0
+
+    def starts_at_login(self) -> bool:
+        return (_startup_dir() / "snipux.lnk").exists()
+
+    def set_start_at_login(self, enabled: bool) -> bool:
+        lnk = _startup_dir() / "snipux.lnk"
+        if not enabled:
+            return _remove_shortcut(lnk, "Startup")
+        exec_path = _launcher_for_integration()
+        if exec_path is None:
+            return False
+        icon_path = _icon_path()
+        return _write_shortcut(
+            lnk, exec_path, icon_path if _write_icon(icon_path) else None, "Startup"
+        )
 
     def ensure_stable_install(self) -> Path | None:
         """SNX-103: `Platform`'s optional hook (see its own docstring for

@@ -1618,6 +1618,15 @@ class AppController:
         # the menu costs nothing unshown), but show() itself is gated on
         # this check.
         self._tray_available = QSystemTrayIcon.isSystemTrayAvailable()
+        # The other half: Settings can turn the icon off on a desktop that
+        # would show one. `_tray_shown` is the question anything putting a
+        # message somewhere has to ask.
+        self._tray_wanted = setup_desktop.load_tray_toggles()["tray"]
+
+        self._balloon_timer = QTimer()
+        self._balloon_timer.setSingleShot(True)
+        self._balloon_timer.setInterval(self._BALLOON_MS)
+        self._balloon_timer.timeout.connect(self._show_or_hide_tray_icon)
 
         # The window icon is set here, not left to whatever an individual
         # window (the overlay, later a dialog) might set for itself, so
@@ -1708,7 +1717,7 @@ class AppController:
         self._rebuild_copy_history_menu()
 
         if self._tray_available:
-            self._tray_icon.show()
+            self._show_or_hide_tray_icon()
         else:
             # Told once, on stdout, rather than left to be discovered by
             # `ps`/pkill: the keybinding (--snip) is still the way in with
@@ -1718,7 +1727,7 @@ class AppController:
                 "No system tray detected -- Snipux will run without a tray "
                 "icon or menu. It is still listening for snip requests "
                 "(e.g. via `snipux --snip`, typically bound to a key); to "
-                "quit it, kill this process."
+                "quit it, run `snipux --quit`."
             )
             # Not the last word. Started at login, Snipux is up seconds
             # before the panel that hosts tray icons is, and asking only
@@ -1763,6 +1772,10 @@ class AppController:
         survivors = [path for path in stored if path.exists()]
         if survivors != stored:
             setup_desktop.save_recent_captures(survivors)
+        if not setup_desktop.load_tray_toggles()["recent"]:
+            # Off in Settings. The list itself is kept: the history panel and
+            # the editor show it too.
+            survivors = []
 
         self._recent_menu.clear()
         for path in survivors:
@@ -1999,6 +2012,11 @@ class AppController:
         every Save put back a shortcut the user had since changed in GNOME's
         own settings, and announced a shortcut nobody had touched.
         """
+        self._tray_wanted = setup_desktop.load_tray_toggles()["tray"]
+        if self._tray_available:
+            self._show_or_hide_tray_icon()
+        self._rebuild_recent_menu()
+
         shortcut = setup_desktop.load_shortcut()
         if shortcut == self._bound_shortcut:
             return
@@ -2014,12 +2032,25 @@ class AppController:
     # is one cached answer from Qt.
     _TRAY_WATCH_MS = 3000
 
+    # How long an icon that is turned off stays up for one balloon.
+    _BALLOON_MS = 8000
+
     def _look_for_the_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         self._tray_watch.stop()
         self._tray_available = True
-        self._tray_icon.show()
+        self._show_or_hide_tray_icon()
+
+    @property
+    def _tray_shown(self) -> bool:
+        return self._tray_available and self._tray_wanted
+
+    def _show_or_hide_tray_icon(self) -> None:
+        if self._tray_shown:
+            self._tray_icon.show()
+        else:
+            self._tray_icon.hide()
 
     def _report_shortcut(self, message: str) -> None:
         """Tell the user how something they asked for went."""
@@ -2033,14 +2064,22 @@ class AppController:
         What a warning says is kept in the log as well whenever there is no
         icon, and so is anything the desktop has no other way to show.
         """
-        if self._tray_available:
+        if self._tray_shown:
             icon = QSystemTrayIcon.MessageIcon
             self._tray_icon.showMessage(
                 title, message, icon.Warning if warning else icon.Information
             )
             return
         line = message if title == "Snipux" else f"{title}: {message}"
-        if not platform.current.notify(title, message) or warning:
+        notified = platform.current.notify(title, message)
+        if not notified and self._tray_available:
+            # Windows, with the icon turned off: a balloon can only hang
+            # from an icon, so it is put up for as long as the balloon is.
+            self._tray_icon.show()
+            self._tray_icon.showMessage(title, message)
+            self._balloon_timer.start()
+            notified = True
+        if warning or not notified:
             log.note(line)
         else:
             print(line)
@@ -4024,7 +4063,7 @@ class AppController:
             else:
                 self._recording_hud.set_live(text, size=self._live_readout())
             self._reposition_recording_bar()
-        elif not self._tray_available:
+        elif not self._tray_shown:
             print(f"Snipux is recording -- {text}")
 
         self._check_recording_disk_space()

@@ -6051,6 +6051,93 @@ class TestReportingWithNoTray:
         assert sent == []
 
 
+class TestTheTrayToggles:
+    def _make(self, make_controller, monkeypatch, *, host=True, **toggles):
+        app.setup_desktop.save_tray_toggles(toggles)
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: host)
+        )
+        return make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+
+    def test_the_icon_is_not_shown_when_turned_off(self, make_controller, monkeypatch):
+        controller = self._make(make_controller, monkeypatch, tray=False)
+
+        assert not controller._tray_icon.isVisible()
+
+    def test_a_tray_that_turns_up_later_does_not_show_it_either(
+        self, make_controller, monkeypatch
+    ):
+        controller = self._make(make_controller, monkeypatch, host=False, tray=False)
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+
+        controller._look_for_the_tray()
+
+        assert not controller._tray_icon.isVisible()
+
+    def test_saving_settings_applies_it_at_once(self, make_controller, monkeypatch):
+        controller = self._make(make_controller, monkeypatch)
+        controller._bound_shortcut = app.setup_desktop.load_shortcut()
+        assert controller._tray_icon.isVisible()
+
+        app.setup_desktop.save_tray_toggles({"tray": False})
+        controller._on_settings_saved()
+        assert not controller._tray_icon.isVisible()
+
+        app.setup_desktop.save_tray_toggles({"tray": True})
+        controller._on_settings_saved()
+        assert controller._tray_icon.isVisible()
+
+    def test_a_hidden_icon_shows_no_balloon_where_the_desktop_notifies(
+        self, make_controller, monkeypatch
+    ):
+        controller = self._make(make_controller, monkeypatch, tray=False)
+        sent = []
+        monkeypatch.setattr(
+            app.platform.current, "notify", lambda *args: sent.append(args) or True
+        )
+
+        controller._warn("something happened")
+
+        assert sent == [("Snipux", "something happened")]
+        assert not controller._tray_icon.isVisible()
+
+    def test_where_it_does_not_the_icon_is_up_for_the_balloon_only(
+        self, make_controller, monkeypatch
+    ):
+        controller = self._make(make_controller, monkeypatch, tray=False)
+        shown = []
+        monkeypatch.setattr(
+            controller._tray_icon, "showMessage", lambda *args: shown.append(args)
+        )
+
+        controller._warn("something happened")
+        assert shown and controller._tray_icon.isVisible()
+
+        controller._balloon_timer.timeout.emit()
+        assert not controller._tray_icon.isVisible()
+
+    def test_recent_saves_can_be_left_out_of_the_menu(
+        self, make_controller, monkeypatch, tmp_path
+    ):
+        path = tmp_path / "snip.png"
+        path.write_bytes(b"x")
+        app.setup_desktop.add_recent_capture(path)
+        controller = self._make(make_controller, monkeypatch, recent=False)
+        rows = lambda: [action.text() for action in controller._tray_menu.actions()]  # noqa: E731
+        assert "Recent saves" not in rows()
+        # Out of the menu, not forgotten.
+        assert app.setup_desktop.load_recent_captures() == [path]
+
+        app.setup_desktop.save_tray_toggles({"recent": True})
+        controller._bound_shortcut = app.setup_desktop.load_shortcut()
+        controller._on_settings_saved()
+        assert "Recent saves" in rows()
+
+
 class TestAppControllerTrayEditor:
     """Open editor: the window a fresh snip or recording opens in, with
     nothing needing to be taken first."""
