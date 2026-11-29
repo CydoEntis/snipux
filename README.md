@@ -614,6 +614,10 @@ You can cut out as many pieces as you like. Each is hatched on the timeline:
 drag its edges to change it, or press its × to put it back. Playing skips them,
 so what you watch is what you will export.
 
+**Crop** keeps only part of the picture: drag out the part you want, adjust it
+by its handles, and press `Enter`. Pressing Crop again shows all of it, to change
+your mind.
+
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 

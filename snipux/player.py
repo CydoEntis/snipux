@@ -52,6 +52,7 @@ from PyQt6.QtCore import (
     QRect,
     QRectF,
     QSize,
+    QSizeF,
     Qt,
     QTimer,
     QUrl,
@@ -80,12 +81,13 @@ from PyQt6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QMessageBox,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
-from . import design, gif, hostenv, log, output, platform, setup_desktop
+from . import design, gif, hostenv, log, markedit, output, platform, setup_desktop
 from .annotate import AnnotationTools, InkCanvas
 from .design import tokens
 from .flowbars import FlowMenu, MenuReopenGuard
@@ -1291,6 +1293,8 @@ class VideoCanvas(InkCanvas):
     clicked = pyqtSignal()
     # What floats over it is placed by hand.
     resized = pyqtSignal()
+    # The crop being set has been dragged.
+    crop_dragged = pyqtSignal()
 
     def __init__(self, store: MarkStore, parent: QWidget | None = None):
         # First, for a resize can arrive before the rest is built.
@@ -1301,6 +1305,13 @@ class VideoCanvas(InkCanvas):
         self._zoom = 100
         self._paused = True
         self._floor = _CANVAS_MARGIN
+        # The part of the picture that is kept, in the video's own pixels;
+        # and the one being set, while one is.
+        self._crop: QRect | None = None
+        self._cropping: QRectF | None = None
+        # A drag of that: by which handle ("" for all of it, "new" for
+        # another), from where, and what it was.
+        self._crop_grip: tuple[str, QPointF, QRectF] | None = None
         super().__init__(store, parent)
 
     # -- state ----------------------------------------------------------
@@ -1322,6 +1333,7 @@ class VideoCanvas(InkCanvas):
         self._frame = None
         self._source_size = QSize(0, 0)
         self._zoom = 100
+        self._crop = self._cropping = self._crop_grip = None
         self.update()
 
     @property
@@ -1355,7 +1367,10 @@ class VideoCanvas(InkCanvas):
     def marked_frame(self) -> QImage | None:
         """The frame under the playhead as it looks -- what "Current frame
         as PNG" saves."""
-        return self.rendered_image() if self._has_frame() else self._frame
+        if not self._has_frame():
+            return self._frame
+        picture = self.rendered_image()
+        return picture if self._crop is None else picture.copy(self._crop)
 
     def set_floor(self, height: float) -> None:
         """Keep the picture `height` clear of the bottom of the canvas, so
@@ -1372,6 +1387,146 @@ class VideoCanvas(InkCanvas):
         super().resizeEvent(event)
         self.resized.emit()
 
+    # -- cropping -------------------------------------------------------
+
+    @property
+    def crop(self) -> QRect | None:
+        return self._crop
+
+    @property
+    def pending_crop(self) -> QRect | None:
+        """The crop being set, in whole pixels, or None while none is.
+
+        Even ones: a video's colour is kept for every other pixel, and H.264
+        takes no odd width or height. The far edge may be odd where it is
+        the picture's own.
+        """
+        if self._cropping is None:
+            return None
+        size = self._source_size
+        left, right = (
+            min(round(edge / 2) * 2, size.width())
+            for edge in (self._cropping.left(), self._cropping.right())
+        )
+        top, bottom = (
+            min(round(edge / 2) * 2, size.height())
+            for edge in (self._cropping.top(), self._cropping.bottom())
+        )
+        # As it is where the far edge is dragged up to it.
+        if self._cropping.right() >= size.width() - 1:
+            right = size.width()
+        if self._cropping.bottom() >= size.height() - 1:
+            bottom = size.height()
+        return QRect(left, top, right - left, bottom - top)
+
+    def is_cropping(self) -> bool:
+        return self._cropping is not None
+
+    def begin_crop(self) -> None:
+        """Show all of the picture, with the part that is kept to drag."""
+        self._cropping = QRectF(self._crop or self._whole())
+        self.setMouseTracking(True)
+        self.update()
+
+    def end_crop(self, apply: bool) -> None:
+        if self._cropping is None:
+            return
+        if apply:
+            crop = self.pending_crop
+            self._crop = None if crop == self._whole() else crop
+        self._cropping = self._crop_grip = None
+        self._set_tool_cursor()
+        self.update()
+
+    def crop_to_whole(self) -> None:
+        self._cropping = QRectF(self._whole())
+        self.update()
+        self.crop_dragged.emit()
+
+    def _whole(self) -> QRect:
+        return QRect(QPoint(0, 0), self._source_size)
+
+    def _view(self) -> QRect:
+        """The part of the picture that is on screen."""
+        if self._cropping is not None or self._crop is None:
+            return self._whole()
+        return self._crop
+
+    def _crop_grip_at(self, position: QPointF) -> str | None:
+        """What a press at `position` (the video's pixels) takes hold of."""
+        reach = _M.CROP_REACH / (self._scale() or 1.0)
+        near = {
+            name: (point - position).manhattanLength()
+            for name, point in markedit.box_handles(self._cropping).items()
+        }
+        name = min(near, key=near.get)
+        if near[name] <= reach:
+            return name
+        # With all of it kept there is nowhere to move it: a drag is then a
+        # new one, which is the first thing anyone tries.
+        if self.pending_crop != self._whole() and self._cropping.contains(position):
+            return ""
+        return "new" if QRectF(self._whole()).contains(position) else None
+
+    def _drag_crop(self, position: QPointF) -> None:
+        grip, pressed, before = self._crop_grip
+        whole = QRectF(self._whole())
+        inside = QPointF(
+            max(0.0, min(position.x(), whole.width())),
+            max(0.0, min(position.y(), whole.height())),
+        )
+        if grip == "new":
+            box = markedit.box_of(pressed, inside)
+        elif grip:
+            box = markedit.box_resized(before, grip, inside)
+        else:
+            by = position - pressed
+            box = before.translated(
+                max(-before.left(), min(by.x(), whole.right() - before.right())),
+                max(-before.top(), min(by.y(), whole.bottom() - before.bottom())),
+            )
+        least = min(_M.MIN_CROP_PX, whole.width(), whole.height())
+        if box.width() >= least and box.height() >= least:
+            self._cropping = box
+            self.update()
+            self.crop_dragged.emit()
+
+    def _paint_crop(self, painter: QPainter) -> None:
+        whole = self.video_rect()
+        kept = QRectF(
+            self._to_widget(self._cropping.topLeft()),
+            self._to_widget(self._cropping.bottomRight()),
+        )
+        outside = QPainterPath()
+        outside.addRect(whole)
+        hole = QPainterPath()
+        hole.addRect(kept)
+        painter.fillPath(outside.subtracted(hole), _rgba(_C.CROP_SCRIM, 0.62))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.setPen(QColor(tokens.Color.ACCENT))
+        painter.drawRect(kept)
+        painter.setPen(QColor(tokens.Color.ACCENT_FG))
+        painter.setBrush(QColor(tokens.Color.ACCENT))
+        half = _M.CROP_HANDLE / 2
+        for point in markedit.box_handles(kept).values():
+            painter.drawEllipse(point, half, half)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        if self._cropping is None:
+            super().mouseMoveEvent(event)
+            return
+        position = self.to_image(event.position())
+        if not event.buttons() & Qt.MouseButton.LeftButton:
+            self._crop_grip = None
+            grip = self._crop_grip_at(position)
+            self.setCursor(
+                Qt.CursorShape.ArrowCursor if grip is None
+                else Qt.CursorShape.SizeAllCursor if grip == ""
+                else markedit.cursor(grip)
+            )
+        elif self._crop_grip is not None:
+            self._drag_crop(position)
+
     def _has_frame(self) -> bool:
         return self._frame is not None and not self._frame.isNull()
 
@@ -1379,7 +1534,13 @@ class VideoCanvas(InkCanvas):
         return self._frame if self._frame is not None else QImage()
 
     def document_rect(self) -> QRectF:
-        return self.video_rect()
+        # All of the picture, the cropped-off part too: marks are in pixels
+        # of the whole of it.
+        shown, view, scale = self.video_rect(), self._view(), self._scale()
+        return QRectF(
+            shown.topLeft() - QPointF(view.topLeft()) * scale,
+            QSizeF(self._source_size) * scale,
+        )
 
     # -- geometry -------------------------------------------------------
 
@@ -1389,29 +1550,39 @@ class VideoCanvas(InkCanvas):
         available_w = max(1, self.width() - 2 * _CANVAS_MARGIN)
         available_h = max(1, self.height() - _CANVAS_MARGIN - self._floor)
         fit = min(
-            available_w / self._source_size.width(),
-            available_h / self._source_size.height(),
+            available_w / self._view().width(),
+            available_h / self._view().height(),
             1.0,
         )
         return fit * (self._zoom / 100)
 
     def video_rect(self) -> QRectF:
+        """Where the picture is on the canvas: the part of it that shows."""
         if self._source_size.isEmpty():
             return QRectF()
         scale = self._scale()
-        width = self._source_size.width() * scale
-        height = self._source_size.height() * scale
+        width = self._view().width() * scale
+        height = self._view().height() * scale
         middle = (self.height() + _CANVAS_MARGIN - self._floor) / 2
         return QRectF((self.width() - width) / 2, middle - height / 2, width, height)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if self._cropping is not None:
+            position = self.to_image(event.position())
+            grip = self._crop_grip_at(position)
+            if event.button() == Qt.MouseButton.LeftButton and grip is not None:
+                self._crop_grip = (grip, position, QRectF(self._cropping))
+            event.accept()
+            return
         # No frame on screen yet is nothing to draw on.
         if self._has_frame() or not self._annotating:
             super().mousePressEvent(event)
         event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if self._annotating:
+        if self._cropping is not None:
+            self._crop_grip = None
+        elif self._annotating:
             super().mouseReleaseEvent(event)
         elif self.video_rect().contains(event.position()):
             self.clicked.emit()
@@ -1452,7 +1623,11 @@ class VideoCanvas(InkCanvas):
         )
 
         if self._has_frame():
+            painter.save()
+            if self._crop is not None and self._cropping is None:
+                painter.setClipRect(rect)
             self.paint_document(painter)
+            painter.restore()
         else:
             painter.fillRect(rect, QColor("#101216"))
 
@@ -1461,7 +1636,9 @@ class VideoCanvas(InkCanvas):
         painter.drawRect(rect)
 
         # Not while drawing: the dim and the badge are over what is drawn on.
-        if self._paused and not self._annotating:
+        if self._cropping is not None:
+            self._paint_crop(painter)
+        elif self._paused and not self._annotating:
             self._paint_paused(painter, rect)
         painter.end()
 
@@ -1771,6 +1948,7 @@ class FfmpegExporter(QObject):
         marks: list[Shape] = (),
         size: QSize = QSize(),
         has_sound: bool = True,
+        crop: QRect | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -1780,6 +1958,7 @@ class FfmpegExporter(QObject):
         # there are.
         self._layers = ink_layers(list(marks), size) if marks else []
         self._ink_files: list[Path] = []
+        self._crop = crop
         self._part = _part_path(destination)
         self._format = format_id
         # Asked only where the sound is cut up too: a track that is not
@@ -1824,6 +2003,7 @@ class FfmpegExporter(QObject):
             and source.suffix.lower() == f".{format_id}"
             and not state.trimmed
             and not self._layers
+            and crop is None
         )
         self._process = None
         self._done = False
@@ -1893,6 +2073,12 @@ class FfmpegExporter(QObject):
         else:
             raise ValueError(f"ffmpeg does not handle {self._format!r} here")
 
+        if self._crop is not None:
+            # Exactly: rounded to what the colour is kept for, as a crop is
+            # otherwise, it would not be the part that was chosen.
+            at = self._crop
+            cropped = f"crop={at.width()}:{at.height()}:{at.x()}:{at.y()}:exact=1"
+            filters = f"{cropped},{filters}" if filters else cropped
         if self._layers or self._gaps:
             graph, picture, steps = "", "[0:v]", []
             if self._layers:
@@ -1901,7 +2087,8 @@ class FfmpegExporter(QObject):
                 # Back out of the ink's RGB for the encoder to choose from
                 # what it can take: VP9 would keep it, in a profile browsers
                 # refuse.
-                filters = filters or "format=yuv420p"
+                if self._format != "gif":
+                    filters = f"{filters},format=yuv420p" if filters else "format=yuv420p"
             if self._gaps:
                 steps.append(self._picture_cuts())
             if filters:
@@ -2249,13 +2436,16 @@ class Exporter(QObject):
         *,
         muted: bool,
         marks: list[Shape] = (),
+        crop: QRect | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
         self._source = source
         self._destination = destination
-        # In the video's own pixels, drawn onto every frame.
+        # In the video's own pixels, drawn onto every frame; and the part of
+        # it that is kept, likewise.
         self._marks = list(marks)
+        self._crop = crop
         self._start, self._end = state.span
         # What is left out between those.
         self._gaps = state.gaps
@@ -2515,9 +2705,12 @@ class Exporter(QObject):
         return True
 
     def _inked(self, image: QImage, position: float) -> QImage:
-        """The frame from `position` with the marks on it that are on then."""
+        """The frame from `position` with the marks on it that are on then,
+        and the crop taken out of it."""
         marks = [mark for mark in self._marks if mark.shows_at(position)]
-        return render(image, marks) if marks else image
+        if marks:
+            image = render(image, marks)
+        return image if self._crop is None else image.copy(self._crop)
 
     def _pump(self) -> None:
         """Builds real video frames and feeds the recorder."""
@@ -2692,9 +2885,11 @@ class GifExporter(Exporter):
     _written_one = pyqtSignal()
     _closed = pyqtSignal(str)           # why it failed, or nothing
 
-    def __init__(self, source, destination, state, *, marks=(), parent=None):
+    def __init__(
+        self, source, destination, state, *, marks=(), crop=None, parent=None
+    ):
         super().__init__(
-            source, destination, state, muted=True, marks=marks, parent=parent
+            source, destination, state, muted=True, marks=marks, crop=crop, parent=parent
         )
         self._next_at = 0.0
         self._last_at = self._start
@@ -3054,6 +3249,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.transport.loop_toggled.connect(self.toggle_loop)
         self.transport.speed_requested.connect(self._open_speed_menu)
         self.canvas.resized.connect(self._place_floating)
+        self.canvas.crop_dragged.connect(self._sync_readout)
 
         column.addWidget(self._build_timeline_panel())
 
@@ -3107,13 +3303,22 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._mark_row = (
             self.show_from_button, self.show_to_button, self.show_always_button
         )
-        for button in self._mark_row:
+        # And while cropping.
+        self.crop_done_button = _RowButton("Crop", "Enter", edge="left")
+        self.crop_done_button.clicked.connect(self._apply_crop)
+        self.crop_whole_button = _RowButton("Whole picture", flat=True)
+        self.crop_whole_button.clicked.connect(self.canvas.crop_to_whole)
+        self.crop_cancel_button = _RowButton("Cancel", "Esc", flat=True)
+        self.crop_cancel_button.clicked.connect(self._cancel_crop)
+        self._crop_row = (
+            self.crop_done_button, self.crop_whole_button, self.crop_cancel_button
+        )
+        for button in (*self._mark_row, *self._crop_row):
             button.hide()
             row.addWidget(button)
 
-        row.addStretch()
         self.readout = _TrimReadout()
-        row.addWidget(self.readout)
+        row.addWidget(self.readout, 1)
         column.addLayout(row)
 
         self.rail = TimelineRail(self.state)
@@ -3164,6 +3369,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._annotate_button.clicked.connect(self._toggle_annotating)
         self.footer_right.addWidget(self._annotate_button)
 
+        self.crop_button = SecondaryButton("Crop")
+        self.crop_button.setToolTip("Keep only part of the picture")
+        self.crop_button.clicked.connect(self._toggle_cropping)
+        self.footer_right.addWidget(self.crop_button)
+
         self.copy_button = SecondaryButton("Copy file")
         self.copy_button.setToolTip(
             "Copies a file reference -- pastes into a chat or folder, "
@@ -3213,6 +3423,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._audio_out.setMuted(False)
         self.rail.clear()
         self._set_annotating(False)
+        self._end_crop(apply=False)
         self.canvas.clear()
         self._store.reset()
         self.canvas.set_tool(None)
@@ -3284,7 +3495,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _show_video_page(self, has_video: bool) -> None:
         self._pages.setCurrentWidget(self._editor if has_video else self._empty)
         for control in (
-            self._annotate_button, self.copy_button, self.folder_button, self.export_button
+            self._annotate_button, self.crop_button, self.copy_button,
+            self.folder_button, self.export_button,
         ):
             control.setEnabled(has_video)
         self.pending_label.setVisible(has_video)
@@ -3296,7 +3508,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         # Nothing decodes, so an export or a copy would only hand on the
         # same broken file. Show in Folder stays, to go and delete it.
         self._set_annotating(False)
-        for control in (self._annotate_button, self.copy_button, self.export_button):
+        self._end_crop(apply=False)
+        for control in (
+            self._annotate_button, self.crop_button, self.copy_button, self.export_button
+        ):
             control.setEnabled(False)
 
     def _unplayable_reason(self, message: str) -> str:
@@ -3566,16 +3781,21 @@ class PlayerWindow(AnnotationTools, WinWindow):
             start, end = one.span or (0.0, duration)
             return start, min(end, duration)
 
-        self._row_heading.setText("TRIM" if mark is None else "MARK")
+        cropping = self.canvas.is_cropping()
+        self._row_heading.setText(
+            "CROP" if cropping else "TRIM" if mark is None else "MARK"
+        )
         for button in (
             self.mark_in_button, self.mark_out_button, self.cut_button, self.reset_button
         ):
-            button.setVisible(mark is None)
+            button.setVisible(mark is None and not cropping)
         for button in self._mark_row:
             button.setVisible(mark is not None)
+        for button in self._crop_row:
+            button.setVisible(cropping)
         if mark is not None:
             self.show_always_button.set_muted_look(mark.span is None)
-        self.readout.set_state(self.state, mark)
+        self._sync_readout()
         self.rail.set_spans(
             [on(other) for other in self._store.marks if other is not mark],
             None if mark is None else on(mark),
@@ -3628,6 +3848,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _set_annotating(self, annotating: bool) -> None:
         if annotating:
             self._close_menu()
+            self._end_crop(apply=True)
             self.player.pause()
         # Before the bars are placed, for it takes its height from the
         # canvas they are over; and for as long as there is drawing, not for
@@ -3635,12 +3856,54 @@ class PlayerWindow(AnnotationTools, WinWindow):
         # would move the picture under itself.
         self.rail.set_lane(annotating)
         super()._set_annotating(annotating)
+        self._fit_footer()
+
+    def _fit_footer(self) -> None:
+        """To what a button that now says something longer has left."""
+        self._elide_path()
+        self._fit_status()
 
     def _place_overlays(self) -> None:
         self._place_floating()
 
     def _on_zoom(self, percent: int) -> None:
         self.canvas.set_zoom(percent)
+
+    # -- cropping it --------------------------------------------------------
+
+    def _toggle_cropping(self) -> None:
+        if self.canvas.is_cropping():
+            self._apply_crop()
+            return
+        if self.canvas.source_size.isEmpty():
+            return
+        self._close_menu()
+        self._set_annotating(False)
+        self._cancel_cut()
+        self.player.pause()
+        self.canvas.begin_crop()
+        self.crop_button.setText("Done cropping")
+        self._fit_footer()
+        self._sync_mark_times()
+        self._place_floating()
+
+    def _apply_crop(self) -> None:
+        self._end_crop(apply=True)
+
+    def _cancel_crop(self) -> None:
+        self._end_crop(apply=False)
+
+    def _end_crop(self, *, apply: bool) -> None:
+        if not self.canvas.is_cropping():
+            return
+        before = self.canvas.crop
+        self.canvas.end_crop(apply)
+        self.crop_button.setText("Crop")
+        self._fit_footer()
+        if self.canvas.crop != before:
+            self._mark_dirty()
+        self._sync_mark_times()
+        self._place_floating()
 
     def _mark_dirty(self) -> None:
         self._saved = False
@@ -3677,7 +3940,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
         pending = (
             "No pending edits" if self._saved
-            else "Unsaved edits" if self._store else "Unsaved trim"
+            else "Unsaved edits" if self._store or self.canvas.crop else "Unsaved trim"
         )
         colour = tokens.Win.TEXT_FAINT if self._saved else _C.DIRTY_FG
         self.pending_label.setText(f"●  {pending}")
@@ -3739,7 +4002,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         if self._store:
             count = len(self._store)
             trim += "  ·  1 mark" if count == 1 else f"  ·  {count} marks"
-        size = self.canvas.source_size
+        kept = self.canvas.pending_crop or self.canvas.crop
+        if self.canvas.is_cropping():
+            self.readout.set_size(kept.size(), self.canvas.source_size)
+        size = kept.size() if kept is not None else self.canvas.source_size
         dimensions = (
             f"{size.width()} × {size.height()}" if not size.isEmpty() else "—"
         )
@@ -3773,7 +4039,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         # Hidden, not visible: a window not yet on screen has no visible
         # children.
         if self._bar.isHidden():
-            self.canvas.set_floor(0)
+            self.canvas.set_floor(
+                self.canvas.height() - self.transport.y() + _M.CROP_FLOOR_GAP
+                if self.canvas.is_cropping() else 0
+            )
             return
         self._place_bar()
         self.canvas.set_floor(
@@ -3888,6 +4157,12 @@ class PlayerWindow(AnnotationTools, WinWindow):
         key = event.key()
         if key == Qt.Key.Key_Escape and self._menu is not None:
             self._close_menu()
+            return
+        if self.canvas.is_cropping() and key in (
+            Qt.Key.Key_Escape, Qt.Key.Key_Return, Qt.Key.Key_Enter
+        ):
+            self._end_crop(apply=key != Qt.Key.Key_Escape)
+            event.accept()
             return
         if (
             key == Qt.Key.Key_Escape
@@ -4041,7 +4316,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             # "trimmed", and a PNG called "(trimmed)" describes something
             # the file is not.
             stem = f"{stem} (trimmed)"
-        if self._store and format_id != "frame":
+        if (self._store or self.canvas.crop) and format_id != "frame":
             stem = f"{self.path.stem} (edited)"
         candidate = self.path.with_name(stem + suffix)
         index = 2
@@ -4062,6 +4337,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             and not self.state.trimmed
             and not self._muted
             and not self._store
+            and self.canvas.crop is None
         )
 
     def _export_unavailable(self) -> dict[str, str]:
@@ -4076,6 +4352,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         if self._export_busy:
             return
         self.canvas.commit_text()
+        self._end_crop(apply=True)
         reason = self._export_unavailable().get(self._format)
         if reason:
             self._copy_when_exported = False
@@ -4123,16 +4400,18 @@ class PlayerWindow(AnnotationTools, WinWindow):
                 marks=marks,
                 size=self.canvas.source_size,
                 has_sound=bool(self.player.audioTracks()),
+                crop=self.canvas.crop,
                 parent=self,
             )
         elif self._format == "gif":
             self._exporter = GifExporter(
-                self.path, destination, self.state, marks=marks, parent=self
+                self.path, destination, self.state,
+                marks=marks, crop=self.canvas.crop, parent=self,
             )
         else:
             self._exporter = Exporter(
                 self.path, destination, self.state,
-                muted=self._muted, marks=marks, parent=self,
+                muted=self._muted, marks=marks, crop=self.canvas.crop, parent=self,
             )
         self._exporter.progressed.connect(self._on_export_progress)
         self._exporter.finished.connect(self._finish_export)
@@ -4145,7 +4424,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         """What an export of this recording would be, now."""
         return (
             self.state.start, self.state.end, tuple(self.state.cuts),
-            self._muted, self._store.marks,
+            self._muted, self._store.marks, self.canvas.crop,
         )
 
     def _on_export_progress(self, fraction: float) -> None:
@@ -4228,6 +4507,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             self._set_status("Wait for the export to finish first", ok=False)
             return
         self.canvas.commit_text()
+        self._end_crop(apply=True)
         if not self._saved and self._format != "frame":
             # An edit that has not been written anywhere. Copying the
             # recording it was made on handed over the untrimmed original
@@ -4382,6 +4662,12 @@ class _TrimReadout(QLabel):
         super().__init__(parent)
         self.setFont(_mono_font(11.5))
         self.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED}; border: none;")
+        self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        # As wide as the row has left over, and never what stops the window
+        # getting narrower.
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        # Each clause as it is shown, and as it is measured.
+        self._clauses: list[tuple[str, str]] = []
 
     def set_state(self, state: TrimState, mark: Shape | None = None) -> None:
         """Of the trim, or of when `mark` is there."""
@@ -4389,47 +4675,56 @@ class _TrimReadout(QLabel):
         if mark is not None:
             self._set_span(state, mark.span)
             return
-        rich = [
-            f"in <span style='color:{strong}'>{format_timecode(state.start)}</span>",
-            f"out <span style='color:{strong}'>{format_timecode(state.end)}</span>",
-            f"keeping <span style='color:{_C.KEPT_FG}'>{format_clock(state.kept)}</span>"
-            f" of {format_clock(state.duration)}",
-        ]
-        plain = [
-            f"in {format_timecode(state.start)}",
-            f"out {format_timecode(state.end)}",
-            f"keeping {format_clock(state.kept)} of {format_clock(state.duration)}",
+        start, end = format_timecode(state.start), format_timecode(state.end)
+        kept, whole = format_clock(state.kept), format_clock(state.duration)
+        clauses = [
+            (f"in <span style='color:{strong}'>{start}</span>", f"in {start}"),
+            (f"out <span style='color:{strong}'>{end}</span>", f"out {end}"),
+            (f"keeping <span style='color:{_C.KEPT_FG}'>{kept}</span> of {whole}",
+             f"keeping {kept} of {whole}"),
         ]
         if state.cut_is_reportable:
             # Only when there is a figure to report -- see
             # `TrimState.cut_is_reportable`.
-            rich.append(
-                f"<span style='color:{_C.CUT_FG}'>−{format_clock(state.cut)} cut</span>"
-            )
-            plain.append(f"−{format_clock(state.cut)} cut")
+            cut = f"−{format_clock(state.cut)} cut"
+            clauses.append((f"<span style='color:{_C.CUT_FG}'>{cut}</span>", cut))
+        self._say(clauses)
 
-        self.setText("  ·  ".join(rich))
-        self._claim("  ·  ".join(plain))
+    def set_size(self, kept: QSize, whole: QSize) -> None:
+        """Of a crop."""
+        strong = tokens.Win.TEXT_PRIMARY
+        sizes = [f"{size.width()} × {size.height()}" for size in (kept, whole)]
+        self._say([(
+            f"keeping <span style='color:{strong}'>{sizes[0]}</span> of {sizes[1]}",
+            f"keeping {sizes[0]} of {sizes[1]}",
+        )])
 
     def _set_span(self, state: TrimState, span: tuple[float, float] | None) -> None:
         if span is None:
-            self.setText("on the whole clip")
-            self._claim(self.text())
+            self._say([("on the whole clip",) * 2])
             return
-        start, end = span[0], min(span[1], state.duration)
         strong = tokens.Win.TEXT_PRIMARY
-        shown = [format_timecode(start), format_timecode(end)]
-        self.setText("on from {} to {}".format(
-            *(f"<span style='color:{strong}'>{each}</span>" for each in shown)
-        ))
-        self._claim("on from {} to {}".format(*shown))
+        shown = [format_timecode(span[0]), format_timecode(min(span[1], state.duration))]
+        rich = (f"<span style='color:{strong}'>{each}</span>" for each in shown)
+        self._say([("on from {} to {}".format(*rich), "on from {} to {}".format(*shown))])
 
-    def _claim(self, plain: str) -> None:
-        # Claimed rather than requested, and measured off the *plain* text.
-        # Two separate traps: this label sits after a stretch, so one that
-        # merely prefers its hint loses the argument; and `sizeHint()` on
-        # rich text under-reports -- by 43px here -- which clipped the
-        # "cut" clause clean off the end, the one figure the line exists to
-        # report.
+    def _say(self, clauses: list[tuple[str, str]]) -> None:
+        self._clauses = clauses
+        self._fit()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        """As many clauses as there is room for, the last ones first: they
+        are the figures the line exists to report, and the rail shows the
+        others. Measured off the plain text, for `sizeHint()` on rich text
+        under-reports."""
         metrics = QFontMetrics(self.font())
-        self.setFixedWidth(metrics.horizontalAdvance(plain) + 6)
+        clauses = self._clauses
+        while len(clauses) > 1 and metrics.horizontalAdvance(
+            " · ".join(plain for _rich, plain in clauses)
+        ) + 6 > self.width():
+            clauses = clauses[1:]
+        self.setText(" · ".join(rich for rich, _plain in clauses))

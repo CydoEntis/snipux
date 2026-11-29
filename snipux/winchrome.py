@@ -737,6 +737,9 @@ class WinWindow(QWidget):
         """
         metric = tokens.WinMetric
         pad = 2 * metric.REVIEW_FOOTER_PAD[1]
+        # What a button said before its text changed is remembered until the
+        # next event loop: the outer layout is told, and this one is not.
+        self.footer_right.invalidate()
         # The gaps either side of the stretch between the two groups.
         return max(80, self.width() - pad - 2 * 9 - self.footer_right.sizeHint().width())
 

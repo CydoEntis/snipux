@@ -15,6 +15,7 @@ suite uses, and the reason these pass with no display.
 from __future__ import annotations
 
 import math
+import re
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -33,7 +34,7 @@ from PyQt6.QtCore import (
     QUrl,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QImage, QImageReader, QMouseEvent, QPainter
+from PyQt6.QtGui import QColor, QFontMetrics, QImage, QImageReader, QMouseEvent, QPainter
 from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
@@ -503,43 +504,55 @@ class TestTheReadoutIsNeverClippedShortOfItsLastFigure:
     clause is the cut figure -- the one number that only appears when
     something was actually removed.
 
-    It was clipped twice over: the label sits after a stretch and merely
-    *preferred* its hint, and `QLabel.sizeHint()` under-reports rich text
-    by tens of pixels. Both bugs rendered a sentence that read as complete
-    while silently dropping its point, which is why these measure painted
-    pixels rather than the text property.
+    `QLabel.sizeHint()` under-reports rich text by tens of pixels, and a
+    label given that much rendered a sentence that read as complete while
+    silently dropping its point. So what fits is measured here as well, off
+    the plain text.
     """
 
     @staticmethod
-    def _readout(state):
-        from snipux.player import _TrimReadout
-
-        label = _TrimReadout()
+    def _readout(state, width=2000):
+        label = _player_module._TrimReadout()
+        label.resize(width, 26)
         label.set_state(state)
-        label.adjustSize()
         return label
 
-    def test_the_cut_clause_is_painted_when_something_was_cut(self):
-        from PyQt6.QtGui import QFontMetrics
+    TRIMMED = TrimState(duration=27.4, start=2.6, end=22.8)
+    WHOLE = "in 00:02.18 · out 00:22.24 · keeping 00:20 of 00:27 · −00:07 cut"
 
-        state = TrimState(duration=27.4, start=2.6, end=22.8)
-        label = self._readout(state)
+    def test_all_of_it_where_there_is_room(self):
+        label = self._readout(self.TRIMMED)
+        needed = QFontMetrics(label.font()).horizontalAdvance(self.WHOLE)
 
-        # Wide enough for every clause, measured off the plain equivalent --
-        # the rich-text hint is the thing that lied.
-        plain = "in 00:02.18  ·  out 00:22.24  ·  keeping 00:20 of 00:27  ·  −00:07 cut"
-        needed = QFontMetrics(label.font()).horizontalAdvance(plain)
-        assert label.width() >= needed
+        text = self._readout(self.TRIMMED, needed + 10).text()
+
+        assert "in <" in text and "keeping" in text and "cut" in text
+
+    def test_what_is_shown_fits_at_any_width(self):
+        # One that held back nothing would fail this, and one that trusted
+        # the rich text's own hint.
+        label = self._readout(self.TRIMMED)
+        metrics = QFontMetrics(label.font())
+        least = metrics.horizontalAdvance("−00:07 cut") + 6
+
+        for width in range(least, metrics.horizontalAdvance(self.WHOLE) + 40, 23):
+            shown = self._readout(self.TRIMMED, width).text()
+            plain = re.sub("<[^>]*>", "", shown)
+            assert metrics.horizontalAdvance(plain) <= width
+            assert plain.endswith("cut")
+
+    def test_the_clauses_come_back_with_the_room(self):
+        label = self._readout(self.TRIMMED, 50)
+        label.resize(2000, 26)
+        label.grab()
+
+        assert "in <" in label.text()
 
     def test_no_cut_clause_when_nothing_was_cut(self):
         untrimmed = self._readout(TrimState(duration=27.4, start=0.0, end=27.4))
-        trimmed = self._readout(TrimState(duration=27.4, start=2.6, end=22.8))
 
         assert "cut" not in untrimmed.text()
-        assert "cut" in trimmed.text()
-        # And the label shrinks to match, rather than leaving a gap where
-        # the clause would have been.
-        assert untrimmed.width() < trimmed.width()
+        assert "cut" in self._readout(self.TRIMMED).text()
 
     def test_the_kept_and_cut_figures_carry_their_own_colours(self):
         label = self._readout(TrimState(duration=27.4, start=2.6, end=22.8))
@@ -569,6 +582,7 @@ class TestExportNamesNeverCollideWithTheSource:
                 duration=27.4, start=2.6 if trimmed else 0.0, end=22.8 if trimmed else 27.4
             )
             _store = ()
+            canvas = VideoCanvas(MarkStore())
             _destination_for = player.PlayerWindow._destination_for
 
         return Stub()
@@ -821,6 +835,7 @@ class TestCopyFileGoesThroughOutput:
             _format = "mp4"
             canvas = VideoCanvas(MarkStore())
             _report = lambda self, message, ok=False: None
+            _end_crop = lambda self, apply: None
             copy_file = player.PlayerWindow.copy_file
 
         Stub().copy_file()
@@ -1684,7 +1699,10 @@ class TestDrawingOnARecording:
     @pytest.mark.parametrize("tool_format", ["mp4", "gif"])
     def test_without_ffmpeg_the_marks_go_too(self, window, monkeypatch, tool_format):
         class _Own(_FakeExporter):
-            def __init__(self, source, destination, state, *, marks, muted=True, parent=None):
+            def __init__(
+                self, source, destination, state, *, marks, muted=True, crop=None,
+                parent=None,
+            ):
                 super().__init__(
                     source, destination, state, tool_format, muted=muted,
                     binary="", fps=30, marks=marks, parent=parent,
@@ -2230,6 +2248,216 @@ class TestCuttingOutTheMiddle:
         assert "nothing to export" in window.status_label.text()
 
 
+class TestCropping:
+    @pytest.fixture
+    def window(self, windows, tmp_path, exporting):
+        window = windows(_recording(tmp_path, "clip.mp4"))
+        window.player.errorOccurred.disconnect()
+        window.resize(1000, 700)
+        window.show()
+        window.state.duration = window.state.end = 10.0
+        window.canvas.set_frame(_picture(width=400, height=240), 4.0)
+        QApplication.processEvents()
+        return window
+
+    @staticmethod
+    def _drag(window, start, end):
+        """Between two points of the video's own pixels."""
+        canvas = window.canvas
+        start, end = (canvas._to_widget(QPointF(*p)) for p in (start, end))
+        QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+        canvas.mouseMoveEvent(_drag_to(end))
+        QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
+
+    def _crop(self, window, start=(100, 60), end=(300, 180)):
+        window.crop_button.click()
+        self._drag(window, start, end)
+        QTest.keyClick(window, Qt.Key.Key_Return)
+
+    def test_a_drag_on_the_whole_picture_is_the_crop(self, window):
+        self._crop(window)
+
+        assert window.canvas.crop == QRect(100, 60, 200, 120)
+        assert not window.canvas.is_cropping()
+        assert "Unsaved edits" in window.pending_label.text()
+        assert "200 × 120" in window.size_badge.text()
+
+    def test_it_is_even_whatever_was_dragged(self, window):
+        self._crop(window, (101, 61), (299, 177))
+
+        crop = window.canvas.crop
+        assert not any(each % 2 for each in crop.getRect())
+
+    def test_an_odd_pictures_own_edge_is_reached(self, window):
+        window.canvas.set_frame(_picture(width=401, height=241))
+        window.crop_button.click()
+
+        assert window.canvas.pending_crop == QRect(0, 0, 401, 241)
+
+    def test_a_handle_and_then_all_of_it(self, window):
+        self._crop(window)
+        window.crop_button.click()
+
+        self._drag(window, (300, 180), (340, 200))
+        assert window.canvas.pending_crop == QRect(100, 60, 240, 140)
+        self._drag(window, (200, 120), (220, 100))
+        assert window.canvas.pending_crop == QRect(120, 40, 240, 140)
+        # As far as the edge and no further, at the size it is.
+        self._drag(window, (200, 120), (395, 235))
+        assert window.canvas.pending_crop == QRect(160, 100, 240, 140)
+
+    def test_it_is_never_too_small_to_be_found_again(self, window):
+        window.crop_button.click()
+        self._drag(window, (100, 60), (102, 61))
+
+        assert window.canvas.pending_crop == QRect(0, 0, 400, 240)
+
+    def test_escape_leaves_it_as_it_was(self, window):
+        self._crop(window)
+        window.crop_button.click()
+        self._drag(window, (300, 180), (340, 200))
+
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+
+        assert window.canvas.crop == QRect(100, 60, 200, 120)
+        assert window.isVisible() and not window.canvas.is_cropping()
+
+    def test_the_whole_picture_is_no_crop(self, window):
+        self._crop(window)
+        window.crop_button.click()
+        window.crop_whole_button.clicked.emit()
+        window.crop_done_button.clicked.emit()
+
+        assert window.canvas.crop is None
+
+    def test_the_row_says_what_there_is_to_do(self, window):
+        window.crop_button.click()
+        assert not window.crop_done_button.isHidden() and window.cut_button.isHidden()
+        assert "400 × 240" in window.readout.text()
+
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert window.crop_done_button.isHidden() and not window.cut_button.isHidden()
+
+    def test_the_picture_is_clear_of_the_transport_meanwhile(self, window):
+        window.canvas.set_frame(_picture(width=1600, height=1200))
+        window.crop_button.click()
+
+        picture = window.canvas.video_rect().toAlignedRect()
+        assert not picture.intersects(window.transport.geometry())
+
+    def test_only_it_is_shown_and_marks_stay_where_they_were(self, window):
+        mark = _mark(Blackout, (100, 60), (140, 100))
+        window._store.add(mark)
+        self._crop(window)
+
+        shown = window.canvas.video_rect()
+        # Its top left corner is the mark's.
+        assert (window.canvas.to_image(shown.topLeft()) - mark.start).manhattanLength() < 1
+        shot = window.canvas.grab().toImage()
+        at = (shown.topLeft() + QPointF(4, 4)) * shot.devicePixelRatio()
+        assert shot.pixelColor(at.toPoint()).red() < 40
+
+    def test_nothing_is_painted_past_its_edge(self, window):
+        window._store.add(_mark(Blackout, (0, 0), (400, 240)))
+        window._store.add(replace(_mark(Rectangle, (0, 0), (400, 240)), colour=QColor("#ff0000")))
+        self._crop(window)
+        shown = window.canvas.video_rect()
+        outside = shown.topLeft() - QPointF(30, 20)
+
+        shot = window.canvas.grab().toImage()
+        seen = shot.pixelColor((outside * shot.devicePixelRatio()).toPoint())
+
+        window.canvas.clear()
+        bare = window.canvas.grab().toImage()
+        under = bare.pixelColor((outside * bare.devicePixelRatio()).toPoint())
+        assert abs(seen.red() - under.red()) < 12
+
+    def test_a_drawing_tool_draws_in_the_whole_pictures_pixels(self, window):
+        self._crop(window)
+        window._annotate_button.click()
+        window._bar.select_tool("rect")
+
+        self._drag(window, (150, 80), (250, 150))
+
+        (mark,) = window._store.marks
+        assert (mark.start - QPointF(150, 80)).manhattanLength() < 3
+
+    def test_drawing_puts_the_crop_away_and_the_other_way_round(self, window):
+        window.crop_button.click()
+        self._drag(window, (100, 60), (300, 180))
+
+        window._annotate_button.click()
+        assert not window.canvas.is_cropping() and window.canvas.crop is not None
+
+        window.crop_button.click()
+        assert window.canvas.is_cropping() and not window.canvas.is_annotating()
+
+    def test_a_still_is_cropped(self, window):
+        self._crop(window)
+
+        assert window.canvas.marked_frame().size() == QSize(200, 120)
+
+    def test_one_still_being_dragged_is_exported(self, window):
+        window.crop_button.click()
+        self._drag(window, (100, 60), (300, 180))
+
+        window.run_export()
+
+        (exporter,) = _FakeExporter.made
+        assert exporter.crop == QRect(100, 60, 200, 120)
+        assert exporter.size == QSize(400, 240)
+        assert exporter.destination.name == "clip (edited).mp4"
+        assert not window.has_unsaved_work
+
+    def test_another_file_has_none(self, window, tmp_path):
+        self._crop(window)
+        window.crop_button.click()
+
+        window._load(_recording(tmp_path, "other.mp4"))
+
+        assert window.canvas.crop is None and not window.canvas.is_cropping()
+
+    def test_the_handles_paint(self, window):
+        window.crop_button.click()
+        self._drag(window, (100, 60), (300, 180))
+        canvas = window.canvas
+
+        shot = canvas.grab().toImage()
+
+        corner = canvas._to_widget(QPointF(100, 60)) * shot.devicePixelRatio()
+        assert shot.pixelColor(corner.toPoint()) == QColor(tokens.Color.ACCENT)
+
+    @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
+    @pytest.mark.parametrize("marks", [[], [1]])
+    def test_ffmpeg_crops_after_the_ink_and_before_the_size(self, tmp_path, format_id, marks):
+        exporter = _player_module.FfmpegExporter(
+            tmp_path / "in.mp4", tmp_path / f"out.{format_id}",
+            TrimState(duration=10.0, start=0.0, end=10.0), format_id,
+            muted=False, binary="/usr/bin/ffmpeg",
+            marks=[_mark(Rectangle) for _ in marks], size=QSize(100, 60),
+            crop=QRect(10, 20, 40, 30),
+        )
+        exporter._write_ink()
+        args = exporter._arguments()
+
+        filters = args[args.index("-filter_complex" if marks else "-vf") + 1]
+        crop = filters.index("crop=40:30:10:20:exact=1")
+        assert not marks or filters.index("overlay") < crop
+        assert format_id == "webm" or crop < filters.index("scale=")
+
+    def test_without_ffmpeg_each_frame_is(self, tmp_path):
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=0.0, end=10.0), muted=True,
+            marks=[_mark(Blackout)], crop=QRect(10, 10, 20, 20),
+        )
+
+        picture = exporter._inked(_picture("#ffffff"), 0.0)
+
+        assert picture.size() == QSize(20, 20)
+        assert picture.pixelColor(1, 1) == QColor(tokens.BLACKOUT_FILL)
+
+
 class TestInkForFfmpeg:
     SIZE = QSize(100, 60)
 
@@ -2386,14 +2614,15 @@ class _FakeExporter(QObject):
 
     def __init__(
         self, source, destination, state, format_id,
-        *, muted, binary, fps, marks=(), size=None, has_sound=True, parent=None,
+        *, muted, binary, fps, marks=(), size=None, has_sound=True, crop=None,
+        parent=None,
     ):
         super().__init__(parent)
         self.marks, self.size = list(marks), size
         self.source, self.destination = source, destination
         self.format_id, self.muted = format_id, muted
         self.range = (state.start, state.end)
-        self.gaps = state.gaps
+        self.gaps, self.crop = state.gaps, crop
         type(self).made.append(self)
 
     def start(self) -> None:
@@ -2671,7 +2900,9 @@ class TestAnEditReachesAFile:
         made = []
 
         class _Gif(_FakeExporter):
-            def __init__(self, source, destination, state, *, marks, parent=None):
+            def __init__(
+                self, source, destination, state, *, marks, crop, parent=None
+            ):
                 super().__init__(
                     source, destination, state, "gif",
                     muted=True, binary="", fps=15, marks=marks, parent=parent,

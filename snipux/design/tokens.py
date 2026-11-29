@@ -1169,6 +1169,10 @@ class PlayerMetric:
     WAVE_BARS        = 120
     LANE_H           = 14          # under the rail while drawing: when a mark shows
     LANE_BAR_H       = 8
+    CROP_HANDLE      = 10
+    CROP_REACH       = 12          # how near a press has to be to take one
+    CROP_FLOOR_GAP   = 22          # the picture, clear of the transport
+    MIN_CROP_PX      = 16          # of the video's own pixels
     MIN_SPAN_S       = 0.1         # the least a mark's time can be dragged to
     LANE_GRAB        = 7           # either side of an edge of the bar
     TICK_EVERY_S     = 5
@@ -1242,6 +1246,7 @@ class PlayerColor:
     ACCENT_ON_FG     = Color.ACCENT_SOFT
     MENU_BG          = Surface.CHROME        # at 98%
 
+    CROP_SCRIM       = Surface.SCRIM        # at 62%, what a crop leaves out
     PAUSE_SCRIM      = Surface.SCRIM        # at 28%, over the frame while paused
     PAUSE_BADGE_BG   = Surface.DEEP        # at 82%
     PAUSE_BADGE_EDGE = "#ffffff"        # at 16%

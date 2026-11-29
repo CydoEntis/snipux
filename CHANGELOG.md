@@ -22,6 +22,8 @@ use it; the commit history has the detail.
 - **Cut out the middle of a recording.** Press `X` (or Cut from here) where the
   cut starts and again where it ends. Playing skips what is cut, you can drag
   its edges on the timeline, and its × puts it back.
+- **Crop a recording.** Press Crop, drag out the part of the picture you want,
+  and press Enter. Press it again to change it.
 - **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
   on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same

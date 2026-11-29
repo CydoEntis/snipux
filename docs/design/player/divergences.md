@@ -129,3 +129,21 @@ last digit. What an export writes is what is on screen. Qt's
 exporters draw the marks on each frame; ffmpeg gets the ink as a transparent
 picture to lay over the video, and a blur or a pixelate as the same shrink and
 stretch `ObscuringShape.apply` does, each only while it is there (`ink_layers`, `ink_graph`).
+
+## 9. The picture can be cropped
+
+The footer has a Crop button after Edit. While cropping the canvas shows the
+whole picture with a frame and eight handles on it, and the row over the rail is
+the crop's, as it is a mark's while one is selected; `Enter` applies it and `Esc`
+does not. After that the canvas shows only what is kept.
+
+A crop is in whole pixels of the video and even ones, since the colour is kept
+for every other pixel and H.264 takes no odd size. Marks stay in the whole
+picture's pixels, so cropping moves none of them. Every exporter puts the ink on
+first, then crops, then scales.
+
+## 10. The readout gives way
+
+The row's sentence loses its first clauses where there is no room for them, in
+the editor window's narrower page: in and out are on the rail, and how much is
+kept is nowhere else.
