@@ -424,6 +424,27 @@ class TestAppControllerArmingARecording:
 
         assert "2" in controller.recording.bar.widget._action._label
 
+    def test_the_numeral_is_gone_before_the_recording_starts(
+        self, make_controller, monkeypatch
+    ):
+        # It stands inside the region: left up, it was in the whole recording.
+        controller, backend = self._controller(make_controller, monkeypatch)
+        controller.recording.request(QRectF(50, 50, 200, 150), "3s")
+        controller.recording.begin()
+        numeral = controller.recording.countdown._numeral
+        seen = []
+        start = backend.start
+        monkeypatch.setattr(
+            backend, "start",
+            lambda *args: (seen.append(numeral.isVisible()), start(*args))[1],
+        )
+
+        for _second in range(3):
+            controller.recording.countdown._timer.timeout.emit()
+
+        assert seen == [False]
+        assert controller.recording.countdown._numeral is None
+
     def test_clicking_during_the_countdown_cancels_without_recording(
         self, make_controller, monkeypatch
     ):

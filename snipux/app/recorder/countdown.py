@@ -54,7 +54,8 @@ class Countdown:
     def _tick(self) -> None:
         self._remaining -= 1
         if self._remaining <= 0:
-            self.stop()
+            # The numeral too: left up, it is in the recording.
+            self.take_down()
             self._on_done()
             return
         self._on_second(self._remaining)
