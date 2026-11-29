@@ -9068,7 +9068,7 @@ class TestOpenEditor:
 
         controller._on_captured(make_image(), path, outcome="edit")
 
-        assert list(controller._editor._recent_tiles) == [path]
+        assert list(controller._editor.sidebar.recent_tiles) == [path]
 
 
 class TestChooserKindIntegration:

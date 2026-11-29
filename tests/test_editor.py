@@ -13,11 +13,12 @@ import pytest
 from PyQt6.QtCore import QEvent, QSize, Qt
 from PyQt6.QtGui import QColor, QImage, QKeyEvent
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
-from snipux import editor, history
+from snipux import history
 from snipux.design import tokens
-from snipux.editor import EditorWindow, FileTile
+from snipux.editor import EditorWindow
+from snipux.editor.tile import FileTile
 from snipux.player import PlayerWindow
 from snipux.review import ReviewWindow
 
@@ -144,7 +145,7 @@ class TestOpeningFiles:
             asked.append(filters)
             return str(clip), ""
 
-        monkeypatch.setattr(editor.QFileDialog, "getOpenFileName", staticmethod(choose))
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(choose))
 
         window.choose_file()
 
@@ -156,7 +157,7 @@ class TestOpeningFiles:
         window.open_path(make_shot(tmp_path, "first.png"))
         second = make_shot(tmp_path, "second.png")
         monkeypatch.setattr(
-            editor.QFileDialog, "getOpenFileName", staticmethod(lambda *a: (str(second), ""))
+            QFileDialog, "getOpenFileName", staticmethod(lambda *a: (str(second), ""))
         )
 
         press(window.current_page, Qt.Key.Key_O, Qt.KeyboardModifier.ControlModifier)
@@ -213,7 +214,7 @@ class TestAPageInTheWindow:
     def test_an_unsaved_edit_is_marked_in_the_title_and_on_its_tile(self, window, tmp_path):
         window.open_path(make_shot(tmp_path))
         page = window.pages[0]
-        tile = window._page_tiles[page]
+        tile = window.sidebar.page_tiles[page]
         assert window.unsaved_label.text() == "" and not tile.unsaved
 
         edit(page)
@@ -282,7 +283,7 @@ class TestClosingAFile:
         window.open_path(make_shot(tmp_path, "a.png"))
         window.open_path(make_shot(tmp_path, "b.png"))
 
-        window._page_tiles[window.pages[0]].close_button.click()
+        window.sidebar.page_tiles[window.pages[0]].close_button.click()
 
         assert [page.windowTitle() for page in window.pages] == ["b.png"]
 
@@ -290,11 +291,11 @@ class TestClosingAFile:
         path = make_shot(tmp_path)
         saved.append(path)
         window.open_path(path)
-        assert window._recent_tiles == {}
+        assert window.sidebar.recent_tiles == {}
 
         window.close_page(window.pages[0])
 
-        assert list(window._recent_tiles) == [path]
+        assert list(window.sidebar.recent_tiles) == [path]
 
 
 class TestClosingTheWindow:
@@ -337,18 +338,18 @@ class TestTheFileList:
         paths = [make_shot(tmp_path, "a.png"), make_shot(tmp_path, "b.png")]
         saved.extend(paths)
         window.refresh_recent()
-        assert list(window._recent_tiles) == paths
+        assert list(window.sidebar.recent_tiles) == paths
 
         window.open_path(paths[0])
 
-        assert list(window._recent_tiles) == [paths[1]]
+        assert list(window.sidebar.recent_tiles) == [paths[1]]
 
     def test_a_click_on_a_recent_file_opens_it(self, window, saved, tmp_path):
         path = make_shot(tmp_path)
         saved.append(path)
         window.refresh_recent()
 
-        QTest.mouseClick(window._recent_tiles[path], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.sidebar.recent_tiles[path], Qt.MouseButton.LeftButton)
         QApplication.processEvents()
 
         assert [page.document_path for page in window.pages] == [path]
@@ -358,21 +359,21 @@ class TestTheFileList:
         window.open_path(make_shot(tmp_path, "b.png"))
         first = window.pages[0]
 
-        QTest.mouseClick(window._page_tiles[first], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(window.sidebar.page_tiles[first], Qt.MouseButton.LeftButton)
 
         assert window.current_page is first
-        assert window._page_tiles[first].isChecked()
-        assert not window._page_tiles[window.pages[1]].isChecked()
+        assert window.sidebar.page_tiles[first].isChecked()
+        assert not window.sidebar.page_tiles[window.pages[1]].isChecked()
 
     def test_an_open_files_tile_outlives_a_rebuild(self, window, saved, tmp_path):
         window.open_path(make_shot(tmp_path))
-        tile = window._page_tiles[window.pages[0]]
+        tile = window.sidebar.page_tiles[window.pages[0]]
 
         saved.append(make_shot(tmp_path, "new.png"))
         window.refresh_recent()
         QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
-        assert window._page_tiles[window.pages[0]] is tile
+        assert window.sidebar.page_tiles[window.pages[0]] is tile
         assert tile.text() == "shot.png"
 
     def test_a_recording_gets_a_picture_once_a_frame_is_decoded(
@@ -382,12 +383,12 @@ class TestTheFileList:
         saved.append(clip)
         window.open_path(clip)
         page = window.pages[0]
-        assert not window._page_tiles[page].has_picture
+        assert not window.sidebar.page_tiles[page].has_picture
 
         page.canvas.set_frame(make_image(320, 180))
         page.pictureReady.emit()
 
-        assert window._page_tiles[page].has_picture
+        assert window.sidebar.page_tiles[page].has_picture
         # And in Recent once it is closed.
         assert history.saved_thumbnail(clip) is not None
 
@@ -404,11 +405,11 @@ class TestTheFileList:
     def test_a_save_as_renames_its_tile(self, window, tmp_path):
         window.add(ReviewWindow(make_image()))
         page = window.pages[0]
-        assert window._page_tiles[page].text() == "Unsaved snip"
+        assert window.sidebar.page_tiles[page].text() == "Unsaved snip"
 
         page.set_title("named.png")
 
-        assert window._page_tiles[page].text() == "named.png"
+        assert window.sidebar.page_tiles[page].text() == "named.png"
         assert window.title_label.text() == "named.png"
 
 
