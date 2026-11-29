@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Collection
 
 from .. import log
 
@@ -48,6 +49,15 @@ def _parsed_config(text: str) -> dict:
     Raises `ValueError` for one that is not JSON."""
     document = json.loads(text)
     return document if isinstance(document, dict) else {}
+
+
+def read_choice(
+    key: str, choices: Collection[str], default: str, config_dir: Path | None = None
+) -> str:
+    """One key that names one of `choices`, or `default` where the document
+    holds anything else -- a list or an object, in one edited by hand."""
+    stored = read(config_dir).get(key)
+    return stored if isinstance(stored, str) and stored in choices else default
 
 
 def write(key: str, value, config_dir: Path | None = None) -> bool:

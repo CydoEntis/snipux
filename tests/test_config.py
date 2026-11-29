@@ -1,12 +1,15 @@
 """`config.json`: what each setting reads back as, and what a bad one does."""
 
+import importlib
+import inspect
 import json
 import os
+import pkgutil
 from pathlib import Path
 
 import pytest
 
-from snipux import setup_desktop
+from snipux import config, setup_desktop
 from snipux.config import store
 from snipux.design import tokens
 
@@ -489,6 +492,8 @@ class TestLastRegionPersistence:
             '{"last_region": [1, 2, 0, 400]}',      # nothing can be captured from it
             '{"last_region": [1, 2, 640, -480]}',   # nor from a negative extent
             '{"last_region": [true, true, true, true]}',  # bool is an int subclass
+            '{"last_region": [1, 2, Infinity, 4]}',
+            '{"last_region": [NaN, 2, 3, 4]}',
         ],
     )
     def test_an_entry_that_is_not_a_rectangle_leaves_the_mode_unavailable(
@@ -839,9 +844,12 @@ class TestRecordingFrameRatePersistence:
 
         assert setup_desktop.load_recording_frame_rate(tmp_path) == 24
 
-    def test_a_non_int_stored_value_falls_back_rather_than_being_trusted(self, tmp_path):
+    @pytest.mark.parametrize("stored", ['"fast"', "true", "0", "-30", "1e9", "1" + "0" * 40])
+    def test_what_is_not_a_frame_rate_falls_back_rather_than_being_trusted(
+        self, tmp_path, stored
+    ):
         setup_desktop.config_path(tmp_path).parent.mkdir(parents=True, exist_ok=True)
-        setup_desktop.config_path(tmp_path).write_text('{"recording_frame_rate": "fast"}')
+        setup_desktop.config_path(tmp_path).write_text(f'{{"recording_frame_rate": {stored}}}')
 
         assert (
             setup_desktop.load_recording_frame_rate(tmp_path)
@@ -977,3 +985,58 @@ class TestStyleDefaultsPersistence:
         setup_desktop.save_tool_defaults({"pen": {"size": 12}}, tmp_path)
 
         assert setup_desktop.load_style_defaults(tmp_path) == ("#ff8800", {"pen": {"size": 12}})
+
+
+class TestAFileEditedByHand:
+    """Any value under any key: a setting that makes no sense is its default,
+    and reading the others goes on working."""
+
+    KEYS = (
+        "after_capture", "bar_position", "default_ink", "default_tool",
+        "editor_sidebar", "filename_pattern", "hide_sensitive",
+        "hints_enabled", "instant_saves", "integration_revision",
+        "integration_target", "last_region", "last_tool", "recent_captures",
+        "recording_after", "recording_audio", "recording_draw_cursor",
+        "recording_filename_pattern", "recording_folder",
+        "recording_frame_rate", "remember_tool", "reuse_last_region",
+        "save_folder", "setup_complete", "shortcut", "tool_defaults",
+        "tray_toggles", "update_checked_on", "watermark_backing",
+        "watermark_color", "watermark_font", "watermark_image",
+        "watermark_kind", "watermark_text",
+    )
+    VALUES = (
+        "null", "true", "0", "-1", "1.5", "NaN", "Infinity", "1" + "0" * 40,
+        '""', '"\\u0000"', "[]", '["a"]', "[[]]", "[NaN, NaN, NaN, NaN]",
+        "{}", '{"a": []}', '{"monitor": [], "spot": [[], []]}',
+    )
+
+    @staticmethod
+    def _loaders():
+        modules = [
+            importlib.import_module(f"snipux.config.{found.name}")
+            for found in pkgutil.iter_modules(config.__path__)
+        ]
+        return [
+            function
+            for module in modules
+            for name, function in inspect.getmembers(module, inspect.isfunction)
+            if name.startswith("load_") and function.__module__ == module.__name__
+        ]
+
+    @pytest.mark.parametrize("value", VALUES)
+    def test_no_value_stops_a_setting_being_read(self, tmp_path, value):
+        loaders = self._loaders()
+        assert len(loaders) > 30
+        for key in self.KEYS:
+            (tmp_path / "config.json").write_text(f'{{"{key}": {value}}}')
+            for load in loaders:
+                load(config_dir=tmp_path)
+
+    def test_a_setting_of_the_wrong_kind_is_its_default(self, tmp_path):
+        (tmp_path / "config.json").write_text(
+            '{"after_capture": [], "recording_after": {}, "recording_audio": ["mic"]}'
+        )
+
+        assert setup_desktop.load_after_capture(tmp_path) == tokens.AFTER_DEFAULT
+        assert setup_desktop.load_recording_after(tmp_path) == tokens.RECORD_AFTER_DEFAULT
+        assert setup_desktop.load_recording_audio(tmp_path) == tokens.AUDIO_DEFAULT

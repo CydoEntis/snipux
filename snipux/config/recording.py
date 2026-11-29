@@ -7,15 +7,19 @@ from pathlib import Path
 from ..design import tokens
 from . import store
 
+# No screen is refreshed faster, and no recorder takes more.
+_FASTEST_FRAME_RATE = 240
+
 
 def load_recording_after(config_dir: Path | None = None) -> str:
     """The destination a recording defaults to -- what the chooser's record
     side opens on, rather than a constant it could only be changed away
     from per-capture.
     """
-    stored = store.read(config_dir).get("recording_after")
     valid = {identifier for identifier, _label, _note in tokens.RECORDING_AFTER}
-    return stored if stored in valid else tokens.RECORD_AFTER_DEFAULT
+    return store.read_choice(
+        "recording_after", valid, tokens.RECORD_AFTER_DEFAULT, config_dir
+    )
 
 
 def save_recording_after(after: str, config_dir: Path | None = None) -> bool:
@@ -33,7 +37,10 @@ def load_recording_frame_rate(config_dir: Path | None = None) -> int:
     "nothing stored yet" shape as `load_filename_pattern`.
     """
     stored = store.read(config_dir).get("recording_frame_rate")
-    return stored if isinstance(stored, int) else tokens.RECORDING_FRAME_RATE_DEFAULT
+    is_rate = isinstance(stored, int) and not isinstance(stored, bool)
+    if is_rate and 0 < stored <= _FASTEST_FRAME_RATE:
+        return stored
+    return tokens.RECORDING_FRAME_RATE_DEFAULT
 
 
 def save_recording_frame_rate(frame_rate: int, config_dir: Path | None = None) -> bool:
@@ -50,9 +57,8 @@ def load_recording_audio(config_dir: Path | None = None) -> str:
     away from sound each time, and a recording made without them was
     silent with nothing to be done about it afterwards.
     """
-    stored = store.read(config_dir).get("recording_audio")
     known = {identifier for identifier, *_ in tokens.AUDIO_SOURCES}
-    return stored if stored in known else tokens.AUDIO_DEFAULT
+    return store.read_choice("recording_audio", known, tokens.AUDIO_DEFAULT, config_dir)
 
 
 def save_recording_audio(source: str, config_dir: Path | None = None) -> bool:

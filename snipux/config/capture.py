@@ -24,10 +24,12 @@ def load_after_capture(config_dir: Path | None = None) -> str:
     without ever showing one, are both changes to the core flow, and an
     upgrading user who never asked for either should not get one.
     """
-    stored = store.read(config_dir).get("after_capture")
-    stored = _AFTER_CAPTURE_RENAMES.get(stored, stored)
     valid = {identifier for identifier, _label, _note in tokens.AFTER_CAPTURE}
-    return stored if stored in valid else tokens.AFTER_DEFAULT
+    stored = store.read_choice(
+        "after_capture", valid | set(_AFTER_CAPTURE_RENAMES), tokens.AFTER_DEFAULT,
+        config_dir,
+    )
+    return _AFTER_CAPTURE_RENAMES.get(stored, stored)
 
 
 def save_after_capture(value: str, config_dir: Path | None = None) -> bool:
@@ -100,7 +102,11 @@ def load_last_region(config_dir: Path | None = None) -> tuple[int, int, int, int
         return None
     if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in stored):
         return None
-    x, y, width, height = (int(value) for value in stored)
+    try:
+        x, y, width, height = (int(value) for value in stored)
+    except (ValueError, OverflowError):
+        # NaN and Infinity, which Python's JSON reads.
+        return None
     if width <= 0 or height <= 0:
         return None
     return x, y, width, height
