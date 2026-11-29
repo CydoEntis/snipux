@@ -562,7 +562,7 @@ that moves mid-recording; there's no window-following in the API to build it on.
 |---|---|---|---|
 | Backend | GNOME Shell D-Bus | `gpu-screen-recorder` | Qt `QScreenCapture` |
 | Container | WebM — GNOME Shell picks it | MP4 | MP4 |
-| Audio | System sound or mic with system `ffmpeg` | System sound or mic directly | Mic |
+| Audio | System sound or mic with system `ffmpeg` | System sound or mic directly | System sound or mic |
 | Pause | Yes, with system `ffmpeg` to join pieces | Not yet | Yes |
 | Frame rate | Up to 30fps | Configured frame rate | ~30fps ceiling |
 

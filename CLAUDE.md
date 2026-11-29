@@ -33,8 +33,9 @@ Linux and Windows, at full feature parity. macOS is out of scope for now.
 - **Windows** (10 2004+ / 11) is implemented and has been driven for real
   (SNX-85/86 and after). `snipux/platform/windows/` is a real
   implementation: desktop integration through COM `IShellLinkW`
-  shortcuts, `RegisterHotKey` for the global hotkey, and the
-  `QScreenCapture` capture/recording registries. `default_save_folder` is
+  shortcuts, `RegisterHotKey` for the global hotkey, the
+  `QScreenCapture` capture/recording registries, and WASAPI loopback for
+  the computer's own sound (written, never run there). `default_save_folder` is
   the one operation still raising `UnimplementedPlatformError`. What has
   *not* been watched there is listed in TODO.md, "Windows: four jobs" —
   treat that list as current, not the code's apparent completeness.
@@ -67,7 +68,8 @@ snipux/
   capture/      Frame, the backend registry, a file per backend, and
                 geometry/, which says where the windows on the desktop are
   recording/    its twin for video: options, registry, GPU Screen Recorder,
-                gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/
+                gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
+                whose sound/ is the computer's own sound
   dbus.py       jeepney, loaded only when something asks for a connection
   overlay/      the frozen-frame overlay. window.py wires and routes Qt
                 events; part.py is the base of its collaborators: selection,

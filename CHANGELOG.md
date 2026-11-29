@@ -13,6 +13,11 @@ use it; the commit history has the detail.
   version you had is put back and Snipux tells you. The version you are on now
   still has to be replaced by hand once: quit Snipux, then download the new
   `snipux.exe` and run it.
+- **Record what the computer plays, on Windows.** Pick System from the audio
+  menu on the recording bar and the sound you hear goes into the recording with
+  the picture, with nothing to install. It follows you to headphones plugged in
+  halfway. If there is nothing to listen to the recording goes on without it,
+  and you are told.
 
 ### Fixed
 

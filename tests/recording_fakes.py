@@ -181,9 +181,13 @@ class FakeCaptureSession:
         self.video_sink = None
         self.video_frame_input = None
         self.audio_input = None
+        self.audio_buffer_input = None
 
     def setAudioInput(self, audio_input):
         self.audio_input = audio_input
+
+    def setAudioBufferInput(self, audio_buffer_input):
+        self.audio_buffer_input = audio_buffer_input
 
     def setScreenCapture(self, screen_capture):
         self.screen_capture = screen_capture
@@ -210,6 +214,7 @@ class FakeVideoFrameInput:
 
     def sendVideoFrame(self, frame):
         self.sent_frames.append(frame)
+        return True
 
 
 class FakeThread(QThread):

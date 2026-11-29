@@ -19,10 +19,11 @@ from snipux import platform
 from . import stopping
 from ..backend import RecordingBackend
 from ..mp4 import mp4_is_finalised
-from ..options import AUDIO_MIC, AUDIO_OFF
+from ..options import AUDIO_MIC, AUDIO_OFF, AUDIO_SYSTEM
 from .full_screen import FullScreenPipeline
-from .pipeline import Destination, Factories, Pipeline
+from .pipeline import Audio, Destination, Factories, Pipeline
 from .region import RegionPipeline
+from .sound import SystemSound
 
 
 def _default_microphone() -> QAudioInput:
@@ -82,6 +83,7 @@ class WindowsRecorderBackend(RecordingBackend):
         video_frame_input_factory=QVideoFrameInput,
         thread_factory=QThread,
         audio_input_factory=None,
+        system_sound_factory=SystemSound,
         finalised_check=None,
         finalise_timeout_seconds: float = 2.0,
         stop_timeout_seconds: float = 10.0,
@@ -95,6 +97,7 @@ class WindowsRecorderBackend(RecordingBackend):
             thread=thread_factory,
         )
         self._audio_input_factory = audio_input_factory or _default_microphone
+        self._system_sound_factory = system_sound_factory
         # What says the file stop() is about to hand back is whole, and how
         # long a recorder that has already stopped is given to make it so
         # -- see stopping.py. Injected like the factories above: a
@@ -113,6 +116,8 @@ class WindowsRecorderBackend(RecordingBackend):
 
         # The recording in progress, if there is one.
         self._pipeline: Pipeline | None = None
+        # The last recording's, kept past its end for `take_warning`.
+        self._system_sound: SystemSound | None = None
 
         # Failures reported *after* start() returned. Both pipelines
         # check this list once, immediately after record(), which catches
@@ -150,8 +155,8 @@ class WindowsRecorderBackend(RecordingBackend):
             media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
         return media_format
 
-    def _build_audio_input(self):
-        """The `QAudioInput` for `audio_source`, or None for no audio.
+    def _build_audio(self) -> Audio:
+        """What `audio_source` is recorded from.
 
         Raises rather than quietly recording without sound: the bar greys a
         source this machine cannot record (`Platform.
@@ -159,7 +164,9 @@ class WindowsRecorderBackend(RecordingBackend):
         something upstream went wrong, and a silent file would hide it.
         """
         if self.audio_source == AUDIO_OFF:
-            return None
+            return Audio()
+        if self.audio_source == AUDIO_SYSTEM:
+            return Audio(system=self._system_sound_factory())
         if self.audio_source != AUDIO_MIC:
             raise RuntimeError(
                 f"qt-native: cannot record {self.audio_source!r} audio on Windows"
@@ -167,7 +174,7 @@ class WindowsRecorderBackend(RecordingBackend):
         audio_input = self._audio_input_factory()
         if audio_input.device().isNull():
             raise RuntimeError("qt-native: no microphone to record from")
-        return audio_input
+        return Audio(microphone=audio_input)
 
     def start(self, rect: QRectF | None, path: str) -> str:
         """Returns `path` unchanged: unlike GNOME, `QMediaRecorder` writes
@@ -181,15 +188,19 @@ class WindowsRecorderBackend(RecordingBackend):
         return path
 
     def _build_pipeline(self, rect: QRectF | None, path: str) -> Pipeline:
-        audio_input = self._build_audio_input()
+        audio = self._build_audio()
+        self._system_sound = audio.system
         destination = Destination(path, self._media_format())
         if rect is None:
             return FullScreenPipeline(
-                self._factories, destination, audio_input, self._errors
+                self._factories, destination, audio, self._errors
             )
         return RegionPipeline(
-            rect, self._factories, destination, audio_input, self._errors
+            rect, self._factories, destination, audio, self._errors
         )
+
+    def take_warning(self) -> str | None:
+        return None if self._system_sound is None else self._system_sound.take_warning()
 
     def pause(self) -> bool:
         """Pause the recording in progress and report whether it actually

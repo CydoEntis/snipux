@@ -15,6 +15,7 @@ from . import (
     foreground,
     integration,
     launcher,
+    loopback,
     message_box,
     stable_copy,
     updates,
@@ -22,6 +23,7 @@ from . import (
 )
 from .. import windows_ocr, windows_portable
 from ..base import Platform, UnimplementedPlatformError, UpdateError
+from ..base.sound import SoundSource
 from .folders import portable_exe_path
 from .hotkey import GlobalHotkey
 from .shell_link import APP_USER_MODEL_ID
@@ -240,17 +242,18 @@ class WindowsPlatform(Platform):
         return recording.build_windows_registry()
 
     def audio_source_unavailable_reason(self, source: str) -> str:
-        """The microphone is `QAudioInput` on the default input device, so
-        it is available exactly when Windows has one. Desktop sound is not
-        available at all: capturing it needs WASAPI loopback, which Qt does
-        not expose, and reaching it without Qt would mean a COM audio
-        client written by hand -- a separate piece of work.
+        """Each is available exactly when Windows has a device for it: the
+        microphone is `QAudioInput` on the default input, and the computer's
+        sound is WASAPI loopback (`loopback.py`) on the default output.
         """
-        if source == recording.AUDIO_SYSTEM:
-            return "Recording desktop sound isn't supported on Windows yet"
+        if source == recording.AUDIO_SYSTEM and QMediaDevices.defaultAudioOutput().isNull():
+            return "No speakers or headphones found"
         if source == recording.AUDIO_MIC and QMediaDevices.defaultAudioInput().isNull():
             return "No microphone found"
         return ""
+
+    def open_computer_sound(self) -> SoundSource:
+        return loopback.LoopbackSource()
 
     def can_pin(self) -> bool:
         """True: Windows lets a client place its own window at a given rect

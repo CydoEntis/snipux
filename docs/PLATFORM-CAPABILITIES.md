@@ -24,7 +24,8 @@ keylogging. The only network is the row above: a daily check for a newer
 release, and a download only if the user clicks Update. Report a problem
 hands a URL to the browser and sends nothing from snipux. Nothing installs
 itself. The microphone is used only
-when the user picks Mic for a recording. The
+when the user picks Mic for a recording, and what the computer plays is
+heard only when they pick System, while it records. The
 global hotkey registers one chord; snipux does not see other keystrokes.
 
 ## Linux
@@ -56,7 +57,8 @@ top there.
 | --- | --- | --- |
 | `QScreenCapture` (QtMultimedia) | the one-shot grab | Nothing. |
 | `QScreenCapture` -> `QMediaRecorder` | recording, pause/resume | Windows' own recording indicator. H.264 video. No cursor option -- the pointer is never in the file, so the chooser row's pointer flag and the Settings switch are both greyed with that reason. |
-| `QAudioInput` (default input device) | Mic audio in a recording | Only when the user picks Mic; each recording starts Muted. Windows may ask for microphone access. System (desktop) sound is greyed: Qt cannot capture it. |
+| `QAudioInput` (default input device) | Mic audio in a recording | Only when the user picks Mic; each recording starts Muted. Windows may ask for microphone access. |
+| WASAPI loopback: COM `IMMDeviceEnumerator` / `IAudioClient` / `IAudioCaptureClient` (raw `ctypes`) on the default output device -> `QAudioBufferInput` | System sound in a recording | Only when the user picks System, and only while recording. Hears every app, as the speakers do. No permission is asked for and nothing is installed; Windows shows no indicator for it. Greyed when there is no output device. |
 | `user32.RegisterHotKey` / `UnregisterHotKey` | the global shortcut | One chord (`MOD_NOREPEAT`). |
 | `user32.SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` | keeping snipux's own bars out of a recording | Nothing. Windows 10 2004+. |
 | `kernel32.AttachConsole` | printing `--help`/`--update` output from the windowless launcher | Nothing. |

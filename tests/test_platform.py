@@ -26,9 +26,11 @@ from snipux.platform import (
     UnimplementedPlatformError,
     windows,
 )
+from snipux.platform.base.sound import SoundLost
 from snipux.platform.windows import (
     editor_entry,
     launcher as launcher_module,
+    loopback,
     shell_link,
 )
 
@@ -286,10 +288,28 @@ class TestAudioSourceAvailability:
         assert linux_platform.audio_source_unavailable_reason("system") == ""
         assert linux_platform.audio_source_unavailable_reason("mic") == ""
 
-    def test_windows_never_offers_desktop_sound(self):
-        assert windows.WindowsPlatform().audio_source_unavailable_reason(
+    @pytest.mark.parametrize("missing", [True, False])
+    def test_windows_offers_its_own_sound_when_there_is_an_output(self, monkeypatch, missing):
+        monkeypatch.setattr(
+            QMediaDevices, "defaultAudioOutput",
+            staticmethod(lambda: SimpleNamespace(isNull=lambda: missing)),
+        )
+
+        reason = windows.WindowsPlatform().audio_source_unavailable_reason(
             recording.AUDIO_SYSTEM
         )
+
+        assert bool(reason) is missing
+
+    def test_windows_listens_through_loopback(self, monkeypatch):
+        opened = object()
+        monkeypatch.setattr(loopback, "LoopbackSource", lambda: opened)
+
+        assert windows.WindowsPlatform().open_computer_sound() is opened
+
+    def test_elsewhere_there_is_no_sound_to_open(self):
+        with pytest.raises(SoundLost):
+            linux.LinuxPlatform().open_computer_sound()
 
     def test_windows_offers_the_mic_when_there_is_an_input_device(self, monkeypatch):
         monkeypatch.setattr(

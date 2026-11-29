@@ -300,9 +300,26 @@ post-selection flow changed and none of it has run there:
   that goes *inside* the region;
 - audio is a live control on Windows (`records_audio()` returns True
   there) and its menu has never been opened on a machine that can act on
-  it -- this is the only platform where all three sources are selectable,
-  and nothing has ever verified that choosing one changes what is
+  it -- nothing has ever verified that choosing one changes what is
   recorded;
+- **System sound (WASAPI loopback) has never run on Windows.** The COM calls
+  are tested against vtables built from the headers, and everything after
+  them against a real `QMediaRecorder` on Linux. To try by hand, with System
+  picked:
+  1. play a video with clapping or speech, record a region of it for ten
+     seconds, and check lips and sound agree;
+  2. record five silent seconds, then start music: it must start where it
+     did;
+  3. pause for ten seconds in the middle of the music and resume: the file
+     is the two halves, still in step;
+  4. plug headphones in halfway, and pull them out again;
+  5. disable every output in Sound settings mid-recording: it goes on silent
+     and says so within three seconds; enable one again and the sound is back;
+  6. set the output to 44.1 kHz, then to 5.1 or 7.1, under its Advanced
+     settings, and record each;
+  7. record for half an hour and check the sound has not drifted;
+  8. with no output device at all, System is greyed with "No speakers or
+     headphones found";
 - stopping leaves the bar up for six seconds with a summary and Discard;
 - **pause/resume (#87) has never run against a real recorder.** Tests
   cover both paths with faked frames and a faked `QMediaRecorder`, but
