@@ -43,27 +43,27 @@ class Handle(Enum):
     RIGHT = "right"
 
 
-_CORNER_HANDLES = (
+CORNER_HANDLES = (
     Handle.TOP_LEFT,
     Handle.TOP_RIGHT,
     Handle.BOTTOM_LEFT,
     Handle.BOTTOM_RIGHT,
 )
-_EDGE_HANDLES = (Handle.TOP, Handle.BOTTOM, Handle.LEFT, Handle.RIGHT)
+EDGE_HANDLES = (Handle.TOP, Handle.BOTTOM, Handle.LEFT, Handle.RIGHT)
 
 # Which edge(s) a handle drags. A corner handle frees the two perpendicular
 # edges that meet at it; an edge handle frees just its own. Every other edge
 # is the anchor for that handle's drag and is never written during it -- this
 # is what "the opposite edge/corner stays anchored" (the re-framing
 # acceptance criteria) reduces to in _resize_selection below.
-_LEFT_HANDLES = (Handle.TOP_LEFT, Handle.BOTTOM_LEFT, Handle.LEFT)
-_RIGHT_HANDLES = (Handle.TOP_RIGHT, Handle.BOTTOM_RIGHT, Handle.RIGHT)
-_TOP_HANDLES = (Handle.TOP_LEFT, Handle.TOP_RIGHT, Handle.TOP)
-_BOTTOM_HANDLES = (Handle.BOTTOM_LEFT, Handle.BOTTOM_RIGHT, Handle.BOTTOM)
+LEFT_HANDLES = (Handle.TOP_LEFT, Handle.BOTTOM_LEFT, Handle.LEFT)
+RIGHT_HANDLES = (Handle.TOP_RIGHT, Handle.BOTTOM_RIGHT, Handle.RIGHT)
+TOP_HANDLES = (Handle.TOP_LEFT, Handle.TOP_RIGHT, Handle.TOP)
+BOTTOM_HANDLES = (Handle.BOTTOM_LEFT, Handle.BOTTOM_RIGHT, Handle.BOTTOM)
 
 # nwse-resize / nesw-resize on corners, ns-resize / ew-resize on edges, per
 # the README's "Selection frame" section.
-_HANDLE_CURSORS = {
+HANDLE_CURSORS = {
     Handle.TOP_LEFT: Qt.CursorShape.SizeFDiagCursor,
     Handle.BOTTOM_RIGHT: Qt.CursorShape.SizeFDiagCursor,
     Handle.TOP_RIGHT: Qt.CursorShape.SizeBDiagCursor,
@@ -200,10 +200,10 @@ def handle_at(selection: QRectF, pos: QPointF) -> Handle | None:
     hit target and an edge handle's rect into overlap, and the corner
     bracket is the more specific, visually on-top target of the two.
     """
-    for handle in _CORNER_HANDLES:
+    for handle in CORNER_HANDLES:
         if corner_hit_rect(selection, handle).contains(pos):
             return handle
-    for handle in _EDGE_HANDLES:
+    for handle in EDGE_HANDLES:
         if edge_handle_rect(selection, handle).contains(pos):
             return handle
     return None

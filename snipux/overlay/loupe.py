@@ -34,7 +34,7 @@ LOUPE_OFFSET = QPointF(20.0, 20.0)
 LOUPE_CROSSHAIR_COLOR = QColor(255, 0, 0)
 
 
-def _hex_of(colour: QColor) -> str:
+def hex_of(colour: QColor) -> str:
     """`colour` as a lowercase `#rrggbb` string -- the eyedropper's own
     format, spelled out explicitly rather than trusted to `QColor.name()`,
     whose case is a Qt implementation detail this ticket's "lowercase" is

@@ -80,11 +80,12 @@ from snipux.overlay import (
     loupe,
     monitors,
     open_overlay,
+    selectionframe,
     watermarking,
     window,
 )
 from snipux.overlay.desk import Desk
-from snipux.overlay.selectionframe import Handle, _HANDLE_CURSORS
+from snipux.overlay.selectionframe import Handle, HANDLE_CURSORS
 from snipux.overlaychrome import DelayCountdown, HintHUD, Toast
 from snipux.popovers import (
     CaptureModePopover,
@@ -396,30 +397,30 @@ class TestOverlayWindowMarks:
         overlay = OverlayWindow(frame)
         mark = self._mark((30, 30), (50, 50))
 
-        overlay.add_mark(mark)
+        overlay.ink.add(mark)
 
         # Same object, same points -- add_mark never rewrites them relative
         # to the selection, which is the whole point of this coordinate
         # convention per the class/module docstrings.
-        assert overlay.marks == (mark,)
-        assert overlay.marks[0].start == QPointF(30, 30)
+        assert overlay.ink.marks == (mark,)
+        assert overlay.ink.marks[0].start == QPointF(30, 30)
 
     def test_marks_is_a_snapshot_not_a_view_of_the_live_list(self):
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
         overlay = OverlayWindow(frame)
-        overlay.add_mark(self._mark((0, 0), (10, 10)))
+        overlay.ink.add(self._mark((0, 0), (10, 10)))
 
-        snapshot = overlay.marks
-        overlay.add_mark(self._mark((20, 20), (30, 30)))
+        snapshot = overlay.ink.marks
+        overlay.ink.add(self._mark((20, 20), (30, 30)))
 
         assert len(snapshot) == 1  # unaffected by the add_mark() call after it
-        assert len(overlay.marks) == 2
+        assert len(overlay.ink.marks) == 2
 
     def test_paints_a_mark_inside_the_selection(self):
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(self._mark((20, 20), (80, 80)))
+        overlay.ink.add(self._mark((20, 20), (80, 80)))
 
         rendered = overlay.grab().toImage()
 
@@ -429,7 +430,7 @@ class TestOverlayWindowMarks:
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(100, 100, 50, 50))
-        overlay.add_mark(self._mark((10, 10), (30, 30)))
+        overlay.ink.add(self._mark((10, 10), (30, 30)))
 
         rendered = overlay.grab().toImage()
 
@@ -444,7 +445,7 @@ class TestOverlayWindowMarks:
         overlay.set_selection(QRect(100, 100, 50, 50))
         # Below the band the chips take inside a selection that starts at
         # the top of its monitor, which this one grows into.
-        overlay.add_mark(self._mark((10, 50), (30, 70)))
+        overlay.ink.add(self._mark((10, 50), (30, 70)))
         overlay.grab()  # one paint pass while hidden by the narrow selection
 
         overlay.set_selection(QRect(0, 0, 200, 200))
@@ -461,7 +462,7 @@ class TestOverlayWindowMarks:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 100, 100))
         # Below the chips, which sit inside a selection at the monitor's top.
-        overlay.add_mark(self._mark((20, 50), (40, 70)))
+        overlay.ink.add(self._mark((20, 50), (40, 70)))
 
         before = pixel(overlay.grab().toImage(), 20, 60)
 
@@ -475,7 +476,7 @@ class TestOverlayWindowMarks:
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(50, 50, 100, 100))
-        overlay.add_mark(self._mark((60, 60), (90, 90)))
+        overlay.ink.add(self._mark((60, 60), (90, 90)))
 
         result = overlay.rendered_image()
 
@@ -552,7 +553,7 @@ class TestExportedStrokeWidth:
         # An upright stroke at logical x=120 either way: the line itself, or
         # the rectangle's left side.
         end = QPointF(120, 220) if kind is Line else QPointF(280, 220)
-        overlay.add_mark(
+        overlay.ink.add(
             kind(colour=self.RED, stroke_width=stroke_width, start=QPointF(120, 100), end=end)
         )
 
@@ -581,7 +582,7 @@ class TestExportedStrokeWidth:
 class TestOverlayWindowObscuringMarks:
     """SNX-63: a committed Blur/Pixelate mark used to be invisible until
     export -- `_paint_marks` skipped every `ObscuringShape` outright, with
-    a "later ticket" comment nothing ever picked up. `_base_layer_image`
+    a "later ticket" comment nothing ever picked up. `ink_painter.base_layer`
     now bakes every committed obscuring mark into Layer 1 itself, so the
     ink layer stops lying about what release does.
     """
@@ -623,18 +624,18 @@ class TestOverlayWindowObscuringMarks:
 
     def test_two_committed_spotlights_both_stay_lit_on_screen(self):
         # The live-preview twin of test_shapes.py's
-        # TestSpotlight.test_two_spotlights_both_stay_lit: `_base_layer_image`
+        # TestSpotlight.test_two_spotlights_both_stay_lit: `ink_painter.base_layer`
         # has to make the same "combine, don't stack" call `render()` does,
         # or a second spotlight redims the first one's hole the moment it
         # is committed.
         frame = make_gradient_frame(size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Spotlight(colour=QColor("#ff0000"), stroke_width=4,
                       start=QPointF(10, 10), end=QPointF(50, 50))
         )
-        overlay.add_mark(
+        overlay.ink.add(
             Spotlight(colour=QColor("#ff0000"), stroke_width=4,
                       start=QPointF(120, 120), end=QPointF(160, 160))
         )
@@ -662,7 +663,7 @@ class TestOverlayWindowObscuringMarks:
         frame = make_gradient_frame(size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Pixelate(
                 colour=QColor("#ff0000"),
                 stroke_width=4,
@@ -684,7 +685,7 @@ class TestOverlayWindowObscuringMarks:
         frame = make_gradient_frame()
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Blur(colour=QColor("#ff0000"), stroke_width=4, start=QPointF(20, 20), end=QPointF(120, 120))
         )
 
@@ -706,7 +707,7 @@ class TestOverlayWindowObscuringMarks:
         frame = make_gradient_frame(size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Pixelate(
                 colour=QColor("#ff0000"),
                 stroke_width=4,
@@ -715,7 +716,7 @@ class TestOverlayWindowObscuringMarks:
                 strength=tokens.Metric.BLUR_MIN,
             )
         )
-        mark = overlay.marks[0]
+        mark = overlay.ink.marks[0]
         low_block_width = patch // (patch // tokens.Metric.BLUR_MIN)
         row = offset + 40
         probe_a, probe_b = offset + 1, offset + low_block_width + 1
@@ -742,7 +743,7 @@ class TestOverlayWindowObscuringMarks:
         frame = make_gradient_frame()
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 100, 100))
-        overlay.add_mark(
+        overlay.ink.add(
             Blur(colour=QColor("#ff0000"), stroke_width=4, start=QPointF(20, 20), end=QPointF(60, 60))
         )
 
@@ -762,10 +763,10 @@ class TestOverlayWindowObscuringMarks:
         frame = make_gradient_frame()
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Blur(colour=QColor("#ff0000"), stroke_width=4, start=QPointF(10, 10), end=QPointF(60, 60))
         )
-        overlay.add_mark(
+        overlay.ink.add(
             Pixelate(
                 colour=QColor("#ff0000"), stroke_width=4, start=QPointF(80, 80), end=QPointF(130, 130)
             )
@@ -783,11 +784,11 @@ class TestOverlayWindowObscuringMarks:
         overlay.grab()  # first paint under the patch: bakes both marks once
         assert len(calls) == 2
 
-        overlay._in_progress_shape = Pen(
+        overlay.ink.in_progress = Pen(
             colour=QColor("#00ff00"), stroke_width=3, points=[QPointF(150, 150)]
         )
         for x in range(150, 160):
-            overlay._in_progress_shape.points.append(QPointF(x, 150))
+            overlay.ink.in_progress.points.append(QPointF(x, 150))
             overlay.grab()
 
         assert len(calls) == 2  # unchanged: the cached bake was reused every time
@@ -820,42 +821,42 @@ class TestEraserTool:
         overlay = self._overlay()
         bottom = self._mark((20, 20), (80, 80), colour=self.RED)
         top = self._mark((20, 20), (80, 80), colour=self.BLUE)  # coincides with `bottom`
-        overlay.add_mark(bottom)
-        overlay.add_mark(top)
+        overlay.ink.add(bottom)
+        overlay.ink.add(top)
         overlay.set_eraser_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 50))
 
         # Both marks sit under the click; only the last-drawn (topmost) one
         # is gone -- draw order, per the ticket, not add order coincidence.
-        assert overlay.marks == (bottom,)
+        assert overlay.ink.marks == (bottom,)
 
     def test_click_with_eraser_inactive_removes_nothing(self):
         overlay = self._overlay()
         mark = self._mark((20, 20), (80, 80))
-        overlay.add_mark(mark)
+        overlay.ink.add(mark)
         # set_eraser_active is never called: default state is inactive.
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 50))
 
-        assert overlay.marks == (mark,)
+        assert overlay.ink.marks == (mark,)
 
     def test_click_on_empty_space_with_eraser_active_removes_nothing_and_does_not_raise(self):
         overlay = self._overlay()
         mark = self._mark((20, 20), (80, 80))
-        overlay.add_mark(mark)
+        overlay.ink.add(mark)
         overlay.set_eraser_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(150, 150))
 
-        assert overlay.marks == (mark,)
+        assert overlay.ink.marks == (mark,)
 
     def test_erase_at_returns_none_on_a_miss(self):
         overlay = self._overlay()
-        overlay.add_mark(self._mark((20, 20), (80, 80)))
+        overlay.ink.add(self._mark((20, 20), (80, 80)))
 
-        assert overlay.erase_at(QPointF(150, 150)) is None
-        assert len(overlay.marks) == 1
+        assert overlay.ink.erase_at(QPointF(150, 150)) is None
+        assert len(overlay.ink.marks) == 1
 
     def test_erase_at_leaves_undo_available(self):
         # SNX-70: erasing used to land in its own private slot
@@ -863,11 +864,11 @@ class TestEraserTool:
         # reached -- can_undo staying False right after an erase was the
         # bug. See TestUndoRedoClear for the full undo/redo round trip.
         overlay = self._overlay()
-        overlay.add_mark(self._mark((20, 20), (80, 80)))
+        overlay.ink.add(self._mark((20, 20), (80, 80)))
 
-        overlay.erase_at(QPointF(20, 50))
+        overlay.ink.erase_at(QPointF(20, 50))
 
-        assert overlay.can_undo
+        assert overlay.ink.can_undo
 
     @pytest.mark.parametrize(
         "mark, hit_point",
@@ -891,12 +892,12 @@ class TestEraserTool:
         # SNX-64 restored Ellipse and Line: the eraser reaches their marks
         # through the overlay, not only through shapes.py's own hit tests.
         overlay = self._overlay()
-        overlay.add_mark(mark)
+        overlay.ink.add(mark)
         overlay.set_eraser_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=hit_point)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_cursor_is_a_pointer_over_the_selection_while_the_eraser_is_active(self):
         overlay = self._overlay(selection=QRect(50, 50, 100, 80))
@@ -916,7 +917,7 @@ class TestEyedropperTool:
     fractionally-scaled monitor (GNOME's common 1.5x) would otherwise hide.
     `pick_color_at` is `OverlayWindow.copy()`'s own shape -- clipboard, then
     toast -- but for one pixel's hex instead of the whole selection's image,
-    and (per the ticket's "it creates no mark") never touches `_mark_store`.
+    and (per the ticket's "it creates no mark") never touches `ink.store`.
     """
 
     MARKER = QColor(0, 255, 0)
@@ -931,7 +932,7 @@ class TestEyedropperTool:
         overlay = self._overlay()
         overlay.desk.frame.image.setPixelColor(40, 60, self.MARKER)
 
-        assert overlay.color_at(QPointF(40, 60)) == self.MARKER
+        assert overlay.eyedropper.color_at(QPointF(40, 60)) == self.MARKER
 
     def test_color_at_reads_the_correct_image_pixel_under_1_5x_scaling(self):
         # Image is 1.5x logical size -- GNOME's common fractional-scaling
@@ -945,7 +946,7 @@ class TestEyedropperTool:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
 
-        assert overlay.color_at(QPointF(100, 100)) == self.MARKER
+        assert overlay.eyedropper.color_at(QPointF(100, 100)) == self.MARKER
         # The bug this guards against: image-pixel (100, 100) -- what a
         # naive "point used as an image index" read would return instead --
         # is still the base colour, never the marker.
@@ -958,7 +959,7 @@ class TestEyedropperTool:
         )
         overlay = self._overlay()
         overlay.desk.frame.image.fill(QColor(0x3B, 0x82, 0xF6))  # the ticket's own #3b82f6
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
 
@@ -979,21 +980,21 @@ class TestEyedropperTool:
     def test_the_tool_stays_active_after_a_click(self, monkeypatch):
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
 
-        assert overlay._eyedropper_active is True
+        assert overlay.eyedropper.active is True
 
     def test_a_click_adds_nothing_to_the_undo_stack_or_marks(self, monkeypatch):
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
 
-        assert overlay.marks == ()
-        assert overlay.can_undo is False
+        assert overlay.ink.marks == ()
+        assert overlay.ink.can_undo is False
 
     def test_pick_color_at_never_calls_add_mark(self, monkeypatch):
         # Belt and suspenders on top of the undo-stack check above: nothing
@@ -1001,15 +1002,15 @@ class TestEyedropperTool:
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
         calls = []
         overlay = self._overlay()
-        monkeypatch.setattr(overlay, "add_mark", lambda mark: calls.append(mark))
+        monkeypatch.setattr(overlay.ink, "add", lambda mark: calls.append(mark))
 
-        overlay.pick_color_at(QPointF(50, 50))
+        overlay.eyedropper.pick_at(QPointF(50, 50))
 
         assert calls == []
 
     def test_cursor_is_a_pointer_over_the_selection_while_the_eyedropper_is_active(self):
         overlay = self._overlay(selection=QRect(50, 50, 100, 80))
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
@@ -1051,12 +1052,12 @@ class TestEyedropperLoupeClearsTheChrome:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(selection or QRect(100, 100, 600, 400))
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         assert overlay.bar.isVisible()
         return overlay
 
     def _rects(self, overlay, cursor):
-        return overlay._eyedropper_rects(QPointF(cursor), overlay.color_at(QPointF(cursor)))
+        return overlay.eyedropper.rects(QPointF(cursor))
 
     def test_just_above_the_bar_the_loupe_and_chip_clear_it(self):
         overlay = self._overlay()
@@ -1076,7 +1077,7 @@ class TestEyedropperLoupeClearsTheChrome:
         box, readout = self._rects(overlay, cursor)
 
         assert box.topLeft() == cursor + loupe.LOUPE_OFFSET
-        assert readout.top() == box.bottom() + overlay._EYEDROPPER_READOUT_GAP
+        assert readout.top() == box.bottom() + loupe.READOUT_GAP
         assert readout.left() == box.left()
 
     def test_near_the_monitors_right_edge_it_flips_left(self):
@@ -1096,7 +1097,7 @@ class TestEyedropperLoupeClearsTheChrome:
         box, readout = self._rects(overlay, cursor)
 
         assert box.bottom() == cursor.y() - loupe.LOUPE_OFFSET.y()
-        assert readout.bottom() == box.top() - overlay._EYEDROPPER_READOUT_GAP
+        assert readout.bottom() == box.top() - loupe.READOUT_GAP
         assert self.MONITOR.contains(box) and self.MONITOR.contains(readout)
 
     def test_on_a_two_monitor_desk_it_stays_on_the_pointers_monitor(self):
@@ -1163,7 +1164,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
     def test_the_eyedropper_reading_beside_the_bar_fades_it(self):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
 
         _send_move(overlay, self._just_above(overlay.bar))
 
@@ -1173,7 +1174,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
     def test_moving_away_brings_the_bar_back(self):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         _send_move(overlay, self._just_above(overlay.bar))
 
         _send_move(overlay, QPoint(100, 100))
@@ -1183,16 +1184,16 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
     def test_disarming_the_eyedropper_brings_the_bar_back(self):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         _send_move(overlay, self._just_above(overlay.bar))
 
-        overlay.set_eyedropper_active(False)
+        overlay.eyedropper.set_active(False)
 
         assert not overlay.is_chrome_faded(overlay.bar)
 
     def test_a_hover_elsewhere_leaves_the_bar_alone(self):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
 
         _send_move(overlay, QPoint(100, 100))
 
@@ -1207,7 +1208,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
     def test_reaching_the_bar_brings_it_back_so_it_can_be_clicked(self):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         _send_move(overlay, self._just_above(overlay.bar))
         assert overlay.is_chrome_faded(overlay.bar)
 
@@ -1230,7 +1231,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=bar.center())
 
         assert not overlay.is_chrome_faded(overlay.bar)
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_the_tool_hint_fades_too(self):
         overlay = self._overlay()
@@ -1248,7 +1249,7 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
     def test_a_pick_under_the_bar_reads_the_frame_not_the_bar(self, monkeypatch):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         under = QPointF(overlay.bar.geometry().center())
         marker = QColor(0x12, 0x34, 0x56)
         scale_x, scale_y = overlay.desk.frame_scale(overlay.rect())
@@ -1258,13 +1259,13 @@ class TestChromeFadesWhileAToolWorksUnderIt:
         calls = []
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", calls.append)
 
-        overlay.pick_color_at(under)
+        overlay.eyedropper.pick_at(under)
 
         assert calls == ["#123456"]
 
     def test_the_export_holds_no_chrome_faded_or_not(self):
         overlay = self._overlay()
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
         bar = overlay.bar.geometry()
         scale_x, scale_y = overlay.desk.frame_scale(overlay.rect())
 
@@ -1306,8 +1307,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(60, 30))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(60, 30))
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Pen)
         assert mark.points == [QPointF(20, 20), QPointF(40, 40), QPointF(60, 30)]
 
@@ -1319,8 +1320,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(50, 50))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
 
-        assert len(overlay.marks) == 1
-        assert isinstance(overlay.marks[0], Highlighter)
+        assert len(overlay.ink.marks) == 1
+        assert isinstance(overlay.ink.marks[0], Highlighter)
 
     def test_pen_stroke_with_only_a_press_and_release_is_discarded(self):
         # No mouseMoveEvent in between: the stroke never grows past its one
@@ -1331,7 +1332,7 @@ class TestDrawingTools:
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_arrow_press_move_release_commits_from_press_to_release(self):
         overlay = self._overlay()
@@ -1341,8 +1342,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Arrow)
         assert mark.start == QPointF(20, 20)
         assert mark.end == QPointF(80, 60)
@@ -1355,8 +1356,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Rectangle)
         assert mark.start == QPointF(20, 20)
         assert mark.end == QPointF(80, 60)
@@ -1390,8 +1391,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Ellipse)
         assert mark.start == QPointF(20, 20)
         assert mark.end == QPointF(80, 60)
@@ -1404,8 +1405,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Line)
         assert mark.start == QPointF(20, 20)
         assert mark.end == QPointF(80, 60)
@@ -1420,7 +1421,7 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        mark = overlay.marks[0]
+        mark = overlay.ink.marks[0]
         assert mark.colour == QColor("#38bdf8")
         assert mark.stroke_width == 9
 
@@ -1433,8 +1434,8 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Blur)
         assert not isinstance(mark, Pixelate)
         assert mark.start == QPointF(20, 20)
@@ -1449,7 +1450,7 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert isinstance(overlay.marks[0], Pixelate)
+        assert isinstance(overlay.ink.marks[0], Pixelate)
 
     def test_the_blackout_tool_commits_a_blackout(self):
         overlay = self._overlay()
@@ -1459,7 +1460,7 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
 
-        assert type(overlay.marks[0]).__name__ == "Blackout"
+        assert type(overlay.ink.marks[0]).__name__ == "Blackout"
 
     def test_tiny_blur_drag_is_discarded_on_release(self):
         overlay = self._overlay()
@@ -1469,7 +1470,7 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(21, 21))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(21, 21))
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_step_commits_on_a_click_alone_with_no_drag(self):
         overlay = self._overlay()
@@ -1478,16 +1479,16 @@ class TestDrawingTools:
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
 
         # Committed on the press itself -- never arms a drag to release.
-        assert overlay._in_progress_shape is None
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert overlay.ink.in_progress is None
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, StepMarker)
         assert mark.point == QPointF(30, 30)
         assert mark.number == 1
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
 
-        assert len(overlay.marks) == 1  # release adds nothing further
+        assert len(overlay.ink.marks) == 1  # release adds nothing further
 
     def test_text_click_opens_the_label_editor_with_no_mark_yet(self):
         overlay = self._overlay()
@@ -1498,10 +1499,10 @@ class TestDrawingTools:
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
 
-        assert overlay.marks == ()
-        assert overlay._text_edit is not None
-        assert not overlay._text_edit.isHidden()
-        assert overlay._text_edit.placeholderText() == "Label"
+        assert overlay.ink.marks == ()
+        assert overlay.ink.text_editor.field is not None
+        assert not overlay.ink.text_editor.field.isHidden()
+        assert overlay.ink.text_editor.field.placeholderText() == "Label"
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
 
@@ -1513,15 +1514,15 @@ class TestDrawingTools:
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "hello")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Text)
         assert mark.text == "hello"
         assert mark.point == QPointF(30, 30)
-        assert overlay._text_edit.isHidden()
+        assert overlay.ink.text_editor.field.isHidden()
 
     def test_text_editing_finished_with_nothing_typed_commits_no_mark(self):
         overlay = self._overlay()
@@ -1531,9 +1532,9 @@ class TestDrawingTools:
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_second_label_click_commits_the_first_instead_of_discarding_it(self):
         # SNX-77: clicking to place a second label used to clear() the
@@ -1550,7 +1551,7 @@ class TestDrawingTools:
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "first")
+        QTest.keyClicks(overlay.ink.text_editor.field, "first")
 
         # Changed before the second click, so the assertions below can tell
         # apart "the first label kept its own colour/size" from "it silently
@@ -1559,11 +1560,11 @@ class TestDrawingTools:
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 80))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "second")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClicks(overlay.ink.text_editor.field, "second")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
-        assert len(overlay.marks) == 2
-        first, second = overlay.marks
+        assert len(overlay.ink.marks) == 2
+        first, second = overlay.ink.marks
         assert isinstance(first, Text)
         assert isinstance(second, Text)
         assert first.text == "first"
@@ -1608,9 +1609,9 @@ class TestDrawingTools:
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
         QApplication.processEvents()
 
-        assert overlay.marks == ()
-        assert overlay._text_edit is not None
-        assert not overlay._text_edit.isHidden()
+        assert overlay.ink.marks == ()
+        assert overlay.ink.text_editor.field is not None
+        assert not overlay.ink.text_editor.field.isHidden()
 
     def test_callout_commits_once_typed_and_editing_finishes(self):
         overlay = self._overlay()
@@ -1622,16 +1623,16 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "Click here")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClicks(overlay.ink.text_editor.field, "Click here")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Callout)
         assert mark.text == "Click here"
         assert mark.start == QPointF(20, 20)  # the drag's own start -- the tail's tip
         assert mark.end == QPointF(80, 60)
-        assert overlay._text_edit.isHidden()
+        assert overlay.ink.text_editor.field.isHidden()
 
     def test_callout_with_nothing_typed_still_commits_body_and_tail(self):
         # Unlike a bare Text label, an empty callout is still a real mark:
@@ -1646,10 +1647,10 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
         QApplication.processEvents()
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
-        assert len(overlay.marks) == 1
-        mark = overlay.marks[0]
+        assert len(overlay.ink.marks) == 1
+        mark = overlay.ink.marks[0]
         assert isinstance(mark, Callout)
         assert mark.text == ""
 
@@ -1668,12 +1669,12 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "a draft nobody wants")
+        QTest.keyClicks(overlay.ink.text_editor.field, "a draft nobody wants")
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert len(overlay.marks) == 1
-        assert overlay.marks[0].text == ""
+        assert len(overlay.ink.marks) == 1
+        assert overlay.ink.marks[0].text == ""
 
     def _draw_callout(self, overlay, start=QPoint(20, 20), end=QPoint(80, 60)):
         overlay.bar.select_tool("callout")
@@ -1692,10 +1693,10 @@ class TestDrawingTools:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        [mark] = overlay.marks
+        [mark] = overlay.ink.marks
         assert isinstance(mark, Callout)
         assert mark.text == ""
-        assert overlay._text_edit.isHidden()
+        assert overlay.ink.text_editor.field.isHidden()
 
     def test_a_callout_is_painted_while_its_text_is_typed(self):
         overlay = self._overlay()
@@ -1704,27 +1705,27 @@ class TestDrawingTools:
         before = overlay.grab(QRect(20, 20, 60, 40)).toImage()
         painted = []
         self._draw_callout(overlay)
-        pending = overlay._pending_callout
+        pending = overlay.ink.pending_callout
         pending.draw = lambda painter: painted.append(Callout.draw(pending, painter))
 
         after = overlay.grab(QRect(20, 20, 60, 40)).toImage()
 
         assert painted
         assert after != before
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_a_second_callout_leaves_the_first_one_a_mark(self):
         overlay = self._overlay()
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
         self._draw_callout(overlay)
-        first = overlay._pending_callout
+        first = overlay.ink.pending_callout
 
         self._draw_callout(overlay, QPoint(24, 90), QPoint(84, 130))
 
-        [mark] = overlay.marks
+        [mark] = overlay.ink.marks
         assert mark.start == first.start
-        assert overlay._pending_callout is not None
+        assert overlay.ink.pending_callout is not None
 
     def test_one_undo_removes_the_whole_callout(self):
         # The whole reason a callout beats an arrow plus a separate label:
@@ -1738,13 +1739,13 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "hello")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
-        assert len(overlay.marks) == 1
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
+        assert len(overlay.ink.marks) == 1
 
-        overlay.undo()
+        overlay.ink.undo()
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_press_on_a_handle_resizes_and_commits_no_mark(self):
         overlay = self._overlay(selection=QRect(0, 0, 100, 100))
@@ -1757,7 +1758,7 @@ class TestDrawingTools:
             overlay, Qt.MouseButton.LeftButton, pos=handle_pos + QPoint(30, 0)
         )
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert overlay.selection.rect.width() != 100  # the resize itself did happen
 
     def test_committed_mark_takes_the_tools_own_colour_and_stroke(self):
@@ -1769,7 +1770,7 @@ class TestDrawingTools:
         QTest.mouseMove(overlay, QPoint(40, 40))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(40, 40))
 
-        mark = overlay.marks[0]
+        mark = overlay.ink.marks[0]
         assert mark.colour == QColor("#123456")
         assert mark.stroke_width == 17
 
@@ -1784,7 +1785,7 @@ class TestSelectionStroke:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(10, 10, 50, 50))
 
-        solid, dashed = overlay._stroke_pens()
+        solid, dashed = overlay.selection_painter.stroke_pens()
 
         assert solid.color() == design_color("SEL_STROKE")
         assert solid.widthF() == tokens.Metric.SEL_STROKE_W
@@ -1825,30 +1826,30 @@ class TestSelectionStroke:
         overlay.set_selection(QRect(10, 10, 50, 50))
         cycle = sum(tokens.Metric.ANTS_DASH)
 
-        offsets = [overlay._dash_offset]
+        offsets = [overlay.selection_painter.dash_offset]
         for _ in range(cycle * 3):
-            overlay._advance_ants()
-            offsets.append(overlay._dash_offset)
+            overlay.selection_painter.advance_ants()
+            offsets.append(overlay.selection_painter.dash_offset)
 
         assert offsets[1] != offsets[0]
         assert all(0 <= o < cycle for o in offsets)
         # The pen actually used for painting picks up the new offset too --
         # advancing state that nothing reads would be a silent no-op.
-        assert overlay._stroke_pens()[1].dashOffset() == overlay._dash_offset
+        assert overlay.selection_painter.stroke_pens()[1].dashOffset() == overlay.selection_painter.dash_offset
 
     def test_ants_timer_runs_only_while_the_overlay_is_visible(self):
         frame = make_frame()
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(10, 10, 50, 50))
 
-        assert not overlay._ants_timer.isActive()
+        assert not overlay.selection_painter.ants_timer.isActive()
 
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        assert overlay._ants_timer.isActive()
+        assert overlay.selection_painter.ants_timer.isActive()
 
         overlay.hide()
-        assert not overlay._ants_timer.isActive()
+        assert not overlay.selection_painter.ants_timer.isActive()
 
 
 class TestPartialRepaint:
@@ -1877,7 +1878,7 @@ class TestPartialRepaint:
     def test_an_ants_tick_without_a_selection_repaints_nothing(self, monkeypatch):
         overlay, painted = self._shown_overlay(monkeypatch)
 
-        overlay._advance_ants()
+        overlay.selection_painter.advance_ants()
         QApplication.processEvents()
 
         assert painted == []
@@ -1890,7 +1891,7 @@ class TestPartialRepaint:
         asked = []
         monkeypatch.setattr(overlay, "update", lambda *args: asked.append(args))
 
-        overlay._advance_ants()
+        overlay.selection_painter.advance_ants()
 
         (region,) = asked[0]
         outline = QRect(300, 200, 100, 80)
@@ -1916,8 +1917,8 @@ class TestPartialRepaint:
             union = union.united(rect)
         assert union.contains(QRect(300, 250, 120, 90))
         # Both chips sit above the selection and move with it.
-        assert union.contains(overlay._dimension_chip_rect().toAlignedRect())
-        assert union.contains(overlay._frozen_pill_rect().toAlignedRect())
+        assert union.contains(overlay.chips.dimension_rect().toAlignedRect())
+        assert union.contains(overlay.chips.frozen_rect().toAlignedRect())
         # The bar and the hint under the selection move with it and are
         # repainted too, so this is a share of the window, not an exact rect.
         assert union.width() * union.height() < overlay.width() * overlay.height() / 4
@@ -1925,7 +1926,7 @@ class TestPartialRepaint:
     def test_the_eyedropper_repaints_only_around_the_loupe(self, monkeypatch):
         overlay, painted = self._shown_overlay(monkeypatch)
         overlay.set_selection(QRect(200, 200, 800, 600))
-        overlay.set_eyedropper_active(True)
+        overlay.eyedropper.set_active(True)
 
         def hover(x, y):
             position = QPointF(x, y)
@@ -1950,9 +1951,7 @@ class TestPartialRepaint:
         union = painted[0]
         for rect in painted[1:]:
             union = union.united(rect)
-        box, readout = overlay._eyedropper_rects(
-            QPointF(510, 505), overlay.color_at(QPointF(510, 505))
-        )
+        box, readout = overlay.eyedropper.rects(QPointF(510, 505))
         assert union.contains(box.toAlignedRect())
         assert union.contains(readout.toAlignedRect())
         assert union.width() * union.height() < overlay.width() * overlay.height() / 4
@@ -1981,8 +1980,8 @@ class TestPartialRepaint:
     def test_ink_is_drawn_once_however_often_the_overlay_repaints(self, monkeypatch):
         overlay = OverlayWindow(make_frame())
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(self._line(50))
-        overlay.add_mark(self._line(100))
+        overlay.ink.add(self._line(50))
+        overlay.ink.add(self._line(100))
         drawn = self._count_line_draws(monkeypatch)
 
         first = overlay.grab().toImage()
@@ -1995,12 +1994,12 @@ class TestPartialRepaint:
     def test_a_new_mark_is_the_only_one_drawn_again(self, monkeypatch):
         overlay = OverlayWindow(make_frame())
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(self._line(50))
+        overlay.ink.add(self._line(50))
         overlay.grab()
         drawn = self._count_line_draws(monkeypatch)
         added = self._line(100)
 
-        overlay.add_mark(added)
+        overlay.ink.add(added)
         image = overlay.grab().toImage()
 
         assert drawn == [added]
@@ -2010,11 +2009,11 @@ class TestPartialRepaint:
     def test_an_undone_mark_leaves_the_screen(self):
         overlay = OverlayWindow(make_frame())
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(self._line(50))
-        overlay.add_mark(self._line(100))
+        overlay.ink.add(self._line(50))
+        overlay.ink.add(self._line(100))
         assert self._ink_at(overlay.grab().toImage(), 100, 100) == QColor(255, 0, 0)
 
-        overlay.undo()
+        overlay.ink.undo()
         image = overlay.grab().toImage()
 
         assert self._ink_at(image, 100, 100) != QColor(255, 0, 0)
@@ -2049,7 +2048,7 @@ class TestCornerBrackets:
     def test_bracket_bounds_are_the_arm_length_straddling_the_corner(self, handle):
         overlay = self._overlay()
         sel = QRectF(self.SEL)
-        offset = overlay._CORNER_BRACKET_OFFSET
+        offset = selectionframe.CORNER_BRACKET_OFFSET
         length = tokens.Metric.CORNER_LEN
 
         bounds = overlay.selection.bracket_path(handle).boundingRect()
@@ -2159,7 +2158,7 @@ class TestHandleCursors:
 
         QTest.mouseMove(overlay, point)
 
-        assert overlay.cursor().shape() == _HANDLE_CURSORS[handle]
+        assert overlay.cursor().shape() == HANDLE_CURSORS[handle]
 
     def test_cursor_resets_away_from_any_handle(self):
         overlay = self._shown_overlay()
@@ -2376,7 +2375,7 @@ class TestRegionDragToCreate:
         # reports this selection's own size is what "chips appear" reduces
         # to, since the chip itself is painted, not a separately-gated
         # child widget.
-        size_text, _marks_text = overlay._dimension_chip_texts()
+        size_text, _marks_text = overlay.chips.dimension_texts()
         assert size_text == "100 × 70"
         # A handle now hit-tests against the freshly-created selection, the
         # same corner-bracket geometry every other mode's selection gets.
@@ -2433,13 +2432,13 @@ class TestRegionDragToCreate:
 
 
 class TestUndoRedoClear:
-    """SNX-39: the general undo/redo/clear stack over `_marks`. SNX-70 folds
+    """SNX-39: the general undo/redo/clear stack over `ink.marks`. SNX-70 folds
     the eraser (TestEraserTool above) into this same stack -- `erase_at` no
     longer has a private single-slot undo of its own -- so an erase takes
     its turn in draw order alongside ordinary marks and rides the same
     Ctrl+Z / bar Undo button / redo / commit-clears-redo rules the tests
     below already cover for `add_mark`. SNX-72 folds `clear()` in the same
-    way: a clear used to drop `_marks` and both stacks outright with no way
+    way: a clear used to drop `ink.marks` and both stacks outright with no way
     back, and now takes its own turn in the same history instead.
     """
 
@@ -2460,13 +2459,13 @@ class TestUndoRedoClear:
         overlay = self._overlay()
         first = self._mark((0, 0), (10, 10))
         second = self._mark((20, 20), (30, 30))
-        overlay.add_mark(first)
-        overlay.add_mark(second)
+        overlay.ink.add(first)
+        overlay.ink.add(second)
 
-        overlay.undo()
+        overlay.ink.undo()
 
-        assert overlay.marks == (first,)
-        assert overlay.can_redo
+        assert overlay.ink.marks == (first,)
+        assert overlay.ink.can_redo
 
     def test_undo_and_redo_cover_a_restored_shape_tools_mark(self):
         # SNX-64: undo/redo have no per-shape-type dispatch of their own
@@ -2479,84 +2478,84 @@ class TestUndoRedoClear:
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         QTest.mouseMove(overlay, QPoint(80, 60))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(80, 60))
-        mark = overlay.marks[0]
+        mark = overlay.ink.marks[0]
 
-        overlay.undo()
+        overlay.ink.undo()
 
-        assert overlay.marks == ()
-        assert overlay.can_redo
+        assert overlay.ink.marks == ()
+        assert overlay.ink.can_redo
 
-        overlay.redo()
+        overlay.ink.redo()
 
-        assert overlay.marks == (mark,)
+        assert overlay.ink.marks == (mark,)
 
     def test_redo_returns_the_mark_to_the_same_position_in_draw_order(self):
         overlay = self._overlay()
         first = self._mark((0, 0), (10, 10))
         second = self._mark((20, 20), (30, 30))
         third = self._mark((40, 40), (50, 50))
-        overlay.add_mark(first)
-        overlay.add_mark(second)
-        overlay.add_mark(third)
+        overlay.ink.add(first)
+        overlay.ink.add(second)
+        overlay.ink.add(third)
 
-        overlay.undo()  # third -> redo
-        overlay.undo()  # second -> redo
-        overlay.redo()  # second back, between first and (undone) third
+        overlay.ink.undo()  # third -> redo
+        overlay.ink.undo()  # second -> redo
+        overlay.ink.redo()  # second back, between first and (undone) third
 
-        assert overlay.marks == (first, second)
+        assert overlay.ink.marks == (first, second)
 
     def test_undo_with_nothing_to_undo_is_a_no_op(self):
         overlay = self._overlay()
 
-        overlay.undo()
+        overlay.ink.undo()
 
-        assert overlay.marks == ()
-        assert not overlay.can_undo
+        assert overlay.ink.marks == ()
+        assert not overlay.ink.can_undo
 
     def test_redo_with_nothing_to_redo_is_a_no_op(self):
         overlay = self._overlay()
         mark = self._mark((0, 0), (10, 10))
-        overlay.add_mark(mark)
+        overlay.ink.add(mark)
 
-        overlay.redo()  # nothing has been undone
+        overlay.ink.redo()  # nothing has been undone
 
-        assert overlay.marks == (mark,)
+        assert overlay.ink.marks == (mark,)
 
     def test_committing_a_new_mark_empties_the_redo_stack(self):
         overlay = self._overlay()
-        overlay.add_mark(self._mark((0, 0), (10, 10)))
-        overlay.undo()
-        assert overlay.can_redo  # one mark sitting on the redo stack
+        overlay.ink.add(self._mark((0, 0), (10, 10)))
+        overlay.ink.undo()
+        assert overlay.ink.can_redo  # one mark sitting on the redo stack
 
-        overlay.add_mark(self._mark((50, 50), (60, 60)))
+        overlay.ink.add(self._mark((50, 50), (60, 60)))
 
-        assert not overlay.can_redo
-        marks_before = overlay.marks
-        overlay.redo()  # no-op: the stack this would have popped is gone
-        assert overlay.marks == marks_before
+        assert not overlay.ink.can_redo
+        marks_before = overlay.ink.marks
+        overlay.ink.redo()  # no-op: the stack this would have popped is gone
+        assert overlay.ink.marks == marks_before
 
     def test_clear_moves_every_mark_to_the_undo_stack(self):
         # SNX-72 AC: "the Undo button is enabled after a clear rather than
         # greyed out."
         overlay = self._overlay()
-        overlay.add_mark(self._mark((0, 0), (10, 10)))
-        overlay.add_mark(self._mark((20, 20), (30, 30)))
+        overlay.ink.add(self._mark((0, 0), (10, 10)))
+        overlay.ink.add(self._mark((20, 20), (30, 30)))
 
-        overlay.clear()
+        overlay.ink.clear()
 
-        assert overlay.marks == ()
-        assert overlay.can_undo
+        assert overlay.ink.marks == ()
+        assert overlay.ink.can_undo
 
     def test_clear_still_empties_a_pre_existing_redo_stack(self):
         overlay = self._overlay()
-        overlay.add_mark(self._mark((0, 0), (10, 10)))
-        overlay.add_mark(self._mark((20, 20), (30, 30)))
-        overlay.undo()  # one mark now sits on the redo stack
-        assert overlay.can_redo
+        overlay.ink.add(self._mark((0, 0), (10, 10)))
+        overlay.ink.add(self._mark((20, 20), (30, 30)))
+        overlay.ink.undo()  # one mark now sits on the redo stack
+        assert overlay.ink.can_redo
 
-        overlay.clear()
+        overlay.ink.clear()
 
-        assert not overlay.can_redo
+        assert not overlay.ink.can_redo
 
     def test_undo_after_clear_restores_every_mark_in_original_order(self):
         # SNX-72 AC: "clearing all annotations can be undone, restoring
@@ -2564,53 +2563,53 @@ class TestUndoRedoClear:
         overlay = self._overlay()
         first = self._mark((0, 0), (10, 10))
         second = self._mark((20, 20), (30, 30))
-        overlay.add_mark(first)
-        overlay.add_mark(second)
+        overlay.ink.add(first)
+        overlay.ink.add(second)
 
-        overlay.clear()
-        overlay.undo()
+        overlay.ink.clear()
+        overlay.ink.undo()
 
-        assert overlay.marks == (first, second)
+        assert overlay.ink.marks == (first, second)
 
     def test_redo_re_clears(self):
         # SNX-72 AC: "redo re-clears, so the action round-trips like any
         # other action."
         overlay = self._overlay()
-        overlay.add_mark(self._mark((0, 0), (10, 10)))
-        overlay.add_mark(self._mark((20, 20), (30, 30)))
-        overlay.clear()
-        overlay.undo()
-        assert overlay.marks != ()
+        overlay.ink.add(self._mark((0, 0), (10, 10)))
+        overlay.ink.add(self._mark((20, 20), (30, 30)))
+        overlay.ink.clear()
+        overlay.ink.undo()
+        assert overlay.ink.marks != ()
 
-        overlay.redo()
+        overlay.ink.redo()
 
-        assert overlay.marks == ()
-        assert overlay.can_undo
-        assert not overlay.can_redo
+        assert overlay.ink.marks == ()
+        assert overlay.ink.can_undo
+        assert not overlay.ink.can_redo
 
     def test_committing_a_mark_after_undoing_a_clear_empties_the_redo_stack(self):
         # SNX-72 AC: "committing a new mark after undoing a clear clears the
         # redo stack, the same rule every other action follows."
         overlay = self._overlay()
-        overlay.add_mark(self._mark((0, 0), (10, 10)))
-        overlay.clear()
-        overlay.undo()
-        assert overlay.can_redo  # the clear sitting on the redo stack
+        overlay.ink.add(self._mark((0, 0), (10, 10)))
+        overlay.ink.clear()
+        overlay.ink.undo()
+        assert overlay.ink.can_redo  # the clear sitting on the redo stack
 
-        overlay.add_mark(self._mark((50, 50), (60, 60)))
+        overlay.ink.add(self._mark((50, 50), (60, 60)))
 
-        assert not overlay.can_redo
+        assert not overlay.ink.can_redo
 
     def test_clear_with_nothing_to_clear_is_a_no_op(self):
         # SNX-72 AC: "clearing when there is nothing to clear is still a
         # no-op and does not push an empty step onto the stack."
         overlay = self._overlay()
 
-        overlay.clear()
+        overlay.ink.clear()
 
-        assert overlay.marks == ()
-        assert not overlay.can_undo
-        assert not overlay.can_redo
+        assert overlay.ink.marks == ()
+        assert not overlay.ink.can_undo
+        assert not overlay.ink.can_redo
 
     def test_undo_restores_an_erased_mark_to_its_original_position(self):
         # SNX-70 AC: "erasing a mark leaves undo available, and Ctrl+Z
@@ -2619,63 +2618,63 @@ class TestUndoRedoClear:
         first = self._mark((10, 10), (30, 30))
         second = self._mark((40, 40), (60, 60))
         third = self._mark((70, 70), (90, 90))
-        overlay.add_mark(first)
-        overlay.add_mark(second)
-        overlay.add_mark(third)
+        overlay.ink.add(first)
+        overlay.ink.add(second)
+        overlay.ink.add(third)
 
-        erased = overlay.erase_at(QPointF(40, 50))  # `second`'s left border
+        erased = overlay.ink.erase_at(QPointF(40, 50))  # `second`'s left border
         assert erased is second
-        assert overlay.marks == (first, third)
+        assert overlay.ink.marks == (first, third)
 
-        overlay.undo()
+        overlay.ink.undo()
 
         # Restored between `first` and `third`, its original draw-order
         # position -- not appended to the end.
-        assert overlay.marks == (first, second, third)
+        assert overlay.ink.marks == (first, second, third)
 
     def test_redo_erases_the_mark_again(self):
         # SNX-70 AC: "redo removes it again, so an erase round-trips like
         # any other action."
         overlay = self._overlay()
         mark = self._mark((20, 20), (80, 80))
-        overlay.add_mark(mark)
-        overlay.erase_at(QPointF(20, 50))
-        overlay.undo()
-        assert overlay.marks == (mark,)
+        overlay.ink.add(mark)
+        overlay.ink.erase_at(QPointF(20, 50))
+        overlay.ink.undo()
+        assert overlay.ink.marks == (mark,)
 
-        overlay.redo()
+        overlay.ink.redo()
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_undo_twice_after_draw_then_erase_leaves_neither(self):
         # SNX-70 AC: "an erase takes its turn in order alongside draws, so
         # undoing twice after draw-then-erase leaves neither."
         overlay = self._overlay()
         mark = self._mark((20, 20), (80, 80))
-        overlay.add_mark(mark)
-        overlay.erase_at(QPointF(20, 50))
-        assert overlay.marks == ()
+        overlay.ink.add(mark)
+        overlay.ink.erase_at(QPointF(20, 50))
+        assert overlay.ink.marks == ()
 
-        overlay.undo()  # undoes the erase: mark comes back
-        assert overlay.marks == (mark,)
-        overlay.undo()  # undoes the draw: mark is gone again
+        overlay.ink.undo()  # undoes the erase: mark comes back
+        assert overlay.ink.marks == (mark,)
+        overlay.ink.undo()  # undoes the draw: mark is gone again
 
-        assert overlay.marks == ()
-        assert not overlay.can_undo
+        assert overlay.ink.marks == ()
+        assert not overlay.ink.can_undo
 
     def test_committing_a_mark_after_an_erase_empties_the_redo_stack(self):
         # SNX-70 AC: "committing a new mark after an erase clears the redo
         # stack, the same rule every other action follows."
         overlay = self._overlay()
         mark = self._mark((20, 20), (80, 80))
-        overlay.add_mark(mark)
-        overlay.erase_at(QPointF(20, 50))
-        overlay.undo()
-        assert overlay.can_redo  # the erase sitting on the redo stack
+        overlay.ink.add(mark)
+        overlay.ink.erase_at(QPointF(20, 50))
+        overlay.ink.undo()
+        assert overlay.ink.can_redo  # the erase sitting on the redo stack
 
-        overlay.add_mark(self._mark((100, 100), (120, 120)))
+        overlay.ink.add(self._mark((100, 100), (120, 120)))
 
-        assert not overlay.can_redo
+        assert not overlay.ink.can_redo
 
     def test_no_separate_undo_erase_method_remains(self):
         # SNX-70 AC: "no separate per-tool undo slot remains for the
@@ -2687,7 +2686,7 @@ class TestUndoRedoClear:
 class TestCopy:
     """SNX-39: fixes the real bug where the clipboard was written once, on
     open, before any annotation existed -- `copy()` must flatten whatever
-    is in `_marks` at the moment it's called.
+    is in `ink.marks` at the moment it's called.
     """
 
     RED = QColor(255, 0, 0)
@@ -2704,7 +2703,7 @@ class TestCopy:
             output_module, "copy_image_to_clipboard", lambda image: calls.append(image)
         )
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(20, 20), end=QPointF(80, 80))
         )
 
@@ -2727,7 +2726,7 @@ class TestCopy:
         overlay = self._overlay()
 
         overlay.copy()  # nothing drawn yet
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(20, 20), end=QPointF(80, 80))
         )
         overlay.copy()  # after annotation
@@ -2770,7 +2769,7 @@ class TestSave:
     def test_save_flattens_the_marks_present_at_call_time(self, monkeypatch, tmp_path):
         monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(5, 5), end=QPointF(40, 40))
         )
 
@@ -2822,7 +2821,7 @@ class TestToast:
 
     def test_toast_dismisses_itself_once_the_timer_fires(self):
         # Simulated rather than waited for real -- TOAST_MS is 2 real
-        # seconds, and `overlay._advance_ants`/`_ants_timer` tests above
+        # seconds, and `overlay.selection_painter.advance_ants`/`selection_painter.ants_timer` tests above
         # already establish the pattern of driving a QTimer's own slot
         # directly instead of blocking the suite on it.
         toast = Toast()
@@ -3825,7 +3824,7 @@ class TestTheBarWithNoRoomAnywhere:
         _drag_bar(overlay.bar, QPointF(-300, 250))
         dragged = overlay.bar.pos()
 
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(
                 colour=QColor("#ff0000"),
                 stroke_width=4,
@@ -4417,7 +4416,7 @@ class TestFloatingBarIntegration:
     def test_undo_button_click_undoes_the_newest_mark(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(0, 0, 1600, 1000))
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(
                 colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
             )
@@ -4426,7 +4425,7 @@ class TestFloatingBarIntegration:
 
         QTest.mouseClick(overlay.bar._undo_button, Qt.MouseButton.LeftButton)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert not overlay.bar._undo_button.isEnabled()
 
     def test_redo_button_click_restores_the_undone_mark(self):
@@ -4435,18 +4434,18 @@ class TestFloatingBarIntegration:
         mark = Rectangle(
             colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
         )
-        overlay.add_mark(mark)
-        overlay.undo()
+        overlay.ink.add(mark)
+        overlay.ink.undo()
         assert overlay.bar._redo_button.isEnabled()
 
         QTest.mouseClick(overlay.bar._redo_button, Qt.MouseButton.LeftButton)
 
-        assert overlay.marks == (mark,)
+        assert overlay.ink.marks == (mark,)
 
     def test_clear_button_click_empties_the_ink_layer(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(0, 0, 1600, 1000))
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(
                 colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
             )
@@ -4454,7 +4453,7 @@ class TestFloatingBarIntegration:
 
         QTest.mouseClick(overlay.bar._clear_button, Qt.MouseButton.LeftButton)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_clicking_the_eraser_tool_button_arms_the_eraser(self):
         overlay = self._overlay()
@@ -4569,7 +4568,7 @@ class TestADragEndsWithoutItsRelease:
         overlay = self._overlay()
         _send_mouse(overlay, "press", QPoint(50, 50), self.LEFT)
         _send_mouse(overlay, "move", QPoint(150, 120), self.LEFT)
-        assert overlay._in_progress_shape is not None
+        assert overlay.ink.in_progress is not None
         return overlay
 
     def test_a_move_with_no_button_held_commits_the_mark(self):
@@ -4577,10 +4576,10 @@ class TestADragEndsWithoutItsRelease:
 
         _send_mouse(overlay, "move", QPoint(300, 300), self.NONE)
 
-        assert overlay._in_progress_shape is None
-        assert len(overlay.marks) == 1
+        assert overlay.ink.in_progress is None
+        assert len(overlay.ink.marks) == 1
         # As the drag stood at its last move, not where the pointer went on to.
-        assert overlay.marks[0].end == QPointF(150, 120)
+        assert overlay.ink.marks[0].end == QPointF(150, 120)
 
     def test_later_movement_no_longer_stretches_it(self):
         overlay = self._dragged()
@@ -4588,16 +4587,16 @@ class TestADragEndsWithoutItsRelease:
 
         _send_mouse(overlay, "move", QPoint(380, 380), self.LEFT)
 
-        assert overlay.marks[0].end == QPointF(150, 120)
+        assert overlay.ink.marks[0].end == QPointF(150, 120)
 
     def test_a_new_press_ends_the_open_drag_before_starting_its_own(self):
         overlay = self._dragged()
 
         _send_mouse(overlay, "press", QPoint(250, 250), self.LEFT)
 
-        assert len(overlay.marks) == 1
-        assert overlay.marks[0].end == QPointF(150, 120)
-        assert overlay._in_progress_shape.start == QPointF(250, 250)
+        assert len(overlay.ink.marks) == 1
+        assert overlay.ink.marks[0].end == QPointF(150, 120)
+        assert overlay.ink.in_progress.start == QPointF(250, 250)
 
     def test_focus_leaving_the_window_commits_it(self):
         from PyQt6.QtCore import QEvent
@@ -4606,17 +4605,17 @@ class TestADragEndsWithoutItsRelease:
 
         QApplication.sendEvent(overlay, QEvent(QEvent.Type.WindowDeactivate))
 
-        assert overlay._in_progress_shape is None
-        assert len(overlay.marks) == 1
+        assert overlay.ink.in_progress is None
+        assert len(overlay.ink.marks) == 1
 
     def test_a_lost_release_stops_an_eraser_sweep(self):
         overlay = self._overlay(tool="eraser")
         _send_mouse(overlay, "press", QPoint(200, 200), self.LEFT)
-        assert overlay._erasing
+        assert overlay.ink.erasing
 
         _send_mouse(overlay, "move", QPoint(210, 210), self.NONE)
 
-        assert not overlay._erasing
+        assert not overlay.ink.erasing
 
     def test_a_lost_release_stops_a_reframe(self):
         overlay = self._overlay(tool=None)
@@ -5396,7 +5395,7 @@ class TestStylePopoverOverlayIntegration:
         QTest.mouseMove(overlay, QPoint(600, 330))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(600, 330))
 
-        mark = overlay.marks[-1]
+        mark = overlay.ink.marks[-1]
         assert isinstance(mark, Ellipse)
         assert (mark.fill, mark.dash) == ("filled", "dashed")
         assert mark.colour == QColor(tokens.DEFAULT_STYLE["ellipse"]["color"])
@@ -5413,7 +5412,7 @@ class TestStylePopoverOverlayIntegration:
         QTest.mouseMove(overlay, QPoint(600, 330))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(600, 330))
 
-        assert overlay.marks[-1].strength == 17
+        assert overlay.ink.marks[-1].strength == 17
 
     def test_a_key_to_another_tool_keeps_it_open_for_that_tool(self):
         # A key changes the tool without dismissing anything, so the popover
@@ -5570,32 +5569,32 @@ class TestOverlayWindowToasts:
         overlay = self._overlay()
         overlay.desk.frame.image.fill(QColor(0x3B, 0x82, 0xF6))
 
-        overlay.pick_color_at(QPointF(50, 50))
+        overlay.eyedropper.pick_at(QPointF(50, 50))
 
         assert overlay._toast.isVisible()
         assert overlay._toast._text_label.text() == "Copied #3b82f6"
 
     def test_clear_shows_the_ink_cleared_toast(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
-        overlay.clear()
+        overlay.ink.clear()
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert overlay._toast.isVisible()
         assert overlay._toast._text_label.text() == "Ink cleared"
 
     def test_discard_shows_the_ink_discarded_toast_and_empties_the_ink_layer(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
-        overlay.discard()
+        overlay.ink.discard()
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert overlay._toast.isVisible()
         assert overlay._toast._text_label.text() == "Ink discarded"
 
@@ -5603,13 +5602,13 @@ class TestOverlayWindowToasts:
         overlay = self._overlay()
         # SNX-72: clear() is a no-op (no toast) with nothing to clear, so a
         # mark must be on screen first for it to actually fire one.
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
-        overlay.clear()
+        overlay.ink.clear()
         assert overlay._toast._text_label.text() == "Ink cleared"
-        overlay.discard()
+        overlay.ink.discard()
 
         # Still the one `_toast` instance -- its message overwritten, not a
         # second toast stacked alongside the first.
@@ -5626,8 +5625,8 @@ class TestOverlayWindowToasts:
         overlay.set_selection(QRect(0, 0, 200, 200))
 
         overlay.copy()
-        overlay.clear()
-        overlay.discard()
+        overlay.ink.clear()
+        overlay.ink.discard()
 
         assert not overlay._toast.isVisible()
 
@@ -6212,7 +6211,7 @@ class TestFamilyMenuOverlayIntegration:
 
     def test_esc_closes_an_open_menu_and_nothing_else(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(
                 colour=QColor(255, 0, 0), stroke_width=4,
                 start=QPointF(450, 250), end=QPointF(500, 300),
@@ -6223,7 +6222,7 @@ class TestFamilyMenuOverlayIntegration:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert not menu.isVisible()
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
         assert overlay.selection.rect == QRect(400, 200, 400, 300)
 
     def test_it_opens_above_the_bar_centred_on_its_slot(self):
@@ -6831,9 +6830,9 @@ class TestCaptureModeWindowIntegration:
         self._pick_window_mode(overlay)
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
 
-        overlay.add_mark(_mark())
+        overlay.ink.add(_mark())
 
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_no_provider_toasts_and_falls_back_to_region(self):
         # `geometry_provider=None` -> `UnsupportedGeometryProvider`, per
@@ -7174,7 +7173,7 @@ class TestCommitToRecord:
         # run past what was photographed.
         overlay.set_selection(QRectF(10, 10, 493, 458))
 
-        size, marks = overlay._dimension_chip_texts()
+        size, marks = overlay.chips.dimension_texts()
 
         assert size == "493 × 458"
         assert marks == ""
@@ -7182,9 +7181,9 @@ class TestCommitToRecord:
         # And the chip shrinks to fit: reserving the middot's width would
         # pad the chip out around a separator with nothing on the far side
         # of it, which reads as a truncated label.
-        record_width = overlay._dimension_chip_rect().width()
+        record_width = overlay.chips.dimension_rect().width()
         overlay.chooser.set_kind("stills")
-        stills_width = overlay._dimension_chip_rect().width()
+        stills_width = overlay.chips.dimension_rect().width()
         assert record_width < stills_width
 
     def test_the_stills_side_still_counts_its_marks(self):
@@ -7193,7 +7192,7 @@ class TestCommitToRecord:
         overlay.setGeometry(0, 0, 600, 600)
         overlay.set_selection(QRectF(10, 10, 793, 458))
 
-        _size, marks = overlay._dimension_chip_texts()
+        _size, marks = overlay.chips.dimension_texts()
 
         assert marks == "0 marks"
 
@@ -7409,9 +7408,9 @@ class TestCaptureModeFullScreenIntegration:
         overlay = self._overlay()
         self._pick_full_screen(overlay)
 
-        overlay.add_mark(_mark())
+        overlay.ink.add(_mark())
 
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
 
 
 class _FakeCaptureBackend(CaptureBackend):
@@ -7738,28 +7737,28 @@ class TestCaptureModeDelayIntegration:
     def test_marks_on_the_old_picture_are_not_carried_onto_the_new_one(self):
         fresh = make_frame(image_size=(600, 600), logical_size=(600, 600))
         overlay = self._overlay(registry=BackendRegistry([_FakeCaptureBackend(fresh)]))
-        overlay.add_mark(_mark())
+        overlay.ink.add(_mark())
         self._open_popover_and_set_delay(overlay)
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         self._wait_out(overlay)
 
-        assert overlay.marks == ()
-        assert not overlay.can_undo
+        assert overlay.ink.marks == ()
+        assert not overlay.ink.can_undo
         overlay.close()
 
     def test_a_label_being_typed_is_not_carried_onto_the_new_one(self):
         overlay = self._overlay()
-        overlay._start_callout_text_entry(
+        overlay.ink.start_callout_text_entry(
             Callout(colour=QColor("red"), stroke_width=4,
                     start=QPointF(410, 210), end=QPointF(480, 280))
         )
 
         overlay.replace_frame(make_frame(image_size=(600, 600), logical_size=(600, 600)))
 
-        assert overlay.marks == ()
-        assert overlay._pending_callout is None
-        assert not overlay._text_editor.is_active()
+        assert overlay.ink.marks == ()
+        assert overlay.ink.pending_callout is None
+        assert not overlay.ink.text_editor.is_active()
         overlay.close()
 
     def test_a_bigger_desk_gets_a_bigger_window(self):
@@ -7923,7 +7922,7 @@ class TestDimensionChipText:
     def test_reads_the_selection_size(self):
         overlay = self._overlay()
 
-        size_text, _ = overlay._dimension_chip_texts()
+        size_text, _ = overlay.chips.dimension_texts()
 
         assert size_text == "300 × 150"
 
@@ -7936,31 +7935,31 @@ class TestDimensionChipText:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(50, 50, 200, 120))
 
-        size_text, _ = overlay._dimension_chip_texts()
+        size_text, _ = overlay.chips.dimension_texts()
 
         assert size_text == "200 × 120"
 
     def test_zero_marks_reads_plural(self):
         overlay = self._overlay()
 
-        _, mark_text = overlay._dimension_chip_texts()
+        _, mark_text = overlay.chips.dimension_texts()
 
         assert mark_text == "0 marks"
 
     def test_exactly_one_mark_reads_singular(self):
         overlay = self._overlay()
-        overlay.add_mark(_mark())
+        overlay.ink.add(_mark())
 
-        _, mark_text = overlay._dimension_chip_texts()
+        _, mark_text = overlay.chips.dimension_texts()
 
         assert mark_text == "1 mark"
 
     def test_two_marks_reads_plural(self):
         overlay = self._overlay()
-        overlay.add_mark(_mark())
-        overlay.add_mark(_mark())
+        overlay.ink.add(_mark())
+        overlay.ink.add(_mark())
 
-        _, mark_text = overlay._dimension_chip_texts()
+        _, mark_text = overlay.chips.dimension_texts()
 
         assert mark_text == "2 marks"
 
@@ -7969,12 +7968,12 @@ class TestDimensionChipText:
         # docstring), so it has to follow the mark count back down, not
         # just up.
         overlay = self._overlay()
-        overlay.add_mark(_mark())
-        overlay.add_mark(_mark())
+        overlay.ink.add(_mark())
+        overlay.ink.add(_mark())
 
-        overlay.undo()
+        overlay.ink.undo()
 
-        _, mark_text = overlay._dimension_chip_texts()
+        _, mark_text = overlay.chips.dimension_texts()
         assert mark_text == "1 mark"
 
 
@@ -7987,14 +7986,14 @@ class TestDimensionChipLiveUpdate:
         frame = make_frame(image_size=(500, 500), logical_size=(500, 500))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(100, 100, 150, 100))
-        before, _ = overlay._dimension_chip_texts()
+        before, _ = overlay.chips.dimension_texts()
         assert before == "150 × 100"
         press = overlay.selection.edge_handle_rect(Handle.RIGHT).center().toPoint()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=press)
         QTest.mouseMove(overlay, QPoint(300, 150))  # still mid-drag, no release yet
 
-        mid_drag, _ = overlay._dimension_chip_texts()
+        mid_drag, _ = overlay.chips.dimension_texts()
         assert mid_drag == "200 × 100"
 
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(300, 150))
@@ -8014,14 +8013,14 @@ class TestDimensionChipGeometry:
     def test_left_aligned_to_the_selections_left_edge(self):
         overlay = self._overlay()
 
-        rect = overlay._dimension_chip_rect()
+        rect = overlay.chips.dimension_rect()
 
         assert rect.left() == pytest.approx(overlay.selection.rect.left())
 
     def test_sits_the_token_offset_above_the_selections_top_edge(self):
         overlay = self._overlay()
 
-        rect = overlay._dimension_chip_rect()
+        rect = overlay.chips.dimension_rect()
 
         assert rect.top() == pytest.approx(
             overlay.selection.rect.top() - tokens.Metric.CHIP_OFFSET_Y
@@ -8029,11 +8028,11 @@ class TestDimensionChipGeometry:
 
     def test_grows_to_fit_a_longer_mark_count_reading(self):
         overlay = self._overlay()
-        narrow = overlay._dimension_chip_rect()
+        narrow = overlay.chips.dimension_rect()
         for _ in range(20):
-            overlay.add_mark(_mark())
+            overlay.ink.add(_mark())
 
-        wide = overlay._dimension_chip_rect()
+        wide = overlay.chips.dimension_rect()
 
         assert wide.width() > narrow.width()
         # Still left-aligned to the same edge -- only the right edge grows.
@@ -8055,14 +8054,14 @@ class TestFrozenPillGeometry:
         overlay = self._overlay()
         sel = QRectF(overlay.selection.rect)  # QRect.right() is inclusive; QRectF's isn't
 
-        rect = overlay._frozen_pill_rect()
+        rect = overlay.chips.frozen_rect()
 
         assert rect.right() == pytest.approx(sel.right())
 
     def test_sits_the_token_offset_above_the_selections_top_edge(self):
         overlay = self._overlay()
 
-        rect = overlay._frozen_pill_rect()
+        rect = overlay.chips.frozen_rect()
 
         assert rect.top() == pytest.approx(
             overlay.selection.rect.top() - tokens.Metric.CHIP_OFFSET_Y
@@ -8071,8 +8070,8 @@ class TestFrozenPillGeometry:
     def test_sits_at_the_same_height_as_the_dimension_chip(self):
         overlay = self._overlay()
 
-        assert overlay._frozen_pill_rect().top() == pytest.approx(
-            overlay._dimension_chip_rect().top()
+        assert overlay.chips.frozen_rect().top() == pytest.approx(
+            overlay.chips.dimension_rect().top()
         )
 
 
@@ -8093,7 +8092,7 @@ class TestChipsPixels:
 
     def test_dimension_chip_paints_its_light_background(self):
         overlay = self._overlay()
-        sample = overlay._dimension_chip_rect().center().toPoint()
+        sample = overlay.chips.dimension_rect().center().toPoint()
 
         rendered = overlay.grab().toImage()
 
@@ -8101,7 +8100,7 @@ class TestChipsPixels:
 
     def test_frozen_pill_paints_its_dark_background_at_the_token_alpha(self):
         overlay = self._overlay()
-        rect = overlay._frozen_pill_rect()
+        rect = overlay.chips.frozen_rect()
         # Near the right edge, past where the pin icon/label are painted, so
         # this samples the plain fill rather than a glyph pixel.
         sample = QPoint(round(rect.right() - 3), round(rect.center().y()))
@@ -8561,7 +8560,7 @@ class TestKeyboardUndoRedo:
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
         return overlay
@@ -8571,14 +8570,14 @@ class TestKeyboardUndoRedo:
 
         QTest.keyClick(overlay, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
 
-        assert overlay.marks == ()
-        assert overlay.can_redo
+        assert overlay.ink.marks == ()
+        assert overlay.ink.can_redo
 
     def test_ctrl_shift_z_redoes_the_undone_mark(self):
         overlay = self._overlay()
-        mark = overlay.marks[0]
+        mark = overlay.ink.marks[0]
         QTest.keyClick(overlay, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
         QTest.keyClick(
             overlay,
@@ -8586,7 +8585,7 @@ class TestKeyboardUndoRedo:
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
         )
 
-        assert overlay.marks == (mark,)
+        assert overlay.ink.marks == (mark,)
 
 
 class TestKeyboardNudge:
@@ -8719,12 +8718,12 @@ class TestKeyboardNudge:
 
     def test_the_size_chip_updates_from_a_nudge_without_a_mouse_release(self):
         overlay = self._overlay()
-        before, _ = overlay._dimension_chip_texts()
+        before, _ = overlay.chips.dimension_texts()
         assert before == "150 × 100"
 
         QTest.keyClick(overlay, Qt.Key.Key_Right, Qt.KeyboardModifier.AltModifier)
 
-        after, _ = overlay._dimension_chip_texts()
+        after, _ = overlay.chips.dimension_texts()
         assert after == "151 × 100"
 
     def test_nothing_moves_while_typing_into_a_text_mark(self):
@@ -8766,7 +8765,7 @@ class TestKeyboardEnter:
             output_module, "copy_image_to_clipboard", lambda image: calls.append(image)
         )
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(20, 20), end=QPointF(80, 80))
         )
 
@@ -8810,7 +8809,7 @@ class TestLabelEnterDoesNotDismissOverlay:
     `_shortcuts_suppressed()`, so the guard no longer saw an editor there to
     suppress for.
 
-    Every test below delivers the key to `overlay._text_edit` itself (or,
+    Every test below delivers the key to `overlay.ink.text_editor.field` itself (or,
     for Escape, to `overlay` -- QLineEdit never claims Escape, so it always
     reached OverlayWindow.keyPressEvent the ordinary way) the way a real
     keystroke would, rather than calling `overlay.keyPressEvent` directly --
@@ -8838,13 +8837,13 @@ class TestLabelEnterDoesNotDismissOverlay:
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
 
-        QTest.keyClicks(overlay._text_edit, "hello")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
-        assert len(overlay.marks) == 1
-        assert isinstance(overlay.marks[0], Text)
-        assert overlay.marks[0].text == "hello"
-        assert overlay._text_edit.isHidden()
+        assert len(overlay.ink.marks) == 1
+        assert isinstance(overlay.ink.marks[0], Text)
+        assert overlay.ink.marks[0].text == "hello"
+        assert overlay.ink.text_editor.field.isHidden()
         assert overlay.isVisible()  # never copied-and-dismissed
         assert calls == []
 
@@ -8856,18 +8855,18 @@ class TestLabelEnterDoesNotDismissOverlay:
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "hello")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(120, 120))
         QApplication.processEvents()
 
-        assert [mark.text for mark in overlay.marks] == ["hello"]
-        assert overlay._text_edit.text() == ""
-        QTest.keyClicks(overlay._text_edit, "again")
-        QTest.keyClick(overlay._text_edit, Qt.Key.Key_Return)
-        assert [mark.text for mark in overlay.marks] == ["hello", "again"]
-        assert all(mark.point is not None for mark in overlay.marks)
+        assert [mark.text for mark in overlay.ink.marks] == ["hello"]
+        assert overlay.ink.text_editor.field.text() == ""
+        QTest.keyClicks(overlay.ink.text_editor.field, "again")
+        QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
+        assert [mark.text for mark in overlay.ink.marks] == ["hello", "again"]
+        assert all(mark.point is not None for mark in overlay.ink.marks)
         overlay.rendered_image()  # raised while the stray mark was there
 
     def test_a_label_still_being_typed_is_in_the_picture(self):
@@ -8878,11 +8877,11 @@ class TestLabelEnterDoesNotDismissOverlay:
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "hello")
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
 
         image = overlay.rendered_image()
 
-        assert [mark.text for mark in overlay.marks] == ["hello"]
+        assert [mark.text for mark in overlay.ink.marks] == ["hello"]
         assert image != bare
 
     def test_choosing_another_tool_keeps_the_label(self):
@@ -8890,28 +8889,28 @@ class TestLabelEnterDoesNotDismissOverlay:
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "hello")
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
 
         overlay.bar.select_tool("pen")
 
-        assert [mark.text for mark in overlay.marks] == ["hello"]
-        assert overlay._text_edit.isHidden()
+        assert [mark.text for mark in overlay.ink.marks] == ["hello"]
+        assert overlay.ink.text_editor.field.isHidden()
 
     def test_escape_abandons_the_label_without_touching_other_marks(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "hello")
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay._text_edit.isHidden()
-        assert len(overlay.marks) == 1
-        assert isinstance(overlay.marks[0], Rectangle)  # the earlier mark survives
+        assert overlay.ink.text_editor.field.isHidden()
+        assert len(overlay.ink.marks) == 1
+        assert isinstance(overlay.ink.marks[0], Rectangle)  # the earlier mark survives
         assert overlay.isVisible()
 
     def test_enter_with_no_label_being_edited_still_copies_and_closes(self, monkeypatch):
@@ -8946,13 +8945,13 @@ class TestKeyboardEscapeTwoStage:
 
     def test_first_escape_with_ink_discards_it_and_toasts_without_closing(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert overlay._toast.isVisible()
         assert overlay._toast._text_label.text() == "Ink discarded"
         assert overlay.isVisible()
@@ -8963,7 +8962,7 @@ class TestKeyboardEscapeTwoStage:
             output_module, "copy_image_to_clipboard", lambda image: calls.append(image)
         )
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
@@ -9023,7 +9022,7 @@ class TestCloseButton:
     def test_stays_visible_regardless_of_active_tool_and_ink_present(self):
         overlay = self._overlay()
         overlay.bar.select_tool("pen")
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
@@ -9049,13 +9048,13 @@ class TestCloseButton:
             output_module, "copy_image_to_clipboard", lambda image: calls.append(image)
         )
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
         QTest.mouseClick(overlay._close_button, Qt.MouseButton.LeftButton)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert not overlay.isVisible()
         assert calls == []  # never captured
 
@@ -9126,7 +9125,7 @@ class TestKeyboardShortcutSuppression:
 
     def test_tool_letter_does_not_fire_while_a_text_label_is_focused(self):
         # A bare QLineEdit stands in for the real text tool's own label
-        # editor (`overlay._text_edit`, SNX-52) -- this class only cares
+        # editor (`overlay.ink.text_editor.field`, SNX-52) -- this class only cares
         # that *any* QLineEdit having focus suppresses shortcuts, not that
         # it's specifically the one the text tool builds; see
         # TestDrawingTools.test_text_label_focus_also_suppresses_shortcuts
@@ -9216,13 +9215,13 @@ class TestEscapeAndUndoRedoBypassSuppression:
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
-        assert overlay._text_edit.isVisible()
-        QTest.keyClicks(overlay._text_edit, "hello")
+        assert overlay.ink.text_editor.field.isVisible()
+        QTest.keyClicks(overlay.ink.text_editor.field, "hello")
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)  # first stage: abandons the label
 
-        assert overlay._text_edit.isHidden()
-        assert overlay.marks == ()  # abandoned, not committed as a Text mark
+        assert overlay.ink.text_editor.field.isHidden()
+        assert overlay.ink.marks == ()  # abandoned, not committed as a Text mark
         assert overlay.isVisible()
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)  # the selection
@@ -9255,21 +9254,21 @@ class TestEscapeAndUndoRedoBypassSuppression:
 
     def test_undo_still_fires_while_a_slider_has_focus(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
         _focused_slider(overlay)
 
         QTest.keyClick(overlay, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_redo_still_fires_while_a_slider_has_focus(self):
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
-        overlay.undo()
+        overlay.ink.undo()
         _focused_slider(overlay)
 
         QTest.keyClick(
@@ -9278,7 +9277,7 @@ class TestEscapeAndUndoRedoBypassSuppression:
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
         )
 
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_tool_letters_stay_suppressed_while_a_slider_has_focus_alongside_escape(self):
         # Guards against a fix that stops suppressing everything rather than
@@ -9899,7 +9898,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        [box] = overlay._marks
+        [box] = overlay.ink.marks
         assert isinstance(box, Redact)
         # Image rect (40, 20, 200x30) at 2x, offset by the selection's
         # (100, 50), padded by 2 on every side.
@@ -9917,7 +9916,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_the_recognizer_reads_the_selection_at_full_resolution(self, recognizer):
         overlay = self._overlay()
@@ -9940,10 +9939,10 @@ class TestHideSensitiveText:
         overlay._commit_selection(self.SELECTION)
 
         _settle_sensitive_check(overlay)
-        assert len(overlay._marks) == 3
+        assert len(overlay.ink.marks) == 3
 
-        overlay.undo()
-        assert len(overlay._marks) == 0
+        overlay.ink.undo()
+        assert len(overlay.ink.marks) == 0
 
     def test_an_instant_copy_already_has_the_value_blacked_out(self, recognizer, monkeypatch):
         copied = []
@@ -9982,7 +9981,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
         assert said == [
             "Sensitive text was not hidden: text recognition took longer than 5 seconds"
         ]
@@ -10077,7 +10076,7 @@ class TestHideSensitiveText:
         _settle_sensitive_check(overlay)
 
         assert recognizer.calls == []
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
 
     def test_nothing_is_read_on_the_record_side(self, recognizer):
         overlay = self._overlay()
@@ -10098,7 +10097,7 @@ class TestHideSensitiveText:
         _settle_sensitive_check(overlay)
 
         assert recognizer.calls == []
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
 
     def test_ordinary_text_adds_nothing_and_no_history(self, recognizer):
         recognizer.words = [("Deploy", 10, 10, 60, 20), ("finished", 80, 10, 70, 20)]
@@ -10108,8 +10107,8 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        assert overlay._marks == ()
-        assert not overlay._mark_store.can_undo
+        assert overlay.ink.marks == ()
+        assert not overlay.ink.store.can_undo
 
     def test_selecting_the_same_text_again_does_not_stack_duplicate_boxes(self, recognizer):
         overlay = self._overlay()
@@ -10120,7 +10119,7 @@ class TestHideSensitiveText:
         overlay._commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
 
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_the_same_value_found_by_both_reads_is_one_box_covering_both(self, recognizer):
         # Recognition reads small selections at two sizes; both usually
@@ -10135,7 +10134,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        [box] = overlay._marks
+        [box] = overlay.ink.marks
         rect = QRectF(box.start, box.end).normalized()
         pad = OverlayWindow._HIDE_PADDING
         assert rect.left() == pytest.approx(100 + 20 - pad)
@@ -10152,7 +10151,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        assert len(overlay._marks) == 2
+        assert len(overlay.ink.marks) == 2
 
     def test_it_says_how_many_it_hid(self, recognizer):
         recognizer.words = [
@@ -10180,7 +10179,7 @@ class TestHideSensitiveText:
         _settle_sensitive_check(overlay)
 
         assert overlay.selection.rect == self.SELECTION
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_a_word_from_the_users_own_list_is_blacked_out(self, recognizer):
         # Nothing about "Acme Corporation" looks sensitive; it is hidden
@@ -10193,7 +10192,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_a_label_from_the_users_own_list_hides_its_value(self, recognizer):
         setup_desktop.save_hide_list([], ["Employee ID"], [])
@@ -10206,7 +10205,7 @@ class TestHideSensitiveText:
 
         _settle_sensitive_check(overlay)
 
-        [box] = overlay._marks
+        [box] = overlay.ink.marks
         # The value only: 190/2 + the selection's own x, less the padding.
         assert QRectF(box.start, box.end).normalized().left() == pytest.approx(
             self.SELECTION.x() + 95 - OverlayWindow._HIDE_PADDING
@@ -10217,14 +10216,14 @@ class TestHideSensitiveText:
         overlay = self._overlay()
         overlay._commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
 
         setup_desktop.save_hide_list(["Acme"], [], [])
         again = self._overlay()
         again._commit_selection(self.SELECTION)
         _settle_sensitive_check(again)
 
-        assert len(again._marks) == 1
+        assert len(again.ink.marks) == 1
 
     def test_an_empty_list_changes_nothing(self, recognizer):
         setup_desktop.save_hide_list([], [], [])
@@ -10235,7 +10234,7 @@ class TestHideSensitiveText:
         _settle_sensitive_check(overlay)
 
         # The fixture's own words: the built-in email rule, and nothing else.
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_an_unreadable_list_never_fails_the_capture(self, recognizer, monkeypatch):
         monkeypatch.setattr(
@@ -10291,10 +10290,10 @@ class TestHideSensitiveText:
         # Returning at all is the point: the recogniser has not answered.
         overlay._commit_selection(self.SELECTION)
 
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
         recognizer.release()
         _settle_sensitive_check(overlay)
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_it_says_it_is_checking_until_the_read_comes_back(self, recognizer):
         recognizer.hold()
@@ -10450,7 +10449,7 @@ class TestHideSensitiveText:
         recognizer.release()
         _settle_sensitive_check(overlay)
         assert copied == []
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
 
     def test_a_second_commit_during_a_check_starts_no_second_recognition(self, recognizer):
         recognizer.hold()
@@ -10464,7 +10463,7 @@ class TestHideSensitiveText:
         recognizer.release()
         _settle_sensitive_check(overlay)
         assert len(recognizer.calls) == 1
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_another_selection_committed_during_a_check_is_read_after_it(self, recognizer):
         recognizer.hold()
@@ -10482,7 +10481,7 @@ class TestHideSensitiveText:
         assert len(recognizer.calls) == 2
         # Only the selection still on screen got boxes: the first read's
         # answer was for pixels nobody is looking at any more.
-        [box] = overlay._marks
+        [box] = overlay.ink.marks
         assert QRectF(elsewhere).contains(QRectF(box.start, box.end).normalized())
 
     def test_a_recogniser_that_breaks_is_reported_like_one_that_fails(
@@ -10502,7 +10501,7 @@ class TestHideSensitiveText:
         overlay._commit_selection(self.SELECTION)
         _settle_sensitive_check(overlay)
 
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
         assert said == ["Sensitive text was not hidden: text recognition stopped unexpectedly"]
 
     # -- a selection that is not the one that was read ----------------------
@@ -10571,7 +10570,7 @@ class TestHideSensitiveText:
         assert len(recognizer.calls) <= 2
         _settle_sensitive_check(overlay)
         assert len(recognizer.calls) == 2
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
         overlay.close()
 
     def test_a_copy_waiting_on_a_read_waits_on_the_next_when_the_frame_grows(
@@ -10611,12 +10610,12 @@ class TestHideSensitiveText:
         overlay = self._shown(self._overlay())
         overlay._on_captured = lambda image, path: None
         self._read(overlay)
-        [box] = overlay._marks
+        [box] = overlay.ink.marks
         if take_off == "undo":
-            overlay.undo()
+            overlay.ink.undo()
         else:
-            overlay.erase_at((box.start + box.end) / 2)
-        assert overlay._marks == ()
+            overlay.ink.erase_at((box.start + box.end) / 2)
+        assert overlay.ink.marks == ()
         # The same words a pixel off, as two reads of one value land.
         recognizer.words = [("bob.smith@gmail.com", 42, 21, 200, 30)]
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
@@ -10624,7 +10623,7 @@ class TestHideSensitiveText:
         overlay.bar.copyRequested.emit()
         _settle_sensitive_check(overlay)
 
-        assert overlay._marks == ()
+        assert overlay.ink.marks == ()
         assert len(copied) == 1
 
     def test_a_failed_read_of_the_grown_frame_is_not_repeated_for_ever(
@@ -10657,7 +10656,7 @@ class TestHideSensitiveText:
         overlay.chooser.hideSensitiveChanged.emit(True)
         _settle_sensitive_check(overlay)
 
-        assert len(overlay._marks) == 1
+        assert len(overlay.ink.marks) == 1
         overlay.close()
 
     def test_turning_it_on_with_nothing_selected_reads_nothing(self, recognizer):
@@ -10689,19 +10688,19 @@ class TestHideSensitiveText:
     def test_escape_discards_the_ink_and_keeps_the_boxes(self, recognizer):
         overlay = self._shown(self._overlay())
         self._read(overlay)
-        [box] = overlay._marks
-        overlay.add_mark(Blackout(
+        [box] = overlay.ink.marks
+        overlay.ink.add(Blackout(
             colour=QColor("#000000"), stroke_width=4,
             start=QPointF(200, 200), end=QPointF(260, 260),
         ))
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay._marks == (box,)
+        assert overlay.ink.marks == (box,)
         assert overlay.selection.rect == self.SELECTION
         # One undo still takes it away, as it does before Esc.
-        overlay.undo()
-        assert overlay._marks == ()
+        overlay.ink.undo()
+        assert overlay.ink.marks == ()
         overlay.close()
 
     def test_escape_with_only_boxes_showing_steps_back(self, recognizer):
@@ -10716,7 +10715,7 @@ class TestHideSensitiveText:
     def test_escape_over_ink_during_a_second_read_does_not_lose_the_snip(self, recognizer):
         overlay = self._shown(self._overlay())
         self._read(overlay)
-        overlay.add_mark(Blackout(
+        overlay.ink.add(Blackout(
             colour=QColor("#000000"), stroke_width=4,
             start=QPointF(200, 200), end=QPointF(260, 260),
         ))
@@ -11430,7 +11429,7 @@ class TestReuseLastRegionPreselectsIt:
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
         assert overlay.selection.rect == QRect(20, 20, 1900, 1040)
-        assert [type(mark) for mark in overlay.marks] == [Pen]
+        assert [type(mark) for mark in overlay.ink.marks] == [Pen]
         assert overlay.selection.recalled is False
 
     def test_with_no_opening_tool_a_press_inside_it_reframes(self, monkeypatch):
@@ -11443,7 +11442,7 @@ class TestReuseLastRegionPreselectsIt:
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
         assert overlay.selection.rect == QRect(400, 300, 500, 400)
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_on_the_record_side_a_press_inside_it_reframes(self):
         setup_desktop.save_last_region((-1900, 20, 1900, 1040))
@@ -11454,7 +11453,7 @@ class TestReuseLastRegionPreselectsIt:
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
         assert overlay.selection.rect == QRect(400, 300, 500, 400)
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     @pytest.mark.parametrize("way_out", ["escape", "region"])
     def test_one_covering_the_monitor_can_still_be_replaced(self, way_out):
@@ -11472,7 +11471,7 @@ class TestReuseLastRegionPreselectsIt:
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 
         assert overlay.selection.rect == QRect(400, 300, 500, 400)
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_its_toolbar_is_up_with_instant_too(self):
         # No release is coming to finish it, so without the bar there was
@@ -11487,7 +11486,7 @@ class TestReuseLastRegionPreselectsIt:
         self._drag(overlay, QPoint(300, 400), QPoint(400, 500))
 
         assert overlay.bar.isVisible()
-        assert [type(mark) for mark in overlay.marks] == [Arrow]
+        assert [type(mark) for mark in overlay.ink.marks] == [Arrow]
 
     def test_with_instant_a_new_drag_still_hides_it(self, monkeypatch):
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
@@ -11538,7 +11537,7 @@ class TestReuseLastRegionPreselectsIt:
         )
 
         assert overlay.selection.rect == QRect(20, 20, 1900, 1040), "reframed instead of drawing"
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
 
     def test_resizing_a_recalled_region_adopts_it_too(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
@@ -12218,7 +12217,7 @@ class TestPressOutsideStartsANewSelection:
         self._drag(overlay, QPoint(200, 200), QPoint(300, 300))
 
         assert overlay.selection.rect == before, "a stroke must not restart the selection"
-        assert overlay._marks, "the stroke should have been committed"
+        assert overlay.ink.marks, "the stroke should have been committed"
 
     def test_marks_survive_starting_a_new_selection(self):
         # Marks are in window coordinates, so a new selection must not
@@ -12227,12 +12226,12 @@ class TestPressOutsideStartsANewSelection:
         self._drag(overlay, QPoint(100, 100), QPoint(500, 400))
         overlay.bar.select_tool("arrow")
         self._drag(overlay, QPoint(200, 200), QPoint(300, 300))
-        marks_before = len(overlay._marks)
+        marks_before = len(overlay.ink.marks)
         assert marks_before
 
         self._drag(overlay, QPoint(600, 450), QPoint(700, 550))
 
-        assert len(overlay._marks) == marks_before
+        assert len(overlay.ink.marks) == marks_before
 
     def test_dragging_a_handle_still_resizes_instead_of_restarting(self):
         overlay = self._overlay()
@@ -12330,7 +12329,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert overlay._popover.isVisible(), "only a press outside closes it"
         assert overlay.selection.rect == before
-        assert overlay._in_progress_shape is None
+        assert overlay.ink.in_progress is None
 
     def test_a_press_on_the_toast_keeps_the_selection(self):
         overlay = self._overlay()
@@ -12377,14 +12376,14 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         QTest.mousePress(row, Qt.MouseButton.LeftButton, pos=centre)
 
         assert menu.isVisible()
-        assert overlay._in_progress_shape is None
+        assert overlay.ink.in_progress is None
         assert overlay.selection.rect == before
 
         QTest.mouseRelease(row, Qt.MouseButton.LeftButton, pos=centre)
 
         assert overlay.bar.active_tool == "ellipse"
         assert not menu.isVisible()
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_a_press_on_a_family_menus_own_background_keeps_it_open(self):
         overlay = self._overlay()
@@ -12396,7 +12395,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert menu.isVisible()
         assert overlay.selection.rect == before
-        assert overlay._in_progress_shape is None
+        assert overlay.ink.in_progress is None
 
     def test_a_press_on_the_open_style_popover_keeps_it_open(self):
         overlay = self._overlay()
@@ -12410,7 +12409,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert popover.isVisible()
         assert overlay.selection.rect == before
-        assert overlay._in_progress_shape is None
+        assert overlay.ink.in_progress is None
 
     def test_a_press_on_a_swatch_reaches_the_swatch_not_the_frame(self):
         # The popover opens over the selection with the pen armed, so a press
@@ -12428,9 +12427,9 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert overlay._style_popover.isVisible()
         assert overlay._styles.of("pen").colour == violet
-        assert overlay._in_progress_shape is None
+        assert overlay.ink.in_progress is None
         assert overlay.selection.rect == before
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     @staticmethod
     def _drag(overlay, start, end):
@@ -12449,7 +12448,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert not menu.isVisible()
         assert overlay.selection.rect == before
-        assert [type(mark) for mark in overlay.marks] == [Rectangle]
+        assert [type(mark) for mark in overlay.ink.marks] == [Rectangle]
 
     def test_a_drag_in_the_selection_with_the_style_popover_open_draws(self):
         overlay = self._overlay()
@@ -12461,7 +12460,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
 
         assert not overlay._style_popover.isVisible()
-        assert [type(mark) for mark in overlay.marks] == [Pen]
+        assert [type(mark) for mark in overlay.ink.marks] == [Pen]
 
     def test_a_press_outside_the_selection_with_a_menu_open_only_closes_it(self):
         overlay = self._overlay()
@@ -12472,7 +12471,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert not menu.isVisible()
         assert overlay.selection.rect == before
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
 
     def test_the_frame_around_the_chrome_still_starts_a_new_selection(self):
         # The fix must not spread: everything that is not chrome still
@@ -14773,7 +14772,7 @@ class TestWatermarkOverlayIntegration:
     def test_esc_closes_it_and_nothing_else(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(
                 colour=QColor(255, 0, 0), stroke_width=4,
                 start=QPointF(450, 250), end=QPointF(500, 300),
@@ -14784,7 +14783,7 @@ class TestWatermarkOverlayIntegration:
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert not menu.isVisible()
-        assert len(overlay.marks) == 1
+        assert len(overlay.ink.marks) == 1
         assert overlay.selection.rect == self.SELECTION
 
     def test_its_corner_and_opacity_move_the_mark(self):
@@ -15010,8 +15009,8 @@ class TestWatermarkIsNotAMark:
         QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
 
         assert overlay.bar._watermark.is_on
-        assert overlay.marks == ()
-        assert not overlay.can_undo
+        assert overlay.ink.marks == ()
+        assert not overlay.ink.can_undo
         assert not overlay.bar._undo_button.isEnabled()
 
     def test_undo_and_clear_leave_it_on_the_export(self, tmp_path):
@@ -15021,23 +15020,23 @@ class TestWatermarkIsNotAMark:
             start=QPointF(20, 20), end=QPointF(200, 200),
         )
 
-        overlay.add_mark(line)
-        overlay.undo()
+        overlay.ink.add(line)
+        overlay.ink.undo()
         assert self._stamped(overlay)
-        assert not overlay.can_undo
+        assert not overlay.ink.can_undo
 
-        overlay.add_mark(line)
-        overlay.clear()
+        overlay.ink.add(line)
+        overlay.ink.clear()
         assert self._stamped(overlay)
-        overlay.undo()
-        assert overlay.marks == (line,)
+        overlay.ink.undo()
+        assert overlay.ink.marks == (line,)
         assert self._stamped(overlay)
 
     def test_it_is_stamped_above_every_annotation(self, tmp_path):
         overlay = self._overlay(tmp_path)
         blue = QColor(0, 0, 255)
 
-        overlay.add_mark(
+        overlay.ink.add(
             Line(colour=blue, stroke_width=60, start=QPointF(300, 276), end=QPointF(400, 276))
         )
 
@@ -15048,9 +15047,9 @@ class TestWatermarkIsNotAMark:
     def test_the_eraser_cannot_take_it(self, tmp_path):
         overlay = self._overlay(tmp_path)
 
-        assert overlay.erase_at(self.MARK_CENTRE) is None
+        assert overlay.ink.erase_at(self.MARK_CENTRE) is None
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert self._stamped(overlay)
 
 
@@ -15278,7 +15277,7 @@ class TestTheHighlighterSnapsToText:
 
         self._sweep(overlay)
 
-        (mark,) = overlay.marks
+        (mark,) = overlay.ink.marks
         assert isinstance(mark, Highlighter)
         (band,) = mark.bands
         # On the line of text, which sits between y=26 and y=45 or so --
@@ -15295,8 +15294,8 @@ class TestTheHighlighterSnapsToText:
         self._sweep(at_one)
         self._sweep(at_two)
 
-        (one,) = at_one.marks[0].bands
-        (two,) = at_two.marks[0].bands
+        (one,) = at_one.ink.marks[0].bands
+        (two,) = at_two.ink.marks[0].bands
         assert abs(one.left() - two.left()) <= 2 and abs(one.top() - two.top()) <= 2
         assert abs(one.right() - two.right()) <= 2 and abs(one.bottom() - two.bottom()) <= 2
 
@@ -15306,7 +15305,7 @@ class TestTheHighlighterSnapsToText:
 
         self._sweep(overlay)
 
-        (mark,) = overlay.marks
+        (mark,) = overlay.ink.marks
         assert mark.bands == []
         assert len(mark.points) >= 3
 
@@ -15396,12 +15395,12 @@ class TestKeysReachTheOverlayNotItsButtons:
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(450, 250))
         QApplication.processEvents()
-        QTest.keyClicks(overlay._text_edit, "kept")
+        QTest.keyClicks(overlay.ink.text_editor.field, "kept")
 
-        overlay._text_edit.hide()
+        overlay.ink.text_editor.field.hide()
 
-        assert overlay._text_edit.isHidden()
-        assert [mark.text for mark in overlay.marks] == ["kept"]
+        assert overlay.ink.text_editor.field.isHidden()
+        assert [mark.text for mark in overlay.ink.marks] == ["kept"]
 
 
 class TestTheOpeningTool:
@@ -15452,7 +15451,7 @@ class TestTheOpeningTool:
             QPoint(600, 380),
         )
 
-        assert not overlay.marks
+        assert not overlay.ink.marks
 
     def test_remembering_opens_on_the_tool_the_last_snip_ended_on(self):
         setup_desktop.save_remember_tool(True)
@@ -15701,12 +15700,12 @@ class TestASaveDoesNotHoldTheOverlayOpen:
         # The picture is flattened at the press, on its own copy: nothing
         # done to the overlay while the file is written can reach it.
         overlay, events = self._overlay()
-        overlay.add_mark(Redact(
+        overlay.ink.add(Redact(
             colour=QColor("#000000"), stroke_width=2,
             start=QPointF(150, 150), end=QPointF(250, 250),
         ))
         overlay.bar.saveRequested.emit()
-        overlay.clear()
+        overlay.ink.clear()
 
         _kind, _image, path, _facts = self._finish(writing, events)
 
@@ -15790,24 +15789,24 @@ class TestPaintingDoesNotRenumberSteps:
 
     def test_a_deleted_step_leaves_the_others_alone(self):
         overlay = self._overlay()
-        overlay._mark_store.add_all(
+        overlay.ink.store.add_all(
             [self._step(1, 10), self._step(2, 40), self._step(3, 70)]
         )
         # Rub out the middle one, the way the eraser does.
-        overlay._mark_store.erase(QPointF(40, 20))
+        overlay.ink.store.erase(QPointF(40, 20))
 
         overlay.grab()   # a full paintEvent, offscreen
 
-        assert [m.number for m in overlay._marks] == [1, 3]
+        assert [m.number for m in overlay.ink.marks] == [1, 3]
 
     def test_numbers_survive_repeated_painting(self):
         overlay = self._overlay()
-        overlay._mark_store.add_all([self._step(4, 10), self._step(7, 40)])
+        overlay.ink.store.add_all([self._step(4, 10), self._step(7, 40)])
 
         for _ in range(3):
             overlay.grab()
 
-        assert [m.number for m in overlay._marks] == [4, 7]
+        assert [m.number for m in overlay.ink.marks] == [4, 7]
 
 
 class TestTheOverlayTakesTheKeyboard:
@@ -16084,8 +16083,8 @@ class TestMarksPaintInTheOrderDrawn:
 
     def test_a_blackout_drawn_later_covers_earlier_ink_on_screen(self):
         overlay = self._overlay()
-        overlay.add_mark(self._ink())
-        overlay.add_mark(self._blackout())
+        overlay.ink.add(self._ink())
+        overlay.ink.add(self._blackout())
 
         on_screen = overlay.grab().toImage()
 
@@ -16095,8 +16094,8 @@ class TestMarksPaintInTheOrderDrawn:
 
     def test_the_screen_and_the_export_agree_under_a_blur_over_ink(self):
         overlay = self._overlay()
-        overlay.add_mark(self._ink())
-        overlay.add_mark(
+        overlay.ink.add(self._ink())
+        overlay.ink.add(
             Blur(colour=self.RED, stroke_width=4, start=QPointF(5, 40), end=QPointF(60, 80))
         )
 
@@ -16108,8 +16107,8 @@ class TestMarksPaintInTheOrderDrawn:
 
     def test_ink_drawn_after_a_blackout_still_shows_over_it(self):
         overlay = self._overlay()
-        overlay.add_mark(self._blackout())
-        overlay.add_mark(self._ink())
+        overlay.ink.add(self._blackout())
+        overlay.ink.add(self._ink())
 
         on_screen = overlay.grab().toImage()
 
@@ -16117,8 +16116,8 @@ class TestMarksPaintInTheOrderDrawn:
 
     def test_covered_ink_outside_the_selection_stays_clipped(self):
         overlay = self._overlay(selection=QRect(100, 0, 100, 200))
-        overlay.add_mark(self._ink())
-        overlay.add_mark(self._blackout())
+        overlay.ink.add(self._ink())
+        overlay.ink.add(self._blackout())
 
         on_screen = overlay.grab().toImage()
 
@@ -16126,11 +16125,11 @@ class TestMarksPaintInTheOrderDrawn:
 
     def test_undoing_the_blackout_brings_the_ink_back(self):
         overlay = self._overlay()
-        overlay.add_mark(self._ink())
-        overlay.add_mark(self._blackout())
+        overlay.ink.add(self._ink())
+        overlay.ink.add(self._blackout())
         overlay.grab()
 
-        overlay.undo()
+        overlay.ink.undo()
 
         assert pixel(overlay.grab().toImage(), 20, 60) == self.RED
 
@@ -16172,7 +16171,7 @@ class TestChipsStayOnTheSelectionsMonitor:
         return overlay
 
     def _chips(self, overlay):
-        return overlay._dimension_chip_rect(), overlay._frozen_pill_rect()
+        return overlay.chips.dimension_rect(), overlay.chips.frozen_rect()
 
     def _local(self, monitor: QRectF) -> QRectF:
         return monitor.translated(-self.ORIGIN)
@@ -16596,7 +16595,7 @@ class TestInkOutsideTheSelectionIsNotCounted:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(0, 100, 300, 200))
-        overlay.add_mark(
+        overlay.ink.add(
             Rectangle(
                 colour=self.RED, stroke_width=4, start=QPointF(40, 140), end=QPointF(120, 200)
             )
@@ -16606,21 +16605,21 @@ class TestInkOutsideTheSelectionIsNotCounted:
     def test_the_chip_counts_ink_inside_the_selection(self):
         overlay = self._overlay_with_ink_at_the_top_left()
 
-        assert overlay._dimension_chip_texts()[1] == "1 mark"
+        assert overlay.chips.dimension_texts()[1] == "1 mark"
 
     def test_the_chip_does_not_count_ink_the_new_selection_left_behind(self):
         overlay = self._overlay_with_ink_at_the_top_left()
 
         overlay.set_selection(QRect(500, 350, 200, 150))
 
-        assert overlay._dimension_chip_texts()[1] == "0 marks"
+        assert overlay.chips.dimension_texts()[1] == "0 marks"
 
     def test_ink_only_partly_inside_still_counts(self):
         overlay = self._overlay_with_ink_at_the_top_left()
 
         overlay.set_selection(QRect(100, 150, 300, 200))
 
-        assert overlay._dimension_chip_texts()[1] == "1 mark"
+        assert overlay.chips.dimension_texts()[1] == "1 mark"
 
     def test_escape_steps_back_without_stopping_for_ink_nobody_can_see(self):
         overlay = self._overlay_with_ink_at_the_top_left()
@@ -16638,12 +16637,12 @@ class TestInkOutsideTheSelectionIsNotCounted:
 
         overlay.set_selection(QRect(0, 100, 300, 200))
 
-        assert overlay._dimension_chip_texts()[1] == "1 mark"
+        assert overlay.chips.dimension_texts()[1] == "1 mark"
 
     def test_escape_still_discards_ink_that_is_showing(self):
         overlay = self._overlay_with_ink_at_the_top_left()
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay.marks == ()
+        assert overlay.ink.marks == ()
         assert overlay.selection.rect == QRect(0, 100, 300, 200)

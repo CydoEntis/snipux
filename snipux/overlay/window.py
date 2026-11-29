@@ -27,9 +27,7 @@ asks live beside it, and none of them imports this module back:
 
 from __future__ import annotations
 
-import math
 import threading
-from dataclasses import replace
 from pathlib import Path
 from typing import Callable
 
@@ -37,8 +35,6 @@ from PyQt6.QtCore import (
     QElapsedTimer,
     QEvent,
     QEventLoop,
-    QMargins,
-    QMarginsF,
     QPoint,
     QPointF,
     QRect,
@@ -48,22 +44,8 @@ from PyQt6.QtCore import (
     Qt,
     QTimer,
 )
-from PyQt6.QtGui import (
-    QColor,
-    QCursor,
-    QGuiApplication,
-    QFont,
-    QFontMetricsF,
-    QImage,
-    QMouseEvent,
-    QPainter,
-    QPainterPath,
-    QPen,
-    QRegion,
-    QScreen,
-)
+from PyQt6.QtGui import QColor, QCursor, QImage, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import (
-    QApplication,
     QGraphicsOpacityEffect,
     QLineEdit,
     QMessageBox,
@@ -82,54 +64,31 @@ from snipux import (
 from snipux.capture import BackendRegistry, CaptureError, Frame
 from snipux.chooser import Chooser
 from snipux.flowbars import FlowMenu, MenuReopenGuard
-from snipux.overlay.inklayers import InkLayers, covered_mark_count
-from snipux.overlay.loupe import _hex_of
-from snipux.overlay import loupe, monitors, selectionframe, sensitivecheck, watermarking
+from snipux.overlay.ink import Ink
+from snipux.overlay.inkpainting import InkPainter
+from snipux.overlay.pickpainting import PickPainter
+from snipux.overlay import loupe, monitors, sensitivecheck, watermarking
+from snipux.overlay.chips import Chips
 from snipux.overlay.desk import Desk
+from snipux.overlay.eyedropper import Eyedropper
 from snipux.overlay.providers import GeometryProvider, UnsupportedGeometryProvider
-from snipux.marks import (
-    MarkStore,
-    TextLabelEditor,
-    ToolStyles,
-    begin_stroke,
-    extend_stroke,
-    session_styles,
-    snap_to_text,
-)
+from snipux.marks import ToolStyles, session_styles
 from snipux.overlaychrome import _CloseButton, DelayCountdown, HintHUD, Toast
 from snipux.popovers import CaptureModePopover, FamilyMenu, _STEP_KEY_CODES, StylePopover
 from snipux.overlay.selection import Selection
+from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.selectionframe import (
-    _BOTTOM_HANDLES,
-    _CORNER_HANDLES,
-    _EDGE_HANDLES,
+    BOTTOM_HANDLES,
     Handle,
-    _HANDLE_CURSORS,
-    _LEFT_HANDLES,
-    _RIGHT_HANDLES,
-    _TOP_HANDLES,
+    HANDLE_CURSORS,
+    LEFT_HANDLES,
+    RIGHT_HANDLES,
+    TOP_HANDLES,
 )
-from snipux.overlay.sensitivecheck import _SensitiveCheck, _SensitiveCheckRelay, _recognize_for_check
-from snipux.shapes import (
-    Callout,
-    Crop,
-    Highlighter,
-    ObscuringShape,
-    Redact,
-    Shape,
-    StepMarker,
-    Watermark,
-    finalize_mark,
-    next_step_number,
-    render_selection,
-)
+from snipux.overlay.sensitivecheck import SensitiveCheck, SensitiveCheckRelay, recognize_for_check
+from snipux.shapes import Redact, Watermark, render_selection
 from snipux.toolbar import FloatingBar, ToolHintStrip
-from snipux.watermark import (
-    WatermarkChoice,
-    WatermarkMenu,
-    watermark_content,
-    watermark_text_style,
-)
+from snipux.watermark import WatermarkMenu, watermark_content, watermark_text_style
 
 
 # Arrow keys nudge the selection one logical pixel per press; Alt+arrow
@@ -151,7 +110,7 @@ class OverlayWindow(QWidget):
     virtual desktop, per docs/design/overlay-redesign.md.
 
     Per the spec's state table (`sel: QRect # window coords`) its selection,
-    and every mark in `_marks`, is kept in window coordinates: local to this
+    and every mark in `ink.marks`, is kept in window coordinates: local to this
     widget's own top-left, not the virtual desktop's. `frame` is expected to
     be a single capture already spanning every monitor -- what
     `BackendRegistry.capture()` returns -- not a per-monitor crop.
@@ -163,7 +122,7 @@ class OverlayWindow(QWidget):
 
     Three constraints a maintainer must keep intact:
 
-    - Ink stays in window coordinates. `_marks` are stored and painted in
+    - Ink stays in window coordinates. `ink.marks` are stored and painted in
       this widget's own coordinate space, clipped to the selection, per the
       spec's "Ink lives in screen coordinates" -- so re-framing the
       selection moves the clip over marks that never move themselves.
@@ -176,7 +135,7 @@ class OverlayWindow(QWidget):
       no separate "dim then punch a hole" step that could disagree with
       itself at the edge.
     - Chrome must never reach the export. `rendered_image()` flattens
-      `_marks` onto the selection's crop of the frozen frame; it never
+      `ink.marks` onto the selection's crop of the frozen frame; it never
       touches `bar`, `_style_popover`, `_toast`, `_hud`, `_popover`,
       `_family_menus`, `_watermark_menu`, `_close_button` or any other
       widget painted over the overlay, so none of that chrome can ever leak
@@ -190,10 +149,10 @@ class OverlayWindow(QWidget):
     opens over its style dot for whichever tool is active, unless that tool
     has nothing to style. A press
     that misses every resize handle and lands inside the selection starts a
-    stroke (`_start_stroke`), drag extends it, and release commits it as a
+    stroke (`ink.start_stroke`), drag extends it, and release commits it as a
     mark -- drawn in the active tool's own style from `_styles` -- through
     the same undo/redo/clear history every
-    other mutation of `_marks` goes through (`_MarkAction`, folding `add`,
+    other mutation of `ink.marks` goes through (`_MarkAction`, folding `add`,
     `erase` and `clear` into one stack so any of them can be undone and
     redone in the order they happened). `CaptureModePopover` picks among
     Region/Window/Full screen/Browser; whichever one produces a selection
@@ -219,24 +178,6 @@ class OverlayWindow(QWidget):
     which only exist once a selection does.
     """
 
-    # Marching ants: a QTimer at ~30fps advancing the dashed pen's offset,
-    # per the README's Qt note -- not tied to paintEvent's own cadence, so
-    # the animation speed doesn't drift with however often something else
-    # triggers a repaint.
-    _ANTS_TIMER_INTERVAL_MS = 33
-
-    # Antialiased edges and a pen's half-width reach a pixel or two past
-    # the geometry they are drawn from; a partial repaint is padded by this.
-    _CHROME_REPAINT_MARGIN = 4
-    # The frame's straddle offsets and radii. `selectionframe` owns the
-    # values and the geometry built from them; these are the names this
-    # class and its tests read them by.
-    _CORNER_BRACKET_OFFSET = selectionframe.CORNER_BRACKET_OFFSET
-    _CORNER_BRACKET_RADIUS = selectionframe.CORNER_BRACKET_RADIUS
-    _EDGE_HANDLE_OFFSET = selectionframe.EDGE_HANDLE_OFFSET
-    _EDGE_HANDLE_RADIUS = selectionframe.EDGE_HANDLE_RADIUS
-    _CORNER_HIT_OFFSET = selectionframe.CORNER_HIT_OFFSET
-
     # Re-framing clamps (SNX-33), likewise given by the README's "Re-framing"
     # prose as plain pixel values rather than a tokens.Metric entry -- the
     # minimum size itself *is* tokenized (SEL_MIN_W/H below), since that one
@@ -247,24 +188,6 @@ class OverlayWindow(QWidget):
     # corner, given as a literal same as every other pixel value above that
     # neither the redesign spec nor this ticket's own handoff tokenized.
     _CLOSE_BUTTON_MARGIN = 16
-
-    # Chips above the selection (SNX-43), per docs/design/overlay-redesign.md's
-    # "Chips above the selection" section: the reference gives these as
-    # literal CSS values (`padding:6px 11px`, `border-radius:8px`, a 9px/7px
-    # flex `gap`) rather than tokens.Metric entries -- same convention as the
-    # corner bracket/edge handle constants above. tokens.Metric.CHIP_OFFSET_Y
-    # is the one shared value that *is* tokenized, since both chips read it.
-    _CHIP_RADIUS = 8
-    _CHIP_PAD_V = 6
-    _CHIP_PAD_H = 11
-    _CHIP_INNER_GAP = 9    # dimension chip: gap between size / dot / mark count
-    _CHIP_DOT = "·"   # the reference's bare "·" between size and mark count
-    _FROZEN_INNER_GAP = 7  # frozen pill: gap between the pin icon and its label
-    _FROZEN_ICON_SIZE = 13
-    _FROZEN_LABEL = "Frozen"
-    _CHIP_GAP = selectionframe.CHIP_GAP
-    # eyedropper: gap between the loupe box and its hex chip
-    _EYEDROPPER_READOUT_GAP = loupe.READOUT_GAP
 
     def __init__(
         self,
@@ -292,6 +215,12 @@ class OverlayWindow(QWidget):
         super().__init__(parent)
         self.desk = Desk(frame, monitor_geometries)
         self.selection = Selection()
+        self.ink = Ink(self)
+        self.eyedropper = Eyedropper(self)
+        self.ink_painter = InkPainter(self)
+        self.selection_painter = SelectionPainter(self)
+        self.chips = Chips(self)
+        self.pick_painter = PickPainter(self)
         # The window itself can take keyboard focus -- the buttons over it
         # cannot (see _CloseButton) -- so a label the text tool hides hands
         # focus back here. Hiding a focused field is what commits it
@@ -517,9 +446,6 @@ class OverlayWindow(QWidget):
         self._active_handle: Handle | None = None
         self._resize_anchor: QRect | None = None
 
-        # True for the duration of an eraser press -- see mousePressEvent.
-        self._erasing = False
-
         # Region-mode drag-to-create (SNX-57): window-local logical anchor
         # of an in-progress left-button drag that is building a *brand new*
         # selection from nothing, as opposed to `_active_handle`'s resize of
@@ -533,33 +459,6 @@ class OverlayWindow(QWidget):
         # for free.
         self._region_drag_anchor: QPointF | None = None
 
-        # The ink layer (SNX-34): overlay-window coordinates, the same
-        # space `selection.rect` lives in above -- never translated relative to
-        # the selection, per the class docstring. Paint order is the list
-        # order, mirroring shapes.py's render().
-        # The ink layer and its history now live in a MarkStore, which the
-        # review window's Annotate mode drives too -- see snipux/marks.py.
-        # `_marks` stays as a read-only view so this file's many painting
-        # and hit-testing sites read exactly as they did.
-        self._mark_store = MarkStore(self)
-        self._mark_store.changed.connect(self._on_marks_changed)
-        # What a repaint composes from the frame and the committed marks,
-        # cached: the base layer with obscuring marks baked in (SNX-63),
-        # ink an obscuring mark covers, the ink layer, and each mark's
-        # bounds. See `inklayers.InkLayers` for what each is keyed on.
-        self._ink_layers = InkLayers()
-        # Undo/redo history (SNX-39; SNX-70 folds the eraser into it): a
-        # stack of `_MarkAction`s, one per `add_mark`/`erase_at` call, in
-        # the order they happened. `undo()` pops `_undo`, inverts the
-        # action (dropping an 'add', reinserting an 'erase') and pushes it
-        # onto `_redo`; `redo()` pops `_redo`, replays the action
-        # (reinserting an 'add', re-removing an 'erase') and pushes it back
-        # onto `_undo`. Recording each action's `index` at the moment it
-        # ran is what lets an 'erase' from the middle of `_marks` -- not
-        # just the newest mark -- undo/redo back to exactly the position it
-        # happened at, the same way an 'add' 's end-of-list position always
-        # has.
-
         # Eraser tool state. False until the floating bar's eraser button
         # (via `_on_tool_selected`) arms it through `set_eraser_active` --
         # marks are only ever hit-tested while this is True, per
@@ -567,42 +466,6 @@ class OverlayWindow(QWidget):
         # while the eraser is active," so ordinary drawing never pays for it.
         self._eraser_active = False
 
-        # Eyedropper tool state, the same shape as `_eraser_active` above:
-        # set by `_on_tool_selected` through `set_eyedropper_active`, read
-        # by mousePressEvent/mouseMoveEvent/paintEvent to divert a click
-        # inside the selection into `pick_color_at` instead of a stroke,
-        # and to paint the loupe (`_paint_eyedropper`) while it is active.
-        self._eyedropper_active = False
-
-        # Live drawing (SNX-52): the mark a left-press/drag/release is
-        # currently building, in this widget's own window coordinates --
-        # the same space `_marks` lives in, per the class docstring. None
-        # outside an active stroke; `mousePressEvent` never sets both this
-        # and `_active_handle` for the same press, so a resize and a
-        # stroke can never be in progress at once. See `_start_stroke`.
-        self._in_progress_shape: Shape | None = None
-        # A callout whose drag is done and whose text is being typed: not a
-        # mark until the label editor commits, and painted from here until
-        # then. See `_start_callout_text_entry`.
-        self._pending_callout: Callout | None = None
-        # The text tool (SNX-52): a lazily-built QLineEdit that mirrors
-        # editor.py's `Canvas._ensure_text_edit`/`_commit_text` -- a click
-        # opens it, seeded with a placeholder (never pre-filled text, so
-        # committing with nothing typed still discards it, per
-        # `_commit_text`'s own guard) and focused for immediate typing.
-        # `_pending_text_*` holds the press-time colour/stroke/point until
-        # `editingFinished` commits (or discards) them; `_committing_text`
-        # guards against `hide()`'s own re-entrant `editingFinished`, same
-        # as `Canvas._commit_text`'s own docstring explains.
-        # The text tool's label editor, shared with the review window's
-        # Edit mode -- see snipux/marks.py. Marks and host coordinates are
-        # the same space here, so it needs no mapping.
-        self._text_editor = TextLabelEditor(self, self._mark_store)
-
-        self._dash_offset = 0.0
-        self._ants_timer = QTimer(self)
-        self._ants_timer.setInterval(self._ANTS_TIMER_INTERVAL_MS)
-        self._ants_timer.timeout.connect(self._advance_ants)
 
     def _build_bar(self) -> None:
         """`__init__`, step three: the floating bar, hidden, and what each of
@@ -617,9 +480,9 @@ class OverlayWindow(QWidget):
         # whatever they're sampling.
         self.bar = FloatingBar(self)
         self.bar.hide()
-        self.bar.undoRequested.connect(self.undo)
-        self.bar.redoRequested.connect(self.redo)
-        self.bar.clearRequested.connect(self.clear)
+        self.bar.undoRequested.connect(self.ink.undo)
+        self.bar.redoRequested.connect(self.ink.redo)
+        self.bar.clearRequested.connect(self.ink.clear)
         self.bar.copyRequested.connect(self._on_bar_copy)
         self.bar.saveRequested.connect(self._on_bar_save)
         self.bar.openRequested.connect(self._on_bar_open)
@@ -777,8 +640,8 @@ class OverlayWindow(QWidget):
         # The Hide sensitive read still out with the recogniser, if any --
         # see `_hide_sensitive_text`. Queued on purpose: the worker emits
         # from its own thread and the result must land on this one.
-        self._sensitive_check: _SensitiveCheck | None = None
-        self._sensitive_relay = _SensitiveCheckRelay()
+        self._sensitive_check: SensitiveCheck | None = None
+        self._sensitive_relay = SensitiveCheckRelay()
         self._sensitive_relay.finished.connect(
             self._on_sensitive_check_finished, Qt.ConnectionType.QueuedConnection
         )
@@ -788,10 +651,6 @@ class OverlayWindow(QWidget):
         # What the last read that *failed* was for. Its notice has been
         # shown, so asking again for that much is the user's yes.
         self._check_waived: QRectF | None = None
-        # Every box Hide sensitive has put on this frame, whether or not it
-        # is still among the marks. One that is not was taken off by the
-        # user, and is never put back.
-        self._auto_boxes: list[Shape] = []
         # A "nothing was hidden" notice raised while this window was not
         # on screen to show it -- see `_say_nothing_was_hidden`.
         self._unsaid_hide_notice: Callable[[], None] | None = None
@@ -900,7 +759,7 @@ class OverlayWindow(QWidget):
         # over whatever they're sampling; `showEvent`/`hideEvent` are what
         # bring it up and down with the window itself, unconditionally --
         # unlike every other piece of chrome here, its visibility never
-        # depends on `selection.rect`, `_bar.active_tool` or `_marks`.
+        # depends on `selection.rect`, `_bar.active_tool` or `ink.marks`.
         self._close_button = _CloseButton(self)
         self._close_button.clicked.connect(self._cancel)
         self._close_button.hide()
@@ -934,7 +793,7 @@ class OverlayWindow(QWidget):
 
     def set_selection(self, rect: QRect | None) -> None:
         """Set the current selection (window coordinates) and repaint."""
-        chrome_before = self._selection_chrome_region()
+        chrome_before = self.selection_painter.chrome_region()
         self.selection.place(rect, self.desk.pictured)
         if rect is None:
             # Nothing left for a read still out to hide anything in.
@@ -961,12 +820,12 @@ class OverlayWindow(QWidget):
             # One selection to another -- every step of a drag. Repainting
             # the whole window here pushed every monitor's pixels to the
             # screen on each mouse move.
-            self.update(chrome_before + self._selection_chrome_region())
+            self.update(chrome_before + self.selection_painter.chrome_region())
 
     def _on_tool_selected(self, tool: str) -> None:
         """Wire the bar's tool buttons to the eraser's hit-testing
         arm/disarm (see `set_eraser_active`), the style dot and popover, and
-        the strip naming the tool. `mousePressEvent`/`_start_stroke` read `self.bar.
+        the strip naming the tool. `mousePressEvent`/`ink.start_stroke` read `self.bar.
         active_tool` directly at press time rather than this class keeping
         a second copy of it -- `FloatingBar` is already the one place a
         click and a shortcut key (`keyPressEvent`'s tool letters) both
@@ -980,7 +839,7 @@ class OverlayWindow(QWidget):
         self.selection.recalled = False
         # Picking another tool finishes a label being typed, as drawing
         # with one does in the editor window; it is not thrown away.
-        self._text_editor.commit()
+        self.ink.text_editor.commit()
         if tool in design.tokens.OPENING_TOOLS:
             self._last_opening_tool = tool
         if self.selection.rect is not None and not self._picking_window:
@@ -988,7 +847,7 @@ class OverlayWindow(QWidget):
             # reopened over it steps aside.
             self.chooser.collapse()
         self.set_eraser_active(tool == "eraser")
-        self.set_eyedropper_active(tool == "eyedropper")
+        self.eyedropper.set_active(tool == "eyedropper")
         for menu in self._family_menus.values():
             menu.hide()
         self._watermark_menu.hide()
@@ -1510,20 +1369,11 @@ class OverlayWindow(QWidget):
         place they came out in the next picture, over pixels nobody put them
         on. So do Hide sensitive's boxes and what it knows it has read.
         """
-        # Ahead of the marks: a callout being typed is added by this.
-        self._text_editor.abandon()
-        self._in_progress_shape = None
-        self._erasing = False
+        self.ink.reset()
         self._active_handle = None
         self._region_drag_anchor = None
         self._checked = None
         self._check_waived = None
-        self._auto_boxes = []
-        # A fresh set, not only new marks: the base layer is keyed on the
-        # frame's id, which a freed frame can hand on to its successor.
-        self._ink_layers = InkLayers()
-        self._mark_store.reset()
-
         if self.desk.replace_frame(frame):
             self._chooser_monitor = None
             self._hovered_monitor = None
@@ -1785,7 +1635,7 @@ class OverlayWindow(QWidget):
         except OSError:
             mine = sensitive.custom_list(None)
 
-        check = _SensitiveCheck(
+        check = SensitiveCheck(
             selection=selection,
             scale_x=cropped.image.width() / cropped.logical_size.width(),
             scale_y=cropped.image.height() / cropped.logical_size.height(),
@@ -1793,7 +1643,7 @@ class OverlayWindow(QWidget):
         )
         self._sensitive_check = check
         threading.Thread(
-            target=_recognize_for_check,
+            target=recognize_for_check,
             # A deep copy: the worker reads it while this thread goes on
             # painting from the frame it was cut out of.
             args=(current.recognize_text, cropped.image.copy(), check, self._sensitive_relay),
@@ -1907,10 +1757,10 @@ class OverlayWindow(QWidget):
             self._toast.hide()
 
     def _on_sensitive_check_finished(
-        self, check: _SensitiveCheck, lines: "list | None", reason: "str | None"
+        self, check: SensitiveCheck, lines: "list | None", reason: "str | None"
     ) -> None:
         """A read came back: `lines` of words, or the `reason` there are
-        none. On the UI thread -- see `_SensitiveCheckRelay`."""
+        none. On the UI thread -- see `SensitiveCheckRelay`."""
         if check is not self._sensitive_check:
             return
         self._sensitive_check = None
@@ -1948,7 +1798,7 @@ class OverlayWindow(QWidget):
         if held is not None:
             held()
 
-    def _add_hidden_boxes(self, check: _SensitiveCheck, lines: list) -> None:
+    def _add_hidden_boxes(self, check: SensitiveCheck, lines: list) -> None:
         """Put a solid `Redact` over each value `sensitive.find_sensitive`
         flags in `lines` -- including whatever the user added to their own
         hide list. The boxes are ordinary marks, added as one step of
@@ -1960,13 +1810,13 @@ class OverlayWindow(QWidget):
         """
         existing = [
             QRectF(mark.start, mark.end).normalized()
-            for mark in self._marks
+            for mark in self.ink.marks
             if isinstance(mark, Redact)
         ]
         removed = [
             QRectF(box.start, box.end).normalized()
-            for box in self._auto_boxes
-            if not any(box is mark for mark in self._marks)
+            for box in self.ink.auto_boxes
+            if not any(box is mark for mark in self.ink.marks)
         ]
         boxes = [
             Redact(
@@ -1978,8 +1828,8 @@ class OverlayWindow(QWidget):
             for window_rect in sensitivecheck.rects_to_hide(check, lines, existing, removed)
         ]
 
-        self._auto_boxes.extend(boxes)
-        self._mark_store.add_all(boxes)
+        self.ink.auto_boxes.extend(boxes)
+        self.ink.store.add_all(boxes)
         if boxes:
             count = len(boxes)
             self._show_toast("blur", f"Hid {count} item{'' if count == 1 else 's'}")
@@ -2307,7 +2157,7 @@ class OverlayWindow(QWidget):
         across -- window-local logical, and all of it, as `paintEvent`'s
         layer 1 draws it.
 
-        The frame as captured rather than `_base_layer_image`, and without
+        The frame as captured rather than `ink_painter.base_layer`, and without
         the scrim: a crop of it holds for the whole snip, where one taken
         from either of those would be retaken with every blur mark
         committed or every re-frame of the selection that passed under a
@@ -2690,7 +2540,7 @@ class OverlayWindow(QWidget):
         """Show chrome only on the surface handling this shared session."""
         self._session_active = bool(active)
         if not active:
-            self._ants_timer.stop()
+            self.selection_painter.ants_timer.stop()
             self.bar.hide()
             self._style_popover.hide()
             self._tool_hint.hide()
@@ -2705,7 +2555,7 @@ class OverlayWindow(QWidget):
             return
         if not self.isVisible():
             return
-        self._ants_timer.start()
+        self.selection_painter.ants_timer.start()
         self._sync_bar_visibility()
         self._sync_hud_visibility()
         self._reposition_close_button()
@@ -2878,7 +2728,7 @@ class OverlayWindow(QWidget):
             self._opening_tool != design.tokens.OPENING_TOOL_NONE
             and self.bar.active_tool is None
             and not self._eraser_active
-            and not self._eyedropper_active
+            and not self.eyedropper.active
         ):
             # Last region opens on a rectangle and a tool, ready to mark up.
             # The flag is kept through it: the user has not picked anything
@@ -2973,8 +2823,8 @@ class OverlayWindow(QWidget):
         strip.setGeometry(round(left), round(top), size.width(), size.height())
 
     def _sync_bar_undo_redo(self) -> None:
-        self.bar.set_undo_enabled(self.can_undo)
-        self.bar.set_redo_enabled(self.can_redo)
+        self.bar.set_undo_enabled(self.ink.can_undo)
+        self.bar.set_redo_enabled(self.ink.can_redo)
 
     # -- toast (SNX-45) ------------------------------------------------------
 
@@ -3027,68 +2877,6 @@ class OverlayWindow(QWidget):
         else:
             self._hud.hide()
 
-    def add_mark(self, shape: Shape) -> None:
-        """Append `shape` to the ink layer and repaint.
-
-        `shape`'s points must already be in this widget's own window
-        coordinates -- the same space mouse events and `selection.rect` use --
-        never translated to be relative to the selection. That is what lets
-        a re-frame leave every mark exactly where it was drawn: only the
-        selection's clip rect moves, per the class docstring.
-
-        Clears the redo stack (SNX-39): per docs/design/overlay-redesign.md's
-        "Undo / redo", "any new mark clears the redo stack" -- a mark
-        committed after an undo makes whatever was undone unreachable by
-        redo again, same as any ordinary undo/redo history.
-        """
-        self._mark_store.add(shape)
-
-    @property
-    def _marks(self) -> tuple[Shape, ...]:
-        """Read-only view of the store, so this file's painting and
-        hit-testing sites read exactly as they did before the model moved
-        out. Every mutation goes through `_mark_store`.
-        """
-        return self._mark_store.marks
-
-    def _marks_in_selection(self) -> list[Shape]:
-        """The marks that can show inside the current selection: what the
-        size chip counts and what Escape's first stage is for.
-
-        Not all of `_marks`. They live in window coordinates and are left
-        where they were drawn when the selection is redrawn elsewhere, so
-        that selecting the old area again brings them back -- which leaves
-        ink in the store that is nowhere on screen.
-        """
-        if self.selection.rect is None:
-            return []
-        selection = QRectF(self.selection.rect)
-        return self._ink_layers.marks_in(self._marks, selection)
-
-    def _ink_in_selection(self) -> list[Shape]:
-        """`_marks_in_selection` without the boxes Hide sensitive put down:
-        what Escape's first stage discards.
-        """
-        return [
-            mark for mark in self._marks_in_selection()
-            if not any(mark is box for box in self._auto_boxes)
-        ]
-
-    def _on_marks_changed(self) -> None:
-        """The single place anything reacts to the ink layer changing --
-        the bar's undo/redo buttons and a repaint, once, however the change
-        arrived.
-        """
-        self._ink_layers.marks_changed()
-        self._sync_bar_undo_redo()
-        self.update()
-
-    @property
-    def marks(self) -> tuple[Shape, ...]:
-        """Ink layer contents, in paint order. A copy, not the live list,
-        mirroring `Canvas.shapes` in editor.py."""
-        return self._mark_store.marks
-
     # -- undo / redo / clear (SNX-39; SNX-70 folds the eraser in, SNX-72 the
     # -- clear button) ------------------------------------------------------
     # Two stacks of `_MarkAction`s, per docs/design/overlay-redesign.md's
@@ -3096,98 +2884,11 @@ class OverlayWindow(QWidget):
     # onto `_redo`; redo pops it back and replays it onto `_undo`. Unlike
     # the plain end-of-list push/pop this used to be before SNX-70, each
     # action carries its own `index` -- needed now that an 'erase' can
-    # remove from the middle of `_marks`, not just the end the way an 'add'
+    # remove from the middle of `ink.marks`, not just the end the way an 'add'
     # always does -- so undo/redo restore exactly the draw-order position
     # the action happened at either way. `index` is unused for a 'clear'
     # (SNX-72), which always empties/restores the whole list rather than
     # one position in it.
-
-    @property
-    def can_undo(self) -> bool:
-        return self._mark_store.can_undo
-
-    @property
-    def can_redo(self) -> bool:
-        return self._mark_store.can_redo
-
-    def undo(self) -> None:
-        """Invert the newest action on the undo stack and move it to the
-        redo stack.
-
-        An 'add' action (`add_mark` appending a mark) is undone by removing
-        that mark from `_marks`; an 'erase' action (SNX-70: `erase_at`
-        removing one) is undone by reinserting it -- both read
-        `_MarkAction.index`, which is what puts an undone erase back at
-        exactly the draw-order position it was removed from rather than at
-        the end. A 'clear' action (SNX-72: `clear()` emptying the whole
-        list) is undone by restoring every mark it carries, in the same
-        draw order they were in before the clear. A no-op with nothing to
-        undo.
-        """
-        self._mark_store.undo()
-
-    def redo(self) -> None:
-        """Replay the newest action on the redo stack and move it back to
-        the undo stack.
-
-        Mirrors `undo()`: an 'add' action is redone by reinserting the mark
-        at `index`; an 'erase' action is redone by removing it again from
-        that same position; a 'clear' action is redone by emptying
-        `_marks` again.
-
-        A no-op with nothing to redo -- either nothing has been undone yet,
-        or a mark committed since (see `add_mark`) already cleared the
-        stack.
-        """
-        self._mark_store.redo()
-
-    def clear(self) -> None:
-        """Move every mark to the undo stack as a single step, and toast
-        `Ink cleared`.
-
-        SNX-72: clear used to drop `_marks` and both stacks outright via
-        `_empty_marks` (per the spec's "Clear-ink empties both and
-        toasts"), leaving no way back -- but clear sits in the same bar as
-        undo/redo, right next to redo, and is the single most destructive
-        button in the tool. It now takes its turn in the general undo/redo
-        history instead, the same way SNX-70 folded the eraser in: the
-        whole mark list is recorded as one `_MarkAction` (kind `'clear'`)
-        and `_marks` emptied, so `undo()` restores every mark in its
-        original draw order, `redo()` re-clears, and a mark committed after
-        undoing a clear (via `add_mark`) drops it from `_redo` like any
-        other action. Clearing with nothing on screen is a no-op -- it
-        does not push an empty step, matching `undo`/`redo`'s own
-        "nothing to do" contract.
-        """
-        if self._mark_store.clear():
-            self._show_toast("trash", "Ink cleared")
-
-    def discard(self) -> None:
-        """Discard every mark and both stacks outright, and toast
-        `Ink discarded`.
-
-        All but the boxes Hide sensitive put down. Nobody drew those, and
-        the snip is still open and one key from being copied: dropping them
-        with the ink let what they covered leave in it.
-
-        Per the spec's keyboard table, "Esc -- discard all ink, toast Ink
-        discarded" -- its own method and toast message, since Esc's
-        wording is deliberately distinct from the floating bar's own
-        clear-ink button. Unlike `clear()` (SNX-72), this is *not* folded
-        into the undo/redo history: Esc is a leave-immediately gesture,
-        not a bar button living next to undo/redo where a mis-aimed click
-        is easy, so there is no ticket asking for a way back from it.
-        Called by `_handle_escape` (SNX-47) as the first stage of Esc's
-        two-stage behaviour, whenever there is ink present to discard.
-        """
-        self._mark_store.reset(keep=self._auto_boxes)
-        self._show_toast("trash", "Ink discarded")
-
-    def _empty_marks(self) -> None:
-        """Empty `_marks` and both the undo and redo stacks, and resync the
-        bar's undo/redo buttons, with no toast: the snip is closing.
-        """
-        self._mark_store.reset()
 
     def _cancel(self) -> None:
         """The close button's own handler (SNX-80): discard any ink and
@@ -3197,12 +2898,12 @@ class OverlayWindow(QWidget):
         exists so a first press can back a mid-annotation user out of their
         ink without losing the overlay itself -- a click on a control whose
         whole point is "leave now" doesn't get to ask for a second one.
-        `_empty_marks()` alone, not `discard()`: `discard()`'s own "Ink
+        `ink.empty` alone, not `discard()`: `discard()`'s own "Ink
         discarded" toast would never actually be seen, since this window is
         about to close and `hideEvent` hides `_toast` along with everything
         else, so showing it here would just be dead code with extra steps.
         """
-        self._empty_marks()
+        self.ink.empty()
         self.close()
 
     def set_eraser_active(self, active: bool) -> None:
@@ -3218,75 +2919,8 @@ class OverlayWindow(QWidget):
         """
         self._eraser_active = active
 
-    def erase_at(self, point: QPointF) -> Shape | None:
-        """Remove and return the topmost mark under `point` (this widget's
-        own window coordinates -- the same space `_marks` lives in), or
-        None if nothing is there.
-
-        Walks `_marks` back to front, mirroring `_paint_marks`'s (and
-        render()'s) own draw-order-is-paint-order contract, so an overlap
-        resolves to whichever mark is actually visible at that pixel --
-        per docs/design/overlay-redesign.md's "Drawing": "a click deletes
-        the topmost mark under the cursor." A miss removes nothing and
-        raises nothing: not every click lands on ink, and that is not an
-        error.
-
-        SNX-70: the removed mark is pushed onto the general undo stack
-        (`_undo`) as an 'erase' `_MarkAction`, clearing `_redo` the same
-        way `add_mark` does -- so an erase takes its turn in the same
-        undo/redo history as any other action, and Ctrl+Z/the bar's Undo
-        button (already wired to `undo()`) actually restore it, instead of
-        the private single-slot `undo_erase` this used to feed that nothing
-        in the UI ever called.
-        """
-        return self._mark_store.erase(point)
-
-    def set_eyedropper_active(self, active: bool) -> None:
-        """Arm/disarm the eyedropper tool, the same shape as
-        `set_eraser_active` above: while active, a plain left-click inside
-        the selection that doesn't land on a resize handle calls
-        `pick_color_at` instead of starting a stroke -- see
-        mousePressEvent -- and the loupe `_paint_eyedropper` paints follows
-        the cursor there instead of nothing.
-        """
-        self._eyedropper_active = active
-        self._sync_chrome_fade()
-
-    def color_at(self, point: QPointF) -> QColor:
-        """The frame's own pixel colour under `point` (this widget's own
-        window coordinates -- the same space `_marks`/`erase_at` read).
-
-        Goes through `_window_to_frame_scale` to reach `self.desk.frame.image`,
-        the same conversion `_base_layer_image`/`snap_to_text` already use
-        to turn a window-local point into an image-pixel one -- never a
-        `grab()` of this widget read back (which would show the *painted*
-        magnifier, not the pixel under it) and never `point` used as an
-        image index directly (which reads the wrong pixel wherever the
-        frame's image is a different size than this window's logical one,
-        e.g. any monitor above 1x scaling).
-        """
-        image = self.desk.frame.image
-        scale_x, scale_y = self.desk.frame_scale(self.rect())
-        x = max(0, min(round(point.x() * scale_x), image.width() - 1))
-        y = max(0, min(round(point.y() * scale_y), image.height() - 1))
-        return image.pixelColor(x, y)
-
-    def pick_color_at(self, point: QPointF) -> None:
-        """The eyedropper's click: copy the frame's own pixel colour under
-        `point` to the clipboard as a lowercase `#rrggbb` hex string, and
-        toast what was copied.
-
-        Unlike every drawing tool and the eraser, this never touches
-        `_mark_store`/the undo stack -- there is nothing here for Ctrl+Z to
-        take back, and nothing for export to include, per the ticket's "it
-        creates no mark."
-        """
-        hex_value = _hex_of(self.color_at(point))
-        output.copy_text_to_clipboard(hex_value)
-        self._show_toast("eyedropper", f"Copied {hex_value}")
-
     def rendered_image(self) -> QImage:
-        """The final exported image: `_marks` flattened onto the current
+        """The final exported image: `ink.marks` flattened onto the current
         selection's crop of the frozen frame, translated from window
         coordinates to the cropped image's own origin exactly once -- see
         `shapes.render_selection` and docs/design/overlay-redesign.md's
@@ -3302,10 +2936,10 @@ class OverlayWindow(QWidget):
         # ended the edit: the snip left without the label, or without the
         # whole callout, and the mark was added to an overlay already
         # closing.
-        self._text_editor.commit()
+        self.ink.text_editor.commit()
         return render_selection(
             self.desk.frame,
-            self._marks,
+            self.ink.marks,
             QRectF(self.selection.rect),
             watermark=self._active_watermark(),
         )
@@ -3612,7 +3246,7 @@ class OverlayWindow(QWidget):
         # The ants only cost frames while actually on screen -- the
         # acceptance criterion is explicit that the timer must not keep
         # ticking (and scheduling repaints) once the overlay is hidden.
-        self._ants_timer.start()
+        self.selection_painter.ants_timer.start()
         # A selection set before this window was ever shown (e.g. a mode
         # that seeds one at construction time) needs the bar to catch up
         # now that `self.isVisible()` has actually become true.
@@ -3642,9 +3276,9 @@ class OverlayWindow(QWidget):
 
     def hideEvent(self, event) -> None:
         super().hideEvent(event)
-        self._ants_timer.stop()
+        self.selection_painter.ants_timer.stop()
         # A window-sized image; not worth holding while nothing shows it.
-        self._ink_layers.release_ink_layer()
+        self.ink.layers.release_ink_layer()
         self.bar.hide()
         self._style_popover.hide()
         self._tool_hint.hide()
@@ -3862,7 +3496,7 @@ class OverlayWindow(QWidget):
     def _shortcuts_suppressed(self) -> bool:
         """True while keyboard focus is on a widget these shortcuts must
         leave alone: a slider or a text-editing widget -- `QLineEdit` is
-        what the text tool's own label editor (`_text_edit`) is, per
+        what the text tool's own label editor (`ink.text_editor.field`) is, per
         `shapes.Text`'s docstring, mirroring editor.py's
         `Canvas._ensure_text_edit`. The style popover's own sliders never
         take focus, for exactly this reason: its keys have to keep working
@@ -3908,12 +3542,12 @@ class OverlayWindow(QWidget):
             # The row reopened over a selection: stepping back is folding it
             # away again, before anything is discarded.
             self.chooser.collapse()
-        elif self._ink_in_selection():
+        elif self.ink.drawn_in_selection():
             # Only ink that is showing, and that somebody drew. Marks a redrawn selection left
             # behind are kept on purpose (`mousePressEvent`), and stopping
             # here to "discard" what nobody can see cost a press that
             # appeared to do nothing.
-            self.discard()
+            self.ink.discard()
         elif self.selection.rect is not None and not self._armed_for_recording:
             # Back a stage, not out. The handoff's post-selection bars carry
             # no mode control -- its legend reads "Esc back" -- so once the
@@ -3939,10 +3573,10 @@ class OverlayWindow(QWidget):
         label rather than saving it.
 
         Clearing the text before hiding matters for the real text-tool
-        editor (`_text_edit`): hiding a focused `QLineEdit` fires
+        editor (`ink.text_editor.field`): hiding a focused `QLineEdit` fires
         `editingFinished` synchronously (see `_commit_text`'s own
         docstring), and `_commit_text` only calls `add_mark`
-        `if self._text_edit.text():` -- with the field already emptied that
+        `if self.ink.text_editor.field.text():` -- with the field already emptied that
         guard is false, so the existing commit path discards the label
         itself instead of this needing a second, parallel way to do it.
         Hiding also returns keyboard focus to this window (Qt's normal
@@ -3952,11 +3586,11 @@ class OverlayWindow(QWidget):
         back through here.
 
         Takes the focused label as a parameter rather than reading
-        `self._text_edit` because `TestKeyboardShortcutSuppression` (SNX-47)
+        `self.ink.text_editor.field` because `TestKeyboardShortcutSuppression` (SNX-47)
         stands in a bare `QLineEdit` for the real editor to test suppression
         generically -- this must abandon whichever label actually has focus.
         """
-        self._text_editor.abandon()
+        self.ink.text_editor.abandon()
 
     def keyPressEvent(self, event) -> None:
         # With a window per monitor, the one holding the keyboard is not
@@ -3982,8 +3616,8 @@ class OverlayWindow(QWidget):
         if (
             key == Qt.Key.Key_Escape
             and self._awaiting_sensitive_check()
-            and not self._ink_in_selection()
-            and not self._text_editor.is_active()
+            and not self.ink.drawn_in_selection()
+            and not self.ink.text_editor.is_active()
         ):
             self.close()
             return
@@ -4076,10 +3710,10 @@ class OverlayWindow(QWidget):
         if key == Qt.Key.Key_Z and modifiers == (
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
         ):
-            self.redo()
+            self.ink.redo()
             return
         if key == Qt.Key.Key_Z and modifiers == Qt.KeyboardModifier.ControlModifier:
-            self.undo()
+            self.ink.undo()
             return
 
         if self._shortcuts_suppressed():
@@ -4184,63 +3818,6 @@ class OverlayWindow(QWidget):
 
         super().keyPressEvent(event)
 
-    def _advance_ants(self) -> None:
-        """Advance the dashed stroke's offset by one animation frame.
-
-        `ANTS_DASH` sums to the 14px one full dash-cycle the README's
-        `stroke-dashoffset -> -14 over 700ms, linear` describes; each tick
-        moves the offset by whatever fraction of that cycle one timer
-        interval covers, so the total time for a full lap stays
-        `ANTS_PERIOD_MS` regardless of the timer's own tick rate.
-        """
-        metric = design.tokens.Metric
-        cycle = sum(metric.ANTS_DASH)
-        step = cycle * self._ANTS_TIMER_INTERVAL_MS / metric.ANTS_PERIOD_MS
-        self._dash_offset = (self._dash_offset + step) % cycle
-        if self.selection.rect is None:
-            # No stroke, so nothing on screen changed. This tick used to
-            # repaint every monitor 30 times a second for as long as the
-            # overlay was open.
-            return
-        self.update(self._selection_stroke_region())
-
-    def _selection_stroke_region(self) -> QRegion:
-        """The band the selection's stroke is drawn in, window-local --
-        all a marching-ants tick changes."""
-        reach = math.ceil(design.tokens.Metric.SEL_STROKE_W) + 1
-        selection = QRectF(self.selection.rect).toAlignedRect()
-        return QRegion(selection.adjusted(-reach, -reach, reach, reach)) - QRegion(
-            selection.adjusted(reach, reach, -reach, -reach)
-        )
-
-    def _selection_chrome_region(self) -> QRegion:
-        """Everything `paintEvent` draws because of the current selection,
-        window-local: the undimmed hole, the stroke, the handles and
-        brackets that overhang it, and the two chips above it. Empty with
-        no selection.
-
-        What a change of selection has to repaint is this region before the
-        change joined with this region after it. The rest of the window --
-        most of several monitors -- is the same dimmed frame either way.
-        """
-        if self.selection.rect is None:
-            return QRegion()
-        reach = (
-            max(
-                self._CORNER_BRACKET_OFFSET,
-                self._EDGE_HANDLE_OFFSET,
-                self._CORNER_HIT_OFFSET,
-            )
-            + self._CHROME_REPAINT_MARGIN
-        )
-        region = QRegion(
-            QRectF(self.selection.rect).toAlignedRect().adjusted(-reach, -reach, reach, reach)
-        )
-        margin = self._CHROME_REPAINT_MARGIN
-        for chip in (self._dimension_chip_rect(), self._frozen_pill_rect()):
-            region += chip.toAlignedRect().adjusted(-margin, -margin, margin, margin)
-        return region
-
     def mousePressEvent(self, event: QMouseEvent) -> None:
         if not self._accept_session_interaction(replace_selection=True):
             return
@@ -4315,16 +3892,16 @@ class OverlayWindow(QWidget):
                     # drag" meant it draws nothing, not that it may only be
                     # clicked; rubbing out is a sweep everywhere else it
                     # exists. A miss is a safe no-op inside erase_at.
-                    self._erasing = True
-                    self.erase_at(event.position())
-                elif self._eyedropper_active:
+                    self.ink.erasing = True
+                    self.ink.erase_at(event.position())
+                elif self.eyedropper.active:
                     # A click, not a drag (same "no drag" shape as the
                     # eraser above): the tool stays armed and the loupe
                     # keeps following the cursor, so several colours can be
                     # taken in a row without a trip back to the bar.
-                    self.pick_color_at(event.position())
+                    self.eyedropper.pick_at(event.position())
                 else:
-                    self._start_stroke(event.position())
+                    self.ink.start_stroke(event.position())
             else:
                 # SNX-57: Region -- the default mode, armed by nothing above
                 # -- gets no selection at all otherwise: Window and Full screen
@@ -4363,7 +3940,7 @@ class OverlayWindow(QWidget):
     def _tool_in_hand(self) -> bool:
         return (
             self._eraser_active
-            or self._eyedropper_active
+            or self.eyedropper.active
             or self.bar.active_tool is not None
         )
 
@@ -4387,144 +3964,7 @@ class OverlayWindow(QWidget):
             return True
         return self._tool_in_hand() and self.chooser.kind != "record"
 
-    def _start_stroke(self, pos: QPointF) -> None:
-        """Begin a mark for whichever tool `self.bar.active_tool` names,
-        at `pos` (this widget's own window coordinates -- the same space
-        `_marks` lives in). Only ever reached from `mousePressEvent` for a
-        press that missed every resize handle, landed inside the
-        selection, and found the eraser disarmed.
-
-        docs/design/overlay-redesign.md's "Drawing" is the spec for what
-        each tool does here: pen/highlighter/arrow/rect/blur arm
-        `_in_progress_shape` for `_extend_stroke`/`mouseReleaseEvent` to
-        grow and commit; step commits a `StepMarker` immediately, on the
-        press alone, per its own "click only" entry; text opens its label
-        editor instead of arming a drag (`_start_text_entry`), since that
-        tool's whole gesture is the click too. A `tool` of `None` (nothing
-        picked in the bar yet, or the eraser -- handled by the caller
-        before this is ever reached) or any other unrecognised string is a
-        no-op, mirroring editor.py's own `Canvas._new_in_progress_shape`
-        guard on `self._tool is None`.
-        """
-        tool = self.bar.active_tool
-        style = self._styles.of(tool)
-        colour = QColor(style.colour)
-
-        # One factory, shared with the review window's Annotate mode -- see
-        # snipux/marks.py. `step` and `text` fall through to their own
-        # click-only handling below, which is why `begin_stroke` returns
-        # None for them rather than pretending they are drags.
-        started = begin_stroke(
-            tool,
-            pos,
-            colour=colour,
-            stroke_width=style.size,
-            blur_strength=style.strength,
-            fill=style.fill,
-            dash=style.dash,
-        )
-        if started is not None:
-            self._in_progress_shape = started
-        elif tool == "step":
-            # Click only -- no drag, no `_in_progress_shape`, per the spec.
-            self.add_mark(
-                StepMarker(
-                    colour=colour,
-                    stroke_width=style.size,
-                    point=pos,
-                    number=next_step_number(self._marks),
-                )
-            )
-            return
-        elif tool == "text":
-            self._start_text_entry(pos, colour)
-            return
-        else:
-            return
-
-        self.update()  # something to show from the very first pixel
-
-    def _extend_stroke(self, pos: QPointF) -> None:
-        """Grow `_in_progress_shape` to `pos`: append a point for a
-        freehand stroke (pen/highlighter), or move its `end` for a
-        two-point one (arrow/rect/blur) -- the same split editor.py's
-        `Canvas.mouseMoveEvent` makes, since both classes of shape share
-        the same field names (see shapes.py's `_transformed` docstring).
-        """
-        extend_stroke(self._in_progress_shape, pos)
-        self.update()
-
     # -- text tool (SNX-52) -------------------------------------------------
-
-    @property
-    def _text_edit(self):
-        """The label editor's live field, or None before the first label.
-
-        A view onto `_text_editor`, which owns it -- kept because
-        `keyPressEvent` and `_shortcuts_suppressed` both need to know
-        whether a focused widget is that field, and this reads better at
-        those two sites than reaching through the editor.
-        """
-        return self._text_editor.field
-
-    def _commit_text(self) -> None:
-        """Commit whatever is in the label editor. Delegates; see
-        `marks.TextLabelEditor.commit`.
-        """
-        self._text_editor.commit()
-
-    def _start_text_entry(self, pos: QPointF, colour: QColor) -> None:
-        """Open the text tool's label editor at `pos`, seeded with a
-        placeholder and focused for immediate typing, per
-        docs/design/overlay-redesign.md's "Drawing": "text -- click drops
-        an editable label seeded with Label, focused for immediate
-        typing." Mirrors editor.py's `Canvas.mousePressEvent` handling of
-        `Tool.TEXT` -- the label commits later, via `_commit_text`, never
-        here.
-
-        SNX-77: a click that lands away from the field never blurs it --
-        the shared `_text_edit` stays focused right through
-        `mousePressEvent`/`_start_stroke` -- so nothing forces the
-        `editingFinished` this label editor relies on to commit. Committing
-        explicitly here, before touching `_pending_text_*` or clearing the
-        field, is what a second (or third...) label needs to survive:
-        `_commit_text` reads whatever was typed into the *still-live*
-        field against the *still-old* pending point/colour/stroke-width,
-        so the label just finished keeps the position and styling it was
-        typed at rather than picking up this click's. Only once that's
-        settled do the pending fields move on to this new click, and only
-        then does the field get cleared and re-shown for it -- so an empty
-        field (nothing typed yet, or the very first label ever) still has
-        nothing to commit, per `_commit_text`'s own guard.
-        """
-        self._text_editor.begin(pos, colour, self._styles.of("text").size)
-
-    def _start_callout_text_entry(self, shape: Callout) -> None:
-        """Open the label editor over a just-dragged `Callout`'s body, for
-        immediate typing -- the same click-then-type gesture the text tool
-        itself uses (`_start_text_entry`), reused via `TextLabelEditor.
-        begin`'s `on_commit` rather than duplicated.
-
-        `shape` is not in the mark store yet: `on_commit` adds it, once,
-        with whatever was typed baked in, so undo removes body, tail and
-        text together -- see Callout's own docstring for why this is not
-        committed now and edited in place later instead.
-        """
-        self._text_editor.begin(
-            shape.body_rect().topLeft(),
-            shape.colour,
-            shape.stroke_width,
-            on_commit=self._commit_callout,
-        )
-        # After `begin`, which commits whatever label was open before it --
-        # another callout, as likely as not.
-        self._pending_callout = shape
-        self.update()
-
-    def _commit_callout(self, text: str) -> None:
-        shape, self._pending_callout = self._pending_callout, None
-        if shape is not None:
-            self.add_mark(replace(shape, text=text))
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if not self._accept_session_interaction():
@@ -4541,23 +3981,23 @@ class OverlayWindow(QWidget):
         # which returns early, so its sweep can fade the chrome it crosses.
         previous_cursor = self._cursor_pos
         self._cursor_pos = event.position()
-        if self._erasing:
-            self.erase_at(event.position())
+        if self.ink.erasing:
+            self.ink.erase_at(event.position())
             self._sync_chrome_fade()
             return
         # Before anything is selected the chooser row belongs on whichever
         # monitor is being looked at, which changes as the pointer crosses
         # a bezel -- see `_follow_pointer_to_its_monitor`.
         self._follow_pointer_to_its_monitor()
-        if self._eyedropper_active:
+        if self.eyedropper.active:
             # Nothing else here already repaints on a plain hover (no
             # button held) -- the loupe (`_paint_eyedropper`) needs one on
             # every move to actually follow the cursor, and to disappear
             # the instant it leaves the selection. Only where the loupe was
             # and where it is now: the rest of the desktop has not changed.
             self.update(
-                self._eyedropper_region(previous_cursor)
-                + self._eyedropper_region(self._cursor_pos)
+                self.eyedropper.region(previous_cursor)
+                + self.eyedropper.region(self._cursor_pos)
             )
 
         if self._picking_window:
@@ -4603,15 +4043,15 @@ class OverlayWindow(QWidget):
             super().mouseMoveEvent(event)
             return
 
-        if self._in_progress_shape is not None:
-            self._extend_stroke(event.position())
+        if self.ink.in_progress is not None:
+            self.ink.extend_stroke(event.position())
         if self._active_handle is not None:
             self._resize_selection(event.position())
             handle = self._active_handle
         else:
             handle = self.selection.handle_at(event.position())
         if handle is not None:
-            self.setCursor(_HANDLE_CURSORS[handle])
+            self.setCursor(HANDLE_CURSORS[handle])
         elif self.selection.rect is not None and QRectF(self.selection.rect).contains(
             event.position()
         ):
@@ -4623,7 +4063,7 @@ class OverlayWindow(QWidget):
             # gets the same pointer.
             self.setCursor(
                 Qt.CursorShape.PointingHandCursor
-                if self._eraser_active or self._eyedropper_active
+                if self._eraser_active or self.eyedropper.active
                 else Qt.CursorShape.CrossCursor
             )
         else:
@@ -4633,7 +4073,7 @@ class OverlayWindow(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         if event.button() != Qt.MouseButton.LeftButton:
-            self._erasing = False
+            self.ink.erasing = False
             self._sync_chrome_fade()
             return
         self._end_drags(event.position())
@@ -4646,8 +4086,8 @@ class OverlayWindow(QWidget):
 
     def _dragging(self) -> bool:
         return (
-            self._in_progress_shape is not None
-            or self._erasing
+            self.ink.in_progress is not None
+            or self.ink.erasing
             or self._active_handle is not None
             or self._region_drag_anchor is not None
             or self.bar.is_dragging
@@ -4681,7 +4121,7 @@ class OverlayWindow(QWidget):
 
     def _end_open_drags(self, pos: QPointF | None) -> None:
         self.bar.end_drag()
-        self._erasing = False
+        self.ink.erasing = False
         reframed = self._active_handle is not None
         self._active_handle = None
         self._resize_anchor = None
@@ -4692,28 +4132,7 @@ class OverlayWindow(QWidget):
             # and never falls through to the stroke below.
             self._confirm_region_drag(pos)
             return
-        shape, self._in_progress_shape = self._in_progress_shape, None
-        if shape is None:
-            return
-        committed = finalize_mark(shape)
-        if isinstance(committed, Highlighter) and self._styles.of("highlighter").snap == "text":
-            # Against the frozen frame, never the live screen: the pixels
-            # under the sweep are the ones the user was looking at.
-            committed = snap_to_text(committed, self.desk.frame.image, *self.desk.frame_scale(self.rect()))
-        if isinstance(committed, Callout):
-            # Not added yet -- `_start_callout_text_entry` adds it once the
-            # text editor it opens commits, so body/tail/text land in the
-            # store as one mark. See Callout's own docstring.
-            self._start_callout_text_entry(committed)
-        elif committed is not None:
-            self.add_mark(committed)
-        else:
-            # Below the spec's minimum size -- discarded, not committed
-            # (shapes.finalize_mark's own docstring is the authority for
-            # which shapes/thresholds that covers). Still needs a repaint:
-            # `_paint_marks` was showing this shape's live preview up to the
-            # instant it ended.
-            self.update()
+        self.ink.end_stroke()
 
     def _confirm_region_drag(self, pos: QPointF | None) -> None:
         """End a Region-mode drag-to-create at `pos` (window coordinates)
@@ -4838,10 +4257,10 @@ class OverlayWindow(QWidget):
 
         left, top = anchor.left(), anchor.top()
         right, bottom = anchor.right(), anchor.bottom()
-        free_left = handle in _LEFT_HANDLES
-        free_right = handle in _RIGHT_HANDLES
-        free_top = handle in _TOP_HANDLES
-        free_bottom = handle in _BOTTOM_HANDLES
+        free_left = handle in LEFT_HANDLES
+        free_right = handle in RIGHT_HANDLES
+        free_top = handle in TOP_HANDLES
+        free_bottom = handle in BOTTOM_HANDLES
 
         # 1. Minimum size: the dragged edge stops MIN away from the anchor
         # edge it's measured against, which never itself moves.
@@ -4881,582 +4300,40 @@ class OverlayWindow(QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        # Layer 1: the frozen frame, full window -- with every committed
-        # Blur/Pixelate mark's effect already baked in (SNX-63; see
-        # `_base_layer_image`), not the raw capture. This is also what
-        # keeps the selection "undimmed and at 1:1": the scrim below
-        # punches a hole out of this exact drawImage call rather than
-        # compositing a second one, so the hole shows precisely these
-        # pixels, obscuring marks included, untouched.
-        painter.drawImage(QRectF(self.rect()), self._base_layer_image())
+        # Every obscuring mark is already baked into this image. The scrim
+        # leaves the selection out rather than painting it a second time, so
+        # the hole shows exactly these pixels, undimmed and at 1:1.
+        painter.drawImage(QRectF(self.rect()), self.ink_painter.base_layer())
         if self._recording_handoff_progress is not None:
             painter.setOpacity(1.0 - self._recording_handoff_progress)
-        self._paint_scrim(painter)
+        self.selection_painter.paint_scrim(painter)
         if self.selection.rect is not None:
-            # Ink before the stroke/handles, matching the design's layer
-            # order within the selection: "undimmed pixmap, ink layer,
-            # frame stroke, handles, chips".
-            self._paint_marks(painter)
-            # Above every mark, and under the frame's own chrome.
-            self._paint_watermark(painter)
-            # Smooths the dashed diagonal-adjacent stroke and the rounded
-            # bracket/handle corners; the scrim above is a flat axis-aligned
-            # fill and doesn't need it.
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            self._paint_selection_stroke(painter)
-            self._paint_corner_brackets(painter)
-            self._paint_edge_handles(painter)
-            # Chips (SNX-43): last in the "selection" layer's paint order,
-            # per the README's "undimmed pixmap, ink layer, frame stroke,
-            # handles, chips" -- and never part of `rendered_image()`'s own
-            # export path, which flattens `_marks` onto the frame directly
-            # and never calls this method, so neither chip can leak into a
-            # save/copy.
-            self._paint_dimension_chip(painter)
-            self._paint_frozen_pill(painter)
-            self._paint_eyedropper(painter)
-        if self._picking_window and self._hovered_window is not None:
-            self._paint_window_hover(painter)
-        if self._picking_monitor and self._hovered_monitor is not None:
-            self._paint_monitor_hover(painter)
+            self._paint_selection(painter)
+        self.pick_painter.paint(painter)
         painter.end()
 
-    def _paint_window_hover(self, painter: QPainter) -> None:
-        """The Window-mode preview: an accent outline over the window under
-        the pointer, with a chip naming it and its size.
-
-        Accent rather than the selection's white, because nothing has been
-        chosen yet -- this is what a click *would* take. The name is the
-        half a rectangle cannot say: two same-sized windows look identical
-        outlined, and picking the wrong one only shows up afterwards.
-        """
-        title, absolute = self._hovered_window
-        rect = QRectF(self.desk.to_local_rect(absolute))
-        self._paint_pick_highlight(
-            painter,
-            fill=rect,
-            outline=rect,
-            title=title,
-            size=absolute.size(),
-            chip_origin=QPointF(rect.left(), rect.top() - design.tokens.Metric.CHIP_OFFSET_Y),
-        )
-
-    def _paint_monitor_hover(self, painter: QPainter) -> None:
-        """Full screen's preview on a desk with more than one monitor (#53):
-        Window mode's highlight, over the monitor under the pointer.
-
-        Placed so all of it is on the monitor it names. The 2px outline is
-        drawn inside the edge, where Window mode's straddles it: a monitor's
-        edge is a bezel, and half the line would land on the neighbour. The
-        chip sits inside the usable top-left corner, the close button's
-        margin in, rather than above the rect -- which is the monitor above,
-        or a gap no monitor shows.
-
-        The chip gives the size alone. A window needs its title because two
-        same-sized windows can sit in the same place; two monitors cannot,
-        and where the highlight is already says which one it is.
-        """
-        monitor = self._hovered_monitor
-        rect = QRectF(self.desk.to_local_rect(monitor))
-        usable = QRectF(self.desk.to_local_rect(self.desk.usable_area(monitor)))
-        margin = self._CLOSE_BUTTON_MARGIN
-        self._paint_pick_highlight(
-            painter,
-            fill=rect,
-            outline=rect.adjusted(1, 1, -1, -1),
-            title="",
-            size=monitor.size(),
-            chip_origin=usable.topLeft() + QPointF(margin, margin),
-        )
-
-    def _paint_pick_highlight(
-        self,
-        painter: QPainter,
-        *,
-        fill: QRectF,
-        outline: QRectF,
-        title: str,
-        size: QSizeF,
-        chip_origin: QPointF,
-    ) -> None:
-        """The accent fill, outline and chip over what a click would take,
-        shared by Window and Full screen's previews. Rects and the chip's
-        origin are window-local; `size` is the target's own, for the chip.
-        """
-        painter.setBrush(design.flow_color("WINDOW_HOVER_FILL"))
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawRect(fill)
-
-        pen = QPen(design.flow_color("WINDOW_HOVER"))
-        pen.setWidth(2)
-        painter.setPen(pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(outline)
-
-        dimensions = f"{round(size.width())} × {round(size.height())}"
-        label = f"{title} — {dimensions}" if title else dimensions
-        font = QFont(design.font_families().ui)
-        font.setPixelSize(12)
-        font.setWeight(QFont.Weight(600))
-        metrics = QFontMetricsF(font)
-        chip = QRectF(
-            chip_origin.x(),
-            chip_origin.y(),
-            metrics.horizontalAdvance(label) + 20,
-            22,
-        )
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(design.flow_color("ACCENT"))
-        painter.drawRoundedRect(chip, 6, 6)
-        painter.setFont(font)
-        painter.setPen(design.flow_color("ACCENT_FG"))
-        painter.drawText(chip, int(Qt.AlignmentFlag.AlignCenter), label)
+    def _paint_selection(self, painter: QPainter) -> None:
+        """Ink, watermark, frame, chips: in that order, and none of it but
+        the first two has any part in an export."""
+        self.ink_painter.paint(painter)
+        self._paint_watermark(painter)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        self.selection_painter.paint_frame(painter)
+        self.chips.paint(painter)
+        self.eyedropper.paint(painter)
 
     # The three images below are built and cached by `inklayers.InkLayers`,
     # which also holds the reasoning for each; these hand it this window's
     # frame, marks and size.
 
-    def _base_layer_image(self) -> QImage:
-        """Layer 1's own source pixels: `self.desk.frame.image` with every
-        committed `ObscuringShape` mark's blur/pixelate effect baked in, in
-        list order. Never reads `selection.rect`, so an obscured patch stays
-        over the pixels it was drawn on across a re-frame. Cached; see
-        `InkLayers.base_layer_image`.
-        """
-        return self._ink_layers.base_layer_image(
-            self.desk.frame, self._marks, self.desk.frame_scale(self.rect())
-        )
-
-    def _covered_mark_count(self) -> int:
-        """How many leading marks have to be flattened together because an
-        obscuring mark was drawn over ink, or 0 -- the ordinary case --
-        when no ink comes before one. See `inklayers.covered_mark_count`.
-        """
-        return covered_mark_count(self._marks)
-
-    def _covered_ink_image(self, count: int) -> QImage:
-        """The frame with the first `count` marks flattened onto it in the
-        order they were drawn, in the frame's own pixels. Cached; see
-        `InkLayers.covered_ink_image`.
-        """
-        return self._ink_layers.covered_ink_image(self.desk.frame, self._marks, count)
-
-    def _paint_marks(self, painter: QPainter) -> None:
-        """The ink layer: `_marks`, clipped to the selection.
-
-        Marks are stored in this widget's own window coordinates -- the
-        same space `selection.rect` lives in (see the class docstring) -- so a
-        re-frame never touches a mark's own points, only where the clip
-        rect sits over them. A mark whose points fall outside the clip
-        simply isn't painted this frame; it stays in `_marks` and reappears
-        the instant the selection grows back over it. Per
-        docs/design/overlay-redesign.md's "Ink lives in screen
-        coordinates": "in Qt just `painter.setClipRect(sel)` before drawing
-        marks."
-        """
-        if (
-            not self._marks
-            and self._in_progress_shape is None
-            and self._pending_callout is None
-        ):
-            return
-        painter.save()
-        painter.setClipRect(QRectF(self.selection.rect))
-        # No renumbering here. A StepMarker's number is assigned once, at
-        # creation, by `next_step_number` -- which is what makes "delete step
-        # 2 and 1/3 keep their own numbers" fall out for free, as shapes.py
-        # says in so many words. This loop used to overwrite `.number` by
-        # list order on every repaint, and `Shape` is a plain dataclass, so
-        # the write stuck: `rendered_image()` exported the renumbered badges
-        # and the documented behaviour did not survive its own paint.
-        covered = self._covered_mark_count()
-        if covered:
-            # Ink an obscuring mark was drawn over, already flattened in
-            # order with it. Inside the selection's clip, like the ink it
-            # stands in for.
-            painter.drawImage(QRectF(self.rect()), self._covered_ink_image(covered))
-        # Obscuring marks are not in this layer: `_base_layer_image` baked
-        # them into Layer 1, in list order, and `draw()` is not a real
-        # implementation for them anyway. An *in-progress* blur/pixelate
-        # drag gets a lightweight marquee instead -- see
-        # `_paint_in_progress_shape` below.
-        ink = self._ink_layer_image(covered)
-        if ink is not None:
-            painter.drawImage(QPointF(0, 0), ink)
-        if self._pending_callout is not None:
-            # Its body, under the field being typed into: without it the
-            # callout vanished the moment it was drawn.
-            self._pending_callout.draw(painter)
-        if self._in_progress_shape is not None:
-            self._paint_in_progress_shape(painter, self._in_progress_shape)
-        painter.restore()
-
-    def _ink_layer_image(self, covered: int) -> QImage | None:
-        """Every committed mark from `covered` on that draws itself, on a
-        transparent image the size of this window. None when there is
-        nothing to draw. Cached; see `InkLayers.ink_layer_image`.
-        """
-        return self._ink_layers.ink_layer_image(
-            self._marks, covered, self.width(), self.height(), self.devicePixelRatioF()
-        )
-
-    def _paint_in_progress_shape(self, painter: QPainter, shape: Shape) -> None:
-        """Live preview of the mark `_start_stroke`/`_extend_stroke` are
-        currently building -- everything but `StepMarker`/`Text`, which
-        commit on press alone and never reach `_in_progress_shape` (see
-        `_start_stroke`).
-
-        `Rectangle`/`Arrow.draw()` already tolerate either corner order
-        (see their own docstrings, "for the live in-progress preview"), so
-        the shape's own `draw()` is enough for every tool but blur/
-        pixelate: an `ObscuringShape` has no live preview of its own --
-        `_paint_marks` above never draws a *committed* one either, for the
-        same cost reason -- so this borrows `shapes.Crop`'s dashed-outline
-        marquee instead, built from this shape's own colour/stroke/corners
-        rather than the real (expensive, ordering-dependent) blur effect.
-        """
-        if isinstance(shape, ObscuringShape):
-            Crop(
-                colour=shape.colour,
-                stroke_width=shape.stroke_width,
-                start=shape.start,
-                end=shape.end,
-            ).draw(painter)
-            return
-        shape.draw(painter)
-
-    def _paint_scrim(self, painter: QPainter) -> None:
-        """Layer 2: dim everything outside the selection.
-
-        Painted here, in this widget's own paintEvent, rather than as a
-        translucent child widget stacked over the whole window -- per the
-        spec, a full-window child would sit above the (future) ink layer in
-        z-order and eat its mouse events. A single even-odd fill dims the
-        window and punches the selection out in one call, so there's no
-        separate "dim then punch a hole" step that could disagree with this
-        one at the selection's edge.
-        """
-        widget_rect = QRectF(self.rect())
-        path = QPainterPath()
-        path.addRect(widget_rect)
-        if self.selection.rect is not None:
-            local_selection = QRectF(self.selection.rect).intersected(widget_rect)
-            if not local_selection.isEmpty():
-                path.addRect(local_selection)
-        path.setFillRule(Qt.FillRule.OddEvenFill)
-        # design.color() resolves tokens.Color.DIM + DIM_ALPHA together, per
-        # its own docstring's "a colour and its alpha are never applied
-        # separately" -- the literal is not re-typed here.
-        painter.fillPath(path, design.color("DIM"))
-
     # -- selection frame: stroke -----------------------------------------
-
-    def _stroke_pens(self) -> tuple[QPen, QPen]:
-        """The two coincident 1px pens the selection rect is stroked with:
-        a plain solid one underneath an animated dashed one.
-
-        Per the README: "two coincident strokes... which reads as motion
-        without either stroke dominating." Split out from the paint call so
-        the dash pattern and colours -- the acceptance criterion's "using
-        the dash pattern from tokens.py" -- can be asserted on directly
-        instead of only inferred from rendered pixels.
-        """
-        metric = design.tokens.Metric
-        solid = QPen(design.color("SEL_STROKE"))
-        solid.setWidthF(metric.SEL_STROKE_W)
-
-        dashed = QPen(design.color("SEL_ANTS"))
-        dashed.setWidthF(metric.SEL_STROKE_W)
-        dashed.setDashPattern(list(metric.ANTS_DASH))
-        dashed.setDashOffset(self._dash_offset)
-        return solid, dashed
-
-    def _paint_selection_stroke(self, painter: QPainter) -> None:
-        # Inset half a pixel, like the reference's `x=0.5 y=0.5` rect, so a
-        # 1px pen lands on a crisp pixel line instead of straddling two.
-        rect = QRectF(self.selection.rect).adjusted(0.5, 0.5, -0.5, -0.5)
-        solid, dashed = self._stroke_pens()
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(solid)
-        painter.drawRect(rect)
-        painter.setPen(dashed)
-        painter.drawRect(rect)
 
     # -- selection frame: corner brackets / handles ------------------------
 
     # The geometry itself is `selectionframe`'s; these put this window's
     # selection into it, and are what the paint and press handlers call.
 
-    def _paint_corner_brackets(self, painter: QPainter) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(design.color("HANDLE"))
-        for handle in _CORNER_HANDLES:
-            painter.drawPath(self.selection.bracket_path(handle))
-
-    def _paint_edge_handles(self, painter: QPainter) -> None:
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(design.color("HANDLE"))
-        for handle in _EDGE_HANDLES:
-            rect = self.selection.edge_handle_rect(handle)
-            painter.drawRoundedRect(rect, self._EDGE_HANDLE_RADIUS, self._EDGE_HANDLE_RADIUS)
-
     # -- chips above the selection (SNX-43) ---------------------------------
-
-    def _chip_font(self, spec: tuple[float, int], family: str) -> QFont:
-        """A QFont at `spec`'s (pixel size, weight) in `family`.
-
-        Built fresh rather than cached: both the rect-computing helpers
-        below and their paint counterparts need one, and building it twice
-        from the same `tokens.Font` entry is what keeps the size a rect was
-        measured against and the size actually painted from ever drifting
-        apart -- there's no cached QFont either could go stale against.
-        """
-        size, weight = spec
-        font = QFont(family)
-        font.setPixelSize(round(size))
-        font.setWeight(QFont.Weight(weight))
-        return font
-
-    def _dimension_chip_texts(self) -> tuple[str, str]:
-        """(`"1040 × 560"`, `"2 marks"`/`"1 mark"`) for the dimension chip.
-
-        Recomputed from live state on every call -- never cached -- which is
-        what makes the chip "update live while the selection is being
-        resized" (the acceptance criterion): paintEvent calls this fresh on
-        every repaint, and a resize drag, add_mark, undo, redo, clear or
-        erase_at all end in `self.update()`, so the next paint always reads
-        the current selection size and mark count. The mark count is
-        singular at exactly one and plural otherwise, per the README's
-        "1 mark" / "2 marks".
-
-        Width/height come from `self.selection.rect`, already this widget's own
-        window-local *logical* pixels (see the class docstring) -- never
-        `self.desk.frame.image`'s larger pixel size. That's what keeps this
-        correct on a display with device pixel ratio above one, per the
-        README's HiDPI note: "the dimension chip should report logical
-        selection size."
-        """
-        width = round(self.selection.rect.width())
-        height = round(self.selection.rect.height())
-        # A recording has no marks and never will -- there is no
-        # annotate-in-place for a video (docs/design/recording.md) -- so
-        # counting them says "0 marks" over a region the user is about to
-        # film, in the vocabulary of a feature that does not apply to it.
-        # The handoff's own live chip appends the frame rate here instead;
-        # until that exists, the size alone is the honest half.
-        if self.chooser.kind == "record":
-            return f"{width} × {height}", ""
-        count = len(self._marks_in_selection())
-        unit = "mark" if count == 1 else "marks"
-        return f"{width} × {height}", f"{count} {unit}"
-
-    def _dimension_chip_rect(self) -> QRectF:
-        """Bounding rect of the dimension chip, in window coordinates:
-        left-aligned to the selection's left edge, its own top edge
-        `CHIP_OFFSET_Y` above the selection's top edge -- per the README's
-        "left:0; top:-38px" -- wherever the selection's monitor has room for
-        that. See `_chip_rects`.
-        """
-        return self._chip_rects()[0]
-
-    def _frozen_pill_rect(self) -> QRectF:
-        """Bounding rect of the Frozen pill, in window coordinates:
-        right-aligned to the selection's right edge, level with the
-        dimension chip -- per the README's "right:0; top:-38px" -- wherever
-        there is room for that. See `_chip_rects`.
-        """
-        return self._chip_rects()[1]
-
-    def _chip_rects(self) -> tuple[QRectF, QRectF]:
-        """Where the dimension chip and the Frozen pill go, in window
-        coordinates (logical), held inside `_chrome_bounds`, the usable area
-        of the selection's monitor. See `selectionframe.chip_rects` for the
-        placement and why it is what it is.
-        """
-        sel = QRectF(self.selection.rect)
-        bounds = self._chrome_bounds()
-        chip_size = self._dimension_chip_size()
-        pill_size = self._frozen_pill_size()
-        return selectionframe.chip_rects(sel, bounds, chip_size, pill_size)
-
-    def _dimension_chip_size(self) -> QSizeF:
-        """The dimension chip's size, fitted to its current text exactly."""
-        size_text, mark_text = self._dimension_chip_texts()
-        mono = design.font_families().mono
-        size_fm = QFontMetricsF(self._chip_font(design.tokens.Font.DIM_CHIP, mono))
-        mute_fm = QFontMetricsF(self._chip_font(design.tokens.Font.DIM_CHIP_MUTE, mono))
-
-        content_width = size_fm.horizontalAdvance(size_text)
-        # The middot and the count are one unit: with no count there is
-        # nothing to separate, and reserving their width would leave the
-        # chip padded out around empty space.
-        if mark_text:
-            content_width += (
-                self._CHIP_INNER_GAP
-                + mute_fm.horizontalAdvance(self._CHIP_DOT)
-                + self._CHIP_INNER_GAP
-                + mute_fm.horizontalAdvance(mark_text)
-            )
-        content_height = max(size_fm.height(), mute_fm.height())
-        width = content_width + 2 * self._CHIP_PAD_H
-        height = content_height + 2 * self._CHIP_PAD_V
-        return QSizeF(width, height)
-
-    def _frozen_pill_size(self) -> QSizeF:
-        """The Frozen pill's size, fitted to the pin icon and its label."""
-        ui = design.font_families().ui
-        fm = QFontMetricsF(self._chip_font(design.tokens.Font.FROZEN, ui))
-
-        content_width = (
-            self._FROZEN_ICON_SIZE
-            + self._FROZEN_INNER_GAP
-            + fm.horizontalAdvance(self._FROZEN_LABEL)
-        )
-        content_height = max(self._FROZEN_ICON_SIZE, fm.height())
-        width = content_width + 2 * self._CHIP_PAD_H
-        height = content_height + 2 * self._CHIP_PAD_V
-        return QSizeF(width, height)
-
-    def _paint_dimension_chip(self, painter: QPainter) -> None:
-        """The left-hand chip: `WIDTH × HEIGHT`, a muted middot, then the
-        mark count -- singular at one, per docs/design/overlay-redesign.md's
-        "Chips above the selection".
-        """
-        mono = design.font_families().mono
-        size_text, mark_text = self._dimension_chip_texts()
-        size_font = self._chip_font(design.tokens.Font.DIM_CHIP, mono)
-        mute_font = self._chip_font(design.tokens.Font.DIM_CHIP_MUTE, mono)
-        size_fm = QFontMetricsF(size_font)
-        mute_fm = QFontMetricsF(mute_font)
-
-        rect = self._dimension_chip_rect()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(design.color("CHIP_LIGHT_BG"))
-        painter.drawRoundedRect(rect, self._CHIP_RADIUS, self._CHIP_RADIUS)
-
-        # Both fonts share the same 12px pixel size (only the weight
-        # differs), so a single baseline -- derived from the size text's own
-        # ascent -- keeps every segment sitting on the same line rather than
-        # each drawText computing (and risking disagreeing on) its own.
-        baseline = rect.top() + self._CHIP_PAD_V + size_fm.ascent()
-        x = rect.left() + self._CHIP_PAD_H
-
-        painter.setFont(size_font)
-        painter.setPen(design.color("CHIP_LIGHT_FG"))
-        painter.drawText(QPointF(x, baseline), size_text)
-        x += size_fm.horizontalAdvance(size_text) + self._CHIP_INNER_GAP
-
-        # The middot separates two things. With no mark count to separate
-        # it from -- a recording, which has no marks -- it is a dangling
-        # "747 x 473 ·" that reads as a truncated label.
-        if not mark_text:
-            return
-
-        painter.setFont(mute_font)
-        painter.setPen(design.color("CHIP_DOT"))
-        painter.drawText(QPointF(x, baseline), self._CHIP_DOT)
-        x += mute_fm.horizontalAdvance(self._CHIP_DOT) + self._CHIP_INNER_GAP
-
-        painter.setPen(design.color("CHIP_LIGHT_MUTE"))
-        painter.drawText(QPointF(x, baseline), mark_text)
-
-    def _paint_frozen_pill(self, painter: QPainter) -> None:
-        """The right-hand pill: a pin glyph then the word "Frozen", telling
-        the user the desktop behind the overlay is a still frame, not the
-        live screen -- docs/design/overlay-redesign.md's "Overlay window"
-        section.
-        """
-        ui = design.font_families().ui
-        font = self._chip_font(design.tokens.Font.FROZEN, ui)
-        fm = QFontMetricsF(font)
-
-        rect = self._frozen_pill_rect()
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(design.color("CHIP_DARK_BG"))
-        painter.drawRoundedRect(rect, self._CHIP_RADIUS, self._CHIP_RADIUS)
-
-        icon_size = self._FROZEN_ICON_SIZE
-        icon_x = rect.left() + self._CHIP_PAD_H
-        icon_y = rect.top() + (rect.height() - icon_size) / 2
-        pixmap = design.icon("pin", design.color("CHIP_DARK_FG")).pixmap(icon_size, icon_size)
-        painter.drawPixmap(QPointF(icon_x, icon_y), pixmap)
-
-        text_x = icon_x + icon_size + self._FROZEN_INNER_GAP
-        baseline = rect.top() + (rect.height() - fm.height()) / 2 + fm.ascent()
-        painter.setFont(font)
-        painter.setPen(design.color("CHIP_DARK_FG"))
-        painter.drawText(QPointF(text_x, baseline), self._FROZEN_LABEL)
-
-    def _paint_eyedropper(self, painter: QPainter) -> None:
-        """The eyedropper's loupe: the frozen frame around the pointer,
-        cropped and blown up (the `LOUPE_*` constants), plus a chip under it
-        naming the colour under the crosshair by its hex.
-
-        Only while the tool is active and the cursor sits inside the
-        selection -- the one place `mousePressEvent` actually turns a
-        click into a pick (`pick_color_at`). Painting the loupe anywhere
-        else on the frame would promise a colour a click there could never
-        take: a press outside the selection starts a new one instead.
-        """
-        if not self._eyedropper_active or self._cursor_pos is None:
-            return
-        if self.selection.rect is None or not QRectF(self.selection.rect).contains(self._cursor_pos):
-            return
-
-        zoomed = loupe.magnified(
-            self.desk.frame.image, self._cursor_pos, self.desk.frame_scale(self.rect())
-        )
-        if zoomed is None:
-            return
-
-        colour = self.color_at(self._cursor_pos)
-        box_rect, readout_rect = self._eyedropper_rects(self._cursor_pos, colour)
-        painter.drawImage(box_rect, zoomed)
-
-        center = box_rect.center()
-        painter.setPen(loupe.LOUPE_CROSSHAIR_COLOR)
-        painter.drawLine(QPointF(box_rect.left(), center.y()), QPointF(box_rect.right(), center.y()))
-        painter.drawLine(QPointF(center.x(), box_rect.top()), QPointF(center.x(), box_rect.bottom()))
-
-        self._paint_eyedropper_readout(painter, readout_rect, colour)
-
-    def _eyedropper_region(self, cursor: QPointF | None) -> QRegion:
-        """What `_paint_eyedropper` draws with the pointer at `cursor`,
-        window-local: the loupe and its readout chip. Empty wherever it
-        draws nothing."""
-        if cursor is None or self.selection.rect is None:
-            return QRegion()
-        if not QRectF(self.selection.rect).contains(cursor):
-            return QRegion()
-        margin = self._CHROME_REPAINT_MARGIN
-        region = QRegion()
-        for rect in self._eyedropper_rects(cursor, self.color_at(cursor)):
-            region += rect.toAlignedRect().adjusted(-margin, -margin, margin, margin)
-        return region
-
-    def _eyedropper_readout_font(self) -> QFont:
-        return self._chip_font(design.tokens.Font.FROZEN, design.font_families().ui)
-
-    def _eyedropper_readout_size(self, colour: QColor) -> QSizeF:
-        """The hex chip's size for `colour` -- its text is the colour's own
-        hex, so its width is measured, never assumed."""
-        fm = QFontMetricsF(self._eyedropper_readout_font())
-        swatch_size = self._FROZEN_ICON_SIZE
-        content_width = swatch_size + self._FROZEN_INNER_GAP + fm.horizontalAdvance(_hex_of(colour))
-        content_height = max(swatch_size, fm.height())
-        return QSizeF(content_width + 2 * self._CHIP_PAD_H, content_height + 2 * self._CHIP_PAD_V)
-
-    def _eyedropper_rects(self, cursor: QPointF, colour: QColor) -> tuple[QRectF, QRectF]:
-        """Where the loupe box and its hex chip go for a pointer at `cursor`,
-        both as window-local logical rects (#106): clear of every piece of
-        showing chrome and inside the monitor under the pointer -- the
-        monitor, not this window, which spans the whole desk. See
-        `loupe.rects` for the order the corners are tried in and why.
-        """
-        readout_size = self._eyedropper_readout_size(colour)
-        monitor = self.desk.to_local_rect(self.desk.monitor_at(self.desk.to_absolute(cursor)))
-        chrome = self._chrome_to_keep_clear()
-        return loupe.rects(cursor, readout_size, monitor, chrome)
 
     def _chrome_to_keep_clear(self) -> list[QRectF]:
         """Every piece of this window's chrome that is showing, as
@@ -5497,10 +4374,10 @@ class OverlayWindow(QWidget):
         if cursor is None:
             return []
         reach = design.tokens.BarMetric.WORKING_REACH
-        if self._in_progress_shape is not None or self._erasing:
+        if self.ink.in_progress is not None or self.ink.erasing:
             return [QRectF(cursor.x() - reach, cursor.y() - reach, 2 * reach, 2 * reach)]
         if (
-            self._eyedropper_active
+            self.eyedropper.active
             and self.selection.rect is not None
             and QRectF(self.selection.rect).contains(cursor)
         ):
@@ -5508,7 +4385,7 @@ class OverlayWindow(QWidget):
             # than a stroke gets.
             half = max(loupe.LOUPE_SOURCE_LOGICAL_SIZE / 2, reach)
             spot = QRectF(cursor.x() - half, cursor.y() - half, 2 * half, 2 * half)
-            box, readout = self._eyedropper_rects(cursor, self.color_at(cursor))
+            box, readout = self.eyedropper.rects(cursor)
             return [spot, box, readout]
         return []
 
@@ -5564,29 +4441,3 @@ class OverlayWindow(QWidget):
         if event.type() == QEvent.Type.Enter and watched in self._fading_chrome():
             self._set_chrome_faded(watched, False)
         return super().eventFilter(watched, event)
-
-    def _paint_eyedropper_readout(self, painter: QPainter, rect: QRectF, colour: QColor) -> None:
-        """The chip beside the loupe: a swatch of `colour`, then its hex --
-        `_paint_frozen_pill`'s own rounded-chip look, at `rect` from
-        `_eyedropper_rects`.
-        """
-        hex_text = _hex_of(colour)
-        font = self._eyedropper_readout_font()
-        fm = QFontMetricsF(font)
-        swatch_size = self._FROZEN_ICON_SIZE
-
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(design.color("CHIP_DARK_BG"))
-        painter.drawRoundedRect(rect, self._CHIP_RADIUS, self._CHIP_RADIUS)
-
-        swatch_x = rect.left() + self._CHIP_PAD_H
-        swatch_y = rect.top() + (rect.height() - swatch_size) / 2
-        painter.setBrush(colour)
-        painter.setPen(design.color("CHIP_DARK_FG"))
-        painter.drawRoundedRect(QRectF(swatch_x, swatch_y, swatch_size, swatch_size), 3, 3)
-
-        text_x = swatch_x + swatch_size + self._FROZEN_INNER_GAP
-        baseline = rect.top() + (rect.height() - fm.height()) / 2 + fm.ascent()
-        painter.setFont(font)
-        painter.setPen(design.color("CHIP_DARK_FG"))
-        painter.drawText(QPointF(text_x, baseline), hex_text)

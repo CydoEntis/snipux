@@ -5,7 +5,7 @@ cover.
 `OverlayWindow` owns the state machine -- when a read starts, what waits
 on it, what the user is told -- because every step of that touches the
 window: the selection, the toast, what Copy or Save was about to do. What
-lives here is the part that does not: the `_SensitiveCheck` a read is
+lives here is the part that does not: the `SensitiveCheck` a read is
 tracked by, the relay and worker that carry recognition to another thread
 and its answer back, and `rects_to_hide`, which turns recognised lines
 into the boxes to add.
@@ -31,7 +31,7 @@ from snipux import log, sensitive
 
 
 @dataclass(eq=False)
-class _SensitiveCheck:
+class SensitiveCheck:
     """One Hide sensitive read that is still out with the recogniser.
 
     Compared by identity: it is also the token its own result comes back
@@ -56,7 +56,7 @@ class _SensitiveCheck:
     recheck: bool = False
 
 
-class _SensitiveCheckRelay(QObject):
+class SensitiveCheckRelay(QObject):
     """Carries a recognition result from its worker thread to the UI thread.
 
     Its own object with no parent, not a signal on the overlay: a worker
@@ -69,7 +69,7 @@ class _SensitiveCheckRelay(QObject):
     finished = pyqtSignal(object, object, object)  # check, lines | None, reason | None
 
 
-def _recognize_for_check(recognize, image: QImage, check: _SensitiveCheck, relay) -> None:
+def recognize_for_check(recognize, image: QImage, check: SensitiveCheck, relay) -> None:
     """The worker thread's whole job: read `image`, and say what came of it.
 
     `image` is this thread's own copy and nothing here touches a widget;
@@ -105,7 +105,7 @@ HIDE_SAME_VALUE = 0.5
 
 
 def rects_to_hide(
-    check: _SensitiveCheck,
+    check: SensitiveCheck,
     lines: list,
     existing: list[QRectF],
     removed: "list[QRectF] | tuple" = (),

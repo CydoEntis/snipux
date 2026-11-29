@@ -9685,7 +9685,7 @@ class TestWindowsShapedMultiMonitorSelection:
 
         # The dimension chip reports logical size, matching the behaviour
         # already required on Linux -- never the frame's larger pixel size.
-        size_text, _mark_text = overlay._dimension_chip_texts()
+        size_text, _mark_text = overlay.chips.dimension_texts()
         assert size_text == "400 × 300"
 
         # The exported image is at native resolution (2x here), not
@@ -9729,7 +9729,7 @@ class TestWindowsShapedMultiMonitorSelection:
         overlay.set_selection(selection_b)
         assert overlay.desk.monitor_at(overlay.desk.to_absolute(QPointF(2150, 150))) == monitor_b
 
-        size_text, _mark_text = overlay._dimension_chip_texts()
+        size_text, _mark_text = overlay.chips.dimension_texts()
         assert size_text == "300 × 200"
         rendered = overlay.rendered_image()
         assert rendered.width() == 600

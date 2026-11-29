@@ -95,7 +95,7 @@ class OverlayGroup:
             or active._picking_monitor
         ):
             return True
-        if not replace_selection or bool(active._marks):
+        if not replace_selection or bool(active.ink.marks):
             return False
         if active._armed_for_recording:
             if self._on_recording_reselect is None:
