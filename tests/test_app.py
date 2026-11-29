@@ -3825,21 +3825,6 @@ class TestTheReadyBarPicksTheEnding:
         assert len(backend.start_calls) == 1
         assert controller._active_recording[2] == "open"
 
-    def test_gif_is_greyed_with_its_reason_without_an_encoder(
-        self, make_controller, monkeypatch
-    ):
-        monkeypatch.setattr(app, "system_ffmpeg", lambda: None)
-        controller, _backend = self._controller(make_controller, monkeypatch)
-        controller._on_recording_requested(QRectF(50, 50, 200, 150), "No delay")
-
-        menu = self._open_destination_menu(controller)
-        try:
-            reasons = {row[0]: row[4] for row in menu._rows}
-            assert reasons["gif"] == app.EXPORT_UNAVAILABLE["gif"]
-            assert not any(reasons[key] for key in ("instant", "save", "open"))
-        finally:
-            menu.close()
-
     def test_every_ending_fits_its_menu(self, make_controller, monkeypatch):
         # Measured in the font actually in use, per CLAUDE.md: a note that
         # overruns is clipped mid-word rather than wrapped.
@@ -5272,14 +5257,16 @@ class TestAppControllerLandingRecordingAsGif:
         assert landed == Path(produced[-1])
         assert landed.suffix == ".gif"
 
-    def test_without_an_encoder_the_plain_recording_lands_instead(
+    def test_without_ffmpeg_it_is_made_all_the_same(
         self, make_controller, monkeypatch, tmp_path
     ):
-        # `system_ffmpeg()` is cached for the life of the process, so the
-        # chooser and Settings both greying "gif" ahead of time does not
-        # make this unreachable -- a binary gone after that first probe is
-        # rare, but the take must not be lost over it.
         monkeypatch.setattr(app, "system_ffmpeg", lambda: None)
+        monkeypatch.setattr(
+            app, "GifExporter",
+            lambda source, destination, state: _FakeFfmpegExporter(
+                source, destination, state, "gif", muted=True, binary=""
+            ),
+        )
         controller, temp_path = self._start_a_gif_recording(
             make_controller, monkeypatch, tmp_path
         )
@@ -5288,7 +5275,7 @@ class TestAppControllerLandingRecordingAsGif:
 
         # Files only: the Recent list is kept in a folder in here too.
         landed = next(p for p in tmp_path.iterdir() if p.is_file())
-        assert landed.suffix != ".gif"
+        assert landed.suffix == ".gif"
         assert not temp_path.exists()
 
 

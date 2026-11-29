@@ -11,7 +11,9 @@ bug, not a decision.
 **Handoff:** four formats, MP4 (H.264) the default.
 **Built:** exactly that -- *if* `ffmpeg` is on PATH and can encode
 `libx264`, `libvpx-vp9` and `gif`. Otherwise MP4 falls back to MPEG-4
-Part 2, and GIF and trimmed WebM become disabled rows.
+Part 2 (on Windows it stays H.264, which Qt reaches through Media
+Foundation), GIF to snipux's own encoder, and trimmed WebM becomes a
+disabled row.
 
 snipux does not depend on ffmpeg, does not install it and does not require
 it. `system_ffmpeg()` looks for one, asks the binary what it can encode
@@ -48,17 +50,18 @@ Two things the real files taught us, both now covered by tests:
   constant rate, and any "rate" outside 1-120 is treated as the timebase
   it actually is.
 
-## 2. GIF and trimmed WebM are disabled rows when there is no ffmpeg
+## 2. Trimmed WebM is a disabled row when there is no ffmpeg
 
-Not missing ones. `QImageWriter` has no GIF plugin and the bundled FFmpeg
-no VP8/VP9 encoder, so without a system ffmpeg neither can be produced.
-Both stay in the menu, greyed, with the reason in place of the size
-estimate -- the handoff's own rule that an option which cannot work says
-why, because a user who cannot see the reason has no way to tell a missing
-feature from a broken one.
+Not a missing one. The bundled FFmpeg has no VP8/VP9 encoder, so without a
+system ffmpeg it cannot be produced. It stays in the menu, greyed, with the
+reason in place of the size estimate -- the handoff's own rule that an option
+which cannot work says why, because a user who cannot see the reason has no
+way to tell a missing feature from a broken one. Only *when trimmed*:
+untrimmed it is a byte-for-byte copy of what was recorded, which always works.
 
-WebM is only ever disabled *when trimmed*: untrimmed it is a byte-for-byte
-copy of what was recorded, which always works and needs no encoder at all.
+GIF used to be one too. `gif.py` writes it now where there is no ffmpeg: the
+format is small enough to write by hand, and Qt does the parts that would be
+slow. It has no dithering, so gradients band more than ffmpeg's do.
 
 ## 3. Both menus are `flowbars.FlowMenu`
 
@@ -72,18 +75,12 @@ One menu widget rather than two: `FlowMenu` already does the disabled-row-with-a
 on a surface that appears for a second. `FlowMenu` gained an optional `footnote`
 for the export menu's standing note about re-encoding.
 
-## 4. Without `ffmpeg`, an export has no sound
+## 4. Without `ffmpeg`, the sound is decoded apart from the picture
 
-With a system ffmpeg the sound is exported like the picture. The fallback
-`Exporter` writes video only: nothing feeds it an audio track, because syncing
-a separately-decoded audio stream against video frames that arrive on the
-decoder's own thread is real work. It used to attach a `QAudioBufferInput`
-anyway, and a track attached and never fed kept the recorder from finishing
-the file at all.
-
-Recordings do carry sound now, so this is said out loud: the menu row reads
-"No sound", and the export reports "without its sound" when there was some to
-lose.
+A `QMediaPlayer` hands over frames and plays sound; it does not hand both over
+together. So the fallback `Exporter` takes its frames from a player and its
+sound from a `QAudioDecoder`, cut to the same range and counted from the same
+in-point (`_SoundFeed`), and the recorder writes the two as they come.
 
 ## 5. Export runs in real time
 

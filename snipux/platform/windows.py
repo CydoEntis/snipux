@@ -1180,6 +1180,10 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
 
 
 class WindowsPlatform(Platform):
+    # Media Foundation's, which Qt reaches as `h264_mf` -- measured, see
+    # `snipux/__init__.py`.
+    qt_encodes_h264 = True
+
     def __init__(self):
         # None means "nothing currently registered" -- the state
         # bind_shortcut()/unbind_shortcut() both read and update, so a

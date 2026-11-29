@@ -34,15 +34,18 @@ from __future__ import annotations
 
 import functools
 import os
+import queue
 import re
 import shutil
 import subprocess
+import threading
 import time
 from array import array
 from dataclasses import dataclass
 from pathlib import Path
 
 from PyQt6.QtCore import (
+    QByteArray,
     QObject,
     QPointF,
     QRect,
@@ -81,7 +84,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from . import design, hostenv, log, output, setup_desktop
+from . import design, gif, hostenv, log, output, platform, setup_desktop
 from .design import tokens
 from .flowbars import FlowMenu, MenuReopenGuard
 from .recording import _mp4_is_finalised
@@ -1261,18 +1264,13 @@ def _mid_frame_ms(frame: int, fps: float) -> int:
     return round((frame + 0.5) / fps * 1000)
 
 
-# What Qt ALONE can write, measured rather than assumed:
-# QMediaFormat *reports* H264/H265/MPEG4 encoders for the MPEG4 container,
-# but the bundled FFmpeg (7.1.5, LGPL) carries only the hardware H.264
-# encoders -- `h264_nvenc` and `h264_vaapi`, no software x264 -- and none at
-# all for VP8/VP9, while QImageWriter has no GIF plugin. So a trimmed WebM
-# and a GIF cannot be produced without a dependency snipux does not have,
-# and the honest thing is to leave both rows in the menu, disabled, saying
-# why. A missing row reads as a bug; a greyed row with a reason reads as a
-# limit. See snipux/__init__.py for why H.264 itself is not assumed either.
+# What cannot be written without a system ffmpeg, measured rather than
+# assumed: `QMediaFormat` reports encoders the bundled FFmpeg (LGPL) does not
+# have, and for VP8 and VP9 it has none at all. So a WebM that has to be
+# encoded stays in the menu, disabled, saying why. A missing row reads as a
+# bug; a greyed row with a reason reads as a limit. GIF is `gif.py`'s.
 EXPORT_UNAVAILABLE = {
-    "gif": "Needs ffmpeg installed",
-    "webm": "Needs a VP9 encoder to re-encode",   # only when trimmed; see below
+    "webm": "Needs ffmpeg to re-encode",   # only when trimmed; see below
 }
 
 
@@ -1305,10 +1303,9 @@ def export_availability(
         return {}
     if webm_needs_encoding is None:
         webm_needs_encoding = trimmed
-    unavailable = {"gif": EXPORT_UNAVAILABLE["gif"]}
     if webm_needs_encoding:
-        unavailable["webm"] = EXPORT_UNAVAILABLE["webm"]
-    return unavailable
+        return {"webm": EXPORT_UNAVAILABLE["webm"]}
+    return {}
 
 
 class FfmpegExporter(QObject):
@@ -1316,8 +1313,9 @@ class FfmpegExporter(QObject):
 
     Preferred over `Exporter` whenever `system_ffmpeg()` finds one, because
     it is the difference between an MP4 that plays in a browser and one
-    that does not, and because GIF and a re-encoded WebM are not reachable
-    any other way. `Exporter` remains the fallback and is not going away:
+    that does not (on Linux), because it is faster than the clip plays, and
+    because a re-encoded WebM is not reachable any other way. `Exporter`
+    remains the fallback and is not going away:
     ffmpeg is an optional convenience, never a requirement.
 
     Runs as a `QProcess` rather than a blocking `subprocess`, so the window
@@ -1544,6 +1542,130 @@ class FfmpegExporter(QObject):
         self._fail(reason.strip()[:160])
 
 
+class _SoundFeed(QObject):
+    """The sound of `start`..`end` (seconds) of `source`, handed to a
+    recorder as that range and nothing else.
+
+    Every time here is counted in frames of sound from the in-point, and
+    what is sent is contiguous by construction: a gap in the source becomes
+    silence and an overlap is dropped, because the encoder counts frames and
+    does not read the timestamps that would say otherwise.
+    """
+
+    # Whether there is any sound, which the recorder has to be told before
+    # it starts. Once.
+    settled = pyqtSignal(bool)
+    finished = pyqtSignal()
+
+    # What AAC is fed everywhere, so nothing downstream resamples.
+    _RATE = 48000
+    _CHANNELS = 2
+    _FRAME_BYTES = 2 * _CHANNELS
+
+    def __init__(self, source: Path, start: float, end: float, parent=None):
+        super().__init__(parent)
+        self.done = False
+        self._start = round(start * self._RATE)
+        self._length = max(0, round(end * self._RATE) - self._start)
+        self._sent = 0
+        self._input = None
+        self._settled = False
+        self._decoded_all = False
+        self._chunk = b""
+        self._format = QAudioFormat()
+        self._format.setSampleFormat(QAudioFormat.SampleFormat.Int16)
+        self._format.setSampleRate(self._RATE)
+        self._format.setChannelCount(self._CHANNELS)
+        self._decoder = QAudioDecoder(self)
+        self._decoder.setAudioFormat(self._format)
+        self._decoder.bufferReady.connect(self._advance)
+        self._decoder.finished.connect(self._on_decoded_all)
+        self._decoder.error.connect(self._on_decoded_all)
+        self._decoder.setSource(QUrl.fromLocalFile(str(source)))
+
+    def start(self) -> None:
+        self._decoder.start()
+
+    def feed(self, audio_input) -> None:
+        """Send everything to `audio_input` from here on."""
+        self._input = audio_input
+        audio_input.readyToSendAudioBuffer.connect(self._advance)
+        self._advance()
+
+    def stop(self) -> None:
+        self.done = True
+        self._decoder.stop()
+
+    def _on_decoded_all(self, *_error) -> None:
+        self._decoded_all = True
+        self._advance()
+
+    def _settle(self, has_sound: bool) -> None:
+        if not self._settled:
+            self._settled = True
+            self.settled.emit(has_sound)
+
+    def _advance(self) -> None:
+        # Nothing is read before there is somewhere to send it: the decoder
+        # waits to be read, and a long recording's sound is not held here.
+        if self.done:
+            return
+        if self._input is None:
+            if self._decoder.bufferAvailable():
+                self._settle(True)
+            elif self._decoded_all:
+                self.done = True
+                self._settle(False)
+            return
+        while not self.done:
+            if self._chunk and not self._send():
+                return          # back-pressure; readyToSendAudioBuffer retries
+            if self._sent >= self._length:
+                self._finish()
+            elif self._decoder.bufferAvailable():
+                buffer = self._decoder.read()
+                if buffer.isValid():
+                    self._take(
+                        buffer.constData().asstring(buffer.byteCount()),
+                        buffer.startTime(),
+                    )
+            elif self._decoded_all:
+                self._finish()
+            else:
+                return
+
+    def _take(self, data: bytes, starts_us: int) -> None:
+        """Cut one decoded buffer down to what comes next in the range."""
+        first = round(starts_us * self._RATE / 1_000_000) - self._start
+        skip = max(0, self._sent - first)
+        gap = max(0, first - self._sent)
+        room = self._length - self._sent
+        sound = data[skip * self._FRAME_BYTES:]
+        if not sound:
+            return
+        # A gap of a frame or two is the timestamp's own rounding. Filled,
+        # it would be a click at every buffer.
+        silence = b"\0" * (gap * self._FRAME_BYTES) if gap > self._RATE // 100 else b""
+        self._chunk = (silence + sound)[: room * self._FRAME_BYTES]
+
+    def _send(self) -> bool:
+        from PyQt6.QtMultimedia import QAudioBuffer
+
+        buffer = QAudioBuffer(
+            QByteArray(self._chunk), self._format, round(self._sent * 1_000_000 / self._RATE)
+        )
+        if not self._input.sendAudioBuffer(buffer):
+            return False
+        self._sent += len(self._chunk) // self._FRAME_BYTES
+        self._chunk = b""
+        return True
+
+    def _finish(self) -> None:
+        self.done = True
+        self._decoder.stop()
+        self.finished.emit()
+
+
 class Exporter(QObject):
     """Writes the trimmed range out as a new file. Never touches the source.
 
@@ -1554,10 +1676,8 @@ class Exporter(QObject):
     twenty seconds, which is why the window reports progress rather than
     freezing.
 
-    Video only, muted or not: nothing here feeds an audio track (see
-    docs/design/player/divergences.md, 4), and one attached and never fed
-    stopped the recorder finishing the file. The window says the sound is
-    left out.
+    Sound comes through `_SoundFeed`, and only where there is some: an audio
+    input attached and never fed stops the recorder finishing the file.
     """
 
     progressed = pyqtSignal(float)          # 0..1
@@ -1599,9 +1719,20 @@ class Exporter(QObject):
         self._pending: list = []
         self._queue: list = []
         self._ended = False
+        self._recorder = None
+        self._written = self._part
+        self._sound: _SoundFeed | None = None
+        self._audio_input = None
+        # What play is held for: the source, and whether it has sound.
+        self._loaded = False
+        self._sound_settled = muted
         self._frames_pending.connect(self._pump)
 
     def start(self) -> None:
+        self._open_output()
+        self._open_source()
+
+    def _open_output(self) -> None:
         from PyQt6.QtMultimedia import (
             QMediaCaptureSession,
             QMediaFormat,
@@ -1629,7 +1760,9 @@ class Exporter(QObject):
         self._recorder.errorChanged.connect(self._on_recorder_error)
         self._recorder.actualLocationChanged.connect(self._on_location)
         self._written: Path = self._part
+        self._video_input.readyToSendVideoFrame.connect(self._drain)
 
+    def _open_source(self) -> None:
         self._sink = QVideoSink(self)
         self._player = QMediaPlayer(self)
         self._player.setVideoSink(self._sink)
@@ -1641,14 +1774,39 @@ class Exporter(QObject):
                 self._player.errorString() or "the source could not be read"
             )
         )
-        self._video_input.readyToSendVideoFrame.connect(self._drain)
-
         # `record()` deliberately not called yet: a QMediaRecorder refuses
         # every setting once it is rolling ("Operation not permitted"), and
         # both the frame rate and the resolution are only known after the
         # source has loaded and delivered a frame. Recording starts in
         # _frame_format(), which is the first moment all of it is known.
         self._player.setSource(QUrl.fromLocalFile(str(self._source)))
+        if not self._muted:
+            self._sound = _SoundFeed(self._source, self._start, self._end, self)
+            self._sound.settled.connect(self._on_sound_settled)
+            self._sound.finished.connect(self._drain)
+            self._sound.start()
+
+    def _on_sound_settled(self, has_sound: bool) -> None:
+        if self._done:
+            return
+        if has_sound:
+            from PyQt6.QtMultimedia import QAudioBufferInput, QMediaFormat
+
+            media_format = self._recorder.mediaFormat()
+            media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
+            self._recorder.setMediaFormat(media_format)
+            self._audio_input = QAudioBufferInput(self)
+            self._session.setAudioBufferInput(self._audio_input)
+        else:
+            self._sound = None
+        self._sound_settled = True
+        self._play()
+
+    def _play(self) -> None:
+        if not self._loaded or not self._sound_settled:
+            return
+        self._player.setPosition(int(self._start * 1000))
+        self._player.play()
 
     def _adopt_source_rate(self) -> None:
         """Encode at the rate the source was recorded at, when it says.
@@ -1662,7 +1820,8 @@ class Exporter(QObject):
         rate = self._player.metaData().value(QMediaMetaData.Key.VideoFrameRate)
         if isinstance(rate, (int, float)) and rate > 0:
             self._fps = float(rate)
-            self._recorder.setVideoFrameRate(self._fps)
+            if self._recorder is not None:
+                self._recorder.setVideoFrameRate(self._fps)
 
     def _on_recorder_error(self) -> None:
         reason = self._recorder.errorString()
@@ -1686,9 +1845,11 @@ class Exporter(QObject):
         if self._done:
             return
         if status == QMediaPlayer.MediaStatus.LoadedMedia:
-            self._adopt_source_rate()
-            self._player.setPosition(int(self._start * 1000))
-            self._player.play()
+            # Once: a seek reports it again.
+            if not self._loaded:
+                self._loaded = True
+                self._adopt_source_rate()
+                self._play()
         elif status == QMediaPlayer.MediaStatus.EndOfMedia:
             self._ended = True
             self._pump()
@@ -1716,6 +1877,8 @@ class Exporter(QObject):
             self._format_cache = fmt
             self._recorder.setVideoResolution(size)
             self._recorder.record()
+            if self._audio_input is not None:
+                self._sound.feed(self._audio_input)
         return self._format_cache
 
     def _on_frame(self, frame) -> None:
@@ -1736,9 +1899,13 @@ class Exporter(QObject):
         # refuses a timestamp that does not increase.
         if position < self._start - 0.5 / self._fps:
             return
-        if position > self._end:
+        # And short of the out-point by less, for a frame that starts on it
+        # is the first one cut.
+        if position > self._end - 0.4 / self._fps:
             self._ended = True
             self._frames_pending.emit()
+            return
+        if not self._wants(position):
             return
 
         image = frame.toImage().convertToFormat(QImage.Format.Format_RGB32)
@@ -1750,6 +1917,11 @@ class Exporter(QObject):
         # crashed the process outright rather than merely corrupting a frame.
         self._pending.append((position, image.copy()))
         self._frames_pending.emit()
+
+    def _wants(self, position: float) -> bool:
+        """Decoder thread. Whether the frame at `position` (seconds into the
+        source) is one to write."""
+        return True
 
     def _pump(self) -> None:
         """Main thread. Builds real video frames and feeds the recorder."""
@@ -1790,9 +1962,16 @@ class Exporter(QObject):
             if not self._video_input.sendVideoFrame(self._queue[0]):
                 return          # back-pressure; readyToSendVideoFrame retries
             self._queue.pop(0)
-        # Only once every frame is in. Stopping with frames still queued
-        # left them out, and the end of the clip with them.
-        if self._stop_requested and not self._stopping and not self._done:
+        # Only once every frame is in, and all of the sound. Stopping with
+        # frames still queued left them out, and the end of the clip with
+        # them.
+        if (
+            self._stop_requested
+            and not self._stopping
+            and not self._done
+            and not self._queue
+            and (self._sound is None or self._sound.done)
+        ):
             self._finish_writing()
 
     # -- finishing ------------------------------------------------------
@@ -1803,6 +1982,18 @@ class Exporter(QObject):
             return
         self._stop_requested = True
         self._player.stop()
+        # A recorder that has stopped taking sound is not waited on for ever.
+        self._sound_timer = QTimer(self)
+        self._sound_timer.setSingleShot(True)
+        self._sound_timer.setInterval(round(_FINISH_TIMEOUT_S * 1000))
+        self._sound_timer.timeout.connect(self._give_up_on_sound)
+        self._sound_timer.start()
+
+    def _give_up_on_sound(self) -> None:
+        if self._sound is not None and not self._sound.done:
+            log.note("Note: an export's sound was cut short: the recorder took no more")
+            self._sound.stop()
+            self._drain()
 
     def _finish_writing(self) -> None:
         if self._format_cache is None:
@@ -1859,7 +2050,13 @@ class Exporter(QObject):
         self._pending.clear()
         self._queue.clear()
         self._player.stop()
-        self._recorder.stop()
+        if self._sound is not None:
+            self._sound.stop()
+        if self._recorder is not None:
+            self._recorder.stop()
+        self._remove_unfinished()
+
+    def _remove_unfinished(self) -> None:
         for path in {self._part, self._written}:
             try:
                 path.unlink(missing_ok=True)
@@ -1874,6 +2071,141 @@ class Exporter(QObject):
         self._done = True
         self._shut_down()
         self.failed.emit(reason)
+
+
+class GifExporter(Exporter):
+    """The same pipeline into `gif.py` instead of a recorder, for where there
+    is no system ffmpeg.
+
+    Written on a thread of its own: a busy 640-wide frame takes up to a tenth
+    of a second, and a GIF's frames come fifteen to the second.
+    """
+
+    # ffmpeg's own two numbers here -- see `FfmpegExporter._arguments`.
+    _RATE = 15
+    _MAX_WIDTH = 640
+    # Frames decoded and not yet written: the clip is paused at the first,
+    # and goes on at the second. A megabyte each.
+    _HOLD_AT = 60
+    _GO_ON_AT = 20
+
+    _written_one = pyqtSignal()
+    _closed = pyqtSignal(str)           # why it failed, or nothing
+
+    def __init__(self, source, destination, state, *, parent=None):
+        super().__init__(source, destination, state, muted=True, parent=parent)
+        self._next_at = 0.0
+        self._last_at = self._start
+        self._waiting = False
+        self._frames: queue.SimpleQueue = queue.SimpleQueue()
+        self._thread: threading.Thread | None = None
+        self._written_one.connect(self._go_on)
+        self._closed.connect(self._on_closed)
+
+    def _open_output(self) -> None:
+        pass
+
+    def _wants(self, position: float) -> bool:
+        if position < self._next_at:
+            return False
+        # On a grid from the in-point, so that a source whose own rate is no
+        # multiple of this one does not drift under it. The slack is a WebM's
+        # whole milliseconds, and the same on both lines: taken as early and
+        # counted as late, a frame would let the one after it through too.
+        slack = 0.002
+        taken = int((position - self._start + slack) * self._RATE)
+        self._next_at = self._start + (taken + 1) / self._RATE - slack
+        return True
+
+    def _pump(self) -> None:
+        while self._pending and not self._done:
+            position, image = self._pending.pop(0)
+            if self._last_us >= 0 and position <= self._last_at:
+                continue
+            self._last_us = 0
+            self._last_at = position
+            if image.width() > self._MAX_WIDTH:
+                image = image.scaledToWidth(
+                    self._MAX_WIDTH, Qt.TransformationMode.SmoothTransformation
+                )
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._write, name="snipux-gif")
+                self._thread.start()
+            self._frames.put((image, max(0.0, position - self._start)))
+            span = max(0.001, self._end - self._start)
+            self.progressed.emit(min(1.0, (position - self._start) / span))
+            if self._frames.qsize() >= self._HOLD_AT and not self._waiting:
+                self._waiting = True
+                self._player.pause()
+        if self._ended and not self._pending:
+            self._stop()
+
+    def _go_on(self) -> None:
+        if self._waiting and not self._done and self._frames.qsize() <= self._GO_ON_AT:
+            self._waiting = False
+            if not self._stop_requested:
+                self._player.play()
+
+    def _stop(self) -> None:
+        if self._done or self._stop_requested:
+            return
+        self._stop_requested = True
+        self._player.stop()
+        if self._thread is None:
+            self._fail("there was nothing in that range to export")
+            return
+        # Shown until the out-point, or for one frame where that is only a
+        # cap on a clip of unknown length.
+        last = self._last_at + 1 / self._RATE
+        self._frames.put(max(0.0, min(self._end, last) - self._start))
+
+    def _write(self) -> None:
+        """The thread. Ends at a time instead of a frame: where the GIF
+        does, or nowhere once the export is cancelled."""
+        why = ""
+        writer = None
+        try:
+            with open(self._part, "wb") as out:
+                while True:
+                    item = self._frames.get()
+                    if self._done:
+                        break
+                    if not isinstance(item, tuple):
+                        writer.finish(item)
+                        break
+                    image, at = item
+                    if writer is None:
+                        writer = gif.GifWriter(out, image.width(), image.height())
+                    writer.add(image, at)
+                    self._written_one.emit()
+        except OSError as exc:
+            why = f"could not write {self._destination.name}: {exc}"
+        except Exception as exc:  # noqa: BLE001 -- the thread's outer boundary
+            log.note(f"Note: writing a GIF stopped unexpectedly: {exc!r}")
+            why = "the GIF could not be written"
+        try:
+            self._closed.emit(why)
+        except RuntimeError:
+            pass                # closed with the export still running
+
+    def _on_closed(self, why: str) -> None:
+        if self._done:
+            # Cancelled, and only now is the file closed.
+            self._remove_unfinished()
+        elif why:
+            self._fail(why)
+        else:
+            self._announce()
+
+    def _shut_down(self) -> None:
+        self._pending.clear()
+        self._player.stop()
+        thread = self._thread
+        if thread is not None:
+            # Wakes it, and it sees that this is over.
+            self._frames.put(0.0)
+            thread.join(2.0)
+        self._remove_unfinished()
 
 
 # How long the recorder is given to close an exported file.
@@ -2045,9 +2377,8 @@ class PlayerWindow(WinWindow):
         self._menu_guard = MenuReopenGuard()
         self._exporter = None
         self._export_busy = False
-        # The edit the export running is of, and whether it loses the sound.
+        # The edit the export running is of.
         self._exported_edit: tuple = ()
-        self._drops_sound = False
         self._source_fps: float = float(tokens.PLAYER_FPS)
         self._filmstrip: FilmstripProbe | None = None
         self._waveform: WaveformProbe | None = None
@@ -2688,20 +3019,21 @@ class PlayerWindow(WinWindow):
             # underneath -- not a new click. See MenuReopenGuard.
             return
         unavailable = self._export_unavailable()
-        real_h264 = system_ffmpeg() is not None
+        real_h264 = system_ffmpeg() is not None or platform.current.qt_encodes_h264
         rows = []
         for fid, _glyph, label, note, _rate in tokens.EXPORT_FORMATS:
             reason = unavailable.get(fid, "")
             size = "" if reason else f"{estimate_size_mb(fid, self.state.kept)} MB"
             if fid == "mp4":
                 # The row promises what will actually be written. With a
-                # system ffmpeg that is H.264, which is the handoff's own
-                # wording; without one it is MPEG-4 Part 2, which does not
-                # play in a browser and must not claim to.
+                # system ffmpeg, or Windows' own encoder, that is H.264,
+                # which is the handoff's own wording; otherwise it is MPEG-4
+                # Part 2, which does not play in a browser and must not
+                # claim to.
                 label, note = (
                     ("MP4 (H.264)", note)
                     if real_h264
-                    else ("MP4 (MPEG-4)", "Desktop players only. No sound.")
+                    else ("MP4 (MPEG-4)", "Desktop players only.")
                 )
             rows.append((fid, label, note, size, reason))
         self._menu = FlowMenu(
@@ -2943,14 +3275,14 @@ class PlayerWindow(WinWindow):
                 fps=self._source_fps,
                 parent=self,
             )
+        elif self._format == "gif":
+            self._exporter = GifExporter(
+                self.path, destination, self.state, parent=self
+            )
         else:
             self._exporter = Exporter(
                 self.path, destination, self.state, muted=self._muted, parent=self
             )
-        # The sound an export without ffmpeg cannot carry, if it has any.
-        self._drops_sound = (
-            binary is None and not self._muted and bool(self.player.audioTracks())
-        )
         self._exporter.progressed.connect(self._on_export_progress)
         self._exporter.finished.connect(self._finish_export)
         self._exporter.failed.connect(self._fail_export)
@@ -2989,14 +3321,11 @@ class PlayerWindow(WinWindow):
             self._elide_path()
         self._sync_chrome()
         said = f"Saved to {Path(written).name}"
-        if self._drops_sound:
-            said += ", without its sound"
         if outdated:
             said += (
                 ". Not copied: the edit has changed since"
                 if copy else ". The edit has changed since"
             )
-        self._drops_sound = False
         self._report(said, ok=True)
         self.exported.emit(written)
         if mark_saved and copy:

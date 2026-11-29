@@ -133,6 +133,7 @@ snipux/
                 opened from the tray. A view; app.py does the copying
   sensitive.py  finding passwords, keys and card numbers in recognised text
   textsnap.py   grouping recognised words into lines a mark can snap to
+  gif.py        a GIF encoder, for where there is no system ffmpeg
   ffmpeg.py     the optional system ffmpeg: found if present, never required
   app.py        controller, tray, CLI
 tests/          pytest, mirroring the module names

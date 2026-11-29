@@ -140,8 +140,8 @@ from snipux.recording import (
 from snipux.pin import PinWindow
 from snipux.editor import EditorWindow
 from snipux.player import (
-    EXPORT_UNAVAILABLE,
     FfmpegExporter,
+    GifExporter,
     PlayerWindow,
     TrimState,
     system_ffmpeg,
@@ -3899,19 +3899,13 @@ class AppController:
         choosing rewrites the armed tuple, never the stored preference --
         the chooser's own rule, that a choice made for one snip must not
         quietly become the user's setting.
-
-        GIF is greyed with its reason when there is no system ffmpeg. The
-        chooser offers it unconditionally because it is built on the path
-        the snip's timing is measured against; this menu is opened by a
-        click, which is where the player pays for the same probe too.
         """
         bar = self._recording_hud
         if bar is None or self._armed_recording is None:
             return
         _rect, _delay, current, _path = self._armed_recording
-        gif_reason = "" if system_ffmpeg() is not None else EXPORT_UNAVAILABLE["gif"]
         rows = [
-            (identifier, label, note, "", gif_reason if identifier == "gif" else "")
+            (identifier, label, note, "", "")
             for identifier, _glyph, label, note in design.tokens.RECORD_DESTINATIONS
         ]
         if self._flow_menu_guard.blocks_reopen(bar.destination_control()):
@@ -5091,44 +5085,43 @@ class AppController:
         self, source: Path, elapsed: str, *, reason: str | None
     ) -> None:
         """The "gif" destination's `_land_recording`: convert instead of
-        move, through the player's own `FfmpegExporter` rather than a
-        second ffmpeg invocation -- the encoder gains a better palette or
-        frame rate, a GIF landed this way gets it too, for free.
+        move, through the player's own exporters rather than a second
+        ffmpeg invocation -- the encoder gains a better palette or frame
+        rate, a GIF landed this way gets it too, for free. `GifExporter`
+        where there is no system ffmpeg, so this always has an encoder.
 
         Asynchronous, unlike every other destination: encoding even a short
-        clip is seconds, not milliseconds, and `FfmpegExporter` runs ffmpeg
-        as a `QProcess` precisely so that does not freeze the tray. It
-        cannot hand back a landed path the way `_land_recording` does, so
-        `_stop_recording()` calls this instead of showing the finished bar
-        itself -- `_on_gif_landed`/`_on_gif_land_failed` do that once the
-        process actually finishes.
+        clip is seconds, not milliseconds, and neither exporter holds the
+        interface up for them. It cannot hand back a landed path the way
+        `_land_recording` does, so `_stop_recording()` calls this instead of
+        showing the finished bar itself -- `_on_gif_landed` and
+        `_on_gif_land_failed` do that once it has actually finished.
 
         Reached only once `backend.stop()` has already returned without
-        raising, same as `_land_recording`. The chooser and Settings both
-        gate offering "gif" on `system_ffmpeg()`, but its probe is cached
-        for the life of the process (its own docstring), so a binary
-        removed after that first probe is a real, if rare, race -- this
+        raising, same as `_land_recording`. A conversion that cannot start
         falls back to landing the plain recording rather than losing the
         take.
         """
-        binary = system_ffmpeg()
         destination = exporter = None
-        problem = f"{EXPORT_UNAVAILABLE['gif']}."
-        if binary is not None:
-            try:
-                destination = _unused_recording_path(
-                    setup_desktop.load_recording_folder(), "gif"
-                )
-                state = TrimState(
-                    duration=_GIF_LAND_DURATION_CAP_S,
-                    start=0.0,
-                    end=_GIF_LAND_DURATION_CAP_S,
-                )
+        problem = ""
+        try:
+            destination = _unused_recording_path(
+                setup_desktop.load_recording_folder(), "gif"
+            )
+            state = TrimState(
+                duration=_GIF_LAND_DURATION_CAP_S,
+                start=0.0,
+                end=_GIF_LAND_DURATION_CAP_S,
+            )
+            binary = system_ffmpeg()
+            if binary is not None:
                 exporter = FfmpegExporter(
                     source, destination, state, "gif", muted=True, binary=binary
                 )
-            except (OSError, ValueError) as exc:
-                problem = f"Converting to GIF failed: {exc}."
+            else:
+                exporter = GifExporter(source, destination, state)
+        except (OSError, ValueError) as exc:
+            problem = f"Converting to GIF failed: {exc}."
         landing = _GifLanding(exporter, source, destination, elapsed, reason)
         if exporter is None:
             self._land_instead_of_gif(landing, problem)

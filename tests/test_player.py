@@ -14,6 +14,7 @@ suite uses, and the reason these pass with no display.
 
 from __future__ import annotations
 
+import time
 import math
 from pathlib import Path
 
@@ -29,7 +30,7 @@ from PyQt6.QtCore import (
     QUrl,
     pyqtSignal,
 )
-from PyQt6.QtGui import QColor, QImage
+from PyQt6.QtGui import QColor, QImage, QImageReader
 from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMessageBox
@@ -290,12 +291,10 @@ class TestExportAvailabilityExplainsItself:
         assert export_availability(trimmed=False, ffmpeg=True) == {}
         assert export_availability(trimmed=True, ffmpeg=True) == {}
 
-    def test_without_ffmpeg_gif_is_unavailable_and_says_why(self):
-        # Qt has no GIF encoder, and a missing row reads as a bug while a
-        # greyed row with a reason reads as a limit.
-        assert "gif" in export_availability(trimmed=False, ffmpeg=False)
-        assert "gif" in export_availability(trimmed=True, ffmpeg=False)
-        assert EXPORT_UNAVAILABLE["gif"]
+    def test_without_ffmpeg_gif_is_still_there(self):
+        assert "gif" not in export_availability(trimmed=False, ffmpeg=False)
+        assert "gif" not in export_availability(trimmed=True, ffmpeg=False)
+        assert EXPORT_UNAVAILABLE["webm"]
 
     def test_without_ffmpeg_webm_survives_untrimmed_only(self):
         # Untrimmed it is a byte-for-byte copy and needs no encoder at all;
@@ -1244,6 +1243,221 @@ class TestAnExportWithoutFfmpeg:
         assert [kind for kind, _ in export.said] == ["failed"]
 
 
+class _Sound:
+    """A decoder with `chunks` to read: (frames of sound, when, in us)."""
+
+    def __init__(self, chunks):
+        self.chunks = list(chunks)
+
+    def bufferAvailable(self):  # noqa: N802 - Qt spelling
+        return bool(self.chunks)
+
+    def read(self):
+        frames, starts_us = self.chunks.pop(0)
+        return _Buffer(frames, starts_us)
+
+    def stop(self):
+        pass
+
+
+class _Buffer:
+    def __init__(self, frames, starts_us):
+        self._data, self._starts = frames, starts_us
+
+    def isValid(self):  # noqa: N802 - Qt spelling
+        return True
+
+    def constData(self):  # noqa: N802 - Qt spelling
+        data = self._data
+        return type("V", (), {"asstring": lambda _self, _count: data})()
+
+    def byteCount(self):  # noqa: N802 - Qt spelling
+        return len(self._data)
+
+    def startTime(self):  # noqa: N802 - Qt spelling
+        return self._starts
+
+
+class _SoundInput(QObject):
+    readyToSendAudioBuffer = pyqtSignal()
+
+    def __init__(self):
+        super().__init__()
+        self.open = True
+        self.sent = []
+
+    def sendAudioBuffer(self, buffer):  # noqa: N802 - Qt spelling
+        if self.open:
+            self.sent.append((buffer.startTime(), buffer.data().asstring(buffer.byteCount())))
+        return self.open
+
+    @property
+    def sound(self):
+        return b"".join(data for _at, data in self.sent)
+
+
+class TestTheSoundOfAnExportWithoutFfmpeg:
+    """`_SoundFeed` with the decoder and the recorder's input faked. The
+    sound is numbered frames, so what came out can be read back."""
+
+    RATE = 48000
+
+    @staticmethod
+    def _numbered(first, count):
+        return b"".join((n % 65536).to_bytes(4, "little") for n in range(first, first + count))
+
+    def _feed(self, chunks, start, end):
+        feed = _player_module._SoundFeed(Path("/none.mp4"), start, end)
+        feed._decoder.stop()
+        feed._decoder = _Sound(chunks)
+        return feed
+
+    def test_only_the_range_is_sent_and_it_starts_at_zero(self):
+        chunks = [
+            (self._numbered(n * 4800, 4800), n * 100_000) for n in range(20)
+        ]
+        feed, into = self._feed(chunks, 0.55, 1.25), _SoundInput()
+
+        feed.feed(into)
+
+        assert feed.done
+        assert into.sent[0][0] == 0
+        assert into.sound == self._numbered(26400, 33600)
+
+    def test_a_gap_is_silence_so_what_follows_stays_in_time(self):
+        chunks = [
+            (self._numbered(0, 4800), 0),
+            (self._numbered(9600, 4800), 200_000),
+        ]
+        feed, into = self._feed(chunks, 0.0, 0.3), _SoundInput()
+
+        feed.feed(into)
+
+        assert into.sound == (
+            self._numbered(0, 4800) + b"\0" * 4800 * 4 + self._numbered(9600, 4800)
+        )
+
+    def test_a_timestamp_rounded_down_adds_no_click(self):
+        chunks = [(self._numbered(0, 1024), 0), (self._numbered(1024, 1024), 21_354)]
+        feed, into = self._feed(chunks, 0.0, 1.0), _SoundInput()
+
+        feed.feed(into)
+
+        assert into.sound == self._numbered(0, 2048)
+
+    def test_nothing_is_lost_to_a_recorder_that_is_not_ready(self):
+        chunks = [(self._numbered(n * 4800, 4800), n * 100_000) for n in range(4)]
+        feed, into = self._feed(chunks, 0.0, 0.4), _SoundInput()
+        into.open = False
+        feed.feed(into)
+        assert into.sent == [] and not feed.done
+
+        into.open = True
+        into.readyToSendAudioBuffer.emit()
+
+        assert feed.done and into.sound == self._numbered(0, 19200)
+
+    def test_sound_that_ends_early_ends_the_feed(self):
+        feed, into = self._feed([(self._numbered(0, 480), 0)], 0.0, 5.0), _SoundInput()
+        feed.feed(into)
+        assert not feed.done
+
+        feed._on_decoded_all()
+
+        assert feed.done
+
+    def test_a_recording_with_no_sound_says_so(self):
+        feed, said = self._feed([], 0.0, 1.0), []
+        feed.settled.connect(said.append)
+
+        feed._on_decoded_all()
+
+        assert said == [False] and feed.done
+
+    def test_the_file_is_not_closed_before_the_sound_is_in(self, tmp_path):
+        exporter = _player_module.Exporter(
+            tmp_path / "in.webm", tmp_path / "out.mp4",
+            TrimState(duration=10.0, start=0.0, end=1.0), muted=False,
+        )
+        exporter._recorder = _Recorder()
+        exporter._video_input = _Input()
+        exporter._player = type("P", (), {"stop": lambda self: None})()
+        exporter._format_cache = object()
+        exporter._sound = self._feed([], 0.0, 1.0)
+
+        exporter._ended = True
+        exporter._pump()
+        assert not exporter._recorder.stopped
+
+        exporter._sound.done = True
+        exporter._drain()
+        assert exporter._recorder.stopped
+        exporter._finish_timer.stop()
+        exporter._sound_timer.stop()
+
+
+class TestAGifWithoutFfmpeg:
+    """`GifExporter` past the decoder."""
+
+    @pytest.fixture
+    def export(self, tmp_path):
+        exporter = _player_module.GifExporter(
+            tmp_path / "in.webm", tmp_path / "out.gif",
+            TrimState(duration=10.0, start=2.0, end=3.0),
+        )
+        exporter._player = type(
+            "P", (), {"stop": lambda s: None, "pause": lambda s: None, "play": lambda s: None}
+        )()
+        exporter.said = []
+        exporter.finished.connect(lambda path: exporter.said.append(("finished", path)))
+        exporter.failed.connect(lambda why: exporter.said.append(("failed", why)))
+        return exporter
+
+    def _run(self, export, until=3.2, rate=30):
+        for number in range(round((until - 2.0) * rate)):
+            frame = QVideoFrame(
+                QVideoFrameFormat(QSize(8, 6), QVideoFrameFormat.PixelFormat.Format_BGRX8888)
+            )
+            assert frame.map(QVideoFrame.MapMode.WriteOnly)
+            bits = frame.bits(0)
+            bits.setsize(frame.mappedBytes(0))
+            bits[0:frame.mappedBytes(0)] = bytes((number * 8 % 256,)) * frame.mappedBytes(0)
+            frame.unmap()
+            # Whole milliseconds, as a WebM has them.
+            frame.setStartTime(round((2.0 + number / rate) * 1000) * 1000)
+            export._on_frame(frame)
+        QApplication.processEvents()
+
+    def _wait(self, export):
+        deadline = time.monotonic() + 10
+        while not export.said and time.monotonic() < deadline:
+            QApplication.processEvents()
+
+    def test_it_is_whole_and_fifteen_to_the_second(self, export, tmp_path):
+        self._run(export)
+        self._wait(export)
+
+        assert export.said == [("finished", str(tmp_path / "out.gif"))]
+        assert [path.name for path in tmp_path.iterdir()] == ["out.gif"]
+        reader = QImageReader(str(tmp_path / "out.gif"))
+        assert reader.imageCount() == 15
+
+    def test_cancelling_leaves_nothing(self, export, tmp_path):
+        self._run(export, until=2.5)
+
+        export.cancel()
+        QApplication.processEvents()
+
+        assert list(tmp_path.iterdir()) == [] and export.said == []
+
+    def test_a_folder_that_cannot_be_written_is_a_failure(self, export, tmp_path):
+        export._part = tmp_path / "not" / "there.gif"
+        self._run(export)
+        self._wait(export)
+
+        assert [kind for kind, _why in export.said] == ["failed"]
+
+
 class TestAFileThatWillNotPlay:
     def test_an_empty_recording_says_it_is_empty(self, windows, tmp_path):
         window = windows(_recording(tmp_path, "empty.mp4"))
@@ -1558,27 +1772,30 @@ class TestAnEditReachesAFile:
         assert "changed since" in window.status_label.text()
         assert not window.is_exporting
 
-    def test_an_export_that_loses_the_sound_says_so(
+    def test_without_ffmpeg_a_gif_is_written_by_snipux_itself(
         self, windows, tmp_path, exporting, monkeypatch
     ):
         from snipux import player
 
-        class _Silent(_FakeExporter):
-            def __init__(self, source, destination, state, *, muted, parent=None):
+        made = []
+
+        class _Gif(_FakeExporter):
+            def __init__(self, source, destination, state, *, parent=None):
                 super().__init__(
-                    source, destination, state, "mp4",
-                    muted=muted, binary="", fps=30, parent=parent,
+                    source, destination, state, "gif",
+                    muted=True, binary="", fps=15, parent=parent,
                 )
+                made.append(destination.suffix)
 
         monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
-        monkeypatch.setattr(player, "Exporter", _Silent)
+        monkeypatch.setattr(player, "GifExporter", _Gif)
         window = windows(_recording(tmp_path, "clip.mp4"))
-        monkeypatch.setattr(window.player, "audioTracks", lambda: ["sound"])
         _trim(window)
+        window._format = "gif"
 
         window.run_export()
 
-        assert "without its sound" in window.status_label.text()
+        assert made == [".gif"]
 
     def test_closing_over_an_unexported_trim_asks_first(
         self, windows, tmp_path, exporting

@@ -7,6 +7,8 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **GIFs without ffmpeg.** Exporting one, and recording straight to one, works
+  on every computer now.
 - **One editor for screenshots and recordings.** Both open in the same
   window now, with everything you have open, and everything you saved
   lately, down the left side as thumbnails. Click one to switch. Your marks
@@ -142,9 +144,10 @@ use it; the commit history has the detail.
 - **A recording never replaces an earlier one.** With a name pattern without
   the time in it, the second recording overwrote the first. It is saved as
   "name (2)" now, as a snip is.
-- **Exporting works without ffmpeg again.** It failed, or left a file that
-  would not play. The sound cannot be exported without ffmpeg, and the menu
-  and the footer now say so instead of leaving you to find out.
+- **Exporting works without ffmpeg again**, with its sound. It failed, or left
+  a file that would not play.
+- **Windows exports are called what they are**: the menu said MPEG-4 that only
+  desktop players open, where the file was H.264 that plays anywhere.
 - **Exporting works with the ffmpeg Ubuntu 22.04 has**, which refused one of
   the options it was given.
 - **A failed export leaves no broken file**, and closing a recording while

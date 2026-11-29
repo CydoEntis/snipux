@@ -622,10 +622,10 @@ But if one is already on your `PATH`, the player uses it — because Qt's bundle
 FFmpeg is an LGPL build with no software x264, so it cannot encode H.264 in
 software at all.
 
-**With a system ffmpeg**, all four export formats work. **Without one**, MP4
-degrades to MPEG-4 Part 2 and the row says so, while GIF and trimmed WebM grey
-out with their reason. Every export still works, one codec down. Nothing is
-hidden from you either way.
+**With a system ffmpeg**, all four export formats work, and quickly. **Without
+one**, MP4 and GIF still work, sound included, but take as long to write as the
+clip plays. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
+Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
 ## Tools and shortcuts
 
