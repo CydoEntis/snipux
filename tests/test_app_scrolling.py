@@ -4,10 +4,8 @@ import pytest
 from PyQt6.QtCore import QRect, QRectF, QSize, Qt
 from PyQt6.QtGui import QImage, qRgb
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
 
 from app_support import (
-    FakeCaptureBackend,
     FakeTransport,
     _assume_integration_points_here,
     _assume_setup_already_ran,
@@ -15,7 +13,6 @@ from app_support import (
     _recording_folders_of_their_own,
     _recordings_land_in_a_temp_folder,
     _windows_land_where_they_are_put,
-    make_capture_frame,
     make_controller,
     make_transport_state,
     qapp,
