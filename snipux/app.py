@@ -2271,7 +2271,9 @@ class AppController:
         QApplication.instance().aboutToQuit.connect(platform.current.unbind_shortcut)
 
         message = platform.current.bind_shortcut()
+        platform.current.shortcut_problem = None
         if platform.current.registered_shortcut is None:
+            platform.current.shortcut_problem = message
             self._report_shortcut(message)
 
     def recover_leftover_takes(self) -> None:
@@ -2363,6 +2365,14 @@ class AppController:
         setup_desktop.save_setup_complete(True)
         setup_desktop.save_integration_target(self._integration_target())
         setup_desktop.save_integration_revision(setup_desktop.INTEGRATION_REVISION)
+        problem = platform.current.shortcut_problem
+        if problem is not None:
+            # Announcing a shortcut that was never bound sent people looking
+            # for what was wrong with their keyboard.
+            self._report_shortcut(
+                f"Snipux is set up and starts at login, but its shortcut is not: {problem}"
+            )
+            return
         shortcut = setup_desktop.human_shortcut(setup_desktop.load_shortcut())
         self._report_shortcut(
             f"Snipux is set up: it starts at login, and {shortcut} starts a "
@@ -2404,7 +2414,16 @@ class AppController:
             return
         try:
             if moved:
+                # Windows bound it before this, and has said so already.
+                already_said = platform.current.shortcut_problem
                 platform.current.install_desktop_integration()
+                problem = platform.current.shortcut_problem
+                if problem is not None and problem != already_said:
+                    # The one thing here worth saying: the old binding names
+                    # a build that may be gone.
+                    self._report_shortcut(
+                        f"The shortcut could not be pointed at this Snipux: {problem}"
+                    )
             else:
                 # Only what is new. Rerunning all of it would put back a
                 # shortcut rebound in GNOME's own settings, or an autostart

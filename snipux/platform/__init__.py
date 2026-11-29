@@ -67,6 +67,11 @@ class Platform(ABC):
     own docstring for why these seven operations are the whole interface.
     """
 
+    # Why the global shortcut could not be bound, or None where it was. Set
+    # by whichever step binds it on this OS, which is not the same one on
+    # each: setup on Linux, the resident process on Windows.
+    shortcut_problem: str | None = None
+
     @abstractmethod
     def install_desktop_integration(self, *, shortcut: str | None = None) -> int:
         """Set up whatever makes an installed snipux launchable and

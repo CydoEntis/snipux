@@ -7479,6 +7479,54 @@ class TestRunFirstLaunchSetup:
 
         assert report_calls == []
 
+    def test_a_shortcut_that_was_not_bound_is_not_announced(
+        self, make_controller, monkeypatch
+    ):
+        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: False)
+
+        monkeypatch.setattr(app.platform.current, "shortcut_problem", None)
+
+        def install(**kwargs):
+            app.platform.current.shortcut_problem = "it is already taken"
+            return 0
+
+        monkeypatch.setattr(app.platform.current, "install_desktop_integration", install)
+        controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+
+        controller.run_first_launch_setup()
+
+        assert len(said) == 1
+        assert "it is already taken" in said[0] and "starts a snip" not in said[0]
+
+    def test_an_upgrade_that_cannot_rebind_the_shortcut_says_so(
+        self, make_controller, monkeypatch
+    ):
+        monkeypatch.setattr(app.setup_desktop, "load_setup_complete", lambda cd=None: True)
+        monkeypatch.setattr(
+            app.AppController, "_integration_target", staticmethod(lambda: "/new/snipux")
+        )
+        monkeypatch.setattr(app.setup_desktop, "load_integration_target", lambda cd=None: "/old")
+        monkeypatch.setattr(app.platform.current, "shortcut_problem", None)
+
+        def install(**kwargs):
+            app.platform.current.shortcut_problem = "gsettings not found"
+            return 0
+
+        monkeypatch.setattr(app.platform.current, "install_desktop_integration", install)
+        controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
+        said = []
+        monkeypatch.setattr(controller, "_report_shortcut", said.append)
+
+        controller.run_first_launch_setup()
+
+        assert len(said) == 1 and "gsettings not found" in said[0]
+
+        # Said already, as Windows does before this runs: not twice.
+        controller.run_first_launch_setup()
+        assert len(said) == 1
+
     def test_installs_desktop_integration_and_records_completion_on_first_run(
         self, make_controller, monkeypatch
     ):

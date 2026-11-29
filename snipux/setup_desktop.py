@@ -36,7 +36,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from . import handoff, log
 from .design import PACKAGE_DIR, tokens
@@ -171,6 +171,49 @@ def find_console_script(name: str = "snipux") -> Path | None:
     return None
 
 
+# What the Desktop Entry spec reserves in an Exec argument. The backslash is
+# one too, but where it is the path separator it is this module's tests
+# running, not a path on the system the entry is for.
+_EXEC_RESERVED = set(" \t\n\"'><~|&;$*?#()`") | (set() if os.sep == "\\" else {"\\"})
+
+
+def _exec_argument(exec_path: Path) -> str:
+    """`exec_path` as one argument of a desktop entry's `Exec=` line.
+
+    Only quoted when it has to be: a plain path stays plain, which is what
+    the packaged entries are checked for.
+    """
+    plain = str(exec_path)
+    # A % is a field code anywhere, quoted or not.
+    text = plain.replace("%", "%%")
+    if _EXEC_RESERVED & set(text):
+        for character in "\\\"`$":
+            text = text.replace(character, f"\\{character}")
+        # And once more for the file's own escaping, which is undone first.
+        text = '"{}"'.format(text.replace("\\", "\\\\"))
+    # GLib looks for the program before it has read %% back as %, does not
+    # find it, and drops the whole entry. `env` it does find.
+    return f"env {text}" if "%" in plain else text
+
+
+def _shell_argument(exec_path: Path) -> str:
+    """`exec_path` as one word of a command line a shell will split."""
+    plain = exec_path.as_posix()
+    quoted = shlex.quote(plain)
+    return str(exec_path) if quoted == plain else quoted
+
+
+def _gsettings_string(text: str) -> str:
+    """`text` for `gsettings set` on a string key.
+
+    It takes a plain one as it is, but reads one that starts with a quote as
+    a quoted value -- and refuses it when more follows the closing quote.
+    """
+    if not text.startswith(("'", '"')):
+        return text
+    return '"{}"'.format(text.replace("\\", "\\\\").replace('"', '\\"'))
+
+
 def render_desktop_entry(exec_path: Path, template: Path = _TEMPLATE_PATH) -> str:
     """Fill in the bundled `.desktop` template's `Exec=` line with
     `exec_path`'s real, absolute path.
@@ -182,7 +225,7 @@ def render_desktop_entry(exec_path: Path, template: Path = _TEMPLATE_PATH) -> st
     the console script's actual location.
     """
     text = template.read_text(encoding="utf-8")
-    return text.replace(_LAUNCHER_PLACEHOLDER, str(exec_path)).rstrip() + "\n"
+    return text.replace(_LAUNCHER_PLACEHOLDER, _exec_argument(exec_path)).rstrip() + "\n"
 
 
 def render_autostart_entry(exec_path: Path) -> str:
@@ -200,7 +243,7 @@ def render_autostart_entry(exec_path: Path) -> str:
         if line.startswith("Actions="):
             continue
         if line.startswith("Exec="):
-            line = f"Exec={exec_path}"
+            line = f"Exec={_exec_argument(exec_path)}"
         lines.append(line)
     while lines and not lines[-1]:
         lines.pop()
@@ -606,6 +649,14 @@ def bind_linux_shortcut(
             exec_path, shortcut, config_dir=hypr_config_dir
         )
     return bind_gnome_shortcut(exec_path, shortcut)
+
+
+def shortcut_problem(report: str) -> str | None:
+    """What went wrong, from what `bind_linux_shortcut` reported, or None
+    where the shortcut works."""
+    if report.startswith("Bound ") or "already bound by Snipux" in report:
+        return None
+    return report.removeprefix("Note: ")
 
 
 def unbind_linux_shortcut(*, hypr_config_dir: Path | None = None) -> str:
@@ -1939,7 +1990,7 @@ def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
         )
 
     new_keybindings = _append_slot(current)
-    launcher_cmd = f"{exec_path} --snip"
+    launcher_cmd = f"{_shell_argument(exec_path)} --snip"
 
     try:
         subprocess.run(
@@ -1947,7 +1998,10 @@ def bind_gnome_shortcut(exec_path: Path, shortcut: str | None = None) -> str:
             check=True,
         )
         subprocess.run(["gsettings", "set", _SLOT_SCHEMA, "name", "snipux"], check=True)
-        subprocess.run(["gsettings", "set", _SLOT_SCHEMA, "command", launcher_cmd], check=True)
+        subprocess.run(
+            ["gsettings", "set", _SLOT_SCHEMA, "command", _gsettings_string(launcher_cmd)],
+            check=True,
+        )
         subprocess.run(
             ["gsettings", "set", _SLOT_SCHEMA, "binding", to_gsettings(shortcut)],
             check=True,
@@ -2156,6 +2210,7 @@ def run_setup(
     config_dir: Path | None = None,
     hypr_config_dir: Path | None = None,
     shortcut: str | None = None,
+    on_bound: Callable[[str], None] | None = None,
 ) -> int:
     """The body of `snipux --setup`: desktop entry, the editor's entry,
     autostart entry, desktop shortcut -- everything `packaging/install.sh` used to do by hand after
@@ -2166,6 +2221,10 @@ def run_setup(
     the real console script and XDG locations, and are only ever
     overridden by tests -- the same None-means-"build the real thing"
     pattern `snipux/app.py` already uses for `registry`/`transport`.
+
+    `on_bound` is told what binding the shortcut reported. A shortcut that
+    could not be bound is not a failed setup, so the return value cannot
+    say, and the caller that announces the shortcut has to know.
 
     Returns 1 (and prints why, to stderr) only when the console script
     itself can't be found -- every other step below can produce a correct
@@ -2223,13 +2282,17 @@ def run_setup(
         autostart_dir, render_autostart_entry(exec_path), exec_path, "autostart"
     )
     install_icons(hicolor_dir)
-    print(
-        bind_linux_shortcut(
-            exec_path,
-            load_shortcut(config_dir),
-            hypr_config_dir=hypr_config_dir,
-        )
+    report = bind_linux_shortcut(
+        exec_path,
+        load_shortcut(config_dir),
+        hypr_config_dir=hypr_config_dir,
     )
+    if shortcut_problem(report) is None:
+        print(report)
+    else:
+        log.note(report)
+    if on_bound is not None:
+        on_bound(report)
 
     return 0
 

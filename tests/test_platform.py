@@ -116,7 +116,28 @@ class TestLinuxPlatform:
         result = linux.LinuxPlatform().install_desktop_integration(shortcut="Alt+Print")
 
         assert result == 0
-        assert calls == [{"shortcut": "Alt+Print"}]
+        assert [call["shortcut"] for call in calls] == ["Alt+Print"]
+
+    @pytest.mark.parametrize(
+        "report, problem",
+        [
+            ("Bound Super+Shift+S to run: snipux --snip", None),
+            ("Super+Shift+S is already bound by Snipux in /h/hyprland.conf.", None),
+            (
+                "Super+Shift+S is already bound in /h/hyprland.conf; Snipux left it unchanged.",
+                "Super+Shift+S is already bound in /h/hyprland.conf; Snipux left it unchanged.",
+            ),
+            ("Note: gsettings not found", "gsettings not found"),
+        ],
+    )
+    def test_setup_says_whether_the_shortcut_was_bound(self, monkeypatch, report, problem):
+        monkeypatch.setattr(
+            setup_desktop, "run_setup", lambda *, shortcut, on_bound: on_bound(report) or 0
+        )
+        current = linux.LinuxPlatform()
+
+        assert current.install_desktop_integration() == 0
+        assert current.shortcut_problem == problem
 
     def test_install_desktop_integration_propagates_a_nonzero_exit_code(self, monkeypatch):
         monkeypatch.setattr(setup_desktop, "run_setup", lambda **kwargs: 1)
