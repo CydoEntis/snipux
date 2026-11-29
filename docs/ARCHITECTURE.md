@@ -115,8 +115,11 @@ files, and the window that opens it only wires them.
   despite the import cycle.
 - **Views don't import `app`.** Clipboard and save helpers live in
   `output/`, below the views.
-- `shapes` imports `capture` for `Frame`, which `apply_crop()` builds
-  at runtime. That is a model using a lower layer's data type, and allowed.
+- **Starting up loads no window.** `app/` imports the overlay, the editors
+  and Settings in the functions that open them, and `app/preloading.py` loads
+  them a moment after the tray is up. One import at the top of a file there
+  undoes it, and `test_app_entry.py` says so.
+- `shapes` imports `capture` for `Frame`, which its renderer takes. That is a model using a lower layer's data type, and allowed.
 
 ## Known drift
 
