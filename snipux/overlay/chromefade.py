@@ -33,7 +33,7 @@ class ChromeFade(OverlayPart):
             *self.window.menus.families.values(),
         ]
         rects = [QRectF(widget.geometry()) for widget in widgets if widget.isVisible()]
-        menu = self.window._destination_menu
+        menu = self.window.destinations.menu
         try:
             if menu is not None and menu.isVisible():
                 top_left = self.window.mapFromGlobal(menu.geometry().topLeft())

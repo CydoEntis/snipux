@@ -34,10 +34,9 @@ from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTim
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
 
-from snipux import design, output, platform, setup_desktop
+from snipux import design, platform, setup_desktop
 from snipux.capture import BackendRegistry, Frame
 from snipux.chooser import Chooser
-from snipux.flowbars import FlowMenu, MenuReopenGuard
 from snipux.overlay.hiding import Hiding
 from snipux.overlay.ink import Ink
 from snipux.overlay.inkpainting import InkPainter
@@ -47,7 +46,9 @@ from snipux.overlay.barmenus import BarMenus
 from snipux.overlay.chips import Chips
 from snipux.overlay.chromefade import ChromeFade
 from snipux.overlay.delayedcapture import DelayedCapture
+from snipux.overlay.delivery import Delivery
 from snipux.overlay.desk import Desk
+from snipux.overlay.destinations import Destinations
 from snipux.overlay.eyedropper import Eyedropper
 from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
@@ -68,7 +69,6 @@ from snipux.overlay.selectionframe import (
     RIGHT_HANDLES,
     TOP_HANDLES,
 )
-from snipux.shapes import render_selection
 from snipux.toolbar import FloatingBar
 
 
@@ -196,6 +196,8 @@ class OverlayWindow(QWidget):
         self.recording = ArmedRecording(
             self, on_recording_requested, on_recording_start, on_recording_reframed
         )
+        self.delivery = Delivery(self, on_captured, on_pin_requested)
+        self.destinations = Destinations(self)
         self.placement = Placement(self)
         self.last_region = LastRegion(self)
         self.picking = Picking(self, geometry_provider)
@@ -213,13 +215,6 @@ class OverlayWindow(QWidget):
         # focus, not strong: a click must not take focus from a field in
         # the middle of the press that places the next label.
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        # Fired by `copy()`/`save()` only -- see `_report_capture`.
-        self._on_captured = on_captured
-        # SNX-83: fired by `_on_bar_pin`, with the rendered image and the
-        # selection's absolute screen rect -- `app.py` owns building and
-        # showing the actual `PinWindow`, the same split `on_captured`
-        # already makes for the review window.
-        self._on_pin_requested = on_pin_requested
         # A multi-output Wayland session owns one stationary OverlayWindow
         # per output. The gate makes those windows one interaction session:
         # entering another output adopts the uncommitted chooser state,
@@ -385,11 +380,11 @@ class OverlayWindow(QWidget):
         bar.undoRequested.connect(self.ink.undo)
         bar.redoRequested.connect(self.ink.redo)
         bar.clearRequested.connect(self.ink.clear)
-        bar.copyRequested.connect(self._on_bar_copy)
-        bar.saveRequested.connect(self._on_bar_save)
-        bar.openRequested.connect(self._on_bar_open)
-        bar.pinRequested.connect(self._on_bar_pin)
-        bar.destinationMenuRequested.connect(self._open_destination_menu)
+        bar.copyRequested.connect(self.delivery.copy_and_close)
+        bar.saveRequested.connect(self.delivery.save_and_close)
+        bar.openRequested.connect(self.delivery.open_and_close)
+        bar.pinRequested.connect(self.delivery.pin_and_close)
+        bar.destinationMenuRequested.connect(self.destinations.open_menu)
         bar.toolSelected.connect(self.tools.on_selected)
         bar.toolPicked.connect(self.menus.on_tool_picked)
         bar.familyMenuRequested.connect(self.menus.toggle_family)
@@ -504,13 +499,6 @@ class OverlayWindow(QWidget):
         """`__init__`, last of the chrome: the toast, the destination menu's
         slot and guard, the hint HUD and the close button.
         """
-        # The caret's destination menu, and the guard that stops the
-        # press which dismissed it from reopening it (MenuReopenGuard).
-        # Both named here rather than sprung into being on first use:
-        # `fade.rects_to_keep_clear` used to reach for the menu through
-        # getattr precisely because it might not exist yet.
-        self._destination_menu: FlowMenu | None = None
-        self._menu_guard = MenuReopenGuard()
         self.notices = Notices(self, hints_enabled)
         self.fade = ChromeFade(self)
 
@@ -703,10 +691,7 @@ class OverlayWindow(QWidget):
             # Both of these wait for a Hide sensitive read that is still
             # out -- see `hiding.holds` -- so an instant snip
             # stays up, saying it is checking, until its boxes are on.
-            if setup_desktop.load_instant_saves():
-                self._on_bar_save()
-            else:
-                self._on_bar_copy()
+            self.delivery.finish_instantly()
 
     def absolute_selection(self) -> QRectF | None:
         """The current selection in absolute virtual-desktop coordinates,
@@ -721,18 +706,13 @@ class OverlayWindow(QWidget):
             return None
         return self.desk.to_absolute_rect(self.selection.rect)
 
-    def _copy_from_key(self) -> None:
-        """Enter or Ctrl+C: copy the selection, taking the window being
-        hovered first. Instant finishes the snip in the commit itself, and
-        must not be followed by a second copy.
-        """
-        if self.picking.take_hovered_window() and self.outcome == "instant":
-            return
-        self._on_bar_copy()
-
     def to_local_point(self, absolute_point: QPointF) -> QPointF:
         """For the chrome `app.py` places inside this window."""
         return self.desk.to_local_point(absolute_point)
+
+    @property
+    def save_error(self) -> str | None:
+        return self.delivery.save_error
 
     @property
     def counting_down(self) -> bool:
@@ -764,9 +744,6 @@ class OverlayWindow(QWidget):
         bar. docs/design/bars/divergences.md 22.
         """
         return self.desk.frame.image, QRectF(self.rect())
-
-    # Why the last save failed, or None. Read by app.py's notice.
-    save_error: str | None = None
 
     @property
     def outcome(self) -> str:
@@ -827,31 +804,8 @@ class OverlayWindow(QWidget):
             ),
         )
 
-    def _sync_bar_destination(self) -> None:
-        """Put the chooser's destination on the split button's face.
-
-        "The chooser sets the split button's face" -- so the choice made
-        before the snip is already under the cursor when the bar appears,
-        and the caret is only for changing your mind. `instant` means the
-        clipboard, `review` the review window, and `save` writes a file.
-
-        `edit` is the odd one and is mapped deliberately rather than left
-        to fall through a default. It is not a destination at all -- it is
-        "put the toolbar up and let me decide" -- so the face has to show
-        *something*, and Copy is both the most-used ending and the one the
-        caret is cheapest to change away from. Left as a `.get` default
-        this looked like an oversight; it is a choice.
-        """
-        face = {
-            "instant": "Copy",
-            "edit": "Copy",
-            "save": "Save",
-            "review": "Open",
-        }.get(self.chooser.after, "Copy")
-        self.bar.set_destination(face)
-
     def _on_chooser_after_changed(self, _after: str) -> None:
-        self._sync_bar_destination()
+        self.destinations.sync_face()
 
     def _on_chooser_kind_changed(self, kind: str) -> None:
         """The stills/record switch flipped.
@@ -1005,7 +959,7 @@ class OverlayWindow(QWidget):
         ):
             self.menus.hide_all()
         elif self.selection.rect is not None and self.isVisible():
-            self._sync_bar_destination()
+            self.destinations.sync_face()
             self.tools.arm_default()
             self.bar.reposition(self.selection.rect, self.placement.bounds(), self.placement.bar_elsewhere())
             self.bar.show()
@@ -1050,31 +1004,6 @@ class OverlayWindow(QWidget):
         self.ink.empty()
         self.close()
 
-    def rendered_image(self) -> QImage:
-        """The final exported image: `ink.marks` flattened onto the current
-        selection's crop of the frozen frame, translated from window
-        coordinates to the cropped image's own origin exactly once -- see
-        `shapes.render_selection` and docs/design/overlay-redesign.md's
-        "Ink lives in screen coordinates".
-
-        While the watermark is on, the mark the preview shows is stamped
-        over them, once -- see `watermark.paint`.
-        """
-        if self.selection.rect is None:
-            raise ValueError("no selection to export")
-        # A label still being typed is on screen, so it belongs in the
-        # picture. The bar's buttons take no focus, so clicking Copy never
-        # ended the edit: the snip left without the label, or without the
-        # whole callout, and the mark was added to an overlay already
-        # closing.
-        self.ink.text_editor.commit()
-        return render_selection(
-            self.desk.frame,
-            self.ink.marks,
-            QRectF(self.selection.rect),
-            watermark=self.watermark.mark(),
-        )
-
     # -- copy / save (SNX-39) ----------------------------------------------
     # Both render fresh from `rendered_image()` at the moment they're
     # called, which is the actual fix this ticket makes: the old editor.py
@@ -1083,66 +1012,6 @@ class OverlayWindow(QWidget):
     # clipboard never reflected marks made afterwards. The clipboard and
     # file writes themselves are `snipux.output`'s, looked up on the module
     # at call time so a test can patch them there.
-
-    def copy(self) -> None:
-        """Flatten the marks present *right now* onto the selection's crop,
-        place the result on the clipboard, and toast `Copied to clipboard`.
-        """
-        image = self.rendered_image()
-        output.copy_image_to_clipboard(image)
-        self.notices.say("copy", "Copied to clipboard")
-        self._report_capture(image, None)
-
-    # Subdirectory of ~/Pictures saves land in -- per the spec's "Save
-    # writes a timestamped PNG to ~/Pictures/snipux, creating the
-    # directory." `app.save_image` defaults to a bare ~/Pictures for its
-    # own other callers, so the subdirectory is supplied here rather than
-    # changed there.
-    SAVE_SUBDIRECTORY = "snipux"
-
-    def save(self) -> "Path | None":
-        """Flatten the marks present *right now* onto the selection's crop
-        and write it as a timestamped PNG into the configured save folder,
-        creating that directory if it doesn't exist yet. Returns the path
-        written, and toasts where it went -- or None, and toasts why not,
-        if the write failed.
-
-        The folder comes from `load_save_folder()` rather than a hardcoded
-        `~/Pictures/snipux`: the two agree until someone changes it in
-        Settings, and a setting a view ignores is worse than one that isn't
-        offered.
-        """
-        directory = setup_desktop.load_save_folder()
-        image = self.rendered_image()
-        try:
-            path = output.save_image(image, directory)
-        except OSError as exc:
-            # A full disk, a read-only folder, or Windows' Controlled Folder
-            # Access. The snip itself is still good, so it goes to the
-            # clipboard instead and is reported as a capture with no path --
-            # that keeps Open/Review working on an image that could not be
-            # written, rather than losing it along with the file.
-            # `save_error` is how the app's notice tells this apart from an
-            # ordinary copy: the toast below dies with the window.
-            output.copy_image_to_clipboard(image)
-            self.save_error = str(exc)
-            self.notices.say("save", f"Could not save: {exc}")
-            self._report_capture(image, None)
-            return None
-        self.notices.say("save", f"Saved to {output.display_path(directory)}")
-        self._report_capture(image, path)
-        return path
-
-    def _report_capture(self, image: QImage, path: "Path | None") -> None:
-        """Tell the caller a snip actually happened, and what came of it.
-
-        Separate from `on_dismissed`, which fires for every way the overlay
-        ends -- Esc included. A cancelled snip is not a capture, and must
-        not open a review window.
-        """
-        self.last_region.remember()
-        if self._on_captured is not None:
-            self._on_captured(image, path)
 
     # SNX-62: the bar's Copy/Save buttons, unlike `copy()`/`save()`
     # themselves, must also end the snip -- taking a snip should end the
@@ -1155,200 +1024,6 @@ class OverlayWindow(QWidget):
     # hides `notices.toast` along with everything else, so a `close()` buried
     # inside `copy()`/`save()` would make that toast invisible again before
     # a caller ever got to look at it.
-
-    def _on_bar_copy(self) -> None:
-        """The floating bar's Copy button: copy, then dismiss."""
-        if self.hiding.holds(self._on_bar_copy):
-            return
-        self.copy()
-        self.close()
-
-    def _on_bar_save(self) -> None:
-        """The floating bar's Save button: save, then dismiss."""
-        if self.hiding.holds(self._on_bar_save):
-            return
-        self._save_after_closing()
-
-    def _save_after_closing(self) -> None:
-        """Save as `save()` does, but take this window off the screen
-        before the file is written rather than after.
-
-        `save()` encodes the PNG before it returns -- 130-190 ms for a 4K
-        selection, over 300 ms for a 5120x2880 desktop -- and with the
-        close behind it, the frozen frame sat there for all of that after
-        the user had let go. Here the name is chosen, the window closes,
-        and `output.save_image_later` writes the file on a worker thread.
-
-        The caller's `on_captured` is told only once the write has landed,
-        never at the close: the Recent list, the review window and the
-        "Saved to" notice all take the path as a file that exists. So it
-        arrives after `on_dismissed`, and brings `outcome` and `save_error`
-        with it -- by then the caller can no longer ask a window that has
-        gone, and may already have another one open.
-
-        A write that fails ends the way `save()`'s does: the picture goes
-        to the clipboard and is reported with no path.
-        """
-        directory = setup_desktop.load_save_folder()
-        # A copy this window has no part in: the worker thread encodes it
-        # and the report carries it, both after this window has closed.
-        image = self.rendered_image().copy()
-        on_captured, outcome = self._on_captured, self.outcome
-        self.last_region.remember()
-
-        def report(path: "Path | None", error: "OSError | None") -> None:
-            if error is not None:
-                output.copy_image_to_clipboard(image)
-            if on_captured is not None:
-                on_captured(
-                    image,
-                    None if error is not None else path,
-                    outcome=outcome,
-                    save_error=None if error is None else str(error),
-                )
-
-        try:
-            output.save_image_later(image, directory, on_written=report)
-        except OSError as exc:
-            # The folder itself could not be made, so nothing was started.
-            self.save_error = str(exc)
-            report(None, exc)
-        self.close()
-
-    def _on_bar_open(self) -> None:
-        """Open: save the snip, then hand it to the review window.
-
-        `app.py`'s `_on_captured` is what actually opens that window, and
-        it asks this overlay's `outcome` -- so choosing Open here is the
-        same thing as having chosen Review in the chooser, decided one
-        stage later. Saving first rather than copying is deliberate: the
-        review window edits a file, and the handoff's own note for this
-        destination is "Review window -- annotate, crop, export", less the
-        crop, which that window does not do (#78).
-        """
-        if self.hiding.holds(self._on_bar_open):
-            return
-        self.chooser.set_after("review")
-        self._save_after_closing()
-
-    def _on_bar_pin(self) -> None:
-        """Pin (SNX-83): hand the render and the selection's own absolute
-        rect to `app.py`, which builds and shows the actual `PinWindow` --
-        the same split `_on_bar_open` makes with the review window.
-
-        Nothing is copied or written here: the window itself is the
-        artefact, so unlike Copy/Save/Open this never touches
-        `_report_capture`, only the region-memory half of it -- a pin still
-        counts as "the last region" for the chooser's own mode, but must
-        not also trigger `app.py`'s `_on_captured` (which opens a *review*
-        window keyed on `outcome`, a value Pin never sets).
-        """
-        if self.hiding.holds(self._on_bar_pin):
-            return
-        image = self.rendered_image()
-        rect = self.desk.to_absolute_rect(QRectF(self.selection.rect)).toRect()
-        self.last_region.remember()
-        if self._on_pin_requested is not None:
-            self._on_pin_requested(image, rect)
-        self.close()
-
-    def _open_destination_menu(self) -> None:
-        """The split action's caret: every destination the face could show.
-
-        A top-level popup, for the reason `FlowMenu`'s own docstring gives
-        -- it has to paint above the hint pill below the bar, and a parent
-        carrying an effect would trap it.
-        """
-        if self._menu_guard.blocks_reopen(self.bar._action):
-            # The press that dismissed this menu, reaching the caret only
-            # now that the popup has gone -- clicking the caret again has
-            # to close the menu, not reopen it. See MenuReopenGuard.
-            return
-        current = self.bar.destination()
-        rows = [
-            (name, name, note, key, "")
-            for name, note, key in (
-                ("Copy", "Image on the clipboard, paste anywhere.", "C"),
-                ("Save", "Straight to your snips folder.", "S"),
-                ("Open", "Review window -- annotate, export.", "O"),
-            )
-        ]
-        # SNX-83: greyed with its reason rather than left out where the
-        # platform can't back it (`platform.current.can_pin()`) -- the
-        # handoff's rule that an option which cannot work says why, which is
-        # exactly what `FlowMenu`'s `disabled_reason` column already does.
-        rows.append((
-            "Pin",
-            "Pin",
-            "Stays on top while you work elsewhere.",
-            "P",
-            "" if platform.current.can_pin() else platform.current.pin_unavailable_reason(),
-        ))
-        menu = FlowMenu(
-            rows, current, design.tokens.FlowMetric.MENU_W_DEST, None,
-            guard=self._menu_guard,
-        )
-        # No parent to find this window through, so its glass is told.
-        menu.glass.set_host(self)
-        menu.chosen.connect(self._on_destination_chosen)
-        anchor = self.bar._action
-        top_left = anchor.mapToGlobal(anchor.rect().topLeft())
-        menu.open_below(QRect(top_left, anchor.size()))
-        self._destination_menu = menu
-
-    # The caret's three destinations, as `tokens.AFTER_CAPTURE` values --
-    # the inverse of the mapping `_sync_bar_destination` uses to put a face
-    # on the button in the first place.
-    #
-    # Copy maps to `edit`, not `instant`. `instant` means "finish the snip
-    # the moment a selection is committed", a stage this snip is already
-    # past by the time a bar exists to press; `edit` is the value whose
-    # face is Copy and whose meaning is "the bar decides", which is exactly
-    # what just happened.
-    #
-    # Pin has no entry, deliberately: it is not one of `tokens.AFTER_CAPTURE`
-    # -- it opens its own window rather than choosing what Copy/Save/Open
-    # already choose between -- so `_on_destination_chosen`'s `.get()` below
-    # finds nothing for it and leaves the chooser's `after` untouched.
-    _DESTINATION_OUTCOMES = {"Copy": "edit", "Save": "save", "Open": "review"}
-
-    def _on_destination_chosen(self, destination: str) -> None:
-        """Adopt `destination` as this snip's destination, then fire it.
-
-        Firing immediately rather than only re-facing: the caret was opened
-        to finish the snip a different way, and leaving the user to press
-        the face afterwards would make choosing a destination cost two
-        clicks where the face alone costs one.
-
-        The *chooser* is updated too, not just the button's face, and that
-        is the half this used to miss. `outcome` -- which `app.py`'s
-        `_on_captured` reads to decide whether the review window opens --
-        is the chooser's value, not the bar's. So a caret that re-faced the
-        button alone left the destination picked before the snip still in
-        force: under a face reading `Open`, choosing Copy put the image on
-        the clipboard and then opened the review window anyway, and
-        choosing Save wrote the file and opened it too. The menu looked
-        broken while doing exactly what it said. Reported as "cant seem to
-        change the option here? it just always open it in the editor".
-
-        Set before the action fires, not after: `_on_bar_copy`/`_on_bar_save`
-        run the whole capture synchronously, `_report_capture` included, so
-        an update afterwards would land after the window it was meant to
-        suppress had already opened.
-
-        `_on_bar_open` performs the same sync for its own face-click path
-        (`set_after("review")`) and is left alone -- the two routes agree,
-        and the face click is the one that was never wrong.
-        """
-        self.bar.set_destination(destination)
-        after = self._DESTINATION_OUTCOMES.get(destination)
-        if after is not None:
-            # A per-snip override, exactly like the chooser's own: this
-            # deliberately does not write back to Settings, per the
-            # handoff's rule that the per-snip control may differ from the
-            # stored preference without changing it.
-            self.chooser.set_after(after)
-        self.bar._on_destination_activated(destination)
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -1785,7 +1460,7 @@ class OverlayWindow(QWidget):
                 if not self.picking.take_hovered_window():
                     self._commit_selection(self.selection.rect)
                 return
-            self._copy_from_key()
+            self.delivery.copy_from_key()
             return
 
         # Ctrl+C means copy everywhere else on the desktop, and Snipping Tool
@@ -1804,7 +1479,7 @@ class OverlayWindow(QWidget):
                 and not self.recording.armed
                 and self.chooser.kind != "record"
             ):
-                self._copy_from_key()
+                self.delivery.copy_from_key()
             return
 
         # The tool and style letters are bare keys. A chord that happens to

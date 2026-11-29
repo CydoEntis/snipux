@@ -340,8 +340,8 @@ class TestTheOverlayIsTheHost:
     def test_the_destination_menu_a_window_with_no_parent(self):
         self._select_on_the_left_monitor()
 
-        self.overlay._open_destination_menu()
-        menu = self.overlay._destination_menu
+        self.overlay.destinations.open_menu()
+        menu = self.overlay.destinations.menu
 
         assert menu.parentWidget() is None
         self._assert_cropped_from(menu, QRectF(menu.geometry()))
@@ -373,7 +373,7 @@ class TestTheOverlayIsTheHost:
             surface.grab()
         assert overlay.bar.glass.backdrop() is not None
 
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         expected = self.frame.crop(QRectF(selection).translated(self.frame.logical_origin)).image
         assert _same_pixels(exported, expected)

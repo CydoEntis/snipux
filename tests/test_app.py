@@ -44,7 +44,7 @@ from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 from conftest import disconnect_quit_time_unbind, skip_on_windows
 from snipux import app
 from snipux import handoff
-from snipux.overlay import window as overlay_module
+from snipux.overlay import delivery as overlay_module
 from snipux import updates
 from snipux import __version__, setup_desktop
 from snipux.design import tokens
@@ -6532,7 +6532,7 @@ class TestAppControllerOverlayDismissal:
     isVisible()`) refused every later Snip request for the rest of the
     session, the instant a user pressed Copy or Save once. Drives the real
     floating-bar buttons through a real, controller-opened overlay -- not
-    `overlay.copy()`/`overlay.save()` called directly, since the bug was
+    `overlay.delivery.copy()`/`overlay.delivery.save()` called directly, since the bug was
     specifically in what clicking the button did (or didn't) to the window,
     not in `copy()`/`save()`'s own flatten-and-emit behaviour, which
     test_overlay.py already covers.
@@ -8329,7 +8329,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert said == ["Copied to clipboard"]
 
@@ -8351,7 +8351,7 @@ class TestACaptureIsConfirmed:
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
         QGuiApplication.clipboard().clear()
 
-        controller._overlay.save()
+        controller._overlay.delivery.save()
 
         assert len(said) == 1
         assert "Could not save" in said[0] and "access denied" in said[0]
@@ -8377,7 +8377,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.save()
+        controller._overlay.delivery.save()
 
         assert any("Could not save" in line for line in said)
         assert len(controller._reviews) == 1
@@ -8409,7 +8409,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.save()
+        controller._overlay.delivery.save()
 
         assert len(said) == 1
         # The configured save folder -- `_recordings_land_in_a_temp_folder`
@@ -8445,7 +8445,7 @@ class TestACaptureIsConfirmed:
         said = self._reported(controller, monkeypatch)
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert len(controller._reviews) == 1
         assert said == []
@@ -8609,7 +8609,7 @@ class TestReviewWindowIntegration:
         controller.start_capture()
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert controller._reviews == []
 
@@ -8619,7 +8619,7 @@ class TestReviewWindowIntegration:
         controller.start_capture()
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert len(controller._reviews) == 1
 
@@ -8644,7 +8644,7 @@ class TestReviewWindowIntegration:
         controller = self._controller(make_controller)
         controller.start_capture()
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
         assert controller._reviews == []
 
         enabled[0] = True
@@ -8655,7 +8655,7 @@ class TestReviewWindowIntegration:
         controller._overlay.close()
         controller.start_capture()
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert len(controller._reviews) == 1
 
@@ -8665,8 +8665,8 @@ class TestReviewWindowIntegration:
         controller.start_capture()
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
 
-        controller._overlay.copy()
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
+        controller._overlay.delivery.copy()
 
         assert len(controller._reviews) == 2
 
@@ -8676,7 +8676,7 @@ class TestReviewWindowIntegration:
         controller = self._controller(make_controller)
         controller.start_capture()
         controller._overlay.set_selection(QRect(10, 10, 100, 80))
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         controller._reviews[0].close()
 
@@ -9502,7 +9502,7 @@ class TestTheChoosersOutcomeWins:
         controller = self._controller(make_controller, monkeypatch, stored_review=False)
         controller._overlay.chooser.set_after("review")
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert len(controller._reviews) == 1
 
@@ -9513,7 +9513,7 @@ class TestTheChoosersOutcomeWins:
         controller = self._controller(make_controller, monkeypatch, stored_review=True)
         controller._overlay.chooser.set_after(outcome)
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert controller._reviews == []
 
@@ -9526,7 +9526,7 @@ class TestTheChoosersOutcomeWins:
 
         assert controller._overlay.outcome == "review"
 
-        controller._overlay.copy()
+        controller._overlay.delivery.copy()
 
         assert len(controller._reviews) == 1
 
@@ -9690,7 +9690,7 @@ class TestWindowsShapedMultiMonitorSelection:
 
         # The exported image is at native resolution (2x here), not
         # downscaled to the selection's logical size.
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
         assert rendered.width() == 800
         assert rendered.height() == 600
 
@@ -9731,7 +9731,7 @@ class TestWindowsShapedMultiMonitorSelection:
 
         size_text, _mark_text = overlay.chips.dimension_texts()
         assert size_text == "300 × 200"
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
         assert rendered.width() == 600
         assert rendered.height() == 400
 

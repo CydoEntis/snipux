@@ -479,7 +479,7 @@ class TestOverlayWindowMarks:
         overlay.set_selection(QRect(50, 50, 100, 100))
         overlay.ink.add(self._mark((60, 60), (90, 90)))
 
-        result = overlay.rendered_image()
+        result = overlay.delivery.rendered_image()
 
         assert result.width() == 100
         assert result.height() == 100
@@ -505,7 +505,7 @@ class TestOverlayWindowMarks:
         QTest.mouseMove(overlay, QPoint(120, 120))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(120, 120))
 
-        result = overlay.rendered_image()
+        result = overlay.delivery.rendered_image()
 
         # (80, 100) in window coordinates -- the ellipse's own leftmost
         # point, vertically centred -- is (30, 50) inside the crop.
@@ -559,7 +559,7 @@ class TestExportedStrokeWidth:
         )
 
         on_screen = overlay.grab().toImage()
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         # Logical row y=160, from x=100 to x=140: in the window's physical
         # pixels for the grab, and the crop's -- shifted by the selection's
@@ -691,7 +691,7 @@ class TestOverlayWindowObscuringMarks:
         )
 
         on_screen = overlay.grab().toImage()
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         # The selection spans the whole window at its own (0, 0) origin,
         # so window coordinates and the exported crop's coordinates are
@@ -1277,10 +1277,10 @@ class TestChromeFadesWhileAToolWorksUnderIt:
                 for y in range(bar.top(), bar.bottom(), 5)
             }
 
-        assert bar_pixels(overlay.rendered_image()) == {BASE_COLOR}
+        assert bar_pixels(overlay.delivery.rendered_image()) == {BASE_COLOR}
         _send_move(overlay, self._just_above(overlay.bar))
         assert overlay.fade.is_faded(overlay.bar)
-        assert bar_pixels(overlay.rendered_image()) == {BASE_COLOR}
+        assert bar_pixels(overlay.delivery.rendered_image()) == {BASE_COLOR}
 
 
 class TestDrawingTools:
@@ -2708,7 +2708,7 @@ class TestCopy:
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(20, 20), end=QPointF(80, 80))
         )
 
-        overlay.copy()
+        overlay.delivery.copy()
 
         assert len(calls) == 1
         copied = calls[0]
@@ -2726,11 +2726,11 @@ class TestCopy:
         )
         overlay = self._overlay()
 
-        overlay.copy()  # nothing drawn yet
+        overlay.delivery.copy()  # nothing drawn yet
         overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(20, 20), end=QPointF(80, 80))
         )
-        overlay.copy()  # after annotation
+        overlay.delivery.copy()  # after annotation
 
         assert len(calls) == 2
         before, after = calls
@@ -2761,11 +2761,11 @@ class TestSave:
         assert not target_dir.exists()
         overlay = self._overlay()
 
-        path = overlay.save()
+        path = overlay.delivery.save()
 
         assert path.parent == target_dir
         assert path.exists()
-        assert QImage(str(path)).size() == overlay.rendered_image().size()
+        assert QImage(str(path)).size() == overlay.delivery.rendered_image().size()
 
     def test_save_flattens_the_marks_present_at_call_time(self, monkeypatch, tmp_path):
         monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
@@ -2774,7 +2774,7 @@ class TestSave:
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(5, 5), end=QPointF(40, 40))
         )
 
-        path = overlay.save()
+        path = overlay.delivery.save()
 
         saved = QImage(str(path))
         assert pixel(saved, 5, 20) == self.RED  # the rectangle's left border
@@ -3946,7 +3946,7 @@ class TestTheBarWithNoRoomAnywhere:
         assert overlay.bar.isVisible()
         assert QRectF(overlay.selection.rect).contains(QRectF(bar))
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         assert pixel(rendered, bar.center()) == QColor(10, 20, 30)
         assert pixel(rendered, bar.topLeft() + QPoint(4, 4)) == QColor(10, 20, 30)
@@ -4654,7 +4654,7 @@ class TestBlackoutBakesItsFill:
         QTest.mouseMove(overlay, QPoint(140, 120))
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(140, 120))
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         fill = QColor(tokens.BLACKOUT_FILL)
         for point in (QPoint(41, 41), QPoint(90, 80), QPoint(139, 119)):
@@ -5546,7 +5546,7 @@ class TestOverlayWindowToasts:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
         overlay = self._overlay()
 
-        overlay.copy()
+        overlay.delivery.copy()
 
         assert overlay.notices.toast.isVisible()
         assert overlay.notices.toast._text_label.text() == "Copied to clipboard"
@@ -5555,7 +5555,7 @@ class TestOverlayWindowToasts:
         monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
         overlay = self._overlay()
 
-        overlay.save()
+        overlay.delivery.save()
 
         assert overlay.notices.toast.isVisible()
         # os.sep, not a literal "/": the toast renders the folder through
@@ -5625,7 +5625,7 @@ class TestOverlayWindowToasts:
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(0, 0, 200, 200))
 
-        overlay.copy()
+        overlay.delivery.copy()
         overlay.ink.clear()
         overlay.ink.discard()
 
@@ -5647,10 +5647,10 @@ class TestToastExcludedFromExport:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        overlay.copy()
+        overlay.delivery.copy()
         assert overlay.notices.toast.isVisible()  # actually on screen, not a no-op
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         toast_center = overlay.notices.toast.geometry().center()
         assert pixel(rendered, toast_center) == QColor(10, 20, 30)
@@ -8131,7 +8131,7 @@ class TestChipsExcludedFromExport:
     def test_rendered_image_size_matches_the_selection_not_the_chips(self):
         overlay = self._overlay()
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         # Both chips sit outside the selection rect (above its top edge);
         # if either had leaked into the export, the flattened image would
@@ -8141,7 +8141,7 @@ class TestChipsExcludedFromExport:
     def test_rendered_image_pixels_match_the_frames_own_colour(self):
         overlay = self._overlay()
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         base = QColor(10, 20, 30)
         for x, y in [(0, 0), (199, 0), (0, 119), (199, 119), (100, 60)]:
@@ -8410,12 +8410,12 @@ class TestHintHUDExcludedFromExport:
         QTest.qWaitForWindowExposed(overlay)
         assert overlay.notices.hud.isVisible()  # actually on screen, not a no-op
 
-        with_hud = overlay.rendered_image()
+        with_hud = overlay.delivery.rendered_image()
 
         overlay.notices.set_hints_enabled(False)
         assert not overlay.notices.hud.isVisible()
 
-        without_hud = overlay.rendered_image()
+        without_hud = overlay.delivery.rendered_image()
 
         assert with_hud == without_hud
 
@@ -8868,19 +8868,19 @@ class TestLabelEnterDoesNotDismissOverlay:
         QTest.keyClick(overlay.ink.text_editor.field, Qt.Key.Key_Return)
         assert [mark.text for mark in overlay.ink.marks] == ["hello", "again"]
         assert all(mark.point is not None for mark in overlay.ink.marks)
-        overlay.rendered_image()  # raised while the stray mark was there
+        overlay.delivery.rendered_image()  # raised while the stray mark was there
 
     def test_a_label_still_being_typed_is_in_the_picture(self):
         # The bar's buttons take no focus, so Copy never ended the edit and
         # the snip left without the words on screen.
         overlay = self._overlay()
-        bare = overlay.rendered_image()
+        bare = overlay.delivery.rendered_image()
         overlay.bar.select_tool("text")
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(30, 30))
         QApplication.processEvents()
         QTest.keyClicks(overlay.ink.text_editor.field, "hello")
 
-        image = overlay.rendered_image()
+        image = overlay.delivery.rendered_image()
 
         assert [mark.text for mark in overlay.ink.marks] == ["hello"]
         assert image != bare
@@ -9077,7 +9077,7 @@ class TestCloseButton:
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         button_center = overlay.notices.close_button.geometry().center()
         assert pixel(rendered, button_center) == QColor(10, 20, 30)
@@ -9788,7 +9788,7 @@ class TestOpenOverlayMixedScale:
         laptop = members[(0, 0)]
 
         laptop.set_selection(QRect(20, 10, 100, 60))
-        image = laptop.rendered_image().convertToFormat(QImage.Format.Format_RGB32)
+        image = laptop.delivery.rendered_image().convertToFormat(QImage.Format.Format_RGB32)
 
         assert (image.width(), image.height()) == (150, 90)
         assert image == screens[0].native.copy(QRect(30, 15, 150, 90)).convertToFormat(
@@ -9950,7 +9950,7 @@ class TestHideSensitiveText:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay()
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
 
         overlay._commit_selection(self.SELECTION)
@@ -10017,7 +10017,7 @@ class TestHideSensitiveText:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay()
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
         asked = []
         monkeypatch.setattr(
@@ -10040,7 +10040,7 @@ class TestHideSensitiveText:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay()
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
         monkeypatch.setattr(overlay.hiding, "finish_unhidden_anyway", lambda reason: True)
 
@@ -10056,7 +10056,7 @@ class TestHideSensitiveText:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay()
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
         monkeypatch.setattr(
             overlay.hiding, "finish_unhidden_anyway",
@@ -10342,7 +10342,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
 
         overlay._commit_selection(self.SELECTION)
@@ -10362,7 +10362,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay._commit_selection(self.SELECTION)
 
         if press == "copy button":
@@ -10388,7 +10388,7 @@ class TestHideSensitiveText:
         recognizer.hold()
         overlay = self._shown(self._overlay())
         saved = []
-        overlay._on_captured = lambda image, path, **facts: saved.append((image, path))
+        overlay.delivery.on_captured = lambda image, path, **facts: saved.append((image, path))
         overlay._commit_selection(self.SELECTION)
 
         overlay.bar.saveRequested.emit()
@@ -10405,7 +10405,7 @@ class TestHideSensitiveText:
         recognizer.hold()
         pinned = []
         overlay = self._shown(self._overlay())
-        overlay._on_pin_requested = lambda image, rect: pinned.append(QImage(image))
+        overlay.delivery.on_pin_requested = lambda image, rect: pinned.append(QImage(image))
         overlay._commit_selection(self.SELECTION)
 
         overlay.bar.pinRequested.emit()
@@ -10439,7 +10439,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: pytest.fail("a cancelled snip was captured")
+        overlay.delivery.on_captured = lambda image, path: pytest.fail("a cancelled snip was captured")
         overlay.chooser.set_after("instant")
         overlay._commit_selection(self.SELECTION)
 
@@ -10514,7 +10514,7 @@ class TestHideSensitiveText:
     def test_a_copy_after_the_frame_grew_reads_what_it_took_in(self, recognizer, monkeypatch):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         recognizer.words = []
         self._read(overlay)
         recognizer.words = [("bob.smith@gmail.com", 40, 20, 200, 30)]
@@ -10534,7 +10534,7 @@ class TestHideSensitiveText:
     ):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         self._read(overlay)
         QTest.keyClick(overlay, Qt.Key.Key_Right)
 
@@ -10548,7 +10548,7 @@ class TestHideSensitiveText:
     def test_a_frame_made_smaller_is_not_read_again(self, recognizer, monkeypatch):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         self._read(overlay)
         overlay.set_selection(self.SELECTION.adjusted(10, 10, -10, -10))
 
@@ -10580,7 +10580,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay._commit_selection(self.SELECTION)
         overlay.bar.copyRequested.emit()
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
@@ -10594,7 +10594,7 @@ class TestHideSensitiveText:
     def test_a_grown_frame_costs_nothing_with_the_toggle_off(self, recognizer, monkeypatch):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay(hide=False))
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay._commit_selection(self.SELECTION)
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
 
@@ -10609,7 +10609,7 @@ class TestHideSensitiveText:
     ):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         self._read(overlay)
         [box] = overlay.ink.marks
         if take_off == "undo":
@@ -10632,7 +10632,7 @@ class TestHideSensitiveText:
     ):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         self._read(overlay)
         self._failing(recognizer, monkeypatch)
         overlay.set_selection(self.SELECTION.adjusted(0, 0, 100, 100))
@@ -10674,7 +10674,7 @@ class TestHideSensitiveText:
         copied = self._copies(monkeypatch)
         recognizer.hold()
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay._commit_selection(self.SELECTION)
         overlay.bar.copyRequested.emit()
 
@@ -10739,7 +10739,7 @@ class TestHideSensitiveText:
     ):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay())
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.picking.window_armed = True
         overlay.set_selection(self.SELECTION)
 
@@ -10759,7 +10759,7 @@ class TestHideSensitiveText:
     ):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay(hide=False))
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
         overlay.picking.window_armed = True
         overlay.set_selection(self.SELECTION)
@@ -10772,7 +10772,7 @@ class TestHideSensitiveText:
     def test_a_key_in_the_middle_of_a_drag_copies_nothing(self, recognizer, monkeypatch, press):
         copied = self._copies(monkeypatch)
         overlay = self._shown(self._overlay(hide=False))
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
 
         if press == "enter":
@@ -10854,7 +10854,7 @@ class TestTheTabModeCapturesTheBrowsersPage:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay(QRectF(-1720, 300, 1280, 700))
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
 
         overlay.picking.dispatch(tokens.BROWSER_MODE)
@@ -11125,7 +11125,7 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay(_FakeFocusedWindowProvider(self.NOTES))
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_after("instant")
 
         overlay.chooser.set_mode(tokens.ACTIVE_WINDOW_MODE)
@@ -11223,12 +11223,12 @@ class TestReuseLastRegionPreselectsIt:
         # Window-local (200, 300) is absolute (-1720, 300), on the left monitor.
         overlay.set_selection(QRect(200, 300, 640, 480))
 
-        overlay.copy()
+        overlay.delivery.copy()
 
         assert setup_desktop.load_last_region() == (-1720, 300, 640, 480)
 
     def test_an_abandoned_selection_is_not_remembered(self):
-        # Why this is recorded at `_report_capture` and not at
+        # Why this is recorded at `delivery._report` and not at
         # `_commit_selection`: a rectangle dragged, reconsidered and
         # cancelled is not what anyone means by "the last region".
         overlay = self._overlay()
@@ -11658,7 +11658,7 @@ class TestTheDestinationIsRemembered:
         overlay.chooser.set_after("review")
         overlay.set_selection(QRect(100, 100, 300, 250))
 
-        overlay._on_destination_chosen("Copy")
+        overlay.destinations._choose("Copy")
 
         assert setup_desktop.load_after_capture() == "edit"
 
@@ -13523,7 +13523,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         untouched = QImage(2560, 1440, QImage.Format.Format_RGB32)
         untouched.fill(BASE_COLOR)
 
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
 
         assert rendered.size() == untouched.size()
         assert rendered.convertToFormat(QImage.Format.Format_RGB32) == untouched
@@ -13531,7 +13531,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         # Dragged across the selection, still none of it.
         _drag_bar(overlay.bar, QPointF(-600, -500))
         assert self._inside(ABOVE_MAIN).contains(self._absolute(overlay.bar))
-        rendered = overlay.rendered_image()
+        rendered = overlay.delivery.rendered_image()
         assert rendered.convertToFormat(QImage.Format.Format_RGB32) == untouched
 
 
@@ -13650,7 +13650,7 @@ class TestFullScreenFollowsThePointerBeforeItCommits:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda: False)
         overlay = self._overlay(monkeypatch, after="instant")
-        overlay._on_captured = lambda image, path: None
+        overlay.delivery.on_captured = lambda image, path: None
         overlay.chooser.set_mode("Full screen")
         assert copied == []
 
@@ -13924,7 +13924,7 @@ class TestTheDestinationMenuChangesTheDestination:
     """Picking a destination from the split action's caret has to change
     what actually happens to the snip, not just what the button says.
 
-    `app.py._on_captured` reads `OverlayWindow.outcome` -- the *chooser's*
+    `app.py.delivery.on_captured` reads `OverlayWindow.outcome` -- the *chooser's*
     destination -- to decide whether the review window opens. So a caret
     that re-faced the button without telling the chooser left the old
     destination in force, and the menu looked broken while behaving
@@ -13961,9 +13961,9 @@ class TestTheDestinationMenuChangesTheDestination:
         # review.
         overlay = self._overlay(monkeypatch, tmp_path, "review")
         seen = []
-        overlay._on_captured = lambda image, path: seen.append(overlay.outcome)
+        overlay.delivery.on_captured = lambda image, path: seen.append(overlay.outcome)
 
-        overlay._on_destination_chosen("Copy")
+        overlay.destinations._choose("Copy")
 
         assert seen == ["edit"], "the snip finished still claiming review"
 
@@ -13972,9 +13972,9 @@ class TestTheDestinationMenuChangesTheDestination:
         seen = []
         # A save reports once its file is written, after the overlay has
         # closed, and says itself what the snip was headed for.
-        overlay._on_captured = lambda image, path, outcome, save_error: seen.append(outcome)
+        overlay.delivery.on_captured = lambda image, path, outcome, save_error: seen.append(outcome)
 
-        overlay._on_destination_chosen("Save")
+        overlay.destinations._choose("Save")
         _wait_until(lambda: seen)
 
         assert seen == ["save"]
@@ -13983,9 +13983,9 @@ class TestTheDestinationMenuChangesTheDestination:
         # The other direction, from a chooser that did *not* ask for it.
         overlay = self._overlay(monkeypatch, tmp_path, "instant")
         seen = []
-        overlay._on_captured = lambda image, path, outcome, save_error: seen.append(outcome)
+        overlay.delivery.on_captured = lambda image, path, outcome, save_error: seen.append(outcome)
 
-        overlay._on_destination_chosen("Open")
+        overlay.destinations._choose("Open")
         _wait_until(lambda: seen)
 
         assert seen == ["review"]
@@ -13993,7 +13993,7 @@ class TestTheDestinationMenuChangesTheDestination:
     def test_the_face_follows_the_choice(self, monkeypatch, tmp_path):
         overlay = self._overlay(monkeypatch, tmp_path, "review")
 
-        overlay._on_destination_chosen("Save")
+        overlay.destinations._choose("Save")
 
         assert overlay.bar.destination() == "Save"
 
@@ -14011,7 +14011,7 @@ class TestTheDestinationMenuChangesTheDestination:
             QPoint(action.width() - 8, action.height() // 2),
         )
 
-        menu = getattr(overlay, "_destination_menu", None)
+        menu = overlay.destinations.menu
         assert menu is not None and menu.isVisible()
         menu.close()
 
@@ -14036,7 +14036,7 @@ class TestTheDestinationMenuChangesTheDestination:
 
 class TestPinDestination:
     """SNX-83: Pin joins Copy/Save/Open as a fourth ending on the
-    destination menu -- `OverlayWindow._on_bar_pin`/`_open_destination_menu`.
+    destination menu -- `OverlayWindow.delivery.pin_and_close`/`destinations.open_menu`.
     """
 
     def _overlay(self, size=(800, 600), selection=QRect(100, 100, 300, 250)) -> OverlayWindow:
@@ -14049,38 +14049,38 @@ class TestPinDestination:
     def test_pin_hands_the_render_and_the_selections_absolute_rect_to_the_callback(self):
         overlay = self._overlay()
         seen = []
-        overlay._on_pin_requested = lambda image, rect: seen.append((image, rect))
+        overlay.delivery.on_pin_requested = lambda image, rect: seen.append((image, rect))
 
-        overlay._on_bar_pin()
+        overlay.delivery.pin_and_close()
 
         assert len(seen) == 1
         image, rect = seen[0]
-        assert image.size() == overlay.rendered_image().size()
+        assert image.size() == overlay.delivery.rendered_image().size()
         # The frame's own logical origin is (0, 0) here, so the absolute
         # rect is the selection unchanged.
         assert rect == QRect(100, 100, 300, 250)
 
     def test_pin_closes_the_overlay(self):
         overlay = self._overlay()
-        overlay._on_pin_requested = lambda image, rect: None
+        overlay.delivery.on_pin_requested = lambda image, rect: None
 
-        overlay._on_bar_pin()
+        overlay.delivery.pin_and_close()
 
         assert overlay.isHidden()
 
     def test_pin_never_opens_a_review_window(self):
         # Pin has no `tokens.AFTER_CAPTURE` outcome, so `outcome` is
         # whatever it already was -- possibly "review", left over from an
-        # earlier choice. `_on_captured` (the review window's own trigger)
+        # earlier choice. `delivery.on_captured` (the review window's own trigger)
         # must not fire at all for a pin, or a leftover "review" outcome
         # would open one alongside the pin.
         overlay = self._overlay()
         overlay.chooser.set_after("review")
-        overlay._on_pin_requested = lambda image, rect: None
+        overlay.delivery.on_pin_requested = lambda image, rect: None
         captured = Mock()
-        overlay._on_captured = captured
+        overlay.delivery.on_captured = captured
 
-        overlay._on_bar_pin()
+        overlay.delivery.pin_and_close()
 
         captured.assert_not_called()
 
@@ -14090,9 +14090,9 @@ class TestPinDestination:
             setup_desktop, "save_last_region", lambda rect: remembered.append(rect)
         )
         overlay = self._overlay()
-        overlay._on_pin_requested = lambda image, rect: None
+        overlay.delivery.on_pin_requested = lambda image, rect: None
 
-        overlay._on_bar_pin()
+        overlay.delivery.pin_and_close()
 
         assert remembered == [(100, 100, 300, 250)]
 
@@ -14100,11 +14100,11 @@ class TestPinDestination:
         monkeypatch.setattr(platform.current, "can_pin", lambda: True)
         overlay = self._overlay()
 
-        overlay._open_destination_menu()
+        overlay.destinations.open_menu()
 
-        rows = {value: reason for value, _label, _note, _key, reason in overlay._destination_menu._rows}
+        rows = {value: reason for value, _label, _note, _key, reason in overlay.destinations.menu._rows}
         assert rows["Pin"] == ""
-        overlay._destination_menu.close()
+        overlay.destinations.menu.close()
 
     def test_the_menus_pin_row_is_greyed_with_its_reason_when_the_platform_cannot(
         self, monkeypatch
@@ -14115,18 +14115,18 @@ class TestPinDestination:
         )
         overlay = self._overlay()
 
-        overlay._open_destination_menu()
+        overlay.destinations.open_menu()
 
-        rows = {value: reason for value, _label, _note, _key, reason in overlay._destination_menu._rows}
+        rows = {value: reason for value, _label, _note, _key, reason in overlay.destinations.menu._rows}
         assert rows["Pin"] == "no Wayland"
-        overlay._destination_menu.close()
+        overlay.destinations.menu.close()
 
     def test_choosing_pin_from_the_menu_fires_it(self):
         overlay = self._overlay()
         seen = []
-        overlay._on_pin_requested = lambda image, rect: seen.append(rect)
+        overlay.delivery.on_pin_requested = lambda image, rect: seen.append(rect)
 
-        overlay._on_destination_chosen("Pin")
+        overlay.destinations._choose("Pin")
 
         assert seen == [QRect(100, 100, 300, 250)]
         # Unlike Copy/Save/Open, Pin has no outcome to write back.
@@ -14647,7 +14647,7 @@ class TestWatermarkOverlayIntegration:
         _switch_watermark_on()
         overlay = self._overlay()
 
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         assert exported.size() == self.SELECTION.size()
 
@@ -14921,7 +14921,7 @@ class TestWatermarkExport:
         logical = QRectF(left, top, 40, 20)
 
         on_screen = overlay.grab().toImage()
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         seen = _exact_bounds(on_screen, WATERMARK_MAGENTA)
         saved = _exact_bounds(exported, WATERMARK_MAGENTA)
@@ -14935,7 +14935,7 @@ class TestWatermarkExport:
         overlay, _ratio = self._overlay(tmp_path, "br")
         watermarking.watermark_session.enabled = False
 
-        assert _exact_bounds(overlay.rendered_image(), WATERMARK_MAGENTA).isNull()
+        assert _exact_bounds(overlay.delivery.rendered_image(), WATERMARK_MAGENTA).isNull()
 
 
 class TestWatermarkTextStyleInOverlay:
@@ -14963,7 +14963,8 @@ class TestWatermarkTextStyleInOverlay:
         assert mark.backing is False
 
     def test_the_export_is_stamped_in_that_colour(self):
-        exported = self._overlay().rendered_image()
+        overlay = self._overlay()
+        exported = overlay.delivery.rendered_image()
 
         magentaish = sum(
             1
@@ -14998,7 +14999,7 @@ class TestWatermarkIsNotAMark:
         return overlay
 
     def _stamped(self, overlay) -> bool:
-        return overlay.rendered_image().pixelColor(366, 276) == WATERMARK_MAGENTA
+        return overlay.delivery.rendered_image().pixelColor(366, 276) == WATERMARK_MAGENTA
 
     def test_switching_it_on_leaves_nothing_to_undo(self):
         setup_desktop.save_watermark_text("acme")
@@ -15041,7 +15042,7 @@ class TestWatermarkIsNotAMark:
             Line(colour=blue, stroke_width=60, start=QPointF(300, 276), end=QPointF(400, 276))
         )
 
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
         assert exported.pixelColor(366, 276) == WATERMARK_MAGENTA
         assert exported.pixelColor(320, 276) == blue
 
@@ -15546,7 +15547,7 @@ class TestASaveThatCannotBeWritten:
         monkeypatch.setattr(output_module, "save_image", refuse)
         overlay = self._overlay()
 
-        assert overlay.save() is None
+        assert overlay.delivery.save() is None
         assert overlay.notices.toast.isVisible()
         assert "no space left on device" in overlay.notices.toast._text_label.text()
 
@@ -15557,9 +15558,9 @@ class TestASaveThatCannotBeWritten:
         monkeypatch.setattr(output_module, "save_image", refuse)
         captured = []
         overlay = self._overlay()
-        overlay._on_captured = lambda image, path: captured.append((image, path))
+        overlay.delivery.on_captured = lambda image, path: captured.append((image, path))
 
-        overlay.save()
+        overlay.delivery.save()
 
         # Reported with no path: the image is good even though the file is
         # not, so Open/Review still have something to work with rather than
@@ -15718,7 +15719,7 @@ class TestASaveDoesNotHoldTheOverlayOpen:
         writing.go.set()
         overlay, events = self._overlay()
 
-        path = overlay.save()
+        path = overlay.delivery.save()
 
         assert path.is_file()
         assert overlay.isVisible()
@@ -15927,7 +15928,7 @@ class TestASelectionStaysOnThePicture:
         overlay = self._overlay(qapp)
         overlay.set_selection(QRect(150, 120, 400, 300))
 
-        image = overlay.rendered_image()
+        image = overlay.delivery.rendered_image()
 
         assert (image.width(), image.height()) == (50, 80)
         assert image.pixelColor(49, 79) == QColor(BASE_COLOR)
@@ -16101,7 +16102,7 @@ class TestMarksPaintInTheOrderDrawn:
         )
 
         on_screen = overlay.grab().toImage()
-        exported = overlay.rendered_image()
+        exported = overlay.delivery.rendered_image()
 
         for point in (QPoint(20, 60), QPoint(30, 50), QPoint(20, 120)):
             assert pixel(on_screen, point) == pixel(exported, point), point
@@ -16477,7 +16478,7 @@ class TestAWindowPickStaysOnThePicture:
         overlay = self._picking_overlay()
         QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=self.HIT_POINT)
 
-        image = overlay.rendered_image()
+        image = overlay.delivery.rendered_image()
 
         assert (image.width(), image.height()) == (320, 200)
         assert image.pixelColor(0, 100) == QColor(BASE_COLOR)
