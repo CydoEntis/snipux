@@ -2916,7 +2916,7 @@ class TestAppControllerCapture:
 
         controller.start_capture()
 
-        assert controller._overlay._registry is registry
+        assert controller._overlay.delayed.registry is registry
 
     def test_start_capture_is_a_noop_while_the_overlay_is_already_open(self, make_controller):
         registry = BackendRegistry([FakeCaptureBackend(make_capture_frame())])
@@ -3450,7 +3450,7 @@ class TestAppControllerRecording:
         assert controller._countdown_timer is not None
         assert controller._recording_hud.state() == RecordingBar.COUNTING
 
-        # Mirrors test_overlay.py's own `overlay._delay_timer.timeout.emit()`
+        # Mirrors test_overlay.py's own `overlay.delayed.timer.timeout.emit()`
         # convention for SNX-50's delayed capture -- firing the signal
         # directly rather than waiting out 3 real seconds.
         timer = controller._countdown_timer
@@ -9444,7 +9444,7 @@ class TestTheHotkeyCannotBeLeftDead:
         monkeypatch.setattr(overlay, "replace_frame", broken)
 
         with pytest.raises(ValueError):
-            overlay._finish_delayed_capture()
+            overlay.delayed.finish()
 
         assert controller._overlay is None
 
@@ -11457,6 +11457,6 @@ class TestARefusedRecordingAnswersNo:
 
         overlay._commit_selection(QRect(10, 20, 60, 40))
 
-        assert overlay._armed_for_recording is False
+        assert overlay.recording.armed is False
         assert overlay.chooser.tab.isVisible()
         overlay.close()

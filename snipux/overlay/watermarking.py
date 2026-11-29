@@ -104,7 +104,7 @@ class Watermarking(OverlayPart):
         own pixels, which the export counts in frame pixels too. Not while a
         recording is being framed: the watermark belongs to stills.
         """
-        if self.window.chooser.kind == "record" or self.window._armed_for_recording:
+        if self.window.chooser.kind == "record" or self.window.recording.armed:
             return
         mark = self.mark()
         if mark is None:

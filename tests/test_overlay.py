@@ -5976,7 +5976,7 @@ class TestCaptureModePopoverOverlayIntegration:
 
         QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
 
-        assert overlay._delay == tokens.DELAYS[1]
+        assert overlay.delayed.delay == tokens.DELAYS[1]
 
     def test_clicking_outside_the_popover_closes_it_without_changing_the_mode(self):
         overlay = self._overlay()
@@ -6670,7 +6670,7 @@ def _wait_until(condition, timeout_ms: int = 10_000) -> None:
 
 def _wait_for_the_grab(overlay) -> None:
     """Let a delayed capture whose countdown has run out take its picture."""
-    _wait_until(lambda: not overlay.counting_down)
+    _wait_until(lambda: not overlay.delayed.counting_down)
 
 
 def _settle_sensitive_check(overlay) -> None:
@@ -7124,7 +7124,7 @@ class TestCommitToRecord:
         # recording actually starts, and the stills bar has no business
         # being on a recording.
         assert overlay.isVisible()
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
         assert overlay.bar.isHidden() is True
 
     def test_a_region_drag_on_a_monitor_left_of_and_above_the_primary_translates_the_rect(self):
@@ -7207,7 +7207,7 @@ class TestCommitToRecord:
         overlay.chooser.set_mode("Full screen")
 
         assert overlay.isVisible()
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
 
     def test_the_armed_region_can_still_be_reframed(self):
         # The whole reason the window stays up. `absolute_selection()` is
@@ -7253,7 +7253,7 @@ class TestCommitToRecord:
         # callback", not "N seconds elapse".
         requests = []
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: requests.append((rect, delay, after)))
-        overlay._on_delay_changed(tokens.DELAYS[1])  # "3s"
+        overlay.delayed.set_delay(tokens.DELAYS[1])  # "3s"
 
         self._drag(overlay, QPoint(100, 100), QPoint(400, 350))
 
@@ -7275,7 +7275,7 @@ class TestCommitToRecord:
 
     @pytest.mark.parametrize("after", ["instant", "save"])
     def test_the_chosen_after_reaches_the_callback_as_a_third_argument(self, after):
-        # SNX-124 ticket 9: app.py's `_on_recording_requested` needs to know
+        # SNX-124 ticket 9: app.py's `recording.on_requested` needs to know
         # which of record's "then" vocabulary was picked so it can land or
         # copy the finished file accordingly -- this is the handoff half of
         # that, `outcome` (== `self._chooser.after`) passed through, not
@@ -7301,7 +7301,7 @@ class TestCommitToRecord:
         self._drag(overlay, QPoint(100, 100), QPoint(400, 350))
 
         assert overlay.isVisible()
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
 
     def test_stills_kind_never_calls_the_recording_callback(self):
         # Kind defaults to "stills" -- proving the branch added for
@@ -7446,9 +7446,9 @@ class _FailingCaptureBackend(CaptureBackend):
 
 
 class TestCaptureModeDelayIntegration:
-    """SNX-50 AC: picking a mode in the popover while `_delay` isn't `Off`
+    """SNX-50 AC: picking a mode in the popover while `delayed.delay` isn't `Off`
     hides `OverlayWindow` before any wait begins, shows a countdown while
-    it's gone, re-grabs through `_registry` -- the same `BackendRegistry`
+    it's gone, re-grabs through `delayed.registry` -- the same `BackendRegistry`
     the first frame came through, per CLAUDE.md's one architectural rule
     applying to this grab exactly as it does to the first -- and re-opens
     over the fresh frame with the tool/colour/stroke the user had chosen.
@@ -7488,14 +7488,14 @@ class TestCaptureModeDelayIntegration:
     def test_confirming_a_mode_with_a_delay_hides_the_overlay_before_the_wait_begins(self):
         overlay = self._overlay()
         self._open_popover_and_set_delay(overlay)  # DELAYS[1] == "3s"
-        assert overlay._delay == tokens.DELAYS[1]
+        assert overlay.delayed.delay == tokens.DELAYS[1]
 
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         assert not overlay.isVisible()
         # The wait itself hasn't elapsed at all yet -- this isn't "hidden
         # eventually," it's hidden synchronously, before the first tick.
-        assert overlay._delay_remaining == 3
+        assert overlay.delayed.remaining == 3
 
     def test_a_countdown_is_visible_while_the_overlay_is_hidden(self):
         overlay = self._overlay()
@@ -7504,18 +7504,18 @@ class TestCaptureModeDelayIntegration:
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         assert not overlay.isVisible()
-        assert overlay._countdown.isVisible()
-        assert overlay._countdown._label.text() == "3"
+        assert overlay.delayed.countdown.isVisible()
+        assert overlay.delayed.countdown._label.text() == "3"
 
     def test_countdown_ticks_down_once_per_second_elapsed(self):
         overlay = self._overlay()
         self._open_popover_and_set_delay(overlay)
         self._confirm_mode(overlay, self.REGION_LABEL)
 
-        overlay._delay_timer.timeout.emit()
-        assert overlay._countdown._label.text() == "2"
-        overlay._delay_timer.timeout.emit()
-        assert overlay._countdown._label.text() == "1"
+        overlay.delayed.timer.timeout.emit()
+        assert overlay.delayed.countdown._label.text() == "2"
+        overlay.delayed.timer.timeout.emit()
+        assert overlay.delayed.countdown._label.text() == "1"
 
     def test_after_the_wait_a_fresh_frame_is_captured_through_the_registry(self):
         original_frame = make_frame(image_size=(600, 600), logical_size=(600, 600))
@@ -7529,7 +7529,7 @@ class TestCaptureModeDelayIntegration:
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         # Identity, not just equal content: this must be the frame the
@@ -7546,11 +7546,11 @@ class TestCaptureModeDelayIntegration:
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         assert overlay.isVisible()
-        assert not overlay._countdown.isVisible()
+        assert not overlay.delayed.countdown.isVisible()
         # The stale selection described the *old* content; it's cleared
         # rather than carried over onto the new frame's pixels.
         assert overlay.selection.rect is None
@@ -7571,7 +7571,7 @@ class TestCaptureModeDelayIntegration:
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         assert overlay.bar.active_tool == "pen"
@@ -7590,7 +7590,7 @@ class TestCaptureModeDelayIntegration:
         self._confirm_mode(overlay, self.WINDOW_LABEL)
 
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         assert overlay.picking.window_armed
@@ -7606,7 +7606,7 @@ class TestCaptureModeDelayIntegration:
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         assert overlay.isVisible()
@@ -7622,31 +7622,31 @@ class TestCaptureModeDelayIntegration:
 
         class Backend(_FakeCaptureBackend):
             def capture(self):
-                seen.append((overlay._countdown.isVisible(), time.monotonic()))
+                seen.append((overlay.delayed.countdown.isVisible(), time.monotonic()))
                 return super().capture()
 
-        overlay._registry = BackendRegistry(
+        overlay.delayed.registry = BackendRegistry(
             [Backend(make_frame(image_size=(600, 600), logical_size=(600, 600)))]
         )
         self._open_popover_and_set_delay(overlay)
         self._confirm_mode(overlay, self.REGION_LABEL)
 
         for _ in range(2):
-            overlay._delay_timer.timeout.emit()
-        assert overlay._countdown.isVisible()
-        overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
+        assert overlay.delayed.countdown.isVisible()
+        overlay.delayed.timer.timeout.emit()
 
         # The grab is the event loop's to run, once the compositor has had
         # time to take the countdown away; the snip is still waiting.
         assert seen == []
-        assert not overlay._countdown.isVisible()
-        assert overlay.counting_down
+        assert not overlay.delayed.countdown.isVisible()
+        assert overlay.delayed.counting_down
         hidden_at = time.monotonic()
         _wait_until(lambda: seen)
         [(visible, at)] = seen
         assert not visible
         assert at - hidden_at >= 0.1
-        assert not overlay.counting_down
+        assert not overlay.delayed.counting_down
 
     # -- a drag, with no mode picked first -----------------------------------
 
@@ -7663,12 +7663,12 @@ class TestCaptureModeDelayIntegration:
         )
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        overlay._on_delay_changed(tokens.DELAYS[1])
+        overlay.delayed.set_delay(tokens.DELAYS[1])
         return overlay
 
     def _wait_out(self, overlay):
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
     def test_a_plain_drag_waits_out_the_delay_and_keeps_its_rectangle(self):
@@ -7678,7 +7678,7 @@ class TestCaptureModeDelayIntegration:
         self._drag(overlay)
 
         assert not overlay.isVisible()
-        assert overlay.counting_down
+        assert overlay.delayed.counting_down
         self._wait_out(overlay)
         assert overlay.isVisible()
         assert overlay.desk.frame is fresh
@@ -7693,7 +7693,7 @@ class TestCaptureModeDelayIntegration:
 
         self._drag(overlay)
 
-        assert overlay.isVisible() and not overlay.counting_down
+        assert overlay.isVisible() and not overlay.delayed.counting_down
         assert overlay.selection.rect == QRect(50, 60, 200, 140)
         overlay.close()
 
@@ -7702,12 +7702,12 @@ class TestCaptureModeDelayIntegration:
         overlay = self._ready_to_drag(_FakeCaptureBackend(fresh))
         overlay._on_chooser_mode(self.REGION_LABEL)
         self._wait_out(overlay)
-        overlay._on_delay_changed(tokens.DELAYS[2])
+        overlay.delayed.set_delay(tokens.DELAYS[2])
 
         self._drag(overlay)
 
-        assert overlay.counting_down
-        overlay._delay_timer.stop()
+        assert overlay.delayed.counting_down
+        overlay.delayed.timer.stop()
 
     def test_a_record_drag_is_left_to_the_record_bar(self):
         asked = []
@@ -7720,7 +7720,7 @@ class TestCaptureModeDelayIntegration:
         self._drag(overlay)
 
         assert asked == [tokens.DELAYS[1]]
-        assert not overlay.counting_down
+        assert not overlay.delayed.counting_down
         overlay.close()
 
     def test_a_drag_whose_grab_fails_goes_back_to_the_chooser(self):
@@ -7785,13 +7785,13 @@ class TestCaptureModeDelayIntegration:
 
     def test_delay_off_captures_immediately_with_no_hide_or_countdown(self):
         overlay = self._overlay()
-        assert overlay._delay == tokens.DELAYS[0]  # "No delay", the default
+        assert overlay.delayed.delay == tokens.DELAYS[0]  # "No delay", the default
 
         QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
         self._confirm_mode(overlay, self.WINDOW_LABEL)
 
         assert overlay.isVisible()
-        assert overlay._countdown is None
+        assert overlay.delayed.countdown is None
         # Window's own immediate arming (SNX-48) still ran -- proving this
         # went through the ordinary dispatch path, not a delay that just
         # happened to finish instantly.
@@ -7852,8 +7852,8 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
         self._pick_mode_on_the_row(overlay, "Window")
 
         assert not overlay.isVisible()
-        assert overlay._countdown is not None and overlay._countdown.isVisible()
-        assert overlay._countdown._label.text() == "3"
+        assert overlay.delayed.countdown is not None and overlay.delayed.countdown.isVisible()
+        assert overlay.delayed.countdown._label.text() == "3"
 
     def test_the_countdown_ends_in_a_fresh_grab(self):
         regrabbed = make_frame(image_size=(1200, 800), logical_size=(1200, 800))
@@ -7864,7 +7864,7 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
         self._pick_mode_on_the_row(overlay, "Window")
 
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         assert overlay.desk.frame is regrabbed
@@ -7876,7 +7876,7 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
 
         self._pick_delay_on_the_row(overlay, "5s")
 
-        assert overlay._delay == "5s"
+        assert overlay.delayed.delay == "5s"
         assert overlay.menus.capture.delay == "5s"
 
     def test_the_row_shows_the_popovers_delay(self):
@@ -7886,7 +7886,7 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
 
         QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
 
-        assert overlay._delay == tokens.DELAYS[1]
+        assert overlay.delayed.delay == tokens.DELAYS[1]
         assert overlay.chooser.delay == tokens.DELAYS[1]
 
     def test_no_delay_on_the_row_still_takes_the_mode_at_once(self):
@@ -7895,7 +7895,7 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
         self._pick_mode_on_the_row(overlay, "Window")
 
         assert overlay.isVisible()
-        assert overlay._countdown is None
+        assert overlay.delayed.countdown is None
         assert overlay.picking.window_armed
 
 
@@ -9314,7 +9314,7 @@ class TestOverlayWindowOnDismissed:
     """`on_dismissed` ends the whole multi-output Wayland session.
 
     It is wired through `closeEvent`, deliberately not `hideEvent`, since
-    `_start_delayed_capture` also plain-hides a surface mid-countdown and
+    `delayed.start` also plain-hides a surface mid-countdown and
     re-shows it moments later.
     """
 
@@ -9576,7 +9576,7 @@ class TestOpenOverlay:
         other = next(member for member in members if member is not result)
         result.chooser.set_kind("record")
         result._commit_selection(QRect(20, 20, 100, 80))
-        assert result._armed_for_recording is True
+        assert result.recording.armed is True
 
         other.mousePressEvent(
             QMouseEvent(
@@ -9610,8 +9610,8 @@ class TestOpenOverlay:
         )
 
         assert reselections == [True]
-        assert result._armed_for_recording is False
-        assert other._armed_for_recording is True
+        assert result.recording.armed is False
+        assert other.recording.armed is True
         assert len(requested) == 2
         assert requested[-1][0] == QRectF(210, 10, 40, 40)
 
@@ -9624,12 +9624,12 @@ class TestOpenOverlay:
             for widget in QApplication.topLevelWidgets()
             if isinstance(widget, OverlayWindow) and widget._on_dismissed == result._on_dismissed
         ]
-        result._delay = "3s"
+        result.delayed.delay = "3s"
 
-        result._start_delayed_capture("Region")
+        result.delayed.start("Region")
 
         assert all(not member.isVisible() for member in members)
-        result._delay_timer.stop()
+        result.delayed.timer.stop()
         refreshed = make_frame(image_size=(400, 200), logical_size=(400, 200))
         active_crop = result._on_session_restore(result, refreshed)
         result.replace_frame(active_crop)
@@ -9651,16 +9651,16 @@ class TestOpenOverlay:
             and widget is not result
             and widget._on_dismissed == result._on_dismissed
         ]
-        result._delay = "3s"
-        result._start_delayed_capture("Region")
+        result.delayed.delay = "3s"
+        result.delayed.start("Region")
         for _ in range(3):
-            result._delay_timer.timeout.emit()
+            result.delayed.timer.timeout.emit()
         return result, other, dismissed
 
     def test_a_monitor_unplugged_during_the_wait_loses_its_window_alone(self):
         result, other, dismissed = self._delayed_pair()
         left = QRectF(result.desk.frame.logical_origin, result.desk.frame.logical_size)
-        result._registry = BackendRegistry([_FakeCaptureBackend(make_frame(
+        result.delayed.registry = BackendRegistry([_FakeCaptureBackend(make_frame(
             image_size=(200, 200), logical_size=(200, 200),
             logical_origin=(left.x(), left.y()),
         ))])
@@ -9676,7 +9676,7 @@ class TestOpenOverlay:
     def test_losing_the_monitor_the_snip_is_on_ends_it(self):
         result, other, dismissed = self._delayed_pair()
         gone = QRectF(result.desk.frame.logical_origin, result.desk.frame.logical_size)
-        result._registry = BackendRegistry([_FakeCaptureBackend(make_frame(
+        result.delayed.registry = BackendRegistry([_FakeCaptureBackend(make_frame(
             image_size=(200, 200), logical_size=(200, 200),
             logical_origin=(200 - gone.x(), 0),
         ))])
@@ -11144,16 +11144,16 @@ class TestActiveWindowTakesTheWindowTheUserWasIn:
         overlay.chooser.set_mode(tokens.ACTIVE_WINDOW_MODE)
 
         assert requests == [self.NOTES[1]]
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
 
     def _choose_after_a_delay(self, provider):
         registry = BackendRegistry([_FakeCaptureBackend(self._frame())])
         overlay = self._overlay(provider, registry=registry)
-        overlay._on_delay_changed(tokens.DELAYS[1])
+        overlay.delayed.set_delay(tokens.DELAYS[1])
         overlay.chooser.set_mode(tokens.ACTIVE_WINDOW_MODE)
         assert not overlay.isVisible()
         for _ in range(3):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
         return overlay
 
@@ -11572,7 +11572,7 @@ class TestReuseLastRegionPreselectsIt:
         overlay.chooser.set_kind("record")
 
         assert overlay.selection.rect == QRect(200, 300, 640, 480)
-        assert overlay._armed_for_recording is False
+        assert overlay.recording.armed is False
 
     # -- recalling onto a desktop that has changed -----------------------
 
@@ -13142,15 +13142,15 @@ class TestControlsLandOnTheCapturesMonitor:
     @ON_EACH_MONITOR
     def test_a_delay_counts_down_on_the_pointers_monitor(self, monkeypatch, monitor):
         overlay = self._overlay(monkeypatch, monitor)
-        overlay._delay = tokens.DELAYS[1]
+        overlay.delayed.delay = tokens.DELAYS[1]
 
         overlay.chooser.set_mode("Region")
         try:
-            countdown = QRectF(overlay._countdown.geometry())
+            countdown = QRectF(overlay.delayed.countdown.geometry())
             assert monitor.contains(countdown), f"countdown at {countdown}"
         finally:
-            overlay._delay_timer.stop()
-            overlay._countdown.close()
+            overlay.delayed.timer.stop()
+            overlay.delayed.countdown.close()
 
 
 class TestTheBarWithNoRoomBesideTheSelection:
@@ -13731,7 +13731,7 @@ class TestFullScreenFollowsThePointerBeforeItCommits:
         self._click(overlay, ABOVE_TOP.center())
 
         assert requests == [ABOVE_TOP]
-        assert overlay._armed_for_recording
+        assert overlay.recording.armed
 
     def test_on_a_single_monitor_it_still_captures_the_moment_it_is_picked(
         self, monkeypatch
@@ -14355,7 +14355,7 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
 
         self._drag(overlay)
 
-        assert overlay._armed_for_recording
+        assert overlay.recording.armed
         assert self._showing(overlay) == {"row": False, "hint": False, "tab": False}
 
 
@@ -16250,12 +16250,12 @@ class TestTheOverlayTakesTheKeyboardBackAfterADelay:
         overlay = OverlayWindow(frame, registry=BackendRegistry([backend]))
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
-        overlay._on_delay_changed(tokens.DELAYS[1])
+        overlay.delayed.set_delay(tokens.DELAYS[1])
         overlay._on_chooser_mode(tokens.CAPTURE_MODES[0][0])
         assert not overlay.isVisible() and asked == []
 
         for _ in range(int(tokens.DELAYS[1].rstrip("s"))):
-            overlay._delay_timer.timeout.emit()
+            overlay.delayed.timer.timeout.emit()
         _wait_for_the_grab(overlay)
 
         assert overlay.isVisible()
@@ -16301,7 +16301,7 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
     def test_a_refusal_leaves_it_unarmed_with_the_chooser_back(self):
         overlay = self._overlay_after_a_record_drag(False)
 
-        assert overlay._armed_for_recording is False
+        assert overlay.recording.armed is False
         assert overlay.selection.rect == QRect(100, 200, 300, 250)
         assert overlay.chooser.tab.isVisible()
 
@@ -16317,7 +16317,7 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
     def test_an_accepted_recording_is_armed_with_the_chooser_away(self):
         overlay = self._overlay_after_a_record_drag(True)
 
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
         assert not overlay.chooser.tab.isVisible()
         assert not overlay.chooser.row.isVisible()
 
@@ -16361,7 +16361,7 @@ class TestSwitchingToRecordOverASelection:
 
         # Absolute: the selection moved by the frame's origin.
         assert requests == [QRectF(-500, 240, 300, 250)]
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
         assert overlay.selection.rect == self.SELECTION
 
     def test_the_stills_toolbar_goes(self):
@@ -16377,7 +16377,7 @@ class TestSwitchingToRecordOverASelection:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         started = []
         overlay, _requests = self._overlay_with_the_row_reopened()
-        overlay._on_recording_start = lambda: started.append(True)
+        overlay.recording.on_start = lambda: started.append(True)
         overlay.chooser.set_kind("record")
 
         QTest.keyClick(overlay, Qt.Key.Key_Return)
@@ -16391,7 +16391,7 @@ class TestSwitchingToRecordOverASelection:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         overlay, requests = self._overlay_with_the_row_reopened(answer=False)
         overlay.chooser.set_kind("record")
-        assert overlay._armed_for_recording is False
+        assert overlay.recording.armed is False
 
         QTest.keyClick(overlay, Qt.Key.Key_Return)
 
@@ -16404,7 +16404,7 @@ class TestSwitchingToRecordOverASelection:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         overlay, requests = self._overlay_with_the_row_reopened(answer=False)
         overlay.chooser.set_kind("record")
-        assert overlay._armed_for_recording is False
+        assert overlay.recording.armed is False
 
         QTest.keyClick(overlay, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
 
@@ -16417,7 +16417,7 @@ class TestSwitchingToRecordOverASelection:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         overlay, _requests = self._overlay_with_the_row_reopened(answer=True)
         overlay.chooser.set_kind("record")
-        assert overlay._armed_for_recording is True
+        assert overlay.recording.armed is True
 
         QTest.keyClick(overlay, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
 
@@ -16440,7 +16440,7 @@ class TestSwitchingToRecordOverASelection:
         overlay.chooser.set_kind("record")
 
         assert requests == []
-        assert overlay._armed_for_recording is False
+        assert overlay.recording.armed is False
 
 
 class TestAWindowPickStaysOnThePicture:

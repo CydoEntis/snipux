@@ -30,40 +30,29 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import (
-    QElapsedTimer,
-    QEvent,
-    QEventLoop,
-    QPoint,
-    QPointF,
-    QRect,
-    QRectF,
-    QSize,
-    Qt,
-    QTimer,
-)
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QScreen
 from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
 
-from snipux import design, log, output, platform, setup_desktop
-from snipux.capture import BackendRegistry, CaptureError, Frame
+from snipux import design, output, platform, setup_desktop
+from snipux.capture import BackendRegistry, Frame
 from snipux.chooser import Chooser
 from snipux.flowbars import FlowMenu, MenuReopenGuard
 from snipux.overlay.hiding import Hiding
 from snipux.overlay.ink import Ink
 from snipux.overlay.inkpainting import InkPainter
 from snipux.overlay.pickpainting import PickPainter
-from snipux.overlay import monitors
+from snipux.overlay.armedrecording import ArmedRecording
 from snipux.overlay.barmenus import BarMenus
 from snipux.overlay.chips import Chips
 from snipux.overlay.chromefade import ChromeFade
+from snipux.overlay.delayedcapture import DelayedCapture
 from snipux.overlay.desk import Desk
 from snipux.overlay.eyedropper import Eyedropper
 from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
 from snipux.overlay.providers import GeometryProvider
-from snipux.overlaychrome import DelayCountdown
 from snipux.popovers import _STEP_KEY_CODES
 from snipux.overlay.lastregion import LastRegion
 from snipux.overlay.notices import Notices
@@ -203,6 +192,10 @@ class OverlayWindow(QWidget):
         self.desk = Desk(frame, monitor_geometries)
         self.selection = Selection()
         self.hiding = Hiding(self)
+        self.delayed = DelayedCapture(self, registry)
+        self.recording = ArmedRecording(
+            self, on_recording_requested, on_recording_start, on_recording_reframed
+        )
         self.placement = Placement(self)
         self.last_region = LastRegion(self)
         self.picking = Picking(self, geometry_provider)
@@ -227,20 +220,6 @@ class OverlayWindow(QWidget):
         # showing the actual `PinWindow`, the same split `on_captured`
         # already makes for the review window.
         self._on_pin_requested = on_pin_requested
-        # SNX-122: fired by `_commit_selection`'s record branch, with an
-        # absolute-coordinate rect (None for the whole desktop), the armed
-        # delay string, and the chooser's after-capture destination (one of
-        # `tokens.RECORDING_AFTER`'s ids) -- app.py owns starting/stopping the actual
-        # recorder, per CLAUDE.md's split between this file (widget/
-        # painting) and app.py (subprocess/filesystem/stateful side
-        # effects). It answers False when it refuses the recording, which
-        # un-arms this window; anything else is taken as armed.
-        self._on_recording_requested = on_recording_requested
-        self._on_recording_start = on_recording_start
-        # Fired with the new absolute rect whenever the selection changes
-        # while a recording is armed, so the recording bar can follow the
-        # region the way the stills bar follows its selection.
-        self._on_recording_reframed = on_recording_reframed
         # A multi-output Wayland session owns one stationary OverlayWindow
         # per output. The gate makes those windows one interaction session:
         # entering another output adopts the uncommitted chooser state,
@@ -269,38 +248,8 @@ class OverlayWindow(QWidget):
         self._build_chooser()
         self.menus = BarMenus(self)
         self.watermark = Watermarking(self)
-        self._build_bar_menus()
+        self._connect_capture_controls()
         self._wire_bar()
-
-        # The delayed re-capture (SNX-50): `_registry` is what
-        # `_finish_delayed_capture` re-grabs through -- an empty
-        # `BackendRegistry` by default, the same "an inert default degrades
-        # instead of needing a None-check everywhere" shape
-        # `UnsupportedGeometryProvider` already gives `picking.provider`
-        # above (an empty registry's own `capture()` raises `CaptureError`
-        # with its own "no capture backend is available" message, which
-        # `_finish_delayed_capture` already has to handle for a real,
-        # non-empty registry that simply fails). `_countdown`/`_delay_timer`
-        # are built lazily, on the first delay actually confirmed, rather
-        # than unconditionally here -- unlike `notices.toast`/`notices.hud`, `_countdown`
-        # is not a child of this window (see its own docstring for why) and
-        # every `OverlayWindow` this file's tests build would otherwise
-        # leave a real, if hidden, extra top-level widget behind it.
-        # `_pending_capture_mode` is the mode `picking.select_mode`
-        # was confirming when the delay started, re-dispatched once the
-        # fresh frame is in.
-        self._registry = registry if registry is not None else BackendRegistry()
-        self._countdown: DelayCountdown | None = None
-        self._delay_timer: QTimer | None = None
-        # Built with it: the pause between the countdown going and the grab.
-        self._clear_timer: QTimer | None = None
-        # The region a delayed drag framed -- see `_start_delayed_capture`.
-        self._pending_region: QRectF | None = None
-        # Whether the frame on screen is one a delay was already waited out
-        # for. A drag on it is the snip, not a reason to wait again.
-        self._delay_waited = False
-        self._delay_remaining = 0
-        self._pending_capture_mode: str | None = None
 
         self._build_notices_and_close_button(hints_enabled)
         self.notices.place()
@@ -537,27 +486,13 @@ class OverlayWindow(QWidget):
         self.chooser.reuseLastRegionChanged.connect(setup_desktop.save_reuse_last_region)
         self.chooser.hide_all()
 
-    def _build_bar_menus(self) -> None:
-        """`__init__`, step six: the capture-mode popover with the capture
-        state it reads back, then the family menus and the watermark menu.
-        After the bar and the chooser, which it connects to.
-        """
-        # True between committing a record selection and app.py starting
-        # the backend: the window stays up so the region can still be
-        # reframed, with the stills bar suppressed. See `_commit_selection`.
-        self._armed_for_recording = False
-        # None during normal interaction. Recording startup briefly fades
-        # the painted selection chrome away while the frozen desktop stays
-        # put, so closing this monitor-sized surface cannot look like a
-        # full-screen brightness flash.
-        self._recording_handoff_progress: float | None = None
-        self._delay: str = design.tokens.DELAYS[0]
+    def _connect_capture_controls(self) -> None:
         self.menus.capture.modeSelected.connect(self.picking.select_mode)
-        self.menus.capture.delayChanged.connect(self._on_delay_changed)
+        self.menus.capture.delayChanged.connect(self.delayed.set_delay)
         # The row's delay is the same delay (#73). Connected here rather than
-        # beside the chooser's other signals, because `_delay` and
+        # beside the chooser's other signals, because `delayed.delay` and
         # `menus.capture` have to exist before the first change can land.
-        self.chooser.delayChanged.connect(self._on_delay_changed)
+        self.chooser.delayChanged.connect(self.delayed.set_delay)
 
         # Hovering a control names it in the strip, and only there -- see
         # `ToolHintStrip` and `FloatingBar.eventFilter`.
@@ -614,12 +549,8 @@ class OverlayWindow(QWidget):
             self.hiding.discard()
         self._sync_bar_visibility()
         self._sync_chooser_visibility()
-        if (
-            self._armed_for_recording
-            and rect is not None
-            and self._on_recording_reframed is not None
-        ):
-            self._on_recording_reframed(self.desk.to_absolute_rect(rect))
+        if rect is not None:
+            self.recording.reframed(rect)
         # Follows the selection onto its monitor, like every other piece of
         # chrome -- see `notices.place_close_button`.
         self.notices.place_close_button()
@@ -679,147 +610,10 @@ class OverlayWindow(QWidget):
     # docs/design/overlay-redesign.md's "Capture modes" entry for Delay is
     # the authority: "Off / 3s / 5s / 10s. When set, the overlay dismisses,
     # waits, re-grabs and re-opens. Show a countdown." The re-grab is a
-    # second, independent call through `_registry` -- the same
+    # second, independent call through `delayed.registry` -- the same
     # `BackendRegistry` the first frame came through, per CLAUDE.md's one
     # architectural rule applying to this grab exactly as it does to the
     # first -- never a re-use of `desk.frame` as it stood before the wait.
-
-    # How long the countdown gets to leave the screen before the grab. Longer
-    # than Mutter takes to fade a window out (150 ms), the slowest there is.
-    _COUNTDOWN_CLEAR_MS = 200
-
-    def _start_delayed_capture(self, mode: str, region: "QRectF | None" = None) -> None:
-        """Hide this window and start counting the seconds in `_delay`
-        down, per the spec's "the overlay dismisses, waits" -- hiding
-        happens synchronously, before the wait itself begins, so the
-        overlay is never on screen (and never in danger of being in its
-        own next screenshot) for any part of the delay.
-
-        `mode` is remembered as `_pending_capture_mode` and re-dispatched
-        by `_finish_delayed_capture` once the fresh frame is in, so a
-        delayed Window/Full screen pick still does its own thing
-        against the new content instead of only ever landing on Region.
-
-        `region` is a rectangle already dragged out, in absolute logical
-        coordinates -- the window may come back over a frame with another
-        origin. It is committed on the fresh frame in place of the mode.
-        """
-        self._pending_capture_mode = mode
-        self._pending_region = region
-        self._delay_remaining = int(self._delay.rstrip("s"))
-        if self._on_session_hide is not None:
-            self._on_session_hide(self)
-        self.hide()
-
-        if self._countdown is None:
-            self._countdown = DelayCountdown()
-        self._countdown.set_seconds_remaining(self._delay_remaining)
-        # On the monitor being worked on, not the middle of the virtual
-        # desktop this window spans: on a staggered desk that middle can be
-        # a gap, and with a monitor mounted above two others it is the one
-        # corner all three share, splitting the countdown across them.
-        # Absolute, because the countdown is a top-level window of its own.
-        self._countdown.show_centered_on(self.placement.monitor().toRect())
-
-        if self._delay_timer is None:
-            self._delay_timer = QTimer(self)
-            self._delay_timer.setInterval(1000)
-            self._delay_timer.timeout.connect(self._tick_delay)
-            self._clear_timer = QTimer(self)
-            self._clear_timer.setSingleShot(True)
-            self._clear_timer.setInterval(self._COUNTDOWN_CLEAR_MS)
-            self._clear_timer.timeout.connect(self._finish_delayed_capture)
-        self._delay_timer.start()
-
-    def _tick_delay(self) -> None:
-        """One second of the countdown elapsing. Reaching zero stops the
-        timer and hands off to `_finish_delayed_capture` -- this method
-        itself never touches `_registry` or `desk.frame`.
-        """
-        self._delay_remaining -= 1
-        if self._delay_remaining <= 0:
-            self._delay_timer.stop()
-            self._countdown.hide()
-            # Not straight on to the grab: hiding is a request, and the
-            # compositor still has the countdown on screen -- fading it out,
-            # on GNOME -- when this returns. It was in the picture.
-            self._clear_timer.start()
-            return
-        self._countdown.set_seconds_remaining(self._delay_remaining)
-
-    def _finish_delayed_capture(self) -> None:
-        """Re-grab through `_registry` and re-open over the fresh frame.
-
-        A failed re-grab (per CLAUDE.md, a capture failure must not take
-        down the rest of the app) leaves the *old* frame in place and
-        simply re-shows this window with it, toasted, rather than leaving
-        the user with no overlay and no explanation at all -- mirrors
-        `picking._enter_window_mode`'s own "toast and fall back" handling of an
-        unavailable `GeometryProvider`.
-
-        On success, `desk.frame` and this window's own geometry are replaced
-        in place (this is still the same `OverlayWindow`, never a second
-        one) -- which is what leaves each tool's style, the
-        bar's active tool and `picking.mode` itself exactly as the user had
-        them, with nothing to copy across, per the ticket's "the overlay
-        re-opens... with the tool, colour and stroke settings the user had
-        chosen" acceptance criterion. The stale selection is cleared --
-        it described a rectangle of the *old* content -- and the picked
-        mode is re-dispatched against the new one.
-        """
-        try:
-            self._reopen_after_delay()
-        except Exception:
-            # Hidden, and still the app's open snip, this window turned
-            # every later hotkey press into revealing nothing. Ending it
-            # frees the next snip; the error goes on to the crash log.
-            self.close()
-            raise
-
-    @property
-    def counting_down(self) -> bool:
-        """Hidden on purpose, waiting out the capture delay -- or the moment
-        after it that the countdown takes to leave the screen."""
-        return self._delay_timer is not None and (
-            self._delay_timer.isActive() or self._clear_timer.isActive()
-        )
-
-    def _reopen_after_delay(self) -> None:
-        mode = self._pending_capture_mode
-        region, self._pending_region = self._pending_region, None
-        try:
-            frame = self._registry.capture()
-        except CaptureError as exc:
-            if self._on_session_restore is not None:
-                self._on_session_restore(self, None)
-            if region is not None:
-                # Dragged out but never committed, over a picture that was
-                # not the one asked for.
-                self.set_selection(None)
-            self._show_again()
-            self.notices.say("timer", str(exc))
-            return
-
-        self._delay_waited = True
-        if self._on_session_restore is not None:
-            try:
-                restored = self._on_session_restore(self, frame)
-            except monitors.MonitorGone as exc:
-                log.note(f"Note: the delayed snip was closed: {exc}")
-                self.close()
-                return
-            if restored is not None:
-                frame = restored
-
-        if mode == design.tokens.ACTIVE_WINDOW_MODE:
-            self.picking.ask_again_for_active_window()
-
-        self.replace_frame(frame)
-        self._show_again()
-        if region is not None:
-            self._commit_selection(self.desk.to_local_rect(region).toRect())
-        else:
-            self.picking.dispatch(mode)
 
     def _show_again(self) -> None:
         """Back on screen after the delay, in front and with the keyboard.
@@ -902,57 +696,7 @@ class OverlayWindow(QWidget):
         self.selection.opened_on_region = False
         self.set_selection(rect)
         if self.chooser.kind == "record":
-            # Recording has no annotate-in-place and no bar to press Copy
-            # or Save on (docs/design/recording.md: "There is no
-            # annotate-in-place for a video"), so the stills bar stays
-            # hidden -- but the window itself stays *up*, unlike every
-            # other branch here.
-            #
-            # It has to. The handoff's ready stage is the one place a
-            # recording can still be reframed ("Reframe now -- you cannot
-            # resize once it is rolling"), and the handles that do the
-            # reframing are this window's. Closing here left the user with
-            # a Record button, no visible region and nothing to drag:
-            # "i dragged a region and it says i can record but i dont know
-            # where its recording? I cant resize or make adjustments?"
-            #
-            # Nothing is being filmed yet, so a frozen frame is the right
-            # thing to be looking at. `app.py` closes this window at the
-            # moment recording actually starts, which is the moment a
-            # frozen frame would start being filmed instead -- see
-            # docs/design/flow/divergences.md 4.
-            # Full screen means *this monitor*, the same thing it means on
-            # the stills side and the same thing the chooser promises
-            # ("Grabs this monitor the moment you choose it"). It used to
-            # hand over None, which the backend reads as the whole virtual
-            # desktop -- so choosing it on a three-monitor machine produced
-            # one 6400x1440 video of all three, while the identical row on
-            # the stills side captured one display. Full screen has already
-            # set `rect` to one display -- the one under the cursor or, on a
-            # desk with several, the one clicked (#53) -- so this needs no
-            # special case at all: it is a region like any other, and the
-            # backend's None is left for a caller that genuinely wants every
-            # monitor at once.
-            record_rect = self.desk.to_absolute_rect(rect)
-
-            self._armed_for_recording = True
-            self._sync_bar_visibility()
-            self._sync_chooser_visibility()
-            if self._on_recording_requested is not None:
-                # `self.outcome` (== `self.chooser.after`) is one of
-                # `tokens.RECORDING_AFTER`'s ids here -- `_land_recording` is what
-                # actually acts on it, once the file is real; this branch
-                # only ever hands the choice along.
-                armed = self._on_recording_requested(record_rect, self._delay, self.outcome)
-                if armed is False:
-                    # Refused, and app.py has said why: no recorder here,
-                    # or one already running. Armed with no recording bar
-                    # coming, this window showed a selection and nothing to
-                    # do with it -- no toolbar, no chooser, and an Esc that
-                    # closed the snip. Un-armed, the chooser's tab is back
-                    # and Esc steps back to the row.
-                    self._armed_for_recording = False
-                    self._sync_chooser_visibility()
+            self.recording.arm(rect)
             return
         self.hiding.start()
         if self.outcome == "instant":
@@ -990,6 +734,23 @@ class OverlayWindow(QWidget):
         """For the chrome `app.py` places inside this window."""
         return self.desk.to_local_point(absolute_point)
 
+    @property
+    def counting_down(self) -> bool:
+        """Hidden on purpose, waiting out the capture delay."""
+        return self.delayed.counting_down
+
+    def prepare_recording_handoff(self) -> None:
+        self.recording.prepare_handoff()
+
+    def _hide_session(self) -> None:
+        if self._on_session_hide is not None:
+            self._on_session_hide(self)
+
+    def _restore_session(self, frame: Frame | None) -> Frame | None:
+        if self._on_session_restore is None:
+            return None
+        return self._on_session_restore(self, frame)
+
     def glass_backdrop(self) -> "tuple[QImage, QRectF]":
         """What the chrome over this window is glass over (`snipux.glass`):
         the frozen frame's image, and the rect of this window it is painted
@@ -1003,22 +764,6 @@ class OverlayWindow(QWidget):
         bar. docs/design/bars/divergences.md 22.
         """
         return self.desk.frame.image, QRectF(self.rect())
-
-    def _on_delay_changed(self, delay: str) -> None:
-        """One delay, set from either surface: the chooser row or the
-        floating bar's popover. `_delay` is what the capture reads, so both
-        surfaces feed it and are seeded back from it -- the way the mode is
-        shared between the chooser and the bar's chip.
-
-        The early return is what ends the round trip: seeding the chooser
-        emits `delayChanged` straight back here with the value just stored.
-        """
-        if delay == self._delay:
-            return
-        self._delay = delay
-        self._delay_waited = False
-        self.chooser.set_delay(delay)
-        self.menus.capture.set_delay(delay)
 
     # Why the last save failed, or None. Read by app.py's notice.
     save_error: str | None = None
@@ -1061,7 +806,7 @@ class OverlayWindow(QWidget):
         if (
             not self.isVisible()
             or not self._session_active
-            or self._armed_for_recording
+            or self.recording.armed
         ):
             self.chooser.hide_all()
             return
@@ -1201,8 +946,8 @@ class OverlayWindow(QWidget):
             and not other.picking.monitor_armed
         )
         self.picking.mode = other.picking.mode
-        self._delay = other._delay
-        self._delay_waited = other._delay_waited
+        self.delayed.delay = other.delayed.delay
+        self.delayed.waited = other.delayed.waited
         self.chooser.set_kind(other.chooser.kind)
         self.chooser.set_after(other.chooser.after)
         self.chooser.set_delay(other.chooser.delay)
@@ -1211,7 +956,7 @@ class OverlayWindow(QWidget):
         self.chooser.set_hide_sensitive(other.chooser.hide_sensitive)
         self.chooser.set_record_cursor(other.chooser.record_cursor)
         self.bar.set_capture_mode(other.picking.mode)
-        self.menus.capture.set_delay(other._delay)
+        self.menus.capture.set_delay(other.delayed.delay)
         self.picking.window_armed = other.picking.window_armed
         self.picking.monitor_armed = other.picking.monitor_armed
         self.picking.hovered_window = None
@@ -1234,7 +979,7 @@ class OverlayWindow(QWidget):
         than unconditionally following `selection.rect`.
         """
         # The annotation bar belongs to stills. Gated on the *kind* rather
-        # than on `_armed_for_recording`, because the bar follows the
+        # than on `recording.armed`, because the bar follows the
         # selection and a selection exists from the first pixel of a drag
         # -- so gating on "armed" showed the whole screenshot toolbar for
         # the length of every recording drag and only hid it on release.
@@ -1250,7 +995,7 @@ class OverlayWindow(QWidget):
         # pen while the mode was still asking which window.
         if (
             not self._session_active
-            or self._armed_for_recording
+            or self.recording.armed
             or self.picking.window_armed
             or self.chooser.kind == "record"
             # Except over the rectangle Last region opened on: no release is
@@ -1653,7 +1398,7 @@ class OverlayWindow(QWidget):
         if not self._map_animation_skipped:
             self.setWindowOpacity(0.0)
 
-        # Deliberately not hideEvent: `_start_delayed_capture` (SNX-50)
+        # Deliberately not hideEvent: `delayed.start` (SNX-50)
         # also plain-hides this same window mid-countdown and re-shows it
         # in place a moment later. Only an actual close() means the session
         # itself is over.
@@ -1662,50 +1407,6 @@ class OverlayWindow(QWidget):
         super().closeEvent(event)
         if self._on_dismissed is not None:
             self._on_dismissed()
-
-    _RECORDING_HANDOFF_MS = 34
-
-    def prepare_recording_handoff(self) -> None:
-        """Fade only overlay chrome before recording removes the surface.
-
-        The frozen pixels remain fully opaque throughout.  By the time the
-        Wayland surface closes, its last committed frame is therefore the
-        same clean desktop Hyprland reveals beneath it, instead of a dimmed
-        selection frame disappearing across a whole monitor at once.
-        """
-        if self._on_session_hide is not None:
-            self._on_session_hide(self)
-        for child in self.findChildren(
-            QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
-        ):
-            child.hide()
-
-        elapsed = QElapsedTimer()
-        elapsed.start()
-        loop = QEventLoop()
-        timer = QTimer()
-        timer.setInterval(8)
-        final_frame_committed = False
-
-        def advance() -> None:
-            nonlocal final_frame_committed
-            if final_frame_committed:
-                timer.stop()
-                loop.quit()
-                return
-            self._recording_handoff_progress = min(
-                1.0, elapsed.elapsed() / self._RECORDING_HANDOFF_MS
-            )
-            self.repaint()
-            if self._recording_handoff_progress >= 1.0:
-                # Leave the clean backing-store commit alive for one refresh
-                # interval before close() withdraws the surface.
-                final_frame_committed = True
-
-        timer.timeout.connect(advance)
-        advance()
-        timer.start()
-        loop.exec(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
 
     # How long to stay invisible while the compositor plays its map
     # animation. GNOME's is in this range; erring slightly long costs a few
@@ -1865,7 +1566,7 @@ class OverlayWindow(QWidget):
         if (
             self.selection.rect is not None
             and not self.picking.window_armed
-            and not self._armed_for_recording
+            and not self.recording.armed
             and self.chooser.phase == "choosing"
         ):
             # The row reopened over a selection: stepping back is folding it
@@ -1877,7 +1578,7 @@ class OverlayWindow(QWidget):
             # here to "discard" what nobody can see cost a press that
             # appeared to do nothing.
             self.ink.discard()
-        elif self.selection.rect is not None and not self._armed_for_recording:
+        elif self.selection.rect is not None and not self.recording.armed:
             # Back a stage, not out. The handoff's post-selection bars carry
             # no mode control -- its legend reads "Esc back" -- so once the
             # chip left this bar, Esc became the only way to reach the mode
@@ -1999,7 +1700,7 @@ class OverlayWindow(QWidget):
             key == Qt.Key.Key_Space
             and self.selection.rect is not None
             and not self.picking.window_armed
-            and not self._armed_for_recording
+            and not self.recording.armed
             and not self._shortcuts_suppressed()
         ):
             if self.chooser.phase == "collapsed":
@@ -2068,9 +1769,8 @@ class OverlayWindow(QWidget):
             # *screenshot* of the region a recording was being set up
             # around and put that on the clipboard, which is the wrong
             # capture, the wrong destination and the wrong kind entirely.
-            if self._armed_for_recording:
-                if self._on_recording_start is not None:
-                    self._on_recording_start()
+            if self.recording.armed:
+                self.recording.start()
                 return
             if self.selection.rect is None or self._region_drag_anchor is not None:
                 # Nothing to copy (and dismiss) without a selection yet. One
@@ -2101,7 +1801,7 @@ class OverlayWindow(QWidget):
             if (
                 self.selection.rect is not None
                 and self._region_drag_anchor is None
-                and not self._armed_for_recording
+                and not self.recording.armed
                 and self.chooser.kind != "record"
             ):
                 self._copy_from_key()
@@ -2466,14 +2166,14 @@ class OverlayWindow(QWidget):
             self.set_selection(None)
             return
         if (
-            self._delay != design.tokens.DELAYS[0]
-            and not self._delay_waited
+            self.delayed.delay != design.tokens.DELAYS[0]
+            and not self.delayed.waited
             and self.chooser.kind != "record"
         ):
             # Dragging without picking a mode first is picking Region, and
             # the delay is for that as much as for any other. Recording
             # counts its own delay down, from Record.
-            self._start_delayed_capture(
+            self.delayed.start(
                 design.tokens.CAPTURE_MODES[0][0], self.desk.to_absolute_rect(QRectF(rect))
             )
             return
@@ -2606,8 +2306,8 @@ class OverlayWindow(QWidget):
         # leaves the selection out rather than painting it a second time, so
         # the hole shows exactly these pixels, undimmed and at 1:1.
         painter.drawImage(QRectF(self.rect()), self.ink_painter.base_layer())
-        if self._recording_handoff_progress is not None:
-            painter.setOpacity(1.0 - self._recording_handoff_progress)
+        if self.recording.handoff_progress is not None:
+            painter.setOpacity(1.0 - self.recording.handoff_progress)
         self.selection_painter.paint_scrim(painter)
         if self.selection.rect is not None:
             self._paint_selection(painter)

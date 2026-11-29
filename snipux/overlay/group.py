@@ -97,11 +97,11 @@ class OverlayGroup:
             return True
         if not replace_selection or bool(active.ink.marks):
             return False
-        if active._armed_for_recording:
+        if active.recording.armed:
             if self._on_recording_reselect is None:
                 return False
             self._on_recording_reselect()
-            active._armed_for_recording = False
+            active.recording.armed = False
         return True
 
     def _dismiss(self) -> None:
