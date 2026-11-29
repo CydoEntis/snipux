@@ -3,6 +3,7 @@ import os
 import sys
 import threading
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -37,7 +38,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-import snipux.app as app_module
 import snipux.output as output_module
 import snipux.overlay as overlay_module
 from snipux.sensitive import RecognitionFailed, RecognizedWord
@@ -2750,7 +2750,7 @@ class TestSave:
     def test_save_writes_under_pictures_snipux_and_creates_the_directory(
         self, monkeypatch, tmp_path
     ):
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         target_dir = tmp_path / "Pictures" / "snipux"
         assert not target_dir.exists()
         overlay = self._overlay()
@@ -2762,7 +2762,7 @@ class TestSave:
         assert QImage(str(path)).size() == overlay.rendered_image().size()
 
     def test_save_flattens_the_marks_present_at_call_time(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         overlay = self._overlay()
         overlay.add_mark(
             Rectangle(colour=self.RED, stroke_width=6, start=QPointF(5, 5), end=QPointF(40, 40))
@@ -4480,7 +4480,7 @@ class TestFloatingBarIntegration:
         assert len(calls) == 1
 
     def test_save_button_click_writes_a_file(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         overlay = self._overlay(size=(50, 50))
         overlay.set_selection(QRect(0, 0, 50, 50))
 
@@ -4508,7 +4508,7 @@ class TestFloatingBarIntegration:
     def test_save_button_click_dismisses_the_overlay(self, monkeypatch, tmp_path):
         # Same fix as test_copy_button_click_dismisses_the_overlay above,
         # for Save.
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         overlay = self._overlay(size=(50, 50))
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
@@ -5547,7 +5547,7 @@ class TestOverlayWindowToasts:
         assert overlay._toast._text_label.text() == "Copied to clipboard"
 
     def test_save_shows_the_saved_toast(self, monkeypatch, tmp_path):
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         overlay = self._overlay()
 
         overlay.save()
@@ -7044,7 +7044,7 @@ class TestInstantCapture:
         # the old three-way menu (review/clip/file) lost when `clip` and
         # `file` were collapsed into today's single `instant`.
         monkeypatch.setattr(overlay_module.setup_desktop, "load_instant_saves", lambda *a, **k: True)
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         copied = []
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         overlay = self._overlay()
@@ -13931,7 +13931,7 @@ class TestTheDestinationMenuChangesTheDestination:
 
     def _overlay(self, monkeypatch, tmp_path, after: str) -> OverlayWindow:
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
-        monkeypatch.setattr(app_module.Path, "home", lambda: tmp_path)
+        monkeypatch.setattr(Path, "home", lambda: tmp_path)
         frame = make_frame(image_size=(800, 600), logical_size=(800, 600))
         overlay = OverlayWindow(frame)
         overlay.setGeometry(0, 0, 800, 600)

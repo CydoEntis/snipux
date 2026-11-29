@@ -1,4 +1,4 @@
-"""A stand-in resident for test_app.py's ack tests, run as its own process
+"""A stand-in resident for test_app_transport.py's ack tests, run as its own process
 so the launcher under test can block waiting for it.
 
     python standin_resident.py NAME old     # reads, then hangs up (pre-editors)

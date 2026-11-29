@@ -11,7 +11,7 @@ import pytest
 from PyQt6.QtCore import QPointF, QRectF
 from PyQt6.QtWidgets import QApplication
 
-from snipux import app
+from snipux.app import registries
 from snipux.capture import (
     HyprlandWindowGeometryProvider,
     X11WindowGeometryProvider,
@@ -425,7 +425,7 @@ class TestGeometryProviderSurface:
 
     # The list the app really picks from, so a provider added there is held
     # to this without anyone adding it here as well.
-    PROVIDERS = app.geometry_provider_classes()
+    PROVIDERS = registries.geometry_provider_classes()
 
     @staticmethod
     def _overlay_calls() -> list[str]:

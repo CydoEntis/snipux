@@ -11,7 +11,7 @@ from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF
 from PyQt6.QtGui import QImage, qRgb
 from PyQt6.QtWidgets import QApplication
 
-from snipux import app, dbus
+from snipux import dbus
 from snipux.capture import (
     BackendRegistry,
     build_linux_registry,
@@ -277,7 +277,7 @@ class TestVirtualDesktopGeometry:
 class TestBuildLinuxRegistry:
     """SNX-86: `platform.linux.LinuxPlatform.build_capture_registry()`
     forwards here -- this is where the session-type branching that used to
-    live in `app.build_default_registry()` actually lives now.
+    live in `registries.build_default_registry()` actually lives now.
     """
 
     def test_returns_wayland_registry_on_a_wayland_session(self, monkeypatch):

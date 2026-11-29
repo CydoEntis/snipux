@@ -230,7 +230,7 @@ def record(stage: Stage) -> QImage:
 def place_recording_bar(overlay, region: QRectF):
     """The ready bar the controller would show, embedded in the overlay the
     way app.py does where it cannot place windows of its own."""
-    from snipux.app import _place_recording_hud
+    from snipux.app.recorder.placement import place_recording_hud
     from snipux.flowbars import RecordingBar
 
     bar = RecordingBar(overlay)
@@ -238,7 +238,7 @@ def place_recording_bar(overlay, region: QRectF):
     bar.set_destination(overlay.outcome)
     bar.set_backdrop_host(overlay)
     bar.adjustSize()
-    spot = _place_recording_hud(region, [QRectF(overlay.rect())], bar.sizeHint())
+    spot = place_recording_hud(region, [QRectF(overlay.rect())], bar.sizeHint())
     if spot is None:
         # No room by the app's rules, which happens with Linux CI's wider
         # fonts. The published shots are rendered on Windows (README), so

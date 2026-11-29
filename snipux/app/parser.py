@@ -1,0 +1,120 @@
+"""The command line's arguments."""
+
+from __future__ import annotations
+
+import argparse
+
+from snipux import setup_desktop
+
+# The flags that each ask for one thing, of which a command names at most one.
+_ACTIONS = (
+    (
+        "--list-backends",
+        "print each registered capture and recording backend's name, "
+        "availability, and reason if unavailable -- the way to ask whether "
+        "this machine can snip and whether it can record, which are "
+        "separate questions with separate answers",
+    ),
+    (
+        "--snip",
+        "ask an already-running Snipux instance to start a capture, "
+        "starting one first if none is running yet (for binding to a "
+        "key such as Print Screen)",
+    ),
+    (
+        "--settings",
+        "open the Settings window -- asking an already-running Snipux "
+        "instance to raise its own if there is one, starting one first if "
+        "not (same rule --snip follows). The way in on a machine with no "
+        "tray icon, e.g. stock GNOME without the AppIndicator extension",
+    ),
+    (
+        "--history",
+        "show what Snipux recently copied and saved -- the tray's Show "
+        "history, for a desktop with no tray icon",
+    ),
+    ("--quit", "stop the Snipux that is running. Does nothing when none is"),
+    (
+        "--editor",
+        "open the editor window, to open or drop a screenshot or a "
+        "recording into -- or, with PATH, open PATH -- asking an "
+        "already-running Snipux instance to do it if there is one (same "
+        "rule --snip follows)",
+    ),
+    # From when there were two editors. Not listed, but shortcuts and file
+    # associations made then still pass them.
+    ("--image-editor", argparse.SUPPRESS),
+    ("--video-editor", argparse.SUPPRESS),
+    (
+        "--setup",
+        "install desktop integration for this installed copy of "
+        "Snipux -- no repository checkout needed. On Linux: the desktop "
+        "entry, the autostart entry and the GNOME shortcut. On Windows: a "
+        "Start Menu shortcut, a Startup entry and the registered hotkey. "
+        f"The shortcut is {setup_desktop.DEFAULT_SHORTCUT} unless "
+        "--shortcut says otherwise",
+    ),
+    (
+        "--remove",
+        "undo everything --setup did -- the desktop/Start Menu entry, "
+        "autostart entry, installed icons and bound shortcut -- and delete "
+        "Snipux's settings, watermark image and logs. Your snips, recordings "
+        "and Hide sensitive word list are kept. Run this before `pipx "
+        "uninstall snipux` so nothing else is left behind",
+    ),
+    (
+        "--update",
+        "fetch and install the newest Snipux from PyPI, then report "
+        "what to restart -- the same pip command the README gives, without "
+        "anyone having to keep a URL",
+    ),
+)
+
+_PATH_HELP = (
+    "open this file in its editor -- a recording (.mp4, .webm, "
+    ".mkv, .mov) in the player, an image in the review window with the "
+    "full toolbar -- forwarded to an already-running Snipux instance the way --snip "
+    "already is, starting one first if none is running yet"
+)
+
+_SHORTCUT_HELP = (
+    "with --setup, bind this accelerator instead of the default "
+    f"{setup_desktop.DEFAULT_SHORTCUT}, and remember it so later "
+    "--setup runs (every install.sh does one) keep it. Either "
+    "spelling is accepted -- the readable 'Super+Shift+X' or "
+    "gsettings' '<Super><Shift>x' -- since normalise_shortcut() "
+    "reduces both to the same canonical form"
+)
+
+# A desktop entry's `Exec` passes the file it was opened with after these.
+_TAKES_A_PATH = ("--editor", "--image-editor", "--video-editor")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="snipux",
+        description="Snip, annotate and record your screen -- a Snipping Tool "
+        "workalike for Linux and Windows.",
+    )
+    group = parser.add_mutually_exclusive_group()
+    for flag, explanation in _ACTIONS:
+        group.add_argument(flag, action="store_true", help=explanation)
+    parser.add_argument("path", nargs="?", metavar="PATH", help=_PATH_HELP)
+    parser.add_argument("--shortcut", metavar="ACCELERATOR", help=_SHORTCUT_HELP)
+    return parser
+
+
+def refuse_what_does_not_go_together(
+    parser: argparse.ArgumentParser, args: argparse.Namespace
+) -> None:
+    """What the mutually exclusive group cannot say: argparse has no way to
+    put a positional in one, and `--shortcut` modifies `--setup` rather than
+    being an action of its own."""
+    if args.shortcut is not None and not args.setup:
+        parser.error("--shortcut only means anything alongside --setup")
+    if args.path is None:
+        return
+    for flag, _explanation in _ACTIONS:
+        named = getattr(args, flag.lstrip("-").replace("-", "_"))
+        if named and flag not in _TAKES_A_PATH:
+            parser.error(f"argument PATH: not allowed with argument {flag}")

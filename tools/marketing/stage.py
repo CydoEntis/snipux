@@ -78,7 +78,7 @@ def isolate_snipux(stage: Stage, replace=setattr) -> None:
     `replace` does the patching; a test passes `monkeypatch.setattr` so all
     of it is undone afterwards.
     """
-    from snipux import app, output, platform, setup_desktop
+    from snipux import output, platform, setup_desktop
     from snipux.config import store
 
     throwaway = stage.root / "config"
@@ -91,11 +91,9 @@ def isolate_snipux(stage: Stage, replace=setattr) -> None:
     replace(setup_desktop, "find_shortcut_conflicts_named", lambda shortcut: [])
     # A shot's Copy must not land on the person's clipboard (wl-copy on
     # Linux reaches the real one even from an offscreen Qt). These three
-    # are every clipboard write snipux makes; app.py imports them by name,
-    # so its copies are replaced too.
+    # are every clipboard write snipux makes.
     for name in ("copy_image_to_clipboard", "copy_text_to_clipboard", "copy_file_to_clipboard"):
         replace(output, name, _no_clipboard)
-        replace(app, name, _no_clipboard)
 
 
 def _no_clipboard(value) -> None:
