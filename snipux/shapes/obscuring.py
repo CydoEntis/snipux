@@ -112,7 +112,7 @@ class ObscuringShape(Shape):
     def hit_test(self, point: QPointF) -> bool:
         # The whole filled patch counts as the mark, unlike a stroke-only
         # shape's outline -- so no HIT_TOLERANCE slack is added here, same
-        # as the analogous case in editor.py's own hit-testing.
+        # as the analogous case in editor's own hit-testing.
         return rect_from_corners(self.start, self.end).contains(point)
 
 

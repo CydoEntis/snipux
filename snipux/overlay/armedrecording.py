@@ -2,7 +2,7 @@
 
 The window stays up meanwhile, unlike after any other capture: the region
 can still be reframed, and the handles that do it are this window's. Nothing
-is being filmed yet. `app.py` starts the recorder, and closes this window
+is being filmed yet. `app` starts the recorder, and closes this window
 the moment a frozen frame would start being filmed instead.
 """
 
@@ -28,7 +28,7 @@ class ArmedRecording(OverlayPart):
     ):
         super().__init__(window)
         # With the absolute rect, the delay and the destination. False when
-        # `app.py` refuses the recording; anything else is taken as armed.
+        # `app` refuses the recording; anything else is taken as armed.
         self.on_requested = on_requested
         self.on_start = on_start
         # With the absolute rect, so the recording bar can follow it.
@@ -53,7 +53,7 @@ class ArmedRecording(OverlayPart):
             window.desk.to_absolute_rect(rect), window.delayed.delay, window.outcome
         )
         if armed is False:
-            # Refused, and app.py has said why: no recorder here, or one
+            # Refused, and app has said why: no recorder here, or one
             # already running. Armed with no recording bar coming, this
             # window showed a selection and nothing to do with it -- no
             # toolbar, no chooser, and an Esc that closed the snip.

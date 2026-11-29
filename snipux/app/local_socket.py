@@ -44,7 +44,7 @@ class QLocalSocketTransport(Transport):
     `QLocalSocket` bound to a well-known name, one per user.
 
     Not a new dependency: `QtNetwork` ships inside the `PyQt6` wheel
-    alongside `QtCore`/`QtGui`/`QtWidgets`, the same way capture.py already
+    alongside `QtCore`/`QtGui`/`QtWidgets`, the same way capture already
     reaches `QtGui` without declaring it separately.
 
     The protocol is one byte, or one byte plus a path: `_REQUEST_BYTE` means

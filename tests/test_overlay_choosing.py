@@ -676,7 +676,7 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
         assert self._showing(overlay)["row"]
 
     def test_it_is_out_of_the_way_while_a_recording_is_armed(self):
-        # app.py holds that state; a mode picked from a reopened row would
+        # app holds that state; a mode picked from a reopened row would
         # pull the region out from under it.
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: None)
         overlay.chooser.set_kind("record")

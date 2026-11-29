@@ -342,7 +342,7 @@ class TestWindowsHotkeyIntegration:
     focus, and Settings' Save button re-registers it without a restart.
 
     Exercised through `AppController.install_hotkey_listener()` (what
-    `app.py`'s `_become_resident()` calls once the process is actually
+    `app`'s `_become_resident()` calls once the process is actually
     resident, not `AppController.__init__` -- see that method's own
     docstring) with `platform.current`'s real `RegisterHotKey` calls
     mocked out, the same way `TestWindowsPlatform` (test_platform.py) keeps

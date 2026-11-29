@@ -117,7 +117,7 @@ class Arrow(Shape):
 
     def hit_test(self, point: QPointF) -> bool:
         # Hit-tests the shaft alone, ignoring the filled head's triangle --
-        # a deliberate simplification (also made in editor.py's own
+        # a deliberate simplification (also made in editor's own
         # eraser hit-testing) rather than reconstructing the head's exact
         # geometry a second time here; the head sits at the shaft's end
         # and the tolerance already gives a click near it plenty of slack.

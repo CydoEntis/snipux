@@ -44,7 +44,7 @@ class Rectangle(Shape):
         # The stroked outline, plus the interior only when `filled`.
         # Clicking an outline's empty interior is clicking whatever is
         # behind the rectangle, not the rectangle itself, same reasoning
-        # editor.py's own hit-testing gives for the analogous case -- and
+        # editor's own hit-testing gives for the analogous case -- and
         # `both`'s faint tint still shows what is behind it. `filled` hides
         # it, and a click must not reach a mark nobody can see ahead of the
         # box covering it: the eraser's first pass runs top to bottom.
@@ -96,7 +96,7 @@ class Crop(Shape):
     while they are dragged.
 
     Historically this was only ever a transient in-progress shape: the old
-    editor.py's Canvas built one live during a crop drag, purely so the
+    editor's Canvas built one live during a crop drag, purely so the
     drag got the same live-preview path as Rectangle/Ellipse/etc, and the
     actual crop was performed by `apply_crop()` once the drag ended, which
     flattens and replaces the base image rather than adding to the shape

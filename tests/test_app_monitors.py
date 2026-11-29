@@ -180,7 +180,7 @@ class _FakeScreen:
 class _FakeQGuiApplication:
     """Stand-in for the QGuiApplication class object itself -- see
     test_capture.py's identical pattern. `_real_monitor_geometries()` calls
-    `QGuiApplication.screens()` the same class-style way capture.py does,
+    `QGuiApplication.screens()` the same class-style way capture does,
     so monkeypatching the module's `QGuiApplication` name to an instance of
     this works the same way attribute lookup would on the real class.
     """

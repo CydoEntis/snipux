@@ -31,11 +31,11 @@ def bundle_datas(repo_root: Path) -> list[tuple[str, str]]:
     snipux_dir = repo_root / "snipux"
 
     datas = [
-        # design/__init__.py's icon() and the tray/window logo app.py loads.
+        # design/__init__.py's icon() and the tray/window logo app loads.
         (str(snipux_dir / "design" / "icons"), "snipux/design/icons"),
         (str(snipux_dir / "design" / "logo"), "snipux/design/logo"),
     ]
-    # setup_desktop.py's .desktop templates (SNX-73), the app's and each
+    # setup_desktop's .desktop templates (SNX-73), the app's and each
     # editor's. Bundled on every platform even though only Linux renders
     # them: teaching this list which OS it is building for costs more than
     # the handful of bytes.

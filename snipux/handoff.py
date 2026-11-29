@@ -1,7 +1,7 @@
 """Hand a request to the resident snipux without loading Qt first.
 
 Pressing the shortcut runs `snipux --snip`, a fresh process whose only job is
-to tell the snipux already running to take a snip. Through `app.py` that
+to tell the snipux already running to take a snip. Through `app` that
 process imported the whole application, PyQt6 included, and built a
 `QApplication` before it could send a single byte: about 160ms of a snip's
 roughly 475ms, measured from the key press on an X11 GNOME desk. This module

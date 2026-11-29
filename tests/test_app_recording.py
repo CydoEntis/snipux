@@ -29,10 +29,10 @@ from snipux.recording import RecorderRegistry, RecordingPartsError
 
 
 class TestAppControllerRecording:
-    """SNX-122: `_on_recording_requested` is app.py's half of "committing a
+    """SNX-122: `_on_recording_requested` is app's half of "committing a
     selection on the recording side ... starts the recorder on that rect"
     -- `OverlayWindow._commit_selection`'s record branch is what calls it,
-    covered from the overlay.py side in test_overlay.py's own
+    covered from the overlay side in test_overlay.py's own
     `TestCommitToRecord`.
     """
 

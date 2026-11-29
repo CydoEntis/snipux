@@ -1,7 +1,7 @@
 """The capture flow's recording bar, stages 3b-6 of docs/design/flow.
 
 View only -- nothing here is wired to a recorder, and nothing in this file
-should call into `recording.py` or any platform registry. What it covers:
+should call into `recording` or any platform registry. What it covers:
 the four states, that each names its own action, that the chrome between
 groups appears only when it separates something, and the two controls the
 handoff specifies but divergences.md defers.
@@ -279,7 +279,7 @@ class TestAudio:
 
 class TestPause:
     """#87: whether a click on this control does anything is
-    `RecordingBackend.can_pause`, answered by `app.py` and applied here
+    `RecordingBackend.can_pause`, answered by `app` and applied here
     through `set_pause_enabled` -- the same "the bar renders it, the
     caller decides it" split `TestAudio` already covers for GNOME's
     missing audio route.

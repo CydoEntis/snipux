@@ -72,7 +72,7 @@ class Keyboard(OverlayPart):
             # The bar carries no mode control, so Esc is the way back to the
             # mode: cancelling the whole snip instead would mean a
             # mis-picked mode cost the selection too. Not with a recording
-            # armed, which app.py holds state for and cancels itself.
+            # armed, which app holds state for and cancels itself.
             window.set_selection(None)
             window.chooser.reopen()
             window.choosing.sync()

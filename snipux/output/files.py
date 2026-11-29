@@ -120,9 +120,9 @@ def write_image(image: QImage, path: Path) -> None:
         # and a disk that is full or a folder that has been made read-only
         # both land here. Ignoring it returned a path to a file that was
         # never written, and every caller believed it: the overlay toasted
-        # "Saved to ~/Pictures", and app.py added the missing file to the
+        # "Saved to ~/Pictures", and app added the missing file to the
         # Recent list. Raising is what gives the caller something to tell
-        # the user -- `review.py` already checks the same boolean for its
+        # the user -- `review` already checks the same boolean for its
         # own writes.
         if not image.save(str(part), "PNG"):
             raise OSError(f"could not write {path}")

@@ -1,4 +1,4 @@
-"""`history.py`: the panel of recent copies and saves."""
+"""`history`: the panel of recent copies and saves."""
 
 import datetime
 from pathlib import Path

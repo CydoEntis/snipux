@@ -58,7 +58,7 @@ class TestAppControllerCapture:
         # A single OverlayWindow spanning the whole desktop, not one Overlay
         # per monitor -- the new overlay's own capture-mode popover is what
         # picks Region/Window/Full screen/Browser now, so nothing here
-        # constructs the old editor.py window either.
+        # constructs the old editor window either.
         assert isinstance(controller.overlay.window, OverlayWindow)
 
     def test_warming_the_first_snip_shows_nothing_and_captures_nothing(

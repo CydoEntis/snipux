@@ -5,11 +5,11 @@ Four widgets that each say one thing and take no part in selecting or
 drawing: `HintHUD` lists the keys, `Toast` confirms what just happened,
 `CloseButton` is the way out before anything is selected, and
 `DelayCountdown` counts a delayed capture down. `OverlayWindow` builds,
-places and shows them; `review.py` uses the same `Toast`.
+places and shows them; `review` uses the same `Toast`.
 
-Separate from `overlay.py` because each is self-contained -- it is handed
+Separate from `overlay` because each is self-contained -- it is handed
 text or a number and paints it -- so none of them needs the window's state
-to be read or changed. Nothing in this module imports `overlay.py`.
+to be read or changed. Nothing in this module imports `overlay`.
 """
 
 from __future__ import annotations

@@ -9,7 +9,7 @@ preview and the final saved image.
 A `Shape` is coordinate-space agnostic -- just a bag of `QPointF`s a
 `QPainter` draws -- but each of its callers commits to one space and never
 mixes them within itself: the review window and the player store
-**image-pixel** coordinates. `OverlayWindow` (overlay.py) stores
+**image-pixel** coordinates. `OverlayWindow` (overlay) stores
 **overlay-window** coordinates instead -- local to that widget's own top-left,
 the same space its `_selection` already lives in -- per
 docs/design/overlay-redesign.md's "Ink lives in screen coordinates": marks

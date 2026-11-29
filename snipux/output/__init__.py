@@ -1,9 +1,9 @@
 """Where a finished capture goes: the clipboard, or a file.
 
-These lived in `app.py`, which left `overlay.py` and `pin.py` importing the
+These lived in `app`, which left `overlay` and `pin.py` importing the
 application controller from inside their own methods to reach them -- an
 import cycle kept alive by deferring it. They need nothing from the
-controller, so they sit here, below every view, and `app.py` re-exports
+controller, so they sit here, below every view, and `app` re-exports
 them for its own callers.
 
 Every copy also lands in the copy history, for the same reason: it is

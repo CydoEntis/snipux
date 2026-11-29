@@ -12,7 +12,7 @@ from snipux.design import tokens
 from snipux.shapes import Shape
 
 
-# Tool name -> Shape subclass. Kept here rather than in overlay.py because
+# Tool name -> Shape subclass. Kept here rather than in overlay because
 # the review window's Annotate mode builds marks from the very same tool
 # names -- the design's "one tool set, one mark model, two places it can
 # appear". A tool added to one surface is a tool both surfaces get.

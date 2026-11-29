@@ -150,7 +150,7 @@ class TestRender:
 
 class TestShapeHitTest:
     """SNX-38: each shape's own answer to "does this point land on me,"
-    which OverlayWindow's eraser (erase_at, overlay.py) uses to pick the
+    which OverlayWindow's eraser (erase_at, overlay) uses to pick the
     topmost mark under a click. Shape is coordinate-space agnostic (see
     the module docstring), so these points aren't asserted to be any
     particular image/window space -- just whichever space a given test's
@@ -226,7 +226,7 @@ class TestShapeHitTest:
 
     def test_crop_hits_its_border_not_its_interior(self):
         # SNX-64: Crop gained its own hit_test override when it was
-        # restored as a committable mark in overlay.py, mirroring
+        # restored as a committable mark in overlay, mirroring
         # Rectangle's identical "stroked outline only" reasoning above --
         # unlike the base-class fallback it relied on before, exercised by
         # test_unrecognised_shape_is_never_hit below.

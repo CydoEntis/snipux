@@ -15,7 +15,7 @@ from snipux.capture.win32_structs import MonitorInfo, RECT
 
 
 class FakeScreen:
-    """Stand-in for QScreen exposing only what capture.py's X11 backends
+    """Stand-in for QScreen exposing only what capture's X11 backends
     call: geometry(), devicePixelRatio(), and grabWindow().
     """
 
@@ -43,7 +43,7 @@ class FakeScreen:
 class FakeQGuiApplication:
     """Stand-in for the QGuiApplication class object itself.
 
-    capture.py calls `QGuiApplication.screens()` / `.primaryScreen()`
+    capture calls `QGuiApplication.screens()` / `.primaryScreen()`
     class-style, without instantiating; monkeypatching the module's
     `QGuiApplication` name to *an instance* of this class works the same
     way, since attribute lookup finds these bound methods either way.
@@ -139,7 +139,7 @@ class FakeGdi32:
     def GetDIBits(self, dc, bitmap, start, lines, buffer, header_ref, usage):
         if not self._getdibits_ok:
             return 0
-        # capture.py passes the header via ctypes.byref(), so it arrives
+        # capture passes the header via ctypes.byref(), so it arrives
         # here as a CArgObject rather than the struct itself -- cast it
         # back to read biWidth/biHeight, the same way the real Win32 API
         # would after ctypes' own argument marshaling.

@@ -23,12 +23,12 @@ Failing to attach is not reported as an error: it means precisely "no
 console was available", the double-click/shortcut case this whole
 function exists to keep silent. `sys.stdout`/`sys.stderr` are
 still pointed at `os.devnull` in that case, not left as `None` --
-setup_desktop.py and this module both fall back to a plain `print()`
+setup_desktop and this module both fall back to a plain `print()`
 for dozens of "here's what happened" notes, and every one of those
 must have somewhere harmless to write instead of crashing the first
 time it runs with nothing attached.
 
-`packaging/windows/snipux.spec` builds that exe, and `app.py`'s `cli()` calls
+`packaging/windows/snipux.spec` builds that exe, and `app`'s `cli()` calls
 `reattach_console()` before anything else. A bare function rather than a
 `Platform` method because it has to run before `platform.current` is of any
 use to anyone -- it is about whether `print()` itself works yet, not about

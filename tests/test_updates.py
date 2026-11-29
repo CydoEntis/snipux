@@ -253,7 +253,7 @@ class TestDownloading:
 
 class TestImportingItIsCheap:
     def test_the_network_stack_is_not_loaded_until_a_request_is_made(self):
-        # app.py imports this module at startup; urllib.request and
+        # app imports this module at startup; urllib.request and
         # http.client bring ssl and email with them, 19 ms measured, for a
         # request made once a day.
         import subprocess

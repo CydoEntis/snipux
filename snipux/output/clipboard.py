@@ -44,7 +44,7 @@ def copy_image_to_clipboard(image: QImage) -> None:
     (which persists independently) is what lets a copied snip survive the
     app closing. `shutil.which` is checked first so a missing binary is a
     silent skip rather than a raised `FileNotFoundError`, mirroring
-    `_x11_shell_backend_available`'s check-first pattern in capture.py; the
+    `_x11_shell_backend_available`'s check-first pattern in capture; the
     subprocess call itself is also guarded in case the binary vanishes
     between the check and the call, or runs but exits non-zero — either way
     this must not raise. Encoding and `wl-copy` run after this has returned;

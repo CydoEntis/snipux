@@ -39,7 +39,7 @@ class Shape(ABC):
     # shape's painted stroke width, or Text's font-derived box, when
     # hit-testing for the eraser. Without it a thin 1px line, or a
     # precisely-placed anchor point (Text/StepMarker), would demand
-    # pixel-perfect aim to click. Same value editor.py's own (separate,
+    # pixel-perfect aim to click. Same value editor's own (separate,
     # image-pixel-space) eraser hit-testing already settled on, kept here
     # too since overlay-window-space marks want the same feel.
     HIT_TOLERANCE: ClassVar[float] = 6.0

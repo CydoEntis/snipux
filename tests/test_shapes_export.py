@@ -107,7 +107,7 @@ class TestFinalizeMark:
     def test_restored_shape_tools_discard_a_stray_click(self, shape_class):
         # SNX-64: Ellipse/Line/Crop joined Arrow/Rectangle/ObscuringShape in
         # finalize_mark's drop-threshold check when they were wired up as
-        # overlay.py mark tools -- a click too small to be a deliberate
+        # overlay mark tools -- a click too small to be a deliberate
         # drag must not leave an invisible mark behind for any of them,
         # same as it already didn't for Rectangle. Callout joined the same
         # group when it was added.
@@ -227,7 +227,7 @@ class TestApplyCrop:
 
 class TestRenderSelection:
     """SNX-34: the export path for OverlayWindow's ink layer. Unlike
-    apply_crop (used by the old editor.py Canvas), the shapes passed in here
+    apply_crop (used by the old editor Canvas), the shapes passed in here
     are in overlay-window coordinates -- local to `frame`'s own top-left,
     the same space `selection` is in -- not already matching the base
     image's own pixel space.

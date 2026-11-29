@@ -115,7 +115,7 @@ class Choosing(OverlayPart):
 
     def sync(self) -> None:
         """A row while there is a question to answer, a tab once there is a
-        selection, and away while a recording is armed: `app.py` holds that
+        selection, and away while a recording is armed: `app` holds that
         state, and a mode picked from a reopened row would pull the region
         out from under it.
         """

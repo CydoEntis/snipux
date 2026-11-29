@@ -174,7 +174,7 @@ class TestGnomeScreencastBackendStart:
         assert message.header.fields[HeaderFields.signature] == "iiiisa{sv}"
         # left/top/right/bottom rounded independently, then width/height
         # taken as the difference -- not independently-rounded width/height
-        # -- same as Frame.crop() in capture.py.
+        # -- same as Frame.crop() in capture.
         left = round(self.RECT.left())
         top = round(self.RECT.top())
         width = round(self.RECT.left() + self.RECT.width()) - left

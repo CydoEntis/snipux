@@ -29,7 +29,7 @@ from overlay_support import _send_mouse, make_frame, pixel, qapp
 
 
 class TestEraserTool:
-    """SNX-38: per-shape hit-testing itself lives on `Shape` (shapes.py --
+    """SNX-38: per-shape hit-testing itself lives on `Shape` (shapes --
     see TestShapeHitTest in test_shapes.py); this class covers how
     OverlayWindow wires that into a click. SNX-70 folds erase_at's own
     undo into the general undo/redo stack (TestUndoRedoClear below covers
@@ -124,7 +124,7 @@ class TestEraserTool:
     )
     def test_click_with_eraser_active_removes_a_restored_tools_mark(self, mark, hit_point):
         # SNX-64 restored Ellipse and Line: the eraser reaches their marks
-        # through the overlay, not only through shapes.py's own hit tests.
+        # through the overlay, not only through shapes's own hit tests.
         overlay = self._overlay()
         overlay.ink.add(mark)
         overlay.tools.set_eraser_active(True)

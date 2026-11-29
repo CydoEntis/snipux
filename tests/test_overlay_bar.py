@@ -436,7 +436,7 @@ class TestFloatingBarPositioning:
         )
         # QRectF, not QRect.bottom(): the latter is inclusive
         # (top + height - 1), the same one-pixel trap `selection.bracket_path`
-        # documents elsewhere in overlay.py.
+        # documents elsewhere in overlay.
         expected_top = QRectF(selection).bottom() + self.OFFSET
         assert bar.geometry().top() == expected_top
 
@@ -922,7 +922,7 @@ class TestFloatingBarIntegration:
         assert overlay.bar.isVisible()
         # QRectF, not selection.bottom(): QRect.bottom() is inclusive
         # (top + height - 1), same one-pixel trap `selection.bracket_path` already
-        # documents elsewhere in overlay.py.
+        # documents elsewhere in overlay.
         expected_top = QRectF(selection).bottom() + tokens.BarMetric.BAR_OFFSET_Y
         assert overlay.bar.geometry().top() == expected_top
 

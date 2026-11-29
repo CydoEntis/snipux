@@ -40,7 +40,7 @@ class Spotlight(ObscuringShape):
     rects' *intersection* lit rather than their union. `apply_all` is what
     `render()` and `_base_layer_image` call instead, once, with every
     spotlight in the mark list -- the same reasoning `_paint_scrim`
-    (overlay.py) gives for its own single dim-and-punch fill, though the
+    (overlay) gives for its own single dim-and-punch fill, though the
     fill itself is a `QRegion` boolean subtraction rather than
     `_paint_scrim`'s even-odd `QPainterPath` -- see `apply_all`'s own
     docstring for why that one hole's trick does not extend to several.

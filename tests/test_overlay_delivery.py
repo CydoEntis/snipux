@@ -59,7 +59,7 @@ class TestCopy:
         assert pixel(copied, 20, 50) == self.RED  # the rectangle's left border
 
     def test_copy_after_annotation_reflects_marks_made_since_open(self, monkeypatch):
-        # The bug this ticket fixes: a real editor.py Editor copied the raw
+        # The bug this ticket fixes: a real editor Editor copied the raw
         # capture exactly once in __init__. Calling copy() a second time,
         # after a mark lands, must pick that mark up -- not still show
         # whatever was on the clipboard when the overlay first opened.
@@ -84,7 +84,7 @@ class TestCopy:
 class TestSave:
     """SNX-39: save writes a timestamped PNG under ~/Pictures/snipux,
     creating that directory when it doesn't exist -- unlike
-    `app.save_image`'s own bare-~/Pictures default, which editor.py's
+    `app.save_image`'s own bare-~/Pictures default, which editor's
     still-existing Editor keeps using.
     """
 
@@ -239,7 +239,7 @@ class TestInstantCapture:
         assert overlay.isVisible()
 
     def test_it_reports_the_capture_the_same_way_copy_always_has(self, monkeypatch):
-        # `app.py` opens the review window off this hook; instant is the
+        # `app` opens the review window off this hook; instant is the
         # ordinary Copy path, so it reports like one.
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
         reported = []
@@ -348,7 +348,7 @@ class TestTheDestinationMenuChangesTheDestination:
     """Picking a destination from the split action's caret has to change
     what actually happens to the snip, not just what the button says.
 
-    `app.py.delivery.on_captured` reads `OverlayWindow.outcome` -- the *chooser's*
+    `app.delivery.on_captured` reads `OverlayWindow.outcome` -- the *chooser's*
     destination -- to decide whether the review window opens. So a caret
     that re-faced the button without telling the chooser left the old
     destination in force, and the menu looked broken while behaving
@@ -561,7 +561,7 @@ class TestASaveThatCannotBeWritten:
     """`output.save_image` raises `OSError` when Qt refuses the write -- a
     full disk, a folder made read-only. The overlay used to be handed a
     path to a file that was never written and toast "Saved to ...", and
-    app.py added the missing file to the Recent list.
+    app added the missing file to the Recent list.
     """
 
     def _overlay(self, size=(120, 90)):

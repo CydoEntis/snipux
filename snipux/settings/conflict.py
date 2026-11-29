@@ -6,7 +6,7 @@ the banner can list every schema already bound to a combination by name
 so `platform.current.find_shortcut_conflict()` -- the Windows Snipping Tool's
 own Win+Shift+S, plus an actual `RegisterHotKey` probe for anything else
 holding the key -- stands in instead. Both paths branch on
-`HotkeyEventFilter.is_available()`, the same capability check `app.py`'s own
+`HotkeyEventFilter.is_available()`, the same capability check `app`'s own
 platform-dependent paths already use, not `sys.platform` directly.
 """
 

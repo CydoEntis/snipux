@@ -1,4 +1,4 @@
-"""`output.py`: where a finished capture goes.
+"""`output`: where a finished capture goes.
 
 The clipboard helpers are exercised through the windows that call them
 (test_review.py, test_player.py); what is here is the file-writing half,
@@ -214,7 +214,7 @@ class TestSaveImage:
         # QImage.save() reports failure by returning False. That return used
         # to be discarded, so a full disk or a read-only folder produced a
         # path to a file that was never written -- which the overlay toasted
-        # as "Saved to ..." and app.py added to the Recent list. A null image
+        # as "Saved to ..." and app added to the Recent list. A null image
         # is the reproducible stand-in for any write Qt refuses.
         with pytest.raises(OSError):
             output.save_image(QImage(), tmp_path)

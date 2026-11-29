@@ -37,7 +37,7 @@ class RecordingControls(QWidget):
         # right for a HUD.
         #
         # A window of its own only without a parent. Where the compositor
-        # will not let an app place its own window (Wayland), `app.py` puts
+        # will not let an app place its own window (Wayland), `app` puts
         # the ready bar inside the overlay instead, as the stills bar is.
         if parent is None:
             self.setWindowFlags(

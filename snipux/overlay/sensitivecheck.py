@@ -10,7 +10,7 @@ tracked by, the relay and worker that carry recognition to another thread
 and its answer back, and `rects_to_hide`, which turns recognised lines
 into the boxes to add.
 
-Separate from `sensitive.py`, which finds sensitive values in text and
+Separate from `sensitive`, which finds sensitive values in text and
 knows nothing of threads, windows or where a selection is. Nothing in
 this module imports the overlay's window.
 

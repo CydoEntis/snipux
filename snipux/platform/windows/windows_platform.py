@@ -126,7 +126,7 @@ class WindowsPlatform(Platform):
         shortcut's own name, since Win32 has no way to ask *who* holds it,
         unlike GNOME's introspectable schemas -- rather than swallowed. That
         is the acceptance criterion this exists for; `self.registered_shortcut`
-        staying `None` afterwards is how a caller (`app.py`) tells a real
+        staying `None` afterwards is how a caller (`app`) tells a real
         bind apart from one of these without parsing the message text.
         """
         if shortcut is None:
@@ -137,7 +137,7 @@ class WindowsPlatform(Platform):
         """The counterpart to `bind_shortcut()`: releases whatever this
         process currently holds, if anything.
 
-        Also what a clean exit calls (`app.py` connects this to
+        Also what a clean exit calls (`app` connects this to
         `QApplication.aboutToQuit`) -- though it is not what makes an
         *unclean* one safe. `RegisterHotKey` ties the registration to the
         calling thread, and Windows releases it the moment that thread (and
@@ -164,7 +164,7 @@ class WindowsPlatform(Platform):
         `setup_desktop.find_shortcut_conflicts_named()`'s GNOME one, which
         Settings' conflict banner and Save button both call instead of that
         on Windows (`HotkeyEventFilter.is_available()` is what tells them
-        apart, the same capability check `app.py`'s own platform-dependent
+        apart, the same capability check `app`'s own platform-dependent
         paths already use).
         """
         return self._hotkey.conflict(shortcut)

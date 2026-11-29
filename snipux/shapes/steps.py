@@ -47,7 +47,7 @@ class StepMarker(Shape):
 
     BADGE_TEXT_COLOUR = QColor(design.tokens.Color.ACCENT_FG)
     # Exposed as a class attribute (not just inlined in _rect()) so callers
-    # outside this module -- editor.py's eraser hit-testing chief among
+    # outside this module -- editor's eraser hit-testing chief among
     # them -- can hit-test the exact same circle draw() paints without
     # re-deriving it from tokens.py themselves.
     RADIUS = design.tokens.Metric.STEP_D / 2
@@ -119,7 +119,7 @@ def next_step_number(shapes: list[Shape]) -> int:
     """The number a newly placed `StepMarker` should get: one higher than
     how many `StepMarker`s are already in `shapes`.
 
-    Callers (`Canvas.mousePressEvent` in editor.py) assign this once, at
+    Callers (`Canvas.mousePressEvent` in editor) assign this once, at
     creation, and never touch `.number` again — see `StepMarker`'s own
     docstring for why that is what keeps surviving badges' numbers stable
     after an earlier one is deleted.

@@ -6,13 +6,13 @@ the overlay and in the review window while it annotates; `ToolHintStrip`
 names the active tool beneath it. Both are views: they report what was
 clicked and the window that owns them decides what it means.
 
-Separate from `overlay.py` because the bar is shared annotation chrome, not
-part of the frozen-frame overlay -- `review.py` builds the same bar -- and
+Separate from `overlay` because the bar is shared annotation chrome, not
+part of the frozen-frame overlay -- `review` builds the same bar -- and
 because it changes for its own reasons (a new tool, a new slot, a restyle)
 that have nothing to do with selection or painting the frame. `BarChrome`,
 the press-swallowing base every piece of overlay chrome is built on, lives
 here too, so the popovers and the smaller chrome can build on it without
-importing the overlay. Nothing in this package imports `overlay.py`.
+importing the overlay. Nothing in this package imports `overlay`.
 
 docs/design/bars/README.md, section 2, is the authority for the stills bar,
 and docs/design/bars/divergences.md overrides it wherever the two differ.

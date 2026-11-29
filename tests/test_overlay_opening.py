@@ -98,7 +98,7 @@ class TestOverlayWindowShowOnScreen:
 
 
 class TestOpenOverlay:
-    """SNX-58: `open_overlay` is where the session type app.py already
+    """SNX-58: `open_overlay` is where the session type app already
     detected (never assumed, per CLAUDE.md) turns into either a single
     `OverlayWindow` (X11, or a single-monitor Wayland session) or a
     Wayland multi-monitor group -- see its own docstring for the split.
@@ -813,7 +813,7 @@ class TestTheOverlayTakesTheKeyboard:
         frame = make_frame(image_size=(120, 90), logical_size=(120, 90))
         overlay = OverlayWindow(frame)
 
-        # show_on_screen, not show(): that is the path app.py opens a snip
+        # show_on_screen, not show(): that is the path app opens a snip
         # through, and the one that raises and activates.
         overlay.show_on_screen(None)
         QTest.qWaitForWindowExposed(overlay)

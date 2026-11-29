@@ -406,7 +406,7 @@ class TestSettingsWindow:
         assert "snip-" in preview
 
     def test_review_window_reads_back_through_the_named_setting(self, tmp_path):
-        # app.py asks "is the review window on"; Settings stores one of three
+        # app asks "is the review window on"; Settings stores one of three
         # behaviours. The two must agree.
         window = self._window(tmp_path)
         self._choose_after(window, "review")

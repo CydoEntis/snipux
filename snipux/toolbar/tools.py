@@ -33,7 +33,7 @@ FAMILY_TOOLTIP_TAILS = {
 def _tool_label(tool: str) -> str:
     """Human-facing text for a `tokens.TOOLS` entry.
 
-    Mirrors editor.py's `_tool_label` (SNX-26) -- same title-casing -- over
+    Mirrors editor's `_tool_label` (SNX-26) -- same title-casing -- over
     the redesign's plain string tool identifiers rather than the old `Tool`
     enum.
     """

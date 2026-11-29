@@ -350,7 +350,7 @@ class TestAfterCaptureRenames:
 
     @pytest.mark.parametrize("stored", ["clip", "file"])
     def test_neither_old_name_turns_the_review_window_on(self, tmp_path, stored):
-        # `app.py` asks only this question of the setting, and the answer
+        # `app` asks only this question of the setting, and the answer
         # for both of these was, and stays, no.
         setup_desktop.save_after_capture(stored, tmp_path)
 

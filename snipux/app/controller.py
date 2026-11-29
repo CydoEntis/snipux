@@ -158,7 +158,7 @@ class AppController:
         self.editors.exported.connect(self._on_exported)
         self.menu.qt.aboutToShow.connect(self.saves_menu.rebuild)
         # A copy can come from the overlay, a review window or a pin, none
-        # of which go through this controller, so output.py tells us
+        # of which go through this controller, so output tells us
         # instead of the menu relying on `aboutToShow` alone.
         output.set_copy_history_listener(self._on_copies_changed)
         # Rows only. Their pictures mean decoding every recent save -- about

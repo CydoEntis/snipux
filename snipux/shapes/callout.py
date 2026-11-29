@@ -64,7 +64,7 @@ class Callout(Shape):
     Text reuses `Text`'s own click-then-type editor rather than a second
     one: `TextLabelEditor.begin`'s `on_commit` (driven from
     `OverlayWindow._start_callout_text_entry`, and `ImageCanvas`'s own
-    twin in review.py) fires once the field commits, with whatever was
+    twin in review) fires once the field commits, with whatever was
     typed -- empty included -- baked into the one `Callout` added to the
     mark store then. That is what keeps body, tail and text a single undo
     step: nothing is ever added twice, and nothing already committed is

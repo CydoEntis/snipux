@@ -31,7 +31,7 @@ from snipux.recording import RecorderRegistry
 
 class TestAppControllerCopyHistory:
     """The tray's Copy history: the last few copies, a click copying one
-    again. The list itself is output.py's and tested in test_output.py."""
+    again. The list itself is output's and tested in test_output.py."""
 
     @pytest.fixture(autouse=True)
     def _no_wl_copy(self, monkeypatch):

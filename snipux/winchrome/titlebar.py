@@ -24,7 +24,7 @@ def title_bar_mark_pixmap() -> QPixmap:
 
     Returns a null QPixmap if the artwork cannot be loaded -- a missing or
     unreadable `design/logo/` must not stop the window from opening, the
-    same "a failure must not stop the rest" rule `app.py`'s
+    same "a failure must not stop the rest" rule `app`'s
     `load_app_icon()` follows for the tray icon (SNX-81); the caller falls
     back to the plain accent square this used to always be.
     """

@@ -136,7 +136,7 @@ class TextLabelEditor(QObject):
         behaviour: `commit()` below calls it with whatever was typed --
         empty included -- instead of touching `self._store` itself.
         `Callout` reuses this (`OverlayWindow._start_callout_text_entry`,
-        and `ImageCanvas`'s own twin in review.py) so that typing into a
+        and `ImageCanvas`'s own twin in review) so that typing into a
         mark that already carries its own body and tail finishes that one
         mark, rather than committing a second, separate one the way a bare
         `Text` label would.

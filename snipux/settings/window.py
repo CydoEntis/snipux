@@ -5,7 +5,7 @@
 -- the user may well want it open while they test a snip.
 
 Nothing applies live. Save commits the lot; the caller's `on_saved` callback
-(`app.py`'s `_on_settings_saved`) is what actually rebinds the shortcut,
+(`app`'s `_on_settings_saved`) is what actually rebinds the shortcut,
 platform seam and all -- this window only decides *what* to save.
 """
 
@@ -208,5 +208,5 @@ def _scrolling(pane: Pane) -> QScrollArea:
     return scroll
 
 
-# `app.py` imports this name; the class was a QDialog before the redesign.
+# `app` imports this name; the class was a QDialog before the redesign.
 SettingsDialog = SettingsWindow

@@ -229,7 +229,7 @@ def record(stage: Stage) -> QImage:
 
 def place_recording_bar(overlay, region: QRectF):
     """The ready bar the controller would show, embedded in the overlay the
-    way app.py does where it cannot place windows of its own."""
+    way app does where it cannot place windows of its own."""
     from snipux.app.recorder.placement import place_recording_hud
     from snipux.flowbars import RecordingBar
 

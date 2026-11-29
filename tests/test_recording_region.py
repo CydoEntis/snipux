@@ -42,7 +42,7 @@ class TestRectToScreenPixels:
     def test_subtracts_the_screens_own_origin_first(self):
         # A monitor above/left of the primary sits at a negative logical
         # origin -- the rect must be made screen-local before scaling, the
-        # same way Frame.crop() in capture.py does.
+        # same way Frame.crop() in capture does.
         rect = QRectF(-1900, 50, 200, 100)
         screen_geometry = QRectF(-1920, 0, 1920, 1080)
 

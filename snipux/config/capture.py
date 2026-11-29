@@ -35,7 +35,7 @@ def save_after_capture(value: str, config_dir: Path | None = None) -> bool:
 
 
 def load_review_window(config_dir: Path | None = None) -> bool:
-    """Whether a snip opens in a review window -- the one thing `app.py`
+    """Whether a snip opens in a review window -- the one thing `app`
     needs from `after_capture`, kept as its own reader so the controller
     does not have to know the vocabulary.
     """
@@ -48,7 +48,7 @@ def save_review_window(enabled: bool, config_dir: Path | None = None) -> bool:
 
 def load_instant_saves(config_dir: Path | None = None) -> bool:
     """Whether `instant` (`tokens.AFTER_CAPTURE`) writes the file instead
-    of copying to the clipboard -- the one thing `overlay.py`'s
+    of copying to the clipboard -- the one thing `overlay`'s
     `_commit_selection` needs to know to finish an instant snip.
 
     Defaults to `False`, i.e. copy: that is what `instant` has always

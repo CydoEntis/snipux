@@ -12,7 +12,7 @@ class GeometryProvider(ABC):
 
     X11 can answer this; Wayland compositors generally cannot, per
     CLAUDE.md's platform note. `is_available()` mirrors
-    `CaptureBackend.is_available()` in capture.py so the two "can this
+    `CaptureBackend.is_available()` in capture so the two "can this
     platform do X" checks look the same everywhere they appear. It isn't
     load-bearing for the mode-3 fallback itself — a per-point `window_at()
     is None` already covers "no provider" and "no window here" alike — it's

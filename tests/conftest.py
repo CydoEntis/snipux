@@ -1,6 +1,6 @@
 """Shared pytest fixtures and platform-skip helpers.
 
-snipux's one architectural rule is Linux-only (capture.py grabs the virtual
+snipux's one architectural rule is Linux-only (capture grabs the virtual
 desktop through X11/Wayland compositor APIs), but the suite itself runs on
 whatever the developer is sitting at -- CLAUDE.md is explicit that day-to-day
 development happens on Windows and in an Ubuntu VM. A red run that nobody can

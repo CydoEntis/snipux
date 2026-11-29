@@ -7,9 +7,9 @@ capture chip, a `FamilyMenu` by a notched slot -- and each reports a pick as a
 signal and decides nothing itself.
 
 Separate from `toolbar` because a menu's rows, keys and sections change
-without the bar changing, and separate from `overlay.py` because `review.py`
+without the bar changing, and separate from `overlay` because `review`
 opens the same style popover and family menus over its own canvas. Nothing in
-this package imports `overlay.py`.
+this package imports `overlay`.
 """
 
 from .capturemode import CaptureModePopover

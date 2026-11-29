@@ -523,7 +523,7 @@ class TestTheTrayPage:
 class TestTheCursorSwitchIsHonestAboutThePlatform:
     """It was a plain switch everywhere and only ever reached GNOME: on
     Windows it moved, saved, and changed nothing about the recording. The
-    row's own flag (chooser.py) is greyed with a reason there, and this has
+    row's own flag (chooser) is greyed with a reason there, and this has
     to say the same thing or the two surfaces disagree.
     """
 

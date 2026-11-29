@@ -364,7 +364,7 @@ def recording_desktop(t: float, region: QRectF, red: QColor) -> QImage:
 
 
 def place_live_bar(region: QRectF):
-    """The live bar as a window of its own, where app.py places it once the
+    """The live bar as a window of its own, where app places it once the
     overlay has closed and recording has begun."""
     from snipux.app.recorder.placement import place_recording_hud
     from snipux.flowbars import RecordingBar

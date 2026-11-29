@@ -304,7 +304,7 @@ class TestRecordingErrorWhenNoBackendIsAvailable:
 
     def test_does_not_give_advice_for_a_different_platform(self, monkeypatch):
         # This is what makes "names the platform rather than giving advice
-        # for a different one" machine-checkable: none of capture.py's
+        # for a different one" machine-checkable: none of capture's
         # Linux-package advice terms should ever leak into a recording
         # message, on any platform, since there is no such fix for
         # recording yet.

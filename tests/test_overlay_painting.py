@@ -761,7 +761,7 @@ class TestBlackoutBakesItsFill:
 
 
 class TestPaintingDoesNotRenumberSteps:
-    """`shapes.py` says a StepMarker's number is assigned once, at creation,
+    """`shapes` says a StepMarker's number is assigned once, at creation,
     and never recomputed -- that is what makes "delete step 2, and 1 and 3
     keep their numbers" work. `_paint_marks` was reassigning every number by
     list order on each repaint, and `Shape` is a plain dataclass, so the

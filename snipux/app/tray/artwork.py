@@ -51,7 +51,7 @@ _TRAY_ICON_PIXMAP_SIZE = 64
 def build_recording_icon(icon: QIcon) -> QIcon:
     """Derive the "recording" tray icon from the idle one: the same
     artwork with a filled dot painted over it, in
-    `design.tokens.Color.DANGER_SOLID` -- the same red `overlay.py`'s own
+    `design.tokens.Color.DANGER_SOLID` -- the same red `overlay`'s own
     "Clear ink" button already uses for its danger/alert state (there as
     the translucent `DANGER_BG`; this dot needs it opaque, hence the
     sibling token -- see `DANGER_SOLID`'s own comment in tokens.py), rather

@@ -11,11 +11,11 @@ class WindowList:
     """The windows on screen, asked for at most once per `_CACHE_SECONDS`.
 
     Duck-types `overlay.GeometryProvider`'s shape (`is_available()`,
-    `window_at()`) without importing it, since `overlay.py` already imports
+    `window_at()`) without importing it, since `overlay` already imports
     `Frame` from this package and importing back would create a cycle.
     """
 
-    # overlay.py's window mode calls window_at() from mouseMoveEvent, i.e.
+    # overlay's window mode calls window_at() from mouseMoveEvent, i.e.
     # at mouse-move frequency (easily 100+/s) while the user hovers looking
     # for a window to click. Re-running a query that often would make the
     # hover-highlight stutter behind the cursor, so results are cached for

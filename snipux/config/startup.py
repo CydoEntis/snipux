@@ -13,7 +13,7 @@ def load_setup_complete(config_dir: Path | None = None) -> bool:
     """Whether desktop integration has already run once -- either an
     explicit `--setup`, or the app's own first-launch run of it (SNX-95).
 
-    `app.py`'s resident startup reads this before doing anything, so a
+    `app`'s resident startup reads this before doing anything, so a
     second and every later launch skips straight past desktop integration
     rather than rewriting the same `.desktop`/autostart/icon files and
     rebinding the same shortcut every single time it starts.

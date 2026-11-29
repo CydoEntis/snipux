@@ -253,7 +253,7 @@ class TestWindowsWindowGeometryProvider:
         assert provider.window_at(QPointF(500, 500)) is None
 
     def test_window_named_at_names_the_window_under_the_point(self, monkeypatch):
-        # overlay.py's Window-mode hover calls this on every mouse move to
+        # overlay's Window-mode hover calls this on every mouse move to
         # label what it is about to take. It is not defaulted in from the
         # ABC -- this class duck-types it -- so its absence was an
         # AttributeError per move, not a missing title.

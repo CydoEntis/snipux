@@ -28,7 +28,7 @@ class Transport(ABC):
     """Single-instance coordination and minimal cross-process signaling.
 
     Same DI shape the codebase already uses for `BackendRegistry` (main's
-    `registry` param) and `GeometryProvider` (overlay.py) — a real
+    `registry` param) and `GeometryProvider` (overlay) — a real
     implementation for production, a fake one for tests, both satisfying
     this shape and injected rather than constructed internally.
     """

@@ -10,7 +10,7 @@ building the alternative and rejecting it, so breaking one undoes the design
 rather than merely changing it:
 
 1. **Every bar is centred on the selection.** Not edge-anchored. Placement is
-   the caller's job (`app.py` owns the geometry), but the consequence is
+   the caller's job (`app` owns the geometry), but the consequence is
    here: a centred bar that changes width moves *both* edges, which is why
 2. **nothing collapses.** Every control that will ever be in a bar is built
    once and shown or hidden per state, never added and removed -- a bar that

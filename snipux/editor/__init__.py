@@ -9,7 +9,7 @@ first. Those two own everything about editing a file; this owns only which
 one is showing.
 
 A view. Nothing here knows about the tray or the capture that a file came
-from -- `app.py` hands pages over through `add` and hears back about
+from -- `app` hands pages over through `add` and hears back about
 exports and closing.
 """
 

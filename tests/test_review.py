@@ -1,4 +1,4 @@
-"""Tests for `snipux/review.py` -- the review window from
+"""Tests for `snipux/review` -- the review window from
 `docs/design/handoff-windows.md` section 3.
 
 The load-bearing claim these protect is that Annotate mode is not a second

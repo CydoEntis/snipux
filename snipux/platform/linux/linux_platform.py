@@ -302,7 +302,7 @@ class LinuxPlatform(Platform):
     def can_pin(self) -> bool:
         """True under X11, where an ordinary window can be placed at a
         given rect and asked to stay on top -- the recording bar already
-        relies on the second half of that (`flowbars.py`,
+        relies on the second half of that (`flowbars`,
         `WindowStaysOnTopHint`). False under Wayland: a Wayland client can
         neither place its own window nor ask to stay on top, so a pin there
         could meet neither of Pin's own acceptance criteria.

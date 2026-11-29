@@ -19,7 +19,7 @@ class Text(Shape):
     docs/design/overlay-redesign.md's "Drawing".
 
     `point` is the chip's top-left corner (image-pixel space) — the same
-    corner the live `QLineEdit` in `Canvas.mousePressEvent` (editor.py) is
+    corner the live `QLineEdit` in `Canvas.mousePressEvent` (editor) is
     moved to on click — not a text baseline the way this class drew it
     before the redesign.
 

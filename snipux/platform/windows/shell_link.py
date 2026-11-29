@@ -200,7 +200,7 @@ def create_shortcut(
     Never raises. Every failure -- `CoCreateInstance` refusing the class,
     `QueryInterface` refusing `IPersistFile`, `Save` itself failing (e.g. a
     read-only Start Menu folder) -- is a plain `False`, exactly like a
-    setup_desktop.py step that can't run; the caller (`write_shortcut`)
+    setup_desktop step that can't run; the caller (`write_shortcut`)
     is what turns that into a reported note rather than a crash.
     """
     ole32 = ctypes.windll.ole32

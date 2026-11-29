@@ -107,7 +107,7 @@ def apply_crop(frame: Frame, shapes: list[Shape], crop_rect: QRectF) -> Frame:
         cropped_image = flattened.copy(pixel_rect)
 
     # Inverts Frame.crop()'s own pixels-per-logical-unit scaling
-    # (capture.py, scale_x/scale_y) rather than re-deriving it, so a future
+    # (capture, scale_x/scale_y) rather than re-deriving it, so a future
     # fix to that scaling math only has to land in one place.
     scale_x = frame.image.width() / frame.logical_size.width()
     scale_y = frame.image.height() / frame.logical_size.height()

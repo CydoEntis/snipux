@@ -1,6 +1,6 @@
 """The chooser's stills and record sides, and what a flip carries over.
 
-UI and state only -- nothing here calls into `recording.py` or a platform.
+UI and state only -- nothing here calls into `recording` or a platform.
 What needs a hosting `OverlayWindow` -- presses kept off the frame, placement
 against real monitors, the collapse once a selection exists -- is in
 test_overlay.py. The test_chooser_*.py files build `Chooser(parent=None)`

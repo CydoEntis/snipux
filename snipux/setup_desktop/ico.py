@@ -22,7 +22,7 @@ def render_ico() -> bytes | None:
     and re-encoding them: Windows' `.ico` format has accepted PNG-compressed
     entries (instead of raw BMP ones) since Vista, so this is just building
     an `ICONDIR`/`ICONDIRENTRY` table (the stdlib `struct` module, same as
-    `capture.py`'s hand-rolled `_BitmapInfoHeader`/`_RECT`) around bytes
+    `capture`'s hand-rolled `_BitmapInfoHeader`/`_RECT`) around bytes
     already on disk -- no pixel decoding, and so no reason to add an
     imaging dependency (Pillow, numpy) CLAUDE.md already rules out for a
     screenshot tool just to concatenate bytes.

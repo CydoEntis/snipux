@@ -199,7 +199,7 @@ class OverlayWindow(QWidget):
     def absolute_selection(self) -> QRectF | None:
         """The selection in absolute virtual-desktop coordinates.
 
-        Read by `app.py` when a recording actually starts, rather than the
+        Read by `app` when a recording actually starts, rather than the
         rect handed over at commit: the ready stage exists so the region can
         be reframed, and filming the one the user *first* dragged would make
         those handles a lie.
@@ -209,7 +209,7 @@ class OverlayWindow(QWidget):
         return self.desk.to_absolute_rect(self.selection.rect)
 
     def to_local_point(self, absolute_point: QPointF) -> QPointF:
-        """For the chrome `app.py` places inside this window."""
+        """For the chrome `app` places inside this window."""
         return self.desk.to_local_point(absolute_point)
 
     def apply_idle_cursor(self) -> None:
@@ -258,7 +258,7 @@ class OverlayWindow(QWidget):
         """
         return self.desk.frame.image, QRectF(self.rect())
 
-    # -- what app.py asks -----------------------------------------------------
+    # -- what app asks -----------------------------------------------------
 
     @property
     def outcome(self) -> str:

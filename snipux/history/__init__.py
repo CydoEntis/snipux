@@ -4,8 +4,8 @@ its picture rather than its filename, and a click away from the clipboard.
 
 Opened by clicking the tray icon (and from the tray menu, since
 GNOME's indicator passes no clicks on). A view only: it reports a click as
-`copy_requested`/`open_requested` and `app.py` decides what that means --
-the same split flowbars.py keeps.
+`copy_requested`/`open_requested` and `app` decides what that means --
+the same split flowbars keeps.
 
 The two lists come from where they already live: `output.copy_history()`
 (in memory, gone at quit) and the Recent list in `config.json`. Nothing

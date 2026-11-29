@@ -28,7 +28,7 @@ class Delivery(OverlayPart):
         super().__init__(window)
         self.on_captured = on_captured
         self.on_pin_requested = on_pin_requested
-        # Why the last save failed, or None. Read by app.py's notice.
+        # Why the last save failed, or None. Read by app's notice.
         self.save_error: str | None = None
 
     def finish_instantly(self) -> None:
@@ -142,7 +142,7 @@ class Delivery(OverlayPart):
         window.close()
 
     def open_and_close(self) -> None:
-        """Save, then have `app.py` open the editor, which it does for an `outcome`
+        """Save, then have `app` open the editor, which it does for an `outcome`
         of review: the same as having chosen Open in the chooser. Saved rather
         than copied, because that window edits a file.
         """
@@ -152,7 +152,7 @@ class Delivery(OverlayPart):
         self._save_after_closing()
 
     def pin_and_close(self) -> None:
-        """Hand the picture and its absolute rect to `app.py`, which builds the
+        """Hand the picture and its absolute rect to `app`, which builds the
         pin. The last region is kept, but it is no capture: reporting one would
         open whatever `outcome` says as well.
         """

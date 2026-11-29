@@ -9,7 +9,7 @@ from .base import rect_from_corners
 
 def rounded_pixel_rect(rect: QRectF) -> QRect:
     """Round a normalized QRectF to a QRect the way Frame.crop() does
-    (capture.py): both edges rounded independently and width/height taken
+    (capture): both edges rounded independently and width/height taken
     as their difference, not width rounded on its own. Keeps crop/blur/
     pixelate consistent with each other under fractional coordinates, for
     the same tiling reason Frame.crop()'s docstring gives.

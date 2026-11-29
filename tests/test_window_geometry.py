@@ -140,7 +140,7 @@ class TestX11WindowGeometryProvider:
         assert provider.window_at(QPointF(5, 5)) is None
 
     def test_window_at_reuses_cached_list_within_the_cache_window(self, monkeypatch):
-        # overlay.py's window mode calls window_at() once per mouseMoveEvent
+        # overlay's window mode calls window_at() once per mouseMoveEvent
         # — far more often than a process can be spawned and reaped — so a
         # burst of calls close together in time must not spawn `wmctrl`
         # more than once, or hover-highlight would stutter behind the
@@ -406,10 +406,10 @@ class TestXwininfoWindowGeometryProvider:
 
 
 class TestGeometryProviderSurface:
-    """Every concrete provider answers everything overlay.py calls on one.
+    """Every concrete provider answers everything overlay calls on one.
 
     These providers duck-type `overlay.GeometryProvider` rather than
-    subclass it -- overlay.py already imports `Frame` from this module, so
+    subclass it -- overlay already imports `Frame` from this module, so
     importing the ABC back would be a cycle (see each class docstring).
     The cost is that the ABC's *defaulted* methods are not inherited:
     adding one there gives every provider written as a subclass a working

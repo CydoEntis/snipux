@@ -20,7 +20,7 @@ class TestCommitToRecord:
     It used to close the overlay here too. It no longer does: the
     handoff's ready stage is the one place a recording can still be
     reframed, and the handles that reframe it are this window's, so the
-    window stays up with the stills bar suppressed until `app.py` starts
+    window stays up with the stills bar suppressed until `app` starts
     the backend. See `commit_selection`'s record branch.
     """
 
@@ -161,7 +161,7 @@ class TestCommitToRecord:
 
     def test_the_armed_region_can_still_be_reframed(self):
         # The whole reason the window stays up. `absolute_selection()` is
-        # what app.py reads when recording actually starts, so a rect
+        # what app reads when recording actually starts, so a rect
         # changed here is the rect that gets filmed -- otherwise the ready
         # stage's handles would be a lie.
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: None)
@@ -199,7 +199,7 @@ class TestCommitToRecord:
 
     def test_the_armed_delay_reaches_the_callback_unchanged(self):
         # This ticket doesn't own the timer that counts the delay down --
-        # app.py does -- so the assertion is "the right value reaches the
+        # app does -- so the assertion is "the right value reaches the
         # callback", not "N seconds elapse".
         requests = []
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: requests.append((rect, delay, after)))
@@ -225,7 +225,7 @@ class TestCommitToRecord:
 
     @pytest.mark.parametrize("after", ["instant", "save"])
     def test_the_chosen_after_reaches_the_callback_as_a_third_argument(self, after):
-        # SNX-124 ticket 9: app.py's `recording.on_requested` needs to know
+        # SNX-124 ticket 9: app's `recording.on_requested` needs to know
         # which of record's "then" vocabulary was picked so it can land or
         # copy the finished file accordingly -- this is the handoff half of
         # that, `outcome` (== `self._chooser.after`) passed through, not
@@ -242,7 +242,7 @@ class TestCommitToRecord:
 
     @pytest.mark.parametrize("after", ["instant", "save"])
     def test_arms_regardless_of_after(self, after):
-        # `outcome`/`after` decide what app.py does with the file once it
+        # `outcome`/`after` decide what app does with the file once it
         # is real; they play no part in what this window does, which is
         # stay up and reframeable either way.
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: None)
@@ -272,7 +272,7 @@ class TestCommitToRecord:
 
 
 class TestARefusedRecordingLeavesTheOverlayUsable:
-    """`app.py` can refuse a recording -- no recorder on this machine, or
+    """`app` can refuse a recording -- no recorder on this machine, or
     one already running -- and says why. The overlay had already marked
     itself armed by then, which hides the toolbar and the chooser both: the
     user was left looking at a selection with nothing to act on it."""

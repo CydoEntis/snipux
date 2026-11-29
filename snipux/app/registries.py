@@ -30,7 +30,7 @@ def geometry_provider_classes() -> tuple[type, ...]:
     """The real providers `build_default_geometry_provider` tries, in order.
 
     Its own function so the list has one home. `tests/test_capture.py`
-    checks that every class named here answers everything `overlay.py`
+    checks that every class named here answers everything `overlay`
     calls on a provider -- these duck-type `GeometryProvider`, so its
     defaulted methods never reach them -- and a provider added here is
     checked without anyone remembering to add it there too. Built on each
@@ -58,9 +58,9 @@ def build_default_geometry_provider() -> GeometryProvider:
     windows" restriction to work around in the first place. Wayland, or a
     machine with none of the above, gets `UnsupportedGeometryProvider` and
     degrades to plain rectangle dragging exactly as it does without a
-    provider at all. The choice is made here rather than in overlay.py so
-    overlay.py never needs to import anything platform-specific — per
-    CLAUDE.md, platform-specific code stays confined to capture.py, and
+    provider at all. The choice is made here rather than in overlay so
+    overlay never needs to import anything platform-specific — per
+    CLAUDE.md, platform-specific code stays confined to capture, and
     the entry layer already picks between platform-specific
     implementations for `registry`.
     """

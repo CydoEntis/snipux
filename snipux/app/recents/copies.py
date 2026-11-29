@@ -1,4 +1,4 @@
-"""The last few things snipux copied. `output.py` holds the list, in memory."""
+"""The last few things snipux copied. `output` holds the list, in memory."""
 
 from __future__ import annotations
 

@@ -8,11 +8,11 @@ is what the bar's watermark notch opens. The mark itself is
 `shapes.Watermark`, which the live preview and the export both paint.
 docs/design/bars/README.md, "Watermark is not a tool", is the design.
 
-Separate from `overlay.py` because none of it is about the frozen frame: it
+Separate from `overlay` because none of it is about the frozen frame: it
 is one feature's settings and its one menu, and it changes when the
 watermark does. The running session's `WatermarkChoice` -- the instance,
 `overlay.watermark_session` -- stays with the overlay, its only reader.
-Nothing in this module imports `overlay.py`.
+Nothing in this module imports `overlay`.
 """
 
 from __future__ import annotations

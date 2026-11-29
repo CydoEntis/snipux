@@ -142,7 +142,7 @@ class TestWindowsPlatform:
 
         # No modifier at all -- validate_shortcut() rejects it before this
         # ever reaches RegisterHotKey, the same "a bare key would swallow
-        # that key desktop-wide" reasoning setup_desktop.py already states.
+        # that key desktop-wide" reasoning setup_desktop already states.
         result = windows.WindowsPlatform().bind_shortcut("S")
 
         assert "Could not bind" in result

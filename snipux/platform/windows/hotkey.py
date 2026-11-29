@@ -7,7 +7,7 @@ receives `WM_HOTKEY` in its own message loop instead, which means *this*
 process must hold the registration for as long as it runs (and Windows
 releases it the moment the process doesn't, clean exit or not -- see
 `WindowsPlatform.unbind_shortcut`). `HotkeyEventFilter` below is the other
-half: the `QAbstractNativeEventFilter` `app.py` installs on the
+half: the `QAbstractNativeEventFilter` `app` installs on the
 `QApplication` to actually notice a registered hotkey firing, since
 `RegisterHotKey(None, ...)` posts to this thread's message queue rather than
 to any window of ours.
@@ -185,7 +185,7 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
     the only hook this process has into that queue; there is no Qt signal
     for "a native message arrived".
 
-    A plain callback rather than a Qt signal: `app.py` constructs this
+    A plain callback rather than a Qt signal: `app` constructs this
     before the object whose method it wants called (`AppController.
     start_capture`) has anywhere else to `connect()` it from.
     """
