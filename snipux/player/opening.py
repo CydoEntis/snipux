@@ -9,11 +9,11 @@ from PyQt6.QtCore import QObject, pyqtSignal
 from PyQt6.QtWidgets import QFileDialog, QMessageBox
 
 from .. import setup_desktop
+from ..annotate import FooterStatus
 from ..design import tokens
 from ..winchrome import EmptyState, open_filter
 from .edit import Edit
 from .exporting import Exporting
-from .footer.status import FooterStatus
 
 if TYPE_CHECKING:
     from .window import PlayerWindow

@@ -13,7 +13,6 @@ from ..design import tokens
 from ..marks import MarkStore
 from ..winchrome import EmptyState, WinWindow
 from .canvas import VideoCanvas
-from .cropping import CropMode
 from .edit import Edit
 from .exporting import Exporting
 from .footer import PlayerFooter
@@ -67,9 +66,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.state = self.edit.trim
         self._build_body()
         self._build_player()
+        self._build_tools()
         self._build_parts()
         self._connect_parts()
-        self._build_tools()
         self._store.changed.connect(self._on_marks_changed)
         # A recording dropped anywhere on the window opens in it.
         self.setAcceptDrops(True)
@@ -112,17 +111,12 @@ class PlayerWindow(AnnotationTools, WinWindow):
         row.insertWidget(row.count() - 4, self.pending_label)
         self.footer_bar = PlayerFooter(self)
         self.status = self.footer_bar.status
-        # What `AnnotationTools` calls it.
-        self._annotate_button = self.footer_bar.edit_button
 
     def _build_parts(self) -> None:
         self.playback = Playback(self.state, self.canvas, self)
         self.probes = Probes(self.rail, self)
         self.trimming = Trimming(self.state, self.canvas, self.panel, self)
         self.mark_times = MarkTimes(self.edit, self.canvas, self.panel, self)
-        self.crop_mode = CropMode(
-            self.canvas.crop, self.panel, self.footer_bar, self
-        )
         self.exporting = Exporting(
             self.edit, self.canvas, self.playback, self.crop_mode, self.status, self
         )
@@ -143,6 +137,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _connect_playback(self) -> None:
         self.canvas.clicked.connect(self.toggle_play)
+        self.canvas.drawingStarted.connect(self.playback.pause)
         self.canvas.resized.connect(self._place_overlays)
         transport, playback = self.transport, self.playback
         transport.play_toggled.connect(self.toggle_play)
@@ -164,10 +159,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.rail.trim_changed.connect(self._on_trim_changed)
         self.trimming.changed.connect(self._on_trim_changed)
         self.trimming.refused.connect(self._refuse)
-        self.canvas.crop.dragged.connect(self._sync_readout)
-        self.crop_mode.starting.connect(self._make_way_for_crop)
         self.crop_mode.changed.connect(self.edit.touch)
-        self.crop_mode.switched.connect(self._on_crop_switched)
         self.exporting.starting.connect(self.menus.close)
         self.exporting.written.connect(self._sync_chrome)
         self.exporting.exported.connect(self.exported)
@@ -175,8 +167,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _connect_footer(self) -> None:
         footer = self.footer_bar
         self.status.expired.connect(self._sync_chrome)
+        self.status.pathClicked.connect(self.show_in_folder)
         footer.open_button.clicked.connect(self.choose_file)
-        footer.edit_button.clicked.connect(self._toggle_annotating)
         footer.copy_button.clicked.connect(self.exporting.copy_file)
         footer.folder_button.clicked.connect(self.show_in_folder)
         footer.export_button.triggered.connect(self.exporting.run)
@@ -207,8 +199,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._sync_all()
 
     def _clear_picture(self) -> None:
-        self._set_annotating(False)
-        self.crop_mode.cancel()
+        self._put_tools_away()
         self.canvas.clear()
         self._store.reset()
         self.canvas.set_tool(None)
@@ -220,16 +211,21 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _show_video_page(self, has_video: bool) -> None:
         self._pages.setCurrentWidget(self._editor if has_video else self._empty)
-        self.footer_bar.offer(has_video)
+        self.footer_bar.offer(has_video, has_file=has_video)
         self.pending_label.setVisible(has_video)
+        # Before the bars are placed, for it takes its height from the canvas
+        # they are over.
+        self.rail.set_lane(has_video)
+        self._set_annotating(has_video)
 
     def _on_unplayable(self, message: str) -> None:
         # Without this a file Qt cannot play is a black frame and silence,
         # which reads as a broken window rather than a broken file.
         self.status.say(unplayable_reason(self.edit, message), ok=False)
-        self._set_annotating(False)
-        self.crop_mode.cancel()
-        self.footer_bar.refuse_changes()
+        self._put_tools_away()
+        # An export or a copy would only hand on the same broken file. Show
+        # in Folder stays, to go and delete it.
+        self.footer_bar.offer(False, has_file=True)
 
     # -- for whoever opened it -------------------------------------------
 
@@ -314,6 +310,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _follow_selection(self) -> None:
         super()._follow_selection()
+        if self.canvas.selected is not None:
+            # When it shows is told by the frame on screen.
+            self.playback.pause()
         self._sync_mark_times()
 
     def _on_size(self) -> None:
@@ -329,14 +328,14 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._sync_transport()
 
     def _make_way_for_crop(self) -> None:
+        super()._make_way_for_crop()
         self.menus.close()
-        self._set_annotating(False)
         self.trimming.cancel_cut()
         self.playback.pause()
 
     def _on_crop_switched(self) -> None:
+        super()._on_crop_switched()
         self._sync_mark_times()
-        self._place_overlays()
 
     # -- keeping every readout saying the same thing ---------------------
 
@@ -350,9 +349,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _sync_chrome(self) -> None:
         if self.path is None:
             self.set_detail("")
-            self.status.say_nothing_is_open()
+            self.status.say_plainly("No recording open")
             return
-        self.set_detail(title_detail(self.edit, self.canvas.source_size))
+        self.set_detail(title_detail(self.edit, self.canvas.kept_size))
         self.pending_label.show_edit(self.edit)
         self.status.say(status_text(self.edit), ok=self.edit.saved)
         self.footer_bar.export_button.set_format(self.exporting.format)
@@ -373,14 +372,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._place_overlays()
 
     def _sync_readout(self) -> None:
-        crop, whole = self.canvas.crop, self.canvas.source_size
-        kept = crop.pending or crop.kept
-        size = kept.size() if kept is not None else whole
         self.panel.readout.set_state(self.state, self.canvas.selected)
-        if crop.is_active():
-            self.panel.readout.set_size(size, whole)
         self.panel.reset_button.set_muted_look(not self.state.trimmed)
-        self.overlays.size_badge.show_edit(size, self.state, len(self._store))
 
     def _sync_mark_times(self) -> None:
         self.mark_times.sync()
@@ -391,42 +384,20 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _copy_document(self) -> None:
         self.exporting.copy_file()
 
-    def _tools_floor(self) -> float:
-        # Over the transport, which stays: what is drawn is on every frame,
-        # and the others have to be reachable to see whether it fits them.
-        return self.transport.y()
+    def _save_document(self) -> None:
+        self.exporting.run()
 
-    def _set_annotating(self, annotating: bool) -> None:
-        if annotating:
-            self.menus.close()
-            self.crop_mode.apply()
-            self.playback.pause()
-        # Before the bars are placed, for it takes its height from the
-        # canvas they are over; and for as long as there is drawing, not for
-        # as long as there is a mark selected, or the press that selects one
-        # would move the picture under itself.
-        self.rail.set_lane(annotating)
-        super()._set_annotating(annotating)
-        self.status.fit()
+    def _tools_floor(self) -> float:
+        return self.transport.y()
 
     def _place_overlays(self) -> None:
         self.overlays.place()
         if not hasattr(self, "_bar"):
             return              # a resize can arrive before the tools are built
-        above = self.overlays.transport_height
-        # Hidden, not visible: a window not yet on screen has no visible
-        # children.
-        if self._bar.isHidden():
-            cropping = self.canvas.crop.is_active()
-            self.canvas.set_floor(above + _M.CROP_FLOOR_GAP if cropping else 0)
-            return
         self._place_bar()
-        self.canvas.set_floor(
-            above + 2 * tokens.WinMetric.REVIEW_BAR_BOTTOM
-            + self._bar.sizeHint().height()
-        )
-        for widget in (self._bar, self.hint.strip, self.styling.popover, self._toast,
-                       *self.bar_menus.families.values()):
+        self.hint.sync()
+        for widget in (self._bar, self.crop_bar, self.hint.strip, self.styling.popover,
+                       self._toast, *self.bar_menus.families.values()):
             widget.raise_()
 
     # -- opening another file ---------------------------------------------
@@ -456,8 +427,6 @@ class PlayerWindow(AnnotationTools, WinWindow):
         super().resizeEvent(event)
         self._hide_menus()
         self._place_overlays()
-        if hasattr(self, "hint"):
-            self.hint.sync()
         self.status.fit()
 
     def closeEvent(self, event) -> None:

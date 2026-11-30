@@ -69,11 +69,11 @@ class TestExport:
         window._store.add(
             shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
         )
-        assert "Edited" in window.footer_bar.status.text()
+        assert "Edited" in window.status.label.text()
 
         window.save_as(tmp_path / "shot.png")
 
-        assert "Saved" in window.footer_bar.status.text()
+        assert "Saved" in window.status.label.text()
         assert window.footer_bar.folder_button.isEnabled()
 
     def test_copy_clears_the_dirty_state(self):
@@ -84,7 +84,7 @@ class TestExport:
 
         window.copy()
 
-        assert "Edited" not in window.footer_bar.status.text()
+        assert "Edited" not in window.status.label.text()
 
     def test_the_export_carries_the_ink(self, tmp_path):
         # Marks are already in image coordinates, so the export needs no
@@ -137,7 +137,7 @@ class TestSave:
         assert result == target
         reloaded = QImage(str(target))
         assert (reloaded.width(), reloaded.height()) == (40, 30)
-        assert "Saved" in window.footer_bar.status.text()
+        assert "Saved" in window.status.label.text()
 
     def test_with_nothing_saved_yet_falls_through_to_save_as(self):
         window = ReviewWindow(make_image())
@@ -341,7 +341,6 @@ class TestTheImageEditorOnItsOwn:
             window.footer_bar.copy_button,
             window.footer_bar.save_button,
             window.footer_bar.save_as_button,
-            window._annotate_button,
             window.footer_bar.folder_button,
         ):
             assert not button.isEnabled()

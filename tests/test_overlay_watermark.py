@@ -165,7 +165,7 @@ class TestWatermarkSlot:
     def test_the_review_windows_bar_has_none(self):
         # The snip it opens was already exported by the overlay, watermark
         # and all -- see FloatingBar.__init__.
-        assert FloatingBar(trailing="done")._watermark.isHidden()
+        assert FloatingBar(trailing="crop")._watermark.isHidden()
 
 
 class TestWatermarkMenuComposition:

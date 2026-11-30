@@ -75,7 +75,7 @@ class TestTheStylePopoverIsReachable:
 
         assert not window.styling.popover.isVisibleTo(window._canvas)
 
-    def test_it_opens_above_the_bar(self):
+    def test_it_opens_under_the_bar(self):
         window = ReviewWindow(make_image(900, 600))
         window.resize(1020, 700)
         window.show()
@@ -85,7 +85,7 @@ class TestTheStylePopoverIsReachable:
         window._toggle_style()
 
         assert window.styling.popover.isVisible()
-        assert window.styling.popover.geometry().bottom() < window._bar.geometry().top()
+        assert window.styling.popover.geometry().top() > window._bar.geometry().bottom()
 
     def test_it_stays_open_across_picks_and_keys(self):
         window = self._opened("rect")
@@ -152,7 +152,7 @@ class TestTheStylePopoverIsReachable:
         )
 
     def test_the_style_keys_do_nothing_while_not_editing(self):
-        window = ReviewWindow(make_image())
+        window = ReviewWindow()
         window._bar.select_tool("pen")
         before = window.styling.styles.of("pen")
 
@@ -383,7 +383,7 @@ class TestFamilySlots:
         assert seen == ["blur", "pixelate", "blackout", "spotlight", "blur"]
 
     def test_the_keys_do_nothing_while_not_editing(self):
-        window = ReviewWindow(make_image())
+        window = ReviewWindow()
 
         QTest.keyClick(window, Qt.Key.Key_R)
 

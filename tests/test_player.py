@@ -30,14 +30,12 @@ from snipux.design import tokens
 from snipux.marks import MarkStore
 from snipux.player import exporting as exporting_module
 from snipux.player.canvas import VideoCanvas
-from snipux.player.canvas.crop import Crop
-from snipux.player.cropping import CropMode
+from snipux.annotate.crop import Crop, CropBar, CropMode
 from snipux.player.edit import Edit
 from snipux.player.export.formats import EXPORT_UNAVAILABLE
 from snipux.player.exporting import Exporting
 from snipux.player.footer import PlayerFooter
 from snipux.player.playback import Playback
-from snipux.player.timeline import TimelinePanel
 from snipux.winchrome import WinWindow
 
 
@@ -55,18 +53,18 @@ class TestTheCanvas:
         canvas.set_frame(QImage(1017, 562, QImage.Format.Format_RGB32))
         assert canvas.source_size == QSize(1017, 562)
 
-    def test_the_video_rect_is_centred(self):
+    def test_the_picture_is_centred(self):
         canvas = VideoCanvas(MarkStore())
         canvas.resize(900, 600)
         canvas.set_source_size(QSize(400, 300))
-        rect = canvas.video_rect()
+        rect = canvas.picture_rect()
         assert rect.center().x() == pytest.approx(450)
         assert rect.center().y() == pytest.approx(300)
 
     def test_nothing_is_drawn_without_a_size(self):
         canvas = VideoCanvas(MarkStore())
         canvas.resize(400, 300)
-        assert canvas.video_rect().isEmpty()
+        assert canvas.picture_rect().isEmpty()
         canvas.grab()  # must not raise
 
 
@@ -147,10 +145,10 @@ class TestCopyFileGoesThroughOutput:
         canvas = VideoCanvas(MarkStore())
         edit = Edit(recording, canvas.store, canvas.crop)
         window = WinWindow("Snipux", size=tokens.PlayerMetric.WINDOW_MIN)
-        panel, footer = TimelinePanel(edit.trim), PlayerFooter(window)
+        footer = PlayerFooter(window)
         Exporting(
             edit, canvas, Playback(edit.trim, canvas),
-            CropMode(canvas.crop, panel, footer), footer.status,
+            CropMode(canvas.crop, CropBar(canvas)), footer.status,
         ).copy_file()
 
         assert copied == [recording]
@@ -223,7 +221,8 @@ class TestTheVideoEditorOnItsOwn:
     def test_its_keys_do_nothing_with_nothing_open(self, windows):
         window = windows()
 
-        QTest.keyClick(window, Qt.Key.Key_I)
+        QTest.keyClick(window, Qt.Key.Key_X)
+        QTest.keyClick(window, Qt.Key.Key_M)
 
         assert window.edit.saved
 

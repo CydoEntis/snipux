@@ -550,14 +550,16 @@ Show in Folder.
 
 <p align="center">
   <img src="docs/screenshots/review.png" width="760"
-       alt="The review window with Edit pressed: the annotated snip, the overlay's tool bar over it, and Copy, Save As and Show in Folder in the footer">
+       alt="The editor: an annotated snip, the tools over it, and Copy, Save As and Save in the footer">
 </p>
 
-Press **Edit** and it reveals the overlay's *own* floating bar over the
-image — the same widget, the same tools, the same mark model, so there is no
-second tool set to drift. The only differences are that there's no capture-mode
-chip (nothing left to capture) and the bar's trailing action is `Done`, since
-the footer already owns Copy and Save As.
+Over the image are the overlay's *own* tools — the same widget, the same mark
+model, so there is no second tool set to drift. They are there as soon as the
+picture is. The only difference is **Crop** where the overlay has its
+destination: drag out the part you want, adjust it by its handles, and press
+`Enter`. Pressing Crop again shows all of it, to change your mind.
+
+`Ctrl+C` copies the picture as it looks and `Ctrl+S` saves it.
 
 Marks made here live in image coordinates rather than screen coordinates, so
 they survive zooming and export exactly where they looked.
@@ -636,12 +638,14 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | Key | What it does |
 |-----|--------------|
 | `Space` | Play / pause |
-| `I` | Set the start at the playhead |
-| `O` | Set the end at the playhead |
+| `Shift+I` | Set the start at the playhead |
+| `Shift+O` | Set the end at the playhead |
 | `X` | Cut out the middle: once where the cut starts, once where it ends |
 | `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
-| `L` | Loop the trimmed range |
+| `Shift+L` | Loop the trimmed range |
+| `Ctrl+S` | Export |
+| `Ctrl+C` | Copy the file |
 | `Esc` | Close an open menu, or drop a cut you have only started |
 
 **Export formats:**
@@ -657,19 +661,15 @@ You can cut out as many pieces as you like. Each is hatched on the timeline:
 drag its edges to change it, or press its × to put it back. Playing skips them,
 so what you watch is what you will export.
 
-**Crop** keeps only part of the picture: drag out the part you want, adjust it
-by its handles, and press `Enter`. Pressing Crop again shows all of it, to change
-your mind.
-
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
-**Edit** brings out the same tools a screenshot has, and they work the same.
+The tools are the ones a screenshot has, Crop with them, and they work the same;
+drawing pauses the recording. With Select, a click on the picture plays it.
 What you draw is on the whole clip unless you say otherwise: select a mark
 (`V`, then click it) and **Show from here** and **Show to here** set when it
 comes and goes, or drag the ends of its bar under the timeline. It is in
-everything you export. While the tools are out the letters above pick
-tools instead; `Space` still plays, and `,` and `.` still step.
+everything you export.
 
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.

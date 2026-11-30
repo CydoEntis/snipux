@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QWidget
 from ... import design
 from ...design import tokens
 from ...winchrome import mono_font, ui_font
-from ..colours import rgba
+from ...annotate.colours import rgba
 
 _M = tokens.PlayerMetric
 _C = tokens.PlayerColor

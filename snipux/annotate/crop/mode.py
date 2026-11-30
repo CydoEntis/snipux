@@ -4,9 +4,8 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from .canvas.crop import Crop
-from .footer import PlayerFooter
-from .timeline import TimelinePanel
+from .bar import CropBar
+from .crop import Crop
 
 
 class CropMode(QObject):
@@ -17,30 +16,21 @@ class CropMode(QObject):
     # What is kept is not what was.
     changed = pyqtSignal()
 
-    def __init__(
-        self,
-        crop: Crop,
-        panel: TimelinePanel,
-        footer: PlayerFooter,
-        parent: QObject | None = None,
-    ):
+    def __init__(self, crop: Crop, bar: CropBar, parent: QObject | None = None):
         super().__init__(parent)
         self._crop = crop
-        self._footer = footer
-        footer.crop_button.clicked.connect(self.toggle)
-        panel.crop_done_button.clicked.connect(self.apply)
-        panel.crop_whole_button.clicked.connect(crop.reset)
-        panel.crop_cancel_button.clicked.connect(self.cancel)
+        self._bar = bar
+        crop.dragged.connect(self._say_size)
+        bar.done_button.clicked.connect(self.apply)
+        bar.whole_button.clicked.connect(crop.reset)
+        bar.cancel_button.clicked.connect(self.cancel)
 
-    def toggle(self) -> None:
-        if self._crop.is_active():
-            self.apply()
-            return
-        if self._crop.size.isEmpty():
+    def begin(self) -> None:
+        if self._crop.is_active() or self._crop.size.isEmpty():
             return
         self.starting.emit()
         self._crop.begin()
-        self._say("Done cropping")
+        self._say_size()
         self.switched.emit()
 
     def apply(self) -> None:
@@ -54,11 +44,9 @@ class CropMode(QObject):
             return
         before = self._crop.kept
         self._crop.end(apply)
-        self._say("Crop")
         if self._crop.kept != before:
             self.changed.emit()
         self.switched.emit()
 
-    def _say(self, text: str) -> None:
-        self._footer.crop_button.setText(text)
-        self._footer.status.fit()
+    def _say_size(self) -> None:
+        self._bar.show_size(self._crop.pending.size(), self._crop.size)

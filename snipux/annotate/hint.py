@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-
 from ..design import tokens
 from ..popovers import StylePopover
 from ..toolbar import FloatingBar, ToolHintStrip
@@ -16,22 +14,13 @@ class ToolHint:
 
     Hovering a control names it here and not in Qt's tooltip
     (`FloatingBar.eventFilter`): the strip is already on screen and already
-    says exactly this. `floor` is the lowest it may reach, in the canvas's
-    coordinates.
+    says exactly this.
     """
 
-    def __init__(
-        self,
-        canvas: InkCanvas,
-        bar: FloatingBar,
-        popover: StylePopover,
-        *,
-        floor: Callable[[], float],
-    ):
+    def __init__(self, canvas: InkCanvas, bar: FloatingBar, popover: StylePopover):
         self._canvas = canvas
         self._bar = bar
         self._popover = popover
-        self._floor = floor
         self.strip = ToolHintStrip(canvas)
         self.strip.hide()
 
@@ -51,42 +40,40 @@ class ToolHint:
         """
         if self._has_room() and tool in tokens.TOOL_HINTS:
             self.strip.set_tool(tool, hovered=True)
-            self._show_above()
+            self._show()
 
     def preview_control(self, text: str) -> None:
         """Say what the control under the cursor does, as for a tool."""
         if self._has_room() and text:
             self.strip.set_description(text)
-            self._show_above()
+            self._show()
 
-    def _show_above(self) -> None:
-        self.strip.show()
-        self.strip.raise_()
+    def _show(self) -> None:
+        """Under the bar."""
         size, bar = self.strip.sizeHint(), self._bar.geometry()
-        top = bar.top() - tokens.Metric.TRAY_OFFSET_Y - size.height()
         self.strip.setGeometry(
-            round(bar.center().x() - size.width() / 2), round(max(0, top)),
-            size.width(), size.height(),
-        )
-
-    def sync(self) -> None:
-        """Name the active tool by the bar while editing."""
-        tool, strip = self._bar.active_tool, self.strip
-        if not (tool and self._has_room()):
-            strip.hide()
-            return
-        # Told the tool each time, so it never names whichever it showed last.
-        strip.set_tool(tool)
-        size, bar = strip.sizeHint(), self._bar.geometry()
-        strip.setGeometry(
             round(bar.center().x() - size.width() / 2),
             bar.bottom() + tokens.Metric.TRAY_OFFSET_Y,
             size.width(),
             size.height(),
         )
-        # Below the bar would fall off the canvas floor here -- the bar
-        # already sits 18px from it -- so it goes above instead.
-        if strip.geometry().bottom() > self._floor():
-            strip.move(strip.x(), bar.top() - tokens.Metric.TRAY_OFFSET_Y - size.height())
-        strip.show()
-        strip.raise_()
+        self.strip.show()
+        self.strip.raise_()
+
+    @property
+    def bottom(self) -> int:
+        """The lowest it reaches, shown or not."""
+        return (
+            self._bar.geometry().bottom() + tokens.Metric.TRAY_OFFSET_Y
+            + self.strip.sizeHint().height()
+        )
+
+    def sync(self) -> None:
+        """Name the active tool by the bar while editing."""
+        tool = self._bar.active_tool
+        if not (tool and self._has_room()):
+            self.strip.hide()
+            return
+        # Told the tool each time, so it never names whichever it showed last.
+        self.strip.set_tool(tool)
+        self._show()

@@ -4,19 +4,18 @@
 same `Win` chrome as Settings, and a canvas that answers the two questions
 the flow could not: **what did I capture**, and **where did it go**.
 
-Annotate mode reveals *the overlay's own floating bar* over the image -- the
-same widget, the same tools, the same `MarkStore` (`annotate`, which the
-player has it from too). It is not a second editor and must not become one;
-the only differences the design allows are that there is no capture-mode
-chip (nothing left to capture) and the trailing action is `Done` rather than
-Save (the footer already owns the
-exports). The watermark slot goes with `Done`: the snip this window opens
-was exported by the overlay, stamped already if the watermark was on, so its
-exports stamp nothing more.
+Over the image is *the overlay's own floating bar* -- the same widget, the
+same tools, the same `MarkStore` (`annotate`, which the player has it from
+too). It is not a second editor and must not become one; the only differences
+are that there is no capture-mode chip (nothing left to capture) and that Crop
+is where the overlay has its destination (the footer owns the exports). The
+watermark slot goes with that: the snip this window opens was exported by the
+overlay, stamped already if the watermark was on, so its exports stamp nothing
+more.
 
 The one real divergence from the overlay is coordinates: marks live in
 **image** space here, not screen space, because the image is the document.
-`ImageCanvas` maps pointer positions through the current zoom, so drawing
+The canvas maps pointer positions through the current zoom, so drawing
 stays correct at any magnification and an exported mark lands where it
 looked.
 """
@@ -46,7 +45,7 @@ from .. import output, setup_desktop
 from ..annotate import AnnotationTools
 from ..design import tokens
 from ..marks import MarkStore
-from ..winchrome import Badge, EmptyState, WinWindow, ZoomBadge, open_filter
+from ..winchrome import EmptyState, WinWindow, ZoomBadge, open_filter
 from . import saving
 from .canvas import ImageCanvas
 from .footer import ReviewFooter
@@ -97,11 +96,11 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._saved_path = saved_path
         self._dirty = False
         self._store = MarkStore(self)
-        self._name_document()
         self._build_body()
-        self._refresh_badges()
+        self._name_document()
         self._build_tools()
         self._store.changed.connect(self._on_edited)
+        self.crop_mode.changed.connect(self._on_edited)
         self._build_footer_contents()
         self._show_image_page(self._has_image)
         self._refresh_status()
@@ -118,7 +117,11 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self.set_title(
             self._saved_path.name if self._saved_path is not None else "Unsaved snip"
         )
-        self.set_detail(f"{self._image.width()} × {self._image.height()}")
+        self._show_size()
+
+    def _show_size(self) -> None:
+        size = self._canvas.kept_size
+        self.set_detail(f"{size.width()} × {size.height()}")
 
     def _build_body(self) -> None:
         body = QVBoxLayout(self.body)
@@ -137,18 +140,18 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._canvas.marksChanged.connect(self._on_edited)
         self._pages.addWidget(self._canvas)
 
-        self._dimension_badge = Badge(self._canvas)
+        self._canvas.resized.connect(self._place_overlays)
         self._zoom_badge = ZoomBadge(self._canvas)
         self._zoom_badge.zoomChanged.connect(self._on_zoom_changed)
 
     def _build_footer_contents(self) -> None:
         self.footer_bar = footer = ReviewFooter(self)
-        self._annotate_button = footer.edit_button
-        footer.path_label.clicked.connect(self.show_in_folder)
+        self.status = footer.status
+        footer.status.pathClicked.connect(self.show_in_folder)
+        footer.status.expired.connect(self._refresh_status)
         footer.open_button.clicked.connect(self.choose_file)
-        footer.edit_button.clicked.connect(self._toggle_annotating)
         footer.folder_button.clicked.connect(self.show_in_folder)
-        footer.save_button.clicked.connect(self.save)
+        footer.save_button.clicked.connect(self._save_document)
         footer.save_as_button.clicked.connect(self._choose_save_path)
         footer.copy_button.clicked.connect(self.copy)
 
@@ -194,64 +197,66 @@ class ReviewWindow(AnnotationTools, WinWindow):
         """
         self._has_image = has_image
         self._pages.setCurrentWidget(self._canvas if has_image else self._empty)
-        self.footer_bar.offer(has_image, self._saved_path)
-        self._dimension_badge.setVisible(has_image)
+        self._offer()
         self._zoom_badge.setVisible(has_image)
+        self._set_annotating(has_image)
+
+    def _offer(self) -> None:
+        self.footer_bar.offer(
+            self._has_image, has_file=self._has_image and self._saved_path is not None
+        )
 
     def _refresh_status(self) -> None:
-        win = tokens.Win
+        status = self.status
         if not self._has_image:
-            self.footer_bar.say("No image open", win.TEXT_MUTED)
+            status.say_plainly("No image open")
         elif self._dirty:
-            self.footer_bar.say("✎  Edited — not saved", win.WARN_FG)
+            status.say("Edited — not saved", ok=False)
         elif self._saved_path is not None:
-            self.footer_bar.say("✓  Saved", win.OK_STRONG)
+            status.say("Saved", ok=True)
         else:
-            self.footer_bar.say(
-                "Copied to the clipboard — not saved to disk.", win.TEXT_MUTED
-            )
-        self.footer_bar.show_path(self._saved_path, self._has_image)
+            status.say_plainly("Copied to the clipboard — not saved to disk.")
+        status.show_path(self._saved_path if self._has_image else None)
         self.documentChanged.emit()
 
     def _on_edited(self) -> None:
-        """Any change to the ink makes the window dirty -- the footer says
-        so, and Copy or Save As is what clears it again.
+        """Any change to the ink or the crop makes the window dirty -- the
+        footer says so, and Copy or Save is what clears it again.
         """
         self._dirty = True
+        self._show_size()
         self._refresh_status()
-        self._refresh_badges()
-
-    def _refresh_badges(self) -> None:
-        count = len(self._store)
-        marks = "" if count == 0 else (
-            "  ·  1 mark" if count == 1 else f"  ·  {count} marks"
-        )
-        self._dimension_badge.setText(
-            f"{self._image.width()} × {self._image.height()}{marks}"
-        )
-        # The canvas is the authority on what the zoom clamped to, so the
-        # badge follows it rather than the two keeping separate counts.
-        self._zoom_badge.set_zoom(self._canvas.zoom)
-        self._dimension_badge.adjustSize()
-        self._place_overlays()
 
     def _on_zoom_changed(self, percent: int) -> None:
         self._canvas.set_zoom(percent)
-        self._refresh_badges()
+        self._show_zoom()
+
+    def _show_zoom(self) -> None:
+        # The canvas is the authority on what the zoom clamped to, so the
+        # badge follows it rather than the two keeping separate counts.
+        self._zoom_badge.set_zoom(self._canvas.zoom)
+        self._place_overlays()
 
     def _place_overlays(self) -> None:
         inset_h, inset_v = tokens.WinMetric.REVIEW_BADGE_INSET
-        self._dimension_badge.move(inset_h, inset_v)
+        self._zoom_badge.adjustSize()
         self._zoom_badge.move(
             self._canvas.width() - inset_h - self._zoom_badge.width(), inset_v
         )
+        # A resize can arrive before the tools are built.
         if hasattr(self, "_bar"):
             self._place_bar()
+            self.hint.sync()
 
     # -- actions ---------------------------------------------------------
 
     def _copy_document(self) -> None:
-        self.copy()
+        if self._has_image:
+            self.copy()
+
+    def _save_document(self) -> None:
+        if self._has_image:
+            self.save()
 
     def copy(self) -> None:
         """Put the snip -- ink included -- on the clipboard, and clear the
@@ -264,10 +269,16 @@ class ReviewWindow(AnnotationTools, WinWindow):
         # directly: that helper also settles the clipboard and hands the
         # image to `wl-copy`, which is what makes a copy outlive the process
         # on Wayland.
-        output.copy_image_to_clipboard(self._canvas.rendered_image())
+        self._settle()
+        output.copy_image_to_clipboard(self._canvas.finished_image())
         self._dirty = False
         self._refresh_status()
         self._show_toast("copy", "Copied to clipboard")
+
+    def _settle(self) -> None:
+        """Whatever is half done to the picture is part of it."""
+        self._canvas.labels.commit()
+        self.crop_mode.apply()
 
     def save(self) -> Path | None:
         """Write back to the file this snip already came from, in that
@@ -308,15 +319,14 @@ class ReviewWindow(AnnotationTools, WinWindow):
         return self._write(path)
 
     def _write(self, path: Path) -> Path | None:
-        image = self._canvas.rendered_image()
+        self._settle()
+        image = self._canvas.finished_image()
         if not image.save(str(path), saving.image_format(path).upper()):
-            self.footer_bar.say(
-                f"Could not write {output.display_path(path)}", tokens.Win.ERR_FG
-            )
+            self.status.report(f"Could not write {output.display_path(path)}", ok=False)
             return None
         self._saved_path = path
         self._dirty = False
-        self.footer_bar.offer(self._has_image, path)
+        self._offer()
         self.set_title(path.name)
         self._refresh_status()
         self._show_toast("save", f"Saved to {output.display_path(path)}")
@@ -352,7 +362,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
                 self, "Could not open image", f"{path.name}: {reader.errorString()}"
             )
             return
-        self._set_annotating(False)
+        self._put_tools_away()
         self._image = image
         self._saved_path = path
         self._dirty = False
@@ -361,7 +371,8 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._has_image = True
         self._name_document()
         self._show_image_page(True)
-        self._refresh_badges()
+        self._bar.select_tool(tokens.SELECT_TOOL)
+        self._show_zoom()
         self._refresh_status()
 
     def _replace_store(self) -> None:
@@ -413,7 +424,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         super().resizeEvent(event)
         self._hide_menus()
         self._place_overlays()
-        self.footer_bar.fit_path()
+        self.status.fit()
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
         if any(url.isLocalFile() for url in event.mimeData().urls()):

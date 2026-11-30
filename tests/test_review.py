@@ -58,14 +58,14 @@ class TestStatusAndPath:
     def test_a_saved_snip_reads_saved(self, tmp_path):
         window = ReviewWindow(make_image(), saved_path=tmp_path / "shot.png")
 
-        assert "Saved" in window.footer_bar.status.text()
+        assert "Saved" in window.status.label.text()
 
     def test_a_copied_snip_says_it_is_not_on_disk(self):
         # The distinction that matters: a copied snip is one clipboard write
         # away from being gone.
         window = ReviewWindow(make_image())
 
-        assert "not saved" in window.footer_bar.status.text().lower()
+        assert "not saved" in window.status.label.text().lower()
 
     def test_paths_under_home_are_shown_relative_to_it(self):
         path = Path.home() / "Pictures" / "snipux" / "shot.png"
@@ -183,34 +183,9 @@ class TestZoomCluster:
         assert before != after
 
 
-class TestBadges:
-    def test_the_badge_carries_the_real_pixel_size(self):
-        window = ReviewWindow(make_image(1377, 936))
-
-        assert "1377 × 936" in window._dimension_badge.text()
-
-    def test_one_mark_is_singular(self):
-        window = ReviewWindow(make_image())
-        window._store.add(
-            shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
-        )
-
-        assert "1 mark" in window._dimension_badge.text()
-        assert "1 marks" not in window._dimension_badge.text()
-
-    def test_several_marks_are_plural(self):
-        window = ReviewWindow(make_image())
-        for _ in range(3):
-            window._store.add(
-                shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
-            )
-
-        assert "3 marks" in window._dimension_badge.text()
-
-    def test_no_marks_means_no_mark_clause_at_all(self):
-        window = ReviewWindow(make_image())
-
-        assert "mark" not in window._dimension_badge.text()
+class TestTheTitleSaysHowBigItIs:
+    def test_the_pictures_own_pixels(self):
+        assert "1377 × 936" in ReviewWindow(make_image(1377, 936)).title_detail.text()
 
 
 class TestAnnotateMode:
@@ -223,20 +198,14 @@ class TestAnnotateMode:
 
         assert isinstance(window._bar, FloatingBar)
 
-    def test_the_bar_is_hidden_until_annotate_is_pressed(self):
+    def test_the_tools_are_out_as_soon_as_there_is_a_picture(self):
         window = ReviewWindow(make_image())
-        assert not window._bar.isVisibleTo(window)
-
-        window._set_annotating(True)
 
         assert window._bar.isVisibleTo(window)
+        assert window._bar.active_tool == tokens.SELECT_TOOL
 
-    def test_the_button_becomes_done_editing(self):
-        window = ReviewWindow(make_image())
-
-        window._set_annotating(True)
-
-        assert window._annotate_button.text() == "Done editing"
+    def test_and_not_before(self):
+        assert ReviewWindow()._bar.isHidden()
 
     def test_there_is_no_capture_mode_chip(self):
         # Nothing left to capture, so the chip the overlay carries is absent
@@ -245,11 +214,11 @@ class TestAnnotateMode:
 
         assert not window._bar._chip.isVisibleTo(window._bar)
 
-    def test_the_trailing_action_is_done_not_save(self):
+    def test_crop_is_where_the_overlay_has_its_destination(self):
         # The footer already owns the exports.
         window = ReviewWindow(make_image())
 
-        assert window._bar._trailing == "done"
+        assert window._bar._trailing == "crop"
 
     def test_its_bar_does_not_drag(self):
         # The overlay's bar can be dragged (#50), because over a selection
@@ -282,7 +251,7 @@ class TestAnnotateMode:
             shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
         )
 
-        assert "Edited" in window.footer_bar.status.text()
+        assert "Edited" in window.status.label.text()
 
     def test_undo_and_redo_run_through_the_shared_store(self):
         window = ReviewWindow(make_image())
@@ -348,18 +317,6 @@ class TestImageCoordinates:
         assert canvas.zoom == high
 
 
-class TestEditLabel:
-    def test_the_button_says_edit_not_annotate(self):
-        assert ReviewWindow(make_image())._annotate_button.text() == "Edit"
-
-    def test_and_done_editing_while_editing(self):
-        window = ReviewWindow(make_image())
-
-        window._set_annotating(True)
-
-        assert window._annotate_button.text() == "Done editing"
-
-
 class TestCopyConfirms:
     def test_copy_shows_a_toast(self):
         # A word changing in the footer is not where anyone is looking when
@@ -381,8 +338,7 @@ class TestCopyConfirms:
 
 
 class TestToastClearsTheBar:
-    """Both wanted bottom centre, so the toast landed underneath the
-    floating bar and showed as a dark sliver poking out from it -- which
+    """A toast under the bar shows as a dark sliver poking out from it, which
     reads as a rendering fault rather than a message.
     """
 
@@ -392,7 +348,7 @@ class TestToastClearsTheBar:
         window.show()
         return window
 
-    def test_with_no_bar_it_uses_the_canvas_floor(self):
+    def test_it_uses_the_canvas_floor(self):
         window = self._window()
 
         window.copy()
@@ -418,7 +374,6 @@ class TestToastClearsTheBar:
         window.copy()
 
         assert not window._toast.geometry().intersects(popover)
-        assert window._toast.geometry().bottom() <= popover.top()
 
 
 class TestUndoWorksInTheEditor:
