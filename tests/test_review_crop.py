@@ -9,6 +9,8 @@ from PyQt6.QtTest import QTest
 
 from review_support import (
     _move,
+    _press,
+    _release,
     make_image,
     qapp,  # noqa: F401 - a fixture
 )
@@ -34,9 +36,11 @@ def _drag(window, start, end):
     """Between two points of the picture's own pixels."""
     canvas = window._canvas
     start, end = (canvas.to_widget(QPointF(*p)) for p in (start, end))
-    QTest.mousePress(canvas, Qt.MouseButton.LeftButton, pos=start.toPoint())
+    # Events of our own, because QTest's are at whole points and where the
+    # picture is need not be: it is centred in room the fonts decide.
+    canvas.mousePressEvent(_press(canvas, start.x(), start.y()))
     canvas.mouseMoveEvent(_move(canvas, end.x(), end.y()))
-    QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
+    canvas.mouseReleaseEvent(_release(canvas, end.x(), end.y()))
 
 
 def _crop(window, start=(101, 61), end=(300, 180)):
