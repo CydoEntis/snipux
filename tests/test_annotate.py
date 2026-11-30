@@ -718,7 +718,6 @@ class TestSelectingAMark:
         window = ReviewWindow(make_image())
         window.show()
         QTest.qWaitForWindowExposed(window)
-        window._toggle_annotating()
         yield window
         window.hide()
         window.deleteLater()
@@ -826,15 +825,13 @@ class TestSelectingAMark:
         window._store.undo()
         assert window._store.marks[0].start == QPointF(100, 100)
 
-    def test_escape_lets_go_before_it_puts_the_tools_away(self, window):
+    def test_escape_lets_go_of_it(self, window):
         self._box(window)
         self._click(window, 100, 180)
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
-        assert window._canvas.selected is None and window._canvas.is_annotating()
 
-        QTest.keyClick(window, Qt.Key.Key_Escape)
-        assert not window._canvas.is_annotating()
+        assert window._canvas.selected is None and window.isVisible()
 
     def test_the_popover_styles_the_mark_and_not_the_tool(self, window):
         self._box(window)

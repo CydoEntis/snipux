@@ -53,7 +53,6 @@ class Color:
     ICON_ACTIVE_BG  = "#ffffff"   # at 16% alpha
     ICON_ACTIVE_BG_ALPHA = 0.16
     ICON_DISABLED   = "#575b61"
-    ICON_NEUTRAL    = "#ccd1da"   # copy button, always enabled
     DANGER_BG       = "#c85050"   # at 22% alpha, clear-ink hover
     DANGER_BG_ALPHA = 0.22
     DANGER_FG       = "#f5a3a3"
@@ -525,10 +524,9 @@ class WinMetric:
     HIDE_TEXT_H      = 96         # its box: a handful of lines before it scrolls
 
     # Review window
-    REVIEW_IMG_BORDER = 1
-    REVIEW_IMG_RING   = 7        # rgba(255,255,255,.02) outer ring
-    REVIEW_BADGE_INSET = (16, 14) # h, v from the canvas corner
-    REVIEW_BAR_BOTTOM = 18        # floating bar above the canvas floor
+    REVIEW_BADGE_INSET = (16, 20) # h, v from the canvas corner
+    REVIEW_BAR_TOP    = 12        # the tools, under the top of the canvas
+    REVIEW_BAR_GAP    = 14        # the picture, clear of what is over the canvas
     REVIEW_FOOTER_PAD = (13, 16)
     ZOOM_STEPS        = (60, 160, 20)  # min, max, step
 
@@ -1165,7 +1163,7 @@ class PlayerMetric:
     # Video frame on the workspace
     FRAME_BORDER     = 1
     FRAME_RING       = 7           # rgba(255,255,255,.02)
-    BADGE_INSET      = (16, 14)
+    BADGE_INSET      = (16, 20)
     ZOOM_STEPS       = (60, 160, 20)
     PLAY_OVERLAY_D   = 74          # centre play badge while paused
 
@@ -1183,7 +1181,6 @@ class PlayerMetric:
     LANE_BAR_H       = 8
     CROP_HANDLE      = 10
     CROP_REACH       = 12          # how near a press has to be to take one
-    CROP_FLOOR_GAP   = 22          # the picture, clear of the transport
     MIN_CROP_PX      = 16          # of the video's own pixels
     MIN_SPAN_S       = 0.1         # the least a mark's time can be dragged to
     LANE_GRAB        = 7           # either side of an edge of the bar
@@ -1201,7 +1198,6 @@ class PlayerMetric:
     MIN_RANGE_S      = 0.5
 
     ROW_BTN_H        = 26          # Start here / End here / Reset
-    ACTION_BTN_H     = 36          # footer buttons
     ACTION_RADIUS    = 9
     SPLIT_CARET_W    = 24
 

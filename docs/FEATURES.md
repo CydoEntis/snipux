@@ -60,6 +60,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       open and recent files as thumbnails beside it (#107): `snipux FILE` by
       type, `--editor`, Open… and drag-and-drop, a launcher entry and "Open
       with" on Linux and Windows
+- [x] `done` The same tools, in the same place, for a screenshot and a recording,
+      with nothing to press first; crop a screenshot too
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 

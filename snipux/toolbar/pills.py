@@ -1,5 +1,4 @@
-"""The bar's two labelled pills: the capture-mode chip and the review window's
-Done."""
+"""The bar's labelled pill: the capture-mode chip."""
 
 from __future__ import annotations
 
@@ -26,26 +25,3 @@ def capture_chip() -> _PillButton:
     )
     chip.setFixedHeight(design.tokens.BarMetric.BTN)
     return chip
-
-
-def done_button() -> _PillButton:
-    """The review window's primary action, `Done`: its footer already
-    owns the exports.
-
-    It leads the bar rather than trailing it, and carries the accent --
-    the one control in the bar that may.
-    """
-    metric = design.tokens.BarMetric
-    button = _PillButton(
-        "check",
-        "Done",
-        icon_size=metric.SPLIT_ICON,
-        text_color=design.bar_color("ACCENT_FG"),
-        bg_color=design.bar_color("ACCENT"),
-        icon_after=False,
-        pad_left=metric.SPLIT_PAD_H,
-        pad_right=metric.SPLIT_PAD_H,
-        tooltip="Done",
-    )
-    button.setFixedHeight(metric.BTN)
-    return button

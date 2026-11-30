@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ...design import tokens
 from ...winchrome import mono_font
-from ..colours import rgba
+from ...annotate.colours import rgba
 from ..times import format_clock, format_timecode
 from .button import BarButton
 

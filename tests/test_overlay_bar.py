@@ -49,14 +49,13 @@ class TestFloatingBarComposition:
         assert bar._chip.isHidden()
         assert bar._redo_button.isHidden()
 
-    def test_the_review_windows_bar_keeps_its_destination_pair(self):
+    def test_the_review_windows_bar_has_crop_where_the_destination_is(self):
         # Its footer already owns the exports, so a split button on the bar
-        # above them would be two answers to one question.
-        bar = FloatingBar(trailing="done")
+        # would be two answers to one question.
+        bar = FloatingBar(trailing="crop")
 
         assert bar._action is None
-        assert bar._copy_button is not None
-        assert bar._save_button is not None
+        assert bar._crop_button is not None
 
     def test_slots_run_in_the_handoffs_order(self):
         # A gradient of consequence, never reordered: muscle memory is the
@@ -88,7 +87,7 @@ class TestFloatingBarComposition:
         assert lefts == sorted(set(lefts))
 
     def test_the_review_windows_bar_adds_only_its_chip_and_redo(self):
-        bar = FloatingBar(trailing="done")
+        bar = FloatingBar(trailing="crop")
 
         assert len(bar.findChildren(_Divider)) == 4
         assert not bar._redo_button.isHidden()
@@ -151,12 +150,11 @@ class TestFloatingBarComposition:
         # exports and a second control would be two answers to one
         # question.
         assert bar._action is not None
-        assert bar._copy_button is None
+        assert bar._crop_button is None
 
-        review_bar = FloatingBar(trailing="done")
+        review_bar = FloatingBar(trailing="crop")
         assert review_bar._action is None
-        assert review_bar._copy_button is not None
-        assert review_bar._save_button is not None
+        assert review_bar._crop_button is not None
 
     def test_bar_is_not_painted_inside_overlaywindows_paintevent(self):
         # The acceptance criterion's other half: OverlayWindow's own paint
@@ -203,18 +201,6 @@ class TestPillButtonLabelWidth:
                 f"{label!r} asked for {hint}px but was only granted {granted}px"
             )
             assert bar._chip._text_label.text() == label
-
-    def test_save_button_shows_the_full_word_alongside_its_icon(self):
-        # The review window's bar, which still has one. The overlay's
-        # destination is a split button and measured separately.
-        bar = FloatingBar(trailing="done")
-        bar.resize(bar.sizeHint())
-        bar.grab()
-
-        granted, hint = self._granted_vs_hint(bar._save_button._text_label)
-
-        assert bar._save_button._text_label.text() == "Done"
-        assert granted >= hint
 
     def test_a_clipped_label_would_fail_this_measurement(self):
         # Proves the measurement above actually bites: pinning the label to
@@ -267,7 +253,7 @@ class TestPillButtonLabelWidth:
         # The review window's bar: the overlay's carries no mode chip,
         # since the handoff's post-selection bars have no mode control and
         # Space reopens the chooser instead.
-        bar = FloatingBar(trailing="done")
+        bar = FloatingBar(trailing="crop")
         bar.resize(bar.sizeHint())
         bar.grab()
         narrow_chip_right = bar._chip.geometry().right()
@@ -318,7 +304,7 @@ class TestCaptureChipResizesOnModeChange:
             assert bar._chip._text_label.text() == label
 
     def test_set_capture_mode_grows_the_bar_for_a_longer_label(self):
-        bar = FloatingBar(trailing="done")
+        bar = FloatingBar(trailing="crop")
         bar.resize(bar.sizeHint())
         bar.grab()
         narrow_width = bar.width()

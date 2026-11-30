@@ -44,7 +44,6 @@ class TestDrawingOnARecording:
         window.show()
         window.state.duration = window.state.end = 10.0
         window.canvas.set_frame(_picture())
-        window._annotate_button.click()
         QApplication.processEvents()
         return window
 
@@ -72,23 +71,53 @@ class TestDrawingOnARecording:
 
         self._drag(window, "rect", (10, 10), (60, 40))
         QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
-                         pos=window.canvas.video_rect().center().toPoint())
+                         pos=window.canvas.picture_rect().center().toPoint())
 
         assert played == []
 
-    def test_with_the_tools_put_away_a_click_plays_again(self, window, monkeypatch):
+    def _click(self, window, at):
+        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
+                         pos=window.canvas.to_widget(QPointF(*at)).toPoint())
+
+    def test_a_click_on_nothing_with_select_plays(self, window, monkeypatch):
         played = []
         monkeypatch.setattr(window.playback.player, "play", lambda: played.append(True))
-        window._bar.saveRequested.emit()
 
-        QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
-                         pos=window.canvas.video_rect().center().toPoint())
+        self._click(window, (50, 30))
 
         assert played == [True]
-        assert window._bar.isHidden()
+
+    def test_a_click_on_a_mark_or_to_let_go_of_one_does_not(self, window, monkeypatch):
+        played = []
+        monkeypatch.setattr(window.playback.player, "play", lambda: played.append(True))
+        window._store.add(_mark(Blackout, (10, 10), (40, 40)))
+
+        self._click(window, (20, 20))
+        assert window.canvas.selected is not None
+        self._click(window, (80, 50))
+        assert window.canvas.selected is None
+
+        assert played == []
+
+    def test_a_click_that_closes_a_menu_does_not(self, window, monkeypatch):
+        played = []
+        monkeypatch.setattr(window.playback.player, "play", lambda: played.append(True))
+        window.bar_menus.toggle_family("shapes")
+
+        self._click(window, (50, 30))
+
+        assert played == [] and window.bar_menus.families["shapes"].isHidden()
+
+    def test_drawing_stops_it_on_the_frame_drawn_on(self, window, monkeypatch):
+        paused = []
+        monkeypatch.setattr(window.playback.player, "pause", lambda: paused.append(True))
+
+        self._drag(window, "rect", (10, 10), (60, 40))
+
+        assert paused
 
     def test_the_bars_cover_none_of_the_picture(self, window):
-        picture = window.canvas.video_rect().toAlignedRect()
+        picture = window.canvas.picture_rect().toAlignedRect()
 
         assert not picture.isEmpty()
         assert not picture.intersects(window._bar.geometry())
@@ -97,7 +126,6 @@ class TestDrawingOnARecording:
 
     def test_the_marks_are_painted_on_every_frame(self, window):
         window._store.add(_mark(Blackout))
-        window._bar.saveRequested.emit()
 
         for colour in ("#ffffff", "#00ff00"):
             window.canvas.set_frame(_picture(colour))
@@ -111,10 +139,9 @@ class TestDrawingOnARecording:
         self._drag(window, "rect", (10, 10), (60, 40))
         assert window.has_unsaved_work
         assert "Unsaved edits" in window.pending_label.text()
-        assert "1 mark" in window.overlays.size_badge.text()
 
         QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
-        assert not window._store and "mark" not in window.overlays.size_badge.text()
+        assert not window._store
 
     def test_the_export_has_the_marks_and_a_name_of_its_own(self, window):
         mark = _mark(Rectangle)
@@ -130,7 +157,7 @@ class TestDrawingOnARecording:
     def test_a_label_still_being_typed_is_exported(self, window):
         window._bar.select_tool("text")
         QTest.mouseClick(window.canvas, Qt.MouseButton.LeftButton,
-                         pos=window.canvas.video_rect().center().toPoint())
+                         pos=window.canvas.picture_rect().center().toPoint())
         window.canvas.labels.editor.field.setText("here")
 
         window.exporting.run()
@@ -188,9 +215,9 @@ class TestDrawingOnARecording:
 
         assert not window._store and not window._store.can_undo
         assert not window.has_unsaved_work
-        assert not window.canvas.is_annotating() and window._bar.isHidden()
+        assert window._bar.active_tool == tokens.SELECT_TOOL
 
-    def test_the_letters_are_the_tools_while_drawing(self, window):
+    def test_the_letters_are_the_tools_and_shift_makes_them_the_clips(self, window):
         window.state.position = 4.0
 
         QTest.keyClick(window, Qt.Key.Key_O)
@@ -199,19 +226,27 @@ class TestDrawingOnARecording:
         assert window._bar.active_tool == "eyedropper"
         assert (window.state.start, window.state.end) == (0.0, 10.0)
 
-    def test_the_tools_keys_do_nothing_until_they_are_out(self, window):
-        window._bar.saveRequested.emit()
-
-        QTest.keyClick(window, Qt.Key.Key_R)
+        QTest.keyClick(window, Qt.Key.Key_I, Qt.KeyboardModifier.ShiftModifier)
         QTest.keyClick(window, Qt.Key.Key_M)
+        assert window.state.start == 4.0 and window.edit.muted
+        assert window._bar.active_tool == "eyedropper"
 
-        assert window._bar.active_tool == tokens.SELECT_TOOL
-        assert window.edit.muted
+    def test_escape_puts_the_tool_down_and_leaves_the_window(self, window):
+        window._bar.select_tool("rect")
 
-    def test_escape_puts_the_tools_away_and_leaves_the_window(self, window):
         QTest.keyClick(window, Qt.Key.Key_Escape)
 
-        assert not window.canvas.is_annotating() and window.isVisible()
+        assert window._bar.active_tool == tokens.SELECT_TOOL and window.isVisible()
+
+    def test_ctrl_c_and_ctrl_s_are_the_footers(self, window, monkeypatch):
+        done = []
+        monkeypatch.setattr(window.exporting, "copy_file", lambda: done.append("copy"))
+        monkeypatch.setattr(window.exporting, "run", lambda: done.append("export"))
+
+        QTest.keyClick(window, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+
+        assert done == ["copy", "export"]
 
 
 class TestWhenAMarkIsThere:
@@ -224,7 +259,6 @@ class TestWhenAMarkIsThere:
         window.state.duration = window.state.end = 10.0
         window.state.fps = 30.0
         window.canvas.set_frame(_picture(), 4.0)
-        window._annotate_button.click()
         QApplication.processEvents()
         return window
 
@@ -336,10 +370,10 @@ class TestWhenAMarkIsThere:
         assert stepped == [-1, 1]
         assert window._store.marks[0].start == mark.start + QPointF(1, 0)
 
-    def test_the_lane_is_there_for_as_long_as_the_tools_are(self, window):
+    def test_the_lane_is_there_for_as_long_as_there_is_a_recording(self, window):
         assert window.rail.height() == tokens.PlayerMetric.RAIL_H + tokens.PlayerMetric.LANE_H
 
-        window._annotate_button.click()
+        window._show_video_page(False)
 
         assert window.rail.height() == tokens.PlayerMetric.RAIL_H
 

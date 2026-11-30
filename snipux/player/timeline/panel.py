@@ -1,4 +1,4 @@
-"""The panel: three rows of buttons, one at a time, and the rail under them."""
+"""The panel: two rows of buttons, one at a time, and the rail under them."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from ...winchrome import ui_font
 from ..rail import TimelineRail
 from ..trim import TrimState
 from .readout import TrimReadout
-from .rowbutton import RowButton
+from ...annotate import RowButton
 
 _M = tokens.PlayerMetric
 
@@ -38,14 +38,13 @@ class TimelinePanel(QWidget):
         self._make_heading()
         self._trim_row = self._make_trim_row()
         self._mark_row = self._make_mark_row()
-        self._crop_row = self._make_crop_row()
         self.readout = TrimReadout()
         row = QHBoxLayout()
         row.setSpacing(10)
         row.addWidget(self._heading)
         for button in self._trim_row:
             row.addWidget(button)
-        for button in (*self._mark_row, *self._crop_row):
+        for button in self._mark_row:
             button.hide()
             row.addWidget(button)
         row.addWidget(self.readout, 1)
@@ -59,8 +58,8 @@ class TimelinePanel(QWidget):
         )
 
     def _make_trim_row(self) -> tuple[RowButton, ...]:
-        self.mark_in_button = RowButton("Start here", "I", edge="left")
-        self.mark_out_button = RowButton("End here", "O", edge="right")
+        self.mark_in_button = RowButton("Start here", "Shift+I", edge="left")
+        self.mark_out_button = RowButton("End here", "Shift+O", edge="right")
         self.cut_button = RowButton("Cut from here", "X", fits="Cut to here")
         self.cut_button.setToolTip(
             "Leave a piece out of the middle: from here, and then to here"
@@ -78,19 +77,9 @@ class TimelinePanel(QWidget):
         self.show_always_button = RowButton("Whole clip", flat=True)
         return self.show_from_button, self.show_to_button, self.show_always_button
 
-    def _make_crop_row(self) -> tuple[RowButton, ...]:
-        self.crop_done_button = RowButton("Crop", "Enter", edge="left")
-        self.crop_whole_button = RowButton("Whole picture", flat=True)
-        self.crop_cancel_button = RowButton("Cancel", "Esc", flat=True)
-        return self.crop_done_button, self.crop_whole_button, self.crop_cancel_button
-
-    def show_row(self, *, marking: bool, cropping: bool) -> None:
-        self._heading.setText("CROP" if cropping else "MARK" if marking else "TRIM")
-        for row, shown in (
-            (self._trim_row, not marking and not cropping),
-            (self._mark_row, marking),
-            (self._crop_row, cropping),
-        ):
+    def show_row(self, *, marking: bool) -> None:
+        self._heading.setText("MARK" if marking else "TRIM")
+        for row, shown in ((self._trim_row, not marking), (self._mark_row, marking)):
             for button in row:
                 button.setVisible(shown)
 

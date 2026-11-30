@@ -7,9 +7,10 @@ from pathlib import Path
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from .. import output
+from ..annotate import FooterStatus
+from ..annotate.crop import CropMode
 from ..design import tokens
 from .canvas import VideoCanvas
-from .cropping import CropMode
 from .edit import Edit
 from .export import (
     FfmpegExporter,
@@ -20,7 +21,6 @@ from .export import (
     system_ffmpeg,
 )
 from .export.base import Export
-from .footer.status import FooterStatus
 from .playback import Playback
 
 

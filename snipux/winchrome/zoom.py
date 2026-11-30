@@ -54,7 +54,7 @@ class ZoomBadge(QWidget):
     """The canvas's top-right zoom cluster: minus / percentage / plus,
     `WinMetric.ZOOM_STEPS` (60-160% in steps of 20).
 
-    This was a plain `Badge` -- the "−" and "+" were characters inside one
+    This was a plain label -- the "−" and "+" were characters inside one
     QLabel's text with nothing behind them. `ImageCanvas.set_zoom()` was
     fully implemented, clamping to the same range and rescaling the marks
     along with the image, and *nothing in the app ever called it*: the

@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen
 
 from ...design import tokens
 from ...winchrome import mono_font
-from ..colours import rgba
+from ...annotate.colours import rgba
 from ..times import format_clock, format_timecode
 from .cuts import RailCuts
 from .film import Film

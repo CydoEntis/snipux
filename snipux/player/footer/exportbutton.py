@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QWidget
 from ... import design
 from ...design import tokens
 from ...winchrome import ui_font
-from ..colours import rgba
+from ...annotate.colours import rgba
 
 _M = tokens.PlayerMetric
 
@@ -31,7 +31,7 @@ class SplitExportButton(QWidget):
         super().__init__(parent)
         self._face = "Export MP4"
         self._hover = ""
-        self.setFixedHeight(_M.ACTION_BTN_H)
+        self.setFixedHeight(tokens.WinMetric.FOOTER_BTN_H)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
         self._fit_width()

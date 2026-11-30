@@ -101,7 +101,7 @@ snipux/
   marks/        the ink store, undo/redo, tool styles, strokes. No widgets
   labeleditor.py  the text box a label is typed in
   markedit.py   what can be done to a mark after it is drawn
-  annotate/     drawing on a document in a window: the ink canvas, its tools
+  annotate/     drawing on a document in a window: the canvas, crop/, its tools
                 and the bar over it, which review and player both build
   editor/       the one editor window: its files, thumbnails and pages
   review/       the image editor, a page of that window

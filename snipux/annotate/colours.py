@@ -1,4 +1,4 @@
-"""The player's colours, as Qt has them."""
+"""A token's colour, as Qt has it."""
 
 from __future__ import annotations
 

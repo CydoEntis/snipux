@@ -1,11 +1,14 @@
 """The keys of a window with `AnnotationTools`: undo and redo, Escape's
-stages, the selected mark's, and the bar's own."""
+stages, the selected mark's, the crop's, and the bar's own."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtGui import QKeySequence
+
+from ..design import tokens
 
 if TYPE_CHECKING:
     from .canvas import InkCanvas
@@ -27,11 +30,22 @@ _STEPS = {
     Qt.Key.Key_Up: QPointF(0, -1), Qt.Key.Key_Down: QPointF(0, 1),
 }
 
+_CROPPING = {
+    Qt.Key.Key_Escape: lambda window: window.crop_mode.cancel(),
+    Qt.Key.Key_Return: lambda window: window.crop_mode.apply(),
+    Qt.Key.Key_Enter: lambda window: window.crop_mode.apply(),
+}
+
 
 def handle_tool_key(window: AnnotationTools, event) -> bool:
     """Whether `event` was one of these keys."""
     typing = window._canvas.labels.is_active()
     key, modifiers = event.key(), event.modifiers()
+    if window._canvas.crop.is_active() and key in _CROPPING:
+        _CROPPING[key](window)
+        return True
+    if not typing and _handle_document_key(window, event):
+        return True
     # A label being typed keeps its own Ctrl+Z, which undoes typing.
     history = None if typing else _HISTORY.get((key, modifiers))
     if history is not None:
@@ -53,9 +67,19 @@ def handle_tool_key(window: AnnotationTools, event) -> bool:
     )
 
 
+def _handle_document_key(window: AnnotationTools, event) -> bool:
+    if event.matches(QKeySequence.StandardKey.Copy):
+        window._copy_document()
+    elif event.matches(QKeySequence.StandardKey.Save):
+        window._save_document()
+    else:
+        return False
+    return True
+
+
 def _escape(window: AnnotationTools, typing: bool) -> bool:
     """Abandon a label being typed, then close a menu, then let go of the
-    selected mark, then leave edit mode -- the same staged retreat the
+    selected mark, then put the tool down -- the same staged retreat the
     overlay offers, so a half-typed label never costs the window.
     """
     canvas = window._canvas
@@ -65,8 +89,8 @@ def _escape(window: AnnotationTools, typing: bool) -> bool:
         pass
     elif canvas.selected is not None:
         canvas.selection.select(None)
-    elif canvas.is_annotating():
-        window._set_annotating(False)
+    elif canvas.is_annotating() and not canvas.is_selecting():
+        window._bar.select_tool(tokens.SELECT_TOOL)
     else:
         return False
     return True

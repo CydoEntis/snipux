@@ -116,12 +116,16 @@ joined, by the sample. Qt's exporters drop the frames as they are decoded, and
 ## 8. The player draws
 
 The handoff's player plays, trims, mutes and exports. It also has the image
-editor's Edit button now, and the same bar (`annotate.py`), over the transport.
-The picture shrinks to stay clear of both while the bar is out, and the pause
-dim and badge stay off what is being drawn on.
+editor's tools now (`annotate/`), at the top of the canvas and out for as long
+as a recording is. The picture stays clear of them and of the transport. The
+pause dim and badge show only with Select and nothing drawn. A press with a
+drawing tool pauses; with Select, one on nothing plays. The tools have the
+letters, so the trim's and the loop's are with Shift.
+
+The corner badge with the size is gone, for the tools' room: the title says it.
 
 A mark is on the whole clip, or on a part of it: its `span`, in seconds of the
-file. While the tools are out there is a lane under the rail with every mark's
+file. There is a lane under the rail with every mark's
 time in it, and the selected mark's can be dragged by its ends; the row over the
 rail is that mark's then, in place of the trim's. A span starts and ends between
 frames, so nothing that compares a frame's time with it has to agree on the
@@ -132,9 +136,9 @@ stretch `ObscuringShape.apply` does, each only while it is there (`ink_layers`, 
 
 ## 9. The picture can be cropped
 
-The footer has a Crop button after Edit. While cropping the canvas shows the
-whole picture with a frame and eight handles on it, and the row over the rail is
-the crop's, as it is a mark's while one is selected; `Enter` applies it and `Esc`
+Crop is the first of the tools, for a screenshot too. While cropping the canvas
+shows the whole picture with a frame and eight handles on it, and the crop's own
+bar is in the tools' place; `Enter` applies it and `Esc`
 does not. After that the canvas shows only what is kept.
 
 A crop is in whole pixels of the video and even ones, since the colour is kept
