@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import threading
@@ -147,10 +148,21 @@ def keep_after_quit(mime_type: str, encode: Callable[[], bytes]) -> None:
                 ["wl-copy", "--type", mime_type],
                 check=True,
                 timeout=WL_COPY_TIMEOUT_SECONDS,
+                env=_off_the_disk(),
             ),
             owned=QGuiApplication.clipboard().ownsClipboard(),
         )
     )
+
+
+def _off_the_disk() -> dict[str, str]:
+    """`wl-copy` keeps what it holds in a file in its temporary folder, which
+    may be on disk and outlast a power cut. The session's runtime folder is in
+    memory."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not os.path.isdir(runtime):
+        return dict(os.environ)
+    return {**os.environ, "TMPDIR": runtime}
 
 
 def _pipe_to_wl_copy(run: Callable[..., object], data: bytes) -> None:

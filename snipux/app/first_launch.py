@@ -96,7 +96,7 @@ def _optional_jobs() -> list[str]:
     if record is not None and platform.current.record_shortcut_problem is None:
         jobs.append(f"{setup_desktop.human_shortcut(record)} a recording")
     if history is not None and platform.current.history_shortcut_problem is None:
-        jobs.append(f"{setup_desktop.human_shortcut(history)} shows the clothesline")
+        jobs.append(f"{setup_desktop.human_shortcut(history)} shows your recents")
     return jobs
 
 
@@ -165,5 +165,5 @@ def _shortcut_problems() -> dict[str, str | None]:
     return {
         "shortcut": platform.current.shortcut_problem,
         "record shortcut": platform.current.record_shortcut_problem,
-        "clothesline shortcut": platform.current.history_shortcut_problem,
+        "recents shortcut": platform.current.history_shortcut_problem,
     }

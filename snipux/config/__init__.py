@@ -44,9 +44,11 @@ from .interface import (
     load_bar_position,
     load_editor_sidebar,
     load_hints_enabled,
+    load_recents_style,
     save_bar_position,
     save_editor_sidebar,
     save_hints_enabled,
+    save_recents_style,
 )
 from .optional_shortcut import is_shortcut_off
 from .record_shortcut import (

@@ -93,7 +93,7 @@ class TestOnGnome:
 
         message = setup_desktop.bind_gnome_shortcut(EXEC, action=HISTORY)
 
-        assert "the clothesline shortcut was not bound" in message
+        assert "the recents shortcut was not bound" in message
         assert not any(call[1] == "set" for call in store.calls)
 
     def test_the_record_shortcut_ignores_only_the_slots_bound_after_it(self, monkeypatch, store):
@@ -158,7 +158,7 @@ class TestOnWindows:
         current.bind_shortcut()
         current.bind_record_shortcut()
 
-        assert current.bind_history_shortcut() == "Bound Control+Alt+H to show the clothesline."
+        assert current.bind_history_shortcut() == "Bound Control+Alt+H to show your recents."
         assert [(id_, vk) for id_, _mod, vk in user32.registered] == [
             (hotkey.SNIP_HOTKEY_ID, ord("S")),
             (hotkey.RECORD_HOTKEY_ID, ord("R")),
@@ -180,7 +180,7 @@ class TestOnWindows:
         current.bind_history_shortcut()
         setup_desktop.save_history_shortcut(None)
 
-        assert current.bind_history_shortcut() == "The clothesline shortcut is off."
+        assert current.bind_history_shortcut() == "The recents shortcut is off."
         assert user32.unregistered == [hotkey.HISTORY_HOTKEY_ID]
 
     def test_its_press_is_told_from_the_others(self):
@@ -241,7 +241,7 @@ class TestWhatTheFirstLaunchSays:
 
         assert (
             "Control+Alt+S starts a snip, Control+Alt+R a recording and "
-            "Control+Alt+H shows the clothesline."
+            "Control+Alt+H shows your recents."
         ) in said[0]
 
     def test_one_that_could_not_be_bound_is_named(self, said, monkeypatch):
@@ -249,8 +249,8 @@ class TestWhatTheFirstLaunchSays:
 
         self.announce()
 
-        assert "shows the clothesline" not in said[0]
-        assert said[0].endswith("Its clothesline shortcut is not bound: It is taken.")
+        assert "shows your recents" not in said[0]
+        assert said[0].endswith("Its recents shortcut is not bound: It is taken.")
 
 
 @pytest.mark.usefixtures("gnome_conflict_check")
@@ -268,7 +268,7 @@ class TestInSettings:
         window._save()
 
         assert setup_desktop.load_history_shortcut(tmp_path) is None
-        assert "still opens from the tray" in window.capture_pane._history_conflict.text()
+        assert "still open from the tray" in window.capture_pane._history_conflict.text()
 
     @pytest.mark.parametrize("taken", ["Control+Alt+S", "Control+Alt+R"])
     def test_save_refuses_another_shortcuts_key(self, tmp_path, monkeypatch, taken):
@@ -281,5 +281,5 @@ class TestInSettings:
 
         window._save()
 
-        assert len(warnings) == 1 and "the clothesline" in warnings[0]
+        assert len(warnings) == 1 and "showing recents" in warnings[0]
         assert setup_desktop.load_history_shortcut(tmp_path) == "Control+Alt+H"

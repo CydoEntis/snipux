@@ -1,4 +1,4 @@
-"""One thing taken off the line and looked at."""
+"""One thing picked out and looked at."""
 
 from __future__ import annotations
 
@@ -125,7 +125,7 @@ class _Words(QPlainTextEdit):
         super().__init__(text)
         self.setReadOnly(True)
         self.setMaximumWidth(WORDS_MAX_W)
-        # The keys are the line's.
+        # The keys are the overlay's.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setFont(ui_font(14.0, 400))
         win = tokens.Win

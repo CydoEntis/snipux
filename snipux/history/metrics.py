@@ -1,4 +1,5 @@
-"""The clothesline's own measurements, in logical pixels, and its colours."""
+"""The clothesline's and the stack's measurements, in logical pixels, and their
+colours and words."""
 
 from ..design import tokens
 
@@ -23,10 +24,23 @@ PEG_OVERLAP = 12            # how far down the card the peg holds
 GAP = 0
 EDGE = 48                   # the line's first and last card, off the screen's edge
 
+# The stack.
+STACK_W = 320
+STACK_EDGE = 8              # off the screen's edges
+STACK_PAD = 14
+STACK_GAP = 10
+STACK_HEAD_H, STACK_FOOT_H = 48, 36
+STACK_PICTURE_MAX_H = 190
+# Only there to be clicked on: the desktop beside the stack stays easy to see.
+STACK_SCRIM_ALPHA = 0.25
+
 # The big view.
 VIEW_MARGIN = 72
 VIEW_GAP = 18
 WORDS_MAX_W = 820
+
+EMPTY = "Nothing here yet. What you copy or save with Snipux shows up here."
+HINT = "Click to look    Ctrl+C copy    Del delete    Esc close"
 
 # The dark behind it all, lighter than the snip's: what is on the line is the
 # thing to look at, but the desktop should still be there.

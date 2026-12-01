@@ -18,9 +18,9 @@ VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 # Path -> (the file's mtime when the thumbnail was made, the thumbnail),
 # least recently used first. Bounded: a session runs for days, and one entry
 # per save ever made is ~1 MB each that nothing would ever ask for again. The
-# Recent list is five long (`setup_desktop.RECENT_CAPTURES_MAX`); the slack
-# is for files edited in place and a panel open while a save lands.
-_THUMBNAIL_CACHE_MAX = 16
+# Recent list is twenty long (`setup_desktop.RECENT_CAPTURES_MAX`); the slack
+# is for files edited in place and copied ones.
+_THUMBNAIL_CACHE_MAX = 32
 _thumbnails: OrderedDict[Path, tuple[int, QImage | None]] = OrderedDict()
 # `ThumbnailWarmup` fills the cache from its own thread.
 _thumbnails_lock = threading.Lock()

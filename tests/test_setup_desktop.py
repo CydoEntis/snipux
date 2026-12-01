@@ -435,7 +435,7 @@ class TestStartingWithTheSession:
 
     def test_the_recent_toggle_names_the_real_number(self):
         label = {row[0]: row[1] for row in tokens.TRAY_TOGGLES}["recent"]
-        assert f"last {setup_desktop.RECENT_CAPTURES_MAX} " in label
+        assert f"last {tokens.TRAY_SAVES} " in label
 
 
 class TestEditorEntries:

@@ -1,21 +1,29 @@
-"""The clothesline: opening it, and keeping it current."""
+"""What was copied and saved, on screen: opening it, and keeping it current."""
 
 from __future__ import annotations
 
-from snipux import history
+from snipux import history, setup_desktop
 from snipux.app.recents.actions import EntryActions
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.saves import RecentSaves
+from snipux.app.tray.icon import TrayIcon
 
 
-class Clothesline:
+class ShownRecents:
     """The one overlay, while it is open."""
 
-    def __init__(self, copies: RecentCopies, saves: RecentSaves, actions: EntryActions):
+    def __init__(
+        self,
+        tray: TrayIcon,
+        copies: RecentCopies,
+        saves: RecentSaves,
+        actions: EntryActions,
+    ):
+        self._tray = tray
         self._copies = copies
         self._saves = saves
         self._actions = actions
-        self.overlay: history.ClotheslineOverlay | None = None
+        self.overlay: history.RecentsOverlay | None = None
         saves.changed.connect(self.refresh)
 
     def open(self) -> None:
@@ -24,11 +32,13 @@ class Clothesline:
             self.overlay.raise_()
             self.overlay.activateWindow()
             return
-        overlay = history.ClotheslineOverlay(self._copies.live(), self._saves.existing())
+        overlay = history.RecentsOverlay(
+            self._copies.live(), self._saves.existing(), setup_desktop.load_recents_style()
+        )
         overlay.acted.connect(self._on_acted)
         overlay.destroyed.connect(self._forget)
         self.overlay = overlay
-        overlay.show_over_active_screen()
+        overlay.show_over_active_screen(self._tray.qt.geometry())
 
     def toggle(self) -> None:
         """What its shortcut means: put it up, or away if it is up."""

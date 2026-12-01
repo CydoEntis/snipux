@@ -1,7 +1,8 @@
-"""Putting the clothesline up over the monitor in use."""
+"""Putting the recents up over the monitor in use."""
 
 from __future__ import annotations
 
+from PyQt6.QtCore import QRect
 from PyQt6.QtGui import QCursor, QGuiApplication, QScreen
 from PyQt6.QtWidgets import QWidget
 
@@ -13,6 +14,19 @@ def screen_in_use() -> QScreen | None:
     focused = platform.current.active_screen_geometry()
     point = QCursor.pos() if focused is None else focused.center()
     return QGuiApplication.screenAt(point) or QGuiApplication.primaryScreen()
+
+
+def room_on(screen: QScreen) -> QRect:
+    """What panels and taskbars leave of it, in its own logical pixels."""
+    return screen.availableGeometry().translated(-screen.geometry().topLeft())
+
+
+def is_left_of(tray: QRect, screen: QRect) -> bool:
+    """Whether the tray is on the left half of `screen`. One that is not on it,
+    or not known, is on the right, where it mostly is."""
+    if tray.isEmpty() or not screen.contains(tray.center()):
+        return False
+    return tray.center().x() < screen.center().x()
 
 
 def show_over(widget: QWidget, screen: QScreen | None) -> None:
