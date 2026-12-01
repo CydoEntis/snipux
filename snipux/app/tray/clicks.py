@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QSystemTrayIcon
 
 
 class TrayClicks(QObject):
-    """One click asks for the clothesline, two for Settings.
+    """One click asks for the recents, two for Settings.
 
     Windows reports a double click as `Trigger` then `DoubleClick`, so the
     single click waits out the double-click interval first: acted on at once,

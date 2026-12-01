@@ -15,12 +15,12 @@ from PyQt6.QtGui import QImage
 # screenshot can carry a password or a private message, and writing every
 # copy to disk without being asked would keep it long after the user
 # thought it was gone. Quitting snipux forgets all of it.
-COPY_HISTORY_MAX = 10
+COPY_HISTORY_MAX = 30
 # And no more pixels than this, whatever the count. Each picture is kept at
-# full resolution -- 33 MB for a 4K desktop, 59 MB for a 5K one -- so ten of
-# them was most of a gigabyte held until quit. This is room for a few
-# full-desktop copies or a great many ordinary region snips.
-COPY_HISTORY_MAX_BYTES = 128 * 1024 * 1024
+# full resolution -- 33 MB for a 4K desktop, 59 MB for a 5K one -- so thirty
+# of them would be a gigabyte and more held until quit. This is room for eight
+# 4K desktops, thirty 1080p ones, or a great many ordinary region snips.
+COPY_HISTORY_MAX_BYTES = 256 * 1024 * 1024
 
 
 @dataclass(frozen=True, eq=False)

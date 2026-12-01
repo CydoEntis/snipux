@@ -14,9 +14,9 @@ class TrayMenu:
         # A single Snip item, not one per capture mode: the overlay's own
         # capture-mode popover is what picks between those.
         self.snip_action = self.qt.addAction("Snip")
-        # The clothesline is also a click on the icon, but GNOME's
+        # This is also a click on the icon, but GNOME's
         # indicator passes no clicks on, so it needs a menu row as well.
-        self.history_action = self.qt.addAction("Show clothesline")
+        self.history_action = self.qt.addAction("Show recents")
         # The editor, reachable without taking a snip or recording first --
         # for something taken earlier, or by another tool.
         self.editor_action = self.qt.addAction("Open editor")

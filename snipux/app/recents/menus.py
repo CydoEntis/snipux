@@ -14,6 +14,7 @@ from snipux import history, output, setup_desktop
 from snipux.app.recents.copies import RecentCopies, label
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.tray.menu import TrayMenu
+from snipux.design import tokens
 
 _THUMBNAIL = 48
 
@@ -36,7 +37,7 @@ class RecentCopiesMenu:
         self.qt = QMenu("Recent copies")
 
     def rebuild(self) -> None:
-        items = self._copies.live()
+        items = self._copies.live()[: tokens.TRAY_COPIES]
         self.qt.clear()
         for item in items:
             action = self.qt.addAction(label(item))
@@ -76,10 +77,10 @@ class RecentSavesMenu(QObject):
     def rebuild(self, *, thumbnails: bool = True) -> None:
         """`thumbnails` is False for the one build made while starting up --
         see `warm_thumbnails`."""
-        listed = self._saves.prune()
+        listed = self._saves.prune()[: tokens.TRAY_SAVES]
         if not setup_desktop.load_tray_toggles()["recent"]:
-            # Off in Settings. The list itself is kept: the clothesline and
-            # the editor show it too.
+            # Off in Settings. The list itself is kept: the clothesline, the
+            # stack and the editor show it too.
             listed = []
 
         self.qt.clear()

@@ -53,7 +53,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Instant saves, filename patterns, save folder
 - [x] `done` Pin a snip on top of the screen (not on Wayland)
 - [x] `done` Recent captures in the tray menu
-- [x] `done` Recent copies in the tray: the last 10 copies, in memory only
+- [x] `done` Recent copies in the tray: the last copies, in memory only
+- [x] `done` Recents as the clothesline or as a stack the height of the screen
 - [x] `done` Clothesline: copies and saves hung over the monitor in use, to look
       at, copy again, edit, pin, save or delete (click the tray icon)
 - [x] `done` Edit an image or a recording from the tray
@@ -89,7 +90,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Tray app, start at login, one-command setup and removal
 - [x] `done` Global shortcut (Ctrl+Alt+S), rebindable in Settings
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
-- [x] `done` Clothesline shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
+- [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
 - [x] `done` Fast shortcut handoff to the running instance
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`

@@ -1,4 +1,4 @@
-"""What is done to something on the clothesline."""
+"""What is done to something copied or saved before."""
 
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ _PIN_SHARE = 0.6
 
 
 class EntryActions:
-    """Each answers whether it is done with the line, which then goes."""
+    """Each answers whether it is done with the overlay, which then goes."""
 
     def __init__(
         self,
@@ -82,7 +82,7 @@ class EntryActions:
         return True
 
     def _save(self, entry: Entry) -> bool:
-        """The picture is on its way to its file when this answers: the line
+        """The picture is on its way to its file when this answers: the overlay
         shows it once it is there."""
         try:
             output.save_image_later(
@@ -104,7 +104,7 @@ class EntryActions:
         return True
 
     def _delete(self, entry: Entry) -> bool:
-        """A copy is only taken off the line: what it refers to is not its."""
+        """A copy is only taken off the list: what it refers to is not its."""
         if isinstance(entry, Path):
             self._saves.throw_away(entry)
         else:

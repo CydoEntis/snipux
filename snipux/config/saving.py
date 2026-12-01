@@ -77,10 +77,9 @@ def save_recording_filename_pattern(
     return store.write("recording_filename_pattern", pattern, config_dir)
 
 
-# How many recent captures the tray's Recent section offers (#85): enough to
-# get back to something captured a few minutes ago, not so many that a tray
-# menu turns into a file manager -- the ticket's own words.
-RECENT_CAPTURES_MAX = 5
+# How many saved files are kept on record. The tray menu lists fewer
+# (`tokens.TRAY_SAVES`), so that it does not turn into a file manager.
+RECENT_CAPTURES_MAX = 20
 
 
 def load_recent_captures(config_dir: Path | None = None) -> list[Path]:

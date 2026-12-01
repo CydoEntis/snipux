@@ -109,9 +109,10 @@ snipux/
                 divergences.md). window.py wires; edit.py is what is being
                 edited; canvas/, rail/, timeline/, transport/ and footer/ are
                 views; export/ writes files (ffmpeg/, mp4/, gif/)
-  history/      the clothesline: recent copies and saves hung over the monitor in
-                use. overlay.py wires; line.py is the rope and its cards, viewer.py
-                one of them big. Views only; app/recents/actions.py does it
+  history/      recent copies and saves, over the monitor in use. overlay.py wires;
+                line.py (the clothesline) and stack.py are the two ways to show
+                them, viewer.py one of them big. Views only;
+                app/recents/actions.py does it
   settings/     the Settings window: a file per page
   config/       config.json: store.py is the one place that knows the folder,
                 and a file of accessors per area

@@ -70,8 +70,8 @@ once they pass 256 KB, both can contain paths with the user's name in them,
 and "Report a problem" offers the end of each. Nothing else is logged, and
 neither file ever leaves the machine unless the user posts that report.
 
-**Not stored anywhere:** the copy history -- the last 10 things snipux
-copied, and no more than 128 MB of pictures among them, oldest dropped
+**Not stored anywhere:** the copy history -- the last 30 things snipux
+copied, and no more than 256 MB of pictures among them, oldest dropped
 first -- lives in memory only (`output.copy_history()`) and is gone when
 snipux quits. That is deliberate: a copied snip can show a password or a
 private message, and saving every copy to disk without asking would keep it
@@ -94,7 +94,7 @@ integration_revision        remember_tool               watermark_font
 integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
 editor_sidebar              updating_to                 watermark_text
-history_shortcut
+history_shortcut            recents_style
 ```
 
 `updating_to` is the version an update is about to start, written just before
@@ -107,7 +107,7 @@ holds that very combination, in which case the record shortcut starts off
 rather than taking a key the user gave to snipping. An empty string (or
 `null`, or `off` or `none` written by hand) is the user turning it off, and is
 written rather than removed so that it stays off. `load_record_shortcut()`
-returns `None` for off. `history_shortcut` is the same for the clothesline:
+returns `None` for off. `history_shortcut` is the same for the recents:
 `Control+Alt+H`, unless either of the others holds it.
 
 `snipux --remove` deletes `config.json`, the watermark copy and both logs,

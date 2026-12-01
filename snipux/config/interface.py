@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import NamedTuple
 
+from ..design import tokens
 from . import store
 
 
@@ -32,6 +33,17 @@ def load_editor_sidebar(config_dir: Path | None = None) -> bool:
 
 def save_editor_sidebar(shown: bool, config_dir: Path | None = None) -> bool:
     return store.write("editor_sidebar", bool(shown), config_dir)
+
+
+def load_recents_style(config_dir: Path | None = None) -> str:
+    """Which of `tokens.RECENTS_STYLES` what was copied and saved is shown as."""
+    stored = store.read(config_dir).get("recents_style")
+    known = [value for value, _label, _note in tokens.RECENTS_STYLES]
+    return stored if stored in known else tokens.RECENTS_STYLE_DEFAULT
+
+
+def save_recents_style(style: str, config_dir: Path | None = None) -> bool:
+    return store.write("recents_style", style, config_dir)
 
 
 # Which monitor a remembered bar position is on, named relative to the

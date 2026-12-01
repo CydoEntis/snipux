@@ -15,7 +15,7 @@ class DesktopOperations(ABC):
     shortcut_problem: str | None = None
     # The same for the record shortcut. None where it is off, too.
     record_shortcut_problem: str | None = None
-    # And for the clothesline's.
+    # And for the recents'.
     history_shortcut_problem: str | None = None
 
     @abstractmethod
@@ -31,7 +31,7 @@ class DesktopOperations(ABC):
         (and remembered) instead of whatever default applies;
         `record_shortcut` is the same for the shortcut that starts a
         recording and `history_shortcut` for the one that shows the
-        clothesline, and "off" turns either off. Returns a process exit
+        recents, and "off" turns either off. Returns a process exit
         code: 0 on success.
         """
 
@@ -101,7 +101,7 @@ class DesktopOperations(ABC):
     @abstractmethod
     def bind_history_shortcut(self, shortcut: str | None = None) -> str:
         """`bind_record_shortcut()` for the shortcut that shows the
-        clothesline."""
+        recents."""
 
     @abstractmethod
     def unbind_history_shortcut(self) -> str:
@@ -109,7 +109,7 @@ class DesktopOperations(ABC):
 
     @abstractmethod
     def holds_history_shortcut(self) -> bool:
-        """`holds_record_shortcut()` for the clothesline's."""
+        """`holds_record_shortcut()` for the recents'."""
 
     @abstractmethod
     def default_save_folder(self) -> Path:

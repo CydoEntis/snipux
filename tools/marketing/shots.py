@@ -301,7 +301,7 @@ def pin(stage: Stage) -> QImage:
 
 def history(stage: Stage) -> QImage:
     from snipux import output
-    from snipux.history import ClotheslineOverlay
+    from snipux.history import RecentsOverlay
 
     scene = desk.build_scene()
     overlay = annotated_overlay(scene)
@@ -316,7 +316,7 @@ def history(stage: Stage) -> QImage:
         output.CopiedItem("image", snips[2], DEMO_TIME - datetime.timedelta(minutes=9)),
     ]
     saved = [save_demo_png(stage, snips[1], "Weekly summary.png")]
-    line = ClotheslineOverlay(copied, saved)
+    line = RecentsOverlay(copied, saved)
     line.setGeometry(0, 0, 1600, 1000)
     line.show()
     # Until it has stopped swinging.

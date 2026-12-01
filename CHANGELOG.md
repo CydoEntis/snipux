@@ -5,6 +5,23 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **Recents as a stack.** If the clothesline is not for you, Settings → Tray &
+  startup → Show recents as: Stack shows the same things in a strip the height of
+  the screen, down the side your tray is on.
+
+### Changed
+
+- **More recents.** Up to 30 copies and 20 saves are kept, where it was 10 and 5.
+  Very big pictures take more room, so fewer of those are kept. The tray's own
+  menus are as short as before.
+- **Show clothesline is now Show recents**, and its shortcut is the Recents
+  shortcut. It is still Ctrl+Alt+H.
+- **On Wayland, what you copy stays in memory** all the way. `wl-copy`, which
+  keeps the last copy for pasting after Snipux quits, could leave it in a file on
+  disk.
+
 ## 1.7.0 — 2026-12-01
 
 ### Added

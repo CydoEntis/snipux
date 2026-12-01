@@ -25,7 +25,7 @@ from .text import note_label
 _JOBS = {
     setup_desktop.SNIP: "snipping",
     setup_desktop.RECORD: "recording",
-    setup_desktop.HISTORY: "the clothesline",
+    setup_desktop.HISTORY: "showing recents",
 }
 
 
@@ -83,7 +83,7 @@ class CapturePane(Pane):
             self._record_conflict,
             note_label(record_note(), tokens.Win.TEXT_FAINT),
             None,
-            SectionHeading("Clothesline shortcut"),
+            SectionHeading("Recents shortcut"),
             self.history_recorder,
             self._history_conflict,
             note_label(history_note(), tokens.Win.TEXT_FAINT),

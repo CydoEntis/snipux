@@ -98,7 +98,7 @@ class TestCopyImageToClipboard:
         monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         calls = []
 
-        def fake_run(argv, input=None, check=None, timeout=None):
+        def fake_run(argv, input=None, check=None, timeout=None, env=None):
             calls.append((argv, input))
 
         monkeypatch.setattr(subprocess, "run", fake_run)
@@ -168,7 +168,7 @@ class TestCopyTextToClipboard:
         monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         calls = []
 
-        def fake_run(argv, input=None, check=None, timeout=None):
+        def fake_run(argv, input=None, check=None, timeout=None, env=None):
             calls.append((argv, input))
 
         monkeypatch.setattr(subprocess, "run", fake_run)
@@ -264,7 +264,7 @@ class TestCopyFileToClipboard:
         monkeypatch.setattr(shutil, "which", lambda binary: f"/usr/bin/{binary}")
         calls = []
 
-        def fake_run(argv, input=None, check=None, timeout=None):
+        def fake_run(argv, input=None, check=None, timeout=None, env=None):
             calls.append((argv, input))
 
         monkeypatch.setattr(subprocess, "run", fake_run)
