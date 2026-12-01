@@ -616,13 +616,25 @@ FORMATS = ["PNG", "JPEG", "WebP"]      # quality slider shows for the lossy two
 QUALITY_DEFAULT = 88
 
 # Tray & startup toggles: (id, label, note, default)
+# How many of each the tray's own menus list.
+TRAY_SAVES = 5
+TRAY_COPIES = 10
+
+RECENTS_STYLE_DEFAULT = "clothesline"
+RECENTS_STYLES = [
+    ("clothesline", "Clothesline",
+     "Hung on a line across the monitor you are on."),
+    ("stack", "Stack",
+     "In a strip the height of the screen, down the side your tray is on."),
+]
+
 TRAY_TOGGLES = [
     ("startup", "Start with the session",
      "Sits in the tray so the shortcut works from login.", True),
     ("tray", "Show a tray icon",
      "Off, the shortcut still works. Run snipux --settings to come back here "
      "and snipux --quit to stop it.", True),
-    ("recent", "Show the last 5 saves in the tray menu",
+    ("recent", f"Show the last {TRAY_SAVES} saves in the tray menu",
      "Files stay on disk either way.", True),
 ]
 
@@ -642,7 +654,7 @@ GNOME_KNOWN = {
 SHORTCUT_DEFAULT = "Control+Alt+S"
 # The second global shortcut: the same overlay, opened on the record side.
 RECORD_SHORTCUT_DEFAULT = "Control+Alt+R"
-# The third: the clothesline. H for history, what --history has always been.
+# The third: the recents. H for history, what --history has always been.
 HISTORY_SHORTCUT_DEFAULT = "Control+Alt+H"
 
 # Delay: the trigger's label when nothing is set, which is also the stored

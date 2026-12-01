@@ -13,9 +13,9 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from snipux import output, platform
-from snipux.history import Action, ClotheslineOverlay
+from snipux.history import Action, RecentsOverlay
 from snipux.history.actions import actions_for
-from snipux.history.entries import on_the_line
+from snipux.history.entries import newest_first
 from snipux.history.metrics import EDGE
 
 _NOON = datetime.datetime(2026, 1, 2, 12, 0)
@@ -49,7 +49,7 @@ def put_up():
     lines = []
 
     def make(copies=(), saves=()):
-        overlay = ClotheslineOverlay(list(copies), list(saves))
+        overlay = RecentsOverlay(list(copies), list(saves))
         overlay.resize(1280, 800)
         overlay.show()
         asked = []
@@ -68,12 +68,12 @@ class TestWhatIsOnIt:
         old, new = copied("text", "old", 0), copied("text", "new", 2)
         path = saved(tmp_path / "between.png", 1)
 
-        assert on_the_line([new, old], [path]) == [new, path, old]
+        assert newest_first([new, old], [path]) == [new, path, old]
 
     def test_a_saved_file_that_was_copied_hangs_once(self, tmp_path):
         path = saved(tmp_path / "clip.webm")
 
-        assert on_the_line([copied("file", path)], [path]) == [path]
+        assert newest_first([copied("file", path)], [path]) == [path]
 
     def test_what_can_be_done_depends_on_what_it_is(self, tmp_path):
         path = saved(tmp_path / "snip.png")
@@ -98,16 +98,16 @@ class TestWhatIsOnIt:
             [saved(tmp_path / "snip.png")],
         )
 
-        assert len(overlay.line.cards) == 5
+        assert len(overlay.rail.cards) == 5
         overlay.grab()
-        for card in overlay.line.cards:
+        for card in overlay.rail.cards:
             overlay.look_at(card.entry)
             overlay.grab()
 
     def test_an_empty_line_paints(self, put_up):
         overlay, _ = put_up()
 
-        assert overlay.line.cards == []
+        assert overlay.rail.cards == []
         overlay.grab()
 
 
@@ -116,14 +116,14 @@ class TestTheLine:
         first, second = copied("text", "first", 1), copied("text", "second")
         overlay, _ = put_up([first, second])
 
-        QTest.mouseClick(overlay.line.cards[1], Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
+        QTest.mouseClick(overlay.rail.cards[1], Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
 
         assert overlay.is_looking and overlay.viewer.entry is second
 
     def test_a_card_has_copy_and_delete_on_it(self, put_up):
         item = copied("text", "it")
         overlay, asked = put_up([item])
-        (card,) = overlay.line.cards
+        (card,) = overlay.rail.cards
 
         card.copy_button.click()
         card.delete_button.click()
@@ -136,15 +136,15 @@ class TestTheLine:
         overlay.activateWindow()
         QApplication.processEvents()
 
-        overlay.line.step(0)
+        overlay.rail.step(0)
         QTest.keyClick(overlay, Qt.Key.Key_Right)
 
-        shown = [card.copy_button.isVisible() for card in overlay.line.cards]
+        shown = [card.copy_button.isVisible() for card in overlay.rail.cards]
         assert shown == [False, True]
 
     def test_a_long_line_can_be_pulled_to_its_end_and_no_further(self, put_up):
         overlay, _ = put_up([copied("image", make_image(), n) for n in range(10)])
-        line = overlay.line
+        line = overlay.rail
         assert line.cards[-1].x() > line.width()
 
         line.pull(100_000)
@@ -156,7 +156,7 @@ class TestTheLine:
 
     def test_the_arrows_bring_a_card_into_view(self, put_up):
         overlay, _ = put_up([copied("image", make_image(), n) for n in range(10)])
-        line = overlay.line
+        line = overlay.rail
         overlay.activateWindow()
         QApplication.processEvents()
 
@@ -170,8 +170,8 @@ class TestTheLine:
         overlay, asked = put_up([item])
         overlay.activateWindow()
         QApplication.processEvents()
-        overlay.line.step(0)
-        card = overlay.line.cards[0]
+        overlay.rail.step(0)
+        card = overlay.rail.cards[0]
 
         QTest.keyClick(card, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
         QTest.keyClick(card, Qt.Key.Key_Delete)
@@ -183,7 +183,7 @@ class TestTheLine:
     def test_a_card_is_named(self, put_up):
         overlay, _ = put_up([copied("text", "some words")])
 
-        assert overlay.line.cards[0].accessibleName().startswith("some words")
+        assert overlay.rail.cards[0].accessibleName().startswith("some words")
 
 
 class TestLookingAtOne:
@@ -264,7 +264,7 @@ class TestLeaving:
         overlay, _ = put_up([copied("text", "it")])
 
         QTest.mouseClick(
-            overlay.line, Qt.MouseButton.LeftButton, pos=QPoint(20, overlay.height() - 20)
+            overlay.rail, Qt.MouseButton.LeftButton, pos=QPoint(20, overlay.height() - 20)
         )
 
         assert not overlay.isVisible()

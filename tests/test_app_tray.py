@@ -228,7 +228,7 @@ class TestAppControllerTrayMenu:
         # set off from Settings and below by a separator (the "" row).
         assert [action.text() for action in controller.tray.qt.contextMenu().actions()] == [
             "Snip",
-            "Show clothesline",
+            "Show recents",
             "Open editor",
             "",
             "Settings...",

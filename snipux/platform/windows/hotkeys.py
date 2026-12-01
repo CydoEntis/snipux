@@ -16,7 +16,7 @@ from .hotkey import (
 _ID_AND_JOB = {
     setup_desktop.SNIP: (SNIP_HOTKEY_ID, "start a snip"),
     setup_desktop.RECORD: (RECORD_HOTKEY_ID, "start a recording"),
-    setup_desktop.HISTORY: (HISTORY_HOTKEY_ID, "show the clothesline"),
+    setup_desktop.HISTORY: (HISTORY_HOTKEY_ID, "show your recents"),
 }
 
 

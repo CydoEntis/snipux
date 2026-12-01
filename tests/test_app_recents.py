@@ -26,6 +26,7 @@ from app_support import (
 )
 from snipux import history, output, platform, setup_desktop
 from snipux.capture import BackendRegistry
+from snipux.design import tokens
 from snipux.history import Action
 from snipux.recording import RecorderRegistry
 
@@ -107,7 +108,7 @@ class TestAppControllerCopyHistory:
 
 
 class TestAppControllerClothesline:
-    """One click on the tray (or Show clothesline): recent copies and saves on a
+    """One click on the tray (or Show recents): recent copies and saves on a
     line, and what is asked of them. The line itself is tested in
     test_clothesline.py."""
 
@@ -142,7 +143,7 @@ class TestAppControllerClothesline:
         return controller.history.overlay
 
     def _hung(self, overlay):
-        return [card.entry for card in overlay.line.cards]
+        return [card.entry for card in overlay.rail.cards]
 
     def test_show_history_opens_one_line_with_both(self, controller, tmp_path):
         path = self._saved(tmp_path)
@@ -207,7 +208,7 @@ class TestAppControllerClothesline:
         monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
         output.copy_text_to_clipboard("wanted")
         output.copy_text_to_clipboard("later")
-        card = self._open(controller).line.cards[1]
+        card = self._open(controller).rail.cards[1]
 
         card.copy_button.show()
         QTest.mouseClick(card.copy_button, Qt.MouseButton.LeftButton)
@@ -222,13 +223,13 @@ class TestAppControllerClothesline:
         path.write_bytes(b"x")
         output.copy_file_to_clipboard(path)
         overlay = self._open(controller)
-        assert len(overlay.line.cards) == 2
+        assert len(overlay.rail.cards) == 2
 
         path.unlink()
         overlay.acted.emit(Action.COPY, output.copy_history()[0])
         controller.copies.recopy(output.copy_history()[0])
 
-        assert len(overlay.line.cards) == 1
+        assert len(overlay.rail.cards) == 1
         assert len(said) == 2 and all("clip.mp4 is gone" in message for message in said)
 
     def test_editing_opens_a_file_or_a_picture_that_has_none(
@@ -273,7 +274,7 @@ class TestAppControllerClothesline:
         overlay.acted.emit(Action.DELETE, output.copy_history()[0])
 
         assert [item.value for item in output.copy_history()] == ["kept"]
-        assert len(overlay.line.cards) == 1 and overlay.isVisible()
+        assert len(overlay.rail.cards) == 1 and overlay.isVisible()
 
     def test_deleting_a_saved_file_puts_it_in_the_trash(self, controller, monkeypatch, tmp_path):
         path = self._saved(tmp_path)
@@ -287,7 +288,7 @@ class TestAppControllerClothesline:
         overlay.acted.emit(Action.DELETE, path)
 
         assert trashed == [str(path)]
-        assert controller.saves.existing() == [] and overlay.line.cards == []
+        assert controller.saves.existing() == [] and overlay.rail.cards == []
 
     def test_a_file_the_trash_will_not_have_is_left_where_it_is(
         self, controller, said, monkeypatch, tmp_path
@@ -427,16 +428,16 @@ class TestAppControllerRecentCaptures:
 
         assert self._recent_texts(controller) == ["snip.png"]
 
-    def test_capped_at_the_max(self, make_controller, tmp_path):
+    def test_the_menu_lists_only_the_newest(self, make_controller, tmp_path):
         controller = self._make(make_controller)
         paths = []
-        for index in range(setup_desktop.RECENT_CAPTURES_MAX + 2):
+        for index in range(tokens.TRAY_SAVES + 2):
             path = tmp_path / f"snip-{index}.png"
             path.write_bytes(b"x")
             paths.append(path)
             controller.captured.on_captured(make_image(), path)
 
-        newest_first = list(reversed(paths[-setup_desktop.RECENT_CAPTURES_MAX :]))
+        newest_first = list(reversed(paths[-tokens.TRAY_SAVES :]))
         assert self._recent_texts(controller) == [p.name for p in newest_first]
 
     def test_clicking_a_row_opens_it_with_the_system_default_app(

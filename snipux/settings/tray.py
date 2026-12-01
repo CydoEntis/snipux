@@ -8,6 +8,7 @@ from .. import platform, setup_desktop
 from ..design import tokens
 from ..winchrome import SectionHeading
 from .pane import Pane
+from .radio import RadioGroup
 from .rows import SwitchRow
 
 
@@ -26,14 +27,27 @@ class TrayPane(Pane):
             row = SwitchRow(label, note, stored.get(identifier, default))
             row.switch.toggled.connect(self.edited)
             self.rows[identifier] = row
-        self._fill(SectionHeading("Tray & startup"), *self.rows.values())
+        self.recents = RadioGroup(
+            tokens.RECENTS_STYLES, setup_desktop.load_recents_style(config_dir), self
+        )
+        self.recents.changed.connect(self.edited)
+        self._fill(
+            SectionHeading("Tray & startup"),
+            *self.rows.values(),
+            None,
+            SectionHeading("Show recents as"),
+            *self.recents.cards.values(),
+        )
 
     def values(self) -> dict:
         return {
-            "tray_toggles": {key: row.switch.isChecked() for key, row in self.rows.items()}
+            "tray_toggles": {key: row.switch.isChecked() for key, row in self.rows.items()},
+            "recents_style": self.recents.value(),
         }
 
     def write(self, name: str, value, before) -> str:
+        if name != "tray_toggles":
+            return super().write(name, value, before)
         # Only the ones changed. What "startup" shows comes from outside
         # the config, and seeing it off is not the user turning it off.
         changed = {key: on for key, on in value.items() if on != before[key]}

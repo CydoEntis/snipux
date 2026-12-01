@@ -15,10 +15,10 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.pins import Pins
 from snipux.app.recents.actions import EntryActions
-from snipux.app.recents.clothesline import Clothesline
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
 from snipux.app.recents.saves import RecentSaves
+from snipux.app.recents.shown import ShownRecents
 from snipux.app.recorder.flow import RecordingFlow
 from snipux.app.recorder.recovery import LeftoverTakes
 from snipux.app.recorder.takes import sweep_recording_temp_dir
@@ -78,7 +78,7 @@ class AppController:
         self._build_recents()
         self.editors = EditorWindows(self.saves, self.notices)
         self.pins = Pins()
-        self._build_clothesline()
+        self._build_shown_recents()
         self.shortcut = CaptureShortcut(self.notices)
         self.settings = SettingsWindow(self.shortcut, self._on_settings_saved)
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
@@ -104,11 +104,11 @@ class AppController:
         self.copies_menu = RecentCopiesMenu(self.menu, self.copies)
         self.saves_menu = RecentSavesMenu(self.menu, self.saves, self.copies_menu)
 
-    def _build_clothesline(self) -> None:
+    def _build_shown_recents(self) -> None:
         actions = EntryActions(
             self.copies, self.saves, self.editors, self.pins, self.notices
         )
-        self.history = Clothesline(self.copies, self.saves, actions)
+        self.history = ShownRecents(self.tray, self.copies, self.saves, actions)
 
     def _build_snipping(
         self,
@@ -219,7 +219,7 @@ class AppController:
         self.history.open()
 
     def toggle_history(self) -> None:
-        """The clothesline's shortcut. Not over a snip being taken: that
+        """The recents' shortcut. Not over a snip being taken: that
         overlay has the screen and the keyboard."""
         overlay = self.overlay.window
         if overlay is None or not overlay.isVisible():

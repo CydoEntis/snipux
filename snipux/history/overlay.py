@@ -1,34 +1,41 @@
-"""The clothesline's window: the line, or one thing on it."""
+"""The recents' window: all of them, or one looked at."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from PyQt6 import sip
-from PyQt6.QtCore import Qt, pyqtSignal
+from PyQt6.QtCore import QRect, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QKeyEvent, QKeySequence, QMouseEvent, QPainter
 from PyQt6.QtWidgets import QStackedLayout, QWidget
 
 from .. import output, platform
 from .actions import Action
-from .entries import Entry, file_of, is_recording, on_the_line
+from .entries import Entry, file_of, is_recording, newest_first
 from .line import Line
 from .metrics import SCRIM, SCRIM_ALPHA
 from .poster import Posters
-from .showing import screen_in_use, show_over
+from .rail import Rail
+from .showing import is_left_of, room_on, screen_in_use, show_over
+from .stack import Stack
 from .viewer import Viewer
 
-_STEPS = {Qt.Key.Key_Left: -1, Qt.Key.Key_Right: 1}
+_STEPS = {
+    Qt.Key.Key_Left: -1, Qt.Key.Key_Up: -1, Qt.Key.Key_Right: 1, Qt.Key.Key_Down: 1,
+}
+_RAILS: dict[str, type[Rail]] = {"clothesline": Line, "stack": Stack}
 _DELETING_KEYS = (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)
 
 
-class ClotheslineOverlay(QWidget):
-    """Closes on Escape, on a click beside the line, or when another window
-    takes the keyboard."""
+class RecentsOverlay(QWidget):
+    """Closes on Escape, on a click beside the cards, or when another window
+    takes the keyboard. `style` is one of `tokens.RECENTS_STYLES`."""
 
     acted = pyqtSignal(object, object)      # an Action, an Entry
 
-    def __init__(self, copied: list[output.CopiedItem], saved: list[Path]):
+    def __init__(
+        self, copied: list[output.CopiedItem], saved: list[Path], style: str = "clothesline"
+    ):
         super().__init__(None, Qt.WindowType.Tool
                          | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
@@ -43,28 +50,28 @@ class ClotheslineOverlay(QWidget):
         # the deactivation before the first activation is the tray's own, not
         # the user leaving.
         self._was_active = False
-        self._build()
+        self._build(_RAILS[style](self))
         self.refresh(copied, saved)
 
-    def _build(self) -> None:
-        self.line = Line(self)
-        self.line.opened.connect(self.look_at)
-        self.line.acted.connect(self.acted)
+    def _build(self, rail: Rail) -> None:
+        self.rail = rail
+        self.rail.opened.connect(self.look_at)
+        self.rail.acted.connect(self.acted)
         self.viewer = Viewer(self)
         self.viewer.acted.connect(self.acted)
         self.viewer.stepped.connect(self._step)
         self._stack = QStackedLayout(self)
-        self._stack.addWidget(self.line)
+        self._stack.addWidget(self.rail)
         self._stack.addWidget(self.viewer)
         self._posters = Posters(self)
         self._posters.made.connect(self._show_poster)
 
-    # -- what is on the line -----------------------------------------------
+    # -- what there is -----------------------------------------------------
 
     def refresh(self, copied: list[output.CopiedItem], saved: list[Path]) -> None:
         place = self._place()
-        self._entries = on_the_line(copied, saved)
-        self.line.hang(self._entries)
+        self._entries = newest_first(copied, saved)
+        self.rail.hang(self._entries)
         if place is not None:
             self._after_looking_at(place)
         if self.isVisible():
@@ -83,7 +90,7 @@ class ClotheslineOverlay(QWidget):
         self._posters.make([file_of(entry) for entry in self._entries if is_recording(entry)])
 
     def _show_poster(self) -> None:
-        self.line.hang(self._entries)
+        self.rail.hang(self._entries)
         if self.is_looking:
             self.look_at(self.viewer.entry)
 
@@ -103,11 +110,13 @@ class ClotheslineOverlay(QWidget):
         )
         self._stack.setCurrentWidget(self.viewer)
         self.setFocus()
+        self.update()
 
     def back(self) -> None:
-        self._stack.setCurrentWidget(self.line)
+        self._stack.setCurrentWidget(self.rail)
+        self.update()
         if self.viewer.entry is not None:
-            self.line.hold(self.viewer.entry)
+            self.rail.hold(self.viewer.entry)
 
     def _place(self) -> int | None:
         if not self.is_looking or self.viewer.entry not in self._entries:
@@ -117,12 +126,12 @@ class ClotheslineOverlay(QWidget):
     def _step(self, by: int) -> None:
         place = self._place()
         if place is None:
-            self.line.step(by)
+            self.rail.step(by)
         elif 0 <= place + by < len(self._entries):
             self.look_at(self._entries[place + by])
 
     def _current(self) -> Entry | None:
-        return self.viewer.entry if self.is_looking else self.line.current()
+        return self.viewer.entry if self.is_looking else self.rail.current()
 
     def _act(self, action: Action) -> None:
         entry = self._current()
@@ -131,9 +140,14 @@ class ClotheslineOverlay(QWidget):
 
     # -- on screen ----------------------------------------------------------
 
-    def show_over_active_screen(self) -> None:
-        show_over(self, screen_in_use())
-        self.line.step(0)
+    def show_over_active_screen(self, tray: QRect = QRect()) -> None:
+        """`tray` is where the tray icon is, where that is known. Logical,
+        virtual-desktop coordinates."""
+        screen = screen_in_use()
+        if isinstance(self.rail, Stack) and screen is not None:
+            self.rail.keep_to(room_on(screen), on_left=is_left_of(tray, screen.geometry()))
+        show_over(self, screen)
+        self.rail.step(0)
         self._want_posters()
 
     def is_gone(self) -> bool:
@@ -191,6 +205,6 @@ class ClotheslineOverlay(QWidget):
         painter = QPainter(self)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         scrim = QColor(SCRIM)
-        scrim.setAlphaF(SCRIM_ALPHA)
+        scrim.setAlphaF(SCRIM_ALPHA if self.is_looking else self.rail.SCRIM_ALPHA)
         painter.fillRect(self.rect(), scrim)
         painter.end()

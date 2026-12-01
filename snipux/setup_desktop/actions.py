@@ -64,13 +64,14 @@ RECORD = ShortcutAction(
 )
 HISTORY = ShortcutAction(
     name="history",
-    noun="clothesline shortcut",
+    noun="recents shortcut",
     flag="--history",
     request=handoff.HISTORY_REQUEST,
+    # As 1.7.0 wrote it: one with another name would be left behind.
     hypr_marker="snipux clothesline shortcut",
-    hypr_label="Snipux clothesline",
+    hypr_label="Snipux recents",
     gnome_slot=f"{_GNOME_SLOTS}/snipux-history/",
-    gnome_name="snipux clothesline",
+    gnome_name="snipux recents",
 )
 
 # In the order they are bound, so that a clash is the later one's to lose.

@@ -181,7 +181,7 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
     when the combination `WindowsPlatform.bind_shortcut()` registered is
     pressed, and calls `on_triggered` when it does (SNX-91) -- or
     `on_record_triggered` or `on_history_triggered`, when the combination is
-    the record shortcut's or the clothesline's.
+    the record shortcut's or the recents'.
 
     `RegisterHotKey(None, ...)` -- a null window handle -- posts
     `WM_HOTKEY` to the *calling thread's* message queue rather than to any

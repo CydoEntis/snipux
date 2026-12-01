@@ -29,7 +29,7 @@ from .style import rgba
 # How what an optional shortcut does is reached without it.
 _WITHOUT = {
     setup_desktop.RECORD: "Recording still starts from the overlay's Record switch.",
-    setup_desktop.HISTORY: "The clothesline still opens from the tray.",
+    setup_desktop.HISTORY: "Your recents still open from the tray.",
 }
 
 
@@ -141,10 +141,10 @@ def record_note() -> str:
 
 
 def history_note() -> str:
-    """What the clothesline shortcut does, for under its banner."""
+    """What the recents shortcut does, for under its banner."""
     return (
-        "Hangs what you copied and saved lately over the monitor you are on. "
-        "Press it again to put it away."
+        "Shows what you copied and saved lately, as the clothesline or the "
+        "stack (Tray & startup says which). Press it again to put it away."
     ) + _altgr_note()
 
 

@@ -1,4 +1,4 @@
-"""What can be done with something on the line."""
+"""What can be done with something copied or saved."""
 
 from __future__ import annotations
 

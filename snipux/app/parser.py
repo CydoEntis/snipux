@@ -36,8 +36,8 @@ _ACTIONS = (
     ),
     (
         "--history",
-        "show what Snipux recently copied and saved on the clothesline, or "
-        "put it away if it is up (for binding to a third key)",
+        "show what Snipux recently copied and saved, or put it away "
+        "if it is up (for binding to a third key)",
     ),
     ("--quit", "stop the Snipux that is running. Does nothing when none is"),
     (
@@ -102,7 +102,7 @@ _RECORD_SHORTCUT_HELP = (
 _HISTORY_SHORTCUT_HELP = (
     "with --setup, bind this accelerator to --history instead of the "
     f"default {setup_desktop.DEFAULT_HISTORY_SHORTCUT}, and remember it; "
-    "'off' leaves the clothesline without a shortcut"
+    "'off' leaves it without a shortcut"
 )
 
 # A desktop entry's `Exec` passes the file it was opened with after these.

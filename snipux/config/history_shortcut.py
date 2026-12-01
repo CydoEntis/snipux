@@ -1,4 +1,4 @@
-"""The clothesline shortcut the user chose, or that they want none."""
+"""The recents shortcut the user chose, or that they want none."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ DEFAULT_HISTORY_SHORTCUT = tokens.HISTORY_SHORTCUT_DEFAULT
 
 
 def load_history_shortcut(config_dir: Path | None = None) -> str | None:
-    """The clothesline shortcut, or None when there is none."""
+    """The recents shortcut, or None when there is none."""
     taken = (load_shortcut(config_dir), load_record_shortcut(config_dir))
     return read_optional("history_shortcut", DEFAULT_HISTORY_SHORTCUT, taken, config_dir)
 

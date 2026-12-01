@@ -2,36 +2,48 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter, QPixmap, QPolygonF
+from PyQt6.QtCore import QPointF, QRect, QRectF, QSize, QSizeF, Qt
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIcon, QImage, QPainter, QPixmap, QPolygonF
 
 from .. import design
 from ..design import tokens
 from ..winchrome import ui_font
 from .entries import Entry, is_recording, name_of, text_of, thumbnail_of
-from .metrics import CARD_MIN_W, CARD_PAD, PICTURE_MAX_RATIO
+from .metrics import CARD_MIN_W, CARD_PAD
 
-_WORDS = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+_WRAPPED = (
+    int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+    | int(Qt.TextFlag.TextWrapAnywhere)
+)
 _PLAY_R = 22
 
 
 class CardFace:
-    """The inside of one card, at most `picture_h` logical pixels tall."""
+    """The inside of one card, no bigger than `most`, logical."""
 
-    def __init__(self, entry: Entry, picture_h: int):
+    def __init__(self, entry: Entry, most: QSizeF):
         self._entry = entry
         self._image = thumbnail_of(entry)
         self._pixmap: QPixmap | None = None
-        self.size = self._size(picture_h)
+        self.size = self._size(most)
 
-    def _size(self, picture_h: int) -> QSize:
-        most = QSizeF(picture_h * PICTURE_MAX_RATIO, picture_h)
+    def _size(self, most: QSizeF) -> QSize:
         if self._image is None:
-            return QSizeF(picture_h * 1.2, picture_h * 0.75).toSize()
+            return self._size_without_picture(most)
         shown = QSizeF(self._image.size())
         if shown.width() > most.width() or shown.height() > most.height():
             shown = shown.scaled(most, Qt.AspectRatioMode.KeepAspectRatio)
         return QSize(max(CARD_MIN_W, round(shown.width())), max(48, round(shown.height())))
+
+    def _size_without_picture(self, most: QSizeF) -> QSize:
+        size = QSizeF(most.height() * 1.2, most.height() * 0.75).toSize()
+        words = text_of(self._entry)
+        if words is None:
+            return size
+        # No taller than its words are.
+        room = QRect(0, 0, size.width() - 2 * CARD_PAD, size.height())
+        tall = QFontMetrics(_words_font()).boundingRect(room, _WRAPPED, words).height()
+        return QSize(size.width(), min(size.height(), tall + 2 * CARD_PAD))
 
     def paint(self, painter: QPainter, rect: QRectF) -> None:
         painter.fillRect(rect, QColor(tokens.Win.WINDOW_BG))
@@ -54,11 +66,11 @@ class CardFace:
         painter.drawPixmap(rect.center() - QPointF(shown.width(), shown.height()) / 2, self._pixmap)
 
     def _paint_words(self, painter: QPainter, rect: QRectF, words: str) -> None:
-        painter.setFont(ui_font(13.0, 400))
+        painter.setFont(_words_font())
         painter.setPen(QColor(tokens.Win.TEXT_BODY))
         painter.drawText(
             rect.adjusted(CARD_PAD, CARD_PAD, -CARD_PAD, -CARD_PAD),
-            int(_WORDS) | int(Qt.TextFlag.TextWrapAnywhere), words,
+            _WRAPPED, words,
         )
 
     def _paint_name(self, painter: QPainter, rect: QRectF) -> None:
@@ -69,6 +81,10 @@ class CardFace:
             name_of(self._entry), Qt.TextElideMode.ElideMiddle, int(room.width())
         )
         painter.drawText(room, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, name)
+
+
+def _words_font() -> QFont:
+    return ui_font(13.0, 400)
 
 
 def _fitted(image: QImage, size: QSizeF, ratio: float) -> QPixmap:

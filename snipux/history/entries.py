@@ -1,4 +1,4 @@
-"""What can hang on the line: a copy, or a saved file."""
+"""What there is to show: a copy, or a saved file."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from .thumbnails import VIDEO_SUFFIXES, saved_thumbnail
 Entry = Union[output.CopiedItem, Path]
 
 
-def on_the_line(copied: list[output.CopiedItem], saved: list[Path]) -> list[Entry]:
+def newest_first(copied: list[output.CopiedItem], saved: list[Path]) -> list[Entry]:
     """Both lists as one, newest first. A saved file that was also copied is
     there once, as the file."""
     copies = [item for item in copied if item.kind != "file" or item.value not in saved]

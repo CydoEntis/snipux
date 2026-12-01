@@ -353,6 +353,19 @@ def _copy_kept() -> None:
     wait_until(lambda: not output.copies_in_flight())
 
 
+class TestWlCopyKeepsItsCopyInMemory:
+    def test_its_temporary_folder_is_the_sessions_own(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+
+        assert output.wlcopy._off_the_disk()["TMPDIR"] == str(tmp_path)
+
+    def test_it_is_left_alone_where_there_is_none(self, monkeypatch):
+        monkeypatch.setenv("XDG_RUNTIME_DIR", "/no/such/folder")
+        monkeypatch.setenv("TMPDIR", "/elsewhere")
+
+        assert output.wlcopy._off_the_disk()["TMPDIR"] == "/elsewhere"
+
+
 class TestWlCopyThatDoesNotAnswer:
     """A compositor that never takes the selection used to hang Snipux for
     good, when `wl-copy` ran on the UI thread and unbounded."""
@@ -363,7 +376,7 @@ class TestWlCopyThatDoesNotAnswer:
 
         self.timeouts = []
 
-        def hangs(argv, input=None, check=None, timeout=None):
+        def hangs(argv, input=None, check=None, timeout=None, env=None):
             self.timeouts.append(timeout)
             raise subprocess.TimeoutExpired(argv, timeout)
 
@@ -396,7 +409,7 @@ class TestWlCopyThatDoesNotAnswer:
     def test_a_wl_copy_that_fails_says_so_too(self, monkeypatch, capsys):
         import subprocess
 
-        def fails(argv, input=None, check=None, timeout=None):
+        def fails(argv, input=None, check=None, timeout=None, env=None):
             raise subprocess.CalledProcessError(1, argv)
 
         monkeypatch.setattr(output.wlcopy.subprocess, "run", fails)
@@ -426,7 +439,7 @@ class TestKeepingACopyPastQuit:
         self.go.set()
         self.started = threading.Event()
 
-        def run(argv, input=None, check=None, timeout=None):
+        def run(argv, input=None, check=None, timeout=None, env=None):
             self.calls.append((argv[-1], input, threading.current_thread()))
             self.started.set()
             assert self.go.wait(10), "the test never let wl-copy finish"
