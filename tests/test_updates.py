@@ -12,10 +12,12 @@ import io
 import json
 import shutil
 import ssl
+import time
 import urllib.error
 import urllib.request
 
 import pytest
+from PyQt6.QtCore import QCoreApplication
 from PyQt6.QtWidgets import QApplication
 
 from snipux import platform, updates
@@ -110,10 +112,18 @@ class TestFetchLatestVersion:
         assert updates.fetch_latest_version(lambda _url: payload) is None
 
 
+def _wait_for(seen: list) -> None:
+    """The worker is a real thread, so pump until it reports -- with a
+    ceiling, so a broken implementation fails the test rather than hanging
+    the suite."""
+    deadline = time.monotonic() + 10
+    while not seen and time.monotonic() < deadline:
+        QCoreApplication.processEvents()
+        time.sleep(0.005)
+
+
 class TestUpdateCheckRunsOffTheCallingThread:
     def test_the_result_arrives_through_the_signal(self):
-        from PyQt6.QtCore import QCoreApplication, QEventLoop
-
         payload = json.dumps(
             {
                 "tag_name": "v9.9.9",
@@ -125,21 +135,13 @@ class TestUpdateCheckRunsOffTheCallingThread:
         check.finished.connect(seen.append)
 
         check.start()
-        # The worker is a real thread, so pump until it reports -- with a
-        # ceiling, so a broken implementation fails the test rather than
-        # hanging the suite.
-        loop_guard = 0
-        while not seen and loop_guard < 200:
-            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 10)
-            loop_guard += 1
+        _wait_for(seen)
 
         # A Release, not a bare string: the app reads `.version` and the
         # asset URLs off whatever this signal carries.
         assert seen == [updates.Release("9.9.9", {"snipux.exe": "https://x/y"})]
 
     def test_a_failed_check_reports_none(self):
-        from PyQt6.QtCore import QCoreApplication, QEventLoop
-
         def refuse(_url):
             raise OSError("no route to host")
 
@@ -148,10 +150,7 @@ class TestUpdateCheckRunsOffTheCallingThread:
         check.finished.connect(seen.append)
 
         check.start()
-        loop_guard = 0
-        while not seen and loop_guard < 200:
-            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 10)
-            loop_guard += 1
+        _wait_for(seen)
 
         assert seen == [None]
 
@@ -160,8 +159,6 @@ class TestUpdateCheckRunsOffTheCallingThread:
         # IncompleteRead is not an OSError. Escaping the worker, it would
         # leave the tray on "Checking for updates..." with nothing after.
         import http.client
-        from PyQt6.QtCore import QCoreApplication, QEventLoop
-
         def cut_off(_url):
             raise http.client.IncompleteRead(b"{\"tag_")
 
@@ -170,10 +167,7 @@ class TestUpdateCheckRunsOffTheCallingThread:
         check.finished.connect(seen.append)
 
         check.start()
-        loop_guard = 0
-        while not seen and loop_guard < 200:
-            QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 10)
-            loop_guard += 1
+        _wait_for(seen)
 
         assert seen == [None]
 
