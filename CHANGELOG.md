@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-01
+
 ### Added
 
 - **Recents as a stack.** If the clothesline is not for you, Settings → Tray &
