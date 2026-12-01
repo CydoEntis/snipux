@@ -11,6 +11,7 @@ from PyQt6.QtMultimedia import QMediaDevices
 from snipux import capture, recording, setup_desktop
 
 from . import (
+    certificates,
     console,
     foreground,
     integration,
@@ -221,6 +222,9 @@ class WindowsPlatform(Platform):
         Whether the pointer appears is whatever Windows' own capture does.
         """
         return "Windows records whatever the capture shows"
+
+    def fetch_authorities(self, url: str, user_agent: str) -> bool:
+        return certificates.fetch_authorities(url, user_agent)
 
     def update_asset_name(self, version: str) -> str | None:
         return updates.update_asset_name(version)

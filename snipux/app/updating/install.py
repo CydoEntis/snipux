@@ -180,7 +180,8 @@ class UpdateInstaller:
         if download is not None and download.result is updates.DownloadResult.MISMATCHED:
             self._status.show(stages.not_the_published_file())
             return
-        self._status.show(stages.download_failed())
+        why = download.failure if download is not None else ""
+        self._status.show(stages.download_failed(why))
 
     def _stop_waiting(self) -> Path:
         path, self._waiting = self._waiting, None

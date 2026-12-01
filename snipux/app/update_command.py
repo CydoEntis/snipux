@@ -115,11 +115,7 @@ def _update_appimage(opener=None, temp_dir: Path | None = None) -> int:
     as the pip route does.
     """
     try:
-        release = updates.fetch_latest_release(opener)
-        if release is None:
-            raise _CannotUpdate(
-                "Could not check for updates. Try again when you are online."
-            )
+        release = _newest_release(opener)
         if not updates.is_newer(release.version, __version__):
             print(f"Snipux {__version__} is the newest version.")
             return 0
@@ -132,6 +128,15 @@ def _update_appimage(opener=None, temp_dir: Path | None = None) -> int:
         "open it again to start the new version."
     )
     return 0
+
+
+def _newest_release(opener) -> updates.Release:
+    reasons: list[str] = []
+    release = updates.fetch_latest_release(opener, failed=reasons.append)
+    if release is None:
+        why = reasons[0] if reasons else updates.OFFLINE
+        raise _CannotUpdate(f"Could not check for updates. {why}")
+    return release
 
 
 def _download_appimage(
@@ -154,7 +159,10 @@ def _download_appimage(
     print(f"Downloading Snipux {release.version}…")
     updates.remove_old_downloads(temp_dir)
     destination = updates.new_download_dir(temp_dir) / asset
-    result = updates.download(url, destination, opener, sha256=sha256)
+    reasons: list[str] = []
+    result = updates.download(
+        url, destination, opener, sha256=sha256, failed=reasons.append
+    )
     if result is updates.DownloadResult.MISMATCHED:
         raise _CannotUpdate(
             "The update that was downloaded is not the file Snipux published, "
@@ -162,9 +170,8 @@ def _download_appimage(
             "Releases page."
         )
     if result is not updates.DownloadResult.WRITTEN:
-        raise _CannotUpdate(
-            "Could not download the update. Try again when you are online."
-        )
+        why = reasons[0] if reasons else updates.OFFLINE
+        raise _CannotUpdate(f"Could not download the update. {why}")
     return destination
 
 

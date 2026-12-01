@@ -6,16 +6,19 @@ answering a different question on every run, would fail on a machine with
 no connection, and would fail again the day a release is cut.
 """
 
+import errno
 import hashlib
 import io
 import json
 import shutil
+import ssl
+import urllib.error
 import urllib.request
 
 import pytest
 from PyQt6.QtWidgets import QApplication
 
-from snipux import updates
+from snipux import platform, updates
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -266,7 +269,9 @@ class TestFollowingADownload:
     BODY = b"x" * 200_000
 
     def _answer(self, monkeypatch, reply):
-        monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: reply)
+        monkeypatch.setattr(
+            urllib.request, "urlopen", lambda request, timeout, context: reply
+        )
 
     def test_it_says_how_much_has_arrived(self, tmp_path, monkeypatch):
         self._answer(monkeypatch, _Reply(self.BODY, len(self.BODY)))
@@ -318,6 +323,187 @@ class TestFollowingADownload:
         assert download.result is updates.DownloadResult.CANCELLED
         assert ended == [None] and not target.exists()
         assert len(pieces) == 1 and pieces[0] < len(self.BODY)
+
+
+class TestWhomItTrusts:
+    """The AppImage's OpenSSL looks where Ubuntu keeps its certificates. On
+    Arch and Fedora that is nowhere, and every check failed as "offline"."""
+
+    @pytest.fixture(autouse=True)
+    def nothing_set(self, monkeypatch):
+        monkeypatch.delenv("SSL_CERT_FILE", raising=False)
+        monkeypatch.delenv("SSL_CERT_DIR", raising=False)
+
+    @pytest.fixture
+    def asked_with(self, monkeypatch):
+        contexts = []
+
+        def urlopen(request, timeout, context):
+            contexts.append(context)
+            return _Reply(b"{}")
+
+        monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+        return contexts
+
+    @staticmethod
+    def _keep_them_in(monkeypatch, bundle):
+        monkeypatch.setattr(platform.current, "certificate_bundle", lambda: bundle)
+
+    def test_both_requests_add_the_systems_own_certificates(
+        self, tmp_path, monkeypatch, asked_with
+    ):
+        self._keep_them_in(monkeypatch, tmp_path / "ca.crt")
+        loaded = []
+        monkeypatch.setattr(
+            ssl.SSLContext, "load_verify_locations",
+            lambda self, cafile=None, capath=None, cadata=None: loaded.append(cafile),
+        )
+
+        updates.fetch_latest_release()
+        updates.download("https://example/x", tmp_path / "file")
+
+        assert loaded.count(tmp_path / "ca.crt") == 2
+        assert all(c.verify_mode is ssl.CERT_REQUIRED for c in asked_with)
+        assert all(c.check_hostname for c in asked_with)
+
+    def test_what_the_user_set_is_kept_to(
+        self, tmp_path, monkeypatch, asked_with, capsys
+    ):
+        bundle = tmp_path / "ca.crt"
+        bundle.write_text("not certificates")
+        self._keep_them_in(monkeypatch, bundle)
+        monkeypatch.setenv("SSL_CERT_FILE", "/mine.pem")
+
+        updates.fetch_latest_release()
+
+        assert len(asked_with) == 1
+        assert "could not read the certificates" not in capsys.readouterr().out
+
+    def test_a_list_that_cannot_be_read_does_not_stop_the_check(
+        self, tmp_path, monkeypatch, asked_with, capsys
+    ):
+        bundle = tmp_path / "ca.crt"
+        bundle.write_text("not certificates")
+        self._keep_them_in(monkeypatch, bundle)
+
+        updates.fetch_latest_release()
+
+        assert len(asked_with) == 1
+        assert "could not read the certificates" in capsys.readouterr().out
+
+
+class TestAnAuthorityWindowsHasNotFetched:
+    """Windows downloads most authorities when one of its own connections
+    first needs them, and Python reads only those already there."""
+
+    UNTRUSTED = urllib.error.URLError(
+        ssl.SSLCertVerificationError(1, "certificate verify failed")
+    )
+    UNTRUSTED.reason.verify_message = "unable to get local issuer certificate"
+    RELEASE = json.dumps({"tag_name": "v9.9.9", "assets": []}).encode()
+
+    @pytest.fixture
+    def ask(self, monkeypatch):
+        def ask(*answers, fetched=True):
+            answers, contexts, asked = list(answers), [], []
+
+            def urlopen(request, timeout, context):
+                contexts.append(context)
+                answer = answers.pop(0)
+                if isinstance(answer, Exception):
+                    raise answer
+                return answer
+
+            monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+            monkeypatch.setattr(
+                platform.current, "fetch_authorities",
+                lambda url, user_agent: asked.append(url) or fetched,
+            )
+            return updates.fetch_latest_release(), contexts, asked
+
+        return ask
+
+    def test_the_system_fetches_it_and_the_check_goes_on(self, ask):
+        release, contexts, asked = ask(self.UNTRUSTED, _Reply(self.RELEASE))
+
+        assert release is not None
+        assert asked == [updates.LATEST_RELEASE_URL]
+
+    def test_what_it_fetched_is_read(self, ask):
+        _release, contexts, _asked = ask(self.UNTRUSTED, _Reply(self.RELEASE))
+
+        first, second = contexts
+        assert first is not second
+
+    def test_one_the_system_refuses_too_is_not_asked_again(self, ask):
+        release, contexts, _asked = ask(self.UNTRUSTED, fetched=False)
+
+        assert release is None and len(contexts) == 1
+
+    def test_it_is_asked_again_only_once(self, ask):
+        release, contexts, _asked = ask(self.UNTRUSTED, self.UNTRUSTED)
+
+        assert release is None and len(contexts) == 2
+
+    def test_being_offline_is_not_a_reason_to(self, ask):
+        release, contexts, asked = ask(urllib.error.URLError(OSError("no route")))
+
+        assert release is None and asked == []
+
+
+class TestSayingWhy:
+    @staticmethod
+    def _said(error):
+        def fail(_url):
+            raise error
+
+        said = []
+        assert updates.fetch_latest_release(fail, failed=said.append) is None
+        return said
+
+    def test_a_certificate_is_not_being_offline(self):
+        error = ssl.SSLCertVerificationError(1, "certificate verify failed")
+        error.verify_message = "unable to get local issuer certificate"
+
+        (said,) = self._said(urllib.error.URLError(error))
+
+        assert "certificate" in said and "unable to get local issuer" in said
+        assert "online" not in said
+
+    def test_nor_is_github_refusing(self):
+        error = urllib.error.HTTPError("https://example", 403, "rate limit", {}, None)
+
+        assert self._said(error) == ["GitHub answered with error 403. Try again later."]
+
+    def test_no_network_is(self):
+        error = urllib.error.URLError(OSError("no route to host"))
+
+        assert self._said(error) == [updates.OFFLINE]
+
+    def test_it_is_in_the_log(self, capsys):
+        self._said(OSError("no route to host"))
+
+        assert "could not check for updates: no route" in capsys.readouterr().out
+
+    def test_a_full_disk_is_not_a_download_that_was_cut(self, tmp_path):
+        def full(_url):
+            raise OSError(errno.ENOSPC, "No space left on device")
+
+        said = []
+        updates.download("https://example/x", tmp_path / "x", full, failed=said.append)
+
+        assert said == ["There is not enough free space for it."]
+
+    def test_the_check_and_the_download_carry_it(self, tmp_path):
+        def fail(_url):
+            raise OSError("no route to host")
+
+        check = updates.UpdateCheck(fail)
+        download = updates.Download("https://example/x", tmp_path / "x", fail)
+        check._run()
+        download._run()
+
+        assert check.failure == download.failure == updates.OFFLINE
 
 
 class TestImportingItIsCheap:

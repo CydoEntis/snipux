@@ -568,6 +568,22 @@ class TestLinuxNotifications:
         assert REAL_LINUX_NOTIFY(linux.LinuxPlatform(), "Snipux", "hello") is False
 
 
+class TestLinuxCertificates:
+    def test_the_first_list_there_is(self, tmp_path, monkeypatch):
+        there = tmp_path / "tls-ca-bundle.pem"
+        there.touch()
+        monkeypatch.setattr(
+            linux.certificates, "_BUNDLES", (str(tmp_path / "missing"), str(there))
+        )
+
+        assert linux.certificates.bundle() == there
+
+    def test_none_where_there_is_none(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(linux.certificates, "_BUNDLES", (str(tmp_path / "missing"),))
+
+        assert linux.certificates.bundle() is None
+
+
 class TestLinuxUpdatesAnAppImage:
     """What `LinuxPlatform` answers the update seam with. The file work is
     tested in test_linux_appimage.py; this is only the routing.
