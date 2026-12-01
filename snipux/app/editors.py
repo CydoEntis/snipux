@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImageReader
+from PyQt6.QtGui import QImage, QImageReader
 
 from snipux.app.notices import Notices
 from snipux.app.openable import editor_for
@@ -87,6 +87,13 @@ class EditorWindows(QObject):
             self._notices.warn(f"Could not open {path.name}: {reader.errorString()}")
             return
         self.show_page(ReviewWindow(image, saved_path=path))
+
+    def open_picture(self, image: QImage) -> None:
+        """A picture that is in no file. A copy of it, because what it came
+        from may still be handed out as it was."""
+        from snipux.review import ReviewWindow
+
+        self.show_page(ReviewWindow(image.copy(), saved_path=None))
 
     def refresh_recent(self) -> None:
         if self.window is not None:

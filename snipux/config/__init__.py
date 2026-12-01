@@ -32,6 +32,11 @@ from .hidelist import (
     save_hide_sensitive,
     validate_hide_list,
 )
+from .history_shortcut import (
+    DEFAULT_HISTORY_SHORTCUT,
+    load_history_shortcut,
+    save_history_shortcut,
+)
 from .interface import (
     BAR_ON_OTHER_MONITOR,
     BAR_ON_OWN_MONITOR,
@@ -43,10 +48,9 @@ from .interface import (
     save_editor_sidebar,
     save_hints_enabled,
 )
+from .optional_shortcut import is_shortcut_off
 from .record_shortcut import (
     DEFAULT_RECORD_SHORTCUT,
-    RECORD_SHORTCUT_OFF_WORDS,
-    is_record_shortcut_off,
     load_record_shortcut,
     save_record_shortcut,
 )

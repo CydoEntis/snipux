@@ -1,4 +1,4 @@
-"""The two global shortcuts: holding them, and binding new ones."""
+"""The global shortcuts: holding them, and binding new ones."""
 
 from __future__ import annotations
 
@@ -8,18 +8,18 @@ from PyQt6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
-from snipux.app.record_shortcut import RecordShortcut
+from snipux.app.optional_shortcut import HistoryShortcut, OptionalShortcut, RecordShortcut
 from snipux.platform.windows import HotkeyEventFilter
 
 
 class CaptureShortcut:
-    """Which combination the OS has, as far as this process knows. The record
-    shortcut's half is `RecordShortcut`'s; both are bound from here, the snip
-    one first, so that a clash is the record shortcut's to lose."""
+    """Which combination the OS has, as far as this process knows. The ones that
+    may be off are `OptionalShortcut`s; all are bound from here, the snip one
+    first, so that a clash is a later one's to lose."""
 
     def __init__(self, notices: Notices):
         self._notices = notices
-        self._record = RecordShortcut()
+        self._optional: tuple[OptionalShortcut, ...] = (RecordShortcut(), HistoryShortcut())
         # What a Save in Settings is compared with. None when nothing has
         # been seen to take.
         self.bound: str | None = None
@@ -27,12 +27,14 @@ class CaptureShortcut:
         self.hotkey_filter: HotkeyEventFilter | None = None
 
     def listen(
-        self, on_pressed: Callable[[], None], on_record_pressed: Callable[[], None]
+        self,
+        on_pressed: Callable[[], None],
+        on_record_pressed: Callable[[], None],
+        on_history_pressed: Callable[[], None],
     ) -> None:
-        """Register the two Windows global hotkeys (defaulting to Ctrl+Alt+S
-        and Ctrl+Alt+R) and start listening for them. A no-op everywhere
-        else -- the desktop already owns the keybindings on Linux and invokes
-        `snipux --snip` or `--record` itself.
+        """Register the Windows global hotkeys and start listening for them.
+        A no-op everywhere else -- the desktop already owns the keybindings on
+        Linux and invokes `snipux --snip`, `--record` or `--history` itself.
 
         `RegisterHotKey` is a real OS-level registration for as long as this
         call holds it, so only the process that is really going to stay
@@ -47,14 +49,18 @@ class CaptureShortcut:
         if not HotkeyEventFilter.is_available():
             return
 
-        self.hotkey_filter = HotkeyEventFilter(on_pressed, on_record_pressed)
+        self.hotkey_filter = HotkeyEventFilter(
+            on_pressed, on_record_pressed, on_history_pressed
+        )
         QApplication.instance().installNativeEventFilter(self.hotkey_filter)
         # Best-effort: Windows already releases the registration itself the
         # moment this process's thread goes away, clean exit or not (see
         # WindowsPlatform.unbind_shortcut), so this is tidiness for a clean
         # Quit, not the mechanism a restart's re-registration depends on.
-        QApplication.instance().aboutToQuit.connect(platform.current.unbind_shortcut)
-        QApplication.instance().aboutToQuit.connect(platform.current.unbind_record_shortcut)
+        about_to_quit = QApplication.instance().aboutToQuit
+        about_to_quit.connect(platform.current.unbind_shortcut)
+        about_to_quit.connect(platform.current.unbind_record_shortcut)
+        about_to_quit.connect(platform.current.unbind_history_shortcut)
         self._bind_at_startup()
 
     def _bind_at_startup(self) -> None:
@@ -64,10 +70,13 @@ class CaptureShortcut:
         platform.current.shortcut_problem = None
         if platform.current.registered_shortcut is None:
             platform.current.shortcut_problem = message
-        self._say(platform.current.shortcut_problem, self._record.bind_at_startup())
+        self._say(
+            platform.current.shortcut_problem,
+            *[optional.bind_at_startup() for optional in self._optional],
+        )
 
     def _say(self, *messages: str | None) -> None:
-        """One balloon for both: a second replaces the first before it has
+        """One balloon for all: a second replaces the first before it has
         been read."""
         said = "\n".join(message for message in messages if message)
         if said:
@@ -75,7 +84,8 @@ class CaptureShortcut:
 
     def note_what_is_bound(self) -> None:
         """Remember it as Settings opens, to compare with what it saves."""
-        self._record.note()
+        for optional in self._optional:
+            optional.note()
         if HotkeyEventFilter.is_available():
             self.bound = getattr(platform.current, "registered_shortcut", None)
         elif not self._bind_failed:
@@ -91,7 +101,10 @@ class CaptureShortcut:
         every Save put back a shortcut the user had since changed in GNOME's
         own settings, and announced a shortcut nobody had touched.
         """
-        self._say(self._bind_snip_if_changed(), self._record.bind_if_changed())
+        self._say(
+            self._bind_snip_if_changed(),
+            *[optional.bind_if_changed() for optional in self._optional],
+        )
 
     def _bind_snip_if_changed(self) -> str:
         shortcut = setup_desktop.load_shortcut()

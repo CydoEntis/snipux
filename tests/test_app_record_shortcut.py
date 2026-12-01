@@ -139,7 +139,9 @@ class TestRecordShortcutFlag:
 
         main(["--setup"])
 
-        assert seen == {"shortcut": None, "record_shortcut": None}
+        assert seen == {
+            "shortcut": None, "record_shortcut": None, "history_shortcut": None,
+        }
 
     def test_is_rejected_without_setup(self, capsys):
         with pytest.raises(SystemExit) as excinfo:

@@ -78,7 +78,7 @@ class RecentSavesMenu(QObject):
         see `warm_thumbnails`."""
         listed = self._saves.prune()
         if not setup_desktop.load_tray_toggles()["recent"]:
-            # Off in Settings. The list itself is kept: the history panel and
+            # Off in Settings. The list itself is kept: the clothesline and
             # the editor show it too.
             listed = []
 

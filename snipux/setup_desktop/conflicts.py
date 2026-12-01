@@ -8,10 +8,10 @@ import subprocess
 from typing import Iterator
 
 from ..config import normalise_shortcut
-from .actions import RECORD, SNIP
+from .actions import ACTIONS
 
 MEDIA_KEYS_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
-OUR_SLOTS = (SNIP.gnome_slot, RECORD.gnome_slot)
+OUR_SLOTS = tuple(action.gnome_slot for action in ACTIONS)
 
 # Schemas GNOME keeps its own keyboard shortcuts in. Not exhaustive by
 # design -- these are the ones that hold the bindings a user is realistically

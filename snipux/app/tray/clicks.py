@@ -8,11 +8,11 @@ from PyQt6.QtWidgets import QSystemTrayIcon
 
 
 class TrayClicks(QObject):
-    """One click asks for the history panel, two for Settings.
+    """One click asks for the clothesline, two for Settings.
 
     Windows reports a double click as `Trigger` then `DoubleClick`, so the
     single click waits out the double-click interval first: acted on at once,
-    the panel would appear under every Settings window too.
+    it would appear under every Settings window too.
 
     GNOME's indicator sends no clicks at all and only opens the menu, which
     is why both are menu rows too. `MiddleClick` is deliberately ignored: it

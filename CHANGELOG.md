@@ -9,6 +9,17 @@ use it; the commit history has the detail.
 
 - **Crop a screenshot in the editor.** Crop is the first of the tools: drag out
   the part you want and press Enter. Press it again to change it.
+- **The clothesline.** Press Ctrl+Alt+H, click the tray icon or pick Show
+  clothesline, and everything you copied and saved lately hangs on a line across
+  the monitor you are on. Click one to see it big, then copy it again, edit it,
+  pin it, save it, show it in its folder or delete it. Deleting a saved file
+  puts it in the trash. It takes the place of the history list, and Show history
+  is now Show clothesline.
+- **A clothesline shortcut**, Ctrl+Alt+H: press it again to put the line away.
+  Change it or turn it off in Settings. On Linux an update does not bind it by
+  itself: press Save in Settings once, or run `snipux --setup`.
+- **Recordings show their first frame** there, in the tray menu and beside the
+  editor.
 - **Ctrl+C and Ctrl+S in the editor** copy and save what is open, or export it
   when it is a recording.
 

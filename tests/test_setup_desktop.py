@@ -335,9 +335,13 @@ class TestRunSetupWithAShortcut:
         exit_code = self._setup(tmp_path, shortcut="Super+Shift+X")
 
         assert exit_code == 0
-        # The snip shortcut as given, then the record shortcut, which
-        # nobody mentioned and so is its default.
-        assert bound == [("snip", "Super+Shift+X"), ("record", "Control+Alt+R")]
+        # The snip shortcut as given, then the others, which nobody
+        # mentioned and so are their defaults.
+        assert bound == [
+            ("snip", "Super+Shift+X"),
+            ("record", "Control+Alt+R"),
+            ("history", "Control+Alt+H"),
+        ]
         assert setup_desktop.load_shortcut(tmp_path / "config") == "Super+Shift+X"
 
     def test_a_later_setup_keeps_it_instead_of_reverting(self, tmp_path, monkeypatch):

@@ -25,7 +25,7 @@ from .. import windows_ocr, windows_portable
 from ..base import Platform, UnimplementedPlatformError, UpdateError
 from ..base.sound import SoundSource
 from .folders import portable_exe_path
-from .hotkey import RECORD_HOTKEY_ID, SNIP_HOTKEY_ID, GlobalHotkey, find_conflict
+from .hotkeys import Hotkeys
 from .shell_link import APP_USER_MODEL_ID
 
 # Type-only: the capture and recording packages import this package at their
@@ -44,29 +44,30 @@ class WindowsPlatform(Platform):
     qt_encodes_h264 = True
 
     def __init__(self):
-        self._hotkey = GlobalHotkey(SNIP_HOTKEY_ID, noun="shortcut", does="start a snip")
-        self._record_hotkey = GlobalHotkey(
-            RECORD_HOTKEY_ID, noun="record shortcut", does="start a recording"
-        )
+        self._hotkeys = Hotkeys()
         # The portable update to start once this process is ready to quit.
         self._portable_update: Path | None = None
 
     @property
     def registered_shortcut(self) -> str | None:
         """What this process holds a registration for, if anything."""
-        return self._hotkey.registered
+        return self._hotkeys.registered(setup_desktop.SNIP)
 
     @property
     def registered_record_shortcut(self) -> str | None:
         """The same for the record shortcut."""
-        return self._record_hotkey.registered
+        return self._hotkeys.registered(setup_desktop.RECORD)
 
     def install_desktop_integration(
-        self, *, shortcut: str | None = None, record_shortcut: str | None = None
+        self,
+        *,
+        shortcut: str | None = None,
+        record_shortcut: str | None = None,
+        history_shortcut: str | None = None,
     ) -> int:
         """`snipux --setup` on Windows -- see `integration.py` for what that
         is and why."""
-        return integration.install(shortcut, record_shortcut)
+        return integration.install(shortcut, record_shortcut, history_shortcut)
 
     def install_editor_integration(self) -> int:
         return integration.install_editor()
@@ -151,14 +152,7 @@ class WindowsPlatform(Platform):
         staying `None` afterwards is how a caller (`app`) tells a real
         bind apart from one of these without parsing the message text.
         """
-        if shortcut is None:
-            shortcut = setup_desktop.load_shortcut()
-        # Given the record shortcut's key, it takes it: that one is bound
-        # after this and gives way. Left held, Windows would refuse our own
-        # registration and name another application.
-        if setup_desktop.same_shortcut(shortcut, self._record_hotkey.registered):
-            self._record_hotkey.release()
-        return self._hotkey.bind(shortcut)
+        return self._hotkeys.bind(setup_desktop.SNIP, shortcut)
 
     def unbind_shortcut(self) -> str:
         """The counterpart to `bind_shortcut()`: releases whatever this
@@ -172,35 +166,29 @@ class WindowsPlatform(Platform):
         or not -- which is the actual guarantee behind "a restart can
         re-register it", not this method.
         """
-        return self._hotkey.release()
+        return self._hotkeys.release(setup_desktop.SNIP)
 
     def bind_record_shortcut(self, shortcut: str | None = None) -> str:
         """`bind_shortcut()` for the shortcut that starts a recording: a
         second `RegisterHotKey`, under an id of its own, so the two are
         held, rebound and released independently.
-
-        A combination that is already the snip shortcut is refused here by
-        name: asked, Windows would only say "already registered", which is
-        true of our own registration and reads as somebody else's.
         """
-        if shortcut is None:
-            shortcut = setup_desktop.load_record_shortcut()
-        if shortcut is None:
-            self._record_hotkey.release()
-            return "The record shortcut is off."
-        clash = setup_desktop.shortcut_clash(shortcut, setup_desktop.RECORD)
-        if clash is None and setup_desktop.same_shortcut(shortcut, self._hotkey.registered):
-            clash = setup_desktop.already_the(shortcut, setup_desktop.SNIP)
-        if clash is not None:
-            self._record_hotkey.release()
-            return f"{clash} The record shortcut was not bound."
-        return self._record_hotkey.bind(shortcut)
+        return self._hotkeys.bind_optional(setup_desktop.RECORD, shortcut)
 
     def unbind_record_shortcut(self) -> str:
-        return self._record_hotkey.release()
+        return self._hotkeys.release(setup_desktop.RECORD)
 
     def holds_record_shortcut(self) -> bool:
-        return self._record_hotkey.registered is not None
+        return self._hotkeys.registered(setup_desktop.RECORD) is not None
+
+    def bind_history_shortcut(self, shortcut: str | None = None) -> str:
+        return self._hotkeys.bind_optional(setup_desktop.HISTORY, shortcut)
+
+    def unbind_history_shortcut(self) -> str:
+        return self._hotkeys.release(setup_desktop.HISTORY)
+
+    def holds_history_shortcut(self) -> bool:
+        return self._hotkeys.registered(setup_desktop.HISTORY) is not None
 
     def set_app_identity(self) -> None:
         """`SetCurrentProcessExplicitAppUserModelID`, so the taskbar shows
@@ -222,9 +210,7 @@ class WindowsPlatform(Platform):
         apart, the same capability check `app`'s own platform-dependent
         paths already use).
         """
-        return find_conflict(
-            shortcut, (self.registered_shortcut, self.registered_record_shortcut)
-        )
+        return self._hotkeys.find_conflict(shortcut)
 
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")

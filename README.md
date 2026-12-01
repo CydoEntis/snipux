@@ -453,12 +453,13 @@ A second shortcut, **Ctrl+Alt+R** by default, opens the same overlay with the
 chooser row already switched to Record: drag a region and it is armed to record
 instead of being taken as a screenshot. Nothing starts recording until you press
 Record, exactly as when you flip the switch yourself. While a recording is
-running, either shortcut stops it.
+running, this or the snip shortcut stops it.
 
 | | Default | What it runs |
 |---|---|---|
 | Snip | Ctrl+Alt+S | `snipux --snip` |
 | Record | Ctrl+Alt+R | `snipux --record` |
+| Clothesline | Ctrl+Alt+H | `snipux --history` |
 
 Change it under **Record shortcut** in Settings, or turn it off with **Clear**
 — recording is still one click away on the overlay. From a terminal:
@@ -481,12 +482,25 @@ its own. Open Settings and press Save, or run `snipux --setup`, and the record
 shortcut is bound from then on. On Windows it is registered the next time
 Snipux starts.
 
+#### The clothesline shortcut
+
+A third shortcut, **Ctrl+Alt+H** by default, runs `snipux --history`: what you
+copied and saved lately, on a line over the monitor you are on. Press it again to
+put it away. It works like the record shortcut in every way above: it is under
+**Clothesline shortcut** in Settings, **Clear** turns it off, it is never bound
+over a key something else holds, and an update does not bind it on its own.
+
+```sh
+snipux --setup --history-shortcut 'Super+Shift+H'
+snipux --setup --history-shortcut off
+```
+
 On Windows, keyboard layouts with AltGr (German, French, Polish and others)
 type AltGr as Ctrl+Alt, so AltGr+R fires Ctrl+Alt+R. If that gets in the way of
 typing, pick another combination or clear it.
 
 No tray icon? `snipux --settings` opens the same window, `snipux --history`
-shows what you recently copied and saved, and `snipux --quit` stops Snipux.
+hangs up what you recently copied and saved, and `snipux --quit` stops Snipux.
 
 ## Using Snipux
 
@@ -739,13 +753,14 @@ before adding the log.
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --record` | The same, with the overlay already switched to Record. This is what the record shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
-| `snipux --history` | Show what you recently copied and saved |
+| `snipux --history` | Show what you recently copied and saved, on the clothesline, or put it away. This is what the clothesline shortcut runs |
 | `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
 | `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
 | `snipux --setup --shortcut '…'` | Same, binding a specific accelerator and remembering it |
 | `snipux --setup --record-shortcut '…'` | Same, for the record shortcut. `off` leaves recording without one |
+| `snipux --setup --history-shortcut '…'` | Same, for the clothesline shortcut. `off` leaves it without one |
 | `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, watermark image and logs. Snips, recordings and your Hide sensitive word list are kept |
 | `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |

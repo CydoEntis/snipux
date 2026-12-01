@@ -12,7 +12,7 @@ from pathlib import Path
 
 from ..config import remove_own_files
 from . import xdg
-from .actions import RECORD
+from .actions import ACTIONS
 from .editorentries import remove_editor_entries
 from .entries import remove_entry
 from .icons import remove_icons
@@ -52,7 +52,7 @@ def run_remove(
     remove_editor_entries(applications_dir)
     remove_entry(autostart_dir or xdg.autostart_dir(), "autostart")
     remove_icons(hicolor_dir)
-    print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir))
-    print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=RECORD))
+    for action in ACTIONS:
+        print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=action))
     remove_own_files(config_dir)
     return 0

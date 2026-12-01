@@ -48,6 +48,12 @@ def clear_copy_history() -> None:
     _notify_copy_history()
 
 
+def forget_copy(item: CopiedItem) -> None:
+    if item in _copy_history:
+        _copy_history.remove(item)
+        _notify_copy_history()
+
+
 def set_copy_history_listener(listener: Callable[[], None] | None) -> None:
     """Who to tell when the history changes -- the tray, so its menu is
     current even where GNOME never asks for it before opening it. One

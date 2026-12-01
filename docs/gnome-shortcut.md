@@ -85,6 +85,9 @@ save Settings once, or run `snipux --setup`.
 To undo it by hand, drop `'/org/.../custom-keybindings/snipux-record/'` from
 the list and reset that slot's `name`, `command` and `binding`, as above.
 
+The clothesline shortcut works the same way, in `snipux-history/`: `--history`,
+`<Control><Alt>h`, and `--history-shortcut` to change it or turn it off.
+
 The rest of this page describes the same mechanism by hand, for other
 desktops or if you'd rather not have install.sh touch GNOME settings at all.
 

@@ -2,10 +2,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QPoint, QRectF, Qt
+from PyQt6.QtCore import QFile, QRectF, Qt
 from PyQt6.QtGui import QDesktopServices, QImage
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -24,8 +24,9 @@ from app_support import (
     make_transport_state,
     qapp,
 )
-from snipux import history, output, setup_desktop
+from snipux import history, output, platform, setup_desktop
 from snipux.capture import BackendRegistry
+from snipux.history import Action
 from snipux.recording import RecorderRegistry
 
 
@@ -105,18 +106,29 @@ class TestAppControllerCopyHistory:
         assert controller.copies_menu.qt.menuAction() not in controller.menu.qt.actions()
 
 
-class TestAppControllerHistoryPanel:
-    """Double-click (or Show history): the panel of recent copies and
-    saves. The panel itself is tested in test_history.py."""
+class TestAppControllerClothesline:
+    """One click on the tray (or Show clothesline): recent copies and saves on a
+    line, and what is asked of them. The line itself is tested in
+    test_clothesline.py."""
 
     @pytest.fixture(autouse=True)
     def _no_wl_copy(self, monkeypatch):
         monkeypatch.setattr(output.wlcopy.shutil, "which", lambda name: None)
 
-    def _make(self, make_controller):
-        return make_controller(
+    @pytest.fixture
+    def controller(self, make_controller):
+        controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
+        yield controller
+        controller.history.close()
+
+    @pytest.fixture
+    def said(self, controller, monkeypatch):
+        said = []
+        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "warn", said.append)
+        return said
 
     def _saved(self, tmp_path, name="snip.png"):
         path = tmp_path / name
@@ -125,125 +137,178 @@ class TestAppControllerHistoryPanel:
         image.save(str(path), "PNG")
         return path
 
-    def test_show_history_opens_one_panel_with_both_lists(self, make_controller, tmp_path):
-        controller = self._make(make_controller)
-        output.copy_text_to_clipboard("copied text")
-        controller.captured.on_captured(make_image(), self._saved(tmp_path))
-
-        controller.menu.history_action.trigger()
-        first = controller.history.panel
-        controller.menu.history_action.trigger()
-
-        assert controller.history.panel is first
-        assert len(first.cards) == 1
-        first.show_tab("Saved")
-        assert len(first.cards) == 1
-        first.close()
-
-    def test_a_copy_while_it_is_open_shows_up_in_it(self, make_controller):
-        controller = self._make(make_controller)
+    def _open(self, controller):
         controller.open_history()
+        return controller.history.overlay
+
+    def _hung(self, overlay):
+        return [card.entry for card in overlay.line.cards]
+
+    def test_show_history_opens_one_line_with_both(self, controller, tmp_path):
+        path = self._saved(tmp_path)
+        controller.captured.on_captured(make_image(), path)
+        output.copy_text_to_clipboard("copied text")
+
+        controller.menu.history_action.trigger()
+        first = controller.history.overlay
+        controller.menu.history_action.trigger()
+
+        assert controller.history.overlay is first
+        assert set(self._hung(first)) == {path, output.copy_history()[0]}
+
+    def test_it_covers_the_screen_the_platform_says_is_in_use(self, controller, monkeypatch, qapp):
+        screen = qapp.primaryScreen()
+        monkeypatch.setattr(
+            platform.current, "active_screen_geometry", lambda: screen.geometry()
+        )
+
+        assert self._open(controller).geometry() == screen.geometry()
+
+    def test_a_snip_takes_it_down(self, controller, monkeypatch):
+        overlay = self._open(controller)
+        monkeypatch.setattr(controller.snips, "start", lambda **_: None)
+
+        controller.start_capture()
+
+        assert not overlay.isVisible()
+
+    def test_a_copy_while_it_is_open_shows_up_on_it(self, controller):
+        overlay = self._open(controller)
 
         output.copy_text_to_clipboard("arrived later")
 
-        assert controller.history.panel.cards[0].preview.text() == "arrived later"
-        controller.history.panel.close()
+        assert [entry.value for entry in self._hung(overlay)] == ["arrived later"]
 
-    def test_clicking_a_saved_image_copies_its_picture(self, make_controller, qapp, tmp_path):
-        controller = self._make(make_controller)
+    def test_copying_a_saved_image_copies_its_picture(self, controller, qapp, tmp_path):
         path = self._saved(tmp_path)
-        controller.open_history()
+        overlay = self._open(controller)
 
-        controller.history.panel.copy_requested.emit(path)
+        overlay.acted.emit(Action.COPY, path)
 
         assert qapp.clipboard().image().pixel(0, 0) == 0xFF00FF00
-        assert controller.history.panel is None or not controller.history.panel.isVisible()
+        assert not overlay.isVisible()
 
-    def test_clicking_a_saved_recording_copies_the_file(self, make_controller, monkeypatch, tmp_path):
-        controller = self._make(make_controller)
+    def test_copying_a_saved_recording_copies_the_file(self, controller, monkeypatch, tmp_path):
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
         copied = []
         monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
-        controller.open_history()
 
-        controller.history.panel.copy_requested.emit(path)
+        self._open(controller).acted.emit(Action.COPY, path)
 
         assert copied == [path]
 
-    def test_clicking_a_copy_puts_it_back(self, make_controller, qapp):
-        controller = self._make(make_controller)
-        output.copy_text_to_clipboard("wanted")
-        output.copy_text_to_clipboard("later")
-        controller.open_history()
-
-        controller.history.panel.copy_requested.emit(output.copy_history()[1])
-
-        assert qapp.clipboard().text() == "wanted"
-
-    def test_a_real_click_survives_the_list_being_rebuilt_under_it(
-        self, make_controller, qapp, monkeypatch
+    def test_a_real_click_survives_the_line_being_rebuilt_under_it(
+        self, controller, qapp, monkeypatch
     ):
-        # The copy rebuilds the panel while the clicked card is still in its
-        # own mouse handler; PyQt reports an exception there through here.
+        # The copy rebuilds the line while the clicked button's card is still
+        # in its own handler; PyQt reports an exception there through here.
         raised = []
         monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
-        controller = self._make(make_controller)
         output.copy_text_to_clipboard("wanted")
         output.copy_text_to_clipboard("later")
-        controller.open_history()
-        card = controller.history.panel.cards[1]
+        card = self._open(controller).line.cards[1]
 
-        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=QPoint(10, 10))
+        card.copy_button.show()
+        QTest.mouseClick(card.copy_button, Qt.MouseButton.LeftButton)
         qapp.processEvents()
 
         assert qapp.clipboard().text() == "wanted"
         assert raised == []
 
-    def test_a_copied_recording_that_is_gone_is_not_listed(
-        self, make_controller, tmp_path
-    ):
-        controller = self._make(make_controller)
+    def test_a_recording_that_is_gone_says_so_and_comes_off(self, controller, said, tmp_path):
         output.copy_text_to_clipboard("still here")
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
         output.copy_file_to_clipboard(path)
-        controller.open_history()
-        assert len(controller.history.panel.cards) == 2
+        overlay = self._open(controller)
+        assert len(overlay.line.cards) == 2
 
         path.unlink()
-        controller.history.panel.copy_requested.emit(output.copy_history()[0])
+        overlay.acted.emit(Action.COPY, output.copy_history()[0])
+        controller.copies.recopy(output.copy_history()[0])
 
-        assert len(controller.history.panel.cards) == 1
-
-    def test_a_copied_recording_that_is_gone_says_so(self, make_controller, monkeypatch, tmp_path):
-        controller = self._make(make_controller)
-        path = tmp_path / "clip.mp4"
-        path.write_bytes(b"x")
-        output.copy_file_to_clipboard(path)
-        path.unlink()
-        said, recopied = [], []
-        monkeypatch.setattr(controller.notices, "say", said.append)
-        monkeypatch.setattr(output, "recopy", recopied.append)
-        controller.open_history()
-
-        controller.history.panel.copy_requested.emit(output.copy_history()[0])
-        controller.copies_menu.qt.actions()[0].trigger()
-        controller.history.panel.close()
-
-        assert recopied == []
+        assert len(overlay.line.cards) == 1
         assert len(said) == 2 and all("clip.mp4 is gone" in message for message in said)
 
-    def test_open_goes_to_the_default_app(self, make_controller, monkeypatch, tmp_path):
-        controller = self._make(make_controller)
+    def test_editing_opens_a_file_or_a_picture_that_has_none(
+        self, controller, monkeypatch, tmp_path
+    ):
         path = self._saved(tmp_path)
+        output.copy_image_to_clipboard(make_image())
+        opened = []
+        monkeypatch.setattr(controller.editors, "open_path", opened.append)
+
+        self._open(controller).acted.emit(Action.EDIT, path)
+        self._open(controller).acted.emit(Action.EDIT, output.copy_history()[0])
+
+        assert opened == [path]
+        (page,) = controller.editors.reviews
+        assert page.document_path is None
+        controller.editors.window.close()
+
+    def test_pinning_keeps_it_on_the_screen(self, controller, tmp_path):
+        self._open(controller).acted.emit(Action.PIN, self._saved(tmp_path))
+
+        (pin,) = controller.pins.windows
+        pin.close()
+
+    def test_saving_a_copy_hangs_the_file_too(self, controller, said, tmp_path):
+        setup_desktop.save_save_folder(tmp_path)
+        output.copy_image_to_clipboard(make_image())
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.SAVE, output.copy_history()[0])
+        while output.saves_in_flight():
+            QApplication.processEvents()
+
+        assert controller.saves.existing()[0] in self._hung(overlay)
+        assert overlay.isVisible() and said[-1].startswith("Saved to")
+
+    def test_deleting_a_copy_takes_it_off(self, controller):
+        output.copy_text_to_clipboard("kept")
+        output.copy_text_to_clipboard("gone")
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.DELETE, output.copy_history()[0])
+
+        assert [item.value for item in output.copy_history()] == ["kept"]
+        assert len(overlay.line.cards) == 1 and overlay.isVisible()
+
+    def test_deleting_a_saved_file_puts_it_in_the_trash(self, controller, monkeypatch, tmp_path):
+        path = self._saved(tmp_path)
+        controller.saves.add(path)
+        trashed = []
+        monkeypatch.setattr(
+            QFile, "moveToTrash", lambda name: (trashed.append(name) or True, "")
+        )
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.DELETE, path)
+
+        assert trashed == [str(path)]
+        assert controller.saves.existing() == [] and overlay.line.cards == []
+
+    def test_a_file_the_trash_will_not_have_is_left_where_it_is(
+        self, controller, said, monkeypatch, tmp_path
+    ):
+        path = self._saved(tmp_path)
+        controller.saves.add(path)
+        monkeypatch.setattr(QFile, "moveToTrash", lambda name: (False, ""))
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.DELETE, path)
+
+        assert path.exists() and self._hung(overlay) == [path]
+        assert said == ["Could not move snip.png to the trash."]
+
+    def test_show_in_folder_opens_the_folder(self, controller, monkeypatch, tmp_path):
         opened = []
         monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
-        controller.open_history()
 
-        controller.history.panel.open_requested.emit(path)
+        self._open(controller).acted.emit(Action.FOLDER, self._saved(tmp_path))
 
-        assert [Path(url.toLocalFile()) for url in opened] == [path]
+        assert [Path(url.toLocalFile()) for url in opened] == [tmp_path]
 
 
 class TestAppControllerRecentCaptures:

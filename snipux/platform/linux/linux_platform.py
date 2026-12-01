@@ -42,6 +42,20 @@ if TYPE_CHECKING:
     from snipux.recording import RecorderRegistry
 
 
+def _problem_in(report: str | None) -> str | None:
+    return None if report is None else setup_desktop.shortcut_problem(report)
+
+
+def _bind_optional(action: setup_desktop.ShortcutAction, shortcut: str | None) -> str:
+    exec_path = setup_desktop.find_console_script()
+    if exec_path is None:
+        return (
+            "Settings saved, but the snipux console script could not be "
+            f"found, so the {action.noun} was not re-bound."
+        )
+    return setup_desktop.bind_linux_shortcut(exec_path, shortcut, action=action)
+
+
 class LinuxPlatform(Platform):
     def __init__(self):
         self._monitors = Monitors()
@@ -50,18 +64,27 @@ class LinuxPlatform(Platform):
         self._maximised = MaximisedWindows()
 
     def install_desktop_integration(
-        self, *, shortcut: str | None = None, record_shortcut: str | None = None
+        self,
+        *,
+        shortcut: str | None = None,
+        record_shortcut: str | None = None,
+        history_shortcut: str | None = None,
     ) -> int:
-        self.shortcut_problem = self.record_shortcut_problem = None
+        self.shortcut_problem = None
+        self.record_shortcut_problem = self.history_shortcut_problem = None
         return setup_desktop.run_setup(
-            shortcut=shortcut, record_shortcut=record_shortcut, on_bound=self._on_bound
+            shortcut=shortcut,
+            record_shortcut=record_shortcut,
+            history_shortcut=history_shortcut,
+            on_bound=self._on_bound,
         )
 
-    def _on_bound(self, report: str, record_report: str | None) -> None:
+    def _on_bound(
+        self, report: str, record_report: str | None, history_report: str | None
+    ) -> None:
         self.shortcut_problem = setup_desktop.shortcut_problem(report)
-        self.record_shortcut_problem = (
-            None if record_report is None else setup_desktop.shortcut_problem(record_report)
-        )
+        self.record_shortcut_problem = _problem_in(record_report)
+        self.history_shortcut_problem = _problem_in(history_report)
 
     def install_editor_integration(self) -> int:
         return setup_desktop.install_editor_entries()
@@ -92,21 +115,22 @@ class LinuxPlatform(Platform):
         return setup_desktop.unbind_linux_shortcut()
 
     def bind_record_shortcut(self, shortcut: str | None = None) -> str:
-        exec_path = setup_desktop.find_console_script()
-        if exec_path is None:
-            return (
-                "Settings saved, but the snipux console script could not be "
-                "found, so the record shortcut was not re-bound."
-            )
-        return setup_desktop.bind_linux_shortcut(
-            exec_path, shortcut, action=setup_desktop.RECORD
-        )
+        return _bind_optional(setup_desktop.RECORD, shortcut)
 
     def unbind_record_shortcut(self) -> str:
         return setup_desktop.unbind_linux_shortcut(action=setup_desktop.RECORD)
 
     def holds_record_shortcut(self) -> bool:
         return setup_desktop.linux_shortcut_is_set(setup_desktop.RECORD)
+
+    def bind_history_shortcut(self, shortcut: str | None = None) -> str:
+        return _bind_optional(setup_desktop.HISTORY, shortcut)
+
+    def unbind_history_shortcut(self) -> str:
+        return setup_desktop.unbind_linux_shortcut(action=setup_desktop.HISTORY)
+
+    def holds_history_shortcut(self) -> bool:
+        return setup_desktop.linux_shortcut_is_set(setup_desktop.HISTORY)
 
     def notify(self, title: str, message: str) -> bool:
         return notifications.notify(title, message)

@@ -102,7 +102,7 @@ class TestRecordShortcutConfig:
 
 
 class TestShortcutClash:
-    """One combination cannot be both shortcuts."""
+    """One combination cannot be two shortcuts, and the one bound first has it."""
 
     def test_the_record_shortcut_cannot_be_the_snip_one(self, tmp_path):
         setup_desktop.save_shortcut("Super+Shift+X", tmp_path)
@@ -111,10 +111,17 @@ class TestShortcutClash:
 
         assert problem == "Shift+Super+X is already the Snipux shortcut."
 
-    def test_the_snip_shortcut_cannot_be_the_record_one(self, tmp_path):
-        problem = setup_desktop.shortcut_clash("Control+Alt+R", setup_desktop.SNIP, tmp_path)
+    def test_the_snip_shortcut_gives_way_to_neither(self, tmp_path):
+        for taken in ("Control+Alt+R", "Control+Alt+H"):
+            assert setup_desktop.shortcut_clash(taken, setup_desktop.SNIP, tmp_path) is None
 
-        assert problem == "Control+Alt+R is already the Snipux record shortcut."
+    @pytest.mark.parametrize(
+        "taken, whose", [("Control+Alt+S", "shortcut"), ("Control+Alt+R", "record shortcut")]
+    )
+    def test_the_clothesline_shortcut_gives_way_to_both(self, tmp_path, taken, whose):
+        problem = setup_desktop.shortcut_clash(taken, setup_desktop.HISTORY, tmp_path)
+
+        assert problem == f"{taken} is already the Snipux {whose}."
 
     def test_spelling_does_not_hide_a_clash(self, tmp_path):
         problem = setup_desktop.shortcut_clash("<Alt><Primary>s", setup_desktop.RECORD, tmp_path)
@@ -128,4 +135,6 @@ class TestShortcutClash:
     def test_nothing_clashes_with_a_record_shortcut_that_is_off(self, tmp_path):
         setup_desktop.save_record_shortcut(None, tmp_path)
 
-        assert setup_desktop.shortcut_clash("Control+Alt+R", setup_desktop.SNIP, tmp_path) is None
+        assert (
+            setup_desktop.shortcut_clash("Control+Alt+R", setup_desktop.HISTORY, tmp_path) is None
+        )

@@ -36,8 +36,8 @@ _ACTIONS = (
     ),
     (
         "--history",
-        "show what Snipux recently copied and saved -- the tray's Show "
-        "history, for a desktop with no tray icon",
+        "show what Snipux recently copied and saved on the clothesline, or "
+        "put it away if it is up (for binding to a third key)",
     ),
     ("--quit", "stop the Snipux that is running. Does nothing when none is"),
     (
@@ -99,6 +99,12 @@ _RECORD_SHORTCUT_HELP = (
     "combination the snip shortcut uses"
 )
 
+_HISTORY_SHORTCUT_HELP = (
+    "with --setup, bind this accelerator to --history instead of the "
+    f"default {setup_desktop.DEFAULT_HISTORY_SHORTCUT}, and remember it; "
+    "'off' leaves the clothesline without a shortcut"
+)
+
 # A desktop entry's `Exec` passes the file it was opened with after these.
 _TAKES_A_PATH = ("--editor", "--image-editor", "--video-editor")
 
@@ -117,6 +123,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--record-shortcut", metavar="ACCELERATOR", help=_RECORD_SHORTCUT_HELP
     )
+    parser.add_argument(
+        "--history-shortcut", metavar="ACCELERATOR", help=_HISTORY_SHORTCUT_HELP
+    )
     return parser
 
 
@@ -124,12 +133,14 @@ def refuse_what_does_not_go_together(
     parser: argparse.ArgumentParser, args: argparse.Namespace
 ) -> None:
     """What the mutually exclusive group cannot say: argparse has no way to
-    put a positional in one, and the two shortcut flags modify `--setup`
+    put a positional in one, and the shortcut flags modify `--setup`
     rather than being actions of their own."""
     if args.shortcut is not None and not args.setup:
         parser.error("--shortcut only means anything alongside --setup")
     if args.record_shortcut is not None and not args.setup:
         parser.error("--record-shortcut only means anything alongside --setup")
+    if args.history_shortcut is not None and not args.setup:
+        parser.error("--history-shortcut only means anything alongside --setup")
     if args.path is None:
         return
     for flag, _explanation in _ACTIONS:

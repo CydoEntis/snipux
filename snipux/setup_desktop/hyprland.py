@@ -1,4 +1,4 @@
-"""Both shortcuts as Hyprland bindings, in the user's own config."""
+"""The shortcuts as Hyprland bindings, in the user's own config."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from pathlib import Path
 from .. import handoff
 from ..config import human_shortcut
 from . import omarchy, xdg
-from .actions import RECORD, SNIP, ShortcutAction, load_action_shortcut
+from .actions import ACTIONS, SNIP, ShortcutAction, bound_after, load_action_shortcut
 from .hyprconfig import binding_block, binding_conflict, block_in, without_our_block
 
 
@@ -68,14 +68,14 @@ def _reload_hyprland(run=subprocess.run) -> str:
 
 
 def shortcut_command(exec_path: Path, action: ShortcutAction = SNIP) -> str:
-    """What Hyprland runs when one of the two shortcuts fires.
+    """What Hyprland runs when one of the shortcuts fires.
 
     The obvious command, ``<AppImage> --snip``, starts the whole AppImage
     (mount, bundled interpreter, imports) just to pass one byte to the
     snipux that is already running: ~90ms of a snip that takes ~330ms from
     key press to first paint, measured on Omarchy. This writes that byte to
     the resident's socket directly, which is what `handoff.forward` does,
-    and takes ~3ms. The record shortcut sends its own byte the same way.
+    and takes ~3ms. Each shortcut sends a byte of its own.
 
     ``nc`` failing for any reason -- not installed, a netcat without ``-U``,
     no resident listening, a stale socket -- falls through to the full
@@ -105,8 +105,8 @@ def find_hyprland_conflict(shortcut: str, *, config_dir: Path | None = None) -> 
     """Where this Hyprland config already binds `shortcut`, as a short phrase,
     or None when nothing found holds it.
 
-    Neither block of Snipux's own counts: which of the two shortcuts has
-    which combination is for whoever is choosing them to compare, and what
+    No block of Snipux's own counts: which of its shortcuts has which
+    combination is for whoever is choosing them to compare, and what
     the file still says is what that choice is about to replace.
     """
     path, lua = _binding_path(config_dir or hyprland_config_dir())
@@ -114,7 +114,7 @@ def find_hyprland_conflict(shortcut: str, *, config_dir: Path | None = None) -> 
         text = path.read_text(encoding="utf-8") if path.exists() else ""
     except (OSError, UnicodeError):
         return None
-    for action in (SNIP, RECORD):
+    for action in ACTIONS:
         text, _had = without_our_block(text, lua, action)
     held = _held(text, shortcut, path, lua)
     return held[0] if held is not None else None
@@ -134,16 +134,15 @@ def _held(text: str, shortcut: str, path: Path, lua: bool) -> tuple[str, str] | 
 def _others(original: str, action: ShortcutAction, shortcut: str, lua: bool) -> str:
     """What `action`'s block is written beside.
 
-    The snip shortcut takes its key from the record shortcut's block, which
-    is bound after it: one key cannot be both, and that block is either about
-    to move to another or has lost a clash that is its own to lose.
+    It takes its key from the block of any shortcut bound after it: one key
+    cannot be both, and that block is either about to move to another or has
+    lost a clash that is its own to lose.
     """
     others, _had = without_our_block(original, lua, action)
-    if action is RECORD:
-        return others
-    record_block = block_in(others, RECORD, lua)
-    if record_block is not None and binding_conflict(record_block, shortcut, lua):
-        others, _had = without_our_block(others, lua, RECORD)
+    for later in bound_after(action):
+        block = block_in(others, later, lua)
+        if block is not None and binding_conflict(block, shortcut, lua):
+            others, _had = without_our_block(others, lua, later)
     return others
 
 
@@ -159,8 +158,8 @@ def bind_hyprland_shortcut(
     of its own, so writing or removing either leaves the other as it was.
 
     Refused, and nothing written, when the combination is already bound: by a
-    line of the user's own, by one of Omarchy's defaults, or, for the record
-    shortcut, by the snip one.
+    line of the user's own, by one of Omarchy's defaults, or by a Snipux
+    shortcut that is bound before it.
     """
     shortcut = shortcut or load_action_shortcut(action)
     if shortcut is None:

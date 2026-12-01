@@ -301,7 +301,7 @@ def pin(stage: Stage) -> QImage:
 
 def history(stage: Stage) -> QImage:
     from snipux import output
-    from snipux.history import PANEL_W, HistoryPanel
+    from snipux.history import ClotheslineOverlay
 
     scene = desk.build_scene()
     overlay = annotated_overlay(scene)
@@ -316,14 +316,15 @@ def history(stage: Stage) -> QImage:
         output.CopiedItem("image", snips[2], DEMO_TIME - datetime.timedelta(minutes=9)),
     ]
     saved = [save_demo_png(stage, snips[1], "Weekly summary.png")]
-    panel = HistoryPanel(copied, saved)
-    gap = 10
-    geometry = QRect(1600 - PANEL_W - gap, gap, PANEL_W, int(1000 - desk.TASKBAR_H) - 2 * gap)
-    panel.setGeometry(geometry)
-    panel.show()
-    settle(300)
+    line = ClotheslineOverlay(copied, saved)
+    line.setGeometry(0, 0, 1600, 1000)
+    line.show()
+    # Until it has stopped swinging.
+    settle(1300)
     canvas = desktop_canvas(scene, dim=0.0)
-    paint_floating(canvas, compose(panel), QPointF(geometry.topLeft()), radius=0)
+    painter = QPainter(canvas)
+    painter.drawImage(0, 0, compose(line))
+    painter.end()
     close_all()
     return canvas
 

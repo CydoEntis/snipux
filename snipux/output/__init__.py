@@ -22,6 +22,7 @@ from .history import (
     _copy_history,
     clear_copy_history,
     copy_history,
+    forget_copy,
     set_copy_history_listener,
 )
 from .later import save_image_later, saves_in_flight

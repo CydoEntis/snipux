@@ -60,7 +60,7 @@ class TestLinuxPlatform:
         monkeypatch.setattr(
             setup_desktop,
             "run_setup",
-            lambda *, shortcut, record_shortcut, on_bound: on_bound(report, None) or 0,
+            lambda *, on_bound, **_asked: on_bound(report, None, None) or 0,
         )
         current = linux.LinuxPlatform()
 
