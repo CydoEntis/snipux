@@ -1,4 +1,4 @@
-"""Linux desktop integration -- entries, icons and the two shortcuts -- and the
+"""Linux desktop integration -- entries, icons and the shortcuts -- and the
 front door to the settings in `snipux.config`.
 
 Nearly every module reads a setting as `setup_desktop.load_x()`, so that name
@@ -8,6 +8,7 @@ is the one to replace in a test.
 from ..config import (
     BAR_ON_OTHER_MONITOR,
     BAR_ON_OWN_MONITOR,
+    DEFAULT_HISTORY_SHORTCUT,
     DEFAULT_RECORD_SHORTCUT,
     DEFAULT_SHORTCUT,
     HIDE_LIST_SECTIONS,
@@ -38,6 +39,7 @@ from ..config import (
     load_last_region,
     load_opening_tool,
     load_recent_captures,
+    load_history_shortcut,
     load_record_shortcut,
     load_recording_after,
     load_recording_audio,
@@ -82,6 +84,7 @@ from ..config import (
     save_last_region,
     save_last_tool,
     save_recent_captures,
+    save_history_shortcut,
     save_record_shortcut,
     save_recording_after,
     save_recording_audio,
@@ -110,6 +113,8 @@ from ..config import (
     watermark_folder,
 )
 from .actions import (
+    ACTIONS,
+    HISTORY,
     RECORD,
     SNIP,
     ShortcutAction,

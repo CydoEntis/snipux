@@ -350,8 +350,8 @@ def disconnect_quit_time_unbind() -> None:
     application = QCoreApplication.instance()
     if application is None:
         return
-    # Both: the record shortcut's unbind is connected beside the snip one's.
-    for name in ("unbind_shortcut", "unbind_record_shortcut"):
+    # All: the other shortcuts' unbinds are connected beside the snip one's.
+    for name in ("unbind_shortcut", "unbind_record_shortcut", "unbind_history_shortcut"):
         while True:
             try:
                 application.aboutToQuit.disconnect(getattr(platform.current, name))
@@ -378,16 +378,19 @@ def _no_omarchy_defaults():
         omarchy.DEFAULT_BINDINGS_DIR = real
 
 
-_RECORD_SHORTCUT_STUBS = {
+_OPTIONAL_SHORTCUT_STUBS = {
     "bind_record_shortcut": lambda shortcut=None: "",
     "unbind_record_shortcut": lambda: "",
     "holds_record_shortcut": lambda: True,
+    "bind_history_shortcut": lambda shortcut=None: "",
+    "unbind_history_shortcut": lambda: "",
+    "holds_history_shortcut": lambda: True,
 }
 
 
 @pytest.fixture(autouse=True)
-def _no_real_record_shortcut():
-    """Every test starts with the record shortcut's operations inert on
+def _no_real_optional_shortcut():
+    """Every test starts with the optional shortcuts' operations inert on
     `platform.current`.
 
     The controller binds it wherever it binds the snip shortcut -- at
@@ -406,12 +409,12 @@ def _no_real_record_shortcut():
     from snipux import platform
 
     held = vars(platform.current)
-    before = {name: held[name] for name in _RECORD_SHORTCUT_STUBS if name in held}
-    held.update(_RECORD_SHORTCUT_STUBS)
+    before = {name: held[name] for name in _OPTIONAL_SHORTCUT_STUBS if name in held}
+    held.update(_OPTIONAL_SHORTCUT_STUBS)
     try:
         yield
     finally:
-        for name in _RECORD_SHORTCUT_STUBS:
+        for name in _OPTIONAL_SHORTCUT_STUBS:
             held.pop(name, None)
         held.update(before)
 

@@ -14,9 +14,10 @@ from snipux.app import first_launch
 from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.pins import Pins
+from snipux.app.recents.actions import EntryActions
+from snipux.app.recents.clothesline import Clothesline
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
-from snipux.app.recents.panel import HistoryPanels
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder.flow import RecordingFlow
 from snipux.app.recorder.recovery import LeftoverTakes
@@ -77,6 +78,7 @@ class AppController:
         self._build_recents()
         self.editors = EditorWindows(self.saves, self.notices)
         self.pins = Pins()
+        self._build_clothesline()
         self.shortcut = CaptureShortcut(self.notices)
         self.settings = SettingsWindow(self.shortcut, self._on_settings_saved)
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
@@ -101,7 +103,12 @@ class AppController:
         self.copies = RecentCopies(self.notices)
         self.copies_menu = RecentCopiesMenu(self.menu, self.copies)
         self.saves_menu = RecentSavesMenu(self.menu, self.saves, self.copies_menu)
-        self.history = HistoryPanels(self.copies, self.saves, self.notices)
+
+    def _build_clothesline(self) -> None:
+        actions = EntryActions(
+            self.copies, self.saves, self.editors, self.pins, self.notices
+        )
+        self.history = Clothesline(self.copies, self.saves, actions)
 
     def _build_snipping(
         self,
@@ -178,7 +185,7 @@ class AppController:
             self.open_settings,
             self.open_path,
             self.open_editor,
-            self.open_history,
+            self.toggle_history,
             self.quit,
             self.start_recording_capture,
         )
@@ -186,6 +193,7 @@ class AppController:
     # -- what a later launch asks for --
 
     def start_capture(self) -> None:
+        self.history.close()
         self.snips.start()
 
     def start_recording_capture(self) -> None:
@@ -193,6 +201,7 @@ class AppController:
         side. One funnel on purpose -- everything the snip shortcut means
         while a recording or a scrolling screenshot is under way, this means
         too."""
+        self.history.close()
         self.snips.start(kind="record")
 
     def open_settings(self) -> None:
@@ -209,6 +218,13 @@ class AppController:
     def open_history(self) -> None:
         self.history.open()
 
+    def toggle_history(self) -> None:
+        """The clothesline's shortcut. Not over a snip being taken: that
+        overlay has the screen and the keyboard."""
+        overlay = self.overlay.window
+        if overlay is None or not overlay.isVisible():
+            self.history.toggle()
+
     def quit(self) -> None:
         # Here and not only in `aboutToQuit`, while there is still an event
         # loop to keep the screen alive and a tray to say where it went.
@@ -220,7 +236,9 @@ class AppController:
     # -- what becoming the resident asks for --
 
     def install_hotkey_listener(self) -> None:
-        self.shortcut.listen(self.start_capture, self.start_recording_capture)
+        self.shortcut.listen(
+            self.start_capture, self.start_recording_capture, self.toggle_history
+        )
 
     def run_first_launch_setup(self) -> None:
         first_launch.set_up_once(self.notices.say)
@@ -260,7 +278,6 @@ class AppController:
         the recording it was cut from already is. Without this the only
         trace of a trimmed clip was a status line that faded in seconds."""
         self.saves.add(Path(written))
-        self.history.refresh()
 
     def _on_copies_changed(self) -> None:
         self.copies_menu.rebuild()

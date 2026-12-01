@@ -34,7 +34,7 @@ _ERROR_HOTKEY_ALREADY_REGISTERED = 1409
 
 # One fixed id per shortcut snipux holds -- RegisterHotKey's id only has to
 # be unique within this process, not system-wide. WM_HOTKEY carries the id
-# back in wParam, which is how the two are told apart when one fires.
+# back in wParam, which is how they are told apart when one fires.
 SNIP_HOTKEY_ID = 1
 
 # find_conflict()'s own id, distinct from the two beside it: the
@@ -44,6 +44,8 @@ SNIP_HOTKEY_ID = 1
 _CONFLICT_PROBE_ID = 2
 
 RECORD_HOTKEY_ID = 3
+
+HISTORY_HOTKEY_ID = 4
 
 # The Windows Snipping Tool's own global shortcut (Windows 10 1809+) --
 # already spoken for on every fresh install, whether or not anything else
@@ -178,7 +180,8 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
     one thing this process actually cares about: the `WM_HOTKEY` that fires
     when the combination `WindowsPlatform.bind_shortcut()` registered is
     pressed, and calls `on_triggered` when it does (SNX-91) -- or
-    `on_record_triggered`, when the combination is the record shortcut's.
+    `on_record_triggered` or `on_history_triggered`, when the combination is
+    the record shortcut's or the clothesline's.
 
     `RegisterHotKey(None, ...)` -- a null window handle -- posts
     `WM_HOTKEY` to the *calling thread's* message queue rather than to any
@@ -199,10 +202,14 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
         self,
         on_triggered: Callable[[], None],
         on_record_triggered: Callable[[], None] | None = None,
+        on_history_triggered: Callable[[], None] | None = None,
     ):
         super().__init__()
         self._on_triggered = on_triggered
-        self._on_record_triggered = on_record_triggered
+        self._on_optional = {
+            RECORD_HOTKEY_ID: on_record_triggered,
+            HISTORY_HOTKEY_ID: on_history_triggered,
+        }
 
     @staticmethod
     def is_available() -> bool:
@@ -213,12 +220,10 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
             return False, 0
         msg = ctypes.cast(int(message), ctypes.POINTER(_MSG)).contents
         if msg.message == _WM_HOTKEY:
-            # Only the record shortcut's own id is singled out, so anything
-            # else stays what it always was: a snip.
-            if msg.wParam == RECORD_HOTKEY_ID and self._on_record_triggered is not None:
-                self._on_record_triggered()
-            else:
-                self._on_triggered()
+            # Only the optional shortcuts' own ids are singled out, so
+            # anything else stays what it always was: a snip.
+            triggered = self._on_optional.get(msg.wParam) or self._on_triggered
+            triggered()
         # Never consumes the message (False): WM_HOTKEY has no other
         # handler in this process, but deciding that is not this filter's
         # job -- Qt (and whatever else might also be filtering) still gets

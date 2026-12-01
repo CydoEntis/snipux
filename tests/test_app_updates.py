@@ -977,7 +977,7 @@ class TestRestartingIntoTheUpdate:
         assert reclaimed[1] == (
             controller.start_capture, controller.open_settings,
             controller.open_path, controller.open_editor,
-            controller.open_history, controller.quit,
+            controller.toggle_history, controller.quit,
             controller.start_recording_capture,
         )
         said = events[-1][1]

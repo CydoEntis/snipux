@@ -15,16 +15,23 @@ class DesktopOperations(ABC):
     shortcut_problem: str | None = None
     # The same for the record shortcut. None where it is off, too.
     record_shortcut_problem: str | None = None
+    # And for the clothesline's.
+    history_shortcut_problem: str | None = None
 
     @abstractmethod
     def install_desktop_integration(
-        self, *, shortcut: str | None = None, record_shortcut: str | None = None
+        self,
+        *,
+        shortcut: str | None = None,
+        record_shortcut: str | None = None,
+        history_shortcut: str | None = None,
     ) -> int:
         """Set up whatever makes an installed snipux launchable and
         discoverable outside a terminal. `shortcut`, if given, is bound
         (and remembered) instead of whatever default applies;
         `record_shortcut` is the same for the shortcut that starts a
-        recording, and "off" turns that one off. Returns a process exit
+        recording and `history_shortcut` for the one that shows the
+        clothesline, and "off" turns either off. Returns a process exit
         code: 0 on success.
         """
 
@@ -90,6 +97,19 @@ class DesktopOperations(ABC):
         What tells a Save in Settings that an install from before there was
         one still has it to bind.
         """
+
+    @abstractmethod
+    def bind_history_shortcut(self, shortcut: str | None = None) -> str:
+        """`bind_record_shortcut()` for the shortcut that shows the
+        clothesline."""
+
+    @abstractmethod
+    def unbind_history_shortcut(self) -> str:
+        """The counterpart to `bind_history_shortcut()`."""
+
+    @abstractmethod
+    def holds_history_shortcut(self) -> bool:
+        """`holds_record_shortcut()` for the clothesline's."""
 
     @abstractmethod
     def default_save_folder(self) -> Path:

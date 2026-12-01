@@ -526,7 +526,7 @@ class TestHistoryAndQuitFlags:
         state = make_transport_state()
         controller = make_controller(BackendRegistry(), FakeTransport(state))
 
-        assert state["primary_on_history_request"] == controller.open_history
+        assert state["primary_on_history_request"] == controller.toggle_history
         assert state["primary_on_quit_request"] == controller.quit
 
 

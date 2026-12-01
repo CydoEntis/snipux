@@ -93,7 +93,7 @@ class WindowOperations:
 
     def prepare_window(self, widget) -> None:
         """Called before an ordinary Snipux window -- Settings, the image
-        editor, the player, the history panel -- is shown, each time.
+        editor, the player -- is shown, each time.
 
         Chrome only. These windows are frameless and draw their own title
         bar, and a desktop that decorates every window regardless puts a

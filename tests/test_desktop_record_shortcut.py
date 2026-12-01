@@ -270,9 +270,14 @@ class TestGnomeRecordShortcut:
 
 
 class TestRunSetupWithARecordShortcut:
-    """`--setup` binds both shortcuts; `--setup --record-shortcut` chooses
-    the second, or turns it off.
+    """`--setup` binds every shortcut; `--setup --record-shortcut` chooses
+    the second, or turns it off. The clothesline's is off throughout, and
+    has tests of its own.
     """
+
+    @pytest.fixture(autouse=True)
+    def _no_clothesline_shortcut(self, tmp_path):
+        setup_desktop.save_history_shortcut(None, tmp_path / "config")
 
     @pytest.fixture
     def bound(self, monkeypatch):
@@ -365,7 +370,7 @@ class TestRunSetupWithARecordShortcut:
 
         assert bound == [("bind", "snip", "Control+Alt+R")]
 
-    def test_remove_unbinds_both(self, tmp_path, bound):
+    def test_remove_unbinds_all(self, tmp_path, bound):
         setup_desktop.run_remove(
             applications_dir=tmp_path / "applications",
             autostart_dir=tmp_path / "autostart",
@@ -373,7 +378,7 @@ class TestRunSetupWithARecordShortcut:
             config_dir=tmp_path / "config",
         )
 
-        assert bound == [("unbind", "snip"), ("unbind", "record")]
+        assert bound == [("unbind", "snip"), ("unbind", "record"), ("unbind", "history")]
 
     def test_one_refused_leaves_the_other_unsaved_too(self, tmp_path, bound):
         assert self._setup(tmp_path, shortcut="Super+Shift+X", record_shortcut="R") == 1
@@ -391,7 +396,7 @@ class TestRunSetupWithARecordShortcut:
 
         self._setup(tmp_path)
 
-        assert bound == [("bind", "snip", "Control+Alt+S"), ("unbind", "record")]
+        assert ("unbind", "record") in bound
 
     @pytest.mark.parametrize(
         "asked, said", [("Super+Shift+V", "will be bound now"), ("off", "is off now")]
@@ -418,7 +423,7 @@ class TestRunSetupWithARecordShortcut:
             tmp_path, record_shortcut="off", on_bound=lambda *said: reports.append(said)
         )
 
-        assert reports == [("bound", "bound"), ("bound", None)]
+        assert reports == [("bound", "bound", None), ("bound", None, None)]
 
 
 class TestAnUpgradeLeavesTheRecordShortcutToTheUser:

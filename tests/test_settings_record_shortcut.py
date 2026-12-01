@@ -116,7 +116,7 @@ class TestTheRecordShortcutsBanner:
 
         banner.show_for("Control+Alt+S", setup_desktop.RECORD, "<Primary><Alt>s")
 
-        assert "used by both shortcuts" in banner.text()
+        assert "used by another shortcut" in banner.text()
         assert banner.text().startswith("✕")
 
     def test_no_shortcut_says_recording_is_still_reachable(self):
@@ -308,8 +308,8 @@ class TestTheRecordShortcutInSettings:
 
         self._record(window.capture_pane.recorder, Qt.Key.Key_R, self._CTRL_ALT)
 
-        assert "used by both shortcuts" in window.capture_pane._conflict.text()
-        assert "used by both shortcuts" in window.capture_pane._record_conflict.text()
+        assert "used by another shortcut" in window.capture_pane._conflict.text()
+        assert "used by another shortcut" in window.capture_pane._record_conflict.text()
 
         self._record(window.capture_pane.record_recorder, Qt.Key.Key_V, self._CTRL_ALT)
 

@@ -1,4 +1,4 @@
-"""Both shortcuts as GNOME custom keybindings, each in a slot of its own."""
+"""The shortcuts as GNOME custom keybindings, each in a slot of its own."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 from ..config import human_shortcut, normalise_shortcut
-from .actions import RECORD, SNIP, ShortcutAction, load_action_shortcut
+from .actions import SNIP, ShortcutAction, bound_after, load_action_shortcut
 from .conflicts import MEDIA_KEYS_SCHEMA, find_shortcut_conflicts_named
 from .launcher import shell_argument
 
@@ -95,8 +95,7 @@ def _gsettings(*commands: tuple[str, ...]) -> bool:
 def bind_gnome_shortcut(
     exec_path: Path, shortcut: str | None = None, *, action: ShortcutAction = SNIP
 ) -> str:
-    """Bind `shortcut` to `exec_path --snip` (or `--record`, for the record
-    shortcut) via GNOME's custom-keybindings mechanism, the same slot
+    """Bind `shortcut` to `exec_path --snip` (or whatever `action` runs) via GNOME's custom-keybindings mechanism, the same slot
     `packaging/install.sh` used to set up by hand -- see
     `docs/gnome-shortcut.md` for what this does and how to undo it.
 
@@ -140,17 +139,19 @@ def bind_gnome_shortcut(
 
 
 def _refusal(shortcut: str, action: ShortcutAction) -> str | None:
-    """Why the record shortcut may not have `shortcut`, or None.
+    """Why an optional shortcut may not have `shortcut`, or None.
 
     GNOME takes a second owner for a combination without a word and then
     fires whichever it likes. The snip shortcut has always been bound
-    regardless, with Settings' banner as the warning; a second shortcut that
-    nobody may have asked for by name does not get to take a key from
-    whatever holds it.
+    regardless, with Settings' banner as the warning; one that nobody may
+    have asked for by name does not get to take a key from whatever holds it.
+    Snipux's own later shortcuts are about to be bound again, so what they
+    hold now does not count.
     """
-    if action is not RECORD:
+    if not action.optional:
         return None
-    conflicts = find_shortcut_conflicts_named(shortcut, ignoring=(action.gnome_slot,))
+    ours = tuple(one.gnome_slot for one in (action, *bound_after(action)))
+    conflicts = find_shortcut_conflicts_named(shortcut, ignoring=ours)
     if not conflicts:
         return None
     return (

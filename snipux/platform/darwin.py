@@ -48,7 +48,11 @@ _PLATFORM_NAME = "macOS"
 
 class DarwinPlatform(Platform):
     def install_desktop_integration(
-        self, *, shortcut: str | None = None, record_shortcut: str | None = None
+        self,
+        *,
+        shortcut: str | None = None,
+        record_shortcut: str | None = None,
+        history_shortcut: str | None = None,
     ) -> int:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "install_desktop_integration")
 
@@ -78,6 +82,15 @@ class DarwinPlatform(Platform):
 
     def holds_record_shortcut(self) -> bool:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "holds_record_shortcut")
+
+    def bind_history_shortcut(self, shortcut: str | None = None) -> str:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "bind_history_shortcut")
+
+    def unbind_history_shortcut(self) -> str:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "unbind_history_shortcut")
+
+    def holds_history_shortcut(self) -> bool:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "holds_history_shortcut")
 
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")
