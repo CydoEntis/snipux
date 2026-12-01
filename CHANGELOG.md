@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.8.1 — 2026-12-01
+
 ### Fixed
 
 - **Updating the AppImage works on Arch, Omarchy and Fedora.** It looked for
