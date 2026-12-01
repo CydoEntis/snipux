@@ -47,3 +47,4 @@ from .release import (
     is_newer,
     parse_version,
 )
+from .request import OFFLINE

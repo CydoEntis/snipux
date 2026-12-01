@@ -5,6 +5,24 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.8.1 — 2026-12-01
+
+### Fixed
+
+- **Updating the AppImage works on Arch, Omarchy and Fedora.** It looked for
+  security certificates where only Ubuntu keeps them, so every check said "Try
+  again when you are online". A broken version cannot fetch this one: download
+  the new AppImage once, or run
+  `SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt ./Snipux.AppImage --update`.
+- **Checking for updates works on a fresh Windows.** Windows downloads most
+  security certificates only when one of its own programs needs them, and
+  without GitHub's every check said "Try again when you are online".
+
+### Changed
+
+- **A failed update says what failed**, such as a certificate, a full disk or an
+  error from GitHub, instead of always saying you are offline.
+
 ## 1.8.0 — 2026-12-01
 
 ### Added

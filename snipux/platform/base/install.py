@@ -68,6 +68,17 @@ class InstallOperations:
         """
         return False
 
+    def certificate_bundle(self) -> Path | None:
+        """The system's list of certificate authorities, or None where
+        Python finds that by itself."""
+        return None
+
+    def fetch_authorities(self, url: str, user_agent: str) -> bool:
+        """Have the system fetch the certificate authorities it needs for
+        `url`, which Python has just refused. Whether asking again may work.
+        """
+        return False
+
     def update_asset_name(self, version: str) -> str | None:
         """Which file on the release this build updates itself from, or
         None when it cannot -- which is the default.

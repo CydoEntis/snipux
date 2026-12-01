@@ -80,10 +80,11 @@ class UpdateChecker:
         can download and run the new installer, and one that can do neither
         is told where to go instead.
         """
-        self._check = None
+        check, self._check = self._check, None
         if release is None:
             if not quiet:
-                self._status.show(stages.check_failed())
+                why = check.failure if check is not None else ""
+                self._status.show(stages.check_failed(why))
             return
         setup_desktop.save_update_checked_on(datetime.date.today().isoformat())
         if not updates.is_newer(release.version, __version__):
