@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QFontMetrics
 from PyQt6.QtWidgets import QLabel, QSizePolicy, QWidget
 
@@ -54,15 +54,6 @@ class TrimReadout(QLabel):
             cut = f"−{format_clock(state.cut)} cut"
             clauses.append((f"<span style='color:{_C.CUT_FG}'>{cut}</span>", cut))
         self._say(clauses)
-
-    def set_size(self, kept: QSize, whole: QSize) -> None:
-        """Of a crop."""
-        strong = tokens.Win.TEXT_PRIMARY
-        sizes = [f"{size.width()} × {size.height()}" for size in (kept, whole)]
-        self._say([(
-            f"keeping <span style='color:{strong}'>{sizes[0]}</span> of {sizes[1]}",
-            f"keeping {sizes[0]} of {sizes[1]}",
-        )])
 
     def _set_span(self, state: TrimState, span: tuple[float, float] | None) -> None:
         if span is None:

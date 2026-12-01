@@ -1,4 +1,4 @@
-"""One of the buttons in the row over the rail."""
+"""A small labelled button, with its key on it."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from PyQt6.QtCore import QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter
 from PyQt6.QtWidgets import QWidget
 
-from ...design import tokens
-from ...winchrome import mono_font, ui_font
+from ..design import tokens
+from ..winchrome import mono_font, ui_font
 
 _M = tokens.PlayerMetric
 _C = tokens.PlayerColor

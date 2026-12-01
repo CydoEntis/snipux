@@ -1,4 +1,4 @@
-"""The two global shortcuts, and what differs between them."""
+"""The global shortcuts, and what differs between them."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from pathlib import Path
 from .. import handoff
 from ..config import (
     human_shortcut,
+    load_history_shortcut,
     load_record_shortcut,
     load_shortcut,
     same_shortcut,
@@ -18,8 +19,8 @@ _GNOME_SLOTS = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings
 
 @dataclass(frozen=True)
 class ShortcutAction:
-    """Binding, unbinding and remembering are the same code for both
-    shortcuts; this is the part that is not."""
+    """Binding, unbinding and remembering are the same code for all of
+    them; this is the part that is not."""
 
     name: str
     # What messages call it: "shortcut", "record shortcut".
@@ -29,12 +30,15 @@ class ShortcutAction:
     # The byte the resident reads for it -- see `handoff`.
     request: bytes
     # Between "-- <marker> begin" and "-- <marker> end" in a Hyprland
-    # config. Neither marker is a prefix of the other's line, so removing
+    # config. No marker is a prefix of another's line, so removing
     # one block can never take the other with it.
     hypr_marker: str
     hypr_label: str
     gnome_slot: str
     gnome_name: str
+    # One there may be none of. It is never bound over a key something else
+    # already has.
+    optional: bool = True
 
 
 SNIP = ShortcutAction(
@@ -46,6 +50,7 @@ SNIP = ShortcutAction(
     hypr_label="Snipux snip",
     gnome_slot=f"{_GNOME_SLOTS}/snipux/",
     gnome_name="snipux",
+    optional=False,
 )
 RECORD = ShortcutAction(
     name="record",
@@ -57,12 +62,35 @@ RECORD = ShortcutAction(
     gnome_slot=f"{_GNOME_SLOTS}/snipux-record/",
     gnome_name="snipux record",
 )
+HISTORY = ShortcutAction(
+    name="history",
+    noun="clothesline shortcut",
+    flag="--history",
+    request=handoff.HISTORY_REQUEST,
+    hypr_marker="snipux clothesline shortcut",
+    hypr_label="Snipux clothesline",
+    gnome_slot=f"{_GNOME_SLOTS}/snipux-history/",
+    gnome_name="snipux clothesline",
+)
+
+# In the order they are bound, so that a clash is the later one's to lose.
+ACTIONS = (SNIP, RECORD, HISTORY)
+
+
+def bound_before(action: ShortcutAction) -> tuple[ShortcutAction, ...]:
+    return ACTIONS[: ACTIONS.index(action)]
+
+
+def bound_after(action: ShortcutAction) -> tuple[ShortcutAction, ...]:
+    return ACTIONS[ACTIONS.index(action) + 1 :]
 
 
 def load_action_shortcut(
     action: ShortcutAction, config_dir: Path | None = None
 ) -> str | None:
-    """What is remembered for `action`; None is a record shortcut that is off."""
+    """What is remembered for `action`; None is one that is off."""
+    if action is HISTORY:
+        return load_history_shortcut(config_dir)
     if action is RECORD:
         return load_record_shortcut(config_dir)
     return load_shortcut(config_dir)
@@ -75,14 +103,14 @@ def already_the(shortcut: str, action: ShortcutAction) -> str:
 def shortcut_clash(
     shortcut: str, action: ShortcutAction, config_dir: Path | None = None
 ) -> str | None:
-    """Why `shortcut` cannot be `action`'s: it is the other Snipux
-    shortcut. None when it is not.
+    """Why `shortcut` cannot be `action`'s: it belongs to a Snipux
+    shortcut that is bound first. None when it does not.
 
     One key cannot mean both. GNOME would take the pair without a word and
     fire whichever it liked, and Windows would refuse the second with
     "already in use by another application", which is true and no help.
     """
-    other = RECORD if action is SNIP else SNIP
-    if not same_shortcut(shortcut, load_action_shortcut(other, config_dir)):
-        return None
-    return already_the(shortcut, other)
+    for other in bound_before(action):
+        if same_shortcut(shortcut, load_action_shortcut(other, config_dir)):
+            return already_the(shortcut, other)
+    return None

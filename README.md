@@ -453,12 +453,13 @@ A second shortcut, **Ctrl+Alt+R** by default, opens the same overlay with the
 chooser row already switched to Record: drag a region and it is armed to record
 instead of being taken as a screenshot. Nothing starts recording until you press
 Record, exactly as when you flip the switch yourself. While a recording is
-running, either shortcut stops it.
+running, this or the snip shortcut stops it.
 
 | | Default | What it runs |
 |---|---|---|
 | Snip | Ctrl+Alt+S | `snipux --snip` |
 | Record | Ctrl+Alt+R | `snipux --record` |
+| Clothesline | Ctrl+Alt+H | `snipux --history` |
 
 Change it under **Record shortcut** in Settings, or turn it off with **Clear**
 — recording is still one click away on the overlay. From a terminal:
@@ -481,12 +482,25 @@ its own. Open Settings and press Save, or run `snipux --setup`, and the record
 shortcut is bound from then on. On Windows it is registered the next time
 Snipux starts.
 
+#### The clothesline shortcut
+
+A third shortcut, **Ctrl+Alt+H** by default, runs `snipux --history`: what you
+copied and saved lately, on a line over the monitor you are on. Press it again to
+put it away. It works like the record shortcut in every way above: it is under
+**Clothesline shortcut** in Settings, **Clear** turns it off, it is never bound
+over a key something else holds, and an update does not bind it on its own.
+
+```sh
+snipux --setup --history-shortcut 'Super+Shift+H'
+snipux --setup --history-shortcut off
+```
+
 On Windows, keyboard layouts with AltGr (German, French, Polish and others)
 type AltGr as Ctrl+Alt, so AltGr+R fires Ctrl+Alt+R. If that gets in the way of
 typing, pick another combination or clear it.
 
 No tray icon? `snipux --settings` opens the same window, `snipux --history`
-shows what you recently copied and saved, and `snipux --quit` stops Snipux.
+hangs up what you recently copied and saved, and `snipux --quit` stops Snipux.
 
 ## Using Snipux
 
@@ -550,14 +564,16 @@ Show in Folder.
 
 <p align="center">
   <img src="docs/screenshots/review.png" width="760"
-       alt="The review window with Edit pressed: the annotated snip, the overlay's tool bar over it, and Copy, Save As and Show in Folder in the footer">
+       alt="The editor: an annotated snip, the tools over it, and Copy, Save As and Save in the footer">
 </p>
 
-Press **Edit** and it reveals the overlay's *own* floating bar over the
-image — the same widget, the same tools, the same mark model, so there is no
-second tool set to drift. The only differences are that there's no capture-mode
-chip (nothing left to capture) and the bar's trailing action is `Done`, since
-the footer already owns Copy and Save As.
+Over the image are the overlay's *own* tools — the same widget, the same mark
+model, so there is no second tool set to drift. They are there as soon as the
+picture is. The only difference is **Crop** where the overlay has its
+destination: drag out the part you want, adjust it by its handles, and press
+`Enter`. Pressing Crop again shows all of it, to change your mind.
+
+`Ctrl+C` copies the picture as it looks and `Ctrl+S` saves it.
 
 Marks made here live in image coordinates rather than screen coordinates, so
 they survive zooming and export exactly where they looked.
@@ -636,12 +652,14 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | Key | What it does |
 |-----|--------------|
 | `Space` | Play / pause |
-| `I` | Set the start at the playhead |
-| `O` | Set the end at the playhead |
+| `Shift+I` | Set the start at the playhead |
+| `Shift+O` | Set the end at the playhead |
 | `X` | Cut out the middle: once where the cut starts, once where it ends |
 | `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
-| `L` | Loop the trimmed range |
+| `Shift+L` | Loop the trimmed range |
+| `Ctrl+S` | Export |
+| `Ctrl+C` | Copy the file |
 | `Esc` | Close an open menu, or drop a cut you have only started |
 
 **Export formats:**
@@ -657,19 +675,15 @@ You can cut out as many pieces as you like. Each is hatched on the timeline:
 drag its edges to change it, or press its × to put it back. Playing skips them,
 so what you watch is what you will export.
 
-**Crop** keeps only part of the picture: drag out the part you want, adjust it
-by its handles, and press `Enter`. Pressing Crop again shows all of it, to change
-your mind.
-
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
-**Edit** brings out the same tools a screenshot has, and they work the same.
+The tools are the ones a screenshot has, Crop with them, and they work the same;
+drawing pauses the recording. With Select, a click on the picture plays it.
 What you draw is on the whole clip unless you say otherwise: select a mark
 (`V`, then click it) and **Show from here** and **Show to here** set when it
 comes and goes, or drag the ends of its bar under the timeline. It is in
-everything you export. While the tools are out the letters above pick
-tools instead; `Space` still plays, and `,` and `.` still step.
+everything you export.
 
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.
@@ -739,13 +753,14 @@ before adding the log.
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --record` | The same, with the overlay already switched to Record. This is what the record shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
-| `snipux --history` | Show what you recently copied and saved |
+| `snipux --history` | Show what you recently copied and saved, on the clothesline, or put it away. This is what the clothesline shortcut runs |
 | `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
 | `snipux --setup` | Install desktop integration — including the editor's app-menu entry and "Open with" — without setting Snipux as the default app for anything. Safe to re-run |
 | `snipux --setup --shortcut '…'` | Same, binding a specific accelerator and remembering it |
 | `snipux --setup --record-shortcut '…'` | Same, for the record shortcut. `off` leaves recording without one |
+| `snipux --setup --history-shortcut '…'` | Same, for the clothesline shortcut. `off` leaves it without one |
 | `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, watermark image and logs. Snips, recordings and your Hide sensitive word list are kept |
 | `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |

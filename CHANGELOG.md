@@ -5,6 +5,36 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-01
+
+### Added
+
+- **Crop a screenshot in the editor.** Crop is the first of the tools: drag out
+  the part you want and press Enter. Press it again to change it.
+- **The clothesline.** Press Ctrl+Alt+H, click the tray icon or pick Show
+  clothesline, and everything you copied and saved lately hangs on a line across
+  the monitor you are on. Click one to see it big, then copy it again, edit it,
+  pin it, save it, show it in its folder or delete it. Deleting a saved file
+  puts it in the trash. It takes the place of the history list, and Show history
+  is now Show clothesline.
+- **A clothesline shortcut**, Ctrl+Alt+H: press it again to put the line away.
+  Change it or turn it off in Settings. On Linux an update does not bind it by
+  itself: press Save in Settings once, or run `snipux --setup`.
+- **Recordings show their first frame** there, in the tray menu and beside the
+  editor.
+- **Ctrl+C and Ctrl+S in the editor** copy and save what is open, or export it
+  when it is a recording.
+
+### Changed
+
+- **The editor is one tool for screenshots and recordings.** The drawing tools
+  are there as soon as a file opens, with no Edit button to press first, in the
+  same place for both. The buttons along the bottom are the same for both too,
+  and Crop has moved up to the tools.
+- **On a recording**, drawing pauses it, and with Select a click on the picture
+  plays it. Start here, End here and Loop are now Shift+I, Shift+O and Shift+L,
+  for the plain letters pick tools.
+
 ## 1.6.1 — 2026-11-29
 
 ### Changed

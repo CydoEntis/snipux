@@ -11,15 +11,18 @@ _M = tokens.PlayerMetric
 
 
 class Crop(QObject):
-    """Every position and rectangle here is in the video's own pixels."""
+    """Every position and rectangle here is in the document's own pixels."""
 
     # Begun, dragged or ended.
     changed = pyqtSignal()
     # The crop being set has been dragged.
     dragged = pyqtSignal()
 
-    def __init__(self):
+    def __init__(self, *, step: int = 1):
+        """Its edges are kept to every `step`th pixel: a video's colour is
+        kept for every other one, and H.264 takes no odd width or height."""
         super().__init__()
+        self._step = step
         self.clear()
 
     def clear(self) -> None:
@@ -52,16 +55,13 @@ class Crop(QObject):
 
     @property
     def pending(self) -> QRect | None:
-        """The crop being set, in whole pixels, or None while none is.
-
-        Even ones: a video's colour is kept for every other pixel, and H.264
-        takes no odd width or height. The far edge may be odd where it is
-        the picture's own.
-        """
+        """The crop being set, in whole pixels, or None while none is. The
+        far edge may be off the step where it is the picture's own."""
         if self.box is None:
             return None
-        left, right = _even_edges(self.box.left(), self.box.right(), self.size.width())
-        top, bottom = _even_edges(self.box.top(), self.box.bottom(), self.size.height())
+        box, size, step = self.box, self.size, self._step
+        left, right = _edges(box.left(), box.right(), size.width(), step)
+        top, bottom = _edges(box.top(), box.bottom(), size.height(), step)
         return QRect(left, top, right - left, bottom - top)
 
     # -- setting it ------------------------------------------------------
@@ -143,10 +143,10 @@ class Crop(QObject):
             self._set_box(box)
 
 
-def _even_edges(near: float, far: float, length: int) -> tuple[int, int]:
-    first, last = (min(round(edge / 2) * 2, length) for edge in (near, far))
+def _edges(near: float, far: float, length: int, step: int) -> tuple[int, int]:
+    first, last = (min(round(edge / step) * step, length) for edge in (near, far))
     # As it is where the far edge is dragged up to it.
-    return first, length if far >= length - 1 else last
+    return first, length if far >= length - step / 2 else last
 
 
 def _moved_within(box: QRectF, by: QPointF, whole: QRectF) -> QRectF:

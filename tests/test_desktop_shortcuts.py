@@ -467,4 +467,5 @@ class TestHyprlandShortcut:
         assert seen == [
             (Path("/opt/snipux"), "Control+Alt+S", tmp_path / "hypr", "snip"),
             (Path("/opt/snipux"), "Control+Alt+R", tmp_path / "hypr", "record"),
+            (Path("/opt/snipux"), "Control+Alt+H", tmp_path / "hypr", "history"),
         ]

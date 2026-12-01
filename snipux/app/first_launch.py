@@ -82,22 +82,34 @@ def _announce(say: Callable[[str], None]) -> None:
         say(f"Snipux is set up and starts at login, but its shortcut is not: {problem}")
         return
     shortcut = setup_desktop.human_shortcut(setup_desktop.load_shortcut())
+    jobs = [f"{shortcut} starts a snip", *_optional_jobs()]
+    listed = jobs[0] if len(jobs) == 1 else f"{', '.join(jobs[:-1])} and {jobs[-1]}"
+    said = f"Snipux is set up and starts at login. {listed}. Change shortcuts any time in Settings."
+    say(" ".join([said, *_unbound()]))
+
+
+def _optional_jobs() -> list[str]:
+    """What each optional shortcut that works does."""
     record = setup_desktop.load_record_shortcut()
-    problem = platform.current.record_shortcut_problem
-    if record is not None and problem is None:
-        say(
-            f"Snipux is set up: it starts at login, {shortcut} starts a "
-            f"snip and {setup_desktop.human_shortcut(record)} a recording. "
-            "Change either shortcut any time in Settings."
-        )
-        return
-    message = (
-        f"Snipux is set up: it starts at login, and {shortcut} starts a "
-        "snip. Change the shortcut any time in Settings."
-    )
-    if problem is not None:
-        message += f" Its record shortcut is not bound: {problem}"
-    say(message)
+    history = setup_desktop.load_history_shortcut()
+    jobs = []
+    if record is not None and platform.current.record_shortcut_problem is None:
+        jobs.append(f"{setup_desktop.human_shortcut(record)} a recording")
+    if history is not None and platform.current.history_shortcut_problem is None:
+        jobs.append(f"{setup_desktop.human_shortcut(history)} shows the clothesline")
+    return jobs
+
+
+def _unbound() -> list[str]:
+    problems = {
+        setup_desktop.RECORD.noun: platform.current.record_shortcut_problem,
+        setup_desktop.HISTORY.noun: platform.current.history_shortcut_problem,
+    }
+    return [
+        f"Its {noun} is not bound: {problem}"
+        for noun, problem in problems.items()
+        if problem is not None
+    ]
 
 
 def _repoint_if_stale(say: Callable[[str], None]) -> None:
@@ -153,4 +165,5 @@ def _shortcut_problems() -> dict[str, str | None]:
     return {
         "shortcut": platform.current.shortcut_problem,
         "record shortcut": platform.current.record_shortcut_problem,
+        "clothesline shortcut": platform.current.history_shortcut_problem,
     }

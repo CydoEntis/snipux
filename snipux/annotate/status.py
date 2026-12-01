@@ -1,4 +1,4 @@
-"""The footer's two lines: how the edit stands, and where the file is."""
+"""A page's footer's two lines: how the edit stands, and where the file is."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ from pathlib import Path
 
 from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFontMetrics
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from ... import design, output
-from ...design import tokens
-from ...winchrome import mono_font, ui_font
+from .. import design, output
+from ..design import tokens
+from ..winchrome import mono_font, ui_font
 
 _C = tokens.PlayerColor
 
@@ -24,6 +24,8 @@ _REPORT_MS = 4000
 class FooterStatus(QWidget):
     # What was said in passing has been up long enough.
     expired = pyqtSignal()
+    # Where the file is, clicked.
+    pathClicked = pyqtSignal()
 
     def __init__(self, room: Callable[[], int]):
         """`room` is how wide the footer has room for the two lines to be."""
@@ -33,7 +35,7 @@ class FooterStatus(QWidget):
         self.setStyleSheet("background: transparent;")
         stack = QVBoxLayout(self)
         stack.setContentsMargins(0, 0, 0, 0)
-        stack.setSpacing(5)
+        stack.setSpacing(3)
         stack.addStretch()
         stack.addLayout(self._build_state_row())
         stack.addWidget(self._build_path())
@@ -52,32 +54,49 @@ class FooterStatus(QWidget):
         row.addStretch()
         return row
 
-    def _build_path(self) -> QLabel:
-        self.path_label = QLabel()
-        self.path_label.setFont(mono_font(11.5))
-        self.path_label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
+    def _build_path(self) -> QPushButton:
+        # Clickable, because users go looking for the file: the answer is in
+        # the window and it is actionable.
+        self.path_label = button = QPushButton()
+        button.setFlat(True)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setFont(mono_font(11.5))
+        button.setStyleSheet(
+            f"QPushButton {{ border: none; background: transparent; text-align: left;"
+            f" color: {tokens.Win.TEXT_MUTED}; padding: 0; }}"
+            f"QPushButton:hover {{ color: {tokens.Win.TEXT_SECONDARY};"
+            " text-decoration: underline; }"
+        )
+        # The text's own height: a push button's is twice that, which set
+        # the two lines apart and the second against the window's edge.
+        button.setFixedHeight(QFontMetrics(button.font()).height() + 2)
         # Cut to fit, so it is never what stops the window getting smaller.
-        self.path_label.setMinimumWidth(1)
-        return self.path_label
+        button.setMinimumWidth(1)
+        button.clicked.connect(self.pathClicked)
+        return button
 
     # -- the first line --------------------------------------------------
 
-    def say_nothing_is_open(self) -> None:
-        self._icon.clear()
-        self.label.setText("No recording open")
-        self.label.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED};")
+    def say_plainly(self, message: str) -> None:
+        """Neither good nor bad."""
+        self._show(message, tokens.Win.TEXT_MUTED)
+        self._icon.hide()
 
     def say(self, message: str, *, ok: bool) -> None:
         colour = _C.SAVED_FG if ok else _C.DIRTY_FG
-        self.label.setText(message)
-        self.label.setStyleSheet(f"color: {colour};")
-        self.label.setToolTip(message)
-        self._fit_label()
+        self._show(message, colour)
         self._icon.setPixmap(
             design.icon("check" if ok else "pen", QColor(colour)).pixmap(
                 QSize(_ICON, _ICON)
             )
         )
+        self._icon.show()
+
+    def _show(self, message: str, colour: str) -> None:
+        self.label.setText(message)
+        self.label.setStyleSheet(f"color: {colour};")
+        self.label.setToolTip(message)
+        self._fit_label()
 
     def report(self, message: str, *, ok: bool) -> None:
         """Say something in passing. A refusal stays until there is
@@ -104,6 +123,7 @@ class FooterStatus(QWidget):
 
     def show_path(self, path: Path | None) -> None:
         self._path = path
+        self.path_label.setEnabled(path is not None)
         self._fit_path()
 
     def _fit_path(self) -> None:

@@ -18,9 +18,9 @@ from pathlib import Path
 from typing import Callable
 
 from .. import log
-from ..config import is_record_shortcut_off, load_record_shortcut, load_shortcut, load_tray_toggles
+from ..config import is_shortcut_off, load_shortcut, load_tray_toggles
 from . import xdg
-from .actions import RECORD
+from .actions import HISTORY, RECORD, ShortcutAction, load_action_shortcut
 from .autostart import render_autostart_entry
 from .editorentries import write_editor_entries
 from .entries import render_desktop_entry, write_entry
@@ -45,18 +45,14 @@ def run_setup(
     hypr_config_dir: Path | None = None,
     shortcut: str | None = None,
     record_shortcut: str | None = None,
-    on_bound: Callable[[str, str | None], None] | None = None,
+    history_shortcut: str | None = None,
+    on_bound: Callable[[str, str | None, str | None], None] | None = None,
 ) -> int:
     """Write the desktop entry, the editor's entry, the autostart entry and the
-    icons, and bind the two shortcuts.
+    icons, and bind the shortcuts. The paths are only overridden by tests.
 
-    The paths default to the real console script and XDG locations, and are
-    only ever overridden by tests.
-
-    `on_bound` is told what binding each shortcut reported -- None for a
-    record shortcut that is off. One that could not be bound is not a failed
-    setup, so the return value cannot say, and the caller that announces the
-    shortcuts has to know.
+    `on_bound` is told what binding each shortcut reported -- None for one
+    that is off -- since one that could not be bound is not a failed setup.
 
     Returns 1 (and prints why, to stderr) only when the console script
     itself can't be found, or a shortcut that was given cannot be used. Every
@@ -66,10 +62,11 @@ def run_setup(
     if exec_path is None:
         _note_no_console_script()
         return 1
-    # Before anything is written: they are what a user types by
-    # hand here, and failing on one after half the setup has run would leave
-    # the install in a state neither they nor `install.sh` asked for.
-    if not remember_shortcuts(shortcut, record_shortcut, config_dir):
+    # Before anything is written: failing on one after half the setup has run
+    # would leave the install in a state nobody asked for.
+    if not remember_shortcuts(
+        shortcut, record_shortcut, config_dir, history_shortcut=history_shortcut
+    ):
         return 1
 
     _write_entries(
@@ -79,11 +76,14 @@ def run_setup(
         config_dir,
     )
     install_icons(hicolor_dir)
-    report = _bind_shortcut(exec_path, shortcut, config_dir, hypr_config_dir)
-    # After the snip shortcut, so a clash is the record shortcut's to lose.
-    record = _bind_record_shortcut(exec_path, record_shortcut, config_dir, hypr_config_dir)
+    # In this order, so a clash is the later one's to lose.
+    reports = (
+        _bind_shortcut(exec_path, shortcut, config_dir, hypr_config_dir),
+        _bind_optional(RECORD, exec_path, record_shortcut, config_dir, hypr_config_dir),
+        _bind_optional(HISTORY, exec_path, history_shortcut, config_dir, hypr_config_dir),
+    )
     if on_bound is not None:
-        on_bound(report, record)
+        on_bound(*reports)
     return 0
 
 
@@ -120,24 +120,28 @@ def _bind_shortcut(
     )
 
 
-def _bind_record_shortcut(
-    exec_path: Path, asked: str | None, config_dir: Path | None, hypr_config_dir: Path | None
+def _bind_optional(
+    action: ShortcutAction,
+    exec_path: Path,
+    asked: str | None,
+    config_dir: Path | None,
+    hypr_config_dir: Path | None,
 ) -> str | None:
     """What binding it reported, once said; None where it is off. One that is
     off is unbound, and says so when asked for or when there was one."""
     if asked is None:
-        wanted = load_record_shortcut(config_dir)
+        wanted = load_action_shortcut(action, config_dir)
     else:
-        wanted = None if is_record_shortcut_off(asked) else asked
+        wanted = None if is_shortcut_off(asked) else asked
     if wanted is not None:
         return _said(
             bind_linux_shortcut(
                 exec_path, wanted, hypr_config_dir=hypr_config_dir,
-                action=RECORD, config_dir=config_dir,
+                action=action, config_dir=config_dir,
             )
         )
-    if asked is not None or linux_shortcut_is_set(RECORD, hypr_config_dir=hypr_config_dir):
-        print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=RECORD))
+    if asked is not None or linux_shortcut_is_set(action, hypr_config_dir=hypr_config_dir):
+        print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=action))
     return None
 
 

@@ -1,11 +1,11 @@
-"""The two shortcuts on whichever Linux desktop this is."""
+"""The shortcuts on whichever Linux desktop this is."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
 from . import gnome, hyprland
-from .actions import RECORD, SNIP, ShortcutAction, load_action_shortcut, shortcut_clash
+from .actions import SNIP, ShortcutAction, load_action_shortcut, shortcut_clash
 
 
 def bind_linux_shortcut(
@@ -16,16 +16,14 @@ def bind_linux_shortcut(
     action: ShortcutAction = SNIP,
     config_dir: Path | None = None,
 ) -> str:
-    """Bind `action`'s shortcut. For the record shortcut, no `shortcut` and
-    none remembered means it is off, and whatever was bound for it is removed.
+    """Bind `action`'s shortcut. For an optional one, no `shortcut` and none
+    remembered means it is off, and whatever was bound for it is removed.
     """
-    if action is RECORD:
+    if action.optional:
         if shortcut is None:
             shortcut = load_action_shortcut(action, config_dir)
         if shortcut is None:
             return unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=action)
-        # Only this way round: the snip shortcut is the one that was there
-        # first, and a clash is the record shortcut's to give way on.
         clash = shortcut_clash(shortcut, action, config_dir)
         if clash is not None:
             if linux_shortcut_is_set(action, hypr_config_dir=hypr_config_dir):

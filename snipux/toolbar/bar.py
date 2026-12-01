@@ -9,9 +9,9 @@ from PyQt6.QtWidgets import QHBoxLayout, QWidget
 from snipux import design, glass
 from snipux.marks import ToolStyle
 
-from .buttons import _Divider, _IconButton, _PillButton
+from .buttons import _Divider, _IconButton
 from .draggable import DraggableChrome
-from .pills import capture_chip, done_button
+from .pills import capture_chip
 from .splitaction import _SplitAction
 from .styledot import _StyleDot
 from .tools import REDACTION_KEY_CODE, SELECT_KEY_CODE, SHORTCUT_KEY_CODES
@@ -59,6 +59,7 @@ class FloatingBar(DraggableChrome):
     redoRequested = pyqtSignal()
     clearRequested = pyqtSignal()
     copyRequested = pyqtSignal()
+    cropRequested = pyqtSignal()
     saveRequested = pyqtSignal()
     openRequested = pyqtSignal()
     # SNX-83: the destination menu's fourth ending, alongside the three
@@ -83,12 +84,12 @@ class FloatingBar(DraggableChrome):
         see `docs/design/handoff-windows.md`, "Annotate mode".
 
         There is nothing left to capture in that window, so its bar has no
-        capture-mode chip; and its footer already owns Copy and Save As, so
-        its trailing action is `Done` instead. Those are the only two
-        differences the design allows, which is why they are the only two
-        parameters.
+        capture-mode chip; and its footer already owns Copy and Save, so in
+        their place is `Crop`, which only a picture already taken has a use
+        for. Those are the only two differences, which is why they are the
+        only two parameters.
 
-        The watermark slot goes with `Done`. The snip a review window opens
+        The watermark slot goes with `Crop`. The snip a review window opens
         is one the overlay has already exported, stamped with the watermark
         if it was on, so a slot there could only stamp it a second time.
         """
@@ -107,7 +108,7 @@ class FloatingBar(DraggableChrome):
         layout.setContentsMargins(inset, inset, inset, inset)
         layout.setSpacing(metric.GAP)
         self._build_primary_action(layout)
-        self._build_capture_chip(layout, shown=capture_chip and trailing == "done")
+        self._build_capture_chip(layout, shown=capture_chip and trailing == "crop")
         self._build_tool_slots(layout)
         self._build_style_slots(layout)
         self._build_history_buttons(layout)
@@ -124,23 +125,16 @@ class FloatingBar(DraggableChrome):
         The overlay leads with a split button -- "the chooser sets the split
         button's face; the chevron always offers the other two" -- so the
         destination chosen before the snip is already under the cursor. The
-        review window keeps its pair: its footer already owns the exports, and
-        a second destination control on the bar above them would be two
-        answers to one question.
+        review window has Crop there: its footer already owns the exports, and
+        a second destination control on the bar would be two answers to one
+        question.
         """
         self._action: _SplitAction | None = None
-        self._copy_button: _IconButton | None = None
-        self._save_button: _PillButton | None = None
-        if self._trailing == "done":
-            self._copy_button = _IconButton(
-                "copy", "Copy", idle_color=design.color("ICON_NEUTRAL")
-            )
-            self._copy_button.clicked.connect(self.copyRequested)
-            layout.addWidget(self._copy_button)
-
-            self._save_button = done_button()
-            self._save_button.clicked.connect(self.saveRequested)
-            layout.addWidget(self._save_button)
+        self._crop_button: _IconButton | None = None
+        if self._trailing == "crop":
+            self._crop_button = _IconButton("crop", "Crop — keep part of the picture")
+            self._crop_button.clicked.connect(self.cropRequested)
+            layout.addWidget(self._crop_button)
         else:
             self._action = _SplitAction(self)
             self._action.activated.connect(self._on_destination_activated)
@@ -164,7 +158,7 @@ class FloatingBar(DraggableChrome):
 
     def _build_tool_slots(self, layout: QHBoxLayout) -> None:
         names = list(design.tokens.STILLS_SLOTS)
-        if self._trailing == "done":
+        if self._trailing == "crop":
             names.insert(0, design.tokens.SELECT_TOOL)
         self._slots = ToolSlots(names, self)
         self._slots.picked.connect(self._on_tool_picked)
@@ -190,7 +184,7 @@ class FloatingBar(DraggableChrome):
         self._watermark.clicked.connect(self._on_watermark_pressed)
         self._watermark.notch.clicked.connect(self._on_watermark_menu_pressed)
         self._watermark.rightClicked.connect(self._on_watermark_menu_pressed)
-        if self._trailing == "done":
+        if self._trailing == "crop":
             self._watermark.hide()
         else:
             layout.addWidget(self._watermark)
@@ -210,7 +204,7 @@ class FloatingBar(DraggableChrome):
         self._redo_button = _IconButton("redo", f"Redo — {self.REDO_SHORTCUT}")
         self._redo_button.clicked.connect(self.redoRequested)
         self._redo_button.setEnabled(False)
-        if self._trailing == "done":
+        if self._trailing == "crop":
             layout.addWidget(self._redo_button)
         else:
             self._redo_button.hide()
@@ -238,8 +232,8 @@ class FloatingBar(DraggableChrome):
         self._described = [
             widget
             for widget in (
-                self._copy_button, self._save_button, self._chip, self._style_dot,
-                self._watermark, self._undo_button, self._redo_button, self._clear_button,
+                self._crop_button, self._chip, self._style_dot, self._watermark,
+                self._undo_button, self._redo_button, self._clear_button,
             )
             if widget is not None
         ]

@@ -471,7 +471,7 @@ class TestCropping:
         QTest.mouseRelease(canvas, Qt.MouseButton.LeftButton, pos=end.toPoint())
 
     def _crop(self, window, start=(100, 60), end=(300, 180)):
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
         self._drag(window, start, end)
         QTest.keyClick(window, Qt.Key.Key_Return)
 
@@ -481,7 +481,7 @@ class TestCropping:
         assert window.canvas.crop.kept == QRect(100, 60, 200, 120)
         assert not window.canvas.crop.is_active()
         assert "Unsaved edits" in window.pending_label.text()
-        assert "200 × 120" in window.overlays.size_badge.text()
+        assert "200 × 120" in window.title_detail.text()
 
     def test_it_is_even_whatever_was_dragged(self, window):
         self._crop(window, (101, 61), (299, 177))
@@ -491,13 +491,13 @@ class TestCropping:
 
     def test_an_odd_pictures_own_edge_is_reached(self, window):
         window.canvas.set_frame(_picture(width=401, height=241))
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
 
         assert window.canvas.crop.pending == QRect(0, 0, 401, 241)
 
     def test_a_handle_and_then_all_of_it(self, window):
         self._crop(window)
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
 
         self._drag(window, (300, 180), (340, 200))
         assert window.canvas.crop.pending == QRect(100, 60, 240, 140)
@@ -508,14 +508,14 @@ class TestCropping:
         assert window.canvas.crop.pending == QRect(160, 100, 240, 140)
 
     def test_it_is_never_too_small_to_be_found_again(self, window):
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
         self._drag(window, (100, 60), (102, 61))
 
         assert window.canvas.crop.pending == QRect(0, 0, 400, 240)
 
     def test_escape_leaves_it_as_it_was(self, window):
         self._crop(window)
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
         self._drag(window, (300, 180), (340, 200))
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
@@ -525,25 +525,27 @@ class TestCropping:
 
     def test_the_whole_picture_is_no_crop(self, window):
         self._crop(window)
-        window.footer_bar.crop_button.click()
-        window.panel.crop_whole_button.clicked.emit()
-        window.panel.crop_done_button.clicked.emit()
+        window._bar._crop_button.click()
+        window.crop_bar.whole_button.clicked.emit()
+        window.crop_bar.done_button.clicked.emit()
 
         assert window.canvas.crop.kept is None
 
-    def test_the_row_says_what_there_is_to_do(self, window):
-        window.footer_bar.crop_button.click()
-        assert not window.panel.crop_done_button.isHidden() and window.panel.cut_button.isHidden()
-        assert "400 × 240" in window.panel.readout.text()
+    def test_its_bar_is_in_the_tools_place(self, window):
+        window._bar._crop_button.click()
+        assert window.crop_bar.isVisible() and not window._bar.isVisible()
+        assert window.crop_bar.size_label.text() == "400 × 240"
+        self._drag(window, (100, 60), (300, 180))
+        assert window.crop_bar.size_label.text() == "200 × 120 of 400 × 240"
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
-        assert window.panel.crop_done_button.isHidden() and not window.panel.cut_button.isHidden()
+        assert not window.crop_bar.isVisible() and window._bar.isVisible()
 
     def test_the_picture_is_clear_of_the_transport_meanwhile(self, window):
         window.canvas.set_frame(_picture(width=1600, height=1200))
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
 
-        picture = window.canvas.video_rect().toAlignedRect()
+        picture = window.canvas.picture_rect().toAlignedRect()
         assert not picture.intersects(window.transport.geometry())
 
     def test_only_it_is_shown_and_marks_stay_where_they_were(self, window):
@@ -551,7 +553,7 @@ class TestCropping:
         window._store.add(mark)
         self._crop(window)
 
-        shown = window.canvas.video_rect()
+        shown = window.canvas.picture_rect()
         # Its top left corner is the mark's.
         assert (window.canvas.to_image(shown.topLeft()) - mark.start).manhattanLength() < 1
         shot = window.canvas.grab().toImage()
@@ -562,7 +564,7 @@ class TestCropping:
         window._store.add(_mark(Blackout, (0, 0), (400, 240)))
         window._store.add(replace(_mark(Rectangle, (0, 0), (400, 240)), colour=QColor("#ff0000")))
         self._crop(window)
-        shown = window.canvas.video_rect()
+        shown = window.canvas.picture_rect()
         outside = shown.topLeft() - QPointF(30, 20)
 
         shot = window.canvas.grab().toImage()
@@ -575,7 +577,6 @@ class TestCropping:
 
     def test_a_drawing_tool_draws_in_the_whole_pictures_pixels(self, window):
         self._crop(window)
-        window._annotate_button.click()
         window._bar.select_tool("rect")
 
         self._drag(window, (150, 80), (250, 150))
@@ -583,15 +584,14 @@ class TestCropping:
         (mark,) = window._store.marks
         assert (mark.start - QPointF(150, 80)).manhattanLength() < 3
 
-    def test_drawing_puts_the_crop_away_and_the_other_way_round(self, window):
-        window.footer_bar.crop_button.click()
+    def test_nothing_is_drawn_while_one_is_set(self, window):
+        window._bar.select_tool("rect")
+        window._bar._crop_button.click()
         self._drag(window, (100, 60), (300, 180))
+        assert not window.canvas.is_annotating() and not window._store
 
-        window._annotate_button.click()
-        assert not window.canvas.crop.is_active() and window.canvas.crop.kept is not None
-
-        window.footer_bar.crop_button.click()
-        assert window.canvas.crop.is_active() and not window.canvas.is_annotating()
+        window.crop_bar.done_button.clicked.emit()
+        assert window.canvas.is_annotating() and window._bar.active_tool == "rect"
 
     def test_a_still_is_cropped(self, window):
         self._crop(window)
@@ -599,7 +599,7 @@ class TestCropping:
         assert window.canvas.marked_frame().size() == QSize(200, 120)
 
     def test_one_still_being_dragged_is_exported(self, window):
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
         self._drag(window, (100, 60), (300, 180))
 
         window.exporting.run()
@@ -612,14 +612,14 @@ class TestCropping:
 
     def test_another_file_has_none(self, window, tmp_path):
         self._crop(window)
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
 
         window._load(_recording(tmp_path, "other.mp4"))
 
         assert window.canvas.crop.kept is None and not window.canvas.crop.is_active()
 
     def test_the_handles_paint(self, window):
-        window.footer_bar.crop_button.click()
+        window._bar._crop_button.click()
         self._drag(window, (100, 60), (300, 180))
         canvas = window.canvas
 

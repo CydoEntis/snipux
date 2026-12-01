@@ -106,7 +106,7 @@ class TestLinuxRecordShortcut:
     )
     def test_setup_says_whether_it_was_bound(self, monkeypatch, report, problem):
         monkeypatch.setattr(
-            setup_desktop, "run_setup", lambda on_bound, **_: on_bound("Bound it", report) or 0
+            setup_desktop, "run_setup", lambda on_bound, **_: on_bound("Bound it", report, None) or 0
         )
         current = linux.LinuxPlatform()
 

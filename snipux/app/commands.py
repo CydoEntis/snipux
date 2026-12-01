@@ -75,7 +75,9 @@ def _without_a_display(args: argparse.Namespace) -> int | None:
     """
     if args.setup:
         return platform.current.install_desktop_integration(
-            shortcut=args.shortcut, record_shortcut=args.record_shortcut
+            shortcut=args.shortcut,
+            record_shortcut=args.record_shortcut,
+            history_shortcut=args.history_shortcut,
         )
     if args.remove:
         return platform.current.remove_desktop_integration()

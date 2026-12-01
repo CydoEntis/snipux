@@ -39,9 +39,7 @@ class MarkTimes(QObject):
         """The row over the rail and the lane under it, for the mark that is
         selected, or the trim where none is."""
         mark = self._canvas.selected
-        self._panel.show_row(
-            marking=mark is not None, cropping=self._canvas.crop.is_active()
-        )
+        self._panel.show_row(marking=mark is not None)
         if mark is not None:
             self._panel.show_always_button.set_muted_look(mark.span is None)
         self._panel.rail.set_spans(

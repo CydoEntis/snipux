@@ -101,7 +101,7 @@ snipux/
   marks/        the ink store, undo/redo, tool styles, strokes. No widgets
   labeleditor.py  the text box a label is typed in
   markedit.py   what can be done to a mark after it is drawn
-  annotate/     drawing on a document in a window: the ink canvas, its tools
+  annotate/     drawing on a document in a window: the canvas, crop/, its tools
                 and the bar over it, which review and player both build
   editor/       the one editor window: its files, thumbnails and pages
   review/       the image editor, a page of that window
@@ -109,7 +109,9 @@ snipux/
                 divergences.md). window.py wires; edit.py is what is being
                 edited; canvas/, rail/, timeline/, transport/ and footer/ are
                 views; export/ writes files (ffmpeg/, mp4/, gif/)
-  history/      the history panel: recent copies and saves with previews
+  history/      the clothesline: recent copies and saves hung over the monitor in
+                use. overlay.py wires; line.py is the rope and its cards, viewer.py
+                one of them big. Views only; app/recents/actions.py does it
   settings/     the Settings window: a file per page
   config/       config.json: store.py is the one place that knows the folder,
                 and a file of accessors per area

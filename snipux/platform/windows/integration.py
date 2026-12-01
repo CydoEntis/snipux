@@ -12,7 +12,7 @@ be called twice with the same arguments rather than needing
 a second, registry-flavoured code path for what is otherwise the
 exact same step.
 
-`shortcut` and `record_shortcut`, if given, are validated and remembered
+`shortcut`, `record_shortcut` and `history_shortcut`, if given, are validated and remembered
 (like Linux's `run_setup`) but not bound here -- Windows has no persistent,
 setup-time keybinding mechanism the way GNOME's custom-keybindings
 are; `bind_shortcut()` (SNX-91) registers it fresh, in-process,
@@ -57,7 +57,9 @@ from .shortcuts import remove_icon, remove_shortcut, write_icon, write_shortcut
 from .stable_copy import remove_stable_copy
 
 
-def install(shortcut: str | None, record_shortcut: str | None) -> int:
+def install(
+    shortcut: str | None, record_shortcut: str | None, history_shortcut: str | None = None
+) -> int:
     """Write everything, pointing at the stable copy of a portable build.
 
     Returns 1 (and prints why, to stderr) only when no launcher can
@@ -78,7 +80,9 @@ def install(shortcut: str | None, record_shortcut: str | None) -> int:
     pip/pipx install, a source checkout), which is what leaves
     `exec_path` -- the launcher found above -- untouched for those.
     """
-    if not setup_desktop.remember_shortcuts(shortcut, record_shortcut):
+    if not setup_desktop.remember_shortcuts(
+        shortcut, record_shortcut, history_shortcut=history_shortcut
+    ):
         return 1
 
     exec_path = launcher.launcher_for_integration()

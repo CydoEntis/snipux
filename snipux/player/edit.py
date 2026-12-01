@@ -6,9 +6,9 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
+from ..annotate.crop import Crop
 from ..design import tokens
 from ..marks import MarkStore
-from .canvas.crop import Crop
 from .export.formats import SUFFIXES
 from .trim import TrimState
 

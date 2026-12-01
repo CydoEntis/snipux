@@ -8,6 +8,7 @@ from .. import output
 from ..design import tokens
 from ..overlaychrome import Toast
 from ..toolbar import FloatingBar
+from .crop import CropBar, CropMode
 from .hint import ToolHint
 from .keys import handle_tool_key
 from .menus import BarMenus
@@ -18,10 +19,13 @@ class AnnotationTools:
     """The floating bar over a window's `InkCanvas`, for a `WinWindow`.
 
     Mixed in ahead of `WinWindow`, so that its `eventFilter` sees a press on
-    the canvas first. The window makes `_store` and `_canvas`, has an
-    `_annotate_button` in its footer, and calls `_build_tools`; it says what
-    `_copy_document` copies, how low the tools may reach (`_tools_floor`) and
-    what else it floats over the canvas (`_place_overlays`).
+    the canvas first. The window makes `_store` and `_canvas`, and calls
+    `_build_tools`; it says what `_copy_document` copies, what else it floats
+    over the canvas (`_place_overlays`), where that begins (`_tools_floor`)
+    and what a crop has to wait for (`_make_way_for_crop`).
+
+    The tools are out for as long as there is a picture, except while it is
+    being cropped: then the crop's own bar is in their place.
 
     Bound methods are connected throughout, not lambdas: a lambda holding
     this window, kept by a bar this window owns, is a cycle Python cannot
@@ -31,17 +35,25 @@ class AnnotationTools:
     # -- construction ------------------------------------------------------
 
     def _build_tools(self) -> None:
-        self._bar = FloatingBar(self._canvas, capture_chip=False, trailing="done")
+        self._bar = FloatingBar(self._canvas, capture_chip=False, trailing="crop")
         self._bar.hide()
         self.styling = Styling(self._canvas, self._bar)
-        self.hint = ToolHint(
-            self._canvas, self._bar, self.styling.popover, floor=self._tools_floor
-        )
+        self.hint = ToolHint(self._canvas, self._bar, self.styling.popover)
+        self._build_crop()
         self._build_toast()
         self.bar_menus = BarMenus(self._canvas, self._bar, self.styling.popover)
         self._connect_bar()
         self._connect_canvas()
         self._follow_store()
+
+    def _build_crop(self) -> None:
+        self.crop_bar = CropBar(self._canvas)
+        self.crop_bar.hide()
+        self.crop_mode = CropMode(self._canvas.crop, self.crop_bar, self)
+        self._bar.cropRequested.connect(self.crop_mode.begin)
+        self._canvas.crop.dragged.connect(self._place_bar)
+        self.crop_mode.starting.connect(self._make_way_for_crop)
+        self.crop_mode.switched.connect(self._on_crop_switched)
 
     def _build_toast(self) -> None:
         # The same toast the overlay uses: a word changed in the footer is
@@ -55,8 +67,6 @@ class AnnotationTools:
         bar.toolPicked.connect(self.bar_menus.on_tool_picked)
         bar.familyMenuRequested.connect(self.bar_menus.toggle_family)
         bar.styleRequested.connect(self._toggle_style)
-        bar.copyRequested.connect(self._copy_document)
-        bar.saveRequested.connect(self._stop_annotating)
         bar.toolHovered.connect(self.hint.preview_tool)
         bar.controlHovered.connect(self.hint.preview_control)
         bar.toolUnhovered.connect(self.hint.sync)
@@ -93,13 +103,20 @@ class AnnotationTools:
     # -- for the window to say --------------------------------------------
 
     def _copy_document(self) -> None:
-        """The bar's Copy."""
+        """Ctrl+C."""
+        raise NotImplementedError
+
+    def _save_document(self) -> None:
+        """Ctrl+S."""
         raise NotImplementedError
 
     def _tools_floor(self) -> float:
-        """The lowest the bar and what is under it may reach, in the
-        canvas's coordinates."""
+        """Where what is at the bottom of the canvas begins."""
         return self._canvas.height()
+
+    def _make_way_for_crop(self) -> None:
+        """A crop is about to be set."""
+        self._close_bar_menus()
 
     # -- the bar -----------------------------------------------------------
 
@@ -135,16 +152,18 @@ class AnnotationTools:
             self.styling.close()
 
     def _place_bar(self) -> None:
-        if not self._bar.isVisible():
-            return
-        size = self._bar.sizeHint()
-        self._bar.setGeometry(
-            round((self._canvas.width() - size.width()) / 2),
-            round(self._tools_floor())
-            - tokens.WinMetric.REVIEW_BAR_BOTTOM
-            - size.height(),
-            size.width(),
-            size.height(),
+        for bar in (self._bar, self.crop_bar):
+            size = bar.sizeHint()
+            bar.setGeometry(
+                round((self._canvas.width() - size.width()) / 2),
+                tokens.WinMetric.REVIEW_BAR_TOP,
+                size.width(),
+                size.height(),
+            )
+        self._canvas.set_clearance(
+            self.hint.bottom + tokens.WinMetric.REVIEW_BAR_GAP,
+            self._canvas.height() - self._tools_floor()
+            + tokens.WinMetric.REVIEW_BAR_GAP,
         )
 
     # -- drawing, or not -----------------------------------------------------
@@ -152,7 +171,6 @@ class AnnotationTools:
     def _set_annotating(self, annotating: bool) -> None:
         self._canvas.set_annotating(annotating)
         self._bar.setVisible(annotating)
-        self._annotate_button.setText("Done editing" if annotating else "Edit")
         if not annotating:
             self._close_bar_menus()
         elif self._bar.active_tool is None:
@@ -160,10 +178,14 @@ class AnnotationTools:
         self._place_overlays()
         self.hint.sync()
 
-    def _toggle_annotating(self) -> None:
-        self._set_annotating(not self._canvas.is_annotating())
+    def _on_crop_switched(self) -> None:
+        cropping = self._canvas.crop.is_active()
+        self.crop_bar.setVisible(cropping)
+        self._set_annotating(not cropping)
 
-    def _stop_annotating(self) -> None:
+    def _put_tools_away(self) -> None:
+        """There is no picture to use them on."""
+        self.crop_mode.cancel()
         self._set_annotating(False)
 
     # -- what is said ----------------------------------------------------------
@@ -174,23 +196,10 @@ class AnnotationTools:
 
     def _show_toast(self, icon_name: str, text: str) -> None:
         """Confirm an action where the user is looking -- over the image,
-        not in a footer line they have no reason to re-read.
-
-        Placed clear of the floating bar rather than at the canvas floor.
-        Both want bottom centre, so left to itself the toast landed
-        underneath the bar and showed as a dark sliver poking out from it --
-        unreadable, and easy to take for a rendering fault rather than a
-        message. While editing it sits above the bar and whatever hangs off
-        it; otherwise the floor is free and it uses it.
-        """
+        not in a footer line they have no reason to re-read -- and clear of
+        what is at the bottom of it and of an open menu."""
         area = QRectF(self._canvas.rect())
-        if self._bar.isVisible():
-            highest = min(
-                widget.geometry().top()
-                for widget in (self._bar, self.styling.popover, self.hint.strip)
-                if widget.isVisible()
-            )
-            area.setBottom(highest - tokens.Metric.TRAY_OFFSET_Y)
+        area.setBottom(self._tools_floor())
         self._toast.show_message(icon_name, text, area)
         self._toast.raise_()
 
@@ -207,7 +216,7 @@ class AnnotationTools:
             self._canvas.end_drag()
             # With a tool armed the press is the next mark, and closing the
             # menu is incidental to it.
-            return not (self._canvas.is_annotating() and self._bar.active_tool)
+            return not self._canvas.is_annotating() or self._canvas.is_selecting()
         return super().eventFilter(watched, event)
 
     def _handle_tool_key(self, event) -> bool:

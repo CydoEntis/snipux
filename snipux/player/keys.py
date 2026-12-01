@@ -12,30 +12,22 @@ if TYPE_CHECKING:
 
 _Key = Qt.Key
 
-# What works with or without the drawing tools open.
-_MOVING = {
-    _Key.Key_Space: lambda window: window.toggle_play(),
-    _Key.Key_Left: lambda window: window.playback.step(-1),
-    _Key.Key_Right: lambda window: window.playback.step(1),
+_NONE = Qt.KeyboardModifier.NoModifier
+_SHIFT = Qt.KeyboardModifier.ShiftModifier
+
+# The letters that are tools' have Shift with them here.
+_KEYS = {
+    (_Key.Key_Space, _NONE): lambda window: window.toggle_play(),
+    (_Key.Key_Left, _NONE): lambda window: window.playback.step(-1),
+    (_Key.Key_Right, _NONE): lambda window: window.playback.step(1),
     # For while a mark is selected, which the arrows then move.
-    _Key.Key_Comma: lambda window: window.playback.step(-1),
-    _Key.Key_Period: lambda window: window.playback.step(1),
-}
-
-# The letters are the tools' while drawing, and M and L and the rest that
-# happen to be free would do something else entirely.
-_EDITING = {
-    _Key.Key_I: lambda window: window.trimming.mark_in(),
-    _Key.Key_O: lambda window: window.trimming.mark_out(),
-    _Key.Key_X: lambda window: window.trimming.mark_cut(),
-    _Key.Key_M: lambda window: window.toggle_mute(),
-    _Key.Key_L: lambda window: window.playback.toggle_loop(),
-}
-
-_CROP_KEYS = {
-    _Key.Key_Escape: lambda window: window.crop_mode.cancel(),
-    _Key.Key_Return: lambda window: window.crop_mode.apply(),
-    _Key.Key_Enter: lambda window: window.crop_mode.apply(),
+    (_Key.Key_Comma, _NONE): lambda window: window.playback.step(-1),
+    (_Key.Key_Period, _NONE): lambda window: window.playback.step(1),
+    (_Key.Key_I, _SHIFT): lambda window: window.trimming.mark_in(),
+    (_Key.Key_O, _SHIFT): lambda window: window.trimming.mark_out(),
+    (_Key.Key_X, _NONE): lambda window: window.trimming.mark_cut(),
+    (_Key.Key_M, _NONE): lambda window: window.toggle_mute(),
+    (_Key.Key_L, _SHIFT): lambda window: window.playback.toggle_loop(),
 }
 
 
@@ -57,36 +49,32 @@ def handle_key(window: PlayerWindow, event) -> bool:
     # What a label being typed has no use for is not the window's either.
     if window.canvas.labels.is_active():
         return True
-    return _act(window, event.key())
+    return _act(window, event)
 
 
 def _is_export(event) -> bool:
-    # Ctrl+S is what a hand does after an edit. It did nothing, and an
-    # edit that Ctrl+S does not save reads as an edit that cannot be.
-    return event.matches(QKeySequence.StandardKey.Save) or (
+    # Ctrl+S is what a hand does after an edit, and is the tools' too.
+    return (
         event.key() == _Key.Key_E
         and event.modifiers() == Qt.KeyboardModifier.ControlModifier
     )
 
 
 def _close_what_is_open(window: PlayerWindow, key: int) -> bool:
-    escaped = key == _Key.Key_Escape
-    if escaped and window.menus.is_open():
+    if key != _Key.Key_Escape:
+        return False
+    if window.menus.is_open():
         window.menus.close()
         return True
-    if window.canvas.crop.is_active() and key in _CROP_KEYS:
-        _CROP_KEYS[key](window)
-        return True
-    if escaped and window.trimming.is_cutting() and not window.canvas.is_annotating():
+    if window.trimming.is_cutting() and window.canvas.is_selecting():
         window.trimming.cancel_cut()
         return True
     return False
 
 
-def _act(window: PlayerWindow, key: int) -> bool:
-    action = _MOVING.get(key)
-    if action is None and not window.canvas.is_annotating():
-        action = _EDITING.get(key)
+def _act(window: PlayerWindow, event) -> bool:
+    modifiers = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+    action = _KEYS.get((event.key(), modifiers))
     if action is None:
         return False
     action(window)

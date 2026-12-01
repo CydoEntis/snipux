@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
+from PyQt6.QtCore import QFile, QObject, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 
 from snipux import setup_desktop
@@ -53,9 +53,20 @@ class RecentSaves(QObject):
         silently: the entry is dropped and a toast says why nothing opened.
         """
         if not path.exists():
-            survivors = [p for p in setup_desktop.load_recent_captures() if p != path]
-            setup_desktop.save_recent_captures(survivors)
-            self.changed.emit()
+            self._drop(path)
             self._notices.say(gone(path))
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
+    def throw_away(self, path: Path) -> None:
+        """Into the desktop's own trash, where it can be had back from. Never
+        deleted outright instead, where there is no trash to put it in."""
+        if path.exists() and not QFile.moveToTrash(str(path))[0]:
+            self._notices.warn(f"Could not move {path.name} to the trash.")
+            return
+        self._drop(path)
+
+    def _drop(self, path: Path) -> None:
+        survivors = [p for p in setup_desktop.load_recent_captures() if p != path]
+        setup_desktop.save_recent_captures(survivors)
+        self.changed.emit()

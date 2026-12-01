@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor, QMouseEvent, QPainter
 from PyQt6.QtWidgets import QWidget
 
 from ...design import tokens
-from ..colours import rgba
+from ...annotate.colours import rgba
 
 if TYPE_CHECKING:
     from .rail import TimelineRail

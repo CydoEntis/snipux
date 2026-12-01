@@ -1,6 +1,6 @@
 """Whether the shortcut being chosen is already somebody else's.
 
-What the window itself holds for the other shortcut comes first: no desktop
+What the window itself holds for the other shortcuts comes first: no desktop
 knows of it until it is saved.
 
 The rest is platform-specific (SNX-93): GNOME's custom keybindings are
@@ -26,6 +26,13 @@ from ..winchrome import ui_font
 from .style import rgba
 
 
+# How what an optional shortcut does is reached without it.
+_WITHOUT = {
+    setup_desktop.RECORD: "Recording still starts from the overlay's Record switch.",
+    setup_desktop.HISTORY: "The clothesline still opens from the tray.",
+}
+
+
 class ConflictBanner(QLabel):
     """The clear/clash box directly under the recorder.
 
@@ -42,11 +49,11 @@ class ConflictBanner(QLabel):
         self,
         shortcut: str,
         action: setup_desktop.ShortcutAction = setup_desktop.SNIP,
-        other: str | None = None,
+        *others: str | None,
     ) -> None:
-        """Say whether `shortcut` is clear for `action`, where `other` is what
-        the window holds for the other Snipux shortcut."""
-        clash, text = _verdict(shortcut, action, other)
+        """Say whether `shortcut` is clear for `action`, where `others` are
+        what the window holds for the other Snipux shortcuts."""
+        clash, text = _verdict(shortcut, action, others)
         win = tokens.Win
         fg = win.ERR_FG if clash else win.OK_FG
         bg, border = ("ERR_BG", "ERR_BORDER") if clash else ("OK_BG", "OK_BORDER")
@@ -58,15 +65,17 @@ class ConflictBanner(QLabel):
 
 
 def _verdict(
-    shortcut: str, action: setup_desktop.ShortcutAction, other: str | None
+    shortcut: str,
+    action: setup_desktop.ShortcutAction,
+    others: tuple[str | None, ...],
 ) -> tuple[bool, str]:
     """Whether there is a clash, and what to say."""
     if not shortcut:
-        return False, "No shortcut. Recording still starts from the overlay's Record switch."
-    if setup_desktop.same_shortcut(shortcut, other):
+        return False, f"No shortcut. {_WITHOUT.get(action, '')}"
+    if any(setup_desktop.same_shortcut(shortcut, other) for other in others):
         return True, (
-            f"✕  {shortcut} is used by both shortcuts here. One "
-            "combination cannot start a snip and a recording."
+            f"✕  {shortcut} is used by another shortcut here. One "
+            "combination cannot do two things."
         )
     if HotkeyEventFilter.is_available():
         return _windows_verdict(shortcut)
@@ -97,7 +106,7 @@ def _gnome_verdict(
         return False, f"✓  No GNOME shortcut uses {shortcut}."
     outcome = (
         "Snipux will not bind over it."
-        if action is setup_desktop.RECORD
+        if action.optional
         else "GNOME will not warn you — it will just fire the wrong one."
     )
     return True, f"✕  {shortcut} is already {conflicts[0][1]}. {outcome}"
@@ -125,15 +134,27 @@ def record_note() -> str:
     """What the record shortcut does, for under its banner."""
     note = (
         "Opens the same overlay already switched to Record: drag a region "
-        "and it is armed to record. While a recording is running, either "
-        "shortcut stops it."
+        "and it is armed to record. While a recording is running, this or the "
+        "snip shortcut stops it."
     )
+    return note + _altgr_note()
+
+
+def history_note() -> str:
+    """What the clothesline shortcut does, for under its banner."""
+    return (
+        "Hangs what you copied and saved lately over the monitor you are on. "
+        "Press it again to put it away."
+    ) + _altgr_note()
+
+
+def _altgr_note() -> str:
     if not HotkeyEventFilter.is_available():
-        return note
+        return ""
     # AltGr is Ctrl+Alt to Windows, so on a layout that types with it
-    # (German, French, Polish, ...) AltGr+R would fire this. Said here
-    # because the default is exactly that shape.
-    return note + (
+    # (German, French, Polish, ...) AltGr and the letter would fire this.
+    # Said here because the defaults are exactly that shape.
+    return (
         " On keyboard layouts with AltGr, Windows treats AltGr as "
         "Ctrl+Alt, so AltGr and the same letter fires it too; choose "
         "another combination if that gets in the way of typing."

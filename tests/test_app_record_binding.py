@@ -21,6 +21,7 @@ from snipux import platform, setup_desktop
 from snipux.app import first_launch
 from snipux.capture import BackendRegistry
 from snipux.platform.windows import HotkeyEventFilter
+from snipux.platform.windows.hotkey import HISTORY_HOTKEY_ID, RECORD_HOTKEY_ID
 
 
 class TestTheRecordShortcutIsBoundWithTheSnipOne:
@@ -315,7 +316,7 @@ class TestWindowsRecordHotkeyIntegration:
 
         assert messages == []
 
-    def test_the_filter_is_given_both_callbacks(self, make_controller, monkeypatch):
+    def test_the_filter_is_given_every_callback(self, make_controller, monkeypatch):
         controller, _calls, _messages = self._install(
             make_controller,
             monkeypatch,
@@ -326,10 +327,10 @@ class TestWindowsRecordHotkeyIntegration:
         # Bound methods compare equal when they are the same method of the
         # same object, which is all that is being asked.
         assert controller.shortcut.hotkey_filter._on_triggered == controller.start_capture
-        assert (
-            controller.shortcut.hotkey_filter._on_record_triggered
-            == controller.start_recording_capture
-        )
+        assert controller.shortcut.hotkey_filter._on_optional == {
+            RECORD_HOTKEY_ID: controller.start_recording_capture,
+            HISTORY_HOTKEY_ID: controller.toggle_history,
+        }
 
     def test_both_clashes_are_said_at_once(self, make_controller, monkeypatch):
         monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
