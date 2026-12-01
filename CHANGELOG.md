@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-01
+
 ### Added
 
 - **Crop a screenshot in the editor.** Crop is the first of the tools: drag out
