@@ -37,6 +37,7 @@ class FakeDownload(QObject):
     def __init__(self, url, destination, opener=None, *, sha256=None):
         super().__init__()
         self.result = None
+        self.failure = ""
         self.cancelled = False
         FakeDownload.made.append(self)
 
@@ -53,6 +54,7 @@ class FakeCheck(QObject):
 
     def __init__(self, opener=None):
         super().__init__()
+        self.failure = ""
         FakeCheck.made.append(self)
 
     def start(self):
@@ -157,6 +159,13 @@ class TestFromTheTrayToTheUpdate:
 
         assert len(FakeCheck.made) == 1
         assert "up to date" in controller.update_status.window.heading.text()
+
+    def test_it_says_why_a_check_failed(self, controller):
+        controller.update_installer.on_menu_item()
+        FakeCheck.made[-1].failure = "The moon is in the way."
+        FakeCheck.made[-1].finished.emit(None)
+
+        assert controller.update_status.window.detail.text() == "The moon is in the way."
 
     def test_trying_again_after_a_failed_check(self, controller):
         controller.menu.update_action.trigger()

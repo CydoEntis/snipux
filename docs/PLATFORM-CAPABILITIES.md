@@ -16,7 +16,7 @@ and only for something the user just asked for.
 | Files | saving captures, `config.json` and friends | Only the save/recording folders, the config folder, and a file the user opened. |
 | `pip` (subprocess) | `snipux --update` | Only when the user runs it. Refused in the standalone exe, which updates from the tray; an AppImage replaces itself instead (see Linux). |
 | `ffmpeg` (subprocess) | H.264 on Linux, re-encoded WebM, and faster exports | Optional, found on `PATH`, never installed by us. |
-| GitHub Releases API (`urllib`, HTTPS) | the update check, and the download behind Update | One unauthenticated GET, at most once a day plus whenever the tray asks; a second GET of the release file only if the user clicks Update. No token, no identifiers, nothing sent about the machine. |
+| GitHub Releases API (`urllib`, HTTPS) | the update check, and the download behind Update | One unauthenticated GET, at most once a day plus whenever the tray asks; a second GET of the release file only if the user clicks Update. No token, no identifiers, nothing sent about the machine. On Linux the system's certificate list (`platform/linux/certificates.py`) is read for it. On Windows, when Python refuses GitHub's certificate, WinINet opens the same address once so that Windows fetches the authority behind it (`platform/windows/certificates.py`); nothing is read from that reply. |
 | Default browser (`QDesktopServices.openUrl`) | Report a problem | Opens a prefilled GitHub new-issue page. Snipux makes no request itself; the user reads the report in the browser and posts it or not. The crash log goes in only if they say yes. |
 
 **Not used anywhere:** telemetry, crash upload, accounts, camera, location,

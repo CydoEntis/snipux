@@ -25,7 +25,7 @@ from PyQt6.QtGui import QGuiApplication
 
 from snipux import __version__, capture, ffmpeg, recording, setup_desktop
 
-from . import notifications, session, x11
+from . import certificates, notifications, session, x11
 from .. import linux_appimage, tesseract_ocr
 from ..base import Platform
 from .hyprland import own_windows, recording_windows
@@ -137,6 +137,9 @@ class LinuxPlatform(Platform):
 
     def default_save_folder(self) -> Path:
         return setup_desktop.default_save_folder()
+
+    def certificate_bundle(self) -> Path | None:
+        return certificates.bundle()
 
     def update_asset_name(self, version: str) -> str | None:
         """The AppImage for `version`, for a snipux running from an

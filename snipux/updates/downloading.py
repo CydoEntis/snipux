@@ -12,7 +12,7 @@ from typing import Callable
 from PyQt6.QtCore import QObject, pyqtSignal
 
 from .. import log
-from .request import USER_AGENT, network_errors
+from .request import network_errors, open_url, why
 
 # How long nothing at all may arrive, not how long the whole of it may take:
 # this is tens of megabytes over whatever connection the user has.
@@ -47,7 +47,8 @@ class _Cancelled(Exception):
 def download(url: str, destination: pathlib.Path,
              opener: Callable[[str], bytes] | None = None,
              *, sha256: str | None = None,
-             progress: Progress = lambda received, total: True) -> DownloadResult:
+             progress: Progress = lambda received, total: True,
+             failed: Callable[[str], None] = lambda why: None) -> DownloadResult:
     """Fetch `url` into `destination`, and say whether it arrived.
 
     Written to a `.part` beside the target and renamed only once the whole
@@ -56,6 +57,8 @@ def download(url: str, destination: pathlib.Path,
 
     `sha256` is what the body must hash to (lowercase hex, from
     `Release.sha256`). A body that does not is never written anywhere.
+
+    `failed` is told why, in a sentence for the user, when it is `FAILED`.
     """
     part = destination.with_suffix(destination.suffix + ".part")
     try:
@@ -70,6 +73,7 @@ def download(url: str, destination: pathlib.Path,
     except network_errors() as exc:
         log.note(f"Note: could not download the update: {exc}")
         part.unlink(missing_ok=True)
+        failed(why(exc))
         return DownloadResult.FAILED
     return DownloadResult.WRITTEN
 
@@ -124,10 +128,7 @@ def remove_old_downloads(temp_dir: pathlib.Path | None = None) -> None:
 
 
 def _read_url(url: str, progress: Progress) -> bytes:
-    import urllib.request
-
-    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=_STALLED_SECONDS) as response:
+    with open_url(url, _STALLED_SECONDS) as response:
         return _read_all(response, progress)
 
 
@@ -170,6 +171,7 @@ class Download(QObject):
         self._cancelled = threading.Event()
         # Set before `finished` is emitted, read after it arrives.
         self.result: DownloadResult | None = None
+        self.failure = ""
 
     def start(self) -> None:
         thread = threading.Thread(target=self._run, name="snipux-update-download")
@@ -186,10 +188,13 @@ class Download(QObject):
     def _run(self) -> None:
         self.result = download(
             self._url, self._destination, self._opener,
-            sha256=self._sha256, progress=self._on_piece,
+            sha256=self._sha256, progress=self._on_piece, failed=self._on_failed,
         )
         written = self.result is DownloadResult.WRITTEN
         self.finished.emit(str(self._destination) if written else None)
+
+    def _on_failed(self, why: str) -> None:
+        self.failure = why
 
     def _on_piece(self, received: int, total: int) -> bool:
         self.progressed.emit(received, total)

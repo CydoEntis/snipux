@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import enum
 
-from snipux import __version__
+from snipux import __version__, updates
 
 
 class Offer(enum.Enum):
@@ -33,10 +33,13 @@ def checking() -> Stage:
     return Stage("Checking for updates…", working=True, notice="Checking for updates…")
 
 
-def check_failed() -> Stage:
-    said = "Could not check for updates. Try again when you are online."
-    return Stage("Could not check for updates", "Try again when you are online.",
-                 Offer.RETRY, notice=said)
+def check_failed(why: str = "") -> Stage:
+    return _failed("Could not check for updates", why)
+
+
+def _failed(heading: str, why: str) -> Stage:
+    why = why or updates.OFFLINE
+    return Stage(heading, why, Offer.RETRY, notice=f"{heading}. {why}")
 
 
 def newest() -> Stage:
@@ -72,10 +75,8 @@ def downloading(version: str) -> Stage:
                  notice=f"Downloading Snipux {version}…")
 
 
-def download_failed() -> Stage:
-    said = "Could not download the update. Try again when you are online."
-    return Stage("Could not download the update", "Try again when you are online.",
-                 Offer.RETRY, notice=said)
+def download_failed(why: str = "") -> Stage:
+    return _failed("Could not download the update", why)
 
 
 def not_the_published_file() -> Stage:

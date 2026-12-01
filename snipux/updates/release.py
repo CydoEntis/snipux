@@ -10,7 +10,8 @@ from typing import Callable
 
 from PyQt6.QtCore import QObject, pyqtSignal
 
-from .request import USER_AGENT, network_errors
+from .. import log
+from .request import network_errors, open_url, why
 
 LATEST_RELEASE_URL = "https://api.github.com/repos/CydoEntis/snipux/releases/latest"
 # For a person: where the files and what changed are.
@@ -110,8 +111,14 @@ class Release:
         return match.group(1) if match else None
 
 
-def fetch_latest_release(opener: Callable[[str], bytes] | None = None) -> Release | None:
+def fetch_latest_release(
+    opener: Callable[[str], bytes] | None = None,
+    *,
+    failed: Callable[[str], None] = lambda why: None,
+) -> Release | None:
     """The newest release, or None when the question could not be answered.
+    `failed` is told why, in a sentence for the user, when the request is
+    what did not work.
 
     `opener` is the network call, injected so a test can answer without
     reaching the internet -- the suite must never depend on a release
@@ -120,7 +127,9 @@ def fetch_latest_release(opener: Callable[[str], bytes] | None = None) -> Releas
     fetch = opener if opener is not None else _read_latest_release
     try:
         payload = fetch(LATEST_RELEASE_URL)
-    except network_errors():
+    except network_errors() as exc:
+        log.note(f"Note: could not check for updates: {exc}")
+        failed(why(exc))
         return None
 
     try:
@@ -145,13 +154,8 @@ def fetch_latest_release(opener: Callable[[str], bytes] | None = None) -> Releas
 
 
 def _read_latest_release(url: str) -> bytes:
-    import urllib.request
-
-    request = urllib.request.Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
-    )
-    with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+    headers = {"Accept": "application/vnd.github+json"}
+    with open_url(url, _TIMEOUT_SECONDS, headers) as response:
         return response.read()
 
 
@@ -174,6 +178,9 @@ class UpdateCheck(QObject):
     def __init__(self, opener: Callable[[str], bytes] | None = None, parent=None):
         super().__init__(parent)
         self._opener = opener
+        # Why there is no answer, where that is known. Set before `finished`
+        # is emitted, read after it arrives.
+        self.failure = ""
 
     def start(self) -> None:
         thread = threading.Thread(target=self._run, name="snipux-update-check")
@@ -183,4 +190,9 @@ class UpdateCheck(QObject):
         thread.start()
 
     def _run(self) -> None:
-        self.finished.emit(fetch_latest_release(self._opener))
+        self.finished.emit(
+            fetch_latest_release(self._opener, failed=self._on_failed)
+        )
+
+    def _on_failed(self, why: str) -> None:
+        self.failure = why
