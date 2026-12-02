@@ -271,13 +271,14 @@ class TestGnomeRecordShortcut:
 
 class TestRunSetupWithARecordShortcut:
     """`--setup` binds every shortcut; `--setup --record-shortcut` chooses
-    the second, or turns it off. The clothesline's is off throughout, and
-    has tests of its own.
+    the second, or turns it off. The others are off throughout, and have
+    tests of their own.
     """
 
     @pytest.fixture(autouse=True)
-    def _no_clothesline_shortcut(self, tmp_path):
+    def _no_other_shortcut(self, tmp_path):
         setup_desktop.save_history_shortcut(None, tmp_path / "config")
+        setup_desktop.save_text_shortcut(None, tmp_path / "config")
 
     @pytest.fixture
     def bound(self, monkeypatch):
@@ -378,7 +379,7 @@ class TestRunSetupWithARecordShortcut:
             config_dir=tmp_path / "config",
         )
 
-        assert bound == [("unbind", "snip"), ("unbind", "record"), ("unbind", "history")]
+        assert bound == [("unbind", action.name) for action in setup_desktop.ACTIONS]
 
     def test_one_refused_leaves_the_other_unsaved_too(self, tmp_path, bound):
         assert self._setup(tmp_path, shortcut="Super+Shift+X", record_shortcut="R") == 1
@@ -423,7 +424,9 @@ class TestRunSetupWithARecordShortcut:
             tmp_path, record_shortcut="off", on_bound=lambda *said: reports.append(said)
         )
 
-        assert reports == [("bound", "bound", None), ("bound", None, None)]
+        assert reports == [
+            ("bound", "bound", None, None, None, None), ("bound", None, None, None, None, None)
+        ]
 
 
 class TestAnUpgradeLeavesTheRecordShortcutToTheUser:

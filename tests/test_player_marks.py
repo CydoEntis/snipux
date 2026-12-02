@@ -178,7 +178,7 @@ class TestDrawingOnARecording:
     def test_without_ffmpeg_the_marks_go_too(self, window, monkeypatch, tool_format):
         class _Own(_FakeExporter):
             def __init__(
-                self, source, destination, state, *, marks, muted=True, crop=None,
+                self, source, destination, state, *, marks, muted=True, crop=None, views=None,
                 parent=None,
             ):
                 super().__init__(

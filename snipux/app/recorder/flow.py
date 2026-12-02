@@ -61,9 +61,9 @@ class RecordingFlow:
         self.countdown = Countdown(self._on_countdown, self.start_armed)
         self.live = LiveRecording(
             self.state, self.bar, self.chrome, self.countdown, tray, notices,
-            self.termination, disk_usage=disk_usage, stop=self.stop,
+            self.termination, screens, disk_usage=disk_usage, stop=self.stop,
         )
-        self.lander = RecordingLander(notices, saves, editors)
+        self.lander = RecordingLander(notices, saves, editors, self.live.taps)
         self.gifs = GifLander(self.state, self.lander, saves, self.finished)
         self.ending = Ending(
             self.state, self.live, self.finished, self.lander, self.gifs,

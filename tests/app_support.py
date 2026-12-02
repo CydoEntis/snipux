@@ -207,6 +207,10 @@ class FakeTransport(Transport):
     def send_history_request(self) -> "Delivery":
         return self._forward("primary_on_history_request")
 
+    def send_tool_request(self, tool: str) -> "Delivery":
+        self._state["forwarded_tools"].append(tool)
+        return self._state["acknowledges"]
+
     def send_quit_request(self) -> "Delivery":
         return self._forward("primary_on_quit_request")
 
@@ -220,7 +224,9 @@ class FakeTransport(Transport):
     def listen(
         self, on_request, on_settings_request, on_open_request, on_editor_request,
         on_history_request=None, on_quit_request=None, on_record_request=None,
+        on_tool_request=None,
     ) -> None:
+        self._state["primary_on_tool_request"] = on_tool_request
         self._state["primary_on_record_request"] = on_record_request
         self._state["primary_on_history_request"] = on_history_request
         self._state["primary_on_quit_request"] = on_quit_request
@@ -234,6 +240,8 @@ def make_transport_state() -> dict:
     return {
         "claimed": False,
         "forwarded_requests": 0,
+        "forwarded_tools": [],
+        "primary_on_tool_request": None,
         "forwarded_record_requests": 0,
         "forwarded_settings_requests": 0,
         "forwarded_open_paths": [],

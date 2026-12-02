@@ -65,6 +65,26 @@ def save_recording_audio(source: str, config_dir: Path | None = None) -> bool:
     return store.write("recording_audio", source, config_dir)
 
 
+def load_recording_clicks(config_dir: Path | None = None) -> bool:
+    """Whether where the mouse is clicked is remembered with a recording, for
+    the editor to zoom in on."""
+    return store.read(config_dir).get("recording_clicks", True) is not False
+
+
+def save_recording_clicks(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("recording_clicks", bool(enabled), config_dir)
+
+
+def load_recording_keys(config_dir: Path | None = None) -> bool:
+    """And the shortcuts that are pressed. Off until asked for: never what is
+    typed, but it is still the keyboard."""
+    return store.read(config_dir).get("recording_keys") is True
+
+
+def save_recording_keys(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("recording_keys", bool(enabled), config_dir)
+
+
 def load_recording_draw_cursor(config_dir: Path | None = None) -> bool:
     """Whether a recording composites the cursor into the video -- ticket
     9's other new Settings row, consumed by `GnomeScreencastBackend`'s

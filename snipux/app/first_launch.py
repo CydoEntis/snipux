@@ -97,6 +97,9 @@ def _optional_jobs() -> list[str]:
         jobs.append(f"{setup_desktop.human_shortcut(record)} a recording")
     if history is not None and platform.current.history_shortcut_problem is None:
         jobs.append(f"{setup_desktop.human_shortcut(history)} shows your recents")
+    text = setup_desktop.load_text_shortcut()
+    if text is not None and _tool_problems()[setup_desktop.TEXT.noun] is None:
+        jobs.append(f"{setup_desktop.human_shortcut(text)} copies text")
     return jobs
 
 
@@ -104,6 +107,7 @@ def _unbound() -> list[str]:
     problems = {
         setup_desktop.RECORD.noun: platform.current.record_shortcut_problem,
         setup_desktop.HISTORY.noun: platform.current.history_shortcut_problem,
+        **_tool_problems(),
     }
     return [
         f"Its {noun} is not bound: {problem}"
@@ -166,4 +170,12 @@ def _shortcut_problems() -> dict[str, str | None]:
         "shortcut": platform.current.shortcut_problem,
         "record shortcut": platform.current.record_shortcut_problem,
         "recents shortcut": platform.current.history_shortcut_problem,
+        **_tool_problems(),
+    }
+
+
+def _tool_problems() -> dict[str, str | None]:
+    return {
+        tool.noun: platform.current.tool_shortcut_problems.get(tool)
+        for tool in setup_desktop.TOOLS
     }

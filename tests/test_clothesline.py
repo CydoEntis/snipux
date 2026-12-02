@@ -7,8 +7,8 @@ import os
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QPoint, Qt
-from PyQt6.QtGui import QImage
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PyQt6.QtGui import QEnterEvent, QImage
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
@@ -120,7 +120,7 @@ class TestTheLine:
 
         assert overlay.is_looking and overlay.viewer.entry is second
 
-    def test_a_card_has_copy_and_delete_on_it(self, put_up):
+    def test_a_card_has_copy_view_and_delete_on_it(self, put_up):
         item = copied("text", "it")
         overlay, asked = put_up([item])
         (card,) = overlay.rail.cards
@@ -131,16 +131,45 @@ class TestTheLine:
         assert asked == [(Action.COPY, item), (Action.DELETE, item)]
         assert not overlay.is_looking
 
-    def test_the_buttons_show_on_the_card_with_the_keyboard(self, put_up):
+        card.view_button.click()
+
+        assert overlay.is_looking and overlay.viewer.entry is item
+
+    def test_the_buttons_show_on_the_card_that_is_pointed_at(self, put_up):
         overlay, _ = put_up([copied("text", "a", 1), copied("text", "b")])
-        overlay.activateWindow()
-        QApplication.processEvents()
-
         overlay.rail.step(0)
-        QTest.keyClick(overlay, Qt.Key.Key_Right)
+        first, second = overlay.rail.cards
 
-        shown = [card.copy_button.isVisible() for card in overlay.rail.cards]
-        assert shown == [False, True]
+        def shown():
+            return [
+                [b.isVisible() for b in (c.copy_button, c.view_button, c.delete_button)]
+                for c in (first, second)
+            ]
+
+        assert shown() == [[False] * 3, [False] * 3]
+
+        QApplication.sendEvent(second, QEnterEvent(QPointF(), QPointF(), QPointF()))
+        assert shown() == [[False] * 3, [True] * 3]
+
+        QApplication.sendEvent(second, QEvent(QEvent.Type.Leave))
+        assert shown() == [[False] * 3, [False] * 3]
+
+    @pytest.mark.parametrize("item", [
+        copied("text", "one word"),
+        copied("image", make_image(900, 12)),
+        copied("image", make_image(12, 900)),
+        copied("image", make_image(8, 8)),
+    ])
+    def test_the_buttons_are_in_the_middle_of_its_picture(self, put_up, item):
+        overlay, _ = put_up([item])
+        (card,) = overlay.rail.cards
+        face = card._face_rect()
+        row = card.copy_button.geometry() | card.delete_button.geometry()
+
+        assert face.contains(QRectF(row))
+        assert abs(QRectF(row).center().x() - face.center().x()) <= 1
+        assert abs(QRectF(row).center().y() - face.center().y()) <= 1
+        assert row.center().x() == pytest.approx(card.view_button.geometry().center().x(), abs=1)
 
     def test_a_long_line_can_be_pulled_to_its_end_and_no_further(self, put_up):
         overlay, _ = put_up([copied("image", make_image(), n) for n in range(10)])

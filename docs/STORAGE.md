@@ -73,7 +73,8 @@ neither file ever leaves the machine unless the user posts that report.
 **Not stored anywhere:** the copy history -- the last 30 things snipux
 copied, and no more than 256 MB of pictures among them, oldest dropped
 first -- lives in memory only (`output.copy_history()`) and is gone when
-snipux quits. That is deliberate: a copied snip can show a password or a
+snipux quits. Where was clicked and which shortcuts were pressed during a
+recording (`recording.taps.session_taps`) is kept the same way. That is deliberate: a copied snip can show a password or a
 private message, and saving every copy to disk without asking would keep it
 after the user thought it was gone.
 
@@ -94,7 +95,9 @@ integration_revision        remember_tool               watermark_font
 integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
 editor_sidebar              updating_to                 watermark_text
-history_shortcut            recents_style
+history_shortcut            recents_style               accent
+backdrop                    text_shortcut               measure_shortcut
+steps_shortcut              recording_clicks            recording_keys
 ```
 
 `updating_to` is the version an update is about to start, written just before

@@ -15,6 +15,21 @@ from ...annotate import RowButton
 _M = tokens.PlayerMetric
 
 
+class _ClicksButton(RowButton):
+    """Only for a recording some are known of."""
+
+    _offered = False
+    _shown = True
+
+    def offer(self, offered: bool) -> None:
+        self._offered = offered
+        self.setVisible(self._shown)
+
+    def setVisible(self, visible: bool) -> None:
+        self._shown = visible
+        super().setVisible(visible and self._offered)
+
+
 class TimelinePanel(QWidget):
     """Its buttons and its rail are what there is to connect to."""
 
@@ -65,9 +80,13 @@ class TimelinePanel(QWidget):
             "Leave a piece out of the middle: from here, and then to here"
         )
         self.reset_button = RowButton("Reset", "", flat=True)
+        self.close_up_button = RowButton("Zoom in", "Shift+Z")
+        self.close_up_button.setToolTip("Closer to a part of the picture, from here")
+        self.clicks_button = _ClicksButton("Clicks…")
+        self.clicks_button.setToolTip("Zoom in on what you clicked, or show it")
         return (
             self.mark_in_button, self.mark_out_button, self.cut_button,
-            self.reset_button,
+            self.close_up_button, self.clicks_button, self.reset_button,
         )
 
     def _make_mark_row(self) -> tuple[RowButton, ...]:

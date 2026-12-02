@@ -100,7 +100,7 @@ def handles(shape: Shape) -> dict[str, QPointF]:
     of a box, and none on a mark that has no size of its own to change."""
     if isinstance(shape, (shapes.Line, shapes.Arrow, shapes.Callout)):
         return {name: QPointF(getattr(shape, name)) for name in _ENDS}
-    if isinstance(shape, (shapes.Rectangle, shapes.Ellipse, shapes.ObscuringShape)):
+    if isinstance(shape, (shapes.Rectangle, shapes.Ellipse, shapes.ObscuringShape, shapes.CloseUp)):
         return box_handles(bounds(shape))
     return {}
 

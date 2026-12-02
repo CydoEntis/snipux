@@ -11,6 +11,7 @@ from ..annotate import FooterStatus
 from ..annotate.crop import CropMode
 from ..design import tokens
 from .canvas import VideoCanvas
+from .closeups.adding import AddingCloseUps
 from .edit import Edit
 from .export import (
     FfmpegExporter,
@@ -39,6 +40,7 @@ class Exporting(QObject):
         playback: Playback,
         crop_mode: CropMode,
         status: FooterStatus,
+        close_ups: AddingCloseUps,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -47,6 +49,7 @@ class Exporting(QObject):
         self._playback = playback
         self._crop_mode = crop_mode
         self._status = status
+        self._close_ups = close_ups
         self.format = tokens.EXPORT_DEFAULT
         self.busy = False
         self.exporter: Export | None = None
@@ -128,7 +131,8 @@ class Exporting(QObject):
     def _make_exporter(self, destination: Path) -> Export:
         edit = self._edit
         common = {
-            "marks": list(edit.store.marks), "crop": edit.crop.kept, "parent": self
+            "marks": list(edit.store.marks), "crop": edit.crop.kept,
+            "views": self._close_ups.path(), "parent": self,
         }
         binary = system_ffmpeg()
         if binary is not None:

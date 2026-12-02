@@ -20,7 +20,7 @@ from typing import Callable
 from .. import log
 from ..config import is_shortcut_off, load_shortcut, load_tray_toggles
 from . import xdg
-from .actions import HISTORY, RECORD, ShortcutAction, load_action_shortcut
+from .actions import HISTORY, RECORD, TOOLS, ShortcutAction, load_action_shortcut
 from .autostart import render_autostart_entry
 from .editorentries import write_editor_entries
 from .entries import render_desktop_entry, write_entry
@@ -46,13 +46,14 @@ def run_setup(
     shortcut: str | None = None,
     record_shortcut: str | None = None,
     history_shortcut: str | None = None,
-    on_bound: Callable[[str, str | None, str | None], None] | None = None,
+    on_bound: Callable[..., None] | None = None,
 ) -> int:
     """Write the desktop entry, the editor's entry, the autostart entry and the
     icons, and bind the shortcuts. The paths are only overridden by tests.
 
-    `on_bound` is told what binding each shortcut reported -- None for one
-    that is off -- since one that could not be bound is not a failed setup.
+    `on_bound` is told what binding each shortcut, in the order of
+    `ACTIONS`, reported -- None for one that is off -- since one that could not
+    be bound is not a failed setup.
 
     Returns 1 (and prints why, to stderr) only when the console script
     itself can't be found, or a shortcut that was given cannot be used. Every
@@ -69,19 +70,15 @@ def run_setup(
     ):
         return 1
 
-    _write_entries(
-        exec_path,
-        applications_dir or xdg.applications_dir(),
-        autostart_dir or xdg.autostart_dir(),
-        config_dir,
-    )
+    _write_entries(exec_path, applications_dir, autostart_dir, config_dir)
     install_icons(hicolor_dir)
     # In this order, so a clash is the later one's to lose.
-    reports = (
-        _bind_shortcut(exec_path, shortcut, config_dir, hypr_config_dir),
-        _bind_optional(RECORD, exec_path, record_shortcut, config_dir, hypr_config_dir),
-        _bind_optional(HISTORY, exec_path, history_shortcut, config_dir, hypr_config_dir),
-    )
+    reports = [_bind_shortcut(exec_path, shortcut, config_dir, hypr_config_dir)]
+    asked = {RECORD: record_shortcut, HISTORY: history_shortcut}
+    reports += [
+        _bind_optional(action, exec_path, asked.get(action), config_dir, hypr_config_dir)
+        for action in (RECORD, HISTORY, *TOOLS)
+    ]
     if on_bound is not None:
         on_bound(*reports)
     return 0
@@ -97,8 +94,13 @@ def _note_no_console_script() -> None:
 
 
 def _write_entries(
-    exec_path: Path, applications_dir: Path, autostart_dir: Path, config_dir: Path | None
+    exec_path: Path,
+    applications_dir: Path | None,
+    autostart_dir: Path | None,
+    config_dir: Path | None,
 ) -> None:
+    applications_dir = applications_dir or xdg.applications_dir()
+    autostart_dir = autostart_dir or xdg.autostart_dir()
     write_entry(applications_dir, render_desktop_entry(exec_path), exec_path, "desktop")
     write_editor_entries(applications_dir, exec_path)
     if load_tray_toggles(config_dir)["startup"]:

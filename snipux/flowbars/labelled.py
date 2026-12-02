@@ -194,7 +194,9 @@ class _TextButton(_IconButton):
         if self._hovered and self._enabled:
             self._paint_wash(painter, "ROW_HOVER_BG")
         painter.setFont(flow_font(12, 500))
-        painter.setPen(design.flow_color("TOOL_IDLE_FG"))
+        painter.setPen(design.flow_color(
+            "TOOL_IDLE_FG" if self._enabled else "TOOL_DISABLED_FG"
+        ))
         painter.drawText(
             self.rect(), int(Qt.AlignmentFlag.AlignCenter), self._label
         )

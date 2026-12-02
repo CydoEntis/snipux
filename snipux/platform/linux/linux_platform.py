@@ -20,14 +20,15 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QMargins, QPoint, QRect, QSize, Qt
+from PyQt6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
 from PyQt6.QtGui import QGuiApplication
 
-from snipux import __version__, capture, ffmpeg, recording, setup_desktop
+from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
 
-from . import certificates, notifications, session, x11
+from . import accent, certificates, dragged_files, input_watch, notifications, session, x11
 from .. import linux_appimage, tesseract_ocr
 from ..base import Platform
+from ..base.inputwatch import InputWatch
 from .hyprland import own_windows, recording_windows
 from .hyprland.keep_maximised import MaximisedWindows
 from .hyprland.monitors import Monitors
@@ -38,6 +39,8 @@ from .hyprland.overlay_rules import OverlayRules
 # top, so a name imported out of either here could still be undefined when
 # `platform/__init__.py`'s `_select()` imports this module.
 if TYPE_CHECKING:
+    from PyQt6.QtCore import QMimeData
+
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry
 
@@ -58,6 +61,7 @@ def _bind_optional(action: setup_desktop.ShortcutAction, shortcut: str | None) -
 
 class LinuxPlatform(Platform):
     def __init__(self):
+        super().__init__()
         self._monitors = Monitors()
         self._overlays = OverlayRules()
         self._focus = OverlayFocus()
@@ -72,6 +76,7 @@ class LinuxPlatform(Platform):
     ) -> int:
         self.shortcut_problem = None
         self.record_shortcut_problem = self.history_shortcut_problem = None
+        self.tool_shortcut_problems.clear()
         return setup_desktop.run_setup(
             shortcut=shortcut,
             record_shortcut=record_shortcut,
@@ -80,11 +85,17 @@ class LinuxPlatform(Platform):
         )
 
     def _on_bound(
-        self, report: str, record_report: str | None, history_report: str | None
+        self,
+        report: str,
+        record_report: str | None,
+        history_report: str | None,
+        *tool_reports: str | None,
     ) -> None:
         self.shortcut_problem = setup_desktop.shortcut_problem(report)
         self.record_shortcut_problem = _problem_in(record_report)
         self.history_shortcut_problem = _problem_in(history_report)
+        for tool, said in zip(setup_desktop.TOOLS, tool_reports):
+            self.tool_shortcut_problems[tool] = _problem_in(said)
 
     def install_editor_integration(self) -> int:
         return setup_desktop.install_editor_entries()
@@ -132,8 +143,27 @@ class LinuxPlatform(Platform):
     def holds_history_shortcut(self) -> bool:
         return setup_desktop.linux_shortcut_is_set(setup_desktop.HISTORY)
 
+    def bind_tool_shortcut(
+        self, action: setup_desktop.ShortcutAction, shortcut: str | None = None
+    ) -> str:
+        return _bind_optional(action, shortcut)
+
+    def unbind_tool_shortcut(self, action: setup_desktop.ShortcutAction) -> str:
+        return setup_desktop.unbind_linux_shortcut(action=action)
+
+    def holds_tool_shortcut(self, action: setup_desktop.ShortcutAction) -> bool:
+        return setup_desktop.linux_shortcut_is_set(action)
+
     def notify(self, title: str, message: str) -> bool:
         return notifications.notify(title, message)
+
+    def desktop_accent(self) -> str | None:
+        return accent.desktop_accent()
+
+    def offer_file(self, mime: "QMimeData", name: str, content: bytes) -> None:
+        path = dragged_files.write(name, content)
+        if path is not None:
+            mime.setUrls([QUrl.fromLocalFile(str(path))])
 
     def default_save_folder(self) -> Path:
         return setup_desktop.default_save_folder()
@@ -358,6 +388,18 @@ class LinuxPlatform(Platform):
             not self.places_windows()
             and setup_desktop.is_hyprland_session()
         )
+
+    def watch_input(self) -> InputWatch | None:
+        if self.input_watch_unavailable_reason():
+            return None
+        try:
+            return input_watch.X11InputWatch()
+        except OSError as problem:
+            log.note(f"Note: clicks cannot be seen: {problem}")
+            return None
+
+    def input_watch_unavailable_reason(self) -> str:
+        return "" if session.on_x11() else "Wayland does not let a program see clicks in others"
 
     def can_pin(self) -> bool:
         """True under X11, where an ordinary window can be placed at a

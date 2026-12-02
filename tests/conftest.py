@@ -385,6 +385,9 @@ _OPTIONAL_SHORTCUT_STUBS = {
     "bind_history_shortcut": lambda shortcut=None: "",
     "unbind_history_shortcut": lambda: "",
     "holds_history_shortcut": lambda: True,
+    "bind_tool_shortcut": lambda action, shortcut=None: "",
+    "unbind_tool_shortcut": lambda action: "",
+    "holds_tool_shortcut": lambda action: True,
 }
 
 

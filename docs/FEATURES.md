@@ -30,6 +30,9 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `now` Find the page inside a browser window on Linux X11 (#81, needs a real desktop)
 - [x] `declined` Scrolling the page for the user, as 0.4 did: it needs to know the program, and pages that redraw as they scroll broke it
 - [ ] `later` Scrolling sideways
+- [x] `dev` Copy text, and QR codes, from anywhere on the screen
+- [x] `dev` Measure anything on the screen
+- [x] `dev` Record steps: a picture at each click (Windows, X11) or by hand, as a how-to guide
 
 ## Annotate
 
@@ -64,6 +67,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       with" on Linux and Windows
 - [x] `done` The same tools, in the same place, for a screenshot and a recording,
       with nothing to press first; crop a screenshot too
+- [x] `dev` Backdrop: a background, round corners and a shadow in the image editor
+- [x] `dev` Search, join and drag out of the recents
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 
@@ -75,6 +80,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Cut pieces out of the middle of a recording
 - [x] `done` Crop a recording
 - [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
+- [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11), with the clicks and shortcuts shown
 - [x] `done` Frame rate, cursor and destination settings
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
@@ -91,6 +97,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Global shortcut (Ctrl+Alt+S), rebindable in Settings
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
+- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring and recording steps (none by default)
+- [x] `dev` Accent colour: one of several, or the desktop's own
 - [x] `done` Fast shortcut handoff to the running instance
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`

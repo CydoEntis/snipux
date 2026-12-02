@@ -9,6 +9,7 @@ from PyQt6.QtCore import QObject, QProcess, QRect, QSize
 from .... import hostenv
 from ....design import tokens
 from ....shapes import Shape
+from ...closeups.path import ViewPath
 from ...trim import TrimState
 from ..base import Export
 from .arguments import FfmpegCommand
@@ -59,6 +60,7 @@ class FfmpegExporter(Export):
         size: QSize = QSize(),
         has_sound: bool = True,
         crop: QRect | None = None,
+        views: ViewPath | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(destination, parent)
@@ -76,6 +78,7 @@ class FfmpegExporter(Export):
             and not state.trimmed
             and not layers
             and crop is None
+            and views is None
         )
         self._command = FfmpegCommand(
             source, self._part, format_id, binary, fps, muted,
@@ -84,6 +87,8 @@ class FfmpegExporter(Export):
             copies_video=copies_video,
             crop=crop,
             layers=layers,
+            views=views,
+            graph_file=self._part.with_name(f"{self._part.stem}.graph.txt"),
         )
         self._process: QProcess | None = None
         self._diagnosis = Diagnosis()
@@ -122,7 +127,7 @@ class FfmpegExporter(Export):
                 raise OSError(f"{path.name} could not be written")
 
     def _unfinished(self) -> set[Path]:
-        return {self._part, *self._command.ink_files}
+        return {self._part, self._command.graph_file, *self._command.ink_files}
 
     def cancel(self) -> None:
         if self._done:

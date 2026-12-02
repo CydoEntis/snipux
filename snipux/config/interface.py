@@ -35,6 +35,17 @@ def save_editor_sidebar(shown: bool, config_dir: Path | None = None) -> bool:
     return store.write("editor_sidebar", bool(shown), config_dir)
 
 
+def load_accent(config_dir: Path | None = None) -> str:
+    """Which of `tokens.ACCENTS` everything Snipux shows is picked out in."""
+    stored = store.read(config_dir).get("accent")
+    known = [name for name, _label, _colour in tokens.ACCENTS]
+    return stored if stored in known else tokens.ACCENT_DEFAULT
+
+
+def save_accent(name: str, config_dir: Path | None = None) -> bool:
+    return store.write("accent", name, config_dir)
+
+
 def load_recents_style(config_dir: Path | None = None) -> str:
     """Which of `tokens.RECENTS_STYLES` what was copied and saved is shown as."""
     stored = store.read(config_dir).get("recents_style")

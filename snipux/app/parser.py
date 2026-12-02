@@ -39,6 +39,20 @@ _ACTIONS = (
         "show what Snipux recently copied and saved, or put it away "
         "if it is up (for binding to a third key)",
     ),
+    (
+        "--copy-text",
+        "drag a box over anything on the screen and copy the words in it",
+    ),
+    (
+        "--measure",
+        "hover over anything on the screen to see its size, or drag to "
+        "measure a distance",
+    ),
+    (
+        "--steps",
+        "start recording steps -- a numbered picture at each click, for a "
+        "how-to guide -- or finish the recording that is running",
+    ),
     ("--quit", "stop the Snipux that is running. Does nothing when none is"),
     (
         "--editor",

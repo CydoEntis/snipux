@@ -15,7 +15,7 @@ from PyQt6.QtGui import QImage
 
 from snipux import log, sensitive
 from snipux.overlay.sensitivecheck import SensitiveCheck, hide_list, rects_to_hide
-from snipux.scrolling import Worker
+from snipux.worker import Worker
 
 # Rows to a stretch, and how many of them the next repeats, so that a line or
 # a label and its value is never only half in view.

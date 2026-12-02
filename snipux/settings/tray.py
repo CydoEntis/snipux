@@ -9,7 +9,8 @@ from ..design import tokens
 from ..winchrome import SectionHeading
 from .pane import Pane
 from .radio import RadioGroup
-from .rows import SwitchRow
+from .rows import ControlRow, SwitchRow
+from .select import Select
 
 
 class TrayPane(Pane):
@@ -31,18 +32,29 @@ class TrayPane(Pane):
             tokens.RECENTS_STYLES, setup_desktop.load_recents_style(config_dir), self
         )
         self.recents.changed.connect(self.edited)
+        self.accent = Select(
+            [(name, label, None) for name, label, _colour in tokens.ACCENTS],
+            setup_desktop.load_accent(config_dir), self,
+        )
+        self.accent.changed.connect(self.edited)
         self._fill(
             SectionHeading("Tray & startup"),
             *self.rows.values(),
             None,
             SectionHeading("Show recents as"),
             *self.recents.cards.values(),
+            None,
+            SectionHeading("Looks"),
+            ControlRow(
+                "Accent colour", "Used by what opens after you press Save.", self.accent
+            ),
         )
 
     def values(self) -> dict:
         return {
             "tray_toggles": {key: row.switch.isChecked() for key, row in self.rows.items()},
             "recents_style": self.recents.value(),
+            "accent": self.accent.value(),
         }
 
     def write(self, name: str, value, before) -> str:

@@ -107,7 +107,10 @@ class TestOnGnome:
         for action in (RECORD, HISTORY):
             setup_desktop.bind_gnome_shortcut(EXEC, "Control+Alt+K", action=action)
 
-        assert asked == [(RECORD.gnome_slot, HISTORY.gnome_slot), (HISTORY.gnome_slot,)]
+        tools = tuple(tool.gnome_slot for tool in setup_desktop.TOOLS)
+        assert asked == [
+            (RECORD.gnome_slot, HISTORY.gnome_slot, *tools), (HISTORY.gnome_slot, *tools)
+        ]
 
 
 class TestOnHyprland:
@@ -236,12 +239,12 @@ class TestWhatTheFirstLaunchSays:
         self.announce = lambda: first_launch._announce(said.append)
         return said
 
-    def test_all_three(self, said):
+    def test_all_of_them(self, said):
         self.announce()
 
         assert (
-            "Control+Alt+S starts a snip, Control+Alt+R a recording and "
-            "Control+Alt+H shows your recents."
+            "Control+Alt+S starts a snip, Control+Alt+R a recording, "
+            "Control+Alt+H shows your recents and Control+Alt+C copies text."
         ) in said[0]
 
     def test_one_that_could_not_be_bound_is_named(self, said, monkeypatch):
