@@ -47,6 +47,13 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Edit any screenshot or recording** — with the same tools, in one window, with everything
   you have open and saved lately beside it. Open it from the app menu, or pick
   Snipux under "Open with" for a picture or a recording.
+- **Zoom in on clicks** — a recording zooms in wherever you clicked, in one
+  press *(clicks are seen on Windows and X11; anywhere by hand)*.
+- **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
+- **Record steps** — do it once, get a numbered how-to as a web page, PDF or
+  picture.
+- **Measure the screen**, put a picture on a **backdrop**, and **search, join and
+  drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.
@@ -460,6 +467,9 @@ running, this or the snip shortcut stops it.
 | Snip | Ctrl+Alt+S | `snipux --snip` |
 | Record | Ctrl+Alt+R | `snipux --record` |
 | Recents | Ctrl+Alt+H | `snipux --history` |
+| Copy text | Ctrl+Alt+C | `snipux --copy-text` |
+| Measure | none | `snipux --measure` |
+| Record steps | none | `snipux --steps` |
 
 Change it under **Record shortcut** in Settings, or turn it off with **Clear**
 — recording is still one click away on the overlay. From a terminal:
@@ -656,6 +666,7 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Space` | Play / pause |
 | `Shift+I` | Set the start at the playhead |
 | `Shift+O` | Set the end at the playhead |
+| `Shift+Z` | Zoom in from here, round what was just clicked or the middle |
 | `X` | Cut out the middle: once where the cut starts, once where it ends |
 | `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
@@ -756,6 +767,9 @@ before adding the log.
 | `snipux --record` | The same, with the overlay already switched to Record. This is what the record shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
 | `snipux --history` | Show what you recently copied and saved, as the clothesline or the stack, or put it away. This is what the recents shortcut runs |
+| `snipux --copy-text` | Copy text, or a QR code, from anywhere on the screen |
+| `snipux --measure` | Measure something on the screen |
+| `snipux --steps` | Start recording steps, or take one while they are being recorded |
 | `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |

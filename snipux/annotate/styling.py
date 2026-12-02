@@ -55,6 +55,11 @@ class Styling:
             self.follow_tool(self._bar.active_tool)
             return
         tool, style = markedit.tool_of(mark), markedit.style_of(mark)
+        if tool is None:
+            # Nothing it is drawn with can be changed.
+            self._bar.set_style_tool(None)
+            self.close()
+            return
         self.mark_styles.update(tool, **vars(style))
         self.popover.set_styles(self.mark_styles, tool)
         self._bar.set_style_preview(self.mark_styles.of(tool))

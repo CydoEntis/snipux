@@ -3,13 +3,14 @@ samples of the frame that a blur or a pixelation needs."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from itertools import pairwise
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt
+from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PyQt6.QtGui import QImage
 
-from ....shapes import Blur, Pixelate, Shape, Spotlight, render
+from .... import markedit
+from ....shapes import Blur, CloseUp, Ellipse, Pixelate, Shape, Spotlight, Text, render, transformed
 from ...times import FOREVER_S
 
 Span = tuple[float, float]
@@ -22,6 +23,7 @@ class InkLayer:
     part of the frame that is."""
 
     picture: QImage | None = None
+    at: QPoint = field(default_factory=QPoint)
     mark: Shape | None = None
     rect: QRect | None = None
     # When it is there, in seconds of the source. None is always.
@@ -67,10 +69,34 @@ class _Layers:
 
     def flush(self) -> None:
         if self._run:
-            picture = QImage(self._size, QImage.Format.Format_ARGB32_Premultiplied)
-            picture.fill(Qt.GlobalColor.transparent)
-            self.done.append(InkLayer(render(picture, self._run), span=self._span))
+            self._paint(QRect(QPoint(0, 0), self._size))
             self._run.clear()
+
+
+    def _paint(self, whole: QRect) -> None:
+        # No bigger than it has to be where there may be hundreds, one for
+        # each click: ffmpeg holds them all.
+        rect = whole if self._span is None else _reach(self._run, whole)
+        if rect.isEmpty():
+            return
+        picture = QImage(rect.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        picture.fill(Qt.GlobalColor.transparent)
+        corner = QPointF(rect.topLeft())
+        marks = self._run
+        if not corner.isNull():
+            marks = [transformed(mark, lambda point: point - corner) for mark in marks]
+        self.done.append(InkLayer(render(picture, marks), rect.topLeft(), span=self._span))
+
+
+def _reach(marks: list[Shape], whole: QRect) -> QRect:
+    """What all the ink of `marks` is inside of."""
+    reach = QRectF()
+    for mark in marks:
+        if not isinstance(mark, (Ellipse, Text)):
+            return whole
+        room = mark.stroke_width + 4
+        reach = reach.united(markedit.bounds(mark).adjusted(-room, -room, room, room))
+    return reach.toAlignedRect().intersected(whole)
 
 
 def ink_layers(marks: list[Shape], size: QSize) -> list[InkLayer]:
@@ -79,6 +105,8 @@ def ink_layers(marks: list[Shape], size: QSize) -> list[InkLayer]:
     layers = _Layers(size)
     dims = _spotlights_by_time([mark for mark in marks if isinstance(mark, Spotlight)])
     for mark in marks:
+        if isinstance(mark, CloseUp):
+            continue
         if isinstance(mark, (Blur, Pixelate)):
             layers.sample(mark)
         elif isinstance(mark, Spotlight):
@@ -110,11 +138,15 @@ def ink_graph(layers: list[InkLayer], seek: float = 0.0) -> tuple[str, str]:
         if layer.picture is not None:
             pictures += 1
             steps.append(
-                f"[v{number}][{pictures}:v]overlay=format=gbrp{when}[v{number + 1}]"
+                f"[v{number}][{pictures}:v]overlay={_at(layer)}format=gbrp{when}[v{number + 1}]"
             )
         else:
             steps += _sample_steps(layer, number, when)
     return ";".join(steps), f"[v{len(layers)}]"
+
+
+def _at(layer: InkLayer) -> str:
+    return "" if layer.at.isNull() else f"{layer.at.x()}:{layer.at.y()}:"
 
 
 def _enabled(span: Span | None, seek: float) -> str:

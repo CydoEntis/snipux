@@ -36,8 +36,8 @@ def open_overlay(
     it is one window per screen (`OverlayGroup`), never moved or remapped.
     """
     arguments["monitor_geometries"] = monitor_geometries
-    primary = _primary_geometry(frame, monitor_geometries)
-    if not _wants_a_window_per_screen(frame, monitor_geometries, wayland):
+    primary = primary_geometry(frame, monitor_geometries)
+    if not wants_a_window_per_screen(frame, monitor_geometries, wayland):
         overlay = OverlayWindow(frame, on_dismissed=on_dismissed, **arguments)
         overlay.show_on_screen(monitors.screen_for_geometry(primary) if wayland else None)
         return overlay
@@ -52,13 +52,13 @@ def open_overlay(
     return group.show(primary)
 
 
-def _primary_geometry(frame: Frame, monitor_geometries: list[QRectF]) -> QRectF:
+def primary_geometry(frame: Frame, monitor_geometries: list[QRectF]) -> QRectF:
     if monitor_geometries:
         return monitors.interactive_geometry(monitor_geometries)
     return QRectF(frame.logical_origin, frame.logical_size)
 
 
-def _wants_a_window_per_screen(
+def wants_a_window_per_screen(
     frame: Frame, monitor_geometries: list[QRectF], wayland: bool
 ) -> bool:
     """On Windows, screens that differ in scale do not even tile in logical

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import ctypes
 import sys
+from functools import partial
 from typing import Callable, Iterable
 
 from PyQt6.QtCore import QAbstractNativeEventFilter
@@ -46,6 +47,12 @@ _CONFLICT_PROBE_ID = 2
 RECORD_HOTKEY_ID = 3
 
 HISTORY_HOTKEY_ID = 4
+
+TEXT_HOTKEY_ID = 5
+
+MEASURE_HOTKEY_ID = 6
+
+STEPS_HOTKEY_ID = 7
 
 # The Windows Snipping Tool's own global shortcut (Windows 10 1809+) --
 # already spoken for on every fresh install, whether or not anything else
@@ -158,6 +165,13 @@ def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
     return None
 
 
+_TOOL_OF_ID = {
+    TEXT_HOTKEY_ID: setup_desktop.TEXT.name,
+    MEASURE_HOTKEY_ID: setup_desktop.MEASURE.name,
+    STEPS_HOTKEY_ID: setup_desktop.STEPS.name,
+}
+
+
 class _MSG(ctypes.Structure):
     """The Win32 `MSG` struct (winuser.h), trimmed to the fields
     `HotkeyEventFilter` actually reads -- ctypes has no symbolic version of
@@ -203,6 +217,7 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
         on_triggered: Callable[[], None],
         on_record_triggered: Callable[[], None] | None = None,
         on_history_triggered: Callable[[], None] | None = None,
+        on_tool_triggered: Callable[[str], None] | None = None,
     ):
         super().__init__()
         self._on_triggered = on_triggered
@@ -210,6 +225,9 @@ class HotkeyEventFilter(QAbstractNativeEventFilter):
             RECORD_HOTKEY_ID: on_record_triggered,
             HISTORY_HOTKEY_ID: on_history_triggered,
         }
+        if on_tool_triggered is not None:
+            for hotkey_id, tool in _TOOL_OF_ID.items():
+                self._on_optional[hotkey_id] = partial(on_tool_triggered, tool)
 
     @staticmethod
     def is_available() -> bool:

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSize
-from PyQt6.QtGui import QColor, QPainter
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
+from PyQt6.QtGui import QColor, QPainter, QPen
 
 from ... import design
 from ...annotate.colours import rgba
@@ -15,6 +15,17 @@ _C = tokens.PlayerColor
 
 def no_picture(painter: QPainter, rect: QRectF) -> None:
     painter.fillRect(rect, QColor("#101216"))
+
+
+def close_ups(painter: QPainter, rects: list[QRectF]) -> None:
+    """What is on screen here once it plays."""
+    pen = QPen(QColor(tokens.Color.ACCENT))
+    pen.setWidthF(1.5)
+    pen.setStyle(Qt.PenStyle.DashLine)
+    painter.setPen(pen)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    for rect in rects:
+        painter.drawRect(rect)
 
 
 def paused(painter: QPainter, rect: QRectF) -> None:

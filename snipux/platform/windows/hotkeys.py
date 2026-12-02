@@ -7,8 +7,11 @@ from snipux.setup_desktop.actions import bound_after, bound_before
 
 from .hotkey import (
     HISTORY_HOTKEY_ID,
+    MEASURE_HOTKEY_ID,
     RECORD_HOTKEY_ID,
     SNIP_HOTKEY_ID,
+    STEPS_HOTKEY_ID,
+    TEXT_HOTKEY_ID,
     GlobalHotkey,
     find_conflict,
 )
@@ -17,6 +20,9 @@ _ID_AND_JOB = {
     setup_desktop.SNIP: (SNIP_HOTKEY_ID, "start a snip"),
     setup_desktop.RECORD: (RECORD_HOTKEY_ID, "start a recording"),
     setup_desktop.HISTORY: (HISTORY_HOTKEY_ID, "show your recents"),
+    setup_desktop.TEXT: (TEXT_HOTKEY_ID, "copy text off the screen"),
+    setup_desktop.MEASURE: (MEASURE_HOTKEY_ID, "measure the screen"),
+    setup_desktop.STEPS: (STEPS_HOTKEY_ID, "record steps"),
 }
 
 

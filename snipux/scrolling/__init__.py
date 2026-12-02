@@ -9,12 +9,10 @@ from .grabbing import RegionGrabber
 from .progress import Progress
 from .request import ScrollRequest
 from .watching import ScrollWatch
-from .worker import Worker
 
 __all__ = [
     "Progress",
     "RegionGrabber",
     "ScrollRequest",
     "ScrollWatch",
-    "Worker",
 ]

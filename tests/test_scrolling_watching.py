@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import QApplication
 
 from scrolling_support import Window, differing_rows, text_page
 from snipux.capture import BackendRegistry, CaptureBackend, CaptureError, Frame
-from snipux.scrolling import Progress, RegionGrabber, ScrollWatch, Worker
+from snipux.scrolling import Progress, RegionGrabber, ScrollWatch
+from snipux.worker import Worker
 from snipux.scrolling.joining import Joiner
 
 REGION = QRectF(0, 0, 300, 240)

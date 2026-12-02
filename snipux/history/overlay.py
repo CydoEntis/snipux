@@ -6,16 +6,19 @@ from pathlib import Path
 
 from PyQt6 import sip
 from PyQt6.QtCore import QRect, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QKeyEvent, QKeySequence, QMouseEvent, QPainter
+from PyQt6.QtGui import QColor, QImage, QKeyEvent, QKeySequence, QMouseEvent, QPainter, QRegion
 from PyQt6.QtWidgets import QStackedLayout, QWidget
 
 from .. import output, platform
 from .actions import Action
+from .combining import CombinePage, Picked, PickedBar
+from .dragging import drag_out
 from .entries import Entry, file_of, is_recording, newest_first
 from .line import Line
-from .metrics import SCRIM, SCRIM_ALPHA
+from .metrics import EMPTY, READING, SCRIM, SCRIM_ALPHA
 from .poster import Posters
 from .rail import Rail
+from .search import SearchBox, WordIndex, matching
 from .showing import is_left_of, room_on, screen_in_use, show_over
 from .stack import Stack
 from .viewer import Viewer
@@ -32,9 +35,14 @@ class RecentsOverlay(QWidget):
     takes the keyboard. `style` is one of `tokens.RECENTS_STYLES`."""
 
     acted = pyqtSignal(object, object)      # an Action, an Entry
+    joined = pyqtSignal(object, QImage)     # Action.COPY or Action.EDIT
 
     def __init__(
-        self, copied: list[output.CopiedItem], saved: list[Path], style: str = "clothesline"
+        self,
+        copied: list[output.CopiedItem],
+        saved: list[Path],
+        style: str = "clothesline",
+        words: WordIndex | None = None,
     ):
         super().__init__(None, Qt.WindowType.Tool
                          | Qt.WindowType.FramelessWindowHint
@@ -45,11 +53,17 @@ class RecentsOverlay(QWidget):
         # Before the native window exists. Only where a desktop would
         # otherwise grow it into place over what it covers.
         platform.current.skip_map_animation(self)
+        # All there are, and those of them that are shown.
+        self._all: list[Entry] = []
         self._entries: list[Entry] = []
+        self._picked = Picked()
         # Only close on losing the keyboard once it has actually been here:
         # the deactivation before the first activation is the tray's own, not
         # the user leaving.
         self._was_active = False
+        self._is_aside = False
+        self._words = words or WordIndex(None, self)
+        self._words.changed.connect(self._on_words)
         self._build(_RAILS[style](self))
         self.refresh(copied, saved)
 
@@ -57,12 +71,25 @@ class RecentsOverlay(QWidget):
         self.rail = rail
         self.rail.opened.connect(self.look_at)
         self.rail.acted.connect(self.acted)
+        self.rail.dragged.connect(self._drag_out)
+        self.rail.picked.connect(self._pick)
+        self.search = SearchBox(self)
+        self.search.wanted.connect(self._on_search)
+        self.search.left.connect(self._to_the_cards)
+        self.bar = PickedBar(self)
+        self.bar.joining.connect(self._join)
+        self.bar.cleared.connect(self._clear_picked)
+        self.rail.carry(self.search, self.bar)
         self.viewer = Viewer(self)
         self.viewer.acted.connect(self.acted)
         self.viewer.stepped.connect(self._step)
+        self.combining = CombinePage(self)
+        self.combining.acted.connect(self.joined)
+        self.combining.left.connect(self.back)
         self._stack = QStackedLayout(self)
         self._stack.addWidget(self.rail)
         self._stack.addWidget(self.viewer)
+        self._stack.addWidget(self.combining)
         self._posters = Posters(self)
         self._posters.made.connect(self._show_poster)
 
@@ -70,8 +97,10 @@ class RecentsOverlay(QWidget):
 
     def refresh(self, copied: list[output.CopiedItem], saved: list[Path]) -> None:
         place = self._place()
-        self._entries = newest_first(copied, saved)
-        self.rail.hang(self._entries)
+        self._all = newest_first(copied, saved)
+        self._picked.keep_only(self._all)
+        self._show_matching(falls=True)
+        self._show_picked()
         if place is not None:
             self._after_looking_at(place)
         if self.isVisible():
@@ -86,11 +115,67 @@ class RecentsOverlay(QWidget):
         else:
             self.look_at(self.viewer.entry)
 
+    # -- searching ---------------------------------------------------------
+
+    def _show_matching(self, *, falls: bool) -> None:
+        wanted = self.search.text()
+        self._entries = matching(self._all, wanted, self._words.words_of)
+        self.rail.empty = self._said_of_nothing(wanted)
+        self.rail.hang(self._entries, falls=falls)
+
+    def _said_of_nothing(self, wanted: str) -> str:
+        if not wanted.strip():
+            return EMPTY
+        return READING if self._words.is_reading else f"Nothing has “{wanted.strip()}” in it."
+
+    def _on_search(self, wanted: str) -> None:
+        if wanted.strip():
+            self._words.read(self._all)
+        self._show_matching(falls=False)
+
+    def _on_words(self) -> None:
+        if self.search.text().strip():
+            self._show_matching(falls=False)
+
+    def _to_the_cards(self) -> None:
+        self.setFocus()
+        self.rail.step(0)
+
+    # -- joining some ------------------------------------------------------
+
+    def _pick(self, entry: Entry) -> None:
+        self._picked.toggle(entry)
+        self._show_picked()
+
+    def _clear_picked(self) -> None:
+        self._picked.clear()
+        self._show_picked()
+
+    def _show_picked(self) -> None:
+        picks = self._picked.entries
+        self.rail.show_picked(picks)
+        self.bar.show_count(len(picks))
+        self.rail.place_carried()
+        if self.is_combining and len(picks) < 2:
+            self.back()
+
+    def _join(self) -> None:
+        if self.combining.show_joined(self._picked.entries):
+            self._stack.setCurrentWidget(self.combining)
+            self.setFocus()
+            self.update()
+
+    @property
+    def is_combining(self) -> bool:
+        return self._stack.currentWidget() is self.combining
+
+    # -- posters -----------------------------------------------------------
+
     def _want_posters(self) -> None:
         self._posters.make([file_of(entry) for entry in self._entries if is_recording(entry)])
 
     def _show_poster(self) -> None:
-        self.rail.hang(self._entries)
+        self.rail.hang(self._entries, falls=False)
         if self.is_looking:
             self.look_at(self.viewer.entry)
 
@@ -125,18 +210,61 @@ class RecentsOverlay(QWidget):
 
     def _step(self, by: int) -> None:
         place = self._place()
+        if self.is_combining:
+            return
         if place is None:
             self.rail.step(by)
         elif 0 <= place + by < len(self._entries):
             self.look_at(self._entries[place + by])
 
     def _current(self) -> Entry | None:
+        if self.is_combining:
+            return None
         return self.viewer.entry if self.is_looking else self.rail.current()
+
+    def _is_on_rail(self) -> bool:
+        return self._stack.currentWidget() is self.rail
+
+    def _pick_current(self) -> None:
+        entry = self._current()
+        if entry is not None and self._is_on_rail():
+            self._pick(entry)
+
+    def _copy(self) -> None:
+        if self.is_combining:
+            self.combining.copy()
+        else:
+            self._act(Action.COPY)
 
     def _act(self, action: Action) -> None:
         entry = self._current()
         if entry is not None:
             self.acted.emit(action, entry)
+
+    # -- dragging one out --------------------------------------------------
+
+    def _drag_out(self, entry: Entry) -> None:
+        """Out of the way while it goes, so that what is underneath can be
+        dropped on; gone once it is, and back if nothing took it."""
+        self._step_aside(True)
+        taken = drag_out(entry, self)
+        self._step_aside(False)
+        if taken:
+            self.close()
+        else:
+            self.activateWindow()
+
+    def _step_aside(self, aside: bool) -> None:
+        # Still there, and not hidden: a drag ends with the window it came
+        # from on some desktops. A mask is what neither shows nor takes the
+        # mouse on all of them, and it cannot be empty.
+        self._is_aside = aside
+        self.rail.setVisible(not aside)
+        if aside:
+            self.setMask(QRegion(0, 0, 1, 1))
+        else:
+            self.clearMask()
+        self.update()
 
     # -- on screen ----------------------------------------------------------
 
@@ -146,6 +274,7 @@ class RecentsOverlay(QWidget):
         screen = screen_in_use()
         if isinstance(self.rail, Stack) and screen is not None:
             self.rail.keep_to(room_on(screen), on_left=is_left_of(tray, screen.geometry()))
+        self.rail.drop_in()
         show_over(self, screen)
         self.rail.step(0)
         self._want_posters()
@@ -161,8 +290,10 @@ class RecentsOverlay(QWidget):
         return sip.isdeleted(self)
 
     def _leave(self) -> None:
-        if self.is_looking:
+        if self.is_looking or self.is_combining:
             self.back()
+        elif self._picked.entries:
+            self._clear_picked()
         else:
             self.close()
 
@@ -175,8 +306,12 @@ class RecentsOverlay(QWidget):
             self._step(_STEPS[event.key()])
         elif event.key() in _DELETING_KEYS:
             self._act(Action.DELETE)
+        elif event.key() == Qt.Key.Key_Insert:
+            self._pick_current()
         elif event.matches(QKeySequence.StandardKey.Copy):
-            self._act(Action.COPY)
+            self._copy()
+        elif self._is_on_rail() and _is_typing(event):
+            self.search.begin(event.text())
         else:
             super().keyPressEvent(event)
 
@@ -193,18 +328,35 @@ class RecentsOverlay(QWidget):
         if event.type() == event.Type.ActivationChange:
             if self.isActiveWindow():
                 self._was_active = True
-            elif self._was_active:
+            elif self._was_active and not self._is_aside:
                 self.close()
         super().changeEvent(event)
 
     def closeEvent(self, event) -> None:
+        if self._is_aside:
+            # The drag is from this window, and would be left with none.
+            event.ignore()
+            return
         self._posters.stop()
+        self._words.stop()
         super().closeEvent(event)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         scrim = QColor(SCRIM)
-        scrim.setAlphaF(SCRIM_ALPHA if self.is_looking else self.rail.SCRIM_ALPHA)
+        scrim.setAlphaF(self._darkness())
         painter.fillRect(self.rect(), scrim)
         painter.end()
+
+    def _darkness(self) -> float:
+        if self._is_aside:
+            return 0.0
+        return SCRIM_ALPHA if not self._is_on_rail() else self.rail.SCRIM_ALPHA
+
+
+def _is_typing(event: QKeyEvent) -> bool:
+    held = event.modifiers() & ~(
+        Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier
+    )
+    return not held and event.text().isprintable() and bool(event.text().strip())

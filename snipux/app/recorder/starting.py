@@ -87,7 +87,7 @@ class Starting:
             # apart from a recording genuinely cut short.
             Path(armed.path).unlink(missing_ok=True)
         self._state.active = ActiveRecording(backend, written_to, armed.after)
-        self._live.begin()
+        self._live.begin(rect)
         pending, self._state.pending_request = self._state.pending_request, None
         if pending is not None:
             # Honoured now rather than leaving a recording running that the

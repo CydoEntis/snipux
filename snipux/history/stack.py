@@ -10,12 +10,12 @@ from ..design import tokens
 from ..winchrome import ui_font
 from .entries import Entry
 from .metrics import (
-    EMPTY,
-    HINT,
+    SEARCH_H,
     STACK_EDGE,
     STACK_FOOT_H,
     STACK_GAP,
     STACK_HEAD_H,
+    STACK_HINT,
     STACK_PAD,
     STACK_SCRIM_ALPHA,
     STACK_W,
@@ -60,6 +60,20 @@ class Stack(Rail):
             0, STACK_HEAD_H, strip.width(), max(0, strip.height() - STACK_HEAD_H - STACK_FOOT_H)
         )
         self._arrange()
+        self.place_carried()
+
+    def _carrier(self) -> QWidget:
+        return self.strip
+
+    def _search_rect(self) -> QRect:
+        left = STACK_W // 3
+        return QRect(
+            left, (STACK_HEAD_H - SEARCH_H) // 2,
+            self.strip.width() - left - STACK_PAD, SEARCH_H,
+        )
+
+    def _bar_bottom(self) -> int:
+        return self.strip.height() - STACK_FOOT_H
 
     def _make_card(self, entry: Entry, place: int) -> StackCard:
         return StackCard(entry, self._window.width() - 2 * STACK_PAD, self._window)
@@ -77,7 +91,11 @@ class Stack(Rail):
         self.strip.update()
 
     def _furthest(self) -> int:
-        return max(0, self._length() - self._window.height())
+        return max(0, self._length() + self._covered() - self._window.height())
+
+    def _covered(self) -> int:
+        """How much of the end of it what is over it hides."""
+        return 0 if self._bar is None or self._bar.isHidden() else self._bar.height()
 
     def _out_of_view(self, card: StackCard) -> int:
         top, bottom = card.y(), card.y() + card.height() + STACK_GAP
@@ -88,7 +106,7 @@ class Stack(Rail):
         furthest, room = self._furthest(), self._window.height()
         if not furthest:
             return None
-        tall = room * room / self._length()
+        tall = room * room / (self._length() + self._covered())
         top = STACK_HEAD_H + (room - tall) * self._offset / furthest
         return QRectF(self.strip.width() - _THUMB_W - 3, top, _THUMB_W, tall)
 
@@ -140,9 +158,9 @@ class _Strip(QWidget):
         painter.setFont(ui_font(11.0, 400))
         painter.drawText(
             STACK_PAD, self.height() - STACK_FOOT_H, wide, STACK_FOOT_H, middle,
-            painter.fontMetrics().elidedText(HINT, Qt.TextElideMode.ElideRight, wide),
+            painter.fontMetrics().elidedText(STACK_HINT, Qt.TextElideMode.ElideRight, wide),
         )
         if not self._stack.cards:
             painter.setFont(ui_font(12.5, 400))
             room = self.rect().adjusted(STACK_PAD, STACK_HEAD_H, -STACK_PAD, -STACK_FOOT_H)
-            painter.drawText(room, int(middle) | int(Qt.TextFlag.TextWordWrap), EMPTY)
+            painter.drawText(room, int(middle) | int(Qt.TextFlag.TextWordWrap), self._stack.empty)

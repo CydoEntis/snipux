@@ -51,11 +51,14 @@ class SavingPane(Pane):
             setup_desktop.load_recording_frame_rate(config_dir),
         )
         self.draw_cursor = self._build_draw_cursor()
+        self.clicks, self.keys = self._build_input_rows()
         self.snips.edited.connect(self.edited)
         self.recordings.edited.connect(self.edited)
         self.recording_after.changed.connect(self.edited)
         self.frame_rate.spin.valueChanged.connect(self.edited)
         self.draw_cursor.switch.toggled.connect(self.edited)
+        self.clicks.switch.toggled.connect(self.edited)
+        self.keys.switch.toggled.connect(self.edited)
         self._lay_out()
 
     def _build_draw_cursor(self) -> SwitchRow:
@@ -73,6 +76,25 @@ class SavingPane(Pane):
         )
         row.switch.setEnabled(records_cursor)
         return row
+
+    def _build_input_rows(self) -> tuple[SwitchRow, SwitchRow]:
+        why_not = platform.current.input_watch_unavailable_reason()
+        rows = (
+            SwitchRow(
+                "Remember clicks while recording",
+                why_not or "For Zoom in on clicks in the editor. Kept until Snipux "
+                "closes, and never in a file.",
+                setup_desktop.load_recording_clicks(self._config_dir),
+            ),
+            SwitchRow(
+                "Remember shortcuts while recording",
+                why_not or "Such as Ctrl+S, to show in the video. Never what you type.",
+                setup_desktop.load_recording_keys(self._config_dir),
+            ),
+        )
+        for row in rows:
+            row.switch.setEnabled(not why_not)
+        return rows
 
     def _build_chips(self) -> QWidget:
         # A grid, not a row: eight chips in one line are wider than the pane,
@@ -104,6 +126,8 @@ class SavingPane(Pane):
             SectionHeading("Recording"),
             self.frame_rate,
             self.draw_cursor,
+            self.clicks,
+            self.keys,
             None,
             SectionHeading("When a recording finishes"),
             *self.recording_after.cards.values(),
@@ -120,6 +144,8 @@ class SavingPane(Pane):
             "filename_pattern": self.snips.filename.text(),
             "recording_frame_rate": self.frame_rate.spin.value(),
             "recording_draw_cursor": self.draw_cursor.switch.isChecked(),
+            "recording_clicks": self.clicks.switch.isChecked(),
+            "recording_keys": self.keys.switch.isChecked(),
             "recording_after": self.recording_after.value(),
             "recording_folder": self.recordings.folder.text(),
             "recording_filename_pattern": self.recordings.filename.text(),

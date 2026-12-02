@@ -11,9 +11,12 @@ from PyQt6.QtMultimedia import QMediaDevices
 from snipux import capture, recording, setup_desktop
 
 from . import (
+    accent,
     certificates,
     console,
+    dragged_files,
     foreground,
+    input_watch,
     integration,
     launcher,
     loopback,
@@ -24,6 +27,7 @@ from . import (
 )
 from .. import windows_ocr, windows_portable
 from ..base import Platform, UnimplementedPlatformError, UpdateError
+from ..base.inputwatch import InputWatch
 from ..base.sound import SoundSource
 from .folders import portable_exe_path
 from .hotkeys import Hotkeys
@@ -33,6 +37,8 @@ from .shell_link import APP_USER_MODEL_ID
 # top, so a name imported out of either here could still be undefined when
 # `platform/__init__.py`'s `_select()` imports this module.
 if TYPE_CHECKING:
+    from PyQt6.QtCore import QMimeData
+
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry
 
@@ -45,6 +51,7 @@ class WindowsPlatform(Platform):
     qt_encodes_h264 = True
 
     def __init__(self):
+        super().__init__()
         self._hotkeys = Hotkeys()
         # The portable update to start once this process is ready to quit.
         self._portable_update: Path | None = None
@@ -191,6 +198,17 @@ class WindowsPlatform(Platform):
     def holds_history_shortcut(self) -> bool:
         return self._hotkeys.registered(setup_desktop.HISTORY) is not None
 
+    def bind_tool_shortcut(
+        self, action: setup_desktop.ShortcutAction, shortcut: str | None = None
+    ) -> str:
+        return self._hotkeys.bind_optional(action, shortcut)
+
+    def unbind_tool_shortcut(self, action: setup_desktop.ShortcutAction) -> str:
+        return self._hotkeys.release(action)
+
+    def holds_tool_shortcut(self, action: setup_desktop.ShortcutAction) -> bool:
+        return self._hotkeys.registered(action) is not None
+
     def set_app_identity(self) -> None:
         """`SetCurrentProcessExplicitAppUserModelID`, so the taskbar shows
         Snipux's window icon instead of pythonw.exe's. Must run before the
@@ -212,6 +230,12 @@ class WindowsPlatform(Platform):
         paths already use).
         """
         return self._hotkeys.find_conflict(shortcut)
+
+    def desktop_accent(self) -> str | None:
+        return accent.desktop_accent()
+
+    def offer_file(self, mime: "QMimeData", name: str, content: bytes) -> None:
+        dragged_files.offer(mime, name, content)
 
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")
@@ -305,6 +329,12 @@ class WindowsPlatform(Platform):
         return True
 
     def scrolling_unavailable_reason(self) -> str:
+        return ""
+
+    def watch_input(self) -> InputWatch | None:
+        return input_watch.WindowsInputWatch()
+
+    def input_watch_unavailable_reason(self) -> str:
         return ""
 
     def recognizes_text(self) -> bool:

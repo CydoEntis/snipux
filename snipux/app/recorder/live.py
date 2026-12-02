@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QRectF, QTimer
 
 from snipux import design
 from snipux.app.notices import Notices
@@ -15,7 +15,9 @@ from snipux.app.recorder.chrome import RecordingChrome
 from snipux.app.recorder.clock import RecordingClock
 from snipux.app.recorder.countdown import Countdown
 from snipux.app.recorder.state import RecordingState
+from snipux.app.recorder.taps import TapWatch
 from snipux.app.recorder.termination import TerminationWatch
+from snipux.app.screens import Screens
 from snipux.app.tray.recording_status import RecordingStatus
 
 
@@ -32,6 +34,7 @@ class LiveRecording:
         tray: RecordingStatus,
         notices: Notices,
         termination: TerminationWatch,
+        screens: Screens,
         *,
         disk_usage: Callable[[str], object],
         stop: Callable[..., None],
@@ -47,14 +50,16 @@ class LiveRecording:
         self._disk_usage = disk_usage
         self._stop = stop
         self.clock = RecordingClock()
+        self.taps = TapWatch(self.clock, screens)
         # Parentless: this attribute's own strong reference keeps it alive.
         self.timer: QTimer | None = None
 
-    def begin(self) -> None:
+    def begin(self, rect: QRectF | None) -> None:
         """Start the clock and flip the tray, once a backend really has
         started. What the user *sees* went up earlier, in `RecordingChrome`.
         """
         self.clock.start()
+        self.taps.start(rect)
         self._enable_pause()
 
         self.timer = QTimer()
@@ -83,6 +88,7 @@ class LiveRecording:
         # still running must not leave that timer to fire into a
         # torn-down recording.
         self._countdown.take_down()
+        self.taps.stop()
         self._chrome.take_down(keep_bar=keep_bar)
         self.clock.reset()
         self._tray.ended()

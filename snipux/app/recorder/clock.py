@@ -32,6 +32,17 @@ class RecordingClock:
         self._paused_total += time.monotonic() - self._paused_at
         self._paused_at = None
 
+    @property
+    def elapsed(self) -> float:
+        """In seconds, and none of them paused."""
+        if self._started_at is None:
+            return 0.0
+        now = time.monotonic()
+        paused = self._paused_total
+        if self._paused_at is not None:
+            paused += now - self._paused_at
+        return now - self._started_at - paused
+
     def elapsed_text(self) -> str:
         """The recorded time as the clock shows it, or "0:00" if nothing is
         running. One formatting rule, so the summary cannot disagree with
@@ -42,13 +53,7 @@ class RecordingClock:
         second a pause continues, both terms grow by the same second and the
         reading does not move.
         """
-        if self._started_at is None:
-            return "0:00"
-        now = time.monotonic()
-        paused = self._paused_total
-        if self._paused_at is not None:
-            paused += now - self._paused_at
-        return _clock_text(now - self._started_at - paused)
+        return "0:00" if self._started_at is None else _clock_text(self.elapsed)
 
     def pause_text(self) -> str:
         """How long the *current* pause has run, for the Resume control's

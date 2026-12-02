@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter
 from PyQt6.QtWidgets import QWidget
 
 from ...annotate import PictureCanvas
 from ...marks import MarkStore
-from ...shapes import Shape
+from ...shapes import CloseUp, Shape
 from . import paint
 
 
@@ -37,6 +39,9 @@ class VideoCanvas(PictureCanvas):
         self._shown_at = 0.0
         self._paused = True
         self._press_is_a_click = False
+        # Which part of the picture is on screen at a time, while it plays.
+        self._view_at: Callable[[float], QRectF | None] = lambda _seconds: None
+        self._closer: QRectF | None = None
         super().__init__(store, parent, crop_step=2)
 
     # -- state ----------------------------------------------------------
@@ -46,7 +51,29 @@ class VideoCanvas(PictureCanvas):
         self._shown_at = at
         if image is not None and not image.isNull():
             self.crop.size = image.size()
+        self._look()
+
+    def follow(self, view_at: Callable[[float], QRectF | None]) -> None:
+        self._view_at = view_at
+
+    def _look(self) -> None:
+        # All of it while it is still, to draw on and to see what a close-up
+        # is of.
+        still = self._paused or self.crop.is_active()
+        self._closer = None if still else self._view_at(self._shown_at)
         self.update()
+
+    def _view(self) -> QRectF:
+        return super()._view() if self._closer is None else self._closer
+
+    def scale(self) -> float:
+        fitted = super().scale()
+        if self._closer is None:
+            return fitted
+        return fitted * self.crop.view.width() / self._closer.width()
+
+    def _clips(self) -> bool:
+        return self._closer is not None or super()._clips()
 
     def set_source_size(self, size: QSize) -> None:
         self.crop.size = size
@@ -62,14 +89,17 @@ class VideoCanvas(PictureCanvas):
         return self.crop.size
 
     def set_paused(self, paused: bool) -> None:
-        self._paused = paused
-        self.update()
+        if paused != self._paused:
+            self._paused = paused
+            self._look()
 
     @property
     def shown_at(self) -> float:
         return self._shown_at
 
     def showing(self, mark: Shape) -> bool:
+        if isinstance(mark, CloseUp) and not self._paused:
+            return False
         return mark.shows_at(self._shown_at)
 
     def document(self) -> QImage:
@@ -133,6 +163,13 @@ class VideoCanvas(PictureCanvas):
 
     def paint_over_picture(self, painter: QPainter, rect: QRectF) -> None:
         super().paint_over_picture(painter, rect)
+        if self._paused and not self.crop.is_active():
+            paint.close_ups(painter, [
+                QRectF(self.to_widget(mark.start), self.to_widget(mark.end)).normalized()
+                for mark in self.store.marks
+                if isinstance(mark, CloseUp) and self.showing(mark)
+                and mark is not self.selected
+            ])
         # Over nothing that is drawn, or about to be: it dims the picture.
         if (
             self._paused

@@ -5,14 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from .. import handoff
-from ..config import (
-    human_shortcut,
-    load_history_shortcut,
-    load_record_shortcut,
-    load_shortcut,
-    same_shortcut,
-)
+from .. import config, handoff
+from ..config import human_shortcut, same_shortcut
 
 _GNOME_SLOTS = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings"
 
@@ -74,8 +68,29 @@ HISTORY = ShortcutAction(
     gnome_name="snipux recents",
 )
 
+
+def _tool(name: str, noun: str) -> ShortcutAction:
+    """One of what Snipux does besides snipping."""
+    flag = f"--{noun.removesuffix(' shortcut').replace(' ', '-')}"
+    return ShortcutAction(
+        name=name,
+        noun=noun,
+        flag=flag,
+        request=handoff.TOOL_REQUESTS[name],
+        hypr_marker=f"snipux {noun}",
+        hypr_label=f"Snipux {noun.removesuffix(' shortcut')}",
+        gnome_slot=f"{_GNOME_SLOTS}/snipux-{name}/",
+        gnome_name=f"snipux {noun.removesuffix(' shortcut')}",
+    )
+
+
+TEXT = _tool("text", "copy text shortcut")
+MEASURE = _tool("measure", "measure shortcut")
+STEPS = _tool("steps", "steps shortcut")
+TOOLS = (TEXT, MEASURE, STEPS)
+
 # In the order they are bound, so that a clash is the later one's to lose.
-ACTIONS = (SNIP, RECORD, HISTORY)
+ACTIONS = (SNIP, RECORD, HISTORY, *TOOLS)
 
 
 def bound_before(action: ShortcutAction) -> tuple[ShortcutAction, ...]:
@@ -90,11 +105,9 @@ def load_action_shortcut(
     action: ShortcutAction, config_dir: Path | None = None
 ) -> str | None:
     """What is remembered for `action`; None is one that is off."""
-    if action is HISTORY:
-        return load_history_shortcut(config_dir)
-    if action is RECORD:
-        return load_record_shortcut(config_dir)
-    return load_shortcut(config_dir)
+    if action is SNIP:
+        return config.load_shortcut(config_dir)
+    return getattr(config, f"load_{action.name}_shortcut")(config_dir)
 
 
 def already_the(shortcut: str, action: ShortcutAction) -> str:

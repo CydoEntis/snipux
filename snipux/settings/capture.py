@@ -5,6 +5,8 @@ from __future__ import annotations
 from itertools import combinations
 from pathlib import Path
 
+from PyQt6.QtWidgets import QWidget
+
 from .. import setup_desktop
 from ..design import tokens
 from ..winchrome import SectionHeading
@@ -13,6 +15,7 @@ from .conflict import (
     history_note,
     record_note,
     refused_by,
+    tool_note,
     why_it_is_checked,
 )
 from .pane import Pane
@@ -26,6 +29,9 @@ _JOBS = {
     setup_desktop.SNIP: "snipping",
     setup_desktop.RECORD: "recording",
     setup_desktop.HISTORY: "showing recents",
+    setup_desktop.TEXT: "copying text",
+    setup_desktop.MEASURE: "measuring",
+    setup_desktop.STEPS: "recording steps",
 }
 
 
@@ -63,7 +69,30 @@ class CapturePane(Pane):
         )
         self.history_recorder.recorded.connect(self._on_recorded)
         self._history_conflict = ConflictBanner()
+        self.tool_recorders = {
+            tool: self._tool_recorder(tool) for tool in setup_desktop.TOOLS
+        }
+        self._tool_conflicts = {tool: ConflictBanner() for tool in setup_desktop.TOOLS}
         self._refresh_conflicts()
+
+    def _tool_recorder(self, tool: setup_desktop.ShortcutAction) -> ShortcutRecorder:
+        recorder = ShortcutRecorder(
+            setup_desktop.load_action_shortcut(tool, self._config_dir) or "", clearable=True
+        )
+        recorder.recorded.connect(self._on_recorded)
+        return recorder
+
+    def _tool_rows(self) -> list[QWidget | None]:
+        rows = []
+        for tool in setup_desktop.TOOLS:
+            rows += [
+                SectionHeading(tool.noun.capitalize()),
+                self.tool_recorders[tool],
+                self._tool_conflicts[tool],
+                note_label(tool_note(tool), tokens.Win.TEXT_FAINT),
+                None,
+            ]
+        return rows
 
     def _lay_out(self) -> None:
         # "Start on the last region" deliberately has no row here. It lived
@@ -88,6 +117,7 @@ class CapturePane(Pane):
             self._history_conflict,
             note_label(history_note(), tokens.Win.TEXT_FAINT),
             None,
+            *self._tool_rows(),
             SectionHeading("After capture"),
             *self.after.cards.values(),
             self.instant_saves,
@@ -103,6 +133,10 @@ class CapturePane(Pane):
             setup_desktop.SNIP: self.recorder.shortcut_value(),
             setup_desktop.RECORD: self.record_recorder.shortcut_value(),
             setup_desktop.HISTORY: self.history_recorder.shortcut_value(),
+            **{
+                tool: recorder.shortcut_value()
+                for tool, recorder in self.tool_recorders.items()
+            },
         }
 
     def _refresh_conflicts(self) -> None:
@@ -110,6 +144,7 @@ class CapturePane(Pane):
             setup_desktop.SNIP: self._conflict,
             setup_desktop.RECORD: self._record_conflict,
             setup_desktop.HISTORY: self._history_conflict,
+            **self._tool_conflicts,
         }
         chosen = self._chosen()
         for action, banner in banners.items():
@@ -121,6 +156,10 @@ class CapturePane(Pane):
             "shortcut": self.recorder.shortcut_value(),
             "record_shortcut": self.record_recorder.shortcut_value(),
             "history_shortcut": self.history_recorder.shortcut_value(),
+            **{
+                f"{tool.name}_shortcut": recorder.shortcut_value()
+                for tool, recorder in self.tool_recorders.items()
+            },
             "after_capture": self.after.value(),
             "instant_saves": self.instant_saves.switch.isChecked(),
         }

@@ -5,6 +5,44 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-02
+
+### Added
+
+- **Zoom in on clicks.** Open a recording in the editor and Clicks… zooms in
+  wherever you clicked while recording, with a ring round each click and your
+  shortcuts as captions if you want them. Zoom in (Shift+Z) does it by hand,
+  anywhere. Clicks are seen on Windows and X11; Wayland lets no program see
+  them. Shortcuts are off until you turn them on in Settings → Saving, and what
+  you type is never kept.
+- **Copy text from anywhere.** Ctrl+Alt+C, or the tray, then drag over the words:
+  they are on your clipboard, in no picture. QR codes are read too, with nothing
+  to install.
+- **Measure the screen.** Point at anything for how wide and tall it is, or drag
+  for a distance. It is in the tray, with a shortcut if you give it one.
+- **Record steps.** Do something once and get a numbered how-to: a picture at
+  every click, with a circle where you clicked. Add words, put them in order, and
+  save it as a web page, a PDF or one picture. On Wayland press Take step
+  yourself.
+- **Backdrop.** In the image editor: put a picture on a background with round
+  corners and a shadow.
+- **Search your recents.** Start typing on the clothesline or the stack to find a
+  snip by the words in it. The words are read into memory, and kept nowhere.
+- **Join snips.** Ctrl+click several in your recents and join them side by side
+  or one under the other, with arrows between them or Before and After on them.
+- **Drag a snip out** of your recents into a chat, an email or a folder. A copy
+  still never goes on your disk.
+- **Accent colour.** Settings → Tray & startup → Looks: pick one, or follow your
+  desktop's.
+- **The clothesline moves.** Snips drop onto the line when it opens, and what you
+  delete falls off it.
+
+### Changed
+
+- **Big buttons on your recents.** Point at anything on the clothesline or in the
+  stack and Copy, View and Delete show up large in the middle of its picture,
+  instead of two small ones in its corner.
+
 ## 1.8.1 — 2026-12-01
 
 ### Fixed

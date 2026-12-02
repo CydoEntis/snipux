@@ -9,6 +9,7 @@ from PyQt6.QtGui import QImage
 
 from .... import log
 from ....shapes import Shape
+from ...closeups.path import ViewPath
 from ...trim import TrimState
 from ..decoded import DecodedExport
 from .recorder import FINISH_TIMEOUT_S, Mp4Recorder
@@ -33,10 +34,11 @@ class Mp4Exporter(DecodedExport):
         muted: bool,
         marks: list[Shape] = (),
         crop: QRect | None = None,
+        views: ViewPath | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(
-            source, destination, state, marks=marks, crop=crop, parent=parent
+            source, destination, state, marks=marks, crop=crop, views=views, parent=parent
         )
         self._path = source
         self._muted = muted

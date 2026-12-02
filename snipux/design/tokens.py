@@ -620,6 +620,19 @@ QUALITY_DEFAULT = 88
 TRAY_SAVES = 5
 TRAY_COPIES = 10
 
+# What the chrome's one accent colour can be, `#rrggbb`. None is the desktop's.
+ACCENT_DEFAULT = "green"
+ACCENTS = [
+    ("green",   "Snipux green",     "#a8e05f"),
+    ("blue",    "Blue",             "#6aa8ff"),
+    ("cyan",    "Cyan",             "#4fd1dc"),
+    ("violet",  "Violet",           "#b794ff"),
+    ("pink",    "Pink",             "#ff8ac4"),
+    ("orange",  "Orange",           "#ffab5e"),
+    ("yellow",  "Yellow",           "#f2d45c"),
+    ("desktop", "Match my desktop", None),
+]
+
 RECENTS_STYLE_DEFAULT = "clothesline"
 RECENTS_STYLES = [
     ("clothesline", "Clothesline",
@@ -656,6 +669,8 @@ SHORTCUT_DEFAULT = "Control+Alt+S"
 RECORD_SHORTCUT_DEFAULT = "Control+Alt+R"
 # The third: the recents. H for history, what --history has always been.
 HISTORY_SHORTCUT_DEFAULT = "Control+Alt+H"
+# Copying text off the screen, and measuring it.
+TEXT_SHORTCUT_DEFAULT = "Control+Alt+C"
 
 # Delay: the trigger's label when nothing is set, which is also the stored
 # value. It was "No delay" on the trigger and "Off" in `DELAYS`, so the

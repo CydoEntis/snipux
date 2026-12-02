@@ -18,7 +18,7 @@ def is_shortcut_off(said: str) -> bool:
 
 
 def read_optional(
-    key: str, default: str, taken: tuple[str | None, ...], config_dir: Path | None
+    key: str, default: str | None, taken: tuple[str | None, ...], config_dir: Path | None
 ) -> str | None:
     """The shortcut kept under `key`, or None when there is none.
 

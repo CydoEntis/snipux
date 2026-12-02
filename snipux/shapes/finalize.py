@@ -7,6 +7,7 @@ from dataclasses import replace
 from .base import Shape, rect_from_corners
 from .boxes import Crop, Ellipse, Rectangle
 from .callout import Callout
+from .closeup import CloseUp
 from .lines import Arrow, Line
 from .obscuring import ObscuringShape
 from .strokes import Highlighter, Pen
@@ -22,7 +23,7 @@ DROP_THRESHOLD = 3.0
 # Dragged corner to corner, so a box too small in both axes was a stray click.
 # An *or* over the axes, not an *and*: a horizontal or vertical drag is a
 # deliberate mark even though it is exactly zero in the other axis.
-_TWO_POINT = (Arrow, Rectangle, Ellipse, Line, Crop, ObscuringShape, Callout)
+_TWO_POINT = (Arrow, Rectangle, Ellipse, Line, Crop, ObscuringShape, Callout, CloseUp)
 
 
 def finalize_mark(shape: Shape) -> Shape | None:

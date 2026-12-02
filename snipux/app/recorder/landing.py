@@ -10,6 +10,7 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder import takes
+from snipux.app.recorder.taps import TapWatch
 
 
 def finish_recording(path: Path, after: str) -> None:
@@ -36,10 +37,17 @@ class RecordingLander:
     """Saves or copies a just-stopped recording, and says where it is --
     including when neither went as it was meant to."""
 
-    def __init__(self, notices: Notices, saves: RecentSaves, editors: EditorWindows):
+    def __init__(
+        self,
+        notices: Notices,
+        saves: RecentSaves,
+        editors: EditorWindows,
+        taps: TapWatch,
+    ):
         self._notices = notices
         self._saves = saves
         self._editors = editors
+        self._taps = taps
 
     def land(self, path: str, after: str, *, reason: str | None = None) -> Path:
         """Carry out whichever destination `after` names for the recording at
@@ -73,6 +81,8 @@ class RecordingLander:
         takes.move_whole(Path(path), destination)
         finish_recording(destination, after)
         self._saves.add(destination)
+        # Before anything that opens it, and asks for them.
+        self._taps.keep(destination)
         if after == "open":
             self._editors.open_player(destination)
         self.say_saved(destination, reason)
@@ -109,6 +119,7 @@ class RecordingLander:
         be able to say how big it was and offer to bin it.
         """
         path = takes.move_aside_for_clipboard(taken)
+        self._taps.keep(path)
         try:
             finish_recording(path, "instant")
         except Exception:

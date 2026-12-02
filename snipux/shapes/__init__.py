@@ -19,7 +19,7 @@ image-pixel space, once, at export -- points and painted lengths alike, see
 `Shape._scaled`.
 
 The marks are in one file per family (`strokes`, `lines`, `boxes`,
-`obscuring`, `spotlight`, `text`, `callout`, `steps`), over what they share
+`obscuring`, `spotlight`, `text`, `callout`, `steps`, `closeup`), over what they share
 (`base`, `style`, `pixels`); `renderer` flattens them, `transform` moves one
 into another space, and `finalize` decides what a drag commits.
 """
@@ -27,6 +27,7 @@ into another space, and `finalize` decides what a drag commits.
 from .base import Shape
 from .boxes import Crop, Ellipse, Rectangle
 from .callout import Callout
+from .closeup import CloseUp
 from .finalize import finalize_mark
 from .lines import Arrow, Line
 from .obscuring import Blackout, Blur, ObscuringShape, Pixelate, Redact
@@ -43,6 +44,7 @@ __all__ = [
     "Blackout",
     "Blur",
     "Callout",
+    "CloseUp",
     "Crop",
     "Ellipse",
     "Highlighter",

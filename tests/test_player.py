@@ -31,6 +31,7 @@ from snipux.marks import MarkStore
 from snipux.player import exporting as exporting_module
 from snipux.player.canvas import VideoCanvas
 from snipux.annotate.crop import Crop, CropBar, CropMode
+from snipux.player.closeups.adding import AddingCloseUps
 from snipux.player.edit import Edit
 from snipux.player.export.formats import EXPORT_UNAVAILABLE
 from snipux.player.exporting import Exporting
@@ -149,6 +150,7 @@ class TestCopyFileGoesThroughOutput:
         Exporting(
             edit, canvas, Playback(edit.trim, canvas),
             CropMode(canvas.crop, CropBar(canvas)), footer.status,
+            AddingCloseUps(edit, canvas),
         ).copy_file()
 
         assert copied == [recording]
@@ -601,7 +603,7 @@ class TestAnEditReachesAFile:
 
         class _Gif(_FakeExporter):
             def __init__(
-                self, source, destination, state, *, marks, crop, parent=None
+                self, source, destination, state, *, marks, crop, views, parent=None
             ):
                 super().__init__(
                     source, destination, state, "gif",

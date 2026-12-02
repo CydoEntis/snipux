@@ -8,7 +8,12 @@ from PyQt6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
-from snipux.app.optional_shortcut import HistoryShortcut, OptionalShortcut, RecordShortcut
+from snipux.app.optional_shortcut import (
+    HistoryShortcut,
+    OptionalShortcut,
+    RecordShortcut,
+    ToolShortcut,
+)
 from snipux.platform.windows import HotkeyEventFilter
 
 
@@ -19,7 +24,10 @@ class CaptureShortcut:
 
     def __init__(self, notices: Notices):
         self._notices = notices
-        self._optional: tuple[OptionalShortcut, ...] = (RecordShortcut(), HistoryShortcut())
+        self._optional: tuple[OptionalShortcut, ...] = (
+            RecordShortcut(), HistoryShortcut(),
+            *[ToolShortcut(tool) for tool in setup_desktop.TOOLS],
+        )
         # What a Save in Settings is compared with. None when nothing has
         # been seen to take.
         self.bound: str | None = None
@@ -31,6 +39,7 @@ class CaptureShortcut:
         on_pressed: Callable[[], None],
         on_record_pressed: Callable[[], None],
         on_history_pressed: Callable[[], None],
+        on_tool_pressed: Callable[[str], None],
     ) -> None:
         """Register the Windows global hotkeys and start listening for them.
         A no-op everywhere else -- the desktop already owns the keybindings on
@@ -50,7 +59,7 @@ class CaptureShortcut:
             return
 
         self.hotkey_filter = HotkeyEventFilter(
-            on_pressed, on_record_pressed, on_history_pressed
+            on_pressed, on_record_pressed, on_history_pressed, on_tool_pressed
         )
         QApplication.instance().installNativeEventFilter(self.hotkey_filter)
         # Best-effort: Windows already releases the registration itself the
@@ -61,6 +70,7 @@ class CaptureShortcut:
         about_to_quit.connect(platform.current.unbind_shortcut)
         about_to_quit.connect(platform.current.unbind_record_shortcut)
         about_to_quit.connect(platform.current.unbind_history_shortcut)
+        about_to_quit.connect(_unbind_tools)
         self._bind_at_startup()
 
     def _bind_at_startup(self) -> None:
@@ -116,3 +126,8 @@ class CaptureShortcut:
         self._bind_failed = not message.startswith("Bound")
         self.bound = None if self._bind_failed else shortcut
         return message
+
+
+def _unbind_tools() -> None:
+    for tool in setup_desktop.TOOLS:
+        platform.current.unbind_tool_shortcut(tool)
