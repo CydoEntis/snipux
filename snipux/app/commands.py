@@ -5,9 +5,10 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from functools import partial
 from pathlib import Path
 
-from snipux import platform
+from snipux import handoff, platform
 from snipux.app.delivery import after_delivery, report_delivery
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.openable import unopenable_reason
@@ -17,6 +18,9 @@ from snipux.app.resident import become_resident, ensure_qapplication
 from snipux.app.transport import Delivery, Transport
 from snipux.app.update_command import run_update
 from snipux.capture import BackendRegistry
+
+# Where argparse puts each tool's flag.
+_TOOL_ARGUMENTS = {"text": "copy_text", "measure": "measure", "steps": "steps"}
 
 
 def main(
@@ -97,6 +101,9 @@ def _request_for(args: argparse.Namespace):
         return _settings
     if args.history:
         return _history
+    for tool in handoff.TOOL_REQUESTS:
+        if getattr(args, _TOOL_ARGUMENTS[tool]):
+            return partial(_tool, tool)
     if args.quit:
         return _quit
     if args.path is not None:
@@ -157,6 +164,13 @@ def _history(_args, registry, transport) -> int:
     if _claimed(transport):
         return _become(registry, transport, open_history_immediately=True)
     return report_delivery(transport.send_history_request())
+
+
+def _tool(tool: str, _args, registry, transport) -> int:
+    transport = transport if transport is not None else QLocalSocketTransport()
+    if _claimed(transport):
+        return _become(registry, transport, use_tool_immediately=tool)
+    return report_delivery(transport.send_tool_request(tool))
 
 
 def _quit(_args, _registry, transport) -> int:

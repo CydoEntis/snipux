@@ -30,6 +30,9 @@ from .style import rgba
 _WITHOUT = {
     setup_desktop.RECORD: "Recording still starts from the overlay's Record switch.",
     setup_desktop.HISTORY: "Your recents still open from the tray.",
+    setup_desktop.TEXT: "Copying text is still in the tray.",
+    setup_desktop.MEASURE: "Measuring is still in the tray.",
+    setup_desktop.STEPS: "Recording steps is still in the tray.",
 }
 
 
@@ -146,6 +149,21 @@ def history_note() -> str:
         "Shows what you copied and saved lately, as the clothesline or the "
         "stack (Tray & startup says which). Press it again to put it away."
     ) + _altgr_note()
+
+
+_TOOL_NOTES = {
+    setup_desktop.TEXT: "Drag a box over anything on the screen, and the words in "
+    "it are on the clipboard.",
+    setup_desktop.MEASURE: "Hover over anything on the screen to see how big it is, "
+    "or drag to measure a distance.",
+    setup_desktop.STEPS: "Takes a numbered picture at each click until it is pressed "
+    "again, for a how-to guide.",
+}
+
+
+def tool_note(action: setup_desktop.ShortcutAction) -> str:
+    """What a tool's shortcut does, for under its banner."""
+    return _TOOL_NOTES[action] + _altgr_note()
 
 
 def _altgr_note() -> str:

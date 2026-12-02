@@ -60,7 +60,16 @@ def constant_rate_flag(binary: str) -> str:
     refuses the new name outright -- it was `-vsync`, which newer ones are
     dropping. A version that is not a number is a build from git, so new.
     """
+    return "-vsync" if _is_before(binary, 5, 1) else "-fps_mode"
+
+
+@functools.lru_cache(maxsize=None)
+def graph_file_flag(binary: str) -> str:
+    """And what reads a filter graph out of a file: since 7.0 any option's
+    value can be, and the one that was for this has gone."""
+    return "-filter_complex_script" if _is_before(binary, 7, 0) else "-/filter_complex"
+
+
+def _is_before(binary: str, major: int, minor: int) -> bool:
     version = _FFMPEG_VERSION.match(ffmpeg_says_it_is(binary))
-    if version is not None and (int(version[1]), int(version[2])) < (5, 1):
-        return "-vsync"
-    return "-fps_mode"
+    return version is not None and (int(version[1]), int(version[2])) < (major, minor)

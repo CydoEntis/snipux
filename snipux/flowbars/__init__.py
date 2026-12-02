@@ -32,6 +32,7 @@ from .recordingbar import RecordingBar
 from .regionframe import RegionFrame
 from .reopenguard import MenuReopenGuard
 from .scrollingbar import ScrollingBar
+from .stepsbar import StepsBar
 
 __all__ = [
     "CountdownNumeral",
@@ -40,4 +41,5 @@ __all__ = [
     "RecordingBar",
     "RegionFrame",
     "ScrollingBar",
+    "StepsBar",
 ]

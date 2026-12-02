@@ -3,13 +3,12 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QPointF, QRect, QRectF, QSize, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetrics, QIcon, QImage, QPainter, QPixmap, QPolygonF
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPixmap, QPolygonF
 
-from .. import design
 from ..design import tokens
 from ..winchrome import ui_font
 from .entries import Entry, is_recording, name_of, text_of, thumbnail_of
-from .metrics import CARD_MIN_W, CARD_PAD
+from .metrics import CARD_MIN_W, CARD_PAD, FACE_MIN_H
 
 _WRAPPED = (
     int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
@@ -33,7 +32,7 @@ class CardFace:
         shown = QSizeF(self._image.size())
         if shown.width() > most.width() or shown.height() > most.height():
             shown = shown.scaled(most, Qt.AspectRatioMode.KeepAspectRatio)
-        return QSize(max(CARD_MIN_W, round(shown.width())), max(48, round(shown.height())))
+        return QSize(max(CARD_MIN_W, round(shown.width())), max(FACE_MIN_H, round(shown.height())))
 
     def _size_without_picture(self, most: QSizeF) -> QSize:
         size = QSizeF(most.height() * 1.2, most.height() * 0.75).toSize()
@@ -43,7 +42,8 @@ class CardFace:
         # No taller than its words are.
         room = QRect(0, 0, size.width() - 2 * CARD_PAD, size.height())
         tall = QFontMetrics(_words_font()).boundingRect(room, _WRAPPED, words).height()
-        return QSize(size.width(), min(size.height(), tall + 2 * CARD_PAD))
+        tall = max(FACE_MIN_H, min(size.height(), tall + 2 * CARD_PAD))
+        return QSize(size.width(), tall)
 
     def paint(self, painter: QPainter, rect: QRectF) -> None:
         painter.fillRect(rect, QColor(tokens.Win.WINDOW_BG))
@@ -113,7 +113,3 @@ def paint_play(painter: QPainter, at: QPointF, radius: float = _PLAY_R) -> None:
         at + QPointF(0.46, 0) * radius,
         at + QPointF(-0.28, 0.4) * radius,
     ]))
-
-
-def glyph(name: str) -> QIcon:
-    return design.icon(name, tokens.Win.TEXT_SECONDARY)

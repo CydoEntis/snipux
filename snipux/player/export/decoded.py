@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRect
-from PyQt6.QtGui import QImage
+from PyQt6.QtCore import QObject, QRect, QRectF
+from PyQt6.QtGui import QImage, QPainter
 
 from ...shapes import Shape, render
+from ..closeups.path import ViewPath
 from ..trim import TrimState
 from .base import Export
 from .frames import FrameSource
@@ -34,6 +35,7 @@ class DecodedExport(Export):
         *,
         marks: list[Shape] = (),
         crop: QRect | None = None,
+        views: ViewPath | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(destination, parent)
@@ -41,6 +43,8 @@ class DecodedExport(Export):
         # it that is kept, likewise.
         self._marks = list(marks)
         self._crop = crop
+        # Which part of that is on screen when.
+        self._views = views
         self._kept = KeptRange.of(state)
         self._stop_requested = False
         self._source = FrameSource(
@@ -94,7 +98,11 @@ class DecodedExport(Export):
         marks = [mark for mark in self._marks if mark.shows_at(position)]
         if marks:
             image = render(image, marks)
-        return image if self._crop is None else image.copy(self._crop)
+        if self._crop is not None:
+            image = image.copy(self._crop)
+        if self._views is None:
+            return image
+        return _close_up(image, self._views.at(self._kept.offset(position)))
 
     def _stop(self) -> None:
         """Every frame there will be has been decoded."""
@@ -103,3 +111,17 @@ class DecodedExport(Export):
         self._stop_requested = True
         self._source.halt()
         self._finish_writing()
+
+
+def _close_up(image: QImage, view: QRectF) -> QImage:
+    """`view` of `image`, as big as it is. Not a copy of whole pixels made
+    bigger: a picture on the move would shake."""
+    whole = QRectF(image.rect())
+    if view == whole:
+        return image
+    closer = QImage(image.size(), image.format())
+    painter = QPainter(closer)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    painter.drawImage(whole, image, view)
+    painter.end()
+    return closer

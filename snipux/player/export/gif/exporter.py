@@ -8,6 +8,7 @@ from PyQt6.QtCore import QObject, QRect, Qt
 from PyQt6.QtGui import QImage
 
 from ....shapes import Shape
+from ...closeups.path import ViewPath
 from ...trim import TrimState
 from ..decoded import DecodedExport
 from .thread import GifThread
@@ -29,10 +30,11 @@ class GifExporter(DecodedExport):
         *,
         marks: list[Shape] = (),
         crop: QRect | None = None,
+        views: ViewPath | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(
-            source, destination, state, marks=marks, crop=crop, parent=parent
+            source, destination, state, marks=marks, crop=crop, views=views, parent=parent
         )
         self._next_at = 0.0
         # When in the source the last frame written is from.

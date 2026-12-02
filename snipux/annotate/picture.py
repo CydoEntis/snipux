@@ -96,21 +96,35 @@ class PictureCanvas(InkCanvas):
     # -- geometry ----------------------------------------------------------
 
     def scale(self) -> float:
+        return self._fitted_scale()
+
+    def _view(self) -> QRectF:
+        """The part of the document that is on screen."""
+        return QRectF(self.crop.view)
+
+    def _fitted_scale(self) -> float:
         """The zoom percentage applies on top of a fit-to-canvas scale, so
         100% means "as large as this window can show it" rather than 1:1."""
         if self.crop.size.isEmpty():
             return 1.0
         view = self.crop.view
+        room = 2 * self.room_around()
         available_w = max(1, self.width() - 2 * _MARGIN)
         available_h = max(1, self.height() - self._ceiling - self._floor)
-        fit = min(available_w / view.width(), available_h / view.height(), 1.0)
+        fit = min(
+            available_w / (view.width() + room), available_h / (view.height() + room), 1.0
+        )
         return fit * (self._zoom / 100)
+
+    def room_around(self) -> int:
+        """In the picture's pixels, what is kept clear on each side of it."""
+        return 0
 
     def picture_rect(self) -> QRectF:
         """Where the picture is on the canvas: the part of it that shows."""
         if self.crop.size.isEmpty():
             return QRectF()
-        size = QSizeF(self.crop.view.size()) * self.scale()
+        size = QSizeF(self.crop.view.size()) * self._fitted_scale()
         middle = (self.height() + self._ceiling - self._floor) / 2
         return QRectF(
             (self.width() - size.width()) / 2, middle - size.height() / 2,
@@ -120,7 +134,7 @@ class PictureCanvas(InkCanvas):
     def document_rect(self) -> QRectF:
         shown, scale = self.picture_rect(), self.scale()
         return QRectF(
-            shown.topLeft() - QPointF(self.crop.view.topLeft()) * scale,
+            shown.topLeft() - self._view().topLeft() * scale,
             QSizeF(self.crop.size) * scale,
         )
 
@@ -164,15 +178,21 @@ class PictureCanvas(InkCanvas):
         paint_workspace(painter, self.rect())
         rect = self.picture_rect()
         if not rect.isEmpty():
-            frame.paint_under(painter, rect)
-            painter.save()
-            if self.crop.clips:
-                painter.setClipRect(rect)
-            self.paint_picture(painter, rect)
-            painter.restore()
-            frame.paint_over(painter, rect)
+            self.paint_framed(painter, rect)
             self.paint_over_picture(painter, rect)
         painter.end()
+
+    def paint_framed(self, painter: QPainter, rect: QRectF) -> None:
+        frame.paint_under(painter, rect)
+        painter.save()
+        if self._clips():
+            painter.setClipRect(rect)
+        self.paint_picture(painter, rect)
+        painter.restore()
+        frame.paint_over(painter, rect)
+
+    def _clips(self) -> bool:
+        return self.crop.clips
 
     def paint_picture(self, painter: QPainter, rect: QRectF) -> None:
         self.paint_document(painter)

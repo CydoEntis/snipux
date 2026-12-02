@@ -7,9 +7,14 @@ from pathlib import Path
 
 from PyQt6.QtCore import QRect
 
-from ..systemffmpeg import constant_rate_flag
+from ...closeups.filter import view_filter
+from ...closeups.path import ViewPath
+from ..systemffmpeg import constant_rate_flag, graph_file_flag
 from .cuts import SeekedCuts
 from .ink import InkLayer, ink_graph
+
+# Windows takes 32,767 characters of command line, all told.
+LONGEST_GRAPH = 8000
 
 
 @dataclass(frozen=True)
@@ -82,6 +87,10 @@ class FfmpegCommand:
     copies_video: bool
     crop: QRect | None = None
     layers: list[InkLayer] = field(default_factory=list)
+    # Which part of that is on screen when, where it is not always all of it.
+    views: ViewPath | None = None
+    # Where a graph too long for a command line is written.
+    graph_file: Path | None = None
     # The layers' pictures, in order, once they are files.
     ink_files: list[Path] = field(default_factory=list)
 
@@ -133,7 +142,7 @@ class FfmpegCommand:
 
     def _filter_arguments(self) -> list[str]:
         filters = self._picture_filters()
-        if self.layers or self.cuts.gaps:
+        if self.layers or self.cuts.gaps or self.views:
             return self._graph_arguments(filters)
         return ["-vf", ",".join(filters)] if filters else []
 
@@ -148,6 +157,8 @@ class FfmpegCommand:
             filters.append(
                 f"crop={at.width()}:{at.height()}:{at.x()}:{at.y()}:exact=1"
             )
+        if self.views is not None:
+            filters.append(view_filter(self.views, self.fps))
         if _ENCODINGS[self.format].filters:
             filters.append(_ENCODINGS[self.format].filters)
         if self.layers and self.format != "gif":
@@ -157,6 +168,19 @@ class FfmpegCommand:
         return filters
 
     def _graph_arguments(self, filters: list[str]) -> list[str]:
+        graph, sound = self._graph(filters)
+        if self.graph_file is not None and len(graph) > LONGEST_GRAPH:
+            self.graph_file.write_text(graph, encoding="utf-8")
+            args = [graph_file_flag(self.binary), str(self.graph_file)]
+        else:
+            args = ["-filter_complex", graph]
+        args += ["-map", "[out]"]
+        if not self.cuts.gaps or self.has_sound:
+            args += ["-map", sound]
+        return args
+
+    def _graph(self, filters: list[str]) -> tuple[str, str]:
+        """It, and the label of its sound."""
         graph, picture = "", "[0:v]"
         if self.layers:
             ink, picture = ink_graph(self.layers, self.cuts.seek)
@@ -168,7 +192,4 @@ class FfmpegCommand:
         if gaps and self.has_sound:
             graph += f";{self.cuts.sound_filter()}[sound]"
             sound = "[sound]"
-        args = ["-filter_complex", graph, "-map", "[out]"]
-        if not gaps or self.has_sound:
-            args += ["-map", sound]
-        return args
+        return graph, sound

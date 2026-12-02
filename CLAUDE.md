@@ -87,6 +87,12 @@ snipux/
   scrolling/    scrolling screenshots: joining/ places and joins frames and
                 knows no widget, watching.py grabs them off the UI thread.
                 app/scrolling/ puts up the bar and delivers the picture
+  frozen/       the frozen screen for a tool that is not a snip; copytext/ and
+                measure/ are windows over it, and app/tools/ starts them
+  qr/           reading QR codes, in pure Python
+  guide/        the how-to guide recorded steps make, and its window;
+                app/steps/ takes them
+  worker.py     one background thread that does one thing after another
   chooser/      the docked pre-snip row: Choices is state and rules, the
                 rest shows them
   toolbar/      the floating annotation bar the overlay and the editor both
@@ -103,15 +109,19 @@ snipux/
   markedit.py   what can be done to a mark after it is drawn
   annotate/     drawing on a document in a window: the canvas, crop/, its tools
                 and the bar over it, which review and player both build
+  backdrop/     a picture on a background, with round corners and a shadow
+  combo/        several pictures joined into one
   editor/       the one editor window: its files, thumbnails and pages
   review/       the image editor, a page of that window
   player/       the recording editor (docs/design/player/ and its
                 divergences.md). window.py wires; edit.py is what is being
                 edited; canvas/, rail/, timeline/, transport/ and footer/ are
-                views; export/ writes files (ffmpeg/, mp4/, gif/)
+                views; export/ writes files (ffmpeg/, mp4/, gif/); closeups/
+                zooms in on part of it
   history/      recent copies and saves, over the monitor in use. overlay.py wires;
                 line.py (the clothesline) and stack.py are the two ways to show
-                them, viewer.py one of them big. Views only;
+                them, viewer.py one of them big, search/ finds one and
+                combining/ picks several. Views only;
                 app/recents/actions.py does it
   settings/     the Settings window: a file per page
   config/       config.json: store.py is the one place that knows the folder,

@@ -40,6 +40,7 @@ from .base import Platform, UnimplementedPlatformError
 # Type-only, like `RecorderRegistry`: the capture package imports this one at
 # its top, so a name imported out of it here could still be undefined.
 if TYPE_CHECKING:
+    from snipux.setup_desktop import ShortcutAction
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry
 
@@ -91,6 +92,17 @@ class DarwinPlatform(Platform):
 
     def holds_history_shortcut(self) -> bool:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "holds_history_shortcut")
+
+    def bind_tool_shortcut(
+        self, action: ShortcutAction, shortcut: str | None = None
+    ) -> str:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "bind_tool_shortcut")
+
+    def unbind_tool_shortcut(self, action: ShortcutAction) -> str:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "unbind_tool_shortcut")
+
+    def holds_tool_shortcut(self, action: ShortcutAction) -> bool:
+        raise UnimplementedPlatformError(_PLATFORM_NAME, "holds_tool_shortcut")
 
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")

@@ -66,6 +66,24 @@ class RecordShortcut(OptionalShortcut):
         platform.current.record_shortcut_problem = problem
 
 
+class ToolShortcut(OptionalShortcut):
+    def __init__(self, action: setup_desktop.ShortcutAction):
+        super().__init__()
+        self._action = action
+
+    def _wanted(self) -> str | None:
+        return setup_desktop.load_action_shortcut(self._action)
+
+    def _bind(self) -> str:
+        return platform.current.bind_tool_shortcut(self._action)
+
+    def _is_held(self) -> bool:
+        return platform.current.holds_tool_shortcut(self._action)
+
+    def _keep_problem(self, problem: str | None) -> None:
+        platform.current.tool_shortcut_problems[self._action] = problem
+
+
 class HistoryShortcut(OptionalShortcut):
     def _wanted(self) -> str | None:
         return setup_desktop.load_history_shortcut()

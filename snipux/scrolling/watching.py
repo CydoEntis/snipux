@@ -11,10 +11,10 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
 from snipux import log
+from snipux.worker import Worker
 
 from .grabbing import RegionGrabber
 from .progress import Progress
-from .worker import Worker
 
 # Between the end of one grab and the next. Quick enough to see a page that
 # is being scrolled a screen a second several times over.

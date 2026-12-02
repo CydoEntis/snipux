@@ -14,6 +14,7 @@ from snipux import design, platform
 from snipux.app.controller import AppController
 from snipux.app.crashlog import install_crash_log
 from snipux.app.local_socket import QLocalSocketTransport
+from snipux.app.looks import apply_accent
 from snipux.app.preloading import load_the_windows
 from snipux.app.registries import build_default_registry
 from snipux.app.transport import Transport
@@ -71,15 +72,12 @@ def become_resident(
     registry: BackendRegistry,
     transport: Transport,
     start_capture_immediately: bool = False,
-    open_settings_immediately: bool = False,
-    open_path_immediately: Path | None = None,
-    open_editor_immediately: str | None = None,
-    open_history_immediately: bool = False,
     start_recording_immediately: bool = False,
+    **opening: object,
 ) -> int:
     """Build the `AppController` and run the event loop. The keyword
     arguments are what this launch came to ask for, done the same as if it
-    had been forwarded.
+    had been forwarded: `opening` is `_open`'s.
 
     Assumes `transport.try_claim()` has already returned True: calling it a
     second time would have it probe its own not-yet-listening state and
@@ -100,11 +98,25 @@ def become_resident(
     # launch, so a newer download replaces an older install.
     platform.current.ensure_stable_install()
 
+    # Before anything that is built in it.
+    apply_accent()
     controller = AppController(registry, transport)
     report.append(controller.notices.say)
     app.aboutToQuit.connect(controller.finish_recording_work)
     _settle_in(controller)
     _snip_or_warm_up(controller, start_capture_immediately, start_recording_immediately)
+    _open(controller, **opening)
+    return app.exec()
+
+
+def _open(
+    controller: AppController,
+    open_settings_immediately: bool = False,
+    open_path_immediately: Path | None = None,
+    open_editor_immediately: str | None = None,
+    open_history_immediately: bool = False,
+    use_tool_immediately: str | None = None,
+) -> None:
     if open_settings_immediately:
         controller.open_settings()
     if open_path_immediately is not None:
@@ -113,7 +125,8 @@ def become_resident(
         controller.open_editor(open_editor_immediately)
     if open_history_immediately:
         controller.open_history()
-    return app.exec()
+    if use_tool_immediately is not None:
+        controller.use_tool(use_tool_immediately)
 
 
 def _snip_or_warm_up(controller: AppController, snip: bool, record: bool) -> None:

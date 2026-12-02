@@ -14,6 +14,9 @@ class TrayMenu:
         # A single Snip item, not one per capture mode: the overlay's own
         # capture-mode popover is what picks between those.
         self.snip_action = self.qt.addAction("Snip")
+        self.text_action = self.qt.addAction("Copy text from the screen")
+        self.measure_action = self.qt.addAction("Measure the screen")
+        self.steps_action = self.qt.addAction("Record steps")
         # This is also a click on the icon, but GNOME's
         # indicator passes no clicks on, so it needs a menu row as well.
         self.history_action = self.qt.addAction("Show recents")

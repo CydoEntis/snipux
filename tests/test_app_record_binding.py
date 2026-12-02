@@ -327,7 +327,12 @@ class TestWindowsRecordHotkeyIntegration:
         # Bound methods compare equal when they are the same method of the
         # same object, which is all that is being asked.
         assert controller.shortcut.hotkey_filter._on_triggered == controller.start_capture
-        assert controller.shortcut.hotkey_filter._on_optional == {
+        heard = controller.shortcut.hotkey_filter._on_optional
+        tools = [heard.pop(id_) for id_ in sorted(set(heard) - {RECORD_HOTKEY_ID, HISTORY_HOTKEY_ID})]
+        assert [(tool.func, *tool.args) for tool in tools] == [
+            (controller.use_tool, name) for name in ("text", "measure", "steps")
+        ]
+        assert heard == {
             RECORD_HOTKEY_ID: controller.start_recording_capture,
             HISTORY_HOTKEY_ID: controller.toggle_history,
         }

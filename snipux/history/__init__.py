@@ -13,6 +13,7 @@ a list of its own.
 from .actions import Action
 from .entries import Entry, is_recording, picture_of, when
 from .overlay import RecentsOverlay
+from .search import WordIndex
 from .thumbnails import (
     VIDEO_SUFFIXES,
     ThumbnailWarmup,
@@ -26,6 +27,7 @@ __all__ = [
     "Entry",
     "RecentsOverlay",
     "ThumbnailWarmup",
+    "WordIndex",
     "is_recording",
     "picture_of",
     "remember_thumbnail",

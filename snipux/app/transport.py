@@ -84,6 +84,10 @@ class Transport(ABC):
         """Ask the primary instance to show its history -- `--history`."""
 
     @abstractmethod
+    def send_tool_request(self, tool: str) -> Delivery:
+        """Ask the primary instance for `tool`, one of `handoff.TOOL_REQUESTS`."""
+
+    @abstractmethod
     def send_quit_request(self) -> Delivery:
         """Ask the primary instance to quit -- `--quit`, and the only way to
         on a desktop with no tray icon. `Delivery.UNREACHABLE` when there is
@@ -100,11 +104,13 @@ class Transport(ABC):
         on_history_request: Callable[[], None] | None = None,
         on_quit_request: Callable[[], None] | None = None,
         on_record_request: Callable[[], None] | None = None,
+        on_tool_request: Callable[[str], None] | None = None,
     ) -> None:
         """Primary-instance only: call `on_snip_request` for every snip
         request, `on_settings_request` for every Settings request,
         `on_open_request` for every path, `on_history_request`,
-        `on_quit_request` and `on_record_request` for those, and
+        `on_quit_request` and `on_record_request` for those,
+        `on_tool_request` for a tool, by its name, and
         `on_editor_request` for every editor ("image" or "video"), that a
         later, non-primary launch forwards. A request with no callback is
         dropped like any byte this does not know.

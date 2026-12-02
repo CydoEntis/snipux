@@ -11,8 +11,10 @@ from PyQt6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 from ..annotate import AnnotationTools
 from ..design import tokens
 from ..marks import MarkStore
+from ..shapes import CloseUp
 from ..winchrome import EmptyState, WinWindow
 from .canvas import VideoCanvas
+from .closeups.adding import AddingCloseUps
 from .edit import Edit
 from .exporting import Exporting
 from .footer import PlayerFooter
@@ -117,11 +119,14 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.probes = Probes(self.rail, self)
         self.trimming = Trimming(self.state, self.canvas, self.panel, self)
         self.mark_times = MarkTimes(self.edit, self.canvas, self.panel, self)
+        self.close_ups = AddingCloseUps(self.edit, self.canvas, self)
         self.exporting = Exporting(
-            self.edit, self.canvas, self.playback, self.crop_mode, self.status, self
+            self.edit, self.canvas, self.playback, self.crop_mode, self.status,
+            self.close_ups, self
         )
         self.menus = PlayerMenus(
-            self.edit, self.playback, self.exporting,
+            self.edit, self.playback, self.exporting, self.close_ups,
+            clicks_button=self.panel.clicks_button,
             speed_button=self.transport.speed_button,
             export_button=self.footer_bar.export_button,
             parent=self,
@@ -159,6 +164,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.rail.trim_changed.connect(self._on_trim_changed)
         self.trimming.changed.connect(self._on_trim_changed)
         self.trimming.refused.connect(self._refuse)
+        self.panel.close_up_button.clicked.connect(self.close_up_here)
+        self.panel.clicks_button.clicked.connect(self.menus.open_clicks)
+        self.close_ups.said.connect(self._say_done)
         self.crop_mode.changed.connect(self.edit.touch)
         self.exporting.starting.connect(self.menus.close)
         self.exporting.written.connect(self._sync_chrome)
@@ -274,6 +282,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def toggle_play(self) -> None:
         self.menus.close()
+        if isinstance(self.canvas.selected, CloseUp):
+            # Its frame is of a picture that is about to fill the canvas.
+            self.canvas.selection.select(None)
         self.playback.toggle()
 
     def toggle_mute(self) -> None:
@@ -289,6 +300,13 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def show_in_folder(self) -> None:
         folder = self.edit.shown_path.parent
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
+
+    def close_up_here(self) -> None:
+        self.playback.pause()
+        self.close_ups.add_here()
+
+    def _say_done(self, what: str) -> None:
+        self.status.report(what, ok=True)
 
     def _refuse(self, why: str) -> None:
         self.status.report(why, ok=False)
@@ -343,6 +361,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self._sync_chrome()
         self._sync_transport()
         self._sync_readout()
+        # Those past its end are not in it, and only now is its end known.
+        self.panel.clicks_button.offer(bool(self.close_ups.taps))
         self.rail.sync()
         self._place_overlays()
 

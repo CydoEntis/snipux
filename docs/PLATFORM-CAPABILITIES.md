@@ -26,7 +26,11 @@ hands a URL to the browser and sends nothing from snipux. Nothing installs
 itself. The microphone is used only
 when the user picks Mic for a recording, and what the computer plays is
 heard only when they pick System, while it records. The
-global hotkey registers one chord; snipux does not see other keystrokes.
+global hotkey registers one chord each. Other keystrokes are looked at only while
+the user is recording steps, or a recording with Remember shortcuts turned on
+(off by default): which keys are down is asked of the system, shortcuts and keys
+that type nothing are told on, and anything that types is dropped on the spot
+(`platform/base/inputwatch.py`). It is kept in memory only.
 
 ## Linux
 
@@ -46,6 +50,9 @@ global hotkey registers one chord; snipux does not see other keystrokes.
 | `gsettings` (`org.gnome.settings-daemon.plugins.media-keys` custom keybindings; `shell`/`mutter`/`desktop.wm` keybindings to find clashes) | binding the three global shortcuts, each in a custom-keybinding slot of its own (`snipux`, `snipux-record`, `snipux-history`), and finding chords that clash | Written by `--setup` and by Save in Settings; undone by `--remove`. The record and recents shortcuts are not bound over a chord GNOME already uses. |
 | Hyprland `bindings.lua` / `hyprland.conf`, `hyprctl` | binding and validating the three global shortcuts on Hyprland | A backed-up, delimited block per shortcut (`snipux shortcut`, `snipux record shortcut`, `snipux clothesline shortcut`) is written by `--setup` and by Save in Settings, and removed exactly by `--remove`; existing bindings are not overwritten. |
 | `/usr/share/omarchy/default/hypr/bindings/*.lua` | finding a chord one of Omarchy's default bindings already holds | Read only, and only on Hyprland with a Lua config. A default the user's own `bindings.lua` releases with `hl.unbind` counts as free. |
+| libX11 `XQueryPointer` / `XQueryKeymap` (`ctypes`), about 60 times a second | clicks and shortcuts in other programs, for Record steps and Zoom in on clicks | Nothing. X11 sessions only, and only during one of those. Wayland shows no program another's input, so steps are taken by hand there. |
+| `$XDG_RUNTIME_DIR` (a folder in memory) | a file for what is dragged out of the recents | Nothing. Deleted when Snipux quits; never on disk. |
+| Omarchy's current theme file, `gsettings` accent-color | the accent colour, where Settings says to follow the desktop | Nothing. Read only. |
 | `.desktop` files, autostart, hicolor icons | app launcher and start at login | Written by `--setup`; undone by `--remove`. |
 | `MimeType=` in the editor's `.desktop` file | "Snipux Editor" under "Open With" for images and recordings | Listed; Snipux does not set itself as the default -- nothing writes `mimeapps.list`. But where no default is configured for a type, XDG/GLib may pick the first entry claiming it, and user entries are searched first, so on a bare system Snipux could end up opening that type. Not yet checked: on a bare Hyprland system, run `xdg-mime query default image/png` (and `video/mp4`) after `--setup`. The `.deb` also installs it system-wide. |
 
@@ -69,6 +76,9 @@ there (`follows_scrolling()`).
 | `user32.RegisterHotKey` / `UnregisterHotKey` | the three global shortcuts | One chord each (`MOD_NOREPEAT`), under ids 1 (snip), 3 (record) and 4 (recents); `WM_HOTKEY`'s `wParam` tells them apart. Id 2 is the probe Settings uses to ask whether a chord is free. AltGr is Ctrl+Alt to Windows, so AltGr+R fires the default record chord. |
 | `user32.SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` | keeping snipux's own bars out of a recording or a scrolling screenshot | Nothing. Windows 10 2004+. |
 | `BitBlt` from the screen, several times a second | Scroll, from the moment a region is framed until Done or Cancel | Nothing but snipux's own outline and bar, which are excluded from the grabs. |
+| `user32.GetAsyncKeyState`, about 60 times a second | clicks and shortcuts in other programs, for Record steps and Zoom in on clicks | Nothing. Only during one of those. |
+| `FileGroupDescriptorW` / `FileContents` drag formats | a file for what is dragged out of the recents | Nothing. A virtual file: never on disk. |
+| `winreg`, `HKCU\Software\Microsoft\Windows\DWM` | the accent colour, where Settings says to follow the desktop | Nothing. Read only. |
 | `kernel32.AttachConsole` | printing `--help`/`--update` output from the windowless launcher | Nothing. |
 | COM `IShellLinkW` / `IPersistFile` (raw `ctypes`) | Start Menu and Startup shortcuts, and the editor's Start Menu shortcut (`SetArguments` carries its flag) | Written by `--setup` / first run of the exe; undone by `--remove`. |
 | `winreg`, `HKCU\Software\Classes` | "Open with" for images and recordings: a ProgID for images and one for recordings, `OpenWithProgids` on each suffix, `Applications\<launcher>.exe` for the name | Per user, no elevation. Does not set itself as the default -- that is `UserChoice`, which nothing here writes. Written by `--setup`; undone by `--remove`, which leaves other apps' values on the same suffixes alone. |

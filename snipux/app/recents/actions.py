@@ -52,6 +52,14 @@ class EntryActions:
                 return False
         return self._doing[action](entry)
 
+    def do_joined(self, action: Action, picture: QImage) -> None:
+        """What was made of several."""
+        if action is Action.EDIT:
+            self._editors.open_picture(picture)
+        else:
+            output.copy_image_to_clipboard(picture)
+            self._notices.say("Copied to clipboard")
+
     def _copy(self, entry: Entry) -> bool:
         """A copy goes back as it was; a saved file as its picture, or as the
         file itself for a recording -- the same two shapes a fresh one would

@@ -23,6 +23,7 @@ class _Handlers(NamedTuple):
     history: Callable[[], None] | None = None
     quit: Callable[[], None] | None = None
     record: Callable[[], None] | None = None
+    tool: Callable[[str], None] | None = None
 
 
 def _cannot_listen_message(server_name: str) -> str:
@@ -158,6 +159,9 @@ class QLocalSocketTransport(Transport):
     def send_history_request(self) -> Delivery:
         return self._send_expecting_ack(handoff.HISTORY_REQUEST)
 
+    def send_tool_request(self, tool: str) -> Delivery:
+        return self._send_expecting_ack(handoff.TOOL_REQUESTS[tool])
+
     def send_quit_request(self) -> Delivery:
         return self._send_expecting_ack(handoff.QUIT_REQUEST)
 
@@ -206,13 +210,14 @@ class QLocalSocketTransport(Transport):
         on_history_request: Callable[[], None] | None = None,
         on_quit_request: Callable[[], None] | None = None,
         on_record_request: Callable[[], None] | None = None,
+        on_tool_request: Callable[[str], None] | None = None,
     ) -> None:
         if self._server is None:
             raise RuntimeError("listen() called before a successful try_claim()")
         handlers = _Handlers(
             on_snip_request, on_settings_request, on_open_request,
             on_editor_request, on_history_request, on_quit_request,
-            on_record_request,
+            on_record_request, on_tool_request,
         )
         server = self._server
 
@@ -306,6 +311,9 @@ class QLocalSocketTransport(Transport):
         for editor, request in handoff.EDITOR_REQUESTS.items():
             if received == request:
                 return lambda: handlers.editor(editor)
+        for tool, request in handoff.TOOL_REQUESTS.items():
+            if received == request and handlers.tool is not None:
+                return lambda: handlers.tool(tool)
         # The whole message, not its first byte: quitting is not something
         # to do for a request that only begins like one.
         if received == handoff.HISTORY_REQUEST:

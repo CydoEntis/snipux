@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
+from .inputwatch import InputWatch
 from .sound import SoundLost, SoundSource
 
 if TYPE_CHECKING:
@@ -100,6 +101,16 @@ class Capabilities(ABC):
         it itself: Windows. Raises `SoundLost` when nothing can be opened.
         """
         raise SoundLost("not supported on this platform")
+
+    def watch_input(self) -> InputWatch | None:
+        """Start seeing clicks and shortcuts in every program, or None where
+        that cannot be done, which `input_watch_unavailable_reason` says why
+        of. Whoever asked closes it."""
+        return None
+
+    def input_watch_unavailable_reason(self) -> str:
+        """Why `watch_input` would answer None; empty where it would not."""
+        return "Not possible on this system"
 
     def can_pin(self) -> bool:
         """Whether a pin (SNX-83) can be placed at the selection's exact

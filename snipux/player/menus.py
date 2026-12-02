@@ -1,4 +1,4 @@
-"""The two menus: how fast to play, and what to export as."""
+"""The menus: how fast to play, what to do with clicks, and what to export as."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QWidget
 from .. import platform
 from ..design import tokens
 from ..flowbars import FlowMenu, MenuReopenGuard
+from .closeups.adding import AddingCloseUps
 from .edit import Edit
 from .export import estimate_size_mb, system_ffmpeg
 from .exporting import Exporting
@@ -24,7 +25,9 @@ class PlayerMenus(QObject):
         edit: Edit,
         playback: Playback,
         exporting: Exporting,
+        close_ups: AddingCloseUps,
         *,
+        clicks_button: QWidget,
         speed_button: QWidget,
         export_button: QWidget,
         parent: QObject | None = None,
@@ -33,6 +36,8 @@ class PlayerMenus(QObject):
         self._edit = edit
         self._playback = playback
         self._exporting = exporting
+        self._close_ups = close_ups
+        self._clicks_button = clicks_button
         self._speed_button = speed_button
         self._export_button = export_button
         self.menu: FlowMenu | None = None
@@ -68,6 +73,31 @@ class PlayerMenus(QObject):
         rows = [(value, f"{value}×", "", "", "") for value in tokens.SPEEDS]
         menu = FlowMenu(rows, self._playback.speed, 110, guard=self._guard)
         self._open(menu, self._playback.set_speed, self._speed_button)
+
+    def open_clicks(self) -> None:
+        if not self._may_open(self._clicks_button):
+            return
+        menu = FlowMenu(self._clicks_rows(), "", 298, guard=self._guard)
+        self._open(menu, self._do_with_clicks, self._clicks_button)
+
+    def _clicks_rows(self) -> list[tuple[str, str, str, str, str]]:
+        taps = self._close_ups.taps
+        clicked = "" if any(tap.place for tap in taps) else "Nothing was clicked"
+        pressed = "" if any(tap.keys for tap in taps) else (
+            "None were remembered. Settings → Saving has the switch."
+        )
+        return [
+            ("close-up", "Zoom in on clicks", "Closer wherever you clicked", "", clicked),
+            ("clicks", "Show clicks", "A ring round each one", "", clicked),
+            ("keys", "Show shortcuts", "Such as Ctrl+S, as they were pressed", "", pressed),
+        ]
+
+    def _do_with_clicks(self, what: str) -> None:
+        {
+            "close-up": self._close_ups.close_up_on_clicks,
+            "clicks": self._close_ups.show_clicks,
+            "keys": self._close_ups.show_keys,
+        }[what]()
 
     def open_export(self) -> None:
         if not self._may_open(self._export_button):

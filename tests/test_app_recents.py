@@ -31,6 +31,24 @@ from snipux.history import Action
 from snipux.recording import RecorderRegistry
 
 
+class TestSeveralJoined:
+    @pytest.mark.parametrize("action", [Action.COPY, Action.EDIT])
+    def test_what_they_made_goes_where_it_was_meant_to(
+        self, make_controller, monkeypatch, action
+    ):
+        controller = make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+        copied, opened = [], []
+        monkeypatch.setattr(output, "copy_image_to_clipboard", copied.append)
+        monkeypatch.setattr(controller.editors, "open_picture", opened.append)
+        picture = make_image()
+
+        controller.history._on_joined(action, picture)
+
+        assert (copied, opened) == (([], [picture]) if action is Action.EDIT else ([picture], []))
+
+
 class TestAppControllerCopyHistory:
     """The tray's Copy history: the last few copies, a click copying one
     again. The list itself is output's and tested in test_output.py."""

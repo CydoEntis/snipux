@@ -72,7 +72,7 @@ class Worker(QObject):
             signal.emit(*arguments)
         except RuntimeError:
             # Nobody is left to tell: the application is going.
-            log.note("Note: a scrolling screenshot's thread outlived it")
+            log.note("Note: a background thread outlived snipux")
 
     def _deliver(self, then, result, error) -> None:
         then(result, error)

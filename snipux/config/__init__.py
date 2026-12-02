@@ -5,6 +5,7 @@ it is about; `store` is the file itself. Every one takes `config_dir=None` for
 the real location. Nothing here builds a window or knows which desktop this is.
 """
 
+from .backdrop import load_backdrop, save_backdrop
 from .capture import (
     load_after_capture,
     load_instant_saves,
@@ -41,10 +42,12 @@ from .interface import (
     BAR_ON_OTHER_MONITOR,
     BAR_ON_OWN_MONITOR,
     BarPosition,
+    load_accent,
     load_bar_position,
     load_editor_sidebar,
     load_hints_enabled,
     load_recents_style,
+    save_accent,
     save_bar_position,
     save_editor_sidebar,
     save_hints_enabled,
@@ -59,12 +62,16 @@ from .record_shortcut import (
 from .recording import (
     load_recording_after,
     load_recording_audio,
+    load_recording_clicks,
     load_recording_draw_cursor,
     load_recording_frame_rate,
+    load_recording_keys,
     save_recording_after,
     save_recording_audio,
+    save_recording_clicks,
     save_recording_draw_cursor,
     save_recording_frame_rate,
+    save_recording_keys,
 )
 from .removal import (
     forget_shortcut,
@@ -112,6 +119,14 @@ from .startup import (
 )
 from .store import (
     config_path,
+)
+from .tool_shortcuts import (
+    load_measure_shortcut,
+    load_steps_shortcut,
+    load_text_shortcut,
+    save_measure_shortcut,
+    save_steps_shortcut,
+    save_text_shortcut,
 )
 from .tools import (
     clean_tool_defaults,

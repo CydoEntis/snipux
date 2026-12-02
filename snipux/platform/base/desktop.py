@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PyQt6.QtCore import QMimeData
+
+    from snipux.setup_desktop import ShortcutAction
 
 
 class DesktopOperations(ABC):
@@ -17,6 +23,10 @@ class DesktopOperations(ABC):
     record_shortcut_problem: str | None = None
     # And for the recents'.
     history_shortcut_problem: str | None = None
+
+    def __init__(self):
+        # And for each of `setup_desktop.TOOLS`.
+        self.tool_shortcut_problems: dict[ShortcutAction, str | None] = {}
 
     @abstractmethod
     def install_desktop_integration(
@@ -112,10 +122,33 @@ class DesktopOperations(ABC):
         """`holds_record_shortcut()` for the recents'."""
 
     @abstractmethod
+    def bind_tool_shortcut(
+        self, action: ShortcutAction, shortcut: str | None = None
+    ) -> str:
+        """`bind_record_shortcut()` for one of `setup_desktop.TOOLS`."""
+
+    @abstractmethod
+    def unbind_tool_shortcut(self, action: ShortcutAction) -> str:
+        """The counterpart to `bind_tool_shortcut()`."""
+
+    @abstractmethod
+    def holds_tool_shortcut(self, action: ShortcutAction) -> bool:
+        """`holds_record_shortcut()` for one of them."""
+
+    @abstractmethod
     def default_save_folder(self) -> Path:
         """Where a snip should be saved when the user hasn't chosen
         otherwise.
         """
+
+    def offer_file(self, mime: "QMimeData", name: str, content: bytes) -> None:
+        """Have a drag's `mime` carry `content` as a file called `name`, with
+        nothing written to disk. Nothing where that cannot be done: what is
+        dragged is then only a picture."""
+
+    def desktop_accent(self) -> str | None:
+        """The desktop's own accent colour, `#rrggbb`, where it has one."""
+        return None
 
     def set_app_identity(self) -> None:
         """Tell the OS this process is Snipux, before any window exists.

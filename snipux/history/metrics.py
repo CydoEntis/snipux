@@ -17,6 +17,13 @@ CARD_MIN_W = 190
 CARD_PAD = 10
 CAPTION_H = 34
 CARD_RADIUS = 8
+# The buttons on the one that is pointed at. Three fit in the narrowest card,
+# and one fits in the lowest.
+BUTTON = 48
+BUTTON_ICON = 24
+BUTTON_GAP = 10
+FACE_MIN_H = 64
+HELD_DIM = 0.4              # how dark its picture goes under them
 # Room around a card for it to hang at an angle and swing without being cut off.
 SWING_ROOM = 24
 PEG_W, PEG_H = 10, 30
@@ -39,8 +46,17 @@ VIEW_MARGIN = 72
 VIEW_GAP = 18
 WORDS_MAX_W = 820
 
+# The search box, and the mark that says a card is picked.
+SEARCH_W, SEARCH_H = 300, 34
+SEARCH_TOP = 28
+PICK_MARK = 30
+PICK_IN = 6                 # off the picture's corner
+
 EMPTY = "Nothing here yet. What you copy or save with Snipux shows up here."
-HINT = "Click to look    Ctrl+C copy    Del delete    Esc close"
+READING = "Reading your recents…"
+HINT = "Click to look    Type to search    Ctrl+click to join    Drag out to share    Esc close"
+
+STACK_HINT = "Type to search    Ctrl+click to join    Esc close"
 
 # The dark behind it all, lighter than the snip's: what is on the line is the
 # thing to look at, but the desktop should still be there.

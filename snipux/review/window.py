@@ -47,6 +47,7 @@ from ..design import tokens
 from ..marks import MarkStore
 from ..winchrome import EmptyState, WinWindow, ZoomBadge, open_filter
 from . import saving
+from .backing import Backing
 from .canvas import ImageCanvas
 from .footer import ReviewFooter
 
@@ -102,6 +103,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._store.changed.connect(self._on_edited)
         self.crop_mode.changed.connect(self._on_edited)
         self._build_footer_contents()
+        self._build_backing()
         self._show_image_page(self._has_image)
         self._refresh_status()
         # A colleague's screenshot dropped onto this window opens it here,
@@ -120,7 +122,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._show_size()
 
     def _show_size(self) -> None:
-        size = self._canvas.kept_size
+        size = self._canvas.finished_size
         self.set_detail(f"{size.width()} × {size.height()}")
 
     def _build_body(self) -> None:
@@ -154,6 +156,12 @@ class ReviewWindow(AnnotationTools, WinWindow):
         footer.save_button.clicked.connect(self._save_document)
         footer.save_as_button.clicked.connect(self._choose_save_path)
         footer.copy_button.clicked.connect(self.copy)
+
+    def _build_backing(self) -> None:
+        self.backing = Backing(self._canvas, self)
+        self.backing.changed.connect(self._on_edited)
+        self.backing.panelMoved.connect(self._place_overlays)
+        self.footer_bar.backdrop_button.clicked.connect(self._toggle_backing)
 
     # -- what it holds ---------------------------------------------------
 
@@ -243,10 +251,22 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._zoom_badge.move(
             self._canvas.width() - inset_h - self._zoom_badge.width(), inset_v
         )
-        # A resize can arrive before the tools are built.
-        if hasattr(self, "_bar"):
+        # A resize can arrive before what is placed has been built.
+        if hasattr(self, "backing"):
+            self.backing.place()
             self._place_bar()
             self.hint.sync()
+
+    def _tools_floor(self) -> float:
+        return self.backing.top
+
+    def _make_way_for_crop(self) -> None:
+        super()._make_way_for_crop()
+        self.backing.close()
+
+    def _toggle_backing(self) -> None:
+        self._settle()
+        self.backing.toggle()
 
     # -- actions ---------------------------------------------------------
 
@@ -270,6 +290,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         # image to `wl-copy`, which is what makes a copy outlive the process
         # on Wayland.
         self._settle()
+        self.backing.remember()
         output.copy_image_to_clipboard(self._canvas.finished_image())
         self._dirty = False
         self._refresh_status()
@@ -320,8 +341,9 @@ class ReviewWindow(AnnotationTools, WinWindow):
 
     def _write(self, path: Path) -> Path | None:
         self._settle()
+        self.backing.remember()
         image = self._canvas.finished_image()
-        if not image.save(str(path), saving.image_format(path).upper()):
+        if not saving.write(image, path):
             self.status.report(f"Could not write {output.display_path(path)}", ok=False)
             return None
         self._saved_path = path
@@ -363,6 +385,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
             )
             return
         self._put_tools_away()
+        self.backing.forget()
         self._image = image
         self._saved_path = path
         self._dirty = False
@@ -417,6 +440,8 @@ class ReviewWindow(AnnotationTools, WinWindow):
         typing = self._canvas.labels.is_active()
         if event.matches(QKeySequence.StandardKey.Open) and not typing:
             self.choose_file()
+        elif event.key() == Qt.Key.Key_Escape and not typing and self.backing.close():
+            event.accept()
         elif not self._handle_tool_key(event):
             super().keyPressEvent(event)
 

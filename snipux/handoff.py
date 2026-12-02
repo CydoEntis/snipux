@@ -91,6 +91,8 @@ RECORD_REQUEST = b"R"
 OPEN_REQUEST_PREFIX = b"O"
 HISTORY_REQUEST = b"H"
 QUIT_REQUEST = b"Q"
+# What Snipux does besides snipping.
+TOOL_REQUESTS = {"text": b"X", "measure": b"M", "steps": b"G"}
 EDITOR_REQUESTS = {"image": b"I", "video": b"V"}
 # A path to open in the editor its type calls for. Not `O`: a resident from
 # before the editors opens every `O` path as an image, so a recording sent
@@ -102,11 +104,13 @@ ROUTED_OPEN_PREFIX = b"P"
 ACK = b"K"
 ACKED_REQUESTS = (
     *EDITOR_REQUESTS.values(), ROUTED_OPEN_PREFIX, HISTORY_REQUEST, QUIT_REQUEST,
+    *TOOL_REQUESTS.values(),
 )
 
 # The two from when there were two editors stay, for the shortcuts and file
 # associations that pass them. `--editor` asks with the image editor's byte,
 # so a resident from before it is still a resident that understands.
+_TOOL_FLAGS = {"--copy-text": "text", "--measure": "measure", "--steps": "steps"}
 _EDITOR_FLAGS = {"--editor": "image", "--image-editor": "image", "--video-editor": "video"}
 _REQUESTS = {
     "--snip": SNIP_REQUEST,
@@ -115,6 +119,7 @@ _REQUESTS = {
     "--history": HISTORY_REQUEST,
     "--quit": QUIT_REQUEST,
     **{flag: EDITOR_REQUESTS[editor] for flag, editor in _EDITOR_FLAGS.items()},
+    **{flag: TOOL_REQUESTS[tool] for flag, tool in _TOOL_FLAGS.items()},
 }
 
 # A resident that is up accepts at once; this only bounds a wedged one.
@@ -184,7 +189,8 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
     """Send the request `arguments` names to a running resident, and say
     whether it was delivered.
 
-    Only a lone `--snip`, `--record`, `--settings`, `--history`, `--quit`, `--editor` (or the older
+    Only a lone `--snip`, `--record`, `--settings`, `--history`, `--quit`,
+    `--copy-text`, `--measure`, `--steps`, `--editor` (or the older
     `--image-editor`, `--video-editor`), or the path of an existing file an editor opens
     (alone, or after one of the editor flags) is a request; anything else
     belongs to the full CLI. False whenever the

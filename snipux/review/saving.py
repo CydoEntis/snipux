@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtGui import QImageWriter
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QImage, QImageWriter, QPainter
 
 from .. import setup_desktop
+
+_OPAQUE_FORMATS = ("jpg", "jpeg", "jfif", "bmp", "ppm")
 
 
 def image_format(path: Path) -> str:
@@ -34,6 +37,19 @@ def writable_path(path: Path) -> Path:
     if image_format(path) not in writable_formats():
         path = path.with_name(path.name + ".png")
     return path
+
+
+def write(image: QImage, path: Path) -> bool:
+    """Where there is nothing of the picture is white in a format that cannot
+    leave it out: Qt's own answer is black."""
+    if image.hasAlphaChannel() and image_format(path) in _OPAQUE_FORMATS:
+        opaque = QImage(image.size(), QImage.Format.Format_RGB32)
+        opaque.fill(Qt.GlobalColor.white)
+        painter = QPainter(opaque)
+        painter.drawImage(opaque.rect(), image)
+        painter.end()
+        image = opaque
+    return image.save(str(path), image_format(path).upper())
 
 
 def save_filters() -> str:
