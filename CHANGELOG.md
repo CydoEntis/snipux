@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-02
+
 ### Added
 
 - **Zoom in on clicks.** Open a recording in the editor and Clicks… zooms in
