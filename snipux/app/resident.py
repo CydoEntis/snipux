@@ -171,9 +171,10 @@ def run_resident_app(
     """The real, resident entry point: builds the `QApplication`, enforces
     single-instance, and runs the event loop until Quit.
 
-    If another instance is already running, forwards a capture request to
-    it instead of starting a second tray icon, and returns immediately
-    without starting an event loop of its own.
+    If another instance is already running, asks it to show Settings instead
+    of starting a second tray icon, and returns without an event loop of its
+    own. Not a capture: this is someone opening the app, from the Start Menu
+    or a downloaded file, and `--snip` is how a snip is asked for.
     """
     if registry is None:
         registry = build_default_registry()
@@ -184,7 +185,7 @@ def run_resident_app(
     ensure_qapplication()
 
     if not transport.try_claim():
-        transport.send_snip_request()
+        transport.send_settings_request()
         return 0
 
     return become_resident(registry, transport)
