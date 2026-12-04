@@ -198,7 +198,9 @@ class InkCanvas(QWidget):
         elif self.selection.is_held():
             self.selection.drag_to(position)
         else:
-            self.drawing.move(position)
+            self.drawing.move(
+                position, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            )
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self.end_drag()

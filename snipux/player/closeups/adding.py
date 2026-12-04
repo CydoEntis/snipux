@@ -6,6 +6,8 @@ from collections.abc import Sequence
 
 from PyQt6.QtCore import QObject, QPointF, QRect, pyqtSignal
 
+from ... import setup_desktop
+from ...design import tokens
 from ...recording.taps import Tap, session_taps
 from ...shapes import Shape
 from ..canvas import VideoCanvas
@@ -86,7 +88,14 @@ class AddingCloseUps(QObject):
         )
 
     def show_clicks(self) -> None:
-        self._place(fromtaps.rings(self.taps, self._canvas.crop.whole), "click", "clicks")
+        colour = setup_desktop.load_click_ring_colour()
+        scales = {size: scale for size, _label, scale in tokens.CLICK_RING_SIZES}
+        rings = fromtaps.rings(
+            self.taps, self._canvas.crop.whole,
+            None if colour == "accent" else colour,
+            scales[setup_desktop.load_click_ring_size()],
+        )
+        self._place(rings, "click", "clicks")
 
     def show_keys(self) -> None:
         marks = fromtaps.captions(

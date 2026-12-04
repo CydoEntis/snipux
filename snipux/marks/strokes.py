@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import fields, replace
 
 from PyQt6.QtCore import QPointF, QRectF
@@ -83,17 +84,44 @@ def begin_stroke(
     return None
 
 
-def extend_stroke(shape: Shape, point: QPointF) -> None:
+def extend_stroke(shape: Shape, point: QPointF, *, constrain: bool = False) -> None:
     """Grow an in-progress `shape` to `point`.
 
     Freehand strokes append a point; every other shape moves its `end`.
     Both classes share those field names, so this one split covers all of
     them.
+
+    `constrain` is Shift held: a line, an arrow or a freehand stroke runs
+    straight at a multiple of 45 degrees from where it began, and anything
+    drawn as a box is square.
     """
     if isinstance(shape, (shapes.Pen, shapes.Highlighter)):
-        shape.points.append(point)
-    else:
+        if constrain:
+            start = shape.points[0]
+            shape.points[:] = [start, _to_45_degrees(start, point)]
+        else:
+            shape.points.append(point)
+    elif not constrain:
         shape.end = point
+    elif isinstance(shape, (shapes.Line, shapes.Arrow)):
+        shape.end = _to_45_degrees(shape.start, point)
+    else:
+        shape.end = _square(shape.start, point)
+
+
+def _to_45_degrees(start: QPointF, point: QPointF) -> QPointF:
+    across, down = point.x() - start.x(), point.y() - start.y()
+    step = math.pi / 4
+    angle = round(math.atan2(down, across) / step) * step
+    # The pointer's reach along that direction, so the end stays under it.
+    length = across * math.cos(angle) + down * math.sin(angle)
+    return QPointF(start.x() + length * math.cos(angle), start.y() + length * math.sin(angle))
+
+
+def _square(start: QPointF, point: QPointF) -> QPointF:
+    across, down = point.x() - start.x(), point.y() - start.y()
+    side = max(abs(across), abs(down))
+    return QPointF(start.x() + math.copysign(side, across), start.y() + math.copysign(side, down))
 
 
 def snap_to_text(

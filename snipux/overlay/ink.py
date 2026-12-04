@@ -178,8 +178,8 @@ class Ink(OverlayPart):
         if self.in_progress is not None:
             window.update()  # something to show from the very first pixel
 
-    def extend_stroke(self, pos: QPointF) -> None:
-        extend_stroke(self.in_progress, pos)
+    def extend_stroke(self, pos: QPointF, constrain: bool = False) -> None:
+        extend_stroke(self.in_progress, pos, constrain=constrain)
         self.window.update()
 
     def _start_text_entry(self, pos: QPointF, colour: QColor) -> None:
