@@ -188,7 +188,7 @@ class TestRunResidentApp:
     every test that runs after this one instead of failing this one.
     """
 
-    def test_forwards_request_without_starting_a_second_instance(self, monkeypatch):
+    def test_a_second_launch_asks_for_settings_not_a_snip(self, monkeypatch):
         # Proves the forwarding branch never reaches app.exec(): if it did
         # -- e.g. the try_claim() check inverted, or AppController built
         # regardless of the result -- this raises instead of silently
@@ -205,7 +205,8 @@ class TestRunResidentApp:
         result = run_resident_app(registry=BackendRegistry(), transport=transport)
 
         assert result == 0
-        assert state["forwarded_requests"] == 1
+        assert state["forwarded_settings_requests"] == 1
+        assert state["forwarded_requests"] == 0  # opening the app is not a snip
         # Nothing ever registered a listener: no AppController was built.
         assert state["primary_on_request"] is None
 

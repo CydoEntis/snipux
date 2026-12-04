@@ -5,6 +5,13 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Fixed
+
+- Opening Snipux while it is already running shows Settings instead of taking a
+  screenshot.
+- On Windows, a silent install (winget, scripts) now starts Snipux, so it is in
+  the tray and the Start menu straight away.
+
 ## 1.9.0 — 2026-12-02
 
 ### Added

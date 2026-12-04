@@ -151,10 +151,10 @@ fi
 # A bare launch (no --snip) is the resident/tray entry point
 # (run_resident_app() in snipux/app/resident.py); if nothing is listening on its
 # single-instance socket yet it becomes the resident instance, and if
-# something already is, it forwards a snip request to it instead of
+# something already is, it asks that one for Settings instead of
 # refusing to start. That forwarding is exactly right for the keybinding,
 # but not here: re-running this script with snipux already running must
-# leave it alone, not pop open the capture overlay as a side effect of
+# leave it alone, not pop open a window as a side effect of
 # checking. So the running-or-not check happens here, in the shell, before
 # the launcher is invoked at all.
 if [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
