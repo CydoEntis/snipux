@@ -9,11 +9,13 @@ from .backdrop import load_backdrop, save_backdrop
 from .capture import (
     load_after_capture,
     load_instant_saves,
+    load_shutter_sound,
     load_last_region,
     load_reuse_last_region,
     load_review_window,
     save_after_capture,
     save_instant_saves,
+    save_shutter_sound,
     save_last_region,
     save_reuse_last_region,
     save_review_window,

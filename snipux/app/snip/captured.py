@@ -9,6 +9,7 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.snip.open_overlay import OpenOverlay
+from snipux.app.snip.shutter import Shutter
 
 
 class CapturedSnips:
@@ -25,6 +26,7 @@ class CapturedSnips:
         self._saves = saves
         self._editors = editors
         self._notices = notices
+        self._shutter = Shutter()
 
     def on_captured(
         self, image, path, *, outcome: str | None = None, save_error: str | None = None
@@ -42,6 +44,7 @@ class CapturedSnips:
         be. Any other capture arrives while its overlay is still open, and
         the two are read from it.
         """
+        self._shutter.play()
         # A still with nowhere else to reopen it from goes on the tray's
         # Recent list. `path` is None for a clipboard-only destination.
         if path is not None:
