@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
+  a snip is copied or saved. Off to begin with.
+
 ### Fixed
 
 - Opening Snipux while it is already running shows Settings instead of taking a
