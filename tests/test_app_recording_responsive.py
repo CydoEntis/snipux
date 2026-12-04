@@ -432,7 +432,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         )
         _record(controller, QRectF(50, 50, 200, 150), "No delay", after)
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, said
 
     @staticmethod

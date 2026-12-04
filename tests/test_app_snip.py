@@ -402,7 +402,7 @@ class TestACaptureIsConfirmed:
 
     def _reported(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return said
 
     def test_a_copy_says_so(self, make_controller, monkeypatch):
@@ -579,7 +579,7 @@ class TestASaveLandsAfterItsOverlayHasGone:
         )
         controller.start_capture()
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         overlay = controller.overlay.window
         overlay.set_selection(QRect(10, 10, 100, 80))
         return overlay, said
@@ -818,7 +818,7 @@ class TestTheHotkeyCannotBeLeftDead:
     ):
         controller = self._controller(make_controller)
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         class Backend:
             stops_off_thread = False

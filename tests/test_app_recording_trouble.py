@@ -73,7 +73,7 @@ class TestARecorderInTrouble:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, said
 
     def test_a_pause_that_raises_stops_and_keeps_the_recording(
@@ -306,7 +306,7 @@ class TestAppControllerRecordingTempFileCleanup:
 
     def _recover(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         controller.recover_leftover_takes()
         while controller.leftover_takes.recovery is not None:
             QApplication.processEvents()
@@ -669,7 +669,7 @@ class TestAFailedStartAlwaysClearsTheChrome:
 
         monkeypatch.setattr(controller.recording.starting, "_start_backend", boom)
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return said
 
     def test_an_unexpected_error_still_takes_the_outline_down(
@@ -715,7 +715,7 @@ class TestARefusedRecordingAnswersNo:
             recorder_registry=recorder_registry,
         )
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, said
 
     def _without_a_recorder(self, make_controller, monkeypatch):

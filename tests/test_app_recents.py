@@ -145,7 +145,7 @@ class TestAppControllerClothesline:
     @pytest.fixture
     def said(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         monkeypatch.setattr(controller.notices, "warn", said.append)
         return said
 
@@ -505,7 +505,7 @@ class TestAppControllerRecentCaptures:
         opened = []
         monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         action.trigger()
 

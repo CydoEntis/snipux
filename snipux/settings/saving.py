@@ -12,7 +12,8 @@ from ..winchrome import SecondaryButton, SectionHeading, ui_font
 from .destination import Destination
 from .pane import Pane
 from .radio import RadioGroup
-from .rows import SpinRow, SwitchRow
+from .rows import ControlRow, SpinRow, SwitchRow
+from .select import Select
 
 _CHIPS_ACROSS = 4
 
@@ -52,6 +53,7 @@ class SavingPane(Pane):
         )
         self.draw_cursor = self._build_draw_cursor()
         self.clicks, self.keys = self._build_input_rows()
+        self._build_ring_choices()
         self.snips.edited.connect(self.edited)
         self.recordings.edited.connect(self.edited)
         self.recording_after.changed.connect(self.edited)
@@ -96,6 +98,19 @@ class SavingPane(Pane):
             row.switch.setEnabled(not why_not)
         return rows
 
+    def _build_ring_choices(self) -> None:
+        colours = setup_desktop.click_ring_colours()
+        self.ring_colour = Select(
+            [(value, name, None) for value, name in colours],
+            setup_desktop.load_click_ring_colour(self._config_dir),
+        )
+        self.ring_size = Select(
+            [(size, label, None) for size, label, _scale in tokens.CLICK_RING_SIZES],
+            setup_desktop.load_click_ring_size(self._config_dir),
+        )
+        self.ring_colour.changed.connect(self.edited)
+        self.ring_size.changed.connect(self.edited)
+
     def _build_chips(self) -> QWidget:
         # A grid, not a row: eight chips in one line are wider than the pane,
         # and a pane that scrolls sideways puts the controls beside them --
@@ -127,6 +142,8 @@ class SavingPane(Pane):
             self.frame_rate,
             self.draw_cursor,
             self.clicks,
+            ControlRow("Click ring colour", "For rings added in the editor.", self.ring_colour),
+            ControlRow("Click ring size", "", self.ring_size),
             self.keys,
             None,
             SectionHeading("When a recording finishes"),
@@ -144,6 +161,8 @@ class SavingPane(Pane):
             "filename_pattern": self.snips.filename.text(),
             "recording_frame_rate": self.frame_rate.spin.value(),
             "recording_draw_cursor": self.draw_cursor.switch.isChecked(),
+            "click_ring_colour": self.ring_colour.value(),
+            "click_ring_size": self.ring_size.value(),
             "recording_clicks": self.clicks.switch.isChecked(),
             "recording_keys": self.keys.switch.isChecked(),
             "recording_after": self.recording_after.value(),

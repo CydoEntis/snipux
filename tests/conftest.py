@@ -68,6 +68,10 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if sys.platform == "win32":
     os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 
+# No test may reach the developer's own notifications: Qt's tray puts real
+# popups on the desktop even offscreen. Nowhere to connect to is what stops it.
+os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
+
 import pytest
 
 from snipux import ffmpeg
