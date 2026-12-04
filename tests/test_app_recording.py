@@ -659,7 +659,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True, pause_result=False
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         controller.recording.bar.widget.pauseClicked.emit()
 
@@ -763,7 +763,7 @@ class TestARecordingInPieces:
     ):
         controller, _backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
 
         controller.recording.stop()
 
@@ -789,7 +789,7 @@ class TestARecordingInPieces:
     ):
         controller, backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
         controller.recording.bar.widget.pauseClicked.emit()
         backend.resume_error = RuntimeError("Shell refused")
 

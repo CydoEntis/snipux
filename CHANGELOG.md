@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- The "Copied" and "Saved" notifications show a thumbnail of the snip instead
+  of a blue information icon, and other messages show the Snipux logo.
+
 ### Added
 
 - Hold Shift while drawing for a straight line or arrow at 45° steps, or a

@@ -655,7 +655,7 @@ class TestRunFirstLaunchSetup:
         monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -674,7 +674,7 @@ class TestRunFirstLaunchSetup:
         monkeypatch.setattr(setup_desktop, "save_integration_target", targets.append)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -698,7 +698,7 @@ class TestRunFirstLaunchSetup:
         monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -835,7 +835,7 @@ class TestRunFirstLaunchSetup:
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         report_calls = []
-        monkeypatch.setattr(controller.notices, "say", report_calls.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: report_calls.append(text))
 
         controller.run_first_launch_setup()
 

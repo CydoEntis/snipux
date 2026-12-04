@@ -328,7 +328,7 @@ class TestCheckingForUpdates:
             FakeTransport(make_transport_state()),
         )
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, said
 
     def _answer(self, controller, said, latest):
@@ -484,7 +484,7 @@ class TestTheDailyCheck:
             FakeTransport(make_transport_state()),
         )
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, said
 
     def _checked_on(self, monkeypatch, day):
@@ -601,7 +601,7 @@ class TestOneClickUpdate:
             FakeTransport(make_transport_state()),
         )
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         monkeypatch.setattr(
             platform.current, "update_asset_name", lambda version: asset
         )
