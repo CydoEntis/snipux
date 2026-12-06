@@ -73,7 +73,7 @@ def controller(make_controller, monkeypatch):
         FakeTransport(make_transport_state()),
     )
     controller.said = []
-    monkeypatch.setattr(controller.notices, "say", controller.said.append)
+    monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: controller.said.append(text))
     return controller
 
 

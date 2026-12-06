@@ -283,7 +283,7 @@ class TestARecordingThatCouldNotLand:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, Path(path), said
 
     def test_a_failed_stop_keeps_the_file_in_the_recordings_folder(
@@ -575,7 +575,7 @@ class TestAGifThatIsNotMade:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         controller.recording.stop()
         return controller, Path(path), said
 
@@ -764,7 +764,7 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         _record(controller, None, "No delay", "save")
 
@@ -786,7 +786,7 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
 

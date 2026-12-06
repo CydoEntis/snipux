@@ -5,8 +5,20 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- The "Copied" and "Saved" notifications show a thumbnail of the snip instead
+  of a blue information icon, and other messages show the Snipux logo.
+
 ### Added
 
+- Hold Shift while drawing for a straight line or arrow at 45° steps, or a
+  square or circle.
+- A magnifier follows the pointer while you drag out or resize a selection.
+- Shift+click with the eyedropper copies the colour as `rgb(…)`.
+- `snipux --grab shot.png` writes the whole desktop to a file, or to standard
+  output with no file name.
+- Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
 

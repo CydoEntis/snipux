@@ -98,7 +98,7 @@ editor_sidebar              updating_to                 watermark_text
 history_shortcut            recents_style               accent
 backdrop                    text_shortcut               measure_shortcut
 steps_shortcut              recording_clicks            recording_keys
-shutter_sound
+click_ring_colour           click_ring_size             shutter_sound
 ```
 
 `updating_to` is the version an update is about to start, written just before

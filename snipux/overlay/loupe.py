@@ -43,6 +43,10 @@ def hex_of(colour: QColor) -> str:
     return f"#{colour.red():02x}{colour.green():02x}{colour.blue():02x}"
 
 
+def rgb_of(colour: QColor) -> str:
+    return f"rgb({colour.red()}, {colour.green()}, {colour.blue()})"
+
+
 # The gap between the loupe box and its hex chip.
 READOUT_GAP = 6
 

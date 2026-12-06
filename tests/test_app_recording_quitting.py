@@ -65,7 +65,7 @@ class TestQuittingWhileRecording:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, backend, said
 
     @pytest.mark.parametrize("after", ["save", "instant", "open", "gif"])

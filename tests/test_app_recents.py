@@ -28,6 +28,7 @@ from snipux import history, output, platform, setup_desktop
 from snipux.capture import BackendRegistry
 from snipux.design import tokens
 from snipux.history import Action
+from snipux.history.poster import Posters
 from snipux.recording import RecorderRegistry
 
 
@@ -145,7 +146,7 @@ class TestAppControllerClothesline:
     @pytest.fixture
     def said(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         monkeypatch.setattr(controller.notices, "warn", said.append)
         return said
 
@@ -235,7 +236,12 @@ class TestAppControllerClothesline:
         assert qapp.clipboard().text() == "wanted"
         assert raised == []
 
-    def test_a_recording_that_is_gone_says_so_and_comes_off(self, controller, said, tmp_path):
+    def test_a_recording_that_is_gone_says_so_and_comes_off(
+        self, controller, said, tmp_path, monkeypatch
+    ):
+        # Reading its poster would hold the file open, and Windows will not
+        # delete a file that is open.
+        monkeypatch.setattr(Posters, "make", lambda self, paths: None)
         output.copy_text_to_clipboard("still here")
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
@@ -505,7 +511,7 @@ class TestAppControllerRecentCaptures:
         opened = []
         monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         action.trigger()
 

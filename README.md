@@ -718,7 +718,7 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 |-----|------|--------------|
 | `P` | Pen | Drag to draw freehand |
 | `H` | Highlighter | Sweep over the text that matters and it snaps to the lines, one band per line. Its style button switches it to freehand |
-| `A` | Arrow | Drag from tail to head |
+| `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
 | `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
 | `T` | Text | Click, then type into the label |
@@ -727,7 +727,7 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | | Pixelate | The same, in blocks |
 | | Blackout | Covers it completely: nothing underneath is left to recover |
 | | Spotlight | Dims everything except what you drag over |
-| `I` | Eyedropper | Click a pixel to copy its colour as hex |
+| `I` | Eyedropper | Click a pixel to copy its colour as hex, or Shift+click for `rgb(…)` |
 | `E` | Eraser | Click a mark to remove it |
 | `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
@@ -761,6 +761,7 @@ before adding the log.
 
 | Command | What it does |
 |---------|--------------|
+| `snipux --grab [FILE]` | Write the whole desktop as a PNG to `FILE`, or to standard output |
 | `snipux` | Start the resident/tray instance (or open Settings in the one already running) |
 | `snipuxw` | The same, with no console window. On Windows this is what the Start Menu and Startup entries run, and what a bare `snipux` starts before giving the terminal back — so closing the terminal does not close Snipux |
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |

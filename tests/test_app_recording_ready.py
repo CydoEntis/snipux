@@ -752,7 +752,7 @@ class TestRecordingWhereWindowsCannotBePlaced:
     ):
         controller, backend = self._armed(make_controller, monkeypatch)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
 
         controller.recording.bar.widget.startClicked.emit()
 

@@ -178,7 +178,7 @@ class TestTheRecordShortcutIsBoundWithTheSnipOne:
         monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -348,7 +348,7 @@ class TestWindowsRecordHotkeyIntegration:
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.install_hotkey_listener()
 

@@ -1999,3 +1999,7 @@ WATERMARK_SWATCHES = [
     ("Sky",     "#38bdf8"),
 ]
 WATERMARK_FONT_DEFAULT_LABEL = "Default (app font)"
+
+
+# The ring round a click in a recording. Sizes are times the usual radius.
+CLICK_RING_SIZES = [("small", "Small", 0.65), ("medium", "Medium", 1.0), ("large", "Large", 1.6)]
