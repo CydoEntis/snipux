@@ -50,6 +50,12 @@ class CapturePane(Pane):
             setup_desktop.load_instant_saves(config_dir),
         )
         self.instant_saves.switch.toggled.connect(self.edited)
+        self.shutter_sound = SwitchRow(
+            "Shutter sound",
+            "A camera click when a snip is copied or saved.",
+            setup_desktop.load_shutter_sound(config_dir),
+        )
+        self.shutter_sound.switch.toggled.connect(self.edited)
 
         self._lay_out()
 
@@ -121,6 +127,7 @@ class CapturePane(Pane):
             SectionHeading("After capture"),
             *self.after.cards.values(),
             self.instant_saves,
+            self.shutter_sound,
         )
 
     def _on_recorded(self, _accelerator: str) -> None:
@@ -162,6 +169,7 @@ class CapturePane(Pane):
             },
             "after_capture": self.after.value(),
             "instant_saves": self.instant_saves.switch.isChecked(),
+            "shutter_sound": self.shutter_sound.switch.isChecked(),
         }
 
     def refusal(self) -> tuple[str, str] | None:

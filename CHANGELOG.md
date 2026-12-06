@@ -19,6 +19,8 @@ use it; the commit history has the detail.
 - `snipux --grab shot.png` writes the whole desktop to a file, or to standard
   output with no file name.
 - Choose the colour and size of click rings in Settings → Saving.
+- **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
+  a snip is copied or saved. Off to begin with.
 
 ### Fixed
 
