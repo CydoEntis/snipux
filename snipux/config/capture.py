@@ -73,6 +73,15 @@ def save_instant_saves(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("instant_saves", bool(enabled), config_dir)
 
 
+def load_shutter_sound(config_dir: Path | None = None) -> bool:
+    """Whether a finished snip makes a camera sound. Off until asked for."""
+    return store.read(config_dir).get("shutter_sound") is True
+
+
+def save_shutter_sound(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("shutter_sound", bool(enabled), config_dir)
+
+
 def load_last_region(config_dir: Path | None = None) -> tuple[int, int, int, int] | None:
     """The rectangle the last snip was actually taken from -- absolute
     logical virtual-desktop coordinates, `(x, y, width, height)` -- or None

@@ -34,6 +34,7 @@ def bundle_datas(repo_root: Path) -> list[tuple[str, str]]:
         # design/__init__.py's icon() and the tray/window logo app loads.
         (str(snipux_dir / "design" / "icons"), "snipux/design/icons"),
         (str(snipux_dir / "design" / "logo"), "snipux/design/logo"),
+        (str(snipux_dir / "design" / "sounds"), "snipux/design/sounds"),
     ]
     # setup_desktop's .desktop templates (SNX-73), the app's and each
     # editor's. Bundled on every platform even though only Linux renders
