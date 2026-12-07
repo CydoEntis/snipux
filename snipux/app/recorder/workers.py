@@ -125,10 +125,14 @@ def wait_for(worker: RecorderStarter | RecorderStopper) -> None:
     # A thread of its own rather than Qt's pool: the pool is a Qt global
     # that PySide6 tears down after Python has gone, and a Python callable
     # it still held then crashed snipux on the way out.
-    threading.Thread(target=worker.run, name="snipux-recorder", daemon=True).start()
+    thread = threading.Thread(target=worker.run, name="snipux-recorder", daemon=True)
+    thread.start()
     loop.exec()
     # Quitting ends the nested loop early, so this is what keeps a file from
     # being moved before it is finished.
     worker.wait_until_finished()
+    # And this keeps the thread from being the last to let go of `worker`,
+    # which would destroy it there while `loop` is still disconnecting from it.
+    thread.join()
     if worker.error is not None:
         raise worker.error

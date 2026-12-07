@@ -11,6 +11,7 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 
 from .... import log
+from ....worker import start_thread
 from .writer import GifWriter
 
 
@@ -38,8 +39,7 @@ class GifThread(QObject):
 
     def add(self, image: QImage, at: float) -> None:
         if self._thread is None:
-            self._thread = threading.Thread(target=self._run, name="snipux-gif")
-            self._thread.start()
+            self._thread = start_thread(self, self._run, "snipux-gif", daemon=False)
         self._frames.put((image, at))
 
     def end(self, at: float) -> None:

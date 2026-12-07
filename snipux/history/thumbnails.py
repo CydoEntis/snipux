@@ -9,6 +9,8 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QImage, QImageReader
 
+from ..worker import start_thread
+
 # Wide enough for the panel's preview at 2x, so a thumbnail made once serves
 # both the panel and the tray menu's small icons.
 _THUMB_EDGE = 640
@@ -113,9 +115,7 @@ class ThumbnailWarmup(QObject):
         self._paths = list(paths)
 
     def start(self) -> None:
-        thread = threading.Thread(target=self._run, name="snipux-thumbnails")
-        thread.daemon = True
-        thread.start()
+        start_thread(self, self._run, "snipux-thumbnails")
 
     def _run(self) -> None:
         for path in self._paths:

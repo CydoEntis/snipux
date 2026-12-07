@@ -5,12 +5,12 @@ from __future__ import annotations
 import dataclasses
 import json
 import re
-import threading
 from typing import Callable
 
 from PySide6.QtCore import QObject, Signal
 
 from .. import log
+from ..worker import start_thread
 from .request import network_errors, open_url, why
 
 LATEST_RELEASE_URL = "https://api.github.com/repos/CydoEntis/snipux/releases/latest"
@@ -183,11 +183,9 @@ class UpdateCheck(QObject):
         self.failure = ""
 
     def start(self) -> None:
-        thread = threading.Thread(target=self._run, name="snipux-update-check")
         # Daemon: quitting Snipux must not wait on a request that a dead
         # network will not answer for another few seconds.
-        thread.daemon = True
-        thread.start()
+        start_thread(self, self._run, "snipux-update-check")
 
     def _run(self) -> None:
         self.finished.emit(

@@ -12,6 +12,7 @@ from typing import Callable
 from PySide6.QtCore import QObject, Signal
 
 from .. import log
+from ..worker import start_thread
 from .request import network_errors, open_url, why
 
 # How long nothing at all may arrive, not how long the whole of it may take:
@@ -174,12 +175,10 @@ class Download(QObject):
         self.failure = ""
 
     def start(self) -> None:
-        thread = threading.Thread(target=self._run, name="snipux-update-download")
         # Daemon, like the check's: quitting must not wait on a transfer
         # that a dead network will never finish -- and quitting is exactly
         # what happens at the end of an update.
-        thread.daemon = True
-        thread.start()
+        start_thread(self, self._run, "snipux-update-download")
 
     def cancel(self) -> None:
         """Stops with the next piece to arrive, and writes nothing."""

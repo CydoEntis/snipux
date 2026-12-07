@@ -117,6 +117,11 @@ developer's 1.0 display -- which is why the suite must also pass at
   for this).
 - Never block the event loop on a subprocess or D-Bus call longer than a
   frame without a reason written next to it.
+- **A worker thread never holds the last reference to a QObject.** Under
+  PySide6 the thread that lets go of it last destroys it, and one destroyed
+  off the UI thread crashes snipux. Start a thread that reports through a
+  QObject with `worker.start_thread`, or queue the job on a `Worker`; never a
+  bare `threading.Thread` with a QObject in its target or arguments.
 
 ## Comments and docstrings
 
