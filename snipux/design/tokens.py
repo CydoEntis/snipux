@@ -944,7 +944,7 @@ TOOL_HINTS = {
     "ellipse":     "Drag to draw an oval",
     "line":        "Drag for a straight line",
     "eyedropper":  "Click a pixel to copy its hex",
-    "callout":     "Drag from the thing it points to, then type",
+    "callout":     "Drag from the thing it points to, then type there",
 }
 
 # Fill and line style for the shape marks, from the locked stills-bar handoff:
@@ -1770,7 +1770,7 @@ STYLE_SECTIONS = {
     # Its size is the box it was clicked or dragged to, never a stroke.
     "stamp":       ["color"],
     "text":        ["color", "size"],
-    "callout":     ["color", "fill", "dash", "size"],
+    "callout":     ["color", "size"],
     "blur":        ["strength"],
     "pixelate":    ["strength"],
     "blackout":    [],

@@ -6,7 +6,6 @@ from dataclasses import replace
 
 from .base import Shape, rect_from_corners
 from .boxes import Crop, Ellipse, Rectangle
-from .callout import Callout
 from .closeup import CloseUp
 from .lines import Arrow, Line
 from .obscuring import ObscuringShape
@@ -29,7 +28,7 @@ _STAMP_MIN = 8.0
 # Dragged corner to corner, so a box too small in both axes was a stray click.
 # An *or* over the axes, not an *and*: a horizontal or vertical drag is a
 # deliberate mark even though it is exactly zero in the other axis.
-_TWO_POINT = (Arrow, Rectangle, Ellipse, Line, Crop, ObscuringShape, Callout, CloseUp)
+_TWO_POINT = (Arrow, Rectangle, Ellipse, Line, Crop, ObscuringShape, CloseUp)
 
 
 def finalize_mark(shape: Shape) -> Shape | None:
@@ -47,15 +46,14 @@ def finalize_mark(shape: Shape) -> Shape | None:
     `draw()` tolerates either order for the live preview, but the
     *committed* shape needs a stable convention for later callers (eraser
     hit-testing, `transformed`). The rest keep their corners as dragged.
-    For `Callout` that matters: its `start` *is* the tail's own tip, and
-    normalising it away would silently move what the mark is pointing at.
 
     A `Stamp` is the one drag whose stray click is a mark too: a click
     places it at its default size, centred where it landed, and a drag places
     it at the dragged size, its box fitted to what it paints.
 
-    Every other shape (`Text`, `StepMarker`) has no drag size or corner
-    order, so it is returned unchanged.
+    Every other shape is returned unchanged: `Text` and `StepMarker` have
+    no drag, and a `Callout` too short to have a tail is still a body --
+    a click is how one is placed without a tail.
     """
     if isinstance(shape, (Pen, Highlighter)):
         return shape if len(shape.points) > 1 else None
