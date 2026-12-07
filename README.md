@@ -676,7 +676,7 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Shift+L` | Loop the trimmed range |
 | `Ctrl+S` | Export |
 | `Ctrl+C` | Copy the file |
-| `Esc` | Close an open menu, or drop a cut you have only started |
+| `Esc` | Close an open menu, drop a cut you have only started, or stop Hide sensitive |
 
 **Export formats:**
 
@@ -700,6 +700,14 @@ What you draw is on the whole clip unless you say otherwise: select a mark
 (`V`, then click it) and **Show from here** and **Show to here** set when it
 comes and goes, or drag the ends of its bar under the timeline. It is in
 everything you export.
+
+**Hide sensitive** reads the recording and puts a black box over every
+password, key and card number for as long as it is on screen, the same things
+it finds in a screenshot (and your own hide list). It needs the same text
+recognition: Windows' own, or a system `tesseract` on Linux; without it the
+button is greyed and says what to install. The boxes are ordinary marks: move,
+resize or delete any of them, change when it shows, or take them all away with
+one `Ctrl+Z`.
 
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.

@@ -85,6 +85,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Crop a recording
 - [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
 - [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11), with the clicks and shortcuts shown
+- [x] `dev` Hide sensitive in a recording: passwords, keys and card numbers blacked out while they are on screen (Windows; Linux with a system tesseract)
 - [x] `done` Frame rate, cursor and destination settings
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
