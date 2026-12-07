@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QEventLoop, QRectF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEventLoop, QRectF
+from PySide6.QtWidgets import QApplication
 
 from snipux import design, platform
 from snipux.app.editors import EditorWindows

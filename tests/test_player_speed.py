@@ -8,11 +8,11 @@ from array import array
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QImageReader
-from PyQt6.QtMultimedia import QVideoFrame, QVideoFrameFormat
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QImageReader
+from PySide6.QtMultimedia import QVideoFrame, QVideoFrameFormat
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture
@@ -221,7 +221,7 @@ class TestWithoutFfmpeg:
             # Each its own picture: the same one twice is one frame of a GIF.
             assert frame.map(QVideoFrame.MapMode.WriteOnly)
             bits = frame.bits(0)
-            bits.setsize(frame.mappedBytes(0))
+            bits = bits[:frame.mappedBytes(0)]
             bits[0:frame.mappedBytes(0)] = bytes((number * 4 % 256,)) * frame.mappedBytes(0)
             frame.unmap()
             frame.setStartTime(round((2.0 + number / 30) * 1000) * 1000)

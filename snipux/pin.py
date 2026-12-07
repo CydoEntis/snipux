@@ -32,9 +32,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QCursor, QImage, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QMenu, QPushButton, QToolTip, QWidget
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QCursor, QImage, QMouseEvent, QPainter
+from PySide6.QtWidgets import QMenu, QPushButton, QToolTip, QWidget
 
 from . import output, setup_desktop
 from .design import tokens
@@ -109,7 +109,7 @@ class PinWindow(QWidget):
     ticket calls out as what makes Pin feel right rather than gimmicky.
     """
 
-    closed = pyqtSignal()
+    closed = Signal()
 
     def __init__(self, image: QImage, rect: QRect, parent: QWidget | None = None):
         super().__init__(parent)

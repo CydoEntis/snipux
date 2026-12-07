@@ -11,7 +11,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ..marks import MarkStore
 from .speed import Stretch
@@ -52,7 +52,7 @@ class _Step:
 
 class TrimHistory(QObject):
     # An undo or a redo has changed the trim.
-    restored = pyqtSignal()
+    restored = Signal()
 
     def __init__(self, trim: TrimState, store: MarkStore, parent: QObject | None = None):
         super().__init__(parent)

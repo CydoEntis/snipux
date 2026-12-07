@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QFontMetricsF
+from PySide6.QtGui import QFontMetricsF
 
 
 def wrap_spans(text: str, metrics: QFontMetricsF, max_width: float) -> list[tuple[int, int]]:

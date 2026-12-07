@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux.capture import Frame
 from snipux.overlay.group import OverlayGroup

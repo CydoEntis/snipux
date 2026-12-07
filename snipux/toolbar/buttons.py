@@ -3,9 +3,9 @@ between groups of them."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QIcon
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QIcon
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from snipux import design
 
@@ -38,9 +38,9 @@ class _IconButton(QPushButton):
     to reach into an SVG's `currentColor` stroke.
     """
 
-    rightClicked = pyqtSignal()
-    hovered = pyqtSignal(str)
-    unhovered = pyqtSignal()
+    rightClicked = Signal()
+    hovered = Signal(str)
+    unhovered = Signal()
 
     def __init__(
         self,

@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Callable
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QGuiApplication
 
 from .. import log
 
@@ -43,7 +43,7 @@ class _KeepRelay(QObject):
     """Asks, from the worker, whether Snipux still holds the clipboard: only
     the UI thread may look at it."""
 
-    asked = pyqtSignal(object)  # _KeepJob
+    asked = Signal(object)  # _KeepJob
 
     def __init__(self):
         super().__init__()

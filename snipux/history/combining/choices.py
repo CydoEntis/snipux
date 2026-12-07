@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from ...design import tokens
 from ...winchrome import ui_font
 
 
 class Choices(QWidget):
-    chosen = pyqtSignal(str)
+    chosen = Signal(str)
 
     def __init__(self, names: tuple[str, ...]):
         super().__init__()

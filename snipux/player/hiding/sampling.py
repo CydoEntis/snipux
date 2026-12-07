@@ -27,8 +27,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QSize, Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QImage
 
 LOOK_EVERY_S = 0.25
 READ_EVERY_S = 1.0
@@ -64,7 +64,7 @@ def signature(image: QImage) -> bytes:
     width = small.width()
     # Row by row: a scan line's padding is not part of the picture.
     return b"".join(
-        small.constScanLine(row).asstring(width) for row in range(small.height())
+        small.constScanLine(row)[:width].tobytes() for row in range(small.height())
     )
 
 

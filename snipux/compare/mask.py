@@ -9,8 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QRect, QSize
-from PyQt6.QtGui import QImage, QPainter
+from PySide6.QtCore import QRect, QSize
+from PySide6.QtGui import QImage, QPainter
 
 # A channel has to move by more than this, of 255, for its pixel to count as
 # changed. Lossless screenshots of the same screen match exactly, so what
@@ -59,7 +59,7 @@ def changed_pixels(older: QImage, newer: QImage) -> Mask:
     # Without its alpha: an opaque one differs from itself as 255.
     rgb = difference.convertToFormat(QImage.Format.Format_RGB888)
     bits = rgb.constBits()
-    bits.setsize(rgb.sizeInBytes())
+    bits = bits[:rgb.sizeInBytes()]
     data = bytes(bits).translate(_SIGNIFICANT)
     return Mask(data, rgb.width(), rgb.height(), rgb.bytesPerLine())
 

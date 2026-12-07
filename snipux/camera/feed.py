@@ -3,8 +3,8 @@ watched for the ways a camera fails without saying so."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtGui import QImage
 
 from . import devices
 
@@ -19,8 +19,8 @@ class CameraFeed(QObject):
     """`failed` says what went wrong, once, in words for the user; the feed
     has stopped by then."""
 
-    frame_arrived = pyqtSignal(QImage)
-    failed = pyqtSignal(str)
+    frame_arrived = Signal(QImage)
+    failed = Signal(str)
 
     def __init__(self):
         super().__init__()

@@ -15,8 +15,8 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QRectF, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QRectF, Signal
+from PySide6.QtGui import QImage
 
 from ... import log, sensitive
 from ...worker import Worker
@@ -32,9 +32,9 @@ class SensitiveScan(QObject):
     a `spans.Covered` per value found, or `failed`, with why. Neither after
     `cancel`."""
 
-    progressed = pyqtSignal(float)
-    finished = pyqtSignal(list)
-    failed = pyqtSignal(str)
+    progressed = Signal(float)
+    finished = Signal(list)
+    failed = Signal(str)
 
     _HOLD_AT = 3
     _GO_ON_AT = 1

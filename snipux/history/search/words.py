@@ -5,8 +5,8 @@ from __future__ import annotations
 from functools import partial
 from typing import Callable, Hashable
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
 
 from snipux import sensitive
 from snipux.worker import Worker
@@ -21,7 +21,7 @@ class WordIndex(QObject):
     thread. In memory and nowhere else: a copy is not written down, and
     neither is what it says."""
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, recognize: Recognize | None, parent: QObject | None = None):
         """`recognize` is None where nothing here reads words."""

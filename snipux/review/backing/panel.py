@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetrics
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
 from ...annotate.rowbutton import RowButton
 from ...backdrop import GROUNDS, LIMIT, Backdrop
@@ -25,8 +25,8 @@ _LABEL_PX = 12
 
 
 class BackdropPanel(BarChrome):
-    changed = pyqtSignal(object)        # the Backdrop
-    removed = pyqtSignal()
+    changed = Signal(object)        # the Backdrop
+    removed = Signal()
 
     def __init__(self, backdrop: Backdrop, parent):
         super().__init__(parent)

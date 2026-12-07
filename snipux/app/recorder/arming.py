@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import design
 from snipux.app.notices import Notices

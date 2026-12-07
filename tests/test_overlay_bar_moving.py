@@ -1,7 +1,7 @@
 """Where the bar goes when it is dragged, or has no room."""
 
 import pytest
-from PyQt6.QtCore import (
+from PySide6.QtCore import (
     QEvent,
     QPoint,
     QPointF,
@@ -12,9 +12,9 @@ from PyQt6.QtCore import (
     QMargins,
     QMarginsF,
 )
-from PyQt6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from snipux import platform
 from snipux import setup_desktop

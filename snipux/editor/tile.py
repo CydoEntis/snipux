@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QAbstractButton, QPushButton, QSizePolicy, QWidget
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtWidgets import QAbstractButton, QPushButton, QSizePolicy, QWidget
 
 from .. import design
 from ..design import tokens
@@ -55,8 +55,8 @@ class FileTile(QAbstractButton):
     # Each carries the tile itself, so a listener can be a bound method. A
     # lambda holding the page the tile stands for, kept by the tile, is a
     # cycle Python cannot see into, and the page would never be freed.
-    picked = pyqtSignal(object)
-    closeRequested = pyqtSignal(object)
+    picked = Signal(object)
+    closeRequested = Signal(object)
 
     def __init__(
         self,

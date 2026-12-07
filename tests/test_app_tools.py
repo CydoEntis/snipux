@@ -6,9 +6,9 @@ import time
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QPoint, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QWheelEvent
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QEvent, QPointF, QPoint, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QWheelEvent
+from PySide6.QtTest import QTest
 
 from app_support import (
     FakeTransport,

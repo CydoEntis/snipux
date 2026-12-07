@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer
+from PySide6.QtCore import QTimer
 
 from snipux import __version__, platform, setup_desktop, updates
 from snipux.app.updating import stages

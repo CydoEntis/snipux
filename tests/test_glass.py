@@ -18,10 +18,10 @@ used: collected, it takes every child with it.
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QMargins, QPoint, QPointF, QRect, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
+from PySide6.QtCore import QMargins, QPoint, QPointF, QRect, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QWidget
 
 from snipux import glass
 from snipux.capture import Frame

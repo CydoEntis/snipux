@@ -6,9 +6,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 
-from PyQt6 import sip
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImage
+import shiboken6
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
 
 from snipux import compare, log
 from snipux.worker import Worker
@@ -27,7 +27,7 @@ class Comparing(QObject):
     """One comparison at a time: asking again, or stopping, drops the answer
     to what was asked before."""
 
-    done = pyqtSignal(object)   # a Compared, or None where one could not be read
+    done = Signal(object)   # a Compared, or None where one could not be read
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -48,7 +48,7 @@ class Comparing(QObject):
             self._worker = None
 
     def _on_compared(self, asked: int, found: Compared | None, error: Exception | None) -> None:
-        if asked != self._asked or sip.isdeleted(self):
+        if asked != self._asked or not shiboken6.isValid(self):
             return
         if error is not None:
             log.note(f"Note: could not compare two pictures: {error!r}")

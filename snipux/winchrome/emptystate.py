@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QRadialGradient
-from PyQt6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QRadialGradient
+from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from .. import design
 from ..design import tokens
@@ -59,7 +59,7 @@ class EmptyState(QWidget):
     while one is hovering, so the drop zone can light up.
     """
 
-    openRequested = pyqtSignal()
+    openRequested = Signal()
 
     _CARD_W = 400
     _ICON = 30

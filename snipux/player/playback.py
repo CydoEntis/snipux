@@ -5,8 +5,8 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QSize, QUrl, pyqtSignal
-from PyQt6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer, QVideoSink
+from PySide6.QtCore import QObject, QSize, QUrl, Signal
+from PySide6.QtMultimedia import QAudioOutput, QMediaMetaData, QMediaPlayer, QVideoSink
 
 from .canvas import VideoCanvas
 from .times import frame_at, mid_frame_ms
@@ -20,16 +20,16 @@ class Playback(QObject):
     canvas and keeps the trim's position up to date."""
 
     # The length is known, for the first time: before anything is shown.
-    opened = pyqtSignal()
-    lengthChanged = pyqtSignal()
-    sizeChanged = pyqtSignal()
+    opened = Signal()
+    lengthChanged = Signal()
+    sizeChanged = Signal()
     # The playhead has.
-    moved = pyqtSignal()
+    moved = Signal()
     # Playing, looping or the speed.
-    stateChanged = pyqtSignal()
+    stateChanged = Signal()
     # The first frame of a recording is on screen.
-    pictureReady = pyqtSignal()
-    failed = pyqtSignal(str)
+    pictureReady = Signal()
+    failed = Signal(str)
 
     def __init__(
         self, trim: TrimState, canvas: VideoCanvas, parent: QObject | None = None
@@ -50,7 +50,7 @@ class Playback(QObject):
     def _connect_player(self) -> None:
         self.player.setVideoSink(self._sink)
         self.player.setAudioOutput(self.sound)
-        # The ordinary way, so that PyQt queues a frame over from the thread
+        # The ordinary way, so that Qt queues a frame over from the thread
         # that decodes: shown from there, stopping the player deadlocks.
         self._sink.videoFrameChanged.connect(self.on_frame)
         self.player.durationChanged.connect(self.on_duration)

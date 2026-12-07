@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF
-from PyQt6.QtGui import QPainterPath
+from PySide6.QtCore import QPointF, QRect, QRectF
+from PySide6.QtGui import QPainterPath
 
 from snipux.overlay import selectionframe
 from snipux.overlay.selectionframe import Handle

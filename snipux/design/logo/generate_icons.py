@@ -18,7 +18,7 @@ directory. Nothing downstream has to change: `setup_desktop.install_icons()`
 
     QT_QPA_PLATFORM=offscreen python snipux/design/logo/generate_icons.py
 
-PyQt6 only, no Pillow/numpy -- CLAUDE.md's "no imaging dependency" rule
+PySide6 only, no Pillow/numpy -- CLAUDE.md's "no imaging dependency" rule
 applies to build tooling too.
 """
 
@@ -26,10 +26,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QByteArray, QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
-from PyQt6.QtSvg import QSvgRenderer
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QByteArray, QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QApplication
 
 from snipux.design import tokens
 

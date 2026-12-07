@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter, QPainterPath, QPen
 
 from snipux.capture import Frame
 from snipux.design import tokens
@@ -16,7 +16,7 @@ _SCRIM = QColor(0, 0, 0, 110)
 
 class TextWindow(FrozenWindow):
     # The pixels in the box.
-    picked = pyqtSignal(QImage)
+    picked = Signal(QImage)
 
     def __init__(self, frame: Frame, monitors: list[QRectF]):
         super().__init__(frame, monitors)

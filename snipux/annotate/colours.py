@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QColor
+from PySide6.QtGui import QColor
 
 
 def rgba(hex_colour: str, alpha: float) -> QColor:

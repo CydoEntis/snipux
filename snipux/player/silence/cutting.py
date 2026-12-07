@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ..edit import Edit
 from ..playback import Playback
@@ -24,9 +24,9 @@ class CuttingSilence(QObject):
     asked again, after a silence was put back, the answer is instant.
     """
 
-    changed = pyqtSignal()
-    said = pyqtSignal(str)
-    refused = pyqtSignal(str)
+    changed = Signal()
+    said = Signal(str)
+    refused = Signal(str)
 
     def __init__(
         self,

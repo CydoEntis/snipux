@@ -6,7 +6,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 
 def export_copy(source: Path, destination: Path) -> str:

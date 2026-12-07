@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QKeyEvent, QKeySequence, QMouseEvent, QPainter, QScreen
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QKeyEvent, QKeySequence, QMouseEvent, QPainter, QScreen
+from PySide6.QtWidgets import QWidget
 
 from snipux import platform
 from snipux.design import tokens
@@ -39,10 +39,10 @@ class DrawCanvas(QWidget):
     the window: a Wayland client is told nothing of where its windows are.
     """
 
-    finished = pyqtSignal()
+    finished = Signal()
     # A tool's letter, or a colour's number, was pressed.
-    toolKeyed = pyqtSignal(str)
-    colourKeyed = pyqtSignal(str)
+    toolKeyed = Signal(str)
+    colourKeyed = Signal(str)
 
     def __init__(self, monitor: QRectF, ink: LiveInk, brush: Brush):
         super().__init__()

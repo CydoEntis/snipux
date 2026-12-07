@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from .. import setup_desktop
 from ..design import tokens

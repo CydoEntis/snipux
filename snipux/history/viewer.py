@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QMouseEvent
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from ..design import tokens
 from ..winchrome import AccentButton, SecondaryButton, scrollbar_style, ui_font
@@ -21,8 +21,8 @@ class Viewer(QWidget):
     """The picture as big as it fits, what can be done with it underneath,
     and the one before and after it at either side."""
 
-    acted = pyqtSignal(object, object)      # an Action, an Entry
-    stepped = pyqtSignal(int)
+    acted = Signal(object, object)      # an Action, an Entry
+    stepped = Signal(int)
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)

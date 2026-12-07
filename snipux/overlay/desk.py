@@ -6,9 +6,9 @@ where the window says it is, which a Wayland client is never told.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QMargins, QMarginsF, QPointF, QRect, QRectF
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QMargins, QMarginsF, QPointF, QRect, QRectF
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform
 from snipux.capture import Frame

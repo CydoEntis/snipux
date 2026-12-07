@@ -7,7 +7,7 @@ D cycles the line style, and a pick never closes the popover.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
+from PySide6.QtCore import Qt
 
 from snipux import design
 

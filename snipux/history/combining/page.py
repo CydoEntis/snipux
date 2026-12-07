@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from snipux.combo import BETWEENS, Between, Combo, join
 
@@ -21,8 +21,8 @@ _BY, _STACKED = "Side by side", "Stacked"
 
 
 class CombinePage(QWidget):
-    acted = pyqtSignal(object, QImage)      # Action.COPY or Action.EDIT
-    left = pyqtSignal()
+    acted = Signal(object, QImage)      # Action.COPY or Action.EDIT
+    left = Signal()
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)

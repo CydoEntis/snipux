@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QFile, QObject, QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices
+from PySide6.QtCore import QFile, QObject, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 
 from snipux import setup_desktop
 from snipux.app.notices import Notices
@@ -19,7 +19,7 @@ def gone(path: Path) -> str:
 class RecentSaves(QObject):
     """The stored list, and opening something on it."""
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, notices: Notices):
         super().__init__()

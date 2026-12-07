@@ -11,9 +11,9 @@ Each step says whether it took the key; the first that does ends it.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QLineEdit, QSlider, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QLineEdit, QSlider, QWidget
 
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.reframing import NUDGE_KEY_DELTAS

@@ -7,9 +7,9 @@ from array import array
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture
@@ -40,8 +40,7 @@ class _Buffer:
         self._data, self._starts = samples.tobytes(), starts_us
 
     def constData(self):  # noqa: N802 - Qt spelling
-        data = self._data
-        return type("V", (), {"asstring": lambda _self, _count: data})()
+        return memoryview(self._data)
 
     def byteCount(self):  # noqa: N802 - Qt spelling
         return len(self._data)
@@ -54,9 +53,9 @@ class _Decoder(QObject):
     """Hands over `samples` in buffers of an awkward size, as a real one
     does, whose edges fall inside a window."""
 
-    bufferReady = pyqtSignal()
-    finished = pyqtSignal()
-    error = pyqtSignal()
+    bufferReady = Signal()
+    finished = Signal()
+    error = Signal()
 
     def __init__(self, samples: array, *, fails=False):
         super().__init__()

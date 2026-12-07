@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QRectF
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QObject, QRectF
+from PySide6.QtGui import QColor
 
 from ... import platform
 from ...annotate import FooterStatus, RowButton

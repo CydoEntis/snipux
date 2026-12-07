@@ -1,8 +1,8 @@
 """Scroll in the chooser and on the overlay: offering it, and handing over."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtTest import QTest
 
 from overlay_support import make_frame, qapp  # noqa: F401
 from platform_fakes import linux_platform

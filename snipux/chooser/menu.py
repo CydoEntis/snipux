@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QKeySequence, QPainter
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QKeySequence, QPainter
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from snipux import design, glass
 from snipux.design import tokens
@@ -22,8 +22,8 @@ class _Menu(QWidget):
     on a click anywhere else, which is the dismissal the handoff asks for.
     """
 
-    picked = pyqtSignal(str)
-    closed = pyqtSignal()
+    picked = Signal(str)
+    closed = Signal()
 
     def __init__(self, rows, last_region: RowSpec, selected: str, parent=None):
         super().__init__(parent, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint)

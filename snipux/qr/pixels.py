@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Iterator
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 DARK, LIGHT = 1, 0
 _RUN = re.compile(rb"\x00+|\x01+")
@@ -78,5 +78,5 @@ def _between_the_shades(grey: QImage) -> int:
 
 def _bytes(grey: QImage) -> bytes:
     bits = grey.constBits()
-    bits.setsize(grey.sizeInBytes())
+    bits = bits[:grey.sizeInBytes()]
     return bytes(bits)

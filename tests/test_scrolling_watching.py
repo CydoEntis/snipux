@@ -4,9 +4,9 @@ import threading
 import time
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF, QSizeF
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF, QSizeF
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from scrolling_support import Window, differing_rows, text_page
 from snipux.capture import BackendRegistry, CaptureBackend, CaptureError, Frame

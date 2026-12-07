@@ -6,7 +6,7 @@ import json
 import re
 import time
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from .ctl import evaluates
 from .rules import retire_rules_code

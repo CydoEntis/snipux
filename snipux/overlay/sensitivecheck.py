@@ -24,8 +24,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QRectF, pyqtSignal
-from PyQt6.QtGui import QColor, QImage
+from PySide6.QtCore import QObject, QRectF, Signal
+from PySide6.QtGui import QColor, QImage
 
 from snipux import design, log, sensitive, setup_desktop
 from snipux.shapes import Redact
@@ -58,16 +58,16 @@ class SensitiveCheck:
 
 
 class SensitiveCheckRelay(QObject):
-    """Carries a recognition result from its worker thread to the UI thread.
+    """Carries one recognition result from its worker thread to the UI thread.
 
-    Its own object with no parent, not a signal on the overlay: a worker
-    can outlive the window it read for, and emitting through a window Qt
-    has already deleted raises in the worker. This one lives as long as
-    anything still refers to it, and a connection to a deleted overlay is
-    simply gone.
+    Its own object, one per read, not a signal on the overlay: a worker can
+    outlive the window it read for, and emitting through a window Qt has
+    already deleted raises in the worker. The application keeps this one
+    until its read is over (`worker.start_thread`), and a connection to a
+    deleted overlay is simply gone.
     """
 
-    finished = pyqtSignal(object, object, object)  # check, lines | None, reason | None
+    finished = Signal(object, object, object)  # check, lines | None, reason | None
 
 
 def recognize_for_check(recognize, image: QImage, check: SensitiveCheck, relay) -> None:

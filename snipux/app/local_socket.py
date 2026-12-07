@@ -6,8 +6,8 @@ import os
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtCore import QTimer
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from snipux import handoff
 from snipux.app.transport import ClaimError, Delivery, Transport
@@ -45,7 +45,7 @@ class QLocalSocketTransport(Transport):
     """Real `Transport`, backed by `QtNetwork`'s `QLocalServer`/
     `QLocalSocket` bound to a well-known name, one per user.
 
-    Not a new dependency: `QtNetwork` ships inside the `PyQt6` wheel
+    Not a new dependency: `QtNetwork` ships inside the `PySide6` wheel
     alongside `QtCore`/`QtGui`/`QtWidgets`, the same way capture already
     reaches `QtGui` without declaring it separately.
 

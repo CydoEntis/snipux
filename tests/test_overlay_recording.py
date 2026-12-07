@@ -1,8 +1,8 @@
 """A recording, from its region being chosen."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtTest import QTest
 
 import snipux.output as output_module
 from snipux.design import tokens

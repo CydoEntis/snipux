@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from functools import partial
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QPoint, QTimer
-from PyQt6.QtGui import QCursor
+from PySide6.QtCore import QPoint, QTimer
+from PySide6.QtGui import QCursor
 
 from snipux import output, platform, setup_desktop
 from snipux.app.notices import Notices
@@ -14,7 +13,7 @@ from snipux.app.recorder.placement import place_recording_hud
 from snipux.app.screens import Screens
 from snipux.app.steps.clicks import ClickWatch
 from snipux.app.steps.taking import StepTaker
-from snipux.app.windows import present, release_closed
+from snipux.app.windows import forget_when_closed, present, release_closed
 from snipux.capture import BackendRegistry, CaptureError
 
 if TYPE_CHECKING:
@@ -146,7 +145,7 @@ class StepsFlow:
         window = GuideWindow(Guide(steps=steps), setup_desktop.load_save_folder())
         window.copied.connect(self._on_copied)
         window.saved.connect(self._on_saved)
-        window.closed.connect(partial(self._forget, window))
+        forget_when_closed(window, self._forget)
         self.windows.append(window)
         present(window)
 

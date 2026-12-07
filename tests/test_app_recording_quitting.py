@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QEventLoop, QRectF, QTimer
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QEventLoop, QRectF, QTimer
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,

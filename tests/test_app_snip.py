@@ -4,10 +4,10 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QRect, QRectF, QSize
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QRect, QRectF, QSize
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FailingCaptureBackend,

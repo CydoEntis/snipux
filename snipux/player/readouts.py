@@ -3,8 +3,8 @@ footer."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QLabel
 
 from ..design import tokens
 from ..winchrome import ui_font

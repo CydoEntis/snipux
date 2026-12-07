@@ -1,10 +1,10 @@
 """Where the overlay's chrome goes on a desk of monitors."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QMargins, QMarginsF
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QMargins, QMarginsF
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QWidget
 
 from snipux import platform
 from snipux import setup_desktop

@@ -20,8 +20,8 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
+from PySide6.QtGui import QGuiApplication
 
 from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
 
@@ -39,7 +39,7 @@ from .hyprland.overlay_rules import OverlayRules
 # top, so a name imported out of either here could still be undefined when
 # `platform/__init__.py`'s `_select()` imports this module.
 if TYPE_CHECKING:
-    from PyQt6.QtCore import QMimeData
+    from PySide6.QtCore import QMimeData
 
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry

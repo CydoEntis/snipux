@@ -1,8 +1,8 @@
 """The overlay opened by the record shortcut."""
 
 import pytest
-from PyQt6.QtCore import QRect, QRectF
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QRect, QRectF
+from PySide6.QtTest import QTest
 
 from snipux import setup_desktop
 from snipux.design import tokens

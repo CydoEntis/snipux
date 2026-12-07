@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPixmap
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import design
 from ..design import tokens
@@ -17,9 +17,9 @@ _BUTTON = 30
 
 
 class StepRow(QWidget):
-    edited = pyqtSignal()
-    moved = pyqtSignal(object, int)     # the Step, and -1 up or 1 down
-    removed = pyqtSignal(object)        # the Step
+    edited = Signal()
+    moved = Signal(object, int)     # the Step, and -1 up or 1 down
+    removed = Signal(object)        # the Step
 
     def __init__(self, step: Step, place: int, count: int):
         super().__init__()

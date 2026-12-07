@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QImage
-from PyQt6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from ..annotate import AnnotationTools
 from ..design import tokens
@@ -44,13 +44,13 @@ class PlayerWindow(AnnotationTools, WinWindow):
     until Open… or a dropped file gives it a recording.
     """
 
-    exported = pyqtSignal(str)
+    exported = Signal(str)
     # Anything but a recording dropped on this window -- an image, most
     # likely: the controller decides where it goes. Unconnected, the drop
     # is refused here.
-    otherEditorRequested = pyqtSignal(object)
+    otherEditorRequested = Signal(object)
     # The first frame of a recording is on screen.
-    pictureReady = pyqtSignal()
+    pictureReady = Signal()
 
     def __init__(
         self,

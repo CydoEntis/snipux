@@ -13,9 +13,9 @@ is the compositor moving the window rather than the program.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QMenu, QWidget
+from PySide6.QtCore import QPoint, QRectF, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter
+from PySide6.QtWidgets import QMenu, QWidget
 
 from snipux.design import tokens
 
@@ -26,9 +26,9 @@ class CameraBubble(QWidget):
     """Says what the user asked of it; the caller decides what that means
     and whether to remember it."""
 
-    size_chosen = pyqtSignal(str)
-    mirror_toggled = pyqtSignal(bool)
-    turned_off = pyqtSignal()
+    size_chosen = Signal(str)
+    mirror_toggled = Signal(bool)
+    turned_off = Signal()
 
     def __init__(self, size: str, *, mirrored: bool):
         super().__init__()
@@ -131,7 +131,7 @@ class CameraBubble(QWidget):
         mirror.setChecked(self._mirrored)
         mirror.triggered.connect(self.mirror_toggled)
         menu.addSeparator()
-        menu.addAction("Turn off camera", self.turned_off)
+        menu.addAction("Turn off camera", self.turned_off.emit)
         return menu
 
 

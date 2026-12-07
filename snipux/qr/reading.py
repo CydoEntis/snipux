@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
 
 from .codewords import data_in
 from .finder import find_corners

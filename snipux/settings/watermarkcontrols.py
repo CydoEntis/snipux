@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFontDatabase, QPainter, QPen
-from PyQt6.QtWidgets import QComboBox, QLabel, QPushButton, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFontDatabase, QPainter, QPen
+from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
@@ -23,7 +23,7 @@ def style_label(text: str) -> QLabel:
 class PreviewLabel(QLabel):
     """A label whose picture is painted to fit it, and so again on resize."""
 
-    resized = pyqtSignal()
+    resized = Signal()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)

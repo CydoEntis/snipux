@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QByteArray, QObject, QUrl, pyqtSignal
-from PyQt6.QtMultimedia import QAudioBuffer, QAudioDecoder, QAudioFormat
+from PySide6.QtCore import QByteArray, QObject, QUrl, Signal
+from PySide6.QtMultimedia import QAudioBuffer, QAudioDecoder, QAudioFormat
 
 from ... import speed
 from .faster import kept_sound
@@ -24,8 +24,8 @@ class SoundFeed(QObject):
 
     # Whether there is any sound, which the recorder has to be told before
     # it starts. Once.
-    settled = pyqtSignal(bool)
-    finished = pyqtSignal()
+    settled = Signal(bool)
+    finished = Signal()
 
     # What AAC is fed everywhere, so nothing downstream resamples.
     _RATE = 48000
@@ -114,7 +114,7 @@ class SoundFeed(QObject):
                 buffer = self._decoder.read()
                 if buffer.isValid():
                     self._take(
-                        buffer.constData().asstring(buffer.byteCount()),
+                        buffer.constData()[:buffer.byteCount()].tobytes(),
                         buffer.startTime(),
                     )
             elif self._decoded_all:

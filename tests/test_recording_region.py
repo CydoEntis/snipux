@@ -4,9 +4,9 @@ import threading
 import time
 
 import pytest
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, QThread
-from PyQt6.QtMultimedia import QVideoFrame, QVideoFrameFormat
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QThread
+from PySide6.QtMultimedia import QVideoFrame, QVideoFrameFormat
+from PySide6.QtWidgets import QApplication
 
 from snipux.recording.windows.crop import (
     bytes_per_pixel,
@@ -550,20 +550,20 @@ class TestRegionCropRunsOffTheDeliveryThread:
     signals rather than the plain fakes above: `FakeSignal.emit()` calls
     its slot synchronously on whatever thread calls `emit()`, which cannot
     tell a same-thread bug apart from a correctly-queued one. A real
-    `pyqtSignal` with an explicit `QueuedConnection`, delivered by a real
+    `Signal` with an explicit `QueuedConnection`, delivered by a real
     `QThread`'s event loop, can -- and this is exactly what the spike's
     29fps->17fps regression was about: cropping inline in the delivery
     thread's handler instead of off of it.
     """
 
     def test_on_frame_runs_on_the_worker_thread_not_the_calling_thread(self):
-        from PyQt6.QtCore import QObject, pyqtSignal
+        from PySide6.QtCore import QObject, Signal
 
         class RealSignalSink(QObject):
-            videoFrameChanged = pyqtSignal(object)
+            videoFrameChanged = Signal(object)
 
         class RealSignalFrameInput(QObject):
-            readyToSendVideoFrame = pyqtSignal()
+            readyToSendVideoFrame = Signal()
 
             def __init__(self):
                 super().__init__()

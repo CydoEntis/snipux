@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..design import tokens
 from ..winchrome import SecondaryButton, ui_font
@@ -24,7 +24,7 @@ class EntryList(QWidget):
     accepting it here for a save to drop silently later.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, placeholder: str, parent: QWidget | None = None):
         super().__init__(parent)

@@ -7,9 +7,9 @@ click on the picture places next.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter
-from PyQt6.QtWidgets import QGridLayout, QPushButton
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QGridLayout, QPushButton
 
 from snipux import design
 from snipux.shapes import Stamp
@@ -88,7 +88,7 @@ class StampMenu(BarChrome):
     A child of the window the bar sits over, for the reasons `FamilyMenu` is.
     """
 
-    stampPicked = pyqtSignal(str)
+    stampPicked = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)

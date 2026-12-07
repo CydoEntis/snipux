@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, QPoint, QRectF, pyqtSignal
+from PySide6.QtCore import QObject, QPoint, QRectF, Signal
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
@@ -27,7 +27,7 @@ class CameraBubbleHost(QObject):
     `changed` fires when which camera, if any, is chosen changes.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, screens: Screens, notices: Notices):
         super().__init__()

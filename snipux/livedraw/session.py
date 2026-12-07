@@ -5,8 +5,8 @@ from __future__ import annotations
 import time
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QPoint, QRectF, QTimer, pyqtSignal
-from PyQt6.QtGui import QGuiApplication, QScreen
+from PySide6.QtCore import QObject, QPoint, QRectF, QTimer, Signal
+from PySide6.QtGui import QGuiApplication, QScreen
 
 from snipux.flowbars import DrawBar
 
@@ -29,7 +29,7 @@ class LiveDrawing(QObject):
     one of `monitors`, and holds the bar and the keyboard.
     """
 
-    closed = pyqtSignal()
+    closed = Signal()
 
     def __init__(
         self,

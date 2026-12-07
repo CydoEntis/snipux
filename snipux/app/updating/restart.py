@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtWidgets import QWidget
 
 from snipux import log, platform, setup_desktop
 from snipux.app.transport import ClaimError, Transport

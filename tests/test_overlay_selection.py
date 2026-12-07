@@ -1,10 +1,10 @@
 """The selection: its frame, its handles and the drags that make it."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QLineEdit
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLineEdit
 
 import snipux.output as output_module
 from snipux.design import color as design_color

@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QKeySequence, QPainter
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter
+from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -28,9 +28,9 @@ from .sidebar import Sidebar
 class EditorWindow(WinWindow):
     """One window over every open screenshot and recording."""
 
-    exported = pyqtSignal(str)
+    exported = Signal(str)
     # A page has closed and nothing in this window holds it any more.
-    pageClosed = pyqtSignal()
+    pageClosed = Signal()
 
     def __init__(
         self,

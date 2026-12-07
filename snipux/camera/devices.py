@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QObject, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QSize, Qt, Signal
+from PySide6.QtGui import QImage
 
 # A frame is cut down to this before it leaves the session: the bubble is
 # never wider than a few hundred logical pixels, and a 1080p frame scaled
@@ -33,7 +33,7 @@ class Camera:
 
 def list_cameras() -> list[Camera]:
     """Every camera Qt can see, the system's default first."""
-    from PyQt6.QtMultimedia import QMediaDevices
+    from PySide6.QtMultimedia import QMediaDevices
 
     devices = sorted(QMediaDevices.videoInputs(), key=lambda device: not device.isDefault())
     return [Camera(_device_id(device), device.description()) for device in devices]
@@ -68,12 +68,12 @@ class CameraSession(QObject):
     """One camera running into a video sink: pictures out as `QImage`s, and
     trouble as a sentence."""
 
-    frame_arrived = pyqtSignal(QImage)
-    failed = pyqtSignal(str)
+    frame_arrived = Signal(QImage)
+    failed = Signal(str)
 
     def __init__(self, camera_id: str):
         super().__init__()
-        from PyQt6.QtMultimedia import QCamera, QMediaCaptureSession, QVideoSink
+        from PySide6.QtMultimedia import QCamera, QMediaCaptureSession, QVideoSink
 
         device = _device_for(camera_id)
         if device is None:
@@ -118,7 +118,7 @@ def _device_id(device) -> str:
 
 
 def _device_for(camera_id: str):
-    from PyQt6.QtMultimedia import QMediaDevices
+    from PySide6.QtMultimedia import QMediaDevices
 
     for device in QMediaDevices.videoInputs():
         if _device_id(device) == camera_id:

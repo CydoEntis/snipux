@@ -3,9 +3,9 @@ marks fade, and clear."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import design, glass
 from snipux.design import tokens
@@ -55,11 +55,11 @@ class DrawBar(QWidget):
     Its controls take no focus, so the keyboard stays the drawing's.
     """
 
-    doneClicked = pyqtSignal()
-    toolChosen = pyqtSignal(str)
-    colourChosen = pyqtSignal(str)
-    fadeToggled = pyqtSignal(bool)
-    clearClicked = pyqtSignal()
+    doneClicked = Signal()
+    toolChosen = Signal(str)
+    colourChosen = Signal(str)
+    fadeToggled = Signal(bool)
+    clearClicked = Signal()
 
     def __init__(self, tools: tuple[str, ...], parent: QWidget | None = None):
         super().__init__(parent)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from snipux import history, platform, setup_desktop
 from snipux.app.recents.actions import EntryActions

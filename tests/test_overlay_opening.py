@@ -5,10 +5,10 @@ import weakref
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QMargins
-from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPixmap, qRgb
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QMargins
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPixmap, qRgb
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture.qt_native import QtNativeWindowsBackend
 from snipux import platform

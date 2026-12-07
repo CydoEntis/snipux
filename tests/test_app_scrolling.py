@@ -1,9 +1,9 @@
 """A scrolling screenshot in the app: its bar, its ending, where it goes."""
 
 import pytest
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt
-from PyQt6.QtGui import QImage, qRgb
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QImage, qRgb
+from PySide6.QtTest import QTest
 
 from app_support import (
     FakeTransport,

@@ -6,8 +6,10 @@ import threading
 from collections import OrderedDict
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QImageReader
+from PySide6.QtCore import QObject, QSize, Qt, Signal
+from PySide6.QtGui import QImage, QImageReader
+
+from ..worker import start_thread
 
 # Wide enough for the panel's preview at 2x, so a thumbnail made once serves
 # both the panel and the tray menu's small icons.
@@ -106,16 +108,14 @@ class ThumbnailWarmup(QObject):
     `updates.UpdateCheck` uses, for the same reasons.
     """
 
-    finished = pyqtSignal()
+    finished = Signal()
 
     def __init__(self, paths: list[Path], parent: QObject | None = None):
         super().__init__(parent)
         self._paths = list(paths)
 
     def start(self) -> None:
-        thread = threading.Thread(target=self._run, name="snipux-thumbnails")
-        thread.daemon = True
-        thread.start()
+        start_thread(self, self._run, "snipux-thumbnails")
 
     def _run(self) -> None:
         for path in self._paths:

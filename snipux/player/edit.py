@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ..annotate.crop import Crop
 from ..design import tokens
@@ -17,7 +17,7 @@ class Edit(QObject):
     """Every readout in the window is a phrasing of this one."""
 
     # It is no longer what was saved, or it has been saved now.
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(
         self,

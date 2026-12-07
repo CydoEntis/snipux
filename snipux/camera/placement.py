@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRectF
+from PySide6.QtCore import QPoint, QRectF
 
 # Logical pixels in from the recorded area's edges.
 MARGIN = 24

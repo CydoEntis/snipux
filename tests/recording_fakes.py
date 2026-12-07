@@ -3,8 +3,8 @@
 from unittest.mock import Mock
 
 import jeepney
-from PyQt6.QtCore import QSize, QThread
-from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
+from PySide6.QtCore import QSize, QThread
+from PySide6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 
 from snipux.recording.windows import WindowsRecorderBackend
 
@@ -57,7 +57,7 @@ def fake_connection(reply=None, reply_error=None):
 
 
 class FakeSignal:
-    """A minimal stand-in for a pyqtSignal on the plain (non-QObject) fakes
+    """A minimal stand-in for a Signal on the plain (non-QObject) fakes
     below: enough for production code's `.connect(slot, type)` /
     `.disconnect(slot)` / (test-side) `.emit(*args)` to work, without
     needing a real Qt signal or a real cross-thread event loop for the
@@ -108,8 +108,7 @@ class FakeRecorder:
     """Mirrors the real `QMediaRecorder` contract `WindowsRecorderBackend`
     actually uses: `errorChanged` (not `errorOccurred`) plus `error()`/
     `errorString()` -- see `windows.pipeline.wire_errors()`'s
-    docstring for why `errorOccurred` itself is unusable in this
-    PyQt6/QtMultimedia build.
+    docstring for why `errorOccurred` itself was not used.
     """
 
     def __init__(self, fail_message=None, can_pause=True):
@@ -219,7 +218,7 @@ class FakeVideoFrameInput:
 
 class FakeThread(QThread):
     """A real `QThread` subclass, not a plain fake -- `RegionCropWorker
-    .moveToThread()` is a real `QObject` method and PyQt rejects anything
+    .moveToThread()` is a real `QObject` method and PySide6 rejects anything
     that isn't an actual `QThread` there. Overriding `start()`/`quit()`/
     `wait()` records calls without ever spinning a real OS thread or event
     loop; `TestRegionCropRunsOffTheDeliveryThread` is the one test that
@@ -246,7 +245,7 @@ def make_frame(width, height, pixel_value_at):
     """A real `QVideoFrame`, `Format_BGRA8888`, with every pixel's four
     bytes set to `pixel_value_at(row, col)` -- real because `crop_frame`
     maps/reads/writes actual `QVideoFrame` buffers, which is exactly the
-    row-wise-vs-toImage() distinction this ticket cares about, and PyQt6's
+    row-wise-vs-toImage() distinction this ticket cares about, and PySide6's
     QtMultimedia value types (unlike QScreenCapture itself) work fine
     under `QT_QPA_PLATFORM=offscreen`.
     """
@@ -259,7 +258,7 @@ def make_frame(width, height, pixel_value_at):
     try:
         stride = frame.bytesPerLine(0)
         bits = frame.bits(0)
-        bits.setsize(stride * height)
+        bits = bits[:stride * height]
         for row in range(height):
             row_bytes = bytearray(stride)
             for col in range(width):
@@ -276,9 +275,9 @@ def read_pixel(frame, row, col):
     try:
         stride = frame.bytesPerLine(0)
         bits = frame.bits(0)
-        bits.setsize(stride * frame.height())
+        bits = bits[:stride * frame.height()]
         offset = row * stride + col * 4
-        return bits[offset][0]
+        return bits[offset]
     finally:
         frame.unmap()
 

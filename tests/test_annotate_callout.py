@@ -4,9 +4,9 @@ same as on the overlay."""
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 
 from review_support import (
     _move,

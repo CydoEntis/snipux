@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QTimer
+from PySide6.QtCore import QRectF, QTimer
 
 from snipux import platform
 from snipux.flowbars import CountdownNumeral

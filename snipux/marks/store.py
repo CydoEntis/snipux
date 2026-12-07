@@ -9,7 +9,7 @@ at them except to hit-test, which the shapes do themselves.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QPointF, pyqtSignal
+from PySide6.QtCore import QObject, QPointF, Signal
 
 from snipux.shapes import Shape
 
@@ -29,7 +29,7 @@ class MarkStore(QObject):
     knowing about any of them.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)

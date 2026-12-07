@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import QPushButton
 
 from ..design import tokens
 from ..winchrome import ui_font
@@ -43,7 +43,7 @@ class ToolDefaults(QObject):
     `rows` and `reset` are for the page to place.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
 
     def __init__(
         self, edits: dict[str, dict], default_ink: Callable[[], str | None], parent: QObject

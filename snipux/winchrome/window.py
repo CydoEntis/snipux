@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QPoint, Qt, pyqtSignal
-from PyQt6.QtGui import QMouseEvent, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QPoint, Qt, Signal
+from PySide6.QtGui import QMouseEvent, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from .. import platform
 from ..design import tokens
@@ -31,13 +31,13 @@ class WinWindow(QWidget):
     holds the image and video editors that way.
     """
 
-    closed = pyqtSignal()
+    closed = Signal()
     # The title, the detail beside it, or whether there is unsaved work:
     # what a window this is embedded in shows for it.
-    documentChanged = pyqtSignal()
+    documentChanged = Signal()
     # Open… pressed on an embedded page. Its host opens files, beside the
     # one this page holds rather than over it.
-    openFileRequested = pyqtSignal()
+    openFileRequested = Signal()
 
     def __init__(
         self,

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QMouseEvent, QPainter, QPen
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPen
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ...design import tokens
 from ...winchrome import AccentButton, SecondaryButton, ui_font
@@ -13,9 +13,9 @@ _PAD, _GAP, _RADIUS = 12, 10, 12
 
 
 class PickedBar(QWidget):
-    joining = pyqtSignal()
-    comparing = pyqtSignal()
-    cleared = pyqtSignal()
+    joining = Signal()
+    comparing = Signal()
+    cleared = Signal()
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)

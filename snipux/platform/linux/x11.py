@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import subprocess
 
-from PyQt6.QtCore import QMargins
+from PySide6.QtCore import QMargins
 
 
 def _work_area() -> tuple[int, int, int, int] | None:

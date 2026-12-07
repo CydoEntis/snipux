@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect
+from PySide6.QtCore import QRect
 
 from snipux import design, platform
 from snipux.flowbars import FlowMenu, MenuReopenGuard

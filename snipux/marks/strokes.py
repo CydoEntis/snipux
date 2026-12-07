@@ -5,8 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import fields, replace
 
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QImage
 
 from snipux import shapes, textsnap
 from snipux.design import tokens

@@ -3,8 +3,8 @@ of by the loupe."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QPointF, QRectF, QSizeF
-from PyQt6.QtWidgets import QGraphicsOpacityEffect, QWidget
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSizeF
+from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from snipux import design
 from snipux.overlay import loupe

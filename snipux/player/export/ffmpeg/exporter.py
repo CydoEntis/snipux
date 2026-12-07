@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QProcess, QRect, QSize
+from PySide6.QtCore import QObject, QProcess, QRect, QSize
 
 from .... import hostenv
 from ....design import tokens

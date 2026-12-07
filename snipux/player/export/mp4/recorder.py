@@ -5,9 +5,9 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QSize, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtMultimedia import (
+from PySide6.QtCore import QObject, QSize, QTimer, QUrl, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtMultimedia import (
     QMediaCaptureSession,
     QMediaFormat,
     QMediaRecorder,
@@ -26,12 +26,12 @@ class Mp4Recorder(QObject):
     """Pictures -> `QVideoFrameInput` -> `QMediaRecorder` -> `part`."""
 
     # The first frame has come, so it is recording.
-    started = pyqtSignal()
+    started = Signal()
     # Everything handed over so far has gone in.
-    drained = pyqtSignal()
+    drained = Signal()
     # The file is whole. `written` says where it is.
-    closed = pyqtSignal()
-    failed = pyqtSignal(str)
+    closed = Signal()
+    failed = Signal(str)
 
     def __init__(self, part: Path, parent: QObject | None = None):
         super().__init__(parent)
@@ -50,7 +50,7 @@ class Mp4Recorder(QObject):
 
     def open(self) -> None:
         # Here rather than above: nothing but this needs a Qt that has it.
-        from PyQt6.QtMultimedia import QVideoFrameInput
+        from PySide6.QtMultimedia import QVideoFrameInput
 
         self._session = QMediaCaptureSession(self)
         self.video_input = QVideoFrameInput(self)
@@ -63,10 +63,10 @@ class Mp4Recorder(QObject):
         self.recorder.setMediaFormat(media_format)
         self.recorder.setOutputLocation(QUrl.fromLocalFile(str(self._part)))
         self._session.setRecorder(self.recorder)
-        # `errorOccurred` and `recorderStateChanged` cannot be connected from
-        # PyQt6 at all -- this build has no converter registered for
-        # QMediaRecorder's own Error and RecorderState enums, and the
-        # connect() is refused rather than failing later. `errorChanged`
+        # `errorOccurred` and `recorderStateChanged` could not be connected
+        # at all under the Qt bindings this was written against -- they had
+        # no converter registered for QMediaRecorder's own Error and
+        # RecorderState enums, and the connect() was refused. `errorChanged`
         # carries no arguments and `errorString()` is an ordinary QString,
         # so the same fact is reachable without the enum.
         self.recorder.errorChanged.connect(self._on_error)
@@ -84,7 +84,7 @@ class Mp4Recorder(QObject):
         self.recorder.setVideoFrameRate(fps)
 
     def expect_sound(self) -> None:
-        from PyQt6.QtMultimedia import QAudioBufferInput
+        from PySide6.QtMultimedia import QAudioBufferInput
 
         media_format = self.recorder.mediaFormat()
         media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
@@ -166,8 +166,8 @@ class Mp4Recorder(QObject):
         self.is_closing = True
         self.recorder.stop()
         # The recorder finalises the container asynchronously, and for as
-        # long as a slow disk takes. Polled because PyQt6 cannot connect
-        # `recorderStateChanged` (see `open`).
+        # long as a slow disk takes. Polled because
+        # `recorderStateChanged` could not be connected (see `open`).
         self._give_up_at = time.monotonic() + FINISH_TIMEOUT_S
         self._finish_timer = QTimer(self)
         self._finish_timer.setInterval(50)
@@ -202,13 +202,13 @@ def _copy_into(frame: QVideoFrame, image: QImage) -> bool:
     stride = frame.bytesPerLine(0)
     row_bytes = image.width() * 4
     bits = frame.bits(0)
-    bits.setsize(frame.mappedBytes(0))
+    bits = bits[:frame.mappedBytes(0)]
     if stride == row_bytes == image.bytesPerLine():
         size = row_bytes * image.height()
-        bits[0:size] = image.constBits().asstring(size)
+        bits[0:size] = image.constBits()[:size].tobytes()
     else:
         for y in range(image.height()):
             start = y * stride
-            bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
+            bits[start:start + row_bytes] = image.constScanLine(y)[:row_bytes].tobytes()
     frame.unmap()
     return True

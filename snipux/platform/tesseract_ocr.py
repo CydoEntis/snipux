@@ -49,8 +49,8 @@ import tempfile
 import time
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QImage
 
 from snipux import hostenv
 from snipux.sensitive import RecognitionFailed, RecognizedWord

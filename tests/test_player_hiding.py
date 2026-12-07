@@ -8,9 +8,9 @@ import threading
 import time
 
 import pytest
-from PyQt6.QtCore import QEvent, QObject, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QKeyEvent
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QKeyEvent
+from PySide6.QtTest import QTest
 
 from player_support import (  # noqa: F401 - fixtures
     _a_current_ffmpeg, _FakeExporter, _recording, exporting, qapp, windows,
@@ -231,9 +231,9 @@ class _FakeFrames(QObject):
     -- when played, all at once, as a fast decoder would."""
 
     frames: list = []
-    loaded = pyqtSignal()
-    arrived = pyqtSignal()
-    failed = pyqtSignal(str)
+    loaded = Signal()
+    arrived = Signal()
+    failed = Signal(str)
 
     def __init__(
         self, path, kept, *, behind, wants, hold_at, go_on_at, slows_down=True, parent=None

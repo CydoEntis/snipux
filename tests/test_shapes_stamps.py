@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QRectF
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QRectF
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 
 from snipux import markedit
 from snipux.design import tokens

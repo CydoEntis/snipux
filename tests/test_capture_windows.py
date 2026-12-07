@@ -4,9 +4,9 @@ import sys
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF
-from PyQt6.QtGui import QColor, QImage, QPainter, QPixmap, qRgb
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QRectF, QSizeF
+from PySide6.QtGui import QColor, QImage, QPainter, QPixmap, qRgb
+from PySide6.QtWidgets import QApplication
 
 from snipux import app
 from snipux.capture import (
@@ -336,7 +336,7 @@ class TestMixedScaleWindowsCapture:
 def _bgrx_bytes(image: QImage) -> bytes:
     """An RGB32 image as the top-down BGRX bytes a GDI blit hands back."""
     image = image.convertToFormat(QImage.Format.Format_RGB32)
-    return image.constBits().asstring(image.sizeInBytes())
+    return image.constBits()[:image.sizeInBytes()].tobytes()
 
 
 class TestWin32MonitorsBackend:

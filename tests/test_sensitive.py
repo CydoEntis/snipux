@@ -8,7 +8,7 @@ rendered screen text -- misspellings, dropped dots and split words included
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux.sensitive import Finding, RecognizedWord, custom_list, find_sensitive
 

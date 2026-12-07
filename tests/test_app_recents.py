@@ -2,10 +2,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QFile, QRectF, Qt
-from PyQt6.QtGui import QDesktopServices, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QFile, QRectF, Qt
+from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -249,7 +249,7 @@ class TestAppControllerClothesline:
         self, controller, qapp, monkeypatch
     ):
         # The copy rebuilds the line while the clicked button's card is still
-        # in its own handler; PyQt reports an exception there through here.
+        # in its own handler; PySide6 reports an exception there through here.
         raised = []
         monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
         output.copy_text_to_clipboard("wanted")

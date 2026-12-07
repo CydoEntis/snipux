@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect
-from PyQt6.QtGui import QColor, QPainter
+from PySide6.QtCore import QPointF, QRect
+from PySide6.QtGui import QColor, QPainter
 
 from snipux.shapes import Shape
 

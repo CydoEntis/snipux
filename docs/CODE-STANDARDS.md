@@ -7,10 +7,12 @@ more depth. Where they disagree, `CLAUDE.md` wins.
 
 - **Python 3.10+.** `X | None`, `match`, and `from __future__ import
   annotations` are all fine.
-- **PyQt6, with fully scoped enums**: `Qt.PenStyle.DashLine`, never
+- **PySide6, with fully scoped enums**: `Qt.PenStyle.DashLine`, never
   `Qt.DashLine`.
-- **Dependencies are PyQt6, jeepney and pytest.** A fourth is a decision for
-  the issue, not a detail of the change. No numpy, Pillow or OpenCV -- Qt does
+- **Dependencies are PySide6, jeepney and pytest.** PySide6 because it is
+  LGPL: Qt stays a separate, replaceable library, so snipux's own licence
+  is its own choice (`THIRD-PARTY-NOTICES.md`). A fourth is a decision
+  for the issue, not a detail of the change. No numpy, Pillow or OpenCV -- Qt does
   image work. `ffmpeg` is optional, found on `PATH` if present, and never
   imported, required or installed.
 - Talk to the OS with what ships with it: `ctypes` for Win32, `jeepney` for
@@ -115,6 +117,11 @@ developer's 1.0 display -- which is why the suite must also pass at
   for this).
 - Never block the event loop on a subprocess or D-Bus call longer than a
   frame without a reason written next to it.
+- **A worker thread never holds the last reference to a QObject.** Under
+  PySide6 the thread that lets go of it last destroys it, and one destroyed
+  off the UI thread crashes snipux. Start a thread that reports through a
+  QObject with `worker.start_thread`, or queue the job on a `Worker`; never a
+  bare `threading.Thread` with a QObject in its target or arguments.
 
 ## Comments and docstrings
 

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QSpinBox, QWidget
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QSpinBox, QWidget
 
 from .. import design
 from ..design import tokens

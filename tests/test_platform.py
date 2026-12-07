@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtMultimedia import QMediaDevices
+from PySide6.QtMultimedia import QMediaDevices
 
 import snipux.platform as platform_pkg
 from snipux import capture, ffmpeg, recording, setup_desktop

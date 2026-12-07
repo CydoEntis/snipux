@@ -8,9 +8,9 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen
-from PyQt6.QtWidgets import QLineEdit
+from PySide6.QtCore import QObject, QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import QLineEdit
 
 from snipux import design
 from snipux.marks import MarkStore
@@ -92,7 +92,7 @@ class TextLabelEditor(QObject):
 
     # The field's words, caret or selection moved: a callout being typed
     # into is painted from them.
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, host, store: MarkStore, to_document=None):
         # Parented to the host, and deliberately keeping no Python

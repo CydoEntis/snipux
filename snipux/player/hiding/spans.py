@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from ..times import FOREVER_S
 from .places import overlap

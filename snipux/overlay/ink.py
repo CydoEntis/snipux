@@ -8,8 +8,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QColor
 
 from snipux.labeleditor import TextLabelEditor
 from snipux.marks import MarkStore, begin_stroke, extend_stroke, snap_to_text

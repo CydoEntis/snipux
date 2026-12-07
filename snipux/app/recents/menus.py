@@ -6,9 +6,9 @@ it does not -- nothing greyed out, nothing shown for an empty list.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon, QImage, QPixmap
-from PyQt6.QtWidgets import QMenu
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtWidgets import QMenu
 
 from snipux import history, output, setup_desktop
 from snipux.app.recents.copies import RecentCopies, label
@@ -65,7 +65,7 @@ class RecentSavesMenu(QObject):
     landing is the rebuild that can be counted on.
     """
 
-    rebuilt = pyqtSignal()
+    rebuilt = Signal()
 
     def __init__(self, tray_menu: TrayMenu, saves: RecentSaves, copies_menu: RecentCopiesMenu):
         super().__init__()

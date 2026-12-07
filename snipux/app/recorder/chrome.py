@@ -3,8 +3,8 @@ the camera bubble where there is one."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QElapsedTimer, QEventLoop, QRectF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QElapsedTimer, QEventLoop, QRectF
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QPointF, QRectF
 
 from snipux import design
 from snipux.shapes import Callout, Highlighter, Shape, Spotlight, StepMarker, Text

@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QSize, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QFontMetrics
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFontMetrics
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import design, output
 from ..design import tokens
@@ -23,9 +23,9 @@ _REPORT_MS = 4000
 
 class FooterStatus(QWidget):
     # What was said in passing has been up long enough.
-    expired = pyqtSignal()
+    expired = Signal()
     # Where the file is, clicked.
-    pathClicked = pyqtSignal()
+    pathClicked = Signal()
 
     def __init__(self, room: Callable[[], int]):
         """`room` is how wide the footer has room for the two lines to be."""

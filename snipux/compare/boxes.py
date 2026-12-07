@@ -3,7 +3,7 @@ none over another."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRect
+from PySide6.QtCore import QPoint, QRect
 
 from .cells import CELL
 from .mask import Mask

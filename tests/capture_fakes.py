@@ -5,8 +5,8 @@ import ctypes
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from PyQt6.QtCore import QPointF, QRect, QSizeF
-from PyQt6.QtGui import QColor, QImage, QPixmap, qRgb
+from PySide6.QtCore import QPointF, QRect, QSizeF
+from PySide6.QtGui import QColor, QImage, QPixmap, qRgb
 
 from snipux.capture import CaptureBackend, Frame
 from snipux.capture.geometry import win32_window

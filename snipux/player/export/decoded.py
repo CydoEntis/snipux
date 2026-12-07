@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRect, QRectF
-from PyQt6.QtGui import QImage, QPainter
+from PySide6.QtCore import QObject, QRect, QRectF
+from PySide6.QtGui import QImage, QPainter
 
 from ...shapes import Shape, render
 from ..closeups.path import ViewPath

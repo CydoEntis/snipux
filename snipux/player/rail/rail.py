@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QPainterPath
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter, QPainterPath
+from PySide6.QtWidgets import QWidget
 
 from ...design import tokens
 from ..trim import TrimState
@@ -29,12 +29,12 @@ class TimelineRail(QWidget):
     exception.
     """
 
-    trim_changed = pyqtSignal()
-    scrubbed = pyqtSignal(float)
+    trim_changed = Signal()
+    scrubbed = Signal(float)
     # The selected mark's time, dragged in the lane: from, to.
-    span_changed = pyqtSignal(float, float)
+    span_changed = Signal(float, float)
     # The label of a stretch played faster was clicked: which one.
-    stretch_clicked = pyqtSignal(int)
+    stretch_clicked = Signal(int)
 
     def __init__(self, state: TrimState, parent: QWidget | None = None):
         super().__init__(parent)

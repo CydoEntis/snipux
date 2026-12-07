@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import ctypes
 
-from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QImage
 
 from snipux import platform
 

@@ -3,7 +3,7 @@ it, and how much faster a stretch already chosen goes."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject
+from PySide6.QtCore import QObject
 
 from .menus import PlayerMenus
 from .silence import NO_SOUND, CuttingSilence

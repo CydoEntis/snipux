@@ -39,8 +39,8 @@ import subprocess
 import sys
 import tempfile
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QImage
 
 from snipux.sensitive import RecognitionFailed, RecognizedWord
 

@@ -7,8 +7,8 @@ import stat
 import time
 import uuid
 
-from PyQt6.QtCore import QUrl
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QImage
 
 from snipux import dbus, log
 

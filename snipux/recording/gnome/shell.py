@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import posixpath
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import dbus
 

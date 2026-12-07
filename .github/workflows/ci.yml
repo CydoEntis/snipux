@@ -38,7 +38,7 @@ jobs:
           python-version: ${{ matrix.python }}
           cache: pip
 
-      # PyQt6 needs these even for the offscreen platform plugin: it still
+      # PySide6 needs these even for the offscreen platform plugin: it still
       # loads the Qt platform abstraction, which links EGL and xkbcommon.
       # libpulse and GStreamer come with QtMultimedia, which capture.py
       # pulls in on every platform -- without them the import fails before

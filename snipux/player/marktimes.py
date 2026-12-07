@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import QObject
+from PySide6.QtCore import QObject
 
 from ..shapes import Shape
 from .canvas import VideoCanvas

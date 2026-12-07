@@ -1,8 +1,8 @@
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QRectF
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -508,13 +508,14 @@ class TestAppControllerRecordingHud:
         )
         hud = controller.recording.bar.widget
         painted = []
-        real_paint = RecordingBar.paintEvent
 
-        def paint(bar, event):
-            painted.append(bar.state())
-            real_paint(bar, event)
+        def paint(event):
+            painted.append(hud.state())
+            RecordingBar.paintEvent(hud, event)
 
-        monkeypatch.setattr(RecordingBar, "paintEvent", paint)
+        # On the bar itself, not its class: PySide6 holds on to the
+        # override a widget has already been painted with.
+        monkeypatch.setattr(hud, "paintEvent", paint)
         seen_when_stop_began = []
         monkeypatch.setattr(
             backend,

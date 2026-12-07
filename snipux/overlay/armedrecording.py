@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QElapsedTimer, QEventLoop, QRect, QRectF, Qt, QTimer
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QElapsedTimer, QEventLoop, QRect, QRectF, Qt, QTimer
+from PySide6.QtWidgets import QWidget
 
 from snipux.overlay.part import OverlayPart
 

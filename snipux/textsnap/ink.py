@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QImage
 
 # Grey levels between a pixel and the background for it to count as ink.
 # Low enough for the anti-aliased body of small text and for grey-on-grey
@@ -39,7 +39,7 @@ def grey_rows(image: QImage, rect: QRect) -> list[bytes]:
     grey = image.copy(rect).convertToFormat(QImage.Format.Format_Grayscale8)
     stride = grey.bytesPerLine()
     bits = grey.constBits()
-    bits.setsize(grey.sizeInBytes())
+    bits = bits[:grey.sizeInBytes()]
     data = bytes(bits)
     width = grey.width()
     return [data[row * stride : row * stride + width] for row in range(grey.height())]

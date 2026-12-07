@@ -3,7 +3,7 @@ what is played faster."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ..design import tokens
 from . import speed
@@ -17,11 +17,11 @@ _MIN_RANGE_S = tokens.PlayerMetric.MIN_RANGE_S
 
 
 class Trimming(QObject):
-    changed = pyqtSignal()
+    changed = Signal()
     # Why nothing was cut.
-    refused = pyqtSignal(str)
+    refused = Signal(str)
     # What was done, in words.
-    said = pyqtSignal(str)
+    said = Signal(str)
 
     def __init__(
         self,

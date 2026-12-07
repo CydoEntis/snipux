@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import itertools
 
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QImage, qBlue, qGreen, qRed, qRgb
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QColor, QImage, qBlue, qGreen, qRed, qRgb
 
 BACKGROUND = qRgb(255, 255, 255)
 RED = QColor(255, 0, 0)

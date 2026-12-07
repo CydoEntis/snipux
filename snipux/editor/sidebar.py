@@ -6,8 +6,8 @@ import datetime
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 from .. import history
 from ..design import tokens
@@ -19,9 +19,9 @@ from .tile import FileTile
 
 
 class Sidebar(QWidget):
-    pagePicked = pyqtSignal(object)
-    pageCloseRequested = pyqtSignal(object)
-    recentPicked = pyqtSignal(object)
+    pagePicked = Signal(object)
+    pageCloseRequested = Signal(object)
+    recentPicked = Signal(object)
 
     def __init__(self, recent: Callable[[], list[Path]]):
         super().__init__()

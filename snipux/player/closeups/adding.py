@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PyQt6.QtCore import QObject, QPointF, QRect, pyqtSignal
+from PySide6.QtCore import QObject, QPointF, QRect, Signal
 
 from ... import setup_desktop
 from ...design import tokens
@@ -24,7 +24,7 @@ class AddingCloseUps(QObject):
     """Shows the canvas closer too, while it plays."""
 
     # What was done, in words.
-    said = pyqtSignal(str)
+    said = Signal(str)
 
     def __init__(self, edit: Edit, canvas: VideoCanvas, parent: QObject | None = None):
         super().__init__(parent)

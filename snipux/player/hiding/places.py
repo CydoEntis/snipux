@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QSize
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF, QSize
+from PySide6.QtGui import QImage
 
 from ... import sensitive, setup_desktop
 

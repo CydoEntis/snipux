@@ -2,8 +2,8 @@
 which shortcuts it is told about."""
 
 import pytest
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from app_support import (
     FakeTransport,

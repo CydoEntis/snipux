@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from PyQt6.QtCore import QRect
+from PySide6.QtCore import QRect
 
 _RUN = re.compile("1+")
 

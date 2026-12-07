@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QRectF
+from PySide6.QtCore import QPoint, QRectF
 
 from app_support import (
     FakeCaptureBackend,

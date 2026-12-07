@@ -3,8 +3,8 @@ wanted there."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from snipux import log, setup_desktop
 from snipux.app.tray.artwork import build_recording_icon, load_app_icon

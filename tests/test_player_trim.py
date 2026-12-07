@@ -14,8 +14,8 @@ import math
 import re
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QSize
-from PyQt6.QtGui import QColor, QFontMetrics, QImage
+from PySide6.QtCore import QPoint, QPointF, QSize
+from PySide6.QtGui import QColor, QFontMetrics, QImage
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture

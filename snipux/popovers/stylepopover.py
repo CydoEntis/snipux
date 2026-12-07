@@ -15,9 +15,9 @@ gives.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QColorDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QColorDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from snipux import design
 from snipux.marks import ToolStyle, ToolStyles
@@ -46,9 +46,9 @@ class StylePopover(BarChrome):
     given, and `styleChanged` names the tool it changed.
     """
 
-    styleChanged = pyqtSignal(str)
+    styleChanged = Signal(str)
     # Shown or hidden -- the style dot reads as pressed while it is open.
-    openChanged = pyqtSignal(bool)
+    openChanged = Signal(bool)
 
     SECTIONS = ("color", "fill", "dash", "snap", "strength", "size")
 

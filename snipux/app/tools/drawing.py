@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QCursor, QGuiApplication
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QCursor, QGuiApplication
 
 from snipux.app.screens import Screens
 

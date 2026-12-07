@@ -7,8 +7,8 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QTimer
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QRectF, QTimer
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import output
 from snipux.app import first_launch

@@ -11,7 +11,7 @@ stopped, not produced in one call -- so `start()`/`stop()` replace
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import platform
 

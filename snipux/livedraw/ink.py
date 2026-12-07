@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Callable
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from snipux.marks import MarkStore
 from snipux.shapes import Shape
@@ -25,7 +25,7 @@ class LiveInk(QObject):
     counts as drawn again, or it would come back invisible.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, clock: Callable[[], float] = time.monotonic, parent=None):
         """`clock` is seconds from anywhere, steadily up; tests pass their own."""

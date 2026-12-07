@@ -13,7 +13,7 @@ import operator
 from array import array
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
+from PySide6.QtCore import QObject, QUrl, Signal
 
 from .finding import Loudness, decibels
 
@@ -38,7 +38,7 @@ def window_levels(samples: array) -> list[float]:
 
 def qt_decoder(path: Path, parent: QObject):
     """A `QAudioDecoder` of `path`, asked for mono floats at `_RATE`."""
-    from PyQt6.QtMultimedia import QAudioDecoder, QAudioFormat
+    from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
 
     audio_format = QAudioFormat()
     audio_format.setSampleFormat(QAudioFormat.SampleFormat.Float)
@@ -58,8 +58,8 @@ class LoudnessProbe(QObject):
     """
 
     # A `Loudness`: with no levels in it where there is no sound to read.
-    ready = pyqtSignal(object)
-    failed = pyqtSignal(str)
+    ready = Signal(object)
+    failed = Signal(str)
 
     def __init__(self, path: Path, parent: QObject | None = None, *, make_decoder=qt_decoder):
         super().__init__(parent)
@@ -83,7 +83,7 @@ class LoudnessProbe(QObject):
     def _drain(self) -> None:
         while not self._done and self._decoder.bufferAvailable():
             buffer = self._decoder.read()
-            raw = buffer.constData().asstring(buffer.byteCount())
+            raw = buffer.constData()[:buffer.byteCount()].tobytes()
             if not raw or len(raw) % 4:
                 continue
             if self._first_s is None:

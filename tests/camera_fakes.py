@@ -1,8 +1,8 @@
 """A camera that is not one: what `camera.devices` is replaced with, so no
 test ever opens a real device (conftest's `_no_cameras` refuses to)."""
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QColor, QImage
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QColor, QImage
 
 from snipux.camera import Camera, devices
 
@@ -11,8 +11,8 @@ USB = Camera("usb-id", "USB webcam")
 
 
 class FakeSession(QObject):
-    frame_arrived = pyqtSignal(QImage)
-    failed = pyqtSignal(str)
+    frame_arrived = Signal(QImage)
+    failed = Signal(str)
 
     def __init__(self, camera_id):
         super().__init__()

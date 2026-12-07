@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import datetime
-import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PySide6.QtCore import QObject, Qt, Signal
 
 from snipux import log
+from snipux.worker import start_thread
 from snipux.app.notices import Notices
 from snipux.app.recorder import takes
 
@@ -18,7 +18,7 @@ class TakeRecovery(QObject):
     move is a copy whenever the two folders are on different disks, and
     nothing at startup should wait for gigabytes."""
 
-    done = pyqtSignal(list)         # where each one was put
+    done = Signal(list)         # where each one was put
 
     def __init__(self, leftovers: list[Path]):
         super().__init__()
@@ -26,7 +26,7 @@ class TakeRecovery(QObject):
 
     def start(self) -> None:
         # Not a daemon: quitting waits for a copy in progress.
-        threading.Thread(target=self.run, name="snipux-recover").start()
+        start_thread(self, self.run, "snipux-recover", daemon=False)
 
     def run(self) -> None:
         """Worker thread. Never touches a widget."""

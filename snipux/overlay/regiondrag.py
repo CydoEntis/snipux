@@ -4,7 +4,7 @@ press means when no other mode is armed and it is on nothing else.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 
 from snipux import design
 from snipux.overlay.part import OverlayPart

@@ -9,9 +9,9 @@ from unittest.mock import Mock
 
 import jeepney
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QSizeF
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QSizeF
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 from jeepney import HeaderFields
 
 from snipux import app, dbus, log

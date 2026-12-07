@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -30,8 +30,8 @@ class EntryRow(QWidget):
     another row.
     """
 
-    edit_committed = pyqtSignal(str)
-    remove_requested = pyqtSignal()
+    edit_committed = Signal(str)
+    remove_requested = Signal()
 
     def __init__(self, entry: str, parent: QWidget | None = None):
         super().__init__(parent)

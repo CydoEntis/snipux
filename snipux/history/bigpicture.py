@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSizeF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtCore import QRectF, QSizeF, Qt, Signal
+from PySide6.QtGui import QColor, QMouseEvent, QPainter
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..design import tokens
 from ..winchrome import ui_font
@@ -19,7 +19,7 @@ class BigPicture(QWidget):
     """At its own size, or smaller if that is what fits. A recording is its
     poster, and a click on it plays it."""
 
-    play_clicked = pyqtSignal()
+    play_clicked = Signal()
 
     def __init__(self, entry: Entry):
         super().__init__()

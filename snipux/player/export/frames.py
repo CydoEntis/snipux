@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoSink
+from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoSink
 
 from ...design import tokens
 from .kept import KeptRange
@@ -26,16 +26,16 @@ class FrameSource(QObject):
     """
 
     # Once: the source is open, and its rate known.
-    loaded = pyqtSignal()
+    loaded = Signal()
     # There is something in `pending`, or never will be again (`ended`).
     # QMediaRecorder refuses everything -- record(), its settings,
     # sendVideoFrame() -- when it is touched from anywhere but the thread it
-    # lives on, and a frame is decoded on another. PyQt queues
+    # lives on, and a frame is decoded on another. Qt queues
     # `videoFrameChanged` across to `on_frame`, and that must stay so: a
     # slot run on the decoder's own thread deadlocks with the first call
     # here that waits for that thread to stop.
-    arrived = pyqtSignal()
-    failed = pyqtSignal(str)
+    arrived = Signal()
+    failed = Signal(str)
 
     # From faster than most things decode, down to what is worth the pauses.
     PLAY_RATE = 16.0

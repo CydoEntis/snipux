@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from PyQt6.QtCore import QEventLoop, QObject, QThreadPool, pyqtSignal
+from PySide6.QtCore import QEventLoop, QObject, Signal
 
 
 class RecorderStarter(QObject):
@@ -28,7 +28,7 @@ class RecorderStarter(QObject):
     anything about concurrent use, which it does not.
     """
 
-    done = pyqtSignal()
+    done = Signal()
 
     def __init__(self, registry, rect, path, audio_source="off", options=None):
         super().__init__()
@@ -49,11 +49,9 @@ class RecorderStarter(QObject):
             )
         except Exception as exc:  # noqa: BLE001 - handed back, not swallowed
             self.error = exc
-        finally:
-            self._finished.set()
         # Queued, because this object lives on the UI thread: the receiver
         # runs there, which is what makes the result safe to read.
-        self.done.emit()
+        _report_done(self)
 
     def wait_until_finished(self) -> None:
         """Block until `start()` has returned, for the reason
@@ -76,7 +74,7 @@ class RecorderStopper(QObject):
     reports back.
     """
 
-    done = pyqtSignal()
+    done = Signal()
 
     def __init__(self, backend):
         super().__init__()
@@ -90,9 +88,7 @@ class RecorderStopper(QObject):
             self._backend.stop()
         except Exception as exc:  # noqa: BLE001 - handed back, not swallowed
             self.error = exc
-        finally:
-            self._finished.set()
-        self.done.emit()
+        _report_done(self)
 
     def wait_until_finished(self) -> None:
         """Block until `stop()` has returned, however the wait for it ended.
@@ -105,8 +101,18 @@ class RecorderStopper(QObject):
         self._finished.wait()
 
 
+def _report_done(worker: RecorderStarter | RecorderStopper) -> None:
+    """Worker thread. `done` goes before `_finished` is set: a waiter whose
+    loop quit early lets the worker go as soon as `_finished` is set, and an
+    emit still running then is on a deleted object -- a crash under PySide6."""
+    try:
+        worker.done.emit()
+    finally:
+        worker._finished.set()
+
+
 def wait_for(worker: RecorderStarter | RecorderStopper) -> None:
-    """Run `worker` on the thread pool and this thread's events until it is
+    """Run `worker` on a thread of its own and this thread's events until it is
     done, then raise here whatever it raised there, exactly as the inline
     call would have.
 
@@ -116,10 +122,17 @@ def wait_for(worker: RecorderStarter | RecorderStopper) -> None:
     """
     loop = QEventLoop()
     worker.done.connect(loop.quit)
-    QThreadPool.globalInstance().start(worker.run)
+    # A thread of its own rather than Qt's pool: the pool is a Qt global
+    # that PySide6 tears down after Python has gone, and a Python callable
+    # it still held then crashed snipux on the way out.
+    thread = threading.Thread(target=worker.run, name="snipux-recorder", daemon=True)
+    thread.start()
     loop.exec()
     # Quitting ends the nested loop early, so this is what keeps a file from
     # being moved before it is finished.
     worker.wait_until_finished()
+    # And this keeps the thread from being the last to let go of `worker`,
+    # which would destroy it there while `loop` is still disconnecting from it.
+    thread.join()
     if worker.error is not None:
         raise worker.error

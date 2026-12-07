@@ -9,7 +9,7 @@ bar, which is a test that passes or fails depending on whose desk it runs on.
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from snipux import capture, setup_desktop
 

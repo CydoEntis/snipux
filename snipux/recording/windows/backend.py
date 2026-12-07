@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QCoreApplication, QRectF, QThread
-from PyQt6.QtMultimedia import (
+from PySide6.QtCore import QCoreApplication, QRectF, QThread
+from PySide6.QtMultimedia import (
     QAudioInput,
     QMediaCaptureSession,
     QMediaDevices,
@@ -32,7 +32,7 @@ def _default_microphone() -> QAudioInput:
 
 class WindowsRecorderBackend(RecordingBackend):
     """Qt's `QScreenCapture` + `QMediaRecorder`, per the SNX-118 spike
-    (measured on Windows 11, PyQt6 6.11) and `docs/design/recording.md`'s
+    (measured on Windows 11, Qt 6.11) and `docs/design/recording.md`'s
     ticket 3.
 
     Two genuinely different paths, branching in `start()` on whether `rect`
@@ -142,7 +142,7 @@ class WindowsRecorderBackend(RecordingBackend):
         """MPEG4/H264, explicitly -- not left to default-construct.
 
         This exact combination is what the spike verified plays back with
-        no external ffmpeg, using PyQt6's bundled FFmpeg-backend media
+        no external ffmpeg, using Qt's own bundled FFmpeg-backend media
         plugin. An unset/auto format is how a build would quietly stop
         being the thing the spike actually validated.
         """

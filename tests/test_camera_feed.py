@@ -1,4 +1,4 @@
-from PyQt6.QtTest import QTest
+from PySide6.QtTest import QTest
 
 from app_support import qapp  # noqa: F401
 from camera_fakes import FRONT, USB, plug_in, solid

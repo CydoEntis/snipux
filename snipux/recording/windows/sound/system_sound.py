@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from PyQt6.QtMultimedia import QAudioBufferInput
+from PySide6.QtMultimedia import QAudioBufferInput
 
 from snipux import platform
 from snipux.platform.base.sound import SoundSource

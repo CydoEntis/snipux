@@ -5,9 +5,9 @@ from __future__ import annotations
 import math
 import time
 
-from PyQt6.QtCore import QEvent, QPoint, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QRegion
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QEvent, QPoint, Qt
+from PySide6.QtGui import QColor, QFontMetricsF, QImage, QPainter, QRegion
+from PySide6.QtWidgets import QWidget
 
 from snipux.chooser import Chooser
 from snipux.chooser.menurow import _MenuRow
@@ -364,8 +364,8 @@ class TestTheMenuHonoursTheShortcutsItPrints:
 
     @staticmethod
     def _press(menu, key, text, modifiers=Qt.KeyboardModifier.NoModifier):
-        from PyQt6.QtCore import QEvent
-        from PyQt6.QtGui import QKeyEvent
+        from PySide6.QtCore import QEvent
+        from PySide6.QtGui import QKeyEvent
 
         menu.keyPressEvent(QKeyEvent(QEvent.Type.KeyPress, key, modifiers, text))
 

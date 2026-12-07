@@ -7,7 +7,7 @@ has to give way to every one of them.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint
+from PySide6.QtCore import QPoint
 
 from snipux import design, setup_desktop
 from snipux.overlay.part import OverlayPart

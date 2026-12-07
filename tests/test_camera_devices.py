@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 
-from PyQt6.QtCore import QSize
+from PySide6.QtCore import QSize
 
 from camera_fakes import FRONT, USB
 from snipux.camera.devices import modest_format, pick
