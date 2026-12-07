@@ -252,6 +252,10 @@ class Metric:
     # Annotation defaults
     STEP_D           = 26
     STEP_RING_W      = 2
+    # What a click places: a symbol's square, and a word badge's height
+    # (its width comes from the word, in the font it is drawn in).
+    STAMP_SIDE       = 40
+    STAMP_BADGE_H    = 26
     TEXT_LABEL_RADIUS = 5
     TEXT_LABEL_PAD_V = 3
     TEXT_LABEL_PAD_H = 8
@@ -931,6 +935,7 @@ TOOL_HINTS = {
     "arrow":       "Drag from tail to head",
     "rect":        "Drag to box something in",
     "step":        "Click to drop the next number",
+    "stamp":       "Click to stamp, or drag to size it",
     "text":        "Click, then type into the label",
     "blur":        "Drag over anything private",
     "pixelate":    "Drag over anything private",
@@ -1392,6 +1397,13 @@ class BarMetric:
     MENU_NOTE_GAP    = 2           # spec markup: label to note
     MENU_W_SHAPES    = 186
     MENU_W_REDACT    = 244         # widest: rows carry a security note
+    # The stamp menu: a grid of what each stamp looks like, rather than rows
+    # of names, because the stamp is the thing being chosen.
+    STAMP_CELL_W     = 56          # room for FIXED, the widest badge
+    STAMP_CELL_H     = 40
+    STAMP_CELL_PAD   = 7           # round the stamp drawn in a cell
+    STAMP_COLUMNS    = 3
+    STAMP_GAP        = 2
     MENU_W_STYLE     = 264         # the handoff's 216 read as squished (divergences.md 21)
 
     # The style popover's two rows. The handoff's structure, at roomier sizes
@@ -1643,7 +1655,9 @@ class BarColor:
 # never sorted by use or reordered at runtime: muscle memory is the feature.
 # `shapes` and `redact` are families, and show whichever sibling was used
 # last.
-STILLS_SLOTS = ["pen", "highlighter", "shapes", "step", "text", "redact", "eraser", "eyedropper"]
+STILLS_SLOTS = [
+    "pen", "highlighter", "shapes", "step", "stamp", "text", "redact", "eraser", "eyedropper",
+]
 
 # (tool, label, shortcut): the handoff's four, plus Callout
 # (docs/design/bars/README.md:78: "Rounded-rect, polygon, callout,
@@ -1670,6 +1684,21 @@ REDACTIONS = [
 ]
 BLACKOUT_FILL = "#0b0c09"
 
+# The stamp tool's choices, as its menu lays them out: symbols drawn from
+# paths (`shapes.stampglyphs`), then word badges. (kind, label); a badge's
+# label is the word it says.
+STAMP_SYMBOLS = [
+    ("check", "Check"), ("cross", "Cross"), ("star", "Star"),
+    ("warning", "Warning"), ("question", "Question"), ("info", "Info"),
+    ("heart", "Heart"), ("thumbsup", "Thumbs up"), ("pointer", "Pointer"),
+]
+STAMP_BADGES = [
+    ("new", "NEW"), ("fixed", "FIXED"), ("bug", "BUG"),
+    ("todo", "TODO"), ("ok", "OK"), ("no", "NO"),
+]
+STAMP_KINDS = [kind for kind, _label in STAMP_SYMBOLS + STAMP_BADGES]
+STAMP_DEFAULT = "check"
+
 FAMILIES = {
     "shapes": [tool for tool, _label, _key in SHAPES],
     "redact": [tool for tool, _glyph, _label, _note in REDACTIONS],
@@ -1690,7 +1719,7 @@ TOOL_GLYPHS = {tool: glyph for tool, glyph, _label, _note in REDACTIONS}
 TOOL_NAMES = {
     "pen": "Pen", "highlighter": "Highlighter", "rect": "Rectangle",
     "ellipse": "Ellipse", "line": "Straight line", "arrow": "Arrow",
-    "step": "Numbered step", "text": "Text", "callout": "Callout",
+    "step": "Numbered step", "stamp": "Stamp", "text": "Text", "callout": "Callout",
     "blur": "Blur", "pixelate": "Pixelate", "blackout": "Blackout",
     "spotlight": "Spotlight",
     "eraser": "Eraser", "eyedropper": "Eyedropper",
@@ -1722,7 +1751,7 @@ TOOL_HINTS[SELECT_TOOL] = "Click a mark to move, resize or restyle it"
 SHORTCUTS = {
     "P": "pen", "H": "highlighter",
     **{key: tool for tool, _label, key in SHAPES if key},
-    "S": "step", "T": "text", "E": "eraser", "I": "eyedropper",
+    "S": "step", "K": "stamp", "T": "text", "E": "eraser", "I": "eyedropper",
 }
 
 # The redaction family has one key between its siblings, and it cycles.
@@ -1738,6 +1767,8 @@ STYLE_SECTIONS = {
     "line":        ["color", "dash", "size"],
     "arrow":       ["color", "dash", "size"],
     "step":        ["color", "size"],
+    # Its size is the box it was clicked or dragged to, never a stroke.
+    "stamp":       ["color"],
     "text":        ["color", "size"],
     "callout":     ["color", "fill", "dash", "size"],
     "blur":        ["strength"],
@@ -1765,6 +1796,7 @@ DEFAULT_STYLE = {
     "line":        {"color": "#e3ff4f", "size": 3, "dash": "solid", "fill": "outline"},
     "arrow":       {"color": "#ef4444", "size": 3, "dash": "solid", "fill": "outline"},
     "step":        {"color": "#ef4444", "size": 5, "dash": "solid", "fill": "filled"},
+    "stamp":       {"color": "#22c55e", "size": 5, "dash": "solid", "fill": "filled"},
     "text":        {"color": "#ffffff", "size": 5, "dash": "solid", "fill": "outline"},
     "callout":     {"color": "#ef4444", "size": 3, "dash": "solid", "fill": "outline"},
 }

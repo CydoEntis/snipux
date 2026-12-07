@@ -10,6 +10,7 @@ from .callout import Callout
 from .closeup import CloseUp
 from .lines import Arrow, Line
 from .obscuring import ObscuringShape
+from .stamps import Stamp
 from .strokes import Highlighter, Pen
 
 
@@ -18,6 +19,11 @@ from .strokes import Highlighter, Pen
 # "Drawing": "shapes need > 3px in either axis". Not named in tokens.py: it
 # governs commit-vs-discard at release time, not anything painted.
 DROP_THRESHOLD = 3.0
+
+
+# The smallest stamp a drag places, either way. Below it the drag is taken
+# for a click.
+_STAMP_MIN = 8.0
 
 
 # Dragged corner to corner, so a box too small in both axes was a stray click.
@@ -44,11 +50,17 @@ def finalize_mark(shape: Shape) -> Shape | None:
     For `Callout` that matters: its `start` *is* the tail's own tip, and
     normalising it away would silently move what the mark is pointing at.
 
+    A `Stamp` is the one drag whose stray click is a mark too: a click
+    places it at its default size, centred where it landed, and a drag places
+    it at the dragged size, its box fitted to what it paints.
+
     Every other shape (`Text`, `StepMarker`) has no drag size or corner
     order, so it is returned unchanged.
     """
     if isinstance(shape, (Pen, Highlighter)):
         return shape if len(shape.points) > 1 else None
+    if isinstance(shape, Stamp):
+        return _finalize_stamp(shape)
     if not isinstance(shape, _TWO_POINT):
         return shape
     rect = rect_from_corners(shape.start, shape.end)
@@ -57,3 +69,12 @@ def finalize_mark(shape: Shape) -> Shape | None:
     if isinstance(shape, Rectangle):
         return replace(shape, start=rect.topLeft(), end=rect.bottomRight())
     return shape
+
+
+def _finalize_stamp(shape: Stamp) -> Stamp:
+    # Judged by what it would paint, not by the drag: a long flat drag
+    # would fit a stamp too small to see, and is a click that slipped.
+    painted = shape.painted_rect()
+    if min(painted.width(), painted.height()) <= _STAMP_MIN:
+        return shape.placed()
+    return shape.fitted()

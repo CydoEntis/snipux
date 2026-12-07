@@ -21,6 +21,11 @@ use it; the commit history has the detail.
 - Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
+- **Stamps** (`K`): click to drop a check mark, cross, star, warning sign,
+  question mark, info sign, heart, thumbs up or pointer, or a NEW, FIXED, BUG,
+  TODO, OK or NO badge; drag to make it bigger. Click the Stamp button again to
+  choose which, and Snipux remembers your choice. Works in the image and video
+  editors too.
 
 ### Fixed
 

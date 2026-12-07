@@ -46,6 +46,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Callout: a box with a tail and words in it
 - [x] `done` Spotlight: dim everything but one region
 - [x] `done` Eyedropper: pick a colour off the frozen frame
+- [x] `dev` Stamps: a check, cross, star, warning, question, info, heart, thumbs up
+  or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge, with a click or a drag
 - [ ] `now` Point a callout at something, then place its words (#105)
 - [x] `done` Keep the eyedropper's loupe clear of the bar
 - [x] `declined` Crop as a shape -- it only drew a dashed box; crop by reselecting

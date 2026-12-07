@@ -17,6 +17,7 @@ class Tools(OverlayPart):
         # What Settings says each tool starts with; a no-op unless it has
         # changed since the last window asked (`ToolStyles.configure`).
         self.styles.configure(*setup_desktop.load_style_defaults())
+        self.styles.update("stamp", stamp=setup_desktop.load_last_stamp())
         # Its keys work whether it is open or not.
         self.style_popover = StylePopover(self.styles, window)
         self.style_popover.hide()

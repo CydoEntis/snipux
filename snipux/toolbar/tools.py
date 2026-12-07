@@ -27,7 +27,12 @@ REDACTION_KEY_CODE = getattr(Qt.Key, f"Key_{design.tokens.REDACTION_KEY}")
 FAMILY_TOOLTIP_TAILS = {
     "shapes": "click again for more shapes",
     "redact": "click again to switch",
+    "stamp": "click again to choose one",
 }
+
+# The slots with a menu off them: the families, and the stamp, which is one
+# tool with a choice of what it puts down.
+MENU_SLOTS = (*design.tokens.FAMILIES, "stamp")
 
 
 def _tool_label(tool: str) -> str:

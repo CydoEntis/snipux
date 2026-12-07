@@ -33,6 +33,16 @@ def save_last_tool(tool: str, config_dir: Path | None = None) -> bool:
     return store.write("last_tool", tool, config_dir)
 
 
+def load_last_stamp(config_dir: Path | None = None) -> str:
+    """The stamp picked last, which the stamp tool puts down until another is."""
+    stored = store.read(config_dir).get("last_stamp")
+    return stored if stored in tokens.STAMP_KINDS else tokens.STAMP_DEFAULT
+
+
+def save_last_stamp(kind: str, config_dir: Path | None = None) -> bool:
+    return store.write("last_stamp", kind, config_dir)
+
+
 def load_opening_tool(config_dir: Path | None = None) -> str:
     """The tool the stills bar should arm when it first comes up.
 
