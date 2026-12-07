@@ -34,6 +34,7 @@ from snipux.app.snip.flow import SnipFlow
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.steps.flow import StepsFlow
 from snipux.app.tools import Measuring, ScreenDrawing, TextCopy, ToolScreen
+from snipux.app.tour import Tour
 from snipux.app.transport import Transport
 from snipux.app.tray.clicks import TrayClicks
 from snipux.app.tray.icon import TrayIcon
@@ -87,7 +88,10 @@ class AppController:
         self.pins = Pins()
         self._build_shown_recents()
         self.shortcut = CaptureShortcut(self.notices)
-        self.settings = SettingsWindow(self.shortcut, self._on_settings_saved)
+        self.tour = Tour(is_busy=self._is_snipping)
+        self.settings = SettingsWindow(
+            self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour
+        )
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
         self._build_snipping(
             registry, Screens(monitor_geometries), geometry_provider,
@@ -180,6 +184,7 @@ class AppController:
         self.menu.settings_action.triggered.connect(self.open_settings)
         self.menu.discard_action.triggered.connect(self.recording.discard)
         self.menu.update_action.triggered.connect(self.update_installer.on_menu_item)
+        self.menu.tour_action.triggered.connect(self.show_tour)
         self.menu.report_action.triggered.connect(report_problem)
         self.menu.quit_action.triggered.connect(self.quit)
         self.tray.set_menu(self.menu.qt)
@@ -249,6 +254,9 @@ class AppController:
     def open_settings(self) -> None:
         self.settings.open()
 
+    def show_tour(self) -> None:
+        self.tour.open()
+
     def open_path(self, path: Path) -> None:
         self.editors.open_path(path)
 
@@ -292,8 +300,12 @@ class AppController:
             self.use_tool,
         )
 
-    def run_first_launch_setup(self) -> None:
-        first_launch.set_up_once(self.notices.say)
+    def run_first_launch_setup(self) -> bool:
+        """True on the very first launch."""
+        return first_launch.set_up_once(self.notices.say)
+
+    def show_tour_after_first_launch(self) -> None:
+        self.tour.open_after_first_launch()
 
     def recover_leftover_takes(self) -> None:
         self.leftover_takes.recover()
@@ -349,7 +361,9 @@ class AppController:
         return None
 
     def _ordinary_windows(self) -> list[QWidget]:
-        windows = (self.settings.dialog, self.editors.window, *self.steps.windows)
+        windows = (
+            self.settings.dialog, self.editors.window, self.tour.window, *self.steps.windows
+        )
         return [window for window in windows if window is not None]
 
     def _is_on_screen(self) -> bool:

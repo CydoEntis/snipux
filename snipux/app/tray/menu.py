@@ -35,6 +35,7 @@ class TrayMenu:
         # and all either can do is change this item's text: installing is
         # only ever a click.
         self.update_action = self.qt.addAction("Check for updates")
+        self.tour_action = self.qt.addAction("Show the tour")
         self.report_action = self.qt.addAction("Report a problem...")
         self.quit_action = self.qt.addAction("Quit")
 

@@ -238,6 +238,7 @@ class TestAppControllerTrayMenu:
             "Settings...",
             "Discard recording",
             "Check for updates",
+            "Show the tour",
             "Report a problem...",
             "Quit",
         ]

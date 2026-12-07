@@ -19,3 +19,4 @@ def load_the_windows() -> None:
     import snipux.review  # noqa: F401
     import snipux.scrolling.joining  # noqa: F401
     import snipux.settings  # noqa: F401
+    import snipux.tour  # noqa: F401

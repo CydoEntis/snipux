@@ -361,6 +361,8 @@ def make_controller():
         controller.drawing.close()
         if controller.update_status.window is not None:
             controller.update_status.window.close()
+        if controller.tour.window is not None:
+            controller.tour.window.close()
         if controller.recording.bar.widget is not None:
             controller.recording.bar.widget.close()
         if controller.recording.live.timer is not None:

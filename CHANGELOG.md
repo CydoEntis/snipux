@@ -7,6 +7,10 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Callout.** Press on the thing to point at, drag to where the words should
+  go, and type. The box opens where you let go, looks like a Text label, wraps
+  its words and grows as you type, and its tail can point any way, any length.
+  A click places a box with no tail, and a callout with no words is not kept.
 - The "Copied" and "Saved" notifications show a thumbnail of the snip instead
   of a blue information icon, and other messages show the Snipux logo.
 
@@ -25,6 +29,20 @@ use it; the commit history has the detail.
   screen with a pen, highlighter, arrow, box or ellipse, to point something out
   on a call or in a recording. Marks fade after a few seconds unless you turn
   Fade off. Esc or Done when finished. Give it a shortcut in Settings → Capture.
+- **Hide sensitive in recordings.** The video editor's Hide sensitive button
+  blacks out passwords, keys and card numbers for as long as they are on
+  screen. Each box can be moved, retimed or deleted, and one Ctrl+Z takes them
+  all away.
+- **Stamps** (`K`): click to drop a check mark, cross, star, warning sign,
+  question mark, info sign, heart, thumbs up or pointer, or a NEW, FIXED, BUG,
+  TODO, OK or NO badge; drag to make it bigger. Click the Stamp button again to
+  choose which, and Snipux remembers your choice. Works in the image and video
+  editors too.
+- **Spot the difference.** Ctrl+click two snips in the recents and press
+  Compare: every change from the older one to the newer gets a box, with a count
+  of them, over the newer one or side by side. Edit opens it in the image editor.
+- **A short tour** the first time Snipux starts: six pages that show your
+  shortcuts. See it again with **Show the tour** in the tray menu or Settings.
 
 ### Fixed
 

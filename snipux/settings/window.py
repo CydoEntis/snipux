@@ -51,6 +51,7 @@ class SettingsWindow(WinWindow):
         config_dir: Path | None = None,
         on_saved: Callable[[], None] | None = None,
         on_report_problem: Callable[[], None] | None = None,
+        on_show_tour: Callable[[], None] | None = None,
     ):
         super().__init__(
             "Snipux Settings",
@@ -59,9 +60,13 @@ class SettingsWindow(WinWindow):
         )
         self._on_saved = on_saved
         self._on_report_problem = on_report_problem
-        self.nav = NavRail(can_report=on_report_problem is not None)
+        self.nav = NavRail(
+            can_report=on_report_problem is not None, can_tour=on_show_tour is not None
+        )
         self.nav.pageChosen.connect(self._show_pane)
         self.nav.reportRequested.connect(self._report_problem)
+        if on_show_tour is not None:
+            self.nav.tourRequested.connect(on_show_tour)
 
         body = QHBoxLayout(self.body)
         body.setContentsMargins(0, 0, 0, 0)

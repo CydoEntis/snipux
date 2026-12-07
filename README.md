@@ -54,8 +54,8 @@ free, on Linux too — and a slightly better one back on Windows.
   picture.
 - **Draw on screen** — point something out on a call or in a recording with a
   pen, highlighter, arrow or box that fades after a few seconds.
-- **Measure the screen**, put a picture on a **backdrop**, and **search, join and
-  drag out** what you recently copied and saved.
+- **Measure the screen**, put a picture on a **backdrop**, and **search, join,
+  compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.
@@ -523,6 +523,9 @@ Snipux runs resident in the background (with a tray icon, where one is
 available) so the shortcut reaches an already-warm process instead of paying
 startup cost on every snip.
 
+The first time it starts, a short tour shows the shortcuts you have. See it
+again any time with **Show the tour** in the tray menu or in Settings.
+
 1. **Press Ctrl+Alt+S.** The whole virtual desktop freezes into a full-screen
    overlay. This single frozen frame is what selection and annotation both work
    against, which is why the flow is identical on Wayland and X11.
@@ -676,7 +679,7 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Shift+L` | Loop the trimmed range |
 | `Ctrl+S` | Export |
 | `Ctrl+C` | Copy the file |
-| `Esc` | Close an open menu, or drop a cut you have only started |
+| `Esc` | Close an open menu, drop a cut you have only started, or stop Hide sensitive |
 
 **Export formats:**
 
@@ -701,6 +704,14 @@ What you draw is on the whole clip unless you say otherwise: select a mark
 comes and goes, or drag the ends of its bar under the timeline. It is in
 everything you export.
 
+**Hide sensitive** reads the recording and puts a black box over every
+password, key and card number for as long as it is on screen, the same things
+it finds in a screenshot (and your own hide list). It needs the same text
+recognition: Windows' own, or a system `tesseract` on Linux; without it the
+button is greyed and says what to install. The boxes are ordinary marks: move,
+resize or delete any of them, change when it shows, or take them all away with
+one `Ctrl+Z`.
+
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.
 
@@ -724,8 +735,9 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
 | `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
+| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it. Click its button again to choose which |
 | `T` | Text | Click, then type into the label |
-| `C` | Callout | Drag from the thing it points to, then type |
+| `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
 | `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
 | | Pixelate | The same, in blocks |
 | | Blackout | Covers it completely: nothing underneath is left to recover |
