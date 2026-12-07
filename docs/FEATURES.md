@@ -100,6 +100,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring and recording steps (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
 - [x] `done` Fast shortcut handoff to the running instance
+- [x] `dev` A short tour on the first launch that shows the shortcuts you have;
+      again from the tray or Settings
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`
 - [x] `done` Crash log instead of a silent exit
