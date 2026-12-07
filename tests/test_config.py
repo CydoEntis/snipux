@@ -997,7 +997,7 @@ class TestAFileEditedByHand:
         "hints_enabled", "instant_saves", "integration_revision",
         "integration_target", "last_region", "last_tool", "recent_captures",
         "recording_after", "recording_audio", "recording_clicks", "recording_draw_cursor",
-        "recording_keys",
+        "recording_keys", "recording_camera", "camera_bubble_size", "camera_mirror",
         "recording_filename_pattern", "recording_folder",
         "recording_frame_rate", "remember_tool", "reuse_last_region",
         "save_folder", "setup_complete", "shortcut", "tool_defaults",

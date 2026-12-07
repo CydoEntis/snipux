@@ -519,7 +519,7 @@ class TestStartingUp:
     """What is left out of it: the tray is up before any of these is loaded."""
 
     LATER = (
-        "snipux.annotate", "snipux.app.updating.window", "snipux.editor",
+        "snipux.annotate", "snipux.app.updating.window", "snipux.camera", "snipux.editor",
         "snipux.overlay", "snipux.player",
         "snipux.review", "snipux.scrolling.joining", "snipux.settings",
         "snipux.shapes", "snipux.toolbar",

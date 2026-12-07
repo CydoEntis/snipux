@@ -9,6 +9,7 @@ from PyQt6.QtCore import QRect
 from snipux import design, platform
 from snipux.app.recorder.audio import AudioChoice
 from snipux.app.recorder.bar import BarHost
+from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.state import RecordingState
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.flowbars import FlowMenu, MenuReopenGuard
@@ -26,15 +27,17 @@ class BarMenus:
         bar: BarHost,
         overlay: OpenOverlay,
         audio: AudioChoice,
+        camera: CameraBubbleHost,
     ):
         self._state = state
         self._bar = bar
         self._overlay = overlay
         self._audio = audio
+        self._camera = camera
         # The open dropdown, held so Python does not collect a parentless
         # popup out from under the user mid-choice.
         self._menu: FlowMenu | None = None
-        # One guard for all three: it blocks only the control the pointer is
+        # One guard for them all: it blocks only the control the pointer is
         # over, so clicking Audio while Delay is open still swaps them in one
         # press.
         self._guard = MenuReopenGuard()
@@ -81,6 +84,21 @@ class BarMenus:
             design.tokens.FlowMetric.MENU_W_AUDIO, self._choose_audio,
         )
 
+    def open_camera(self) -> None:
+        """No camera, or one of those there are. Where there are none the
+        menu says so rather than offering only "Off"."""
+        if self._bar.widget is None:
+            return
+        rows = [("", "Off", "No camera in the recording", "", "")]
+        rows += [(found.id, found.name, "", "", "") for found in self._camera.cameras()]
+        if len(rows) == 1:
+            rows.append(("none", "No camera found", "", "", "Connect a camera to use one"))
+        width = FlowMenu.fitting_width(rows, design.tokens.FlowMetric.MENU_W_AUDIO)
+        self._open(
+            self._bar.widget.camera_control(), rows, self._camera.chosen(), width,
+            self._choose_camera, footnote=_camera_footnote(),
+        )
+
     def _open(
         self,
         control,
@@ -88,12 +106,13 @@ class BarMenus:
         current: str,
         width: int,
         choose: Callable[[str], None],
+        footnote: str = "",
     ) -> None:
         if self._guard.blocks_reopen(control):
             # The press that dismissed this menu, arriving at the
             # control underneath. See MenuReopenGuard.
             return
-        menu = FlowMenu(rows, current, width, guard=self._guard)
+        menu = FlowMenu(rows, current, width, footnote=footnote, guard=self._guard)
         menu.glass.set_host(self._overlay.window)
         menu.chosen.connect(choose)
         # Clear of the region being recorded -- the one thing on screen the
@@ -123,3 +142,19 @@ class BarMenus:
         self._audio.choose(value)
         if self._bar.widget is not None:
             self._bar.widget.set_audio(value)
+
+    def _choose_camera(self, value: str) -> None:
+        """Shown at once while a recording is armed, so it can be put where
+        it should be before anything is filmed."""
+        self._camera.choose(value)
+        if self._state.armed is not None:
+            self._camera.show_for(self._state.armed.rect)
+
+
+def _camera_footnote() -> str:
+    if platform.current.places_windows():
+        return ""
+    # Wayland lets a program neither place its own window nor keep it on
+    # top: said here, where the camera is turned on, rather than left for
+    # the user to find out from a recording.
+    return "This desktop puts the camera where it likes and may cover it. Drag it into place."

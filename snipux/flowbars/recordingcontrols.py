@@ -118,6 +118,12 @@ class RecordingControls(QWidget):
         self._audio.set_notch(True)
         self._layout.addWidget(self._audio)
 
+        # The camera bubble, the same shape as audio: a glyph that says on
+        # or off, a notch, and the camera's name in the tooltip.
+        self._camera = _IconButton("camcorderOff", self)
+        self._camera.set_notch(True)
+        self._layout.addWidget(self._camera)
+
         self._delay = _DelayButton(self)
         self._delay.set_notch(True)
         self._layout.addWidget(self._delay)
@@ -167,6 +173,7 @@ class RecordingControls(QWidget):
             "middle": {
                 "destination": self._destination_chip,
                 "audio": self._audio,
+                "camera": self._camera,
                 "delay": self._delay,
                 "summary": self._summary,
             },

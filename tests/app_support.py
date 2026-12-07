@@ -362,6 +362,7 @@ def make_controller():
             controller.update_status.window.close()
         if controller.recording.bar.widget is not None:
             controller.recording.bar.widget.close()
+        controller.recording.camera.close()
         if controller.recording.live.timer is not None:
             controller.recording.live.timer.stop()
         controller.tray.qt.hide()

@@ -2003,3 +2003,10 @@ WATERMARK_FONT_DEFAULT_LABEL = "Default (app font)"
 
 # The ring round a click in a recording. Sizes are times the usual radius.
 CLICK_RING_SIZES = [("small", "Small", 0.65), ("medium", "Medium", 1.0), ("large", "Large", 1.6)]
+
+
+# The camera bubble in a recording: (id, label, diameter in logical pixels).
+# Small is still a face you can read at 1080p; large is about a fifth of the
+# height of a 1080p screen, past which it hides what is being recorded.
+CAMERA_BUBBLE_SIZES = [("small", "Small", 128), ("medium", "Medium", 184), ("large", "Large", 256)]
+CAMERA_BUBBLE_SIZE_DEFAULT = "medium"
