@@ -8,9 +8,11 @@ import subprocess
 from pathlib import Path
 
 from ..config import human_shortcut, normalise_shortcut
+from ..i18n import tr
 from .actions import SNIP, ShortcutAction, bound_after, load_action_shortcut
 from .conflicts import MEDIA_KEYS_SCHEMA, find_shortcut_conflicts_named
 from .launcher import shell_argument
+from .reports import NOTE, Bound
 
 # The snip shortcut's own, by name.
 SLOT_PATH = SNIP.gnome_slot
@@ -112,16 +114,14 @@ def bind_gnome_shortcut(
         shortcut = load_action_shortcut(action)
     if shortcut is None:
         return unbind_gnome_shortcut(action=action)
-    by_hand = (
-        f"cannot bind {human_shortcut(shortcut)} automatically. "
-        "See docs/gnome-shortcut.md to bind it by hand."
-    )
-
+    by_hand = _by_hand(shortcut)
     if shutil.which("gsettings") is None:
-        return f"Note: gsettings not found -- {by_hand}"
+        return NOTE + tr("gsettings not found -- {by_hand}", by_hand=by_hand)
     current = _read_keybindings()
     if current is None:
-        return f"Note: could not read GNOME's custom-keybindings list -- {by_hand}"
+        return NOTE + tr(
+            "could not read GNOME's custom-keybindings list -- {by_hand}", by_hand=by_hand
+        )
     refusal = _refusal(shortcut, action)
     if refusal is not None:
         return refusal
@@ -134,8 +134,21 @@ def bind_gnome_shortcut(
         ("set", slot_schema, "command", _gsettings_string(launcher_cmd)),
         ("set", slot_schema, "binding", to_gsettings(shortcut)),
     ):
-        return f"Note: setting the GNOME {action.noun} failed -- {by_hand}"
-    return f"Bound {human_shortcut(shortcut)} to run: {launcher_cmd}"
+        return NOTE + tr(
+            "setting the GNOME {shortcut} failed -- {by_hand}",
+            shortcut=action.label, by_hand=by_hand,
+        )
+    return Bound(tr(
+        "Bound {keys} to run: {command}", keys=human_shortcut(shortcut), command=launcher_cmd
+    ))
+
+
+def _by_hand(shortcut: str) -> str:
+    return tr(
+        "cannot bind {keys} automatically. "
+        "See docs/gnome-shortcut.md to bind it by hand.",
+        keys=human_shortcut(shortcut),
+    )
 
 
 def _refusal(shortcut: str, action: ShortcutAction) -> str | None:
@@ -154,9 +167,10 @@ def _refusal(shortcut: str, action: ShortcutAction) -> str | None:
     conflicts = find_shortcut_conflicts_named(shortcut, ignoring=ours)
     if not conflicts:
         return None
-    return (
-        f"{human_shortcut(shortcut)} is already {conflicts[0][1]}; "
-        f"Snipux left it unchanged and the {action.noun} was not bound."
+    return tr(
+        "{keys} is already {holder}; "
+        "Snipux left it unchanged and the {shortcut} was not bound.",
+        keys=human_shortcut(shortcut), holder=conflicts[0][1], shortcut=action.label,
     )
 
 
@@ -206,24 +220,29 @@ def unbind_gnome_shortcut(*, action: ShortcutAction = SNIP) -> str:
     here, not errors.
     """
     if shutil.which("gsettings") is None:
-        return f"Note: gsettings not found -- nothing to remove for the Snipux {action.noun}."
+        return NOTE + tr(
+            "gsettings not found -- nothing to remove for the Snipux {shortcut}.",
+            shortcut=action.label,
+        )
 
     current = _read_keybindings()
     if current is None:
-        return (
-            "Note: could not read GNOME's custom-keybindings list -- cannot "
-            f"remove the Snipux {action.noun} automatically. See "
-            "docs/gnome-shortcut.md to remove it by hand."
+        return NOTE + tr(
+            "could not read GNOME's custom-keybindings list -- cannot "
+            "remove the Snipux {shortcut} automatically. See "
+            "docs/gnome-shortcut.md to remove it by hand.",
+            shortcut=action.label,
         )
     if f"'{action.gnome_slot}'" not in current:
-        return f"The Snipux {action.noun} was not set -- nothing to remove."
+        return tr("The Snipux {shortcut} was not set -- nothing to remove.", shortcut=action.label)
 
     if not _gsettings(
         ("set", MEDIA_KEYS_SCHEMA, "custom-keybindings", remove_slot(current, action.gnome_slot)),
         ("reset-recursively", _slot_schema(action)),
     ):
-        return (
-            f"Note: removing the GNOME {action.noun} failed. See "
-            "docs/gnome-shortcut.md to remove it by hand."
+        return NOTE + tr(
+            "removing the GNOME {shortcut} failed. See "
+            "docs/gnome-shortcut.md to remove it by hand.",
+            shortcut=action.label,
         )
-    return f"Removed the Snipux {action.noun}."
+    return tr("Removed the Snipux {shortcut}.", shortcut=action.label)

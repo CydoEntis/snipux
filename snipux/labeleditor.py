@@ -13,6 +13,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QLineEdit
 
 from snipux import design
+from snipux.i18n import tr
 from snipux.marks import MarkStore
 from snipux.shapes import Callout, Text
 
@@ -188,7 +189,7 @@ class TextLabelEditor(QObject):
             self._field = LabelLineEdit(self.parent())
             # Grey hint text, not a seeded value -- `commit`'s own emptiness
             # guard is what makes a label nobody typed into cost nothing.
-            self._field.setPlaceholderText("Label")
+            self._field.setPlaceholderText(tr("Label"))
             self._field.hide()
             self._field.editingFinished.connect(self.commit)
             self._field.textChanged.connect(self.changed)

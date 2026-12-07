@@ -43,6 +43,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QImage
 
 from snipux.sensitive import RecognitionFailed, RecognizedWord
+from snipux.i18n import tr
 
 # `OcrEngine.MaxImageDimension`: the engine refuses anything larger.
 MAX_DIMENSION = 10000
@@ -151,11 +152,13 @@ def recognize(image: QImage, *, runner=None, timeout: float = TIMEOUT_SECONDS) -
             _write(image, scale, path)
         code, stdout = run(_command_for(paths), timeout)
     except subprocess.TimeoutExpired as exc:
-        raise RecognitionFailed(
-            f"text recognition took longer than {timeout:g} seconds"
-        ) from exc
+        raise RecognitionFailed(tr(
+            "text recognition took longer than {seconds} seconds", seconds=f"{timeout:g}"
+        )) from exc
     except (OSError, subprocess.SubprocessError) as exc:
-        raise RecognitionFailed(f"text recognition could not start ({exc})") from exc
+        raise RecognitionFailed(
+            tr("text recognition could not start ({problem})", problem=exc)
+        ) from exc
     finally:
         for path in paths:
             try:
@@ -164,9 +167,11 @@ def recognize(image: QImage, *, runner=None, timeout: float = TIMEOUT_SECONDS) -
                 pass
 
     if code == NO_LANGUAGE_EXIT_CODE:
-        raise RecognitionFailed("Windows has no text recognition language installed")
+        raise RecognitionFailed(tr("Windows has no text recognition language installed"))
     if code != 0:
-        raise RecognitionFailed(f"text recognition failed (PowerShell exit code {code})")
+        raise RecognitionFailed(tr(
+            "text recognition failed (PowerShell exit code {code})", code=code
+        ))
     return _parse(stdout, scales)
 
 
@@ -180,9 +185,7 @@ def _write(image: QImage, scale: float, path: str) -> None:
     # BMP rather than PNG: this file lives for one call, and encoding a
     # full-desktop PNG would cost more than the recognition itself.
     if not sent.save(path, "BMP"):
-        raise RecognitionFailed(
-            "the snip could not be written out for text recognition"
-        )
+        raise RecognitionFailed(tr("the snip could not be written out for text recognition"))
 
 
 def _scales_for(width: int, height: int) -> list[float]:

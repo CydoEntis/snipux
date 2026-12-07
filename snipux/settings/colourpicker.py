@@ -16,7 +16,7 @@ def _swatch_name(colour: str) -> str:
     """The swatch's own name for `colour`, or the hex where it has none."""
     for name, hex_colour in tokens.SETTINGS_SWATCHES:
         if hex_colour == colour:
-            return name
+            return tokens.colour_name(name)
     return colour.upper()
 
 

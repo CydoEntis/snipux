@@ -14,6 +14,7 @@ from PySide6.QtCore import QRect, QRectF
 from PySide6.QtGui import QImage
 
 from snipux import output, setup_desktop
+from snipux.i18n import tr
 from snipux.overlay.part import OverlayPart
 from snipux.shapes import render_selection
 
@@ -71,7 +72,7 @@ class Delivery(OverlayPart):
         """Put the snip on the clipboard, with the marks present right now."""
         image = self.rendered_image()
         output.copy_image_to_clipboard(image)
-        self.window.notices.say("copy", "Copied to clipboard")
+        self.window.notices.say("copy", tr("Copied to clipboard"))
         self._report(image, None)
 
     def save(self) -> Path | None:
@@ -90,10 +91,12 @@ class Delivery(OverlayPart):
         except OSError as exc:
             output.copy_image_to_clipboard(image)
             self.save_error = str(exc)
-            self.window.notices.say("save", f"Could not save: {exc}")
+            self.window.notices.say("save", tr("Could not save: {reason}", reason=exc))
             self._report(image, None)
             return None
-        self.window.notices.say("save", f"Saved to {output.display_path(directory)}")
+        self.window.notices.say(
+            "save", tr("Saved to {folder}", folder=output.display_path(directory))
+        )
         self._report(image, path)
         return path
 

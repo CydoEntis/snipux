@@ -15,6 +15,7 @@ from PySide6.QtMultimedia import (
 )
 
 from snipux import platform
+from snipux.i18n import tr
 
 from . import stopping
 from ..backend import RecordingBackend
@@ -173,7 +174,7 @@ class WindowsRecorderBackend(RecordingBackend):
             )
         audio_input = self._audio_input_factory()
         if audio_input.device().isNull():
-            raise RuntimeError("qt-native: no microphone to record from")
+            raise RuntimeError("qt-native: " + tr("no microphone to record from"))
         return Audio(microphone=audio_input)
 
     def start(self, rect: QRectF | None, path: str) -> str:
@@ -283,10 +284,11 @@ class WindowsRecorderBackend(RecordingBackend):
         if app is None:
             return True
         if not stopping.reached_stopped(app, recorder, self._stop_timeout_seconds):
-            self._errors.append(
+            self._errors.append(tr(
                 "the recorder had not finished writing the file after "
-                f"{self._stop_timeout_seconds:g}s, so the recording may be incomplete"
-            )
+                "{seconds}s, so the recording may be incomplete",
+                seconds=f"{self._stop_timeout_seconds:g}",
+            ))
             return False
         if not keep_file or self._errors:
             # A file about to be deleted need not be whole. And where the
@@ -296,8 +298,8 @@ class WindowsRecorderBackend(RecordingBackend):
         if not stopping.became_whole(
             app, lambda: self._finalised_check(self._path), self._finalise_timeout_seconds
         ):
-            self._errors.append(
+            self._errors.append(tr(
                 "the recorder stopped without finishing the file, so the "
                 "recording will not play"
-            )
+            ))
         return True

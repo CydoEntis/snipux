@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 
 
 class Pane(QWidget):
@@ -51,9 +52,10 @@ class Pane(QWidget):
         return ""
 
     def cannot_write(self) -> str:
-        return (
-            f"Snipux could not write to {setup_desktop.config_path(self._config_dir)}.\n\n"
-            "Check the folder still exists and is writable, then try again."
+        return tr(
+            "Snipux could not write to {path}.\n\n"
+            "Check the folder still exists and is writable, then try again.",
+            path=setup_desktop.config_path(self._config_dir),
         )
 
     def _fill(self, *widgets: QWidget | None) -> None:

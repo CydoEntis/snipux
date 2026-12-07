@@ -7,6 +7,7 @@ from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import design, glass
+from snipux.i18n import tr
 from snipux.marks import ToolStyle
 
 from .buttons import _Divider, _IconButton
@@ -135,7 +136,7 @@ class FloatingBar(DraggableChrome):
         self._action: _SplitAction | None = None
         self._crop_button: _IconButton | None = None
         if self._trailing == "crop":
-            self._crop_button = _IconButton("crop", "Crop — keep part of the picture")
+            self._crop_button = _IconButton("crop", tr("Crop — keep part of the picture"))
             self._crop_button.clicked.connect(self.cropRequested)
             layout.addWidget(self._crop_button)
         else:
@@ -199,12 +200,12 @@ class FloatingBar(DraggableChrome):
         it was a button pressed far less often than the tools it was widening
         the bar for.
         """
-        self._undo_button = _IconButton("undo", f"Undo — {self.UNDO_SHORTCUT}")
+        self._undo_button = _IconButton("undo", tr("Undo — {key}", key=self.UNDO_SHORTCUT))
         self._undo_button.clicked.connect(self.undoRequested)
         self._undo_button.setEnabled(False)
         layout.addWidget(self._undo_button)
 
-        self._redo_button = _IconButton("redo", f"Redo — {self.REDO_SHORTCUT}")
+        self._redo_button = _IconButton("redo", tr("Redo — {key}", key=self.REDO_SHORTCUT))
         self._redo_button.clicked.connect(self.redoRequested)
         self._redo_button.setEnabled(False)
         if self._trailing == "crop":
@@ -214,7 +215,7 @@ class FloatingBar(DraggableChrome):
 
         self._clear_button = _IconButton(
             "trash",
-            "Clear ink",
+            tr("Clear ink"),
             hover_bg=design.bar_color("DANGER_BG"),
             hover_color=design.bar_color("DANGER_FG"),
         )
@@ -295,7 +296,7 @@ class FloatingBar(DraggableChrome):
     # -- capture mode ----------------------------------------------------
 
     def set_capture_mode(self, label: str) -> None:
-        """Update the chip's own label to `label`, and re-centre the bar for
+        """Update the chip's own label to the mode `label`, and re-centre the bar for
         its new width.
 
         SNX-68: `_PillButton.sizeHint` (SNX-59) already measures the new
@@ -306,7 +307,7 @@ class FloatingBar(DraggableChrome):
         resize when `reposition` was never called at all -- a bare
         `FloatingBar()` with no selection yet.
         """
-        self._chip.set_text(label)
+        self._chip.set_text(design.tokens.mode_label(label))
         if not self.place_again():
             self.resize(self.sizeHint())
 

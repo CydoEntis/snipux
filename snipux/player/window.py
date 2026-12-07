@@ -32,6 +32,7 @@ from .silence import CuttingSilence
 from .timeline import TimelinePanel
 from .trimming import Trimming
 from .trimsteps import TrimHistory
+from ..i18n import tr
 
 _M = tokens.PlayerMetric
 
@@ -61,7 +62,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
     ):
         path = Path(path) if path is not None else None
         super().__init__(
-            path.name if path is not None else "Video Editor",
+            path.name if path is not None else tr("Video Editor"),
             size=_M.WINDOW_MIN,
             parent=parent,
         )
@@ -93,8 +94,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
         outer.addWidget(self._pages)
         self._empty = EmptyState(
             "camcorder",
-            "Open a recording to trim",
-            "Play it back, cut the start and the end, drop the sound, and export it.",
+            tr("Open a recording to trim"),
+            tr("Play it back, cut the start and the end, drop the sound, and export it."),
         )
         self._empty.openRequested.connect(self.choose_file)
         self._pages.addWidget(self._empty)
@@ -391,7 +392,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _sync_chrome(self) -> None:
         if self.path is None:
             self.set_detail("")
-            self.status.say_plainly("No recording open")
+            self.status.say_plainly(tr("No recording open"))
             return
         self.set_detail(title_detail(self.edit, self.canvas.kept_size))
         self.pending_label.show_edit(self.edit)

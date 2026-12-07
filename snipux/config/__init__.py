@@ -63,6 +63,7 @@ from .interface import (
     save_hints_enabled,
     save_recents_style,
 )
+from .language import load_language, save_language
 from .optional_shortcut import is_shortcut_off
 from .record_shortcut import (
     DEFAULT_RECORD_SHORTCUT,

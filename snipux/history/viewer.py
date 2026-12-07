@@ -7,6 +7,7 @@ from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import AccentButton, SecondaryButton, scrollbar_style, ui_font
 from .actions import Action, actions_for
 from .bigpicture import BigPicture
@@ -29,8 +30,8 @@ class Viewer(QWidget):
         self.entry: Entry | None = None
         self.buttons: dict[Action, QPushButton] = {}
         self._body: QWidget | None = None
-        self.before_button = self._step_button("‹", "Previous", -1)
-        self.after_button = self._step_button("›", "Next", 1)
+        self.before_button = self._step_button("‹", tr("Previous"), -1)
+        self.after_button = self._step_button("›", tr("Next"), 1)
         self._title = _label(14.0, 600, tokens.Win.TEXT_PRIMARY)
         self._caption = _label(12.0, 400, tokens.Win.TEXT_SECONDARY)
         self._row = QHBoxLayout()
@@ -103,7 +104,7 @@ class Viewer(QWidget):
 
     def _action_button(self, action: Action) -> QPushButton:
         kind = AccentButton if action is Action.COPY else SecondaryButton
-        button = kind(action.value)
+        button = kind(action.label)
         button.setProperty("action", action)
         button.clicked.connect(self._on_button)
         return button

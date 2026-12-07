@@ -9,6 +9,7 @@ from PySide6.QtGui import QImage
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 
 
 def display_path(path: Path | None) -> str:
@@ -24,7 +25,7 @@ def display_path(path: Path | None) -> str:
     the prefix has to use.
     """
     if path is None:
-        return "Not saved to disk"
+        return tr("Not saved to disk")
     try:
         return f"~{os.sep}{Path(path).relative_to(Path.home())}"
     except ValueError:
@@ -125,7 +126,7 @@ def write_image(image: QImage, path: Path) -> None:
         # the user -- `review` already checks the same boolean for its
         # own writes.
         if not image.save(str(part), "PNG"):
-            raise OSError(f"could not write {path}")
+            raise OSError(tr("could not write {path}", path=path))
         os.replace(part, path)
     except OSError:
         try:

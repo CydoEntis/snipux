@@ -18,6 +18,7 @@ from PySide6.QtGui import QImage, QMouseEvent, QPainter
 from PySide6.QtWidgets import QMenu, QWidget
 
 from snipux.design import tokens
+from snipux.i18n import tr
 
 from .painting import paint_bubble
 
@@ -45,8 +46,8 @@ class CameraBubble(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setWindowTitle("Snipux camera")
-        self.setToolTip("Drag to move. Right-click for size.")
+        self.setWindowTitle(tr("Snipux camera"))
+        self.setToolTip(tr("Drag to move. Right-click for size."))
         self.setCursor(Qt.CursorShape.SizeAllCursor)
         self._image: QImage | None = None
         self._mirrored = mirrored
@@ -126,12 +127,12 @@ class CameraBubble(QWidget):
                 lambda _checked, chosen=identifier: self.size_chosen.emit(chosen)
             )
         menu.addSeparator()
-        mirror = menu.addAction("Mirror")
+        mirror = menu.addAction(tr("Mirror"))
         mirror.setCheckable(True)
         mirror.setChecked(self._mirrored)
         mirror.triggered.connect(self.mirror_toggled)
         menu.addSeparator()
-        menu.addAction("Turn off camera", self.turned_off.emit)
+        menu.addAction(tr("Turn off camera"), self.turned_off.emit)
         return menu
 
 

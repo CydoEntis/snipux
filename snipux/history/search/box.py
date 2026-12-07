@@ -7,6 +7,7 @@ from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QLineEdit, QWidget
 
 from ...design import tokens
+from ...i18n import tr
 from ...winchrome import ui_font
 from ..metrics import SEARCH_H
 
@@ -20,8 +21,8 @@ class SearchBox(QLineEdit):
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
-        self.setPlaceholderText("Search")
-        self.setAccessibleName("Search recents")
+        self.setPlaceholderText(tr("Search"))
+        self.setAccessibleName(tr("Search recents"))
         self.setFixedHeight(SEARCH_H)
         self.setFont(ui_font(13.0, 400))
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)

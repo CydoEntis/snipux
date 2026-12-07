@@ -10,6 +10,7 @@ from PySide6.QtGui import QColor, QImage, QKeyEvent, QKeySequence, QMouseEvent, 
 from PySide6.QtWidgets import QStackedLayout, QWidget
 
 from .. import output, platform
+from ..i18n import tr
 from .actions import Action
 from .combining import CombinePage, Picked, PickedBar
 from .comparing import ComparePage
@@ -51,7 +52,7 @@ class RecentsOverlay(QWidget):
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setWindowTitle("Snipux history")
+        self.setWindowTitle(tr("Snipux history"))
         # Before the native window exists. Only where a desktop would
         # otherwise grow it into place over what it covers.
         platform.current.skip_map_animation(self)
@@ -133,7 +134,9 @@ class RecentsOverlay(QWidget):
     def _said_of_nothing(self, wanted: str) -> str:
         if not wanted.strip():
             return EMPTY
-        return READING if self._words.is_reading else f"Nothing has “{wanted.strip()}” in it."
+        if self._words.is_reading:
+            return READING
+        return tr("Nothing has “{wanted}” in it.", wanted=wanted.strip())
 
     def _on_search(self, wanted: str) -> None:
         if wanted.strip():

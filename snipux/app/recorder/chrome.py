@@ -13,10 +13,11 @@ from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.placement import screen_for
 from snipux.app.screens import Screens
 from snipux.flowbars import RegionFrame
+from snipux.i18n import tr
 
 # What the pill reads between the Start press and the recorder actually
 # running. Not a clock: see `RecordingChrome._say_starting`.
-_STARTING_LABEL = "Starting"
+_STARTING_LABEL = tr("Starting")
 
 # How long to let the recording outline reach the screen before starting
 # the backend anyway. It normally needs a frame or two; this only has to
@@ -137,14 +138,14 @@ class RecordingChrome:
         anything about it, so the one thing that cannot be worked out by
         looking is said out loud, once, naming the shortcut the user has."""
         why = (
-            "the bar is hidden because it would be in the recording"
+            tr("the bar is hidden because it would be in the recording")
             if platform.current.places_windows()
-            else "this desktop won't let Snipux keep a bar out of the recording"
+            else tr("this desktop won't let Snipux keep a bar out of the recording")
         )
-        self._notices.say(
-            f"Recording. Press {setup_desktop.load_shortcut()} or use the tray "
-            f"to stop -- {why}."
-        )
+        self._notices.say(tr(
+            "Recording. Press {shortcut} or use the tray to stop -- {why}.",
+            shortcut=setup_desktop.load_shortcut(), why=why,
+        ))
 
     def _wait_until_painted(self, rect: QRectF | None) -> None:
         """Showing a window maps it; it does not paint it. Both happen when

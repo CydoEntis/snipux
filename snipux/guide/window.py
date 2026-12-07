@@ -9,6 +9,7 @@ from PySide6.QtGui import QImage, QKeySequence, QShortcut
 from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox, QScrollArea, QVBoxLayout, QWidget
 
 from ..design import tokens
+from ..i18n import ntr, tr
 from ..winchrome import AccentButton, SecondaryButton, WinWindow, ui_font
 from . import document
 from .fields import line_field
@@ -25,7 +26,7 @@ class GuideWindow(WinWindow):
 
     def __init__(self, guide: Guide, folder: Path):
         """`folder` is where saving it starts from."""
-        super().__init__("How-to guide", size=_SIZE)
+        super().__init__(tr("How-to guide"), size=_SIZE)
         self.guide = guide
         self._folder = folder
         self._is_saved = False
@@ -42,7 +43,7 @@ class GuideWindow(WinWindow):
         self._column = QVBoxLayout(page)
         self._column.setContentsMargins(_PAD, _PAD, _PAD, _PAD)
         self._column.setSpacing(_GAP)
-        self.title_field = line_field("What this is a guide to", 20.0)
+        self.title_field = line_field(tr("What this is a guide to"), 20.0)
         self.title_field.setText(self.guide.title)
         self.title_field.textEdited.connect(self._on_title)
         self._column.addWidget(self.title_field)
@@ -61,9 +62,9 @@ class GuideWindow(WinWindow):
         self._said.setFont(ui_font(12.0, 400))
         self._said.setStyleSheet(f"color: {tokens.Win.TEXT_MUTED}; background: transparent;")
         self.footer_left.addWidget(self._said)
-        self.copy_button = SecondaryButton("Copy as picture")
+        self.copy_button = SecondaryButton(tr("Copy as picture"))
         self.copy_button.clicked.connect(self._on_copy)
-        self.save_button = AccentButton("Save…")
+        self.save_button = AccentButton(tr("Save…"))
         self.save_button.clicked.connect(self.save)
         for button in (self.copy_button, self.save_button):
             self.footer_right.addWidget(button)
@@ -83,7 +84,7 @@ class GuideWindow(WinWindow):
             row.moved.connect(self._on_moved)
             row.removed.connect(self._on_removed)
             self._column.insertWidget(place + 1, row)
-        self._said.setText(f"{count} step{'' if count == 1 else 's'}")
+        self._said.setText(ntr("{n} step", "{n} steps", count))
         for button in (self.copy_button, self.save_button):
             button.setEnabled(count > 0)
 
@@ -113,7 +114,7 @@ class GuideWindow(WinWindow):
         if not self.guide.steps:
             return False
         name, _filter = QFileDialog.getSaveFileName(
-            self, "Save guide", str(self._folder / f"{self._name()}.html"), document.FILTERS
+            self, tr("Save guide"), str(self._folder / f"{self._name()}.html"), document.FILTERS
         )
         if not name:
             return False
@@ -121,7 +122,9 @@ class GuideWindow(WinWindow):
         try:
             document.write(self.guide, path)
         except OSError as problem:
-            QMessageBox.warning(self, "Snipux", f"Could not save the guide: {problem}")
+            QMessageBox.warning(
+                self, "Snipux", tr("Could not save the guide: {problem}", problem=problem)
+            )
             return False
         self._is_saved = True
         self.saved.emit(path)
@@ -144,7 +147,7 @@ class GuideWindow(WinWindow):
             return True
         button = QMessageBox.StandardButton
         answer = QMessageBox.question(
-            self, "Snipux", "Save this guide before closing it?",
+            self, "Snipux", tr("Save this guide before closing it?"),
             button.Save | button.Discard | button.Cancel, button.Save,
         )
         if answer == button.Save:

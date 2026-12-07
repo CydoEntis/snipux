@@ -13,11 +13,15 @@ from PySide6.QtWidgets import QWidget
 
 from .. import camera, platform, setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from .rows import ControlRow, SwitchRow
 from .select import Select
 
-_NOTE = "Shows you in a round bubble in a corner of the recording. Drag it to move it."
-_WAYLAND_NOTE = " This desktop chooses where it opens, and other windows may cover it."
+_NOTE = tr("Shows you in a round bubble in a corner of the recording. Drag it to move it.")
+_WAYLAND_NOTE = tr(
+    "Shows you in a round bubble in a corner of the recording. Drag it to move it. "
+    "This desktop chooses where it opens, and other windows may cover it."
+)
 
 
 class CameraRows:
@@ -31,16 +35,16 @@ class CameraRows:
             setup_desktop.load_camera_bubble_size(config_dir),
         )
         self.mirror = SwitchRow(
-            "Mirror the camera",
-            "As in a mirror, the way people are used to seeing themselves.",
+            tr("Mirror the camera"),
+            tr("As in a mirror, the way people are used to seeing themselves."),
             setup_desktop.load_camera_mirror(config_dir),
         )
 
     def rows(self) -> list[QWidget]:
-        note = _NOTE if platform.current.places_windows() else _NOTE + _WAYLAND_NOTE
+        note = _NOTE if platform.current.places_windows() else _WAYLAND_NOTE
         return [
-            ControlRow("Camera in recordings", note, self.camera),
-            ControlRow("Camera size", "", self.size),
+            ControlRow(tr("Camera in recordings"), note, self.camera),
+            ControlRow(tr("Camera size"), "", self.size),
             self.mirror,
         ]
 
@@ -62,7 +66,7 @@ def _camera_options(chosen: str) -> list[tuple[str, str, None]]:
     plugged in now is still listed, so the page shows what is stored rather
     than "Off", which it is not."""
     found = camera.available_cameras()
-    options = [("", "Off", None)] + [(each.id, each.name, None) for each in found]
+    options = [("", tr("Off"), None)] + [(each.id, each.name, None) for each in found]
     if chosen and all(each.id != chosen for each in found):
-        options.append((chosen, "Not connected", None))
+        options.append((chosen, tr("Not connected"), None))
     return options

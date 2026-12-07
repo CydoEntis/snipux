@@ -13,6 +13,7 @@ from .hint import ToolHint
 from .keys import handle_tool_key
 from .menus import BarMenus
 from .styling import Styling
+from ..i18n import tr
 
 
 class AnnotationTools:
@@ -194,7 +195,7 @@ class AnnotationTools:
 
     def _on_colour_picked(self, colour: str) -> None:
         output.copy_text_to_clipboard(colour)
-        self._show_toast("eyedropper", f"Copied {colour}")
+        self._show_toast("eyedropper", tr("Copied {colour}", colour=colour))
 
     def _show_toast(self, icon_name: str, text: str) -> None:
         """Confirm an action where the user is looking -- over the image,

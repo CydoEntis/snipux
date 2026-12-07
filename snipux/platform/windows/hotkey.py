@@ -26,6 +26,7 @@ from typing import Callable, Iterable
 from PySide6.QtCore import QAbstractNativeEventFilter
 
 from snipux import setup_desktop
+from snipux.i18n import tr
 
 from .accelerators import accelerator_to_win32
 
@@ -69,7 +70,8 @@ class GlobalHotkey:
     """One of the combinations this process holds, if it holds it."""
 
     def __init__(self, hotkey_id: int, *, noun: str, does: str):
-        """`noun` is what messages call it, and `does` what pressing it does."""
+        """`noun` is what messages call it, and `does` what pressing it does,
+        both in the user's language."""
         self._id = hotkey_id
         self._noun = noun
         self._does = does
@@ -84,13 +86,15 @@ class GlobalHotkey:
         say how that went -- see `WindowsPlatform.bind_shortcut`."""
         problem = setup_desktop.validate_shortcut(shortcut)
         if problem is not None:
-            return f"Could not bind the {self._noun}: {problem}"
+            return tr(
+                "Could not bind the {shortcut}: {problem}", shortcut=self._noun, problem=problem
+            )
 
         translated = accelerator_to_win32(shortcut)
         if translated is None:
-            return (
-                f"'{setup_desktop.human_shortcut(shortcut)}' is not a key "
-                "combination Snipux can register on Windows."
+            return tr(
+                "'{keys}' is not a key combination Snipux can register on Windows.",
+                keys=setup_desktop.human_shortcut(shortcut),
             )
 
         # Released first, always -- so rebinding to a new combination swaps
@@ -103,30 +107,33 @@ class GlobalHotkey:
             return self._refusal(shortcut, ctypes.GetLastError())
 
         self.registered = shortcut
-        return f"Bound {setup_desktop.human_shortcut(shortcut)} to {self._does}."
+        return setup_desktop.Bound(tr(
+            "Bound {keys} to {job}.", keys=setup_desktop.human_shortcut(shortcut), job=self._does
+        ))
 
     def _refusal(self, shortcut: str, error: int) -> str:
         """What to say when `RegisterHotKey` would not take `shortcut`."""
         if error == _ERROR_HOTKEY_ALREADY_REGISTERED:
-            return (
-                f"{setup_desktop.human_shortcut(shortcut)} is already in use by "
-                f"another application -- Snipux cannot use it to {self._does}."
+            return tr(
+                "{keys} is already in use by "
+                "another application -- Snipux cannot use it to {job}.",
+                keys=setup_desktop.human_shortcut(shortcut), job=self._does,
             )
-        return (
-            f"Could not bind {setup_desktop.human_shortcut(shortcut)} "
-            f"(Windows error {error})."
+        return tr(
+            "Could not bind {keys} (Windows error {error}).",
+            keys=setup_desktop.human_shortcut(shortcut), error=error,
         )
 
     def release(self) -> str:
         """Release this combination, if this process currently holds it."""
         if self.registered is None:
-            return f"No Snipux {self._noun} is currently registered."
+            return tr("No Snipux {shortcut} is currently registered.", shortcut=self._noun)
 
         shortcut = self.registered
         self.registered = None
         if not ctypes.windll.user32.UnregisterHotKey(None, self._id):
-            return f"Could not release {setup_desktop.human_shortcut(shortcut)}."
-        return f"Released {setup_desktop.human_shortcut(shortcut)}."
+            return tr("Could not release {keys}.", keys=setup_desktop.human_shortcut(shortcut))
+        return tr("Released {keys}.", keys=setup_desktop.human_shortcut(shortcut))
 
 
 def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
@@ -152,7 +159,7 @@ def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
     if normalised is None:
         return None
     if normalised == _SNIPPING_TOOL_SHORTCUT:
-        return "the Windows Snipping Tool"
+        return tr("the Windows Snipping Tool")
     if any(setup_desktop.same_shortcut(shortcut, ours) for ours in held):
         return None
 
@@ -163,7 +170,7 @@ def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
         ctypes.windll.user32.UnregisterHotKey(None, _CONFLICT_PROBE_ID)
         return None
     if ctypes.GetLastError() == _ERROR_HOTKEY_ALREADY_REGISTERED:
-        return "another application"
+        return tr("another application")
     return None
 
 

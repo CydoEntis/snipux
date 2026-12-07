@@ -14,6 +14,8 @@ from dataclasses import dataclass
 from PySide6.QtCore import QObject, QSize, Qt, Signal
 from PySide6.QtGui import QImage
 
+from snipux.i18n import tr
+
 # A frame is cut down to this before it leaves the session: the bubble is
 # never wider than a few hundred logical pixels, and a 1080p frame scaled
 # on every paint is work the UI thread does thirty times a second.
@@ -77,7 +79,7 @@ class CameraSession(QObject):
 
         device = _device_for(camera_id)
         if device is None:
-            raise OSError("the camera is not connected")
+            raise OSError(tr("the camera is not connected"))
         self._camera = QCamera(device)
         chosen = modest_format(device.videoFormats())
         if chosen is not None:
@@ -110,7 +112,7 @@ class CameraSession(QObject):
         ))
 
     def _on_error(self, _error, message: str) -> None:
-        self.failed.emit(message or "it reported an error")
+        self.failed.emit(message or tr("it reported an error"))
 
 
 def _device_id(device) -> str:

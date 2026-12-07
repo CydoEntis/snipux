@@ -15,6 +15,7 @@ from snipux.app.steps.clicks import ClickWatch
 from snipux.app.steps.taking import StepTaker
 from snipux.app.windows import forget_when_closed, present, release_closed
 from snipux.capture import BackendRegistry, CaptureError
+from snipux.i18n import ntr, tr
 
 if TYPE_CHECKING:
     from snipux.flowbars import StepsBar
@@ -23,8 +24,9 @@ if TYPE_CHECKING:
 # A compositor may take this long to fade the bar out of the picture.
 _BAR_GONE_MS = 300
 _QUIT_SECONDS = 5.0
-_STARTED = "Recording steps. Each click is one. Press Finish when done."
-_BY_HAND = "Recording steps. {reason}, so press Take step for each one."
+_STARTED = tr("Recording steps. Each click is one. Press Finish when done.")
+# Filled in with `.format(reason=...)` where it is said.
+_BY_HAND = tr("Recording steps. {reason}, so press Take step for each one.")
 
 
 class StepsFlow:
@@ -101,10 +103,14 @@ class StepsFlow:
         try:
             self._taker.take(at)
         except CaptureError as problem:
-            self._notices.warn(f"That step could not be taken: {problem}")
+            self._notices.warn(tr("That step could not be taken: {problem}", problem=problem))
             return
         if self._taker.is_full:
-            self._notices.say(f"{self._taker.count} steps is the most a guide can have.")
+            self._notices.say(ntr(
+                "{n} step is the most a guide can have.",
+                "{n} steps is the most a guide can have.",
+                self._taker.count,
+            ))
             self.finish()
         else:
             self.bar.show_count(self._taker.count)
@@ -140,7 +146,7 @@ class StepsFlow:
         from snipux.guide import Guide, GuideWindow
 
         if not steps:
-            self._notices.say("No steps were taken.")
+            self._notices.say(tr("No steps were taken."))
             return
         window = GuideWindow(Guide(steps=steps), setup_desktop.load_save_folder())
         window.copied.connect(self._on_copied)
@@ -151,10 +157,10 @@ class StepsFlow:
 
     def _on_copied(self, picture) -> None:
         output.copy_image_to_clipboard(picture)
-        self._notices.say("Copied to clipboard")
+        self._notices.say(tr("Copied to clipboard"))
 
     def _on_saved(self, path) -> None:
-        self._notices.say(f"Saved to {path.parent.name}/{path.name}")
+        self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"))
 
     def _forget(self, window: GuideWindow) -> None:
         if window in self.windows:

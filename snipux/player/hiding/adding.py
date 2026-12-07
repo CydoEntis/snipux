@@ -15,10 +15,11 @@ from ..times import FOREVER_S
 from .places import hide_list, reader
 from .scan import SensitiveScan
 from .spans import Covered
+from ...i18n import ntr, tr
 
-_TIP = "Black out passwords, keys and card numbers while they are on screen"
-_START = "Hide sensitive"
-_STOP = "Stop checking"
+_TIP = tr("Black out passwords, keys and card numbers while they are on screen")
+_START = tr("Hide sensitive")
+_STOP = tr("Stop checking")
 # A box found again where one already is, this much inside it, is not
 # added twice -- checking a second time adds only what is new.
 _ALREADY_HIDDEN = 0.9
@@ -60,15 +61,17 @@ class HidingSensitive(QObject):
             self.start()
             return
         self.cancel()
-        self._status.report("Stopped checking. Nothing was hidden", ok=True)
+        self._status.report(tr("Stopped checking. Nothing was hidden"), ok=True)
 
     def start(self) -> None:
         reason = _unavailable_reason()
         if reason:
-            self._status.report(f"Can't check for sensitive text: {reason}", ok=False)
+            self._status.report(
+                tr("Can't check for sensitive text: {reason}", reason=reason), ok=False
+            )
             return
         if self._edit.path is None or self._edit.trim.duration <= 0:
-            self._status.report("Wait for the recording to open first", ok=False)
+            self._status.report(tr("Wait for the recording to open first"), ok=False)
             return
         read = reader(platform.current.recognize_text, hide_list(), self._canvas.source_size)
         self._scan = scan = SensitiveScan(self._edit.path, self._edit.trim, read, self)
@@ -96,11 +99,12 @@ class HidingSensitive(QObject):
     # -- what it comes back with ----------------------------------------------
 
     def _say_progress(self, fraction: float) -> None:
-        self._status.say(f"Checking for sensitive text… {int(fraction * 100)}%", ok=True)
+        percent = int(fraction * 100)
+        self._status.say(tr("Checking for sensitive text… {percent}%", percent=percent), ok=True)
 
     def _fail(self, why: str) -> None:
         self._drop_scan()
-        self._status.report(f"Sensitive text was not hidden: {why}", ok=False)
+        self._status.report(tr("Sensitive text was not hidden: {why}", why=why), ok=False)
 
     def _add(self, found: list[Covered]) -> None:
         """Every box as one step of history: one Ctrl+Z takes the lot."""
@@ -133,7 +137,7 @@ def _inside(rect: QRectF, cover: QRectF) -> float:
 def _unavailable_reason() -> str:
     if platform.current.recognizes_text():
         return ""
-    return platform.current.text_recognition_unavailable_reason() or "text can't be read here"
+    return platform.current.text_recognition_unavailable_reason() or tr("text can't be read here")
 
 
 def _box(found: Covered) -> Redact:
@@ -151,7 +155,7 @@ def _box(found: Covered) -> Redact:
 
 def _outcome(found: int, added: int) -> str:
     if not found:
-        return "Nothing sensitive found"
+        return tr("Nothing sensitive found")
     if not added:
-        return "Nothing new to hide: what was found is hidden already"
-    return f"Hid {added} item{'' if added == 1 else 's'}. Ctrl+Z undoes that."
+        return tr("Nothing new to hide: what was found is hidden already")
+    return ntr("Hid {n} item. Ctrl+Z undoes that.", "Hid {n} items. Ctrl+Z undoes that.", added)

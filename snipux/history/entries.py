@@ -6,9 +6,11 @@ import datetime
 from pathlib import Path
 from typing import Union
 
+from PySide6.QtCore import QLocale
 from PySide6.QtGui import QImage, QImageReader
 
 from .. import output
+from ..i18n import language, tr
 from .thumbnails import VIDEO_SUFFIXES, saved_thumbnail
 
 Entry = Union[output.CopiedItem, Path]
@@ -71,16 +73,25 @@ def name_of(entry: Entry) -> str:
     if path is not None:
         return path.name
     if text_of(entry) is not None:
-        return "Copied text"
-    return f"Copied picture, {entry.value.width()} × {entry.value.height()}"
+        return tr("Copied text")
+    return tr(
+        "Copied picture, {width} × {height}",
+        width=entry.value.width(), height=entry.value.height(),
+    )
 
 
 def caption_of(entry: Entry) -> str:
-    kept = "Saved" if isinstance(entry, Path) else "Copied"
+    kept = tr("Saved") if isinstance(entry, Path) else tr("Copied")
     return f"{kept}  ·  {when(taken_at(entry))}"
 
 
 def when(moment: datetime.datetime) -> str:
     if moment.date() == datetime.date.today():
         return moment.strftime("%H:%M")
-    return moment.strftime("%b %d, %H:%M")
+    # The month's name from Qt, in the language in use: strftime's is the C
+    # locale's, English whatever snipux speaks.
+    month = QLocale(language()).monthName(moment.month, QLocale.FormatType.ShortFormat)
+    return tr(
+        "{month} {day}, {time}",
+        month=month, day=f"{moment.day:02d}", time=moment.strftime("%H:%M"),
+    )

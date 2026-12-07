@@ -6,11 +6,12 @@ import errno
 import os
 
 from .. import log, platform
+from ..i18n import tr
 
 # GitHub rejects requests with no User-Agent outright.
 USER_AGENT = "snipux-update-check"
 
-OFFLINE = "Try again when you are online."
+OFFLINE = tr("Try again when you are online.")
 
 
 def open_url(url: str, timeout: float, headers: dict[str, str] | None = None):
@@ -87,12 +88,12 @@ def why(exc: BaseException) -> str:
 
     cause = _cause(exc)
     if _is_untrusted(exc):
-        return (
-            "Snipux could not verify GitHub's security certificate "
-            f"({cause.verify_message})."
+        return tr(
+            "Snipux could not verify GitHub's security certificate ({reason}).",
+            reason=cause.verify_message,
         )
     if isinstance(exc, urllib.error.HTTPError):
-        return f"GitHub answered with error {exc.code}. Try again later."
+        return tr("GitHub answered with error {code}. Try again later.", code=exc.code)
     if getattr(cause, "errno", None) in (errno.ENOSPC, errno.EDQUOT):
-        return "There is not enough free space for it."
+        return tr("There is not enough free space for it.")
     return OFFLINE

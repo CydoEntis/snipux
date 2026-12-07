@@ -10,6 +10,7 @@ from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.shutter import Shutter
+from snipux.i18n import tr
 
 
 class CapturedSnips:
@@ -65,9 +66,10 @@ class CapturedSnips:
             # place may not have landed, and a window holding the picture is
             # the one place it certainly is. It does not say that its save
             # failed, so the notice does.
-            self._notices.say(
-                f"Could not save: {save_error}. The snip is open in the editor."
-            )
+            self._notices.say(tr(
+                "Could not save: {problem}. The snip is open in the editor.",
+                problem=save_error,
+            ))
             opening_review = True
 
         if opening_review:
@@ -104,9 +106,9 @@ class CapturedSnips:
         that go", and a full path elides to uselessness in a balloon.
         """
         if path is None:
-            self._notices.say("Copied to clipboard", image)
+            self._notices.say(tr("Copied to clipboard"), image)
         else:
-            self._notices.say(f"Saved to {path.parent.name}/{path.name}", image)
+            self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"), image)
 
 
 def _wants_review(outcome: str | None) -> bool:

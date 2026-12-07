@@ -7,6 +7,7 @@ from PySide6.QtGui import QKeyEvent, QKeySequence
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SecondaryButton, mono_font
 
 # Qt modifier -> the token used in the normalised name. Order is fixed at
@@ -78,7 +79,7 @@ class ShortcutRecorder(QWidget):
     _PULSE_MS = 550  # half of the design's 1.1s opacity cycle
 
     # What the field says when it holds no combination at all.
-    _NONE_TEXT = "No shortcut"
+    _NONE_TEXT = tr("No shortcut")
 
     def __init__(
         self, shortcut: str, parent: QWidget | None = None, *, clearable: bool = False
@@ -100,16 +101,18 @@ class ShortcutRecorder(QWidget):
 
         # "Set", not "Record", where the field itself is about recording:
         # "Record" beside "Record shortcut" reads as the thing it binds.
-        self._idle_label = "Set" if clearable else "Record"
-        noun = "record shortcut" if clearable else "snip shortcut"
+        self._idle_label = tr("Set") if clearable else tr("Record")
         self._button = SecondaryButton(self._idle_label)
-        self._button.setAccessibleDescription(f"Records a new {noun}")
+        self._button.setAccessibleDescription(
+            tr("Records a new record shortcut") if clearable
+            else tr("Records a new snip shortcut")
+        )
         self._button.clicked.connect(self._toggle)
         row.addWidget(self._button)
         self._clear: SecondaryButton | None = None
         if clearable:
-            self._clear = SecondaryButton("Clear")
-            self._clear.setAccessibleDescription(f"Leaves no {noun}")
+            self._clear = SecondaryButton(tr("Clear"))
+            self._clear.setAccessibleDescription(tr("Leaves no record shortcut"))
             self._clear.clicked.connect(self.clear)
             row.addWidget(self._clear)
 
@@ -138,7 +141,7 @@ class ShortcutRecorder(QWidget):
             self._field.setText(
                 f'<span style="color:{dot};">●</span>'
                 f'&nbsp;&nbsp;<span style="color:{win.TEXT_MUTED};">'
-                "Press a combination…</span>"
+                f"{tr('Press a combination…')}</span>"
             )
             border, fill = tokens.Color.ACCENT, "#22262d"
         else:
@@ -151,7 +154,7 @@ class ShortcutRecorder(QWidget):
             f"background: {fill}; border: 1px solid {border};"
             f" border-radius: {tokens.WinMetric.CONTROL_RADIUS}px; padding: 0 11px;"
         )
-        self._button.setText("Cancel" if self._recording else self._idle_label)
+        self._button.setText(tr("Cancel") if self._recording else self._idle_label)
         if self._clear is not None:
             self._clear.setEnabled(bool(self._shortcut) and not self._recording)
 

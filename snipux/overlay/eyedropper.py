@@ -11,6 +11,7 @@ from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QRegion
 
 from snipux import design, output
+from snipux.i18n import tr
 from snipux.overlay import chips, loupe
 from snipux.overlay.loupe import hex_of, rgb_of
 from snipux.overlay.part import OverlayPart
@@ -47,7 +48,7 @@ class Eyedropper(OverlayPart):
         shift = QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
         value = (rgb_of if shift else hex_of)(self.color_at(point))
         output.copy_text_to_clipboard(value)
-        self.window.notices.say("eyedropper", f"Copied {value}")
+        self.window.notices.say("eyedropper", tr("Copied {value}", value=value))
 
     def sizing(self) -> bool:
         """Whether an edge of the selection is being dragged, which the loupe

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 
 from .. import design
 from ..design import tokens
+from ..i18n import tr
 from .buttons import AccentButton
 from .fonts import ui_font
 
@@ -76,13 +77,13 @@ class EmptyState(QWidget):
 
         self.heading = self._label(heading, ui_font(15, 600), win.TEXT_PRIMARY)
         self.line = self._label(line, ui_font(12.5, 400), win.TEXT_MUTED)
-        self.open_button = AccentButton("Open…")
+        self.open_button = AccentButton(tr("Open…"))
         self.open_button.clicked.connect(self.openRequested)
         shortcut = QKeySequence(QKeySequence.StandardKey.Open).toString(
             QKeySequence.SequenceFormat.NativeText
         )
         self.hint = self._label(
-            f"or drop a file here  ·  {shortcut}", ui_font(11.5, 400), win.TEXT_FAINT
+            tr("or drop a file here  ·  {shortcut}", shortcut=shortcut), ui_font(11.5, 400), win.TEXT_FAINT
         )
         self._fill_card(self._icon_well(icon_name))
 

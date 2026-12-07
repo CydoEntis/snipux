@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Callable
 
 from snipux import hostenv, log
+from snipux.i18n import tr
 
 from .base import UpdateError
 
@@ -175,20 +176,23 @@ def _discard(path: Path) -> None:
 def _failure_sentence(exc: OSError, appimage: Path) -> str:
     folder = appimage.parent
     if exc.errno in (errno.ENOSPC, errno.EDQUOT):
-        return (
-            f"There is not enough free space in {folder} for the update, so "
-            "nothing was changed. Free some space and pick Update again."
+        return tr(
+            "There is not enough free space in {folder} for the update, so "
+            "nothing was changed. Free some space and pick Update again.",
+            folder=folder,
         )
     if exc.errno in (errno.EACCES, errno.EPERM, errno.EROFS):
-        return (
-            f"Snipux cannot write to {folder}, so it could not replace "
+        return tr(
+            "Snipux cannot write to {folder}, so it could not replace "
             "itself and nothing was changed. Download the new AppImage from "
-            f"the Releases page and save it as {appimage}."
+            "the Releases page and save it as {path}.",
+            folder=folder, path=appimage,
         )
-    return (
-        f"Could not install the update ({exc.strerror or exc}), so nothing "
+    return tr(
+        "Could not install the update ({problem}), so nothing "
         "was changed. Download the new AppImage from the Releases page and "
-        f"save it as {appimage}."
+        "save it as {path}.",
+        problem=exc.strerror or exc, path=appimage,
     )
 
 
@@ -241,28 +245,30 @@ def manual_update_hint(version: str) -> str:
     appimage = running_appimage()
     if appimage is not None:
         if not can_replace(appimage):
-            return (
-                f"This AppImage is in {appimage.parent}, which Snipux cannot "
+            return tr(
+                "This AppImage is in {folder}, which Snipux cannot "
                 "write to: update it the way it was installed, or download "
-                f"{asset_name(version)} from the Releases page."
+                "{file} from the Releases page.",
+                folder=appimage.parent, file=asset_name(version),
             )
-        return (
-            f"Download {asset_name(version)} from the Releases page and save "
-            f"it as {appimage}."
+        return tr(
+            "Download {file} from the Releases page and save it as {path}.",
+            file=asset_name(version), path=appimage,
         )
     if getattr(sys, "frozen", False):
         # Frozen and not an AppImage is the .deb: the one route with a
         # package manager to hand the file to, and one that needs root.
         deb = f"snipux_{version}_{_deb_arch()}.deb"
-        return (
-            f"Download {deb} from the Releases page and install it with "
-            f"`sudo apt install ./{deb}`."
+        return tr(
+            "Download {file} from the Releases page and install it with "
+            "`sudo apt install ./{file}`.",
+            file=deb,
         )
     if "pipx" in Path(sys.prefix).parts:
         # pipx keeps each application in a venv of its own and refuses a
         # plain `pip install` into it from outside.
-        return "Run `pipx upgrade snipux` to install it."
-    return "Run `snipux --update` to install it."
+        return tr("Run `pipx upgrade snipux` to install it.")
+    return tr("Run `snipux --update` to install it.")
 
 
 def _deb_arch() -> str:

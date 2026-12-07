@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QPushButton, QSizePolicy
 
 from snipux import design
+from snipux.i18n import tr
 
 
 def _fit_to_the_colour_row(button: QPushButton) -> None:
@@ -38,7 +39,7 @@ class _SwatchButton(QPushButton):
         _fit_to_the_colour_row(self)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setToolTip(f"{name} — {key}")
+        self.setToolTip(f"{design.tokens.colour_name(name)} — {key}")
         self.setFlat(True)
         self.setStyleSheet("QPushButton { border: none; background: transparent; }")
 
@@ -113,7 +114,7 @@ class _CustomColorButton(QPushButton):
         _fit_to_the_colour_row(self)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setToolTip("Custom colour")
+        self.setToolTip(tr("Custom colour"))
         self.setFlat(True)
         border = design.bar_color("CUSTOM_BORDER")
         # One border in one state, so a stylesheet can draw it.

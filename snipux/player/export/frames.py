@@ -11,6 +11,7 @@ from PySide6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoSink
 
 from ...design import tokens
 from .kept import KeptRange
+from ...i18n import tr
 
 
 class FrameSource(QObject):
@@ -122,7 +123,7 @@ class FrameSource(QObject):
     # -- what the player reports -------------------------------------------
 
     def _on_error(self, *_args) -> None:
-        self.failed.emit(self.player.errorString() or "the source could not be read")
+        self.failed.emit(self.player.errorString() or tr("the source could not be read"))
 
     def _on_status(self, status) -> None:
         if self._stopped:

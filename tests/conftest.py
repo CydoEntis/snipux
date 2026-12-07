@@ -75,6 +75,13 @@ os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
 
 import pytest
 
+# English whatever this machine's locale or config says, and before anything
+# else is imported: much of the text is translated as its module loads.
+# A test of another language sets it and puts English back.
+from snipux import i18n
+
+i18n.set_language(i18n.ENGLISH)
+
 from snipux import ffmpeg
 from snipux.config import store as config_store
 from snipux.marks import session_styles

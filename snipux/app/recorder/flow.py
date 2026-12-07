@@ -30,6 +30,7 @@ from snipux.app.recorder.termination import TerminationWatch
 from snipux.app.screens import Screens
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.tray.recording_status import RecordingStatus
+from snipux.i18n import tr
 from snipux.recording import RecorderRegistry
 
 
@@ -216,7 +217,7 @@ class RecordingFlow:
         """Quitting is settled: a recording being converted to a GIF is saved
         as the video it is."""
         self.save_before_quitting()
-        self.gifs.save_as_video("Snipux closed before the GIF was made.")
+        self.gifs.save_as_video(tr("Snipux closed before the GIF was made."))
 
     def _on_countdown(self, seconds: int) -> None:
         self.arming.show_count(seconds)

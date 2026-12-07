@@ -60,6 +60,10 @@ seam         platform/  (base/, linux/, hyprland/, windows/, darwin.py)
 OS           D-Bus portals, GNOME Shell, X11 tools, Win32, WinRT, QtMultimedia
 ```
 
+`i18n/` stands beside every layer rather than in one: any of them may pass
+its text through `tr`. It imports nothing of snipux's but `config`, once, for
+the language setting.
+
 Dependencies point **down**. A view may use the model and the backends; the
 model may not know about views; nothing below `app` should import it.
 

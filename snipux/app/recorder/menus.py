@@ -13,6 +13,7 @@ from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.state import RecordingState
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.flowbars import FlowMenu, MenuReopenGuard
+from snipux.i18n import tr
 
 
 class BarMenus:
@@ -47,7 +48,7 @@ class BarMenus:
         where a countdown actually matters."""
         if self._bar.widget is None or self._state.armed is None:
             return
-        rows = [(value, value, "", "", "") for value in design.tokens.DELAYS]
+        rows = [(value, design.tokens.delay_label(value), "", "", "") for value in design.tokens.DELAYS]
         self._open(
             self._bar.widget.delay_control(), rows, self._state.armed.delay,
             design.tokens.FlowMetric.MENU_W_DELAY, self._choose_delay,
@@ -89,10 +90,10 @@ class BarMenus:
         menu says so rather than offering only "Off"."""
         if self._bar.widget is None:
             return
-        rows = [("", "Off", "No camera in the recording", "", "")]
+        rows = [("", tr("Off"), tr("No camera in the recording"), "", "")]
         rows += [(found.id, found.name, "", "", "") for found in self._camera.cameras()]
         if len(rows) == 1:
-            rows.append(("none", "No camera found", "", "", "Connect a camera to use one"))
+            rows.append(("none", tr("No camera found"), "", "", tr("Connect a camera to use one")))
         width = FlowMenu.fitting_width(rows, design.tokens.FlowMetric.MENU_W_AUDIO)
         self._open(
             self._bar.widget.camera_control(), rows, self._camera.chosen(), width,
@@ -157,4 +158,6 @@ def _camera_footnote() -> str:
     # Wayland lets a program neither place its own window nor keep it on
     # top: said here, where the camera is turned on, rather than left for
     # the user to find out from a recording.
-    return "This desktop puts the camera where it likes and may cover it. Drag it into place."
+    return tr(
+        "This desktop puts the camera where it likes and may cover it. Drag it into place."
+    )

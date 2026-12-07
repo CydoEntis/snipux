@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from snipux import design
+from snipux.i18n import tr
 
 from .stylekeys import LINE_STYLE_KEY
 
@@ -28,11 +29,14 @@ def cycle_of(kind: str) -> list[tuple]:
 def cycle_tooltip(kind: str, state: str) -> str:
     if kind == "fill":
         (_name, label), (_next, next_label) = cycle_step(design.tokens.FILL_CYCLE, state)
-        return f"Fill · {label} → click for {next_label}"
+        return tr("Fill · {now} → click for {next}", now=label, next=next_label)
     if kind == "snap":
         (_name, label), (_next, next_label) = cycle_step(design.tokens.SNAP_CYCLE, state)
-        return f"{label} → click for {next_label}"
+        return tr("{now} → click for {next}", now=label, next=next_label)
     (_name, _pattern, label), (_next, _next_pattern, next_label) = cycle_step(
         design.tokens.DASH_CYCLE, state
     )
-    return f"Line · {label} → click for {next_label} — {LINE_STYLE_KEY}"
+    return tr(
+        "Line · {now} → click for {next} — {key}",
+        now=label, next=next_label, key=LINE_STYLE_KEY,
+    )

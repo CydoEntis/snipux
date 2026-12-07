@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
+from ..i18n import tr
 from .fonts import mono_font, ui_font
 
 # Every icon size is the same mark drawn at its own resolution -- see
@@ -55,11 +56,11 @@ class TitleBarButton(QPushButton):
 
     # What a screen reader says: a glyph has no words of its own.
     _NAMES = {
-        "minimize": "Minimise",
-        "maximize": "Maximise",
-        "restore": "Restore",
-        "close": "Close",
-        "panel": "File list",
+        "minimize": tr("Minimize"),
+        "maximize": tr("Maximize"),
+        "restore": tr("Restore"),
+        "close": tr("Close"),
+        "panel": tr("File list"),
     }
 
     def __init__(self, icon_name: str, danger: bool = False, parent=None):
@@ -96,7 +97,7 @@ class TitleBar(QWidget):
         self.detail = _text_label(mono_font(11), tokens.Win.TEXT_FAINT)
         self.minimise_button = TitleBarButton("minimize")
         self.maximise_button = TitleBarButton("maximize")
-        self.maximise_button.setToolTip("Maximize")
+        self.maximise_button.setToolTip(tr("Maximize"))
         self.close_button = TitleBarButton("close", danger=True)
 
         row = QHBoxLayout(self)
@@ -110,7 +111,7 @@ class TitleBar(QWidget):
 
     def show_maximised(self, maximised: bool) -> None:
         self.maximise_button.set_glyph("restore" if maximised else "maximize")
-        self.maximise_button.setToolTip("Restore" if maximised else "Maximize")
+        self.maximise_button.setToolTip(tr("Restore") if maximised else tr("Maximize"))
 
 
 def _mark_label() -> QLabel:

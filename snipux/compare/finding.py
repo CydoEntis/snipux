@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from PySide6.QtCore import QRect, QSize
 from PySide6.QtGui import QImage
 
+from snipux.i18n import ntr, tr
+
 from .boxes import boxes
 from .cells import changed_cells, columns
 from .grouping import groups
@@ -31,11 +33,14 @@ class Differences:
 
     def said(self) -> str:
         count = len(self.boxes)
-        changes = f"{count} change{'' if count == 1 else 's'}" if count else "No differences"
+        changes = ntr("{n} change", "{n} changes", count) if count else tr("No differences")
         if not self.sizes_differ:
             return changes
         size = self.compared
-        return f"{changes}  ·  Sizes differ: compared the top left {size.width()} × {size.height()}"
+        return tr(
+            "{changes}  ·  Sizes differ: compared the top left {width} × {height}",
+            changes=changes, width=size.width(), height=size.height(),
+        )
 
 
 def compare(older: QImage, newer: QImage) -> Differences:

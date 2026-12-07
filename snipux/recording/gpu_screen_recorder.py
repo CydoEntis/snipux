@@ -13,6 +13,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QRectF
 
+from snipux.i18n import tr
+
 from .backend import RecordingBackend
 from .mp4 import mp4_is_finalised
 from .options import AUDIO_MIC, AUDIO_SYSTEM
@@ -26,7 +28,7 @@ def _linux_install_hint(package: str) -> str:
         return f"sudo apt install {package}"
     if shutil.which("dnf"):
         return f"sudo dnf install {package}"
-    return f"install the {package} package"
+    return tr("install the {package} package", package=package)
 
 
 # gpu-screen-recorder's pause/resume toggle. Looked up rather than named:
@@ -83,10 +85,9 @@ class GpuScreenRecorderBackend(RecordingBackend):
         if os.environ.get("XDG_SESSION_TYPE", "").lower() != "wayland":
             return "not a Wayland session"
         if self._which("gpu-screen-recorder") is None:
-            return (
-                "gpu-screen-recorder not found; install it with `"
-                + _linux_install_hint("gpu-screen-recorder")
-                + "`"
+            return tr(
+                "gpu-screen-recorder not found; install it with `{command}`",
+                command=_linux_install_hint("gpu-screen-recorder"),
             )
         return None
 
@@ -264,8 +265,10 @@ class GpuScreenRecorderBackend(RecordingBackend):
             # file there is not one: reporting it as saved handed the
             # user a video nothing opens.
             raise RuntimeError(
-                "gpu-screen-recorder stopped by itself before the recording "
-                "was finished, so the video is incomplete"
+                tr(
+                    "gpu-screen-recorder stopped by itself before the recording "
+                    "was finished, so the video is incomplete"
+                )
                 + self._said(stderr)
             )
         process.send_signal(signal.SIGINT)
@@ -275,19 +278,19 @@ class GpuScreenRecorderBackend(RecordingBackend):
             process.kill()
             process.wait()
             raise RuntimeError(
-                "gpu-screen-recorder did not stop cleanly; the video may be incomplete"
+                tr("gpu-screen-recorder did not stop cleanly; the video may be incomplete")
             )
         # Both, because neither is enough: what it exits with after
         # SIGINT is not documented, and an unfinished file it was happy
         # with is not something to second-guess.
         if code != 0 and path is not None and not mp4_is_finalised(path):
             raise RuntimeError(
-                f"gpu-screen-recorder failed ({code}) while finishing the video"
+                tr("gpu-screen-recorder failed ({code}) while finishing the video", code=code)
                 + self._said(stderr)
             )
         if path is None or not Path(path).is_file() or Path(path).stat().st_size == 0:
             raise RuntimeError(
-                "gpu-screen-recorder produced no playable output" + self._said(stderr)
+                tr("gpu-screen-recorder produced no playable output") + self._said(stderr)
             )
 
     def discard(self) -> None:

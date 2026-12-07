@@ -12,6 +12,7 @@ from .timeline import TimelinePanel
 from .times import frame_at
 from .trim import TrimState
 from .trimsteps import TrimHistory
+from ..i18n import tr
 
 _MIN_RANGE_S = tokens.PlayerMetric.MIN_RANGE_S
 
@@ -80,7 +81,7 @@ class Trimming(QObject):
         with self._history.step():
             done = self._trim.cut_out(first / fps, (last + 1) / fps)
         if not done:
-            self.refused.emit("That would leave nothing of the recording")
+            self.refused.emit(tr("That would leave nothing of the recording"))
             return
         self.cancel_cut()
         self.changed.emit()
@@ -100,7 +101,9 @@ class Trimming(QObject):
         self.cancel_cut()
         times = speed.TIMES[0]
         self.set_faster(first / fps, (last + 1) / fps, times)
-        self.said.emit(f"Plays {times}× faster. Its {times}× on the timeline changes that")
+        self.said.emit(
+            tr("Plays {times}× faster. Its {times}× on the timeline changes that", times=times)
+        )
 
     def set_faster(self, start: float, end: float, times: int) -> None:
         """`start` to `end` (source time) plays `times` faster; 1 is its own

@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QWidget
 
 from snipux import platform
 from snipux.design import tokens
+from snipux.i18n import tr
 from snipux.marks import extend_stroke
 from snipux.shapes import Shape, finalize_mark
 
@@ -54,7 +55,7 @@ class DrawCanvas(QWidget):
             Qt.WindowType.FramelessWindowHint | Qt.WindowType.WindowStaysOnTopHint
         )
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setWindowTitle("Snipux drawing")
+        self.setWindowTitle(tr("Snipux drawing"))
         self.setCursor(Qt.CursorShape.CrossCursor)
         self.setGeometry(monitor.toRect())
 

@@ -1017,7 +1017,7 @@ class TestAFileEditedByHand:
         "recording_filename_pattern", "recording_folder",
         "recording_frame_rate", "remember_tool", "reuse_last_region",
         "save_folder", "setup_complete", "shortcut", "tool_defaults",
-        "tray_toggles", "update_checked_on", "updating_to", "history_shortcut", "recents_style", "accent", "backdrop",
+        "tray_toggles", "update_checked_on", "updating_to", "history_shortcut", "recents_style", "accent", "backdrop", "language",
         "text_shortcut", "measure_shortcut", "steps_shortcut", "draw_shortcut", "watermark_backing",
         "watermark_color", "watermark_font", "watermark_image",
         "watermark_kind", "watermark_text",

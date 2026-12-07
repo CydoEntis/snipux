@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QComboBox, QLabel, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import ui_font
 
 
@@ -103,7 +104,7 @@ class FontCombo(QComboBox):
         self.setFixedWidth(tokens.WatermarkMetric.FONT_COMBO_W)
         self.setMaxVisibleItems(16)
         self.setStyleSheet(_combo_style())
-        self.setAccessibleName("Watermark font")
+        self.setAccessibleName(tr("Watermark font"))
         self.addItem(tokens.WATERMARK_FONT_DEFAULT_LABEL, "")
         families = sorted(
             {f for f in QFontDatabase.families() if not QFontDatabase.isPrivateFamily(f)},

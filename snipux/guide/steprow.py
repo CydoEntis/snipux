@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 
 from .. import design
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import mono_font
 from .fields import line_field
 from .steps import Step
@@ -27,17 +28,17 @@ class StepRow(QWidget):
         top = QHBoxLayout()
         top.setSpacing(8)
         top.addWidget(_number(place + 1))
-        self.field = line_field("What to do here", 13.0)
+        self.field = line_field(tr("What to do here"), 13.0)
         self.field.setText(step.words)
         self.field.textEdited.connect(self._on_words)
         top.addWidget(self.field, 1)
-        self.up_button = _button("↑", "Move up")
+        self.up_button = _button("↑", tr("Move up"))
         self.up_button.setEnabled(place > 0)
         self.up_button.clicked.connect(self._on_up)
-        self.down_button = _button("↓", "Move down")
+        self.down_button = _button("↓", tr("Move down"))
         self.down_button.setEnabled(place < count - 1)
         self.down_button.clicked.connect(self._on_down)
-        self.remove_button = _button("", "Remove this step")
+        self.remove_button = _button("", tr("Remove this step"))
         self.remove_button.setIcon(design.icon("trash", tokens.Win.ICON_ACTIVE))
         self.remove_button.clicked.connect(self._on_remove)
         for button in (self.up_button, self.down_button, self.remove_button):

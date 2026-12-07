@@ -9,6 +9,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Signal
 
 from ... import log
+from ...i18n import tr
 
 
 def part_path(destination: Path) -> Path:
@@ -83,7 +84,7 @@ class Export(QObject):
             written = free_path(self._destination.with_suffix(part.suffix))
             os.replace(part, written)
         except OSError as exc:
-            self._fail(f"could not write {self._destination.name}: {exc}")
+            self._fail(tr("could not write {name}: {error}", name=self._destination.name, error=exc))
             return
         self._done = True
         self._remove_unfinished()

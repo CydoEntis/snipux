@@ -25,6 +25,7 @@ from ..export.kept import KeptRange
 from ..trim import TrimState
 from .sampling import LOOK_EVERY_S, Sample, Sampler
 from .spans import covered
+from ...i18n import tr
 
 
 class SensitiveScan(QObject):
@@ -125,7 +126,7 @@ class SensitiveScan(QObject):
         samples = self._samples
         self._end()
         if not samples:
-            self.failed.emit("no frames of it could be read")
+            self.failed.emit(tr("no frames of it could be read"))
             return
         self.finished.emit(covered(samples))
 
@@ -150,4 +151,4 @@ def _reason(error: Exception) -> str:
     if isinstance(error, sensitive.RecognitionFailed):
         return str(error)
     log.note(f"Note: text recognition stopped unexpectedly: {error!r}")
-    return "text recognition stopped unexpectedly"
+    return tr("text recognition stopped unexpectedly")

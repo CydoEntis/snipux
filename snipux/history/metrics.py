@@ -2,6 +2,7 @@
 colours and words."""
 
 from ..design import tokens
+from ..i18n import tr
 
 # The rope, as fractions of the screen's height.
 ROPE_TOP = 0.2
@@ -52,11 +53,14 @@ SEARCH_TOP = 28
 PICK_MARK = 30
 PICK_IN = 6                 # off the picture's corner
 
-EMPTY = "Nothing here yet. What you copy or save with Snipux shows up here."
-READING = "Reading your recents…"
-HINT = "Click to look    Type to search    Ctrl+click to join    Drag out to share    Esc close"
+EMPTY = tr("Nothing here yet. What you copy or save with Snipux shows up here.")
+READING = tr("Reading your recents…")
+HINT = "    ".join((
+    tr("Click to look"), tr("Type to search"), tr("Ctrl+click to join"),
+    tr("Drag out to share"), tr("Esc close"),
+))
 
-STACK_HINT = "Type to search    Ctrl+click to join    Esc close"
+STACK_HINT = "    ".join((tr("Type to search"), tr("Ctrl+click to join"), tr("Esc close")))
 
 # The dark behind it all, lighter than the snip's: what is on the line is the
 # thing to look at, but the desktop should still be there.

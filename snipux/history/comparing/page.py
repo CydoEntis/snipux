@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QVBoxLayout, QWi
 from snipux.compare import WAYS, Way, picture_of_changes
 
 from ...design import tokens
+from ...i18n import tr
 from ...winchrome import AccentButton, SecondaryButton, ui_font
 from ..actions import Action
 from ..combining.choices import Choices
@@ -17,7 +18,7 @@ from ..entries import Entry
 from ..metrics import VIEW_GAP, VIEW_MARGIN
 from .comparing import Compared, Comparing
 
-_WORKING = "Comparing…"
+_WORKING = tr("Comparing…")
 
 
 class ComparePage(QWidget):
@@ -47,11 +48,11 @@ class ComparePage(QWidget):
         self.said.setStyleSheet(f"color: {tokens.Win.TEXT_PRIMARY}; background: transparent;")
         self.ways = Choices(tuple(way.value for way in WAYS))
         self.ways.chosen.connect(self._on_way)
-        self.copy_button = AccentButton("Copy")
+        self.copy_button = AccentButton(tr("Copy"))
         self.copy_button.clicked.connect(self.copy)
-        self.edit_button = SecondaryButton("Edit")
+        self.edit_button = SecondaryButton(tr("Edit"))
         self.edit_button.clicked.connect(self._on_edit)
-        self.back_button = SecondaryButton("Back")
+        self.back_button = SecondaryButton(tr("Back"))
         self.back_button.clicked.connect(self.left)
         row = QHBoxLayout()
         row.setSpacing(VIEW_GAP)

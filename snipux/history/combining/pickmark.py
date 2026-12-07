@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton, QWidget
 
 from ...design import tokens
+from ...i18n import tr
 from ...winchrome import ui_font
 from ..metrics import PICK_IN, PICK_MARK
 
@@ -21,8 +22,8 @@ class PickMark(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         # The card has the keyboard, and Insert picks it.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setToolTip("Pick it to join with others, or to compare with one")
-        self.setAccessibleName("Pick")
+        self.setToolTip(tr("Pick it to join with others, or to compare with one"))
+        self.setAccessibleName(tr("Pick"))
         self.hide()
 
     def put_in_corner(self, face: QRectF) -> None:

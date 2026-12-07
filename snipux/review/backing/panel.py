@@ -16,6 +16,7 @@ from ...popovers.surface import paint_menu
 from ...toolbar import BarChrome
 from ...winchrome import Switch, ui_font
 from .swatch import GroundSwatch
+from ...i18n import tr
 
 _PAD = 14
 _GAP = 10
@@ -51,18 +52,18 @@ class BackdropPanel(BarChrome):
     def _build_shape(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(_GAP)
-        self.padding = self._add_slider(row, "Room", self._backdrop.padding)
-        self.rounding = self._add_slider(row, "Corners", self._backdrop.rounding)
+        self.padding = self._add_slider(row, tr("Room"), self._backdrop.padding)
+        self.rounding = self._add_slider(row, tr("Corners"), self._backdrop.rounding)
         self.padding.valueChanged.connect(self._on_padding)
         self.rounding.valueChanged.connect(self._on_rounding)
-        row.addWidget(_label("Shadow"))
+        row.addWidget(_label(tr("Shadow")))
         self.shadow = Switch()
         self.shadow.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.shadow.setChecked(self._backdrop.shadow)
         self.shadow.toggled.connect(self._on_shadow)
         row.addWidget(self.shadow)
         row.addStretch()
-        self.remove_button = RowButton("Remove", flat=True)
+        self.remove_button = RowButton(tr("Remove"), flat=True)
         self.remove_button.clicked.connect(self.removed)
         row.addWidget(self.remove_button)
         return row

@@ -24,6 +24,7 @@ from PySide6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 
 from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
+from snipux.i18n import tr
 
 from . import accent, certificates, dragged_files, input_watch, notifications, session, x11
 from .. import linux_appimage, tesseract_ocr
@@ -52,9 +53,10 @@ def _problem_in(report: str | None) -> str | None:
 def _bind_optional(action: setup_desktop.ShortcutAction, shortcut: str | None) -> str:
     exec_path = setup_desktop.find_console_script()
     if exec_path is None:
-        return (
+        return tr(
             "Settings saved, but the snipux console script could not be "
-            f"found, so the {action.noun} was not re-bound."
+            "found, so the {shortcut} was not re-bound.",
+            shortcut=action.noun,
         )
     return setup_desktop.bind_linux_shortcut(exec_path, shortcut, action=action)
 
@@ -116,7 +118,7 @@ class LinuxPlatform(Platform):
         # step (a note) -- see its own docstring.
         exec_path = setup_desktop.find_console_script()
         if exec_path is None:
-            return (
+            return tr(
                 "Settings saved, but the snipux console script could not be "
                 "found, so the shortcut was not re-bound."
             )
@@ -399,7 +401,9 @@ class LinuxPlatform(Platform):
             return None
 
     def input_watch_unavailable_reason(self) -> str:
-        return "" if session.on_x11() else "Wayland does not let a program see clicks in others"
+        if session.on_x11():
+            return ""
+        return tr("Wayland does not let a program see clicks in others")
 
     def can_pin(self) -> bool:
         """True under X11, where an ordinary window can be placed at a
@@ -412,10 +416,9 @@ class LinuxPlatform(Platform):
         return capture.detect_session_type() == "x11"
 
     def pin_unavailable_reason(self) -> str:
-        return (
-            "" if self.can_pin() else
-            "Wayland doesn't let an app place its own window or keep it on top."
-        )
+        if self.can_pin():
+            return ""
+        return tr("Wayland doesn't let an app place its own window or keep it on top.")
 
     def follows_scrolling(self) -> bool:
         """True under X11 and, with grim, on Hyprland. Elsewhere on Wayland
@@ -428,8 +431,8 @@ class LinuxPlatform(Platform):
         if self.follows_scrolling():
             return ""
         if self.uses_single_recording_frame_window():
-            return "Install grim to use this"
-        return "Not possible on this Wayland desktop"
+            return tr("Install grim to use this")
+        return tr("Not possible on this Wayland desktop")
 
     def recognizes_text(self) -> bool:
         """True where a system `tesseract` is on `PATH`.
@@ -466,13 +469,13 @@ class LinuxPlatform(Platform):
             return ""
         capabilities = ffmpeg.probe()
         if capabilities is None:
-            return (
+            return tr(
                 "Recording sound on Linux needs ffmpeg installed -- GNOME's "
                 "screen recorder has no audio of its own."
             )
         if capabilities.records_sound:
             return ""
-        return (
+        return tr(
             "This ffmpeg cannot record sound: it needs PulseAudio input and "
             "the Opus encoder."
         )

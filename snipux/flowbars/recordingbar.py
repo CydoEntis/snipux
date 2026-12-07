@@ -6,6 +6,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
+from snipux.i18n import tr
 
 from .recordingcontrols import RecordingControls
 
@@ -84,9 +85,9 @@ class RecordingBar(RecordingControls):
         which is why the hint says so and why Record is the only accent.
         """
         self._state = self.READY
-        self._action.set_label("Record", shortcut="", glyph="circle")
+        self._action.set_label(tr("Record"), shortcut="", glyph="circle")
         self._audio.set_readout(False)
-        self._action.setToolTip("Start recording — Enter")
+        self._action.setToolTip(tr("Start recording — Enter"))
         self._action.set_tone("accent")
         self._show("action", "destination", "audio", "camera", "delay", "cancel")
 
@@ -96,7 +97,9 @@ class RecordingBar(RecordingControls):
         out, and nothing here restates the count.
         """
         self._state = self.COUNTING
-        self._action.set_label(f"Starting in {seconds}", shortcut="", glyph="circle")
+        self._action.set_label(
+            tr("Starting in {seconds}", seconds=seconds), shortcut="", glyph="circle"
+        )
         self._action.setToolTip("")
         self._action.set_tone("accent")
         self._show("action", "cancel")
@@ -124,14 +127,14 @@ class RecordingBar(RecordingControls):
         self._clock.setText(elapsed)
         self._clock.set_wash("REC_WASH")
         self._summary.setText(size)
-        self._action.set_label("Stop", shortcut="", glyph="square")
+        self._action.set_label(tr("Stop"), shortcut="", glyph="square")
         self._action.setToolTip("")
         self._action.set_tone("rec")
         # Whether this call is a fresh start or a resume from `set_paused`,
         # "recording" always means the Pause control offers to pause --
         # resuming through `set_live` rather than a dedicated method is
         # what makes several pause/resume cycles just work.
-        self._pause.set_content("pause", "Pause")
+        self._pause.set_content("pause", tr("Pause"))
         # What is being recorded, not a choice: the source is read when the
         # recorder starts, so a menu here would change nothing it records.
         self._audio.set_readout(True)
@@ -156,7 +159,7 @@ class RecordingBar(RecordingControls):
         self._paused = True
         self._clock.setText(elapsed)
         self._clock.set_wash(None)
-        self._pause.set_content("play", f"Resume · {paused_for}")
+        self._pause.set_content("play", tr("Resume · {paused_for}", paused_for=paused_for))
         self.update()
 
     def set_saving(self) -> None:
@@ -172,7 +175,7 @@ class RecordingBar(RecordingControls):
         """
         self._state = self.SAVING
         self._paused = False
-        self._summary.setText("Saving…")
+        self._summary.setText(tr("Saving…"))
         self._clock.set_wash(None)
         self._show("summary")
 
@@ -229,9 +232,9 @@ class RecordingBar(RecordingControls):
         icon, label = {
             identifier: (icon, label)
             for identifier, icon, label, _note in tokens.AUDIO_SOURCES
-        }.get(source, ("mute", "Muted"))
+        }.get(source, ("mute", tr("Muted")))
         self._audio.set_icon(icon)
-        self._audio.setToolTip(f"Audio: {label}")
+        self._audio.setToolTip(tr("Audio: {source}", source=label))
 
     def set_audio_enabled(self, enabled: bool) -> None:
         self._audio.set_enabled(enabled)
@@ -241,7 +244,7 @@ class RecordingBar(RecordingControls):
         """Say whether the camera bubble is on, and `label`, which camera
         or why not, in the tooltip."""
         self._camera.set_icon("camcorder" if on else "camcorderOff")
-        self._camera.setToolTip(f"Camera: {label}")
+        self._camera.setToolTip(tr("Camera: {camera}", camera=label))
 
     def camera_control(self) -> QWidget:
         """The camera button, for its menu to anchor against."""
