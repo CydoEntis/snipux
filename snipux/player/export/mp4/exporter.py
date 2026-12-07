@@ -61,7 +61,8 @@ class Mp4Exporter(DecodedExport):
         if not self._muted:
             kept = self._kept
             self._sound = SoundFeed(
-                self._path, kept.start, kept.end, self, gaps=kept.gaps
+                self._path, kept.start, kept.end, self,
+                gaps=kept.gaps, stretches=kept.stretches,
             )
             self._sound.settled.connect(self._on_sound_settled)
             self._sound.finished.connect(self._recorder.drain)

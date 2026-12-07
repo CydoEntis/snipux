@@ -25,6 +25,14 @@ use it; the commit history has the detail.
 - Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
+- **Play part of a recording faster.** In the video editor, Shorten… (or `F`,
+  once where it starts and once where it ends) plays that stretch 2× faster;
+  its label on the timeline makes it 4×, 8× or normal again. Exports and the
+  length shown follow it, and zooms and marks stay on their moment.
+- **Cut silence.** Shorten… → Cut silence finds every pause over a second and a
+  half and cuts it out, keeping a quarter of a second either side so no word is
+  clipped. Ctrl+Z puts them all back at once, and in the video editor it now
+  takes back a cut made with `X`, and Reset, too.
 - **Camera bubble.** Show yourself in a round bubble in the corner of a
   recording: pick a camera from the camera button on the recording bar, or in
   Settings → Saving. Drag it where you want it, right-click it for its size.

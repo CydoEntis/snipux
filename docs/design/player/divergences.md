@@ -151,3 +151,20 @@ first, then crops, then scales.
 The row's sentence loses its first clauses where there is no room for them, in
 the editor window's narrower page: in and out are on the rail, and how much is
 kept is nowhere else.
+
+## 11. Stretches can be played faster, and silence cut
+
+Not in the handoff. **Shorten…** sits in the trim row after Cut, one button
+for both because the row has no room for two: at the window's least width the
+readout would have had nothing left. It opens a `FlowMenu` (Faster from here,
+Cut silence -- greyed, saying why, on a recording with no sound), and while a
+stretch has been started it reads "Faster to here" and finishes it, as Cut does.
+
+A stretch is a blue band over the rail with its speed on a label at the bottom,
+clear of a cut's × at the top; the label opens 2×, 4×, 8× and Normal speed.
+Times on the rail, a mark's span and the cuts stay in seconds of the file; the
+transport's clock, the readout's "keeping" and every exporter's timestamps are
+in seconds of the clip written (`player/speed.py` names both). Silence found is
+cut with the cuts above, so it is hatched, dragged and put back the same way.
+Cuts, stretches, silence and Reset are steps in the marks' undo history, so
+Ctrl+Z takes back whichever came last.

@@ -44,6 +44,7 @@ class Edit(QObject):
         self.trim.duration = self.trim.start = self.trim.end = 0.0
         self.trim.position = 0.0
         self.trim.cuts = []
+        self.trim.stretches = []
         self.muted = False
 
     def start_over(self) -> None:
@@ -74,7 +75,7 @@ class Edit(QObject):
         """What an export of this recording would be, now."""
         return (
             self.trim.start, self.trim.end, tuple(self.trim.cuts),
-            self.muted, self.store.marks, self.crop.kept,
+            tuple(self.trim.stretches), self.muted, self.store.marks, self.crop.kept,
         )
 
     @property

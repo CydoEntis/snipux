@@ -1229,6 +1229,7 @@ class PlayerMetric:
     CUT_GRAB         = 6           # either side of a cut's edge
     CUT_HATCH        = 8           # between the lines over what is cut out
     CUT_RESTORE_D    = 16          # the × that puts it back
+    SPEED_LABEL_H    = 16          # the "4×" on a stretch played faster
     MIN_RANGE_S      = 0.5
 
     ROW_BTN_H        = 26          # Start here / End here / Reset
@@ -1265,6 +1266,10 @@ class PlayerColor:
     CUT_EDGE         = "#e0605a"        # a piece cut out of the middle
     CUT_HATCH        = "#e0605a"        # at 45%
     CUT_PENDING      = "#e0605a"        # at 25%, up to the playhead
+
+    SPEED            = "#6cb6ff"        # a stretch played faster: edges, label
+    SPEED_BAND       = "#6cb6ff"        # at 16%, over it
+    SPEED_FG         = "#0b1a2a"        # the "4×" on its label
 
     KEPT_FG          = "#c8d96a"        # "keeping 00:20"
     CUT_FG           = "#c8a54a"        # "-00:07 cut"

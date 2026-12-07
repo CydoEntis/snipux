@@ -160,7 +160,9 @@ class FrameSource(QObject):
         if kept.is_after(position, fps):
             self._end()
             return
-        if kept.in_gap(position, fps) or not self._wants(position):
+        if kept.in_gap(position, fps) or kept.skips(position, fps):
+            return
+        if not self._wants(position):
             return
         image = frame.toImage().convertToFormat(QImage.Format.Format_RGB32)
         if image.isNull():
