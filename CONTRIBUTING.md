@@ -5,7 +5,7 @@ the two or three things that will actually get a change rejected here.
 
 ## Getting set up
 
-There is no system PyQt6 on most distributions, so development needs a virtual
+There is no system PySide6 on most distributions, so development needs a virtual
 environment:
 
 ```sh
@@ -45,7 +45,7 @@ A capture backend that asks the OS for pixels *while the user is dragging* is
 platform-specific at the one moment that matters, because every OS's
 live-interaction APIs differ. Everything downstream of the grab — selection,
 chrome, annotation — is ordinary drawing on an image already in memory, and
-ordinary Qt runs unchanged wherever PyQt6 does. That split is the reason the
+ordinary Qt runs unchanged wherever PySide6 does. That split is the reason the
 same overlay/marks/shapes code behaves identically on X11 and Wayland, and the
 reason the Windows port touched roughly 210 lines rather than the whole
 codebase.
@@ -86,10 +86,12 @@ Habits that actually catch things here:
 
 ## Conventions
 
-- **Python 3.10+, PyQt6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
+- **Python 3.10+, PySide6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
   never `Qt.DashLine`.
-- **Dependencies are PyQt6, jeepney and pytest.** Adding a fourth is a decision
-  worth raising in the issue, not a detail. Notably: no numpy, no Pillow, no
+- **Dependencies are PySide6, jeepney and pytest.** PySide6 because it is
+  LGPL: Qt stays a separate, replaceable library, so snipux's own licence
+  is its own choice (`THIRD-PARTY-NOTICES.md`). Adding a fourth is a
+  decision worth raising in the issue, not a detail. Notably: no numpy, no Pillow, no
   OpenCV — Qt already does image work, and a screenshot tool that drags in a
   numerical stack has made a bad trade. `ffmpeg` is the one *optional*
   exception and is not a dependency: never import it, never require it, never
@@ -103,7 +105,7 @@ Habits that actually catch things here:
   the wrong space, and fractional scaling makes them invisible on a developer's
   machine.
 - **Platform-specific code lives in `snipux/platform/`.** That package is the
-  one place `sys.platform` is read. Everything else is portable PyQt6.
+  one place `sys.platform` is read. Everything else is portable PySide6.
 - **A capture backend that fails must not stop the next one.** Backends are
   tried in order; each failure is collected and reported together.
 - **Never leave a `QPainter` open across a read of the pixmap it is painting.**

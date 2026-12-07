@@ -46,12 +46,14 @@ classifiers = [
     "Topic :: Multimedia :: Video :: Capture",
     "Topic :: Utilities",
 ]
-# Matches requirements.txt's two runtime packages. pytest stays a
+# Matches requirements.txt's runtime packages. pytest stays a
 # dev/test-only dependency -- no snipux/*.py module imports it.
 dependencies = [
     # >=6.8: QVideoFrameInput (SNX-118's Windows region-recording path) is
-    # a Qt 6.8 addition -- see requirements.txt for the same floor.
-    "PyQt6>=6.8",
+    # a Qt 6.8 addition -- see requirements.txt for the same floor, and for
+    # why these two rather than the `PySide6` package.
+    "PySide6-Essentials>=6.8",
+    "PySide6-Addons>=6.8",
     # Unconditional, deliberately, even though jeepney only *does* anything
     # on Linux (it is the D-Bus client behind the portal and GNOME Shell
     # backends). capture.py imports it at module top level and app.py
@@ -63,7 +65,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Build-only (SNX-96): PyInstaller bundles the interpreter, PyQt6 and
+# Build-only (SNX-96): PyInstaller bundles the interpreter, PySide6 and
 # snipux itself into packaging/windows/snipux.spec's standalone Windows
 # executable. Nothing under snipux/ imports it, and it is deliberately an
 # extra rather than a `dependencies` entry, or an addition to

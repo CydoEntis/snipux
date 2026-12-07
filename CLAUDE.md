@@ -14,7 +14,7 @@ the user is dragging is inherently platform-specific at the one moment that
 matters, because every OS's live-interaction APIs differ. Everything
 *downstream* of the grab — selection, chrome, annotation — is ordinary
 drawing on an image already held in memory, and ordinary Qt runs unchanged
-wherever PyQt6 does. That split is what let the same overlay/marks/shapes
+wherever PySide6 does. That split is what let the same overlay/marks/shapes
 code behave identically on X11 and Wayland, and it is exactly what makes
 Windows and macOS tractable as ports rather than rewrites: it is the reason
 the Windows port (SNX-85/86) touches roughly 210 lines rather than the whole
@@ -52,7 +52,7 @@ Linux and Windows, at full feature parity. macOS is out of scope for now.
 
 Development happens on Windows and in an Ubuntu VM. Qt behaves the same on
 all three — everything except the platform seam below is ordinary, portable
-PyQt6, so keep platform-specific code confined to the `platform/` package
+PySide6, so keep platform-specific code confined to the `platform/` package
 (see Layout).
 
 ## Layout
@@ -202,10 +202,12 @@ has the long version.
 
 ## Conventions
 
-- **Python 3.10+, PyQt6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
+- **Python 3.10+, PySide6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
   never `Qt.DashLine`.
-- **Dependencies are PyQt6, jeepney and pytest.** Adding a fourth is a decision
-  worth raising in the ticket, not a detail. `ffmpeg` is the one *optional*
+- **Dependencies are PySide6, jeepney and pytest.** PySide6 because it is
+  LGPL: Qt stays a separate, replaceable library, so snipux's own licence
+  is its own choice (`THIRD-PARTY-NOTICES.md`). Adding a fourth is a
+  decision worth raising in the ticket, not a detail. `ffmpeg` is the one *optional*
   exception and is not a dependency: `player.system_ffmpeg()` uses one if the
   system already has it, because Qt's bundled FFmpeg cannot encode H.264 in
   software, and every export works without it one codec down. Never import it,
@@ -239,7 +241,7 @@ use the tool: say what they will see, not which module changed.
 The long-form rules live in `docs/`. Read the one that matches the job:
 
 - `docs/ARCHITECTURE.md` -- layers, dependency direction, known drift
-- `docs/CODE-STANDARDS.md` -- Python/PyQt6 style, coordinates, errors, tests
+- `docs/CODE-STANDARDS.md` -- Python/PySide6 style, coordinates, errors, tests
 - `docs/PATTERNS.md` -- how a feature flows: views, controller, backends, seam
 - `docs/STORAGE.md` -- `config.json` and every file snipux writes
 - `docs/ENVIRONMENT.md` -- setup, env vars, secrets (there are none)

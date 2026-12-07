@@ -13,6 +13,9 @@ use it; the commit history has the detail.
   A click places a box with no tail, and a callout with no words is not kept.
 - The "Copied" and "Saved" notifications show a thumbnail of the snip instead
   of a blue information icon, and other messages show the Snipux logo.
+- Snipux now runs on PySide6, Qt's own Python bindings. Nothing changes in
+  use. The downloads carry `THIRD-PARTY-NOTICES.md`, with the licences of Qt,
+  PySide6 and FFmpeg, and "Report a problem" names the PySide6 version.
 
 ### Added
 

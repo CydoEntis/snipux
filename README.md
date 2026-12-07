@@ -183,7 +183,7 @@ snipux &
 system-wide `pip install` is refused outright — "externally-managed-
 environment" — because that Python belongs to apt. On 22.04 pip does not
 refuse, which is worse rather than better: it installs into `~/.local`,
-where a later `apt upgrade` of PyQt6 can leave two versions disagreeing
+where a later `apt upgrade` of PySide6 can leave two versions disagreeing
 about which one is loaded. pipx gives Snipux and its dependencies an
 environment of their own and puts a `snipux` launcher on `PATH`. `--setup`
 writes the pieces pipx can't — the `.desktop` entry, the autostart entry, and
@@ -895,7 +895,7 @@ mystery.
 ## Requirements
 
 - **Python 3.10+** (not needed for the Windows `.exe`)
-- **PyQt6 6.8+** and **jeepney** — installed automatically
+- **PySide6 6.8+** and **jeepney** — installed automatically
 - **`libxcb-cursor0`** on Linux (`sudo apt install libxcb-cursor0`). Qt 6.5+
   needs it to load its xcb platform plugin, and nothing else on a stock Ubuntu
   desktop pulls it in. Without it Snipux installs cleanly and then crashes on

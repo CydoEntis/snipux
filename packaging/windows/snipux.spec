@@ -54,7 +54,7 @@ _SNIPUX_DIR = _REPO_ROOT / "snipux"
 # and an asset that reaches one bundle but not the other fails on a user's
 # machine rather than at build time.
 sys.path.insert(0, str(_PACKAGING_DIR))
-from bundle_data import bundle_datas  # noqa: E402
+from bundle_data import bundle_datas, without  # noqa: E402
 
 # build.ps1 writes this from setup_desktop.render_ico() before invoking
 # PyInstaller, the same vendored PNGs install_icons()/_write_icon() already
@@ -76,45 +76,45 @@ a = Analysis(
     hooksconfig={},
     runtime_hooks=[],
     excludes=[],
+    # PySide6 is LGPL: its Python files stay plain files beside its
+    # binaries, where they can be replaced, not sealed in the archive.
+    module_collection_mode={"PySide6": "py", "shiboken6": "py"},
     noarchive=False,
     cipher=block_cipher,
 )
 
-# What PyQt6's hooks collect but snipux never loads. Every entry is bytes
+# What PySide6's hooks collect but snipux never loads. Every entry is bytes
 # both builds carry and, in the onefile one, a file unpacked and scanned on
 # every launch. Paths are bundle-relative, `/`-separated; a trailing `/`
-# drops the whole directory.
+# drops the whole directory. On Windows PySide6 keeps Qt's DLLs in its own
+# folder, with plugins/ and translations/ under it.
 _UNNEEDED = (
     # Qt's software OpenGL fallback (~20 MB). Nothing here renders through
     # OpenGL -- the overlay, player and bars are QPainter on QWidget.
-    "PyQt6/Qt6/bin/opengl32sw.dll",
-    # The PDF image-format plugin, and the 4.6 MB Qt6Pdf it alone pulls in.
-    "PyQt6/Qt6/plugins/imageformats/qpdf.dll",
-    "PyQt6/Qt6/bin/Qt6Pdf.dll",
-    # Qt's TLS backends and the OpenSSL copy (libssl/libcrypto-3-x64) that
+    "PySide6/opengl32sw.dll",
+    # The PDF image-format plugin, and the Qt6Pdf it alone pulls in.
+    "PySide6/plugins/imageformats/qpdf.dll",
+    "PySide6/Qt6Pdf.dll",
+    # Qt's TLS backends and any OpenSSL copy (libssl/libcrypto-3-x64) that
     # only qopensslbackend loads. QtNetwork is here for QLocalServer, the
     # single-instance socket, which never touches TLS. The update check is
     # Python's urllib, whose _ssl/_hashlib link Python's own libssl-3.dll /
     # libcrypto-3.dll -- different files, and those stay.
-    "PyQt6/Qt6/plugins/tls/",
+    "PySide6/plugins/tls/",
     "libssl-3-x64.dll",
     "libcrypto-3-x64.dll",
-    # Qt's own UI translations (124 files). snipux installs no QTranslator,
-    # so Qt never reads them.
-    "PyQt6/Qt6/translations/",
+    # Qt's own UI translations. snipux installs no QTranslator, so Qt never
+    # reads them.
+    "PySide6/translations/",
+    # The on-screen keyboard input method and the Qt libraries behind it.
+    # Nothing in snipux is typed into with one.
+    "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll",
+    "PySide6/Qt6VirtualKeyboard.dll",
+    "PySide6/Qt6VirtualKeyboardQml.dll",
 )
 
-
-def _needed(entry) -> bool:
-    dest = entry[0].replace("\\", "/")
-    return not any(
-        dest.startswith(item) if item.endswith("/") else dest == item
-        for item in _UNNEEDED
-    )
-
-
-a.binaries = [entry for entry in a.binaries if _needed(entry)]
-a.datas = [entry for entry in a.datas if _needed(entry)]
+a.binaries = without(a.binaries, _UNNEEDED)
+a.datas = without(a.datas, _UNNEEDED)
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 

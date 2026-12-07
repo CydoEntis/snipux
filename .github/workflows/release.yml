@@ -87,7 +87,7 @@ jobs:
 
       # A smoke test worth more than it looks: --list-backends builds the
       # real capture and recording registries out of the real bundle, so the
-      # interpreter, PyQt6 and the design assets all have to have resolved
+      # interpreter, PySide6 and the design assets all have to have resolved
       # through sys._MEIPASS for it to print anything. A bundle missing any
       # of them fails here rather than on the first person to download it.
       # Offscreen because the runner has no display, the same way the suite

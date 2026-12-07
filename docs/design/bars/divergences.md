@@ -278,15 +278,15 @@ could only stamp it twice.
 
 ---
 
-## 11 · PyQt6 only
+## 11 · PySide6 only
 
 **The handoff targets** "Python + Qt (PySide6 / PyQt6)".
 
-**This repo is PyQt6 only.**
+**This repo is PySide6 only.** (It was PyQt6 when this page was written.)
 
 ### Why
 
-The dependencies are PyQt6, jeepney and pytest (`CLAUDE.md`), and adding one
+The dependencies are PySide6, jeepney and pytest (`CLAUDE.md`), and adding one
 is a decision for its own ticket, not a detail of a design.
 
 ---

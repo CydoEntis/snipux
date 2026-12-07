@@ -20,7 +20,7 @@
 # keeping a private Qt out of /usr means it can never be mistaken for, or
 # conflict with, the system's own.
 #
-# Why bundle Qt at all, when Debian ships python3-pyqt6: snipux needs PyQt6
+# Why bundle Qt at all, when Debian ships PySide6: snipux needs PySide6
 # 6.8 (requirements.txt explains the floor -- QVideoFrameInput, for Windows
 # region recording), and Ubuntu 24.04 packages an older one. Depending on the
 # distribution's Qt would make the package uninstallable on the LTS this

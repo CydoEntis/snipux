@@ -6,12 +6,14 @@ point. `CLAUDE.md` has the short version; this is the long one.
 ## Goals
 
 - One app, the same behaviour on Linux (Wayland and X11), Windows, and later
-  macOS, from one PyQt6 codebase.
+  macOS, from one PySide6 codebase.
 - Everything platform-specific in one package, `snipux/platform/`, so a new
   OS is a port and not a rewrite.
 - Local by default. No accounts, no telemetry; the only network traffic is
   a daily update check, and a download if the user chooses to update.
-- Three runtime dependencies: PyQt6, jeepney, and the standard library.
+- Three runtime dependencies: PySide6, jeepney, and the standard library.
+  PySide6 because it is LGPL: Qt stays a separate, replaceable library,
+  which leaves snipux free to choose its own licence.
 
 ## The one rule
 
