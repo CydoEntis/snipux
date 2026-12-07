@@ -71,7 +71,7 @@ class CaptureModePopover(BarChrome):
 
         self._rows: dict[str, _CaptureModeRow] = {}
         for label, icon_name, note in design.tokens.CAPTURE_MODES:
-            row = _CaptureModeRow(label, icon_name, note, self)
+            row = _CaptureModeRow(design.tokens.mode_label(label), icon_name, note, self)
             row.clicked.connect(lambda checked=False, m=label: self._on_row_clicked(m))
             self._rows[label] = row
             layout.addWidget(row)
@@ -84,6 +84,10 @@ class CaptureModePopover(BarChrome):
 
         self._select_row(self._mode)
         self._delay_row.set_value(self._delay)
+        # The spec's width, unless a longer language's notes need more.
+        rows = [*self._rows.values(), self._delay_row]
+        widest = max(row.sizeHint().width() for row in rows)
+        self.setFixedWidth(max(metric.MENU_W, widest + 2 * metric.MENU_PAD))
 
     @property
     def mode(self) -> str:
@@ -155,7 +159,7 @@ class CaptureModePopover(BarChrome):
         too early, into a gap no monitor displays.
         """
         metric = design.tokens.Metric
-        width = metric.MENU_W
+        width = self.width()
         height = self.sizeHint().height()
 
         center_x = bar_geometry.center().x()

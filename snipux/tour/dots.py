@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
+from snipux.i18n import tr
 
 _DOT = 7
 _CURRENT_W = 20
@@ -25,7 +26,7 @@ class PageDots(QWidget):
 
     def show_page(self, index: int) -> None:
         self.current = index
-        self.setAccessibleName(f"Page {index + 1} of {self.count}")
+        self.setAccessibleName(tr("Page {page} of {pages}", page=index + 1, pages=self.count))
         self.update()
 
     def dot_rects(self) -> list[QRectF]:

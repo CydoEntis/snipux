@@ -16,6 +16,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QUrl, Signal
 
 from .finding import Loudness, decibels
+from ...i18n import tr
 
 # Mono, and slow: speech is loud or quiet over tens of milliseconds, which
 # 8,000 samples a second measures as well as 48,000 do, at a sixth of the
@@ -101,7 +102,7 @@ class LoudnessProbe(QObject):
     def _on_error(self, *_error) -> None:
         if not self._done:
             self.stop()
-            self.failed.emit(self._decoder.errorString() or "its sound could not be read")
+            self.failed.emit(self._decoder.errorString() or tr("its sound could not be read"))
 
     def _finish(self) -> None:
         if self._done:

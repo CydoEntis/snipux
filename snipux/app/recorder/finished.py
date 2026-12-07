@@ -11,6 +11,7 @@ from snipux.app.notices import Notices
 from snipux.app.recorder.bar import BarHost
 from snipux.app.recorder.placement import screen_for, usable_area_for
 from snipux.app.screens import Screens
+from snipux.i18n import tr
 
 
 class FinishedBar:
@@ -72,7 +73,7 @@ class FinishedBar:
             return
         # Asked before the summary changes the bar's width.
         screen = screen_for(QRectF(bar.geometry()), self._screens.geometries())
-        tail = "copied" if copied else landed.suffix.lstrip(".") or "video"
+        tail = tr("copied") if copied else landed.suffix.lstrip(".") or tr("video")
         size = _size_text(landed)
         self.landed = landed
         bar.set_done(f"{elapsed} · {size} · {tail}")
@@ -100,9 +101,9 @@ class FinishedBar:
         try:
             landed.unlink(missing_ok=True)
         except OSError as exc:  # noqa: BLE001 - reported, not swallowed
-            self._notices.say(f"Could not discard the recording: {exc}")
+            self._notices.say(tr("Could not discard the recording: {error}", error=exc))
         else:
-            self._notices.say(f"Recording discarded: {landed.name}")
+            self._notices.say(tr("Recording discarded: {name}", name=landed.name))
         self.close()
 
     def close(self) -> None:
@@ -116,8 +117,8 @@ class FinishedBar:
 
 def _size_text(path: Path) -> str:
     try:
-        return f"{path.stat().st_size / (1024 * 1024):.1f} MB"
+        return tr("{size} MB", size=f"{path.stat().st_size / (1024 * 1024):.1f}")
     except OSError:
         # The file landed and then went; say so rather than showing a
         # size that would be a guess.
-        return "size unknown"
+        return tr("size unknown")

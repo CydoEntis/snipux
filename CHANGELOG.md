@@ -19,6 +19,10 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Snipux speaks your language.** Spanish, Brazilian Portuguese, German,
+  French, Japanese and Simplified Chinese, as well as English. It follows the
+  system's language, or pick one in Settings → Tray & startup → Language; the
+  change shows the next time Snipux starts.
 - Hold Shift while drawing for a straight line or arrow at 45° steps, or a
   square or circle.
 - A magnifier follows the pointer while you drag out or resize a selection.

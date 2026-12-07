@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.frozen import FrozenWindow
+from snipux.i18n import tr
 
 from .extent import extent
 from .painting import paint_box, paint_cross
@@ -63,7 +64,8 @@ class MeasureWindow(FrozenWindow):
         across, down = self.scale()
         if abs(across - 1) < 0.01 and abs(down - 1) < 0.01:
             return size
-        return f"{size}  ({box.width() / across:.0f} × {box.height() / down:.0f} scaled)"
+        scaled = f"{box.width() / across:.0f} × {box.height() / down:.0f}"
+        return tr("{size}  ({scaled} scaled)", size=size, scaled=scaled)
 
     # -- Qt --------------------------------------------------------------------
 

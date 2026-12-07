@@ -9,6 +9,11 @@ from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath
 from PySide6.QtWidgets import QWidget
 
 from snipux import design
+from snipux.i18n import tr
+
+# The destinations are identifiers the bar dispatches on; this is what the
+# face shows for each.
+_FACE_LABELS = {"Copy": tr("Copy"), "Save": tr("Save"), "Open": tr("Open"), "Pin": tr("Pin")}
 
 
 def _label_font() -> QFont:
@@ -56,9 +61,12 @@ class _SplitAction(QWidget):
         self._icon_name = icon_name
         self._relayout()
 
+    def _label(self) -> str:
+        return _FACE_LABELS.get(self._destination, self._destination)
+
     def _relayout(self) -> None:
         metric = design.tokens.BarMetric
-        text = QFontMetricsF(_label_font()).horizontalAdvance(self._destination)
+        text = QFontMetricsF(_label_font()).horizontalAdvance(self._label())
         # Rounded up: a face a fraction of a pixel narrow clips the label's
         # last glyph, and the fallback faces this runs in are measured, not
         # the Plex the handoff's widths assume.
@@ -145,7 +153,7 @@ class _SplitAction(QWidget):
         painter.drawText(
             QRectF(x, 0, self._face_w - x, self.height()),
             int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
-            self._destination,
+            self._label(),
         )
 
     def _paint_caret(self, painter: QPainter, colour: QColor) -> None:

@@ -14,8 +14,9 @@ from snipux.shapes import Shape
 # In bar order.
 LIVE_TOOLS = ("pen", "highlighter", "arrow", "rect", "ellipse")
 # Red rather than a snip's acid green: it reads on a white page and on a
-# dark one, which is what a call is usually showing.
-FIRST_COLOUR = dict(tokens.INK_SWATCHES)["Red"]
+# dark one, which is what a call is usually showing. By its place, not its
+# name: the names are shown, so they are in the language in use.
+FIRST_COLOUR = tokens.INK_SWATCHES[1][1]
 # One width for every tool, in logical pixels: a call shrinks and compresses
 # the screen, and a snip's 3px boxes all but vanish in it.
 STROKE_WIDTH = 5

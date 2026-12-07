@@ -11,6 +11,7 @@ from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from snipux import handoff
 from snipux.app.transport import ClaimError, Delivery, Transport
+from snipux.i18n import tr
 
 
 class _Handlers(NamedTuple):
@@ -30,13 +31,14 @@ def _cannot_listen_message(server_name: str) -> str:
     """Qt's own reason is "Unknown error 0" whether the folder is missing,
     read-only or too deep, so the message names the place instead."""
     place = handoff.listening_place(server_name)
-    message = f"Snipux can't start: it could not listen at {place}."
+    message = tr("Snipux can't start: it could not listen at {place}.", place=place)
     folder = os.path.dirname(place)
     if folder:
-        message += (
-            f" Check that {folder} exists, can be written to, and has a short"
+        message += " " + tr(
+            "Check that {folder} exists, can be written to, and has a short"
             " path: a socket's full path must fit in 107 bytes. Snipux uses"
-            " $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not."
+            " $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not.",
+            folder=folder,
         )
     return message
 

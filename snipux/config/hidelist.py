@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+import textwrap
 from pathlib import Path
 
 from .. import sensitive
+from ..i18n import tr
 from . import store
 
 
@@ -36,19 +38,25 @@ HIDE_LIST_MIN_LENGTH = 4
 # A whole name in Chinese, Japanese or Korean is two or three characters, and
 # one of those says as much as a Latin word does.
 HIDE_LIST_MIN_LENGTH_DENSE = 2
-_HIDE_LIST_PREAMBLE = (
-    "# Things Snipux should black out in your screenshots, beyond what it",
-    "# already finds on its own. One entry per line; lines starting with #",
-    "# are ignored. Edit this file here, or in Snipux Settings.",
+# Written as comments, a "# " before each line of the translation, so no
+# translation can turn a note into an entry by losing its "#".
+_HIDE_LIST_PREAMBLE = tr(
+    "Things Snipux should black out in your screenshots, beyond what it "
+    "already finds on its own. One entry per line; lines starting with # "
+    "are ignored. Edit this file here, or in Snipux Settings."
 )
 _HIDE_LIST_NOTES = {
-    "words": "# Text to hide wherever it appears: an address, an employer, a codename.",
-    "labels": (
-        "# Field names whose value is hidden, the way `Password` already is:\n"
-        "# on the same line after a : or =, or in the box beside or beneath it."
+    "words": tr("Text to hide wherever it appears: an address, an employer, a codename."),
+    "labels": tr(
+        "Field names whose value is hidden, the way `Password` already is: "
+        "on the same line after a : or =, or in the box beside or beneath it."
     ),
-    "patterns": "# Regular expressions, for anyone who wants them:  ACME-\\d{6}",
+    "patterns": tr("Regular expressions, for anyone who wants them:  ACME-\\d{6}"),
 }
+
+
+def _comment(text: str) -> list[str]:
+    return ["# " + line for line in textwrap.wrap(text, 72)]
 
 
 def hide_list_path(config_dir: Path | None = None) -> Path:
@@ -97,9 +105,9 @@ def save_hide_list(
     False (never an exception) if it cannot be written -- a read-only config
     directory is the caller's to report.
     """
-    document = list(_HIDE_LIST_PREAMBLE)
+    document = _comment(_HIDE_LIST_PREAMBLE)
     for section, lines in zip(HIDE_LIST_SECTIONS, (words, labels, patterns)):
-        document += ["", f"[{section}]", _HIDE_LIST_NOTES[section]]
+        document += ["", f"[{section}]", *_comment(_HIDE_LIST_NOTES[section])]
         document += _tidy(lines)
     path = hide_list_path(config_dir)
     try:
@@ -131,14 +139,22 @@ def validate_hide_list(
 
 def _text_complaints(line: str) -> list[str]:
     if sensitive.is_blank_entry(line):
-        return [f"{line!r} has no letters or digits in it, so it would never be found"]
+        return [
+            tr(
+                "{entry} has no letters or digits in it, so it would never be found",
+                entry=repr(line),
+            )
+        ]
     least = (
         HIDE_LIST_MIN_LENGTH_DENSE if sensitive.is_dense_entry(line) else HIDE_LIST_MIN_LENGTH
     )
     if len(line) < least:
         return [
-            f"{line!r} is too short -- {least} characters or "
-            "more, or it will black out ordinary text"
+            tr(
+                "{entry} is too short -- {least} characters or "
+                "more, or it will black out ordinary text",
+                entry=repr(line), least=least,
+            )
         ]
     return []
 
@@ -150,9 +166,9 @@ def _pattern_complaints(line: str) -> list[str]:
     try:
         compiled = re.compile(line)
     except re.error as exc:
-        return [f"{line!r} is not a valid pattern: {exc}"]
+        return [tr("{entry} is not a valid pattern: {problem}", entry=repr(line), problem=exc)]
     if compiled.match(""):
-        return [f"{line!r} matches everywhere -- it accepts empty text"]
+        return [tr("{entry} matches everywhere -- it accepts empty text", entry=repr(line))]
     return []
 
 

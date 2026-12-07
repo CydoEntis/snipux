@@ -28,6 +28,7 @@ from PySide6.QtCore import QObject, QRectF, Signal
 from PySide6.QtGui import QColor, QImage
 
 from snipux import design, log, sensitive, setup_desktop
+from snipux.i18n import tr
 from snipux.shapes import Redact
 
 
@@ -84,7 +85,7 @@ def recognize_for_check(recognize, image: QImage, check: SensitiveCheck, relay) 
         # Anything left uncaught would end the thread with no answer, and
         # the overlay would wait for one for ever with the snip held.
         log.note(f"Note: text recognition stopped unexpectedly: {exc!r}")
-        lines, reason = None, "text recognition stopped unexpectedly"
+        lines, reason = None, tr("text recognition stopped unexpectedly")
     relay.finished.emit(check, lines, reason)
 
 

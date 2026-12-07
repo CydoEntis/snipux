@@ -44,6 +44,7 @@ from ..config import (
     load_integration_revision,
     load_integration_target,
     load_last_region,
+    load_language,
     load_last_stamp,
     load_measure_shortcut,
     load_opening_tool,
@@ -105,6 +106,7 @@ from ..config import (
     save_integration_revision,
     save_integration_target,
     save_last_region,
+    save_language,
     save_last_stamp,
     save_last_tool,
     save_measure_shortcut,
@@ -176,6 +178,7 @@ from .icons import install_icons, remove_icons
 from .launcher import find_console_script
 from .remember import remember_shortcuts
 from .remove import run_remove
+from .reports import NOTE, Bound
 from .setup import run_setup
 from .shortcut import (
     bind_linux_shortcut,

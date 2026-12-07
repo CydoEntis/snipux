@@ -14,6 +14,7 @@ from .edit import Edit
 from .export import estimate_size_mb, system_ffmpeg
 from .exporting import Exporting
 from .playback import Playback
+from ..i18n import tr
 
 
 class PlayerMenus(QObject):
@@ -91,14 +92,15 @@ class PlayerMenus(QObject):
 
     def _clicks_rows(self) -> list[tuple[str, str, str, str, str]]:
         taps = self._close_ups.taps
-        clicked = "" if any(tap.place for tap in taps) else "Nothing was clicked"
+        clicked = "" if any(tap.place for tap in taps) else tr("Nothing was clicked")
         pressed = "" if any(tap.keys for tap in taps) else (
-            "None were remembered. Settings → Saving has the switch."
+            tr("None were remembered. Settings → Saving has the switch.")
         )
         return [
-            ("close-up", "Zoom in on clicks", "Closer wherever you clicked", "", clicked),
-            ("clicks", "Show clicks", "A ring round each one", "", clicked),
-            ("keys", "Show shortcuts", "Such as Ctrl+S, as they were pressed", "", pressed),
+            ("close-up", tr("Zoom in on clicks"), tr("Closer wherever you clicked"), "", clicked),
+            ("clicks", tr("Show clicks"), tr("A ring round each one"), "", clicked),
+            ("keys", tr("Show shortcuts"), tr("Such as Ctrl+S, as they were pressed"), "",
+             pressed),
         ]
 
     def _do_with_clicks(self, what: str) -> None:
@@ -122,7 +124,8 @@ class PlayerMenus(QObject):
         rows = []
         for fid, _glyph, label, note, _rate in tokens.EXPORT_FORMATS:
             reason = unavailable.get(fid, "")
-            size = "" if reason else f"{estimate_size_mb(fid, self._edit.trim.length)} MB"
+            megabytes = estimate_size_mb(fid, self._edit.trim.length)
+            size = "" if reason else tr("{size} MB", size=megabytes)
             if fid == "mp4":
                 label, note = _mp4_row(note)
             rows.append((fid, label, note, size, reason))
@@ -140,4 +143,4 @@ def _mp4_row(note: str) -> tuple[str, str]:
     and must not claim to."""
     if system_ffmpeg() is not None or platform.current.qt_encodes_h264:
         return "MP4 (H.264)", note
-    return "MP4 (MPEG-4)", "Desktop players only."
+    return "MP4 (MPEG-4)", tr("Desktop players only.")

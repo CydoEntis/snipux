@@ -12,6 +12,7 @@ import shutil
 from abc import ABC, abstractmethod
 
 from snipux import platform
+from snipux.i18n import tr
 
 from .frame import Frame
 from .session import detect_session_type
@@ -69,7 +70,7 @@ def _missing_backend_advice() -> str:
     than falling through to Linux's.
     """
     if platform.is_windows():
-        return "check that this build of Snipux includes Windows capture support"
+        return tr("check that this build of Snipux includes Windows capture support")
     if shutil.which("pacman"):
         install = "sudo pacman -S"
     elif shutil.which("apt-get"):
@@ -77,13 +78,17 @@ def _missing_backend_advice() -> str:
     elif shutil.which("dnf"):
         install = "sudo dnf install"
     else:
+        # A command, not words: the package manager's own is unknown.
         install = "install"
     session_type = detect_session_type()
     if session_type == "wayland":
-        return f"install grim (e.g. `{install} grim`)"
+        return tr("install grim (e.g. `{command}`)", command=f"{install} grim")
     if session_type == "x11":
-        return f"install maim (e.g. `{install} maim`)"
-    return f"install grim for Wayland or maim for X11 (e.g. `{install} grim maim`)"
+        return tr("install maim (e.g. `{command}`)", command=f"{install} maim")
+    return tr(
+        "install grim for Wayland or maim for X11 (e.g. `{command}`)",
+        command=f"{install} grim maim",
+    )
 
 
 class CaptureError(Exception):
@@ -102,10 +107,12 @@ class CaptureError(Exception):
     def __init__(self, failures: list[tuple[str, Exception]]):
         self.failures = failures
         if not failures:
-            super().__init__(f"no capture backend is available: {_missing_backend_advice()}")
+            super().__init__(
+                tr("no capture backend is available: {advice}", advice=_missing_backend_advice())
+            )
             return
         summary = "; ".join(f"{name}: {exc}" for name, exc in failures)
-        super().__init__(f"all capture backends failed: {summary}")
+        super().__init__(tr("all capture backends failed: {summary}", summary=summary))
 
 
 class BackendRegistry:

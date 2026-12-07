@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QSizePolicy, QWidget
 
 from .. import design, setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..shapes import Watermark
 from ..winchrome import ui_font
 from .rows import SwitchRow
@@ -34,9 +35,11 @@ class WatermarkText(QObject):
         self.colour = WatermarkColour(setup_desktop.load_watermark_color(config_dir))
         self.font = FontCombo(setup_desktop.load_watermark_font(config_dir))
         self.backing = SwitchRow(
-            "Dark box behind the text",
-            "Keeps light text readable on a light snip. Off, the text gets a "
-            "thin edge in the opposite shade instead.",
+            tr("Dark box behind the text"),
+            tr(
+                "Keeps light text readable on a light snip. Off, the text gets a "
+                "thin edge in the opposite shade instead."
+            ),
             setup_desktop.load_watermark_backing(config_dir),
         )
         self.preview = _preview_label()
@@ -60,7 +63,7 @@ class WatermarkText(QObject):
         row = QHBoxLayout(widget)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(tokens.WatermarkMetric.SWATCH_GAP)
-        row.addWidget(style_label("Font"))
+        row.addWidget(style_label(tr("Font")))
         row.addWidget(self.font)
         row.addStretch()
         return widget
@@ -97,12 +100,12 @@ class WatermarkText(QObject):
 
 def _text_field(text: str) -> QLineEdit:
     field = QLineEdit(text)
-    field.setPlaceholderText("Your name, a team, a project")
+    field.setPlaceholderText(tr("Your name, a team, a project"))
     field.setMaxLength(tokens.WatermarkMetric.TEXT_MAX_CHARS)
     field.setFont(ui_font(12.5, 400))
     field.setFixedHeight(tokens.WinMetric.CONTROL_H)
     field.setStyleSheet(field_style())
-    field.setAccessibleName("Watermark text")
+    field.setAccessibleName(tr("Watermark text"))
     return field
 
 

@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 from snipux import design, glass
 
 from .chrome import BarChrome
-from .tools import FAMILY_TOOLTIP_TAILS, _tool_label, family_of, tool_glyph, tool_key
+from .tools import FAMILY_TOOLTIP_TAILS, family_of, pill_label, tool_glyph, tool_key
 
 
 class _ToolPill(QWidget):
@@ -58,7 +58,7 @@ class _ToolPill(QWidget):
             self._ICON_SIZE, self._ICON_SIZE
         )
         self._icon_label.setPixmap(pixmap)
-        self._text_label.setText(_tool_label(tool))
+        self._text_label.setText(pill_label(tool))
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)

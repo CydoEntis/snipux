@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QWidget
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SectionHeading
 from .conflict import (
     ConflictBanner,
@@ -26,13 +27,13 @@ from .text import note_label
 
 
 _JOBS = {
-    setup_desktop.SNIP: "snipping",
-    setup_desktop.RECORD: "recording",
-    setup_desktop.HISTORY: "showing recents",
-    setup_desktop.TEXT: "copying text",
-    setup_desktop.MEASURE: "measuring",
-    setup_desktop.STEPS: "recording steps",
-    setup_desktop.DRAW: "drawing on the screen",
+    setup_desktop.SNIP: tr("snipping"),
+    setup_desktop.RECORD: tr("recording"),
+    setup_desktop.HISTORY: tr("showing recents"),
+    setup_desktop.TEXT: tr("copying text"),
+    setup_desktop.MEASURE: tr("measuring"),
+    setup_desktop.STEPS: tr("recording steps"),
+    setup_desktop.DRAW: tr("drawing on the screen"),
 }
 
 
@@ -45,15 +46,17 @@ class CapturePane(Pane):
         )
         self.after.changed.connect(self.edited)
         self.instant_saves = SwitchRow(
-            "Save instead of copying",
-            "Only changes Capture and finish above -- on writes the file "
-            "and skips the clipboard; off copies, same as today.",
+            tr("Save instead of copying"),
+            tr(
+                "Only changes Capture and finish above -- on writes the file "
+                "and skips the clipboard; off copies, same as today."
+            ),
             setup_desktop.load_instant_saves(config_dir),
         )
         self.instant_saves.switch.toggled.connect(self.edited)
         self.shutter_sound = SwitchRow(
-            "Shutter sound",
-            "A camera click when a snip is copied or saved.",
+            tr("Shutter sound"),
+            tr("A camera click when a snip is copied or saved."),
             setup_desktop.load_shutter_sound(config_dir),
         )
         self.shutter_sound.switch.toggled.connect(self.edited)
@@ -93,7 +96,7 @@ class CapturePane(Pane):
         rows = []
         for tool in setup_desktop.TOOLS:
             rows += [
-                SectionHeading(tool.noun.capitalize()),
+                SectionHeading(tool.label[:1].upper() + tool.label[1:]),
                 self.tool_recorders[tool],
                 self._tool_conflicts[tool],
                 note_label(tool_note(tool), tokens.Win.TEXT_FAINT),
@@ -109,23 +112,23 @@ class CapturePane(Pane):
         # it is what the next snip opens on. See `Chooser.set_mode`.
 
         self._fill(
-            SectionHeading("Shortcut"),
+            SectionHeading(tr("Shortcut")),
             self.recorder,
             self._conflict,
             note_label(why_it_is_checked(), tokens.Win.TEXT_FAINT),
             None,
-            SectionHeading("Record shortcut"),
+            SectionHeading(tr("Record shortcut")),
             self.record_recorder,
             self._record_conflict,
             note_label(record_note(), tokens.Win.TEXT_FAINT),
             None,
-            SectionHeading("Recents shortcut"),
+            SectionHeading(tr("Recents shortcut")),
             self.history_recorder,
             self._history_conflict,
             note_label(history_note(), tokens.Win.TEXT_FAINT),
             None,
             *self._tool_rows(),
-            SectionHeading("After capture"),
+            SectionHeading(tr("After capture")),
             *self.after.cards.values(),
             self.instant_saves,
             self.shutter_sound,
@@ -185,9 +188,12 @@ class CapturePane(Pane):
             holder = refused_by(shortcut, saved)
             if holder is not None:
                 return (
-                    "Shortcut already in use",
-                    f"{shortcut} is already used by {holder} -- Snipux cannot "
-                    "register it too. Choose a different combination.",
+                    tr("Shortcut already in use"),
+                    tr(
+                        "{shortcut} is already used by {holder} -- Snipux cannot "
+                        "register it too. Choose a different combination.",
+                        shortcut=shortcut, holder=holder,
+                    ),
                 )
         return None
 
@@ -200,8 +206,11 @@ def _one_key_two_jobs(
     for (one, shortcut), (other, held) in combinations(chosen.items(), 2):
         if shortcut and setup_desktop.same_shortcut(shortcut, held):
             return (
-                "One shortcut, two jobs",
-                f"{shortcut} is set for both {_JOBS[one]} and {_JOBS[other]}. "
-                "Choose a different combination for one of them, or clear one.",
+                tr("One shortcut, two jobs"),
+                tr(
+                    "{shortcut} is set for both {one} and {other}. "
+                    "Choose a different combination for one of them, or clear one.",
+                    shortcut=shortcut, one=_JOBS[one], other=_JOBS[other],
+                ),
             )
     return None

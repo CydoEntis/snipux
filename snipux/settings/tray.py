@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .. import platform, setup_desktop
 from ..design import tokens
+from ..i18n import ENGLISH, LANGUAGES, SYSTEM, tr
 from ..winchrome import SectionHeading
 from .pane import Pane
 from .radio import RadioGroup
@@ -37,16 +38,22 @@ class TrayPane(Pane):
             setup_desktop.load_accent(config_dir), self,
         )
         self.accent.changed.connect(self.edited)
+        self.language = Select(_language_options(), setup_desktop.load_language(config_dir), self)
+        self.language.changed.connect(self.edited)
         self._fill(
-            SectionHeading("Tray & startup"),
+            SectionHeading(tr("Tray & startup")),
             *self.rows.values(),
             None,
-            SectionHeading("Show recents as"),
+            SectionHeading(tr("Show recents as")),
             *self.recents.cards.values(),
             None,
-            SectionHeading("Looks"),
+            SectionHeading(tr("Looks")),
             ControlRow(
-                "Accent colour", "Used by what opens after you press Save.", self.accent
+                tr("Accent colour"), tr("Used by what opens after you press Save."),
+                self.accent,
+            ),
+            ControlRow(
+                tr("Language"), tr("Applies the next time Snipux starts."), self.language
             ),
         )
 
@@ -55,6 +62,7 @@ class TrayPane(Pane):
             "tray_toggles": {key: row.switch.isChecked() for key, row in self.rows.items()},
             "recents_style": self.recents.value(),
             "accent": self.accent.value(),
+            "language": self.language.value(),
         }
 
     def write(self, name: str, value, before) -> str:
@@ -64,9 +72,20 @@ class TrayPane(Pane):
         # the config, and seeing it off is not the user turning it off.
         changed = {key: on for key, on in value.items() if on != before[key]}
         if "startup" in changed and not _set_start_at_login(changed["startup"]):
-            return "Snipux could not change whether it starts with the session."
+            return tr("Snipux could not change whether it starts with the session.")
         saved = setup_desktop.save_tray_toggles(changed, self._config_dir)
         return "" if saved else self.cannot_write()
+
+
+def _language_options() -> list[tuple[str, str, None]]:
+    """Following the system first, then each language by its own name,
+    English last: the one already showing needs finding least."""
+    own_names = [(code, name, None) for code, name in LANGUAGES.items() if code != ENGLISH]
+    return [
+        (SYSTEM, tr("Same as the system"), None),
+        *own_names,
+        (ENGLISH, LANGUAGES[ENGLISH], None),
+    ]
 
 
 def _set_start_at_login(enabled: bool) -> bool:

@@ -46,6 +46,7 @@ from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry, GeometryProvider
+from snipux.i18n import tr
 from snipux.recording import RecorderRegistry
 
 # How long a compositor may take to fade a window out.
@@ -351,13 +352,13 @@ class AppController:
     def _busy_with_a_recording(self) -> str | None:
         """Why snipux cannot be replaced by a new version just now."""
         if self.recording.state.is_running:
-            return "A recording is running."
+            return tr("A recording is running.")
         if self.scrolling.is_running:
-            return "A scrolling screenshot is being taken."
+            return tr("A scrolling screenshot is being taken.")
         if self.steps.is_running:
-            return "Steps are being recorded."
+            return tr("Steps are being recorded.")
         if self.recording.is_converting or self.editors.is_exporting:
-            return "A recording is still being exported."
+            return tr("A recording is still being exported.")
         return None
 
     def _ordinary_windows(self) -> list[QWidget]:

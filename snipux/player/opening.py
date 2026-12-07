@@ -14,11 +14,12 @@ from ..design import tokens
 from ..winchrome import EmptyState, open_filter
 from .edit import Edit
 from .exporting import Exporting
+from ..i18n import tr
 
 if TYPE_CHECKING:
     from .window import PlayerWindow
 
-RECORDING_FILTER = open_filter("Recordings", tokens.EDITOR_RECORDING_SUFFIXES)
+RECORDING_FILTER = open_filter(tr("Recordings"), tokens.EDITOR_RECORDING_SUFFIXES)
 
 _DISCARD = QMessageBox.StandardButton.Discard
 
@@ -59,7 +60,7 @@ class Opening(QObject):
             else setup_desktop.load_recording_folder()
         )
         chosen, _ = QFileDialog.getOpenFileName(
-            self._window, "Open a recording", str(folder), RECORDING_FILTER
+            self._window, tr("Open a recording"), str(folder), RECORDING_FILTER
         )
         if chosen:
             self.open(Path(chosen))
@@ -71,12 +72,15 @@ class Opening(QObject):
         the window.
         """
         if self._exporting.busy:
-            self._status.say("Wait for the export to finish first", ok=False)
+            self._status.say(tr("Wait for the export to finish first"), ok=False)
         elif not path.is_file() or not is_recording(path):
             QMessageBox.warning(
                 self._window,
-                "Could not open recording",
-                f"{path.name}: Snipux opens .mp4, .webm, .mkv and .mov recordings.",
+                tr("Could not open recording"),
+                tr(
+                    "{name}: Snipux opens .mp4, .webm, .mkv and .mov recordings.",
+                    name=path.name,
+                ),
             )
         elif self._edit.saved or self.confirm_discard():
             self.accepted.emit(path)
@@ -87,13 +91,13 @@ class Opening(QObject):
         """
         title, question = (
             (
-                "Stop exporting?",
-                "This recording is still being exported. Stop, and discard the export?",
+                tr("Stop exporting?"),
+                tr("This recording is still being exported. Stop, and discard the export?"),
             )
             if self._exporting.busy
             else (
-                "Discard changes?",
-                "This recording has edits that have not been exported. Discard them?",
+                tr("Discard changes?"),
+                tr("This recording has edits that have not been exported. Discard them?"),
             )
         )
         answer = QMessageBox.question(

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from snipux import __version__, log, setup_desktop
+from snipux.i18n import tr
 
 # A handler that raises on every mouse move raises hundreds of times a
 # second, so each distinct traceback is written once per process, and the
@@ -101,7 +102,10 @@ class _CrashLog:
         self._notified.add(failure)
         try:
             self._notify(
-                f"Something went wrong: {exc}. Details are in {self._log_path()}."
+                tr(
+                    "Something went wrong: {error}. Details are in {log}.",
+                    error=exc, log=self._log_path(),
+                )
             )
         except Exception as notify_error:  # noqa: BLE001 - must not leave the hook
             # The log already has the original.

@@ -9,6 +9,7 @@ from enum import Enum
 from PySide6.QtCore import QPoint, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen
 
+from snipux.i18n import tr
 from snipux.winchrome import ui_font
 
 from .finding import Differences
@@ -23,8 +24,9 @@ _LEFT_OUT = "#8a8f99"
 
 
 class Way(Enum):
-    MARKED = "Changes"
-    SIDE_BY_SIDE = "Side by side"
+    # Shown as they are, so in the language in use.
+    MARKED = tr("Changes")
+    SIDE_BY_SIDE = tr("Side by side")
 
 
 WAYS = tuple(Way)
@@ -36,7 +38,7 @@ def picture_of_changes(
     older, newer = _in_pixels(older), _in_pixels(newer)
     said = differences.said()
     if way is Way.SIDE_BY_SIDE:
-        shown, names = [older, newer], ["Before", f"After  ·  {said}"]
+        shown, names = [older, newer], [tr("Before"), tr("After  ·  {said}", said=said)]
     else:
         shown, names = [newer], [said]
     level = max(picture.height() for picture in shown)

@@ -17,6 +17,7 @@ from snipux.app.recorder.live import LiveRecording
 from snipux.app.recorder.state import ActiveRecording, RecordingState
 from snipux.app.recorder.workers import RecorderStarter, wait_for
 from snipux.app.snip.open_overlay import OpenOverlay
+from snipux.i18n import tr
 from snipux.recording import RecorderRegistry, RecordingError, RecordingOptions
 
 
@@ -125,7 +126,7 @@ class Starting:
         self._live.take_down()
         self._notices.say(
             str(exc) if isinstance(exc, RecordingError)
-            else f"Could not start recording: {exc}"
+            else tr("Could not start recording: {error}", error=exc)
         )
 
     def _start_backend(self, rect: QRectF | None, path: str) -> tuple:

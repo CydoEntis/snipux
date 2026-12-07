@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, Qt, Signal
 
 from snipux import log
+from snipux.i18n import ntr, tr
 from snipux.worker import start_thread
 from snipux.app.notices import Notices
 from snipux.app.recorder import takes
@@ -84,12 +85,14 @@ class LeftoverTakes:
         if not recovered:
             return
         if len(recovered) == 1:
-            self._notices.say(
+            self._notices.say(tr(
                 "Snipux closed before a recording was saved. What there is of "
-                f"it is at {recovered[0]}"
-            )
+                "it is at {path}",
+                path=recovered[0],
+            ))
             return
-        self._notices.say(
-            f"Snipux closed before recordings were saved. {len(recovered)} files "
-            f"are in {recovered[0].parent}"
-        )
+        self._notices.say(ntr(
+            "Snipux closed before recordings were saved. {n} file is in {folder}",
+            "Snipux closed before recordings were saved. {n} files are in {folder}",
+            len(recovered), folder=recovered[0].parent,
+        ))

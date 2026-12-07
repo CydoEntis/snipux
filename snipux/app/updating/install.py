@@ -14,6 +14,7 @@ from snipux.app.updating import stages
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.stages import Offer
 from snipux.app.updating.status import UpdateStatus
+from snipux.i18n import tr
 
 # How often a waiting update looks whether it can go ahead.
 _WAIT_MS = 3000
@@ -209,7 +210,7 @@ class UpdateInstaller:
             return
         if not going_ahead:
             self._status.show(stages.stopped(
-                "Could not start the update. Install it from the Releases page.",
+                tr("Could not start the update. Install it from the Releases page."),
                 Offer.PAGE,
             ))
             return

@@ -32,6 +32,7 @@ class FooterStatus(QWidget):
         super().__init__()
         self._room = room
         self._path: Path | None = None
+        self._message = ""
         self.setStyleSheet("background: transparent;")
         stack = QVBoxLayout(self)
         stack.setContentsMargins(0, 0, 0, 0)
@@ -93,6 +94,7 @@ class FooterStatus(QWidget):
         self._icon.show()
 
     def _show(self, message: str, colour: str) -> None:
+        self._message = message
         self.label.setText(message)
         self.label.setStyleSheet(f"color: {colour};")
         self.label.setToolTip(message)
@@ -116,7 +118,13 @@ class FooterStatus(QWidget):
         # Up to the room there is: a reason a file will not play can be a
         # sentence long, and pushed the buttons off the window. The icon
         # and the gap after it come out of that room.
+        #
+        # Past that room it is cut short where it shows, with the whole of
+        # it in the tooltip: in French or German a message runs a third
+        # longer, and was cut off at the edge of the label mid-word.
         room = self._room() - _ICON - _ICON_GAP
+        metrics = QFontMetrics(self.label.font())
+        self.label.setText(metrics.elidedText(self._message, Qt.TextElideMode.ElideRight, room))
         self.label.setMinimumWidth(min(self.label.sizeHint().width(), room))
 
     # -- the second ------------------------------------------------------

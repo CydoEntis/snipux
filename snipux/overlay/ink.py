@@ -11,6 +11,7 @@ from dataclasses import replace
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor
 
+from snipux.i18n import tr
 from snipux.labeleditor import TextLabelEditor
 from snipux.marks import MarkStore, begin_stroke, extend_stroke, snap_to_text
 from snipux.overlay.inklayers import InkLayers
@@ -124,7 +125,7 @@ class Ink(OverlayPart):
         on the bar, and it sits next to redo.
         """
         if self.store.clear():
-            self.window.notices.say("trash", "Ink cleared")
+            self.window.notices.say("trash", tr("Ink cleared"))
 
     def discard(self) -> None:
         """Escape's first stage. Unlike `clear` there is no undoing it: Escape is
@@ -135,7 +136,7 @@ class Ink(OverlayPart):
         with the ink let what they covered leave in it.
         """
         self.store.reset(keep=self.auto_boxes)
-        self.window.notices.say("trash", "Ink discarded")
+        self.window.notices.say("trash", tr("Ink discarded"))
 
     def empty(self) -> None:
         """Everything, with no toast: the snip is closing."""

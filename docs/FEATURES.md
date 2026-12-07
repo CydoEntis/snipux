@@ -110,6 +110,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
 - [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring, recording steps and drawing on the screen (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
+- [x] `dev` Seven languages: English, Spanish, Brazilian Portuguese, German, French,
+      Japanese and Simplified Chinese; the system's by default, or chosen in Settings
 - [x] `done` Fast shortcut handoff to the running instance
 - [x] `dev` A short tour on the first launch that shows the shortcuts you have;
       again from the tray or Settings

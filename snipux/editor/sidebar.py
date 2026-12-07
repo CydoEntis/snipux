@@ -16,6 +16,7 @@ from ..winchrome import SecondaryButton, SectionHeading, ui_font
 from .files import Page, is_recording, same_file
 from .metrics import SIDEBAR_PAD, SIDEBAR_W, TILE_W
 from .tile import FileTile
+from ..i18n import tr
 
 
 class Sidebar(QWidget):
@@ -33,9 +34,9 @@ class Sidebar(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, SIDEBAR_PAD, 0, 0)
         column.setSpacing(SIDEBAR_PAD)
-        self.open_button = SecondaryButton("Open…")
+        self.open_button = SecondaryButton(tr("Open…"))
         self.open_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.open_button.setToolTip("Open a screenshot or a recording (Ctrl+O)")
+        self.open_button.setToolTip(tr("Open a screenshot or a recording (Ctrl+O)"))
         padded = QHBoxLayout()
         padded.setContentsMargins(SIDEBAR_PAD, 0, SIDEBAR_PAD, 0)
         padded.addWidget(self.open_button)
@@ -71,7 +72,7 @@ class Sidebar(QWidget):
 
     def _add_pages(self, column: QVBoxLayout, pages: list[Page]) -> None:
         if pages:
-            column.addWidget(SectionHeading("Open"))
+            column.addWidget(SectionHeading(tr("Open")))
         for page in pages:
             if page not in self.page_tiles:
                 self.page_tiles[page] = self._tile_for_page(page)
@@ -87,7 +88,7 @@ class Sidebar(QWidget):
             return
         if pages:
             column.addSpacing(8)
-        column.addWidget(SectionHeading("Recent"))
+        column.addWidget(SectionHeading(tr("Recent")))
         for path in recent:
             self.recent_tiles[path] = tile = self._tile_for_recent(path)
             column.addWidget(tile)
@@ -106,7 +107,7 @@ class Sidebar(QWidget):
         recording = isinstance(page, PlayerWindow)
         tile = FileTile(
             page.windowTitle(),
-            "Recording" if recording else page.title_detail.text(),
+            tr("Recording") if recording else page.title_detail.text(),
             image=page.document_thumbnail(),
             recording=recording,
             closable=True,
@@ -187,7 +188,7 @@ class Sidebar(QWidget):
 
 
 def _empty_note() -> QLabel:
-    note = QLabel("What you save with Snipux shows up here.")
+    note = QLabel(tr("What you save with Snipux shows up here."))
     note.setWordWrap(True)
     note.setFont(ui_font(12, 400))
     note.setStyleSheet(f"color: {tokens.Win.TEXT_NOTE};")

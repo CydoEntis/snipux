@@ -16,6 +16,7 @@ from .arguments import FfmpegCommand
 from .cuts import SeekedCuts
 from .diagnosis import Diagnosis
 from .ink import ink_layers
+from ....i18n import tr
 
 
 def _plausible_fps(fps: float) -> float:
@@ -102,7 +103,7 @@ class FfmpegExporter(Export):
         try:
             self._write_ink()
         except OSError as exc:
-            self._fail(f"could not write {self._destination.name}: {exc}")
+            self._fail(tr("could not write {name}: {error}", name=self._destination.name, error=exc))
             return
         self._process = QProcess(self)
         hostenv.apply_to_qprocess(self._process)
@@ -124,7 +125,7 @@ class FfmpegExporter(Export):
             path = self._part.with_name(f"{self._part.stem}.ink{number}.png")
             self._command.ink_files.append(path)
             if not picture.save(str(path), "PNG"):
-                raise OSError(f"{path.name} could not be written")
+                raise OSError(tr("{name} could not be written", name=path.name))
 
     def _unfinished(self) -> set[Path]:
         return {self._part, self._command.graph_file, *self._command.ink_files}
@@ -163,7 +164,7 @@ class FfmpegExporter(Export):
         # Only a start that failed: a crash is followed by `finished`, which
         # reports it, and reporting it twice failed the export after it too.
         if error == QProcess.ProcessError.FailedToStart:
-            self._fail("ffmpeg could not be started")
+            self._fail(tr("ffmpeg could not be started"))
 
     def _on_finished(self, code: int, status) -> None:
         if self._done:
@@ -173,5 +174,6 @@ class FfmpegExporter(Export):
             self._announce(self._part)
             return
         self._fail(self._diagnosis.reason(
-            "ffmpeg stopped unexpectedly" if crashed else f"ffmpeg exited with {code}"
+            tr("ffmpeg stopped unexpectedly") if crashed
+            else tr("ffmpeg exited with {code}", code=code)
         ))

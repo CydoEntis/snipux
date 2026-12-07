@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SecondaryButton, ui_font
 from .text import note_label
 
@@ -40,7 +41,7 @@ class WatermarkImage(QObject):
         self._source: Path | None = None
         self._removed = False
         self.thumb = _thumb_label()
-        self.remove_button = SecondaryButton("Remove")
+        self.remove_button = SecondaryButton(tr("Remove"))
         self.remove_button.clicked.connect(lambda _checked=False: self.remove())
         self.row = self._build_row()
         self.note = note_label("", tokens.Win.TEXT_NOTE)
@@ -49,8 +50,8 @@ class WatermarkImage(QObject):
 
     def _build_row(self) -> QWidget:
         metric = tokens.WinMetric
-        choose = SecondaryButton("Choose…")
-        choose.setAccessibleName("Choose the watermark image")
+        choose = SecondaryButton(tr("Choose…"))
+        choose.setAccessibleName(tr("Choose the watermark image"))
         choose.clicked.connect(lambda _checked=False: self.choose())
         buttons = QVBoxLayout()
         buttons.setContentsMargins(0, 0, 0, 0)
@@ -81,9 +82,12 @@ class WatermarkImage(QObject):
             # saved and found out on the next snip as a greyed button.
             QMessageBox.warning(
                 self.row.window(),
-                "Not an image",
-                f"Snipux cannot read {path.name} as an image. Choose a PNG, a "
-                "JPEG or another picture file.",
+                tr("Not an image"),
+                tr(
+                    "Snipux cannot read {name} as an image. Choose a PNG, a "
+                    "JPEG or another picture file.",
+                    name=path.name,
+                ),
             )
             return
         self._source = path
@@ -97,9 +101,9 @@ class WatermarkImage(QObject):
         patterns = " ".join(sorted(f"*.{fmt}" for fmt in formats))
         chosen, _ = QFileDialog.getOpenFileName(
             self.row.window(),
-            "Choose a watermark image",
+            tr("Choose a watermark image"),
             str(Path.home()),
-            f"Images ({patterns})",
+            tr("Images ({patterns})", patterns=patterns),
         )
         return chosen
 
@@ -145,17 +149,20 @@ class WatermarkImage(QObject):
         self.remove_button.setEnabled(name is not None)
         self.thumb.setPixmap(QPixmap())
         if name is None:
-            self.thumb.setText("No image")
-            self._say("No image chosen yet. Pick a logo, or any picture.")
+            self.thumb.setText(tr("No image"))
+            self._say(tr("No image chosen yet. Pick a logo, or any picture."))
         elif image.isNull():
-            self.thumb.setText("Missing")
+            self.thumb.setText(tr("Missing"))
             self._say(_unreadable(name, missing), tokens.Win.ERR_FG)
         else:
             self.thumb.setText("")
             self.thumb.setPixmap(_thumbnail(image, self.thumb.window().devicePixelRatioF()))
             self._say(
-                f"{name} · {image.width()} × {image.height()} px. Snipux keeps "
-                "its own copy, so moving or deleting the original does not lose it."
+                tr(
+                    "{name} · {width} × {height} px. Snipux keeps its own copy, "
+                    "so moving or deleting the original does not lose it.",
+                    name=name, width=image.width(), height=image.height(),
+                )
             )
 
     def _say(self, note: str, colour: str = tokens.Win.TEXT_NOTE) -> None:
@@ -164,12 +171,16 @@ class WatermarkImage(QObject):
 
 
 def _unreadable(name: str, missing: bool) -> str:
-    problem = (
-        "is no longer in Snipux's settings folder" if missing else "can no longer be read"
-    )
-    return (
-        f"{name} {problem}, so the watermark button stays greyed while "
-        "Image is chosen. Choose the image again."
+    if missing:
+        return tr(
+            "{name} is no longer in Snipux's settings folder, so the watermark "
+            "button stays greyed while Image is chosen. Choose the image again.",
+            name=name,
+        )
+    return tr(
+        "{name} can no longer be read, so the watermark button stays greyed "
+        "while Image is chosen. Choose the image again.",
+        name=name,
     )
 
 

@@ -12,6 +12,7 @@ from ...closeups.path import ViewPath
 from ...trim import TrimState
 from ..decoded import DecodedExport
 from .thread import GifThread
+from ....i18n import tr
 
 
 class GifExporter(DecodedExport):
@@ -72,7 +73,7 @@ class GifExporter(DecodedExport):
 
     def _finish_writing(self) -> None:
         if not self._file.has_started:
-            self._fail("there was nothing in that range to export")
+            self._fail(tr("there was nothing in that range to export"))
             return
         # Shown until the out-point, or for one frame where that is only a
         # cap on a clip of unknown length. In output time: the last frame of

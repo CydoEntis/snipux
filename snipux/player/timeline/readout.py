@@ -11,6 +11,7 @@ from ...shapes import Shape
 from ...winchrome import mono_font
 from ..times import format_clock, format_timecode
 from ..trim import TrimState
+from ...i18n import tr
 
 _C = tokens.PlayerColor
 
@@ -45,26 +46,30 @@ class TrimReadout(QLabel):
         # all of its frames' moments and a quarter of their length.
         kept, whole = format_clock(state.length), format_clock(state.duration)
         clauses = [
-            (f"in <span style='color:{strong}'>{start}</span>", f"in {start}"),
-            (f"out <span style='color:{strong}'>{end}</span>", f"out {end}"),
-            (f"keeping <span style='color:{_C.KEPT_FG}'>{kept}</span> of {whole}",
-             f"keeping {kept} of {whole}"),
+            (tr("in {start}", start=_coloured(start, strong)), tr("in {start}", start=start)),
+            (tr("out {end}", end=_coloured(end, strong)), tr("out {end}", end=end)),
+            (tr("keeping {kept} of {whole}", kept=_coloured(kept, _C.KEPT_FG), whole=whole),
+             tr("keeping {kept} of {whole}", kept=kept, whole=whole)),
         ]
         if state.cut_is_reportable:
             # Only when there is a figure to report -- see
             # `TrimState.cut_is_reportable`.
-            cut = f"−{format_clock(state.cut)} cut"
-            clauses.append((f"<span style='color:{_C.CUT_FG}'>{cut}</span>", cut))
+            cut = tr("−{length} cut", length=format_clock(state.cut))
+            clauses.append((_coloured(cut, _C.CUT_FG), cut))
         self._say(clauses)
 
     def _set_span(self, state: TrimState, span: tuple[float, float] | None) -> None:
         if span is None:
-            self._say([("on the whole clip",) * 2])
+            self._say([(tr("on the whole clip"),) * 2])
             return
         strong = tokens.Win.TEXT_PRIMARY
-        shown = [format_timecode(span[0]), format_timecode(min(span[1], state.duration))]
-        rich = (f"<span style='color:{strong}'>{each}</span>" for each in shown)
-        self._say([("on from {} to {}".format(*rich), "on from {} to {}".format(*shown))])
+        start = format_timecode(span[0])
+        end = format_timecode(min(span[1], state.duration))
+        self._say([(
+            tr("on from {start} to {end}",
+               start=_coloured(start, strong), end=_coloured(end, strong)),
+            tr("on from {start} to {end}", start=start, end=end),
+        )])
 
     def _say(self, clauses: list[tuple[str, str]]) -> None:
         self._clauses = clauses
@@ -86,3 +91,7 @@ class TrimReadout(QLabel):
         ) + 6 > self.width():
             clauses = clauses[1:]
         self.setText(" · ".join(rich for rich, _plain in clauses))
+
+
+def _coloured(text: str, colour: str) -> str:
+    return f"<span style='color:{colour}'>{text}</span>"

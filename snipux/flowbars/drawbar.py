@@ -9,14 +9,15 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import design, glass
 from snipux.design import tokens
+from snipux.i18n import tr
 
 from .actionbutton import _ActionButton
 from .buttons import _Divider, _IconButton
 from .labelled import _IconTextButton, _TextButton
 from .painting import paint_bar_glass
 
-_FADES = "Marks fade a few seconds after they are drawn. Click to keep them."
-_STAYS = "Marks stay until you clear them. Click to have them fade."
+_FADES = tr("Marks fade a few seconds after they are drawn. Click to keep them.")
+_STAYS = tr("Marks stay until you clear them. Click to have them fade.")
 
 
 class _Swatch(_IconButton):
@@ -80,7 +81,7 @@ class DrawBar(QWidget):
 
     def show_fades(self, fades: bool) -> None:
         self._fades = fades
-        self.fade_button.set_content("timer", "Fade: on" if fades else "Fade: off")
+        self.fade_button.set_content("timer", tr("Fade: on") if fades else tr("Fade: off"))
         self.fade_button.setToolTip(_FADES if fades else _STAYS)
         self.adjustSize()
 
@@ -92,11 +93,11 @@ class DrawBar(QWidget):
             metric.PAD, metric.PAD + border, metric.PAD, metric.PAD + border
         )
         layout.setSpacing(metric.GAP)
-        self.done_button = _ActionButton("Done", shortcut="Esc", parent=self)
+        self.done_button = _ActionButton(tr("Done"), shortcut="Esc", parent=self)
         self.done_button.clicked.connect(self.doneClicked)
-        self.fade_button = _IconTextButton("timer", "Fade: on", self)
+        self.fade_button = _IconTextButton("timer", tr("Fade: on"), self)
         self.fade_button.clicked.connect(lambda: self.fadeToggled.emit(not self._fades))
-        self.clear_button = _TextButton("Clear", self)
+        self.clear_button = _TextButton(tr("Clear"), self)
         self.clear_button.clicked.connect(self.clearClicked)
         for widget in (
             self.done_button, _Divider(self), *self._tool_row(tools), _Divider(self),
@@ -117,7 +118,7 @@ class DrawBar(QWidget):
 
     def _swatch_row(self) -> list[QWidget]:
         for number, (name, hex_colour) in enumerate(tokens.INK_SWATCHES, 1):
-            swatch = _Swatch(name, hex_colour, str(number), self)
+            swatch = _Swatch(tokens.colour_name(name), hex_colour, str(number), self)
             swatch.clicked.connect(
                 lambda hex_colour=hex_colour: self.colourChosen.emit(hex_colour)
             )

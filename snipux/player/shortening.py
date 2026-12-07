@@ -10,6 +10,7 @@ from .silence import NO_SOUND, CuttingSilence
 from .speed import TIMES
 from .timeline import TimelinePanel
 from .trimming import Trimming
+from ..i18n import tr
 
 
 class Shortening(QObject):
@@ -40,8 +41,9 @@ class Shortening(QObject):
         # Greyed, saying why, rather than left out: see `FlowMenu`.
         no_sound = "" if self._silence.has_sound() else NO_SOUND
         rows = [
-            ("faster", "Faster from here", "Then again where it ends", "F", ""),
-            ("silence", "Cut silence", "Every pause over 1.5 seconds, as cuts", "", no_sound),
+            ("faster", tr("Faster from here"), tr("Then again where it ends"), "F", ""),
+            ("silence", tr("Cut silence"), tr("Every pause over 1.5 seconds, as cuts"), "",
+             no_sound),
         ]
         self._menus.open_over(self._panel.shorten_button, rows, "", 298, self._do)
 
@@ -53,8 +55,8 @@ class Shortening(QObject):
         label: or that it goes at its own speed again."""
         rail = self._panel.rail
         stretch = rail.state.stretches[index]
-        rows = [(str(times), f"{times}× faster", "", "", "") for times in TIMES]
-        rows.append(("1", "Normal speed", "", "", ""))
+        rows = [(str(times), tr("{times}× faster", times=times), "", "", "") for times in TIMES]
+        rows.append(("1", tr("Normal speed"), "", "", ""))
         self._menus.open_over(
             rail, rows, str(stretch.times), 150,
             lambda times: self._trimming.change_faster(index, int(times)),

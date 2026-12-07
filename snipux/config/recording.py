@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..design import tokens
+from ..i18n import tr
 from . import store
 
 # No screen is refreshed faster, and no recorder takes more.
@@ -77,7 +78,7 @@ def save_recording_clicks(enabled: bool, config_dir: Path | None = None) -> bool
 
 def click_ring_colours() -> list[tuple[str, str]]:
     """(stored value, name). "accent" follows Snipux's own colour."""
-    return [("accent", "Accent"), *[(colour, name) for name, colour in tokens.INK_SWATCHES]]
+    return [("accent", tr("Accent")), *[(colour, tokens.colour_name(name)) for name, colour in tokens.INK_SWATCHES]]
 
 
 def load_click_ring_colour(config_dir: Path | None = None) -> str:

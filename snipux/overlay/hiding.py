@@ -16,6 +16,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from snipux import log, platform, setup_desktop
 from snipux.capture import Frame
+from snipux.i18n import ntr, tr
 from snipux.overlay import sensitivecheck
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.sensitivecheck import (
@@ -29,7 +30,7 @@ from snipux.worker import start_thread
 
 class Hiding(OverlayPart):
     _UNHIDDEN_NOTICE_MS = 8000
-    _CHECKING_NOTICE = "Checking for sensitive text\u2026"
+    _CHECKING_NOTICE = tr("Checking for sensitive text\u2026")
 
     def __init__(self, window):
         super().__init__(window)
@@ -82,12 +83,20 @@ class Hiding(OverlayPart):
         """Ask whether an instant snip should still be copied or saved when its
         text could not be read.
         """
-        verb = "Save" if setup_desktop.load_instant_saves() else "Copy"
+        if setup_desktop.load_instant_saves():
+            question = tr(
+                "Snipux could not check this snip for sensitive text: {reason}.\n\n"
+                "Nothing in it has been hidden. Save it anyway?", reason=reason,
+            )
+        else:
+            question = tr(
+                "Snipux could not check this snip for sensitive text: {reason}.\n\n"
+                "Nothing in it has been hidden. Copy it anyway?", reason=reason,
+            )
         answer = QMessageBox.warning(
             self.window,
-            "Sensitive text was not hidden",
-            f"Snipux could not check this snip for sensitive text: {reason}.\n\n"
-            f"Nothing in it has been hidden. {verb} it anyway?",
+            tr("Sensitive text was not hidden"),
+            question,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )
@@ -95,8 +104,8 @@ class Hiding(OverlayPart):
 
     def _say_nothing_was_hidden(self, reason: str) -> None:
         """Before anything is copied or saved."""
-        notice = f"Sensitive text was not hidden: {reason}"
-        log.note(f"Note: {notice}")
+        log.note(f"Note: Sensitive text was not hidden: {reason}")
+        notice = tr("Sensitive text was not hidden: {reason}", reason=reason)
         self._warn(notice)
         if not self.window.isVisible():
             # Still being built, or hidden for a delayed capture.
@@ -340,4 +349,4 @@ class Hiding(OverlayPart):
         window.ink.store.add_all(boxes)
         if boxes:
             count = len(boxes)
-            window.notices.say("blur", f"Hid {count} item{'' if count == 1 else 's'}")
+            window.notices.say("blur", ntr("Hid {n} item", "Hid {n} items", count))

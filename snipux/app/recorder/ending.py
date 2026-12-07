@@ -16,6 +16,7 @@ from snipux.app.recorder.state import ActiveRecording, RecordingState
 from snipux.app.recorder.takes import DISCARDED_SUFFIX
 from snipux.app.recorder.termination import TerminationWatch
 from snipux.app.recorder.workers import RecorderStopper, wait_for
+from snipux.i18n import tr
 from snipux.recording import RecordingPartsError
 
 
@@ -92,7 +93,7 @@ class Ending:
             # rather than joining them for the result to be deleted.
             active.backend.discard()
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
-            self._notices.say(f"Stopping the recording failed: {exc}")
+            self._notices.say(tr("Stopping the recording failed: {error}", error=exc))
         finally:
             self._state.ended()
             self._termination.stop()
@@ -143,7 +144,7 @@ class Ending:
             return False
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             self._lander.report_failed(
-                "Stopping the recording failed", exc, Path(active.path)
+                tr("Stopping the recording failed"), exc, Path(active.path)
             )
             return False
         return True
@@ -153,7 +154,7 @@ class Ending:
             return self._lander.land(path, after, reason=reason)
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             self._lander.report_failed(
-                "Saving the recording failed", exc, Path(path)
+                tr("Saving the recording failed"), exc, Path(path)
             )
             return None
 
@@ -188,9 +189,10 @@ class Ending:
                 Path(f"{path}{DISCARDED_SUFFIX}").touch()
             except OSError as marker_exc:
                 log.note(f"Note: {path} could not be marked discarded: {marker_exc}")
-            self._notices.say(
-                f"The discarded recording could not be removed yet ({exc}). "
-                "Snipux removes it the next time it starts."
-            )
+            self._notices.say(tr(
+                "The discarded recording could not be removed yet ({error}). "
+                "Snipux removes it the next time it starts.",
+                error=exc,
+            ))
             return
-        self._notices.say("Recording discarded.")
+        self._notices.say(tr("Recording discarded."))

@@ -11,15 +11,16 @@ from ..design import tokens
 from ..player import PlayerWindow
 from ..review import ReviewWindow
 from ..winchrome import open_filter
+from ..i18n import tr
 
 FILE_FILTER = ";;".join(
     (
         open_filter(
-            "Images and recordings",
+            tr("Images and recordings"),
             tokens.EDITOR_IMAGE_SUFFIXES + tokens.EDITOR_RECORDING_SUFFIXES,
         ),
-        open_filter("Images", tokens.EDITOR_IMAGE_SUFFIXES),
-        open_filter("Recordings", tokens.EDITOR_RECORDING_SUFFIXES),
+        open_filter(tr("Images"), tokens.EDITOR_IMAGE_SUFFIXES),
+        open_filter(tr("Recordings"), tokens.EDITOR_RECORDING_SUFFIXES),
     )
 )
 
@@ -51,5 +52,5 @@ def open_page(path: Path) -> Page:
     reader = QImageReader(str(path))
     image = reader.read()
     if image.isNull():
-        raise Unopenable(f"Snipux cannot open it: {reader.errorString()}")
+        raise Unopenable(tr("Snipux cannot open it: {error}", error=reader.errorString()))
     return ReviewWindow(image, saved_path=path)

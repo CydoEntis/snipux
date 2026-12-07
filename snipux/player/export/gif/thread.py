@@ -13,6 +13,7 @@ from PySide6.QtGui import QImage
 from .... import log
 from ....worker import start_thread
 from .writer import GifWriter
+from ....i18n import tr
 
 
 class GifThread(QObject):
@@ -57,10 +58,10 @@ class GifThread(QObject):
         try:
             self._write()
         except OSError as exc:
-            why = f"could not write {self._name}: {exc}"
+            why = tr("could not write {name}: {error}", name=self._name, error=exc)
         except Exception as exc:  # noqa: BLE001 -- the thread's outer boundary
             log.note(f"Note: writing a GIF stopped unexpectedly: {exc!r}")
-            why = "the GIF could not be written"
+            why = tr("the GIF could not be written")
         try:
             self.closed.emit(why)
         except RuntimeError:

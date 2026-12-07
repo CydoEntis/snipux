@@ -5,13 +5,15 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Signal
 
 from snipux import design
+from snipux.i18n import tr
 
 from .buttons import _IconButton
 from .tools import FAMILY_TOOLTIP_TAILS, MENU_SLOTS, family_of, tool_glyph, tool_tooltip
 
 # The spec's own wording for what a family's notch opens.
 _NOTCH_TOOLTIPS = {
-    "shapes": "Choose a shape", "redact": "Redaction mode", "stamp": "Choose a stamp",
+    "shapes": tr("Choose a shape"), "redact": tr("Redaction mode"),
+    "stamp": tr("Choose a stamp"),
 }
 
 

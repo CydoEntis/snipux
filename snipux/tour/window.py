@@ -8,6 +8,7 @@ from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
 
 from snipux.design import tokens
+from snipux.i18n import tr
 from snipux.winchrome import AccentButton, SecondaryButton, WinWindow, ui_font
 
 from .art import PageArt
@@ -20,7 +21,7 @@ _HEIGHT = 452
 
 class TourWindow(WinWindow):
     def __init__(self, pages: list[Page]):
-        super().__init__("Welcome to Snipux", size=(_WIDTH, _HEIGHT))
+        super().__init__(tr("Welcome to Snipux"), size=(_WIDTH, _HEIGHT))
         self.pages = pages
         self.index = 0
         # One size, and over in half a minute: nothing to maximise or put away.
@@ -52,12 +53,12 @@ class TourWindow(WinWindow):
         column.addLayout(dots_row)
 
     def _build_buttons(self) -> None:
-        self.skip_button = SecondaryButton("Skip")
+        self.skip_button = SecondaryButton(tr("Skip"))
         self.skip_button.clicked.connect(self.close)
         self.footer_left.addWidget(self.skip_button)
-        self.back_button = SecondaryButton("Back")
+        self.back_button = SecondaryButton(tr("Back"))
         self.back_button.clicked.connect(self.previous_page)
-        self.next_button = AccentButton("Next")
+        self.next_button = AccentButton(tr("Next"))
         self.next_button.clicked.connect(self.next_page)
         # Outside a dialog a button takes Return only when told to; Next has
         # the focus on every page, so Return is Next, page after page.
@@ -92,7 +93,7 @@ class TourWindow(WinWindow):
         self.back_button.setVisible(self.index > 0)
         # Nothing is left to skip on the last page; Done says the same.
         self.skip_button.setVisible(not self.is_last)
-        self.next_button.setText("Done" if self.is_last else "Next")
+        self.next_button.setText(tr("Done") if self.is_last else tr("Next"))
         self.next_button.setFocus()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:

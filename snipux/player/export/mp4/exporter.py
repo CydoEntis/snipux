@@ -14,6 +14,7 @@ from ...trim import TrimState
 from ..decoded import DecodedExport
 from .recorder import FINISH_TIMEOUT_S, Mp4Recorder
 from .sound import SoundFeed
+from ....i18n import tr
 
 
 class Mp4Exporter(DecodedExport):
@@ -139,7 +140,7 @@ class Mp4Exporter(DecodedExport):
 
     def _close(self) -> None:
         if not self._recorder.has_started:
-            self._fail("there was nothing in that range to export")
+            self._fail(tr("there was nothing in that range to export"))
             return
         self._recorder.close()
 

@@ -6,6 +6,7 @@ import dataclasses
 import enum
 
 from snipux import __version__, updates
+from snipux.i18n import tr
 
 
 class Offer(enum.Enum):
@@ -15,6 +16,16 @@ class Offer(enum.Enum):
     RETRY = "Try again"
     CANCEL = "Cancel"
     PAGE = "Open Releases page"
+
+    def label(self) -> str:
+        """What its button says. The value stays English: it names the
+        offer, and the words are only for showing."""
+        return {
+            Offer.UPDATE: tr("Update now"),
+            Offer.RETRY: tr("Try again"),
+            Offer.CANCEL: tr("Cancel"),
+            Offer.PAGE: tr("Open Releases page"),
+        }[self]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -30,11 +41,12 @@ class Stage:
 
 
 def checking() -> Stage:
-    return Stage("Checking for updates…", working=True, notice="Checking for updates…")
+    said = tr("Checking for updates…")
+    return Stage(said, working=True, notice=said)
 
 
 def check_failed(why: str = "") -> Stage:
-    return _failed("Could not check for updates", why)
+    return _failed(tr("Could not check for updates"), why)
 
 
 def _failed(heading: str, why: str) -> Stage:
@@ -43,95 +55,107 @@ def _failed(heading: str, why: str) -> Stage:
 
 
 def newest() -> Stage:
-    said = f"Snipux {__version__} is the newest version."
-    return Stage("Snipux is up to date", said, notice=said)
+    said = tr("Snipux {version} is the newest version.", version=__version__)
+    return Stage(tr("Snipux is up to date"), said, notice=said)
 
 
 def available(version: str) -> Stage:
     return Stage(
-        f"Snipux {version} is available",
-        f"You have {__version__}. Snipux closes while it updates and opens "
-        "again by itself.",
+        tr("Snipux {version} is available", version=version),
+        tr(
+            "You have {version}. Snipux closes while it updates and opens "
+            "again by itself.",
+            version=__version__,
+        ),
         Offer.UPDATE,
-        notice=f"Snipux {version} is available -- pick Update in the tray "
-               "menu to install it.",
+        notice=tr(
+            "Snipux {version} is available -- pick Update in the tray "
+            "menu to install it.",
+            version=version,
+        ),
     )
 
 
 def available_by_hand(version: str, how: str) -> Stage:
-    return Stage(f"Snipux {version} is available", how, Offer.PAGE,
-                 notice=f"Snipux {version} is available. {how}")
+    heading = tr("Snipux {version} is available", version=version)
+    return Stage(heading, how, Offer.PAGE, notice=f"{heading}. {how}")
 
 
 def unverifiable(version: str) -> Stage:
-    said = (f"Snipux {version} cannot be verified from here, so it was not "
-            "downloaded. Install it from the Releases page.")
-    return Stage("Could not update", said, Offer.PAGE, notice=said)
+    said = tr(
+        "Snipux {version} cannot be verified from here, so it was not "
+        "downloaded. Install it from the Releases page.",
+        version=version,
+    )
+    return Stage(tr("Could not update"), said, Offer.PAGE, notice=said)
 
 
 def downloading(version: str) -> Stage:
-    return Stage(f"Downloading Snipux {version}…", "Starting the download…",
-                 Offer.CANCEL, working=True,
-                 notice=f"Downloading Snipux {version}…")
+    heading = tr("Downloading Snipux {version}…", version=version)
+    return Stage(heading, tr("Starting the download…"),
+                 Offer.CANCEL, working=True, notice=heading)
 
 
 def download_failed(why: str = "") -> Stage:
-    return _failed("Could not download the update", why)
+    return _failed(tr("Could not download the update"), why)
 
 
 def not_the_published_file() -> Stage:
-    said = ("The update that was downloaded is not the file Snipux published, "
-            "so it was not installed. Try again, or install it from the "
-            "Releases page.")
-    return Stage("Could not update", said, Offer.RETRY, notice=said)
+    said = tr("The update that was downloaded is not the file Snipux published, "
+              "so it was not installed. Try again, or install it from the "
+              "Releases page.")
+    return Stage(tr("Could not update"), said, Offer.RETRY, notice=said)
 
 
 def waiting(version: str, busy: str) -> Stage:
-    said = f"{busy} Snipux updates itself when you are done with it."
-    return Stage(f"Snipux {version} is ready to install", said, Offer.UPDATE,
-                 notice=said)
+    said = f"{busy} " + tr("Snipux updates itself when you are done with it.")
+    return Stage(tr("Snipux {version} is ready to install", version=version), said,
+                 Offer.UPDATE, notice=said)
 
 
 def installing(version: str) -> Stage:
-    return Stage(f"Installing Snipux {version}…",
-                 "Snipux closes now and opens again by itself.", working=True)
+    return Stage(tr("Installing Snipux {version}…", version=version),
+                 tr("Snipux closes now and opens again by itself."), working=True)
 
 
 def handing_over() -> Stage:
-    return dataclasses.replace(_closing(), notice="Updating Snipux…")
+    return dataclasses.replace(_closing(), notice=tr("Updating Snipux…"))
 
 
 def restarting(version: str) -> Stage:
     return dataclasses.replace(
-        _closing(), notice=f"Updated to Snipux {version}, restarting…"
+        _closing(), notice=tr("Updated to Snipux {version}, restarting…", version=version)
     )
 
 
 def _closing() -> Stage:
-    return Stage("Restarting Snipux…", "It opens again by itself.", working=True)
+    return Stage(tr("Restarting Snipux…"), tr("It opens again by itself."), working=True)
 
 
 def updated() -> Stage:
-    return Stage("Snipux is updated", f"You now have {__version__}.")
+    return Stage(tr("Snipux is updated"), tr("You now have {version}.", version=__version__))
 
 
 def stopped(said: str, offer: Offer | None = None) -> Stage:
     """`said` is the platform's own sentence: it knows whether this was a
     full disk or a folder it may not write to, and what to do about it."""
-    return Stage("Could not finish the update", said, offer, notice=said)
+    return Stage(tr("Could not finish the update"), said, offer, notice=said)
 
 
 def kept_waiting(said: str) -> Stage:
-    return Stage("Something in Snipux is still open", said, notice=said)
+    return Stage(tr("Something in Snipux is still open"), said, notice=said)
 
 
 def needs_restart(said: str) -> Stage:
-    return Stage("Restart Snipux to finish", said, notice=said)
+    return Stage(tr("Restart Snipux to finish"), said, notice=said)
 
 
 def progress_text(received: int, total: int) -> str:
     megabytes = received / 1_000_000
     if not total:
-        return f"{megabytes:.1f} MB"
+        return tr("{size} MB", size=f"{megabytes:.1f}")
     percent = min(100, received * 100 // total)
-    return f"{percent}% — {megabytes:.1f} of {total / 1_000_000:.1f} MB"
+    return tr(
+        "{percent}% — {received} of {total} MB",
+        percent=percent, received=f"{megabytes:.1f}", total=f"{total / 1_000_000:.1f}",
+    )

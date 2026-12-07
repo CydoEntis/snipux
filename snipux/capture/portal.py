@@ -11,6 +11,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QImage
 
 from snipux import dbus, log
+from snipux.i18n import tr
 
 from . import screens
 from .frame import Frame
@@ -167,10 +168,10 @@ class PortalScreenshotBackend(CaptureBackend):
             # dismissed it — retrying with the same action is exactly
             # the right next step, so say that rather than the generic
             # "did not succeed".
-            raise RuntimeError(
-                "portal: screenshot request was cancelled — press the "
+            raise RuntimeError("portal: " + tr(
+                "screenshot request was cancelled — press the "
                 "shortcut again and approve the permission prompt"
-            )
+            ))
         if response_code != 0:
             # 2 is "other error", and on GNOME it is far more often a
             # refused or unanswered permission prompt than a missing
@@ -179,12 +180,13 @@ class PortalScreenshotBackend(CaptureBackend):
             # (measured, GNOME 46), answering 2 either way. Both causes
             # are named. `results` has no "uri" to read, so this must
             # raise here rather than letting a bare KeyError stand in.
-            raise RuntimeError(
-                f"portal: screenshot refused (response code {response_code}) "
+            raise RuntimeError("portal: " + tr(
+                "screenshot refused (response code {code}) "
                 "— if GNOME asked whether Snipux may take screenshots, allow "
                 "it and try again; otherwise check that xdg-desktop-portal and "
-                "a backend such as xdg-desktop-portal-gnome are installed"
-            )
+                "a backend such as xdg-desktop-portal-gnome are installed",
+                code=response_code,
+            ))
         return QUrl(results["uri"][1]).toLocalFile()
 
     # How much older than the request the portal's file may look and still

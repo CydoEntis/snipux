@@ -6,6 +6,8 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtGui import QImage
 
+from snipux.i18n import tr
+
 from . import devices
 
 # How long a started camera may take to send its first picture: generous,
@@ -39,12 +41,12 @@ class CameraFeed(QObject):
         """Start the camera `camera_id`, or another where that one has gone."""
         camera = devices.pick(devices.list_cameras(), camera_id)
         if camera is None:
-            self.failed.emit("No camera was found.")
+            self.failed.emit(tr("No camera was found."))
             return
         try:
             session = devices.open_session(camera.id)
         except Exception as exc:  # noqa: BLE001 - any failure here is "no camera", never a crash
-            self.failed.emit(f"The camera could not be started: {exc}.")
+            self.failed.emit(tr("The camera could not be started: {reason}.", reason=exc))
             return
         session.frame_arrived.connect(self._on_frame)
         session.failed.connect(self._on_error)
@@ -68,13 +70,13 @@ class CameraFeed(QObject):
         self.frame_arrived.emit(image)
 
     def _on_error(self, message: str) -> None:
-        self._fail(f"The camera stopped: {message}.")
+        self._fail(tr("The camera stopped: {reason}.", reason=message))
 
     def _on_silent(self) -> None:
-        self._fail(
+        self._fail(tr(
             "The camera sent no picture. Another app may be using it, or "
             "your privacy settings may block it."
-        )
+        ))
 
     def _fail(self, sentence: str) -> None:
         if self._session is None:

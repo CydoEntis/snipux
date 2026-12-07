@@ -17,6 +17,7 @@ from PySide6.QtMultimedia import (
 
 from ....design import tokens
 from ....recording import mp4_is_finalised
+from ....i18n import tr
 
 # How long the recorder is given to close an exported file.
 FINISH_TIMEOUT_S = 30.0
@@ -186,7 +187,7 @@ class Mp4Recorder(QObject):
             self.closed.emit()
         elif time.monotonic() > self._give_up_at:
             self._finish_timer.stop()
-            self.failed.emit("the exported file was never finished")
+            self.failed.emit(tr("the exported file was never finished"))
 
     def stop(self) -> None:
         self._stopped = True

@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from snipux import output
 from snipux.app.tools.screen import ToolScreen
+from snipux.i18n import tr
 
-_ASK = (
+_ASK = tr(
     "Hover to see how big something is, drag to measure, click to copy  ·  "
     "scroll to be more or less exact  ·  Esc"
 )
@@ -28,10 +29,10 @@ class Measuring:
 
     def _copy(self, size: str) -> None:
         output.copy_text_to_clipboard(size)
-        self._screen.desk.say(f"Copied {size}  ·  Esc when done")
+        self._screen.desk.say(tr("Copied {size}  ·  Esc when done", size=size))
 
     def _say_tolerance(self, tolerance: int) -> None:
         self._screen.desk.say(
-            "Stops at any change of colour" if tolerance == 0
-            else f"Lets colours differ by {tolerance}"
+            tr("Stops at any change of colour") if tolerance == 0
+            else tr("Lets colours differ by {tolerance}", tolerance=tolerance)
         )

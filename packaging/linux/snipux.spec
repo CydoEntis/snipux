@@ -31,7 +31,7 @@ _REPO_ROOT = _PACKAGING_DIR.parent
 # packaging/bundle_data.py holds the asset list this shares with the Windows
 # spec; see its docstring for why it is not copied into both.
 sys.path.insert(0, str(_PACKAGING_DIR))
-from bundle_data import bundle_datas, without  # noqa: E402
+from bundle_data import bundle_datas, without, without_qt_translations  # noqa: E402
 
 block_cipher = None
 
@@ -60,7 +60,6 @@ _UNNEEDED = (
     "PySide6/Qt/plugins/imageformats/libqpdf.so",
     "PySide6/Qt/lib/libQt6Pdf.so.6",
     "PySide6/Qt/plugins/tls/",
-    "PySide6/Qt/translations/",
     "PySide6/Qt/plugins/platforminputcontexts/libqtvirtualkeyboardplugin.so",
     "PySide6/Qt/lib/libQt6VirtualKeyboard.so.6",
     "PySide6/Qt/lib/libQt6VirtualKeyboardQml.so.6",
@@ -69,6 +68,9 @@ _UNNEEDED = (
 )
 a.binaries = without(a.binaries, _UNNEEDED)
 a.datas = without(a.datas, _UNNEEDED)
+# Qt's own translations: only its common words, and only in the languages
+# snipux speaks (snipux/i18n/qt.py).
+a.datas = without_qt_translations(a.datas, "PySide6/Qt/translations/")
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 

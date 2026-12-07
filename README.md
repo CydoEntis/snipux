@@ -61,6 +61,9 @@ free, on Linux too — and a slightly better one back on Windows.
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.
 - **Two shortcuts** — Ctrl+Alt+S to snip and Ctrl+Alt+R to record, on both
   platforms. Change either, or turn the second one off.
+- **Speaks your language** — English, Español, Português (Brasil), Deutsch,
+  Français, 日本語 and 简体中文: the system's, or pick one in Settings → Tray &
+  startup.
 
 MIT licensed. Install it with the Windows installer, a `.deb`, an
 AppImage, or `pip install snipux` — see [Install](#install). What changed in

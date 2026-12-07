@@ -8,6 +8,7 @@ from collections.abc import Callable
 from PySide6.QtMultimedia import QAudioBufferInput
 
 from snipux import platform
+from snipux.i18n import tr
 from snipux.platform.base.sound import SoundSource
 
 from .convert import RATE
@@ -15,8 +16,8 @@ from .feed import SoundFeed, audio_format
 from .listener import Listener
 from .track import SoundTrack
 
-NONE_WARNING = "The computer's sound could not be recorded. The video is not affected."
-SOME_WARNING = (
+NONE_WARNING = tr("The computer's sound could not be recorded. The video is not affected.")
+SOME_WARNING = tr(
     "Some of the computer's sound could not be recorded. The video is not affected."
 )
 

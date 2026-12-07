@@ -78,6 +78,8 @@ snipux/
                 gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
                 whose sound/ is the computer's own sound
   dbus.py       jeepney, loaded only when something asks for a connection
+  i18n/         every user-visible text goes through its `tr`/`ntr`; one JSON
+                catalog per language, and Qt's own words (docs/TRANSLATIONS.md)
   overlay/      the frozen-frame overlay. window.py wires and routes Qt
                 events; part.py is the base of its collaborators: selection,
                 pointer, keyboard, picking, ink, hiding (Hide sensitive),
@@ -249,6 +251,7 @@ The long-form rules live in `docs/`. Read the one that matches the job:
 - `docs/ENVIRONMENT.md` -- setup, env vars, secrets (there are none)
 - `docs/PLATFORM-CAPABILITIES.md` -- every OS facility snipux touches
 - `docs/FEATURES.md` -- what exists and what is next
+- `docs/TRANSLATIONS.md` -- the languages, and correcting or adding one
 - `docs/IMPLEMENTATION-PHASES.md` -- issue -> dev -> main, and the queue
 - `docs/COMMIT-STANDARDS.md` -- commit and PR format
 

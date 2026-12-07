@@ -9,6 +9,8 @@ from snipux import log, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder import takes
+from snipux.i18n import ntr, tr
+from snipux.i18n.qt import listed
 from snipux.recording import RecordingPartsError
 
 
@@ -28,10 +30,11 @@ class _Kept:
     stuck: list[_Piece] = field(default_factory=list)
 
     def folders(self) -> str:
-        return " and ".join(str(folder) for folder in sorted({
+        folders = [str(folder) for folder in sorted({
             *(path.parent for path in self.moved),
             *(piece.source.parent for piece in self.stuck),
-        }))
+        })]
+        return listed(folders)
 
 
 class PartsKeeper:
@@ -97,18 +100,23 @@ def _move_one(piece: _Piece, named: Path, kept: _Kept) -> None:
 
 def _what_was_kept(error: RecordingPartsError, total: int, kept: _Kept) -> str:
     if not total:
-        return f"Stopping the recording failed: {error}"
+        return tr("Stopping the recording failed: {error}", error=error)
     if kept.stuck:
-        return (
+        return tr(
             "The recording could not be finished, and not all of it could be "
-            f"moved. What there is of it is in {kept.folders()}."
+            "moved. What there is of it is in {folders}.",
+            folders=kept.folders(),
         )
     if len(error.parts) == 1:
-        return (
-            f"The recording could not be finished ({error}). What was recorded "
-            f"is at {kept.moved[0]}"
+        return tr(
+            "The recording could not be finished ({error}). What was recorded "
+            "is at {path}",
+            error=error, path=kept.moved[0],
         )
-    return (
-        f"The recording's pieces could not be joined, so its {total} "
-        f"parts were saved separately in {kept.folders()}."
+    return ntr(
+        "The recording's pieces could not be joined, so its {n} "
+        "part was saved separately in {folders}.",
+        "The recording's pieces could not be joined, so its {n} "
+        "parts were saved separately in {folders}.",
+        total, folders=kept.folders(),
     )

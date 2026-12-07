@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QButtonGroup, QLabel, QPushButton, QVBoxLayout, QW
 
 from .. import design
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SecondaryButton, ui_font
 
 
@@ -83,7 +84,6 @@ class NavRail(QWidget):
     ):
         super().__init__(parent)
         metric, win = tokens.WinMetric, tokens.Win
-        self.setFixedWidth(metric.NAV_W)
         # Scoped to the rail itself. Unscoped, the border rule reached every
         # child without a sheet of its own, and the version label drew a
         # hairline down its own right edge, inside the rail.
@@ -101,6 +101,10 @@ class NavRail(QWidget):
         self._add_pages(column)
         column.addStretch()
         self._add_footer(column, can_report, can_tour)
+        # The design's width, unless a page's name needs more, as a longer
+        # language's can.
+        widest = max(button.sizeHint().width() for button in self.group.buttons())
+        self.setFixedWidth(max(metric.NAV_W, widest + 2 * metric.NAV_PAD[1]))
 
     def _add_pages(self, column: QVBoxLayout) -> None:
         self.group = QButtonGroup(self)
@@ -123,11 +127,11 @@ class NavRail(QWidget):
         # than let Qt silently clip it to a single line.
         self.version_label.setWordWrap(True)
         column.addWidget(self.version_label)
-        self.tour_button = SecondaryButton("Show the tour")
+        self.tour_button = SecondaryButton(tr("Show the tour"))
         self.tour_button.clicked.connect(self.tourRequested)
         self.tour_button.setVisible(can_tour)
         column.addWidget(self.tour_button)
-        self.report_button = SecondaryButton("Report a problem…")
+        self.report_button = SecondaryButton(tr("Report a problem…"))
         self.report_button.clicked.connect(self.reportRequested)
         # Hidden with no controller to hand the click to, rather than shown
         # doing nothing.

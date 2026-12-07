@@ -12,6 +12,7 @@ from .. import design
 from ..design import tokens
 from ..winchrome import mono_font, ui_font
 from .metrics import TILE_W
+from ..i18n import tr
 
 # Logical pixels.
 _PAD = 6
@@ -33,8 +34,8 @@ class CloseButton(QPushButton):
         self.setFixedSize(_CLOSE, _CLOSE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setToolTip("Close (Ctrl+W)")
-        self.setAccessibleName(f"Close {name}")
+        self.setToolTip(tr("Close (Ctrl+W)"))
+        self.setAccessibleName(tr("Close {name}", name=name))
         self.setStyleSheet(
             f"QPushButton {{ background: {tokens.Win.CHROME_BG}; border: none;"
             f" border-radius: {_CLOSE // 2}px; }}"

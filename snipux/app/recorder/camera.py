@@ -14,6 +14,7 @@ from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.recorder.placement import screen_for
 from snipux.app.screens import Screens
+from snipux.i18n import tr
 
 if TYPE_CHECKING:
     from snipux.camera import Camera, CameraBubble, CameraFeed
@@ -54,11 +55,11 @@ class CameraBubbleHost(QObject):
         """What the bar says about it: "Off", or which camera."""
         chosen = self.chosen()
         if not chosen:
-            return "Off"
+            return tr("Off")
         from snipux import camera
 
         found = camera.pick(self.cameras(), chosen)
-        return found.name if found is not None else "No camera found"
+        return found.name if found is not None else tr("No camera found")
 
     def choose(self, camera_id: str) -> None:
         """Remembered, across recordings and restarts, like the sound."""
@@ -148,7 +149,7 @@ class CameraBubbleHost(QObject):
 
     def _on_failed(self, sentence: str) -> None:
         self.close()
-        self._notices.say(f"{sentence} Recording without the camera.")
+        self._notices.say(f"{sentence} " + tr("Recording without the camera."))
 
     def _on_size_chosen(self, size: str) -> None:
         setup_desktop.save_camera_bubble_size(size)

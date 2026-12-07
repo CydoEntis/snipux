@@ -9,11 +9,12 @@ from PySide6.QtGui import QDesktopServices
 
 from snipux import setup_desktop
 from snipux.app.notices import Notices
+from snipux.i18n import tr
 
 
 def gone(path: Path) -> str:
     """What to say of a file that was there when it was listed."""
-    return f"{path.name} is gone -- it was moved, renamed or deleted."
+    return tr("{name} is gone -- it was moved, renamed or deleted.", name=path.name)
 
 
 class RecentSaves(QObject):
@@ -62,7 +63,7 @@ class RecentSaves(QObject):
         """Into the desktop's own trash, where it can be had back from. Never
         deleted outright instead, where there is no trash to put it in."""
         if path.exists() and not QFile.moveToTrash(str(path))[0]:
-            self._notices.warn(f"Could not move {path.name} to the trash.")
+            self._notices.warn(tr("Could not move {name} to the trash.", name=path.name))
             return
         self._drop(path)
 

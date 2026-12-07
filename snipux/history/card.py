@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPen
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import mono_font
 from .actions import Action
 from .cardbuttons import CardButton, put_in_middle
@@ -41,7 +42,7 @@ class Card(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAccessibleName(". ".join((text_of(entry) or name_of(entry), caption_of(entry))))
-        self.setAccessibleDescription("Opens it")
+        self.setAccessibleDescription(tr("Opens it"))
 
     def _card_size(self) -> QSize:
         face = self.face.size
@@ -58,9 +59,9 @@ class Card(QWidget):
 
     def _add_buttons(self) -> None:
         """Once it has its size."""
-        self.copy_button = CardButton("copy", Action.COPY.value, self)
-        self.view_button = CardButton("eye", "View", self)
-        self.delete_button = CardButton("trash", Action.DELETE.value, self)
+        self.copy_button = CardButton("copy", Action.COPY.label, self)
+        self.view_button = CardButton("eye", tr("View"), self)
+        self.delete_button = CardButton("trash", Action.DELETE.label, self)
         self.delete_button.warn()
         self.copy_button.clicked.connect(self._on_copy)
         self.view_button.clicked.connect(self._on_view)

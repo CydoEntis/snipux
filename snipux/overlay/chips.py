@@ -12,6 +12,7 @@ from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QFont, QFontMetricsF, QPainter
 
 from snipux import design
+from snipux.i18n import ntr, tr
 from snipux.overlay import selectionframe
 from snipux.overlay.part import OverlayPart
 
@@ -24,7 +25,7 @@ CHIP_DOT = "·"
 # Between an icon and its label.
 FROZEN_INNER_GAP = 7
 FROZEN_ICON_SIZE = 13
-FROZEN_LABEL = "Frozen"
+FROZEN_LABEL = tr("Frozen")
 
 
 def chip_font(spec: tuple[float, int], family: str) -> QFont:
@@ -89,8 +90,7 @@ class Chips(OverlayPart):
         if window.chooser.kind == "record":
             return size, ""
         count = len(window.ink.in_selection())
-        unit = "mark" if count == 1 else "marks"
-        return size, f"{count} {unit}"
+        return size, ntr("{n} mark", "{n} marks", count)
 
     def _dimension_chip_size(self) -> QSizeF:
         size_text, mark_text = self.dimension_texts()

@@ -19,6 +19,7 @@ from PySide6.QtGui import QColor, QFont, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from snipux import design, platform
+from snipux.i18n import tr
 from snipux.toolbar import BarChrome, bar_keys
 
 
@@ -75,15 +76,15 @@ class HintHUD(BarChrome):
         keys = " ".join(bar_keys())
         return [
             ("Esc", True),
-            (" discard ink · ", False),
+            (f" {tr('discard ink')} · ", False),
             ("Enter", True),
-            (" copy & dismiss · ", False),
+            (f" {tr('copy & dismiss')} · ", False),
             (keys, True),
-            (" pick a tool · drag any edge to re-frame · ", False),
-            ("arrows", True),
-            (" nudge · ", False),
-            ("Alt+arrows", True),
-            (" resize — the ink stays where you put it", False),
+            (f" {tr('pick a tool')} · {tr('drag any edge to re-frame')} · ", False),
+            (tr("arrows"), True),
+            (f" {tr('nudge')} · ", False),
+            (f"Alt+{tr('arrows')}", True),
+            (f" {tr('resize — the ink stays where you put it')}", False),
         ]
 
     def __init__(self, parent=None):
@@ -294,7 +295,7 @@ class CloseButton(QPushButton):
         # one place a user with the hint HUD off (SNX-65's new default)
         # learns the keyboard route exists at all, so it spells the key
         # out rather than assuming the abbreviation is already familiar.
-        self.setToolTip("Close — Escape")
+        self.setToolTip(tr("Close — Escape"))
         self.setFlat(True)
 
         bg = design.color("BAR_BG")

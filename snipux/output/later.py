@@ -10,6 +10,7 @@ from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QImage
 
 from .. import log
+from ..i18n import tr
 from ..worker import start_thread
 from . import files
 
@@ -35,7 +36,7 @@ def _write_for_job(job: _SaveJob, image: QImage, path: Path) -> None:
         # file, no clipboard copy and no notice, and the snip is simply
         # gone. Reported as the failed write it amounts to.
         log.note(f"Note: saving {path.name} stopped unexpectedly: {exc!r}")
-        job.written.emit(OSError(f"could not write {path}"))
+        job.written.emit(OSError(tr("could not write {path}", path=path)))
     else:
         job.written.emit(None)
 

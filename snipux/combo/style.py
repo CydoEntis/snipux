@@ -5,11 +5,16 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 
+from ..i18n import tr
+
 # More than this and none of them can be made out.
 MOST = 9
 
 
 class Between(Enum):
+    """The values are ids as well as the English labels: translated where
+    they are shown, never here."""
+
     NOTHING = "Plain"
     ARROWS = "Arrows"
     NAMES = "Names"
@@ -27,5 +32,5 @@ class Combo:
 def names(count: int) -> list[str]:
     """What each of them is called."""
     if count == 2:
-        return ["Before", "After"]
+        return [tr("Before"), tr("After")]
     return [str(number + 1) for number in range(count)]

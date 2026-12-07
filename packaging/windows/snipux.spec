@@ -54,7 +54,7 @@ _SNIPUX_DIR = _REPO_ROOT / "snipux"
 # and an asset that reaches one bundle but not the other fails on a user's
 # machine rather than at build time.
 sys.path.insert(0, str(_PACKAGING_DIR))
-from bundle_data import bundle_datas, without  # noqa: E402
+from bundle_data import bundle_datas, without, without_qt_translations  # noqa: E402
 
 # build.ps1 writes this from setup_desktop.render_ico() before invoking
 # PyInstaller, the same vendored PNGs install_icons()/_write_icon() already
@@ -103,9 +103,6 @@ _UNNEEDED = (
     "PySide6/plugins/tls/",
     "libssl-3-x64.dll",
     "libcrypto-3-x64.dll",
-    # Qt's own UI translations. snipux installs no QTranslator, so Qt never
-    # reads them.
-    "PySide6/translations/",
     # The on-screen keyboard input method and the Qt libraries behind it.
     # Nothing in snipux is typed into with one.
     "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll",
@@ -115,6 +112,9 @@ _UNNEEDED = (
 
 a.binaries = without(a.binaries, _UNNEEDED)
 a.datas = without(a.datas, _UNNEEDED)
+# Qt's own translations: only its common words, and only in the languages
+# snipux speaks (snipux/i18n/qt.py).
+a.datas = without_qt_translations(a.datas, "PySide6/translations/")
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 

@@ -11,8 +11,9 @@ from ..playback import Playback
 from ..trimsteps import TrimHistory
 from .finding import Loudness, silences
 from .levels import LoudnessProbe
+from ...i18n import ntr, tr
 
-NO_SOUND = "This recording has no sound"
+NO_SOUND = tr("This recording has no sound")
 
 
 class CuttingSilence(QObject):
@@ -62,7 +63,7 @@ class CuttingSilence(QObject):
         self._probe = self._make_probe(path, self)
         self._probe.ready.connect(self._on_heard)
         self._probe.failed.connect(self._on_failed)
-        self.said.emit("Listening for silence…")
+        self.said.emit(tr("Listening for silence…"))
         self._probe.start()
 
     def forget(self) -> None:
@@ -82,14 +83,14 @@ class CuttingSilence(QObject):
 
     def _on_failed(self, why: str) -> None:
         self.forget()
-        self.refused.emit(f"Could not listen for silence: {why}")
+        self.refused.emit(tr("Could not listen for silence: {why}", why=why))
 
     def _cut(self, loudness: Loudness) -> None:
         if not loudness.has_sound:
             self.refused.emit(NO_SOUND)
             return
         if loudness.is_silent_throughout:
-            self.refused.emit("It is silent all the way through")
+            self.refused.emit(tr("It is silent all the way through"))
             return
         trim = self._edit.trim
         within = [
@@ -107,13 +108,13 @@ class CuttingSilence(QObject):
             for start, end in found:
                 if not trim.cut_out(start, end):
                     trim.cuts = before
-                    self.refused.emit("That would leave nothing of the recording")
+                    self.refused.emit(tr("That would leave nothing of the recording"))
                     return
                 # One already inside a cut is not another silence cut.
                 if trim.kept < kept - 0.01:
                     count, kept = count + 1, trim.kept
         if not count:
-            self.said.emit("No silence found")
+            self.said.emit(tr("No silence found"))
             return
         self.changed.emit()
         self.said.emit(_cut_words(count, kept_before - trim.kept))
@@ -122,5 +123,7 @@ class CuttingSilence(QObject):
 def _cut_words(count: int, seconds: float) -> str:
     """As in "Cut 4 silences (12 s)": of what was kept, not of the silences,
     some of which may have been cut already."""
-    silences_cut = "1 silence" if count == 1 else f"{count} silences"
-    return f"Cut {silences_cut} ({round(seconds)} s)"
+    return ntr(
+        "Cut {n} silence ({seconds} s)", "Cut {n} silences ({seconds} s)", count,
+        seconds=round(seconds),
+    )

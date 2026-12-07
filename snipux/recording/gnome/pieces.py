@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from snipux import ffmpeg
+from snipux.i18n import tr
 
 from ..backend import RecordingPartsError
 from .pulse_audio import PulseAudioCapture
@@ -125,9 +126,9 @@ class PieceJoin:
         if len(self._sounding) == len(self._pieces):
             return
         self._warn(
-            "The sound could not be recorded, so the recording is silent."
+            tr("The sound could not be recorded, so the recording is silent.")
             if not self._sounding else
-            "The sound of part of this recording could not be recorded."
+            tr("The sound of part of this recording could not be recorded.")
         )
 
     def _concatenated(self, parts: list[str]) -> str:

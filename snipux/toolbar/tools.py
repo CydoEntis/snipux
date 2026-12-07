@@ -6,6 +6,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 
 from snipux import design
+from snipux.i18n import tr
 
 
 # Reverse of tokens.SHORTCUTS ("P" -> "pen"), so a button can look up its own
@@ -25,9 +26,9 @@ REDACTION_KEY_CODE = getattr(Qt.Key, f"Key_{design.tokens.REDACTION_KEY}")
 
 # What another click on a family's slot does, in the spec's own words.
 FAMILY_TOOLTIP_TAILS = {
-    "shapes": "click again for more shapes",
-    "redact": "click again to switch",
-    "stamp": "click again to choose one",
+    "shapes": tr("click again for more shapes"),
+    "redact": tr("click again to switch"),
+    "stamp": tr("click again to choose one"),
 }
 
 # The slots with a menu off them: the families, and the stamp, which is one
@@ -43,6 +44,15 @@ def _tool_label(tool: str) -> str:
     enum.
     """
     return tool.replace("_", " ").title()
+
+
+# The pill beside the bar names a tool in a word where its full name is two.
+_PILL_NAMES = {"rect": tr("Rect"), "line": tr("Line"), "step": tr("Step")}
+
+
+def pill_label(tool: str) -> str:
+    """What the pill beside the bar calls `tool`."""
+    return _PILL_NAMES.get(tool) or design.tokens.TOOL_NAMES.get(tool, _tool_label(tool))
 
 
 def tool_glyph(tool: str) -> str:

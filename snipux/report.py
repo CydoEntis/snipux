@@ -28,6 +28,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from snipux import __version__, platform
 from snipux.capture import detect_session_type
+from snipux.i18n import tr
 
 NEW_ISSUE_URL = "https://github.com/CydoEntis/snipux/issues/new"
 
@@ -145,10 +146,12 @@ def read_crash_log(path: Path) -> str | None:
 def ask_to_include_log() -> bool:
     answer = QMessageBox.question(
         None,
-        "Report a problem",
-        "Add the most recent part of Snipux's error log to the report?\n\n"
-        "It can contain file paths that include your user name. You will see "
-        "the whole report in your browser before anything is posted.",
+        tr("Report a problem"),
+        tr(
+            "Add the most recent part of Snipux's error log to the report?\n\n"
+            "It can contain file paths that include your user name. You will see "
+            "the whole report in your browser before anything is posted."
+        ),
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.No,
     )
@@ -174,8 +177,10 @@ def open_report(crash_log_path: Path, notes_path: Path | None = None) -> str:
 def tell_the_link_was_copied() -> None:
     QMessageBox.information(
         None,
-        "Report a problem",
-        "Snipux could not open your browser.\n\n"
-        "The report's link is on your clipboard: paste it into a browser to "
-        "see the report and post it.",
+        tr("Report a problem"),
+        tr(
+            "Snipux could not open your browser.\n\n"
+            "The report's link is on your clipboard: paste it into a browser to "
+            "see the report and post it."
+        ),
     )

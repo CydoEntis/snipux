@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from snipux.design import tokens
+from snipux.i18n import tr
 
 
 # `AFTER_CAPTURE` carries the ids and Settings' long prose; this binds each id
@@ -10,10 +11,10 @@ from snipux.design import tokens
 # reads. The ids stay the shared spine, so a destination cannot exist on one
 # surface and not the other.
 AFTER_ROWS = [
-    ("instant", "copy", "Instant", tokens.CHOOSER_AFTER_NOTE["instant"]),
-    ("edit", "pen", "Edit", tokens.CHOOSER_AFTER_NOTE["edit"]),
-    ("save", "save", "Save", tokens.CHOOSER_AFTER_NOTE["save"]),
-    ("review", "eye", "Review", tokens.CHOOSER_AFTER_NOTE["review"]),
+    ("instant", "copy", tr("Instant"), tokens.CHOOSER_AFTER_NOTE["instant"]),
+    ("edit", "pen", tr("Edit"), tokens.CHOOSER_AFTER_NOTE["edit"]),
+    ("save", "save", tr("Save"), tokens.CHOOSER_AFTER_NOTE["save"]),
+    ("review", "eye", tr("Review"), tokens.CHOOSER_AFTER_NOTE["review"]),
 ]
 
 # The record side's own vocabulary: Copy, Save, Open and GIF, never Edit or
@@ -21,9 +22,9 @@ AFTER_ROWS = [
 # `save` mean the same on both sides; `open` is the player, not the review
 # window.
 RECORD_AFTER_ROWS = [
-    ("instant", "copy", "Copy", tokens.CHOOSER_RECORD_AFTER_NOTE["instant"]),
-    ("save", "save", "Save", tokens.CHOOSER_RECORD_AFTER_NOTE["save"]),
-    ("open", "pen", "Open", tokens.CHOOSER_RECORD_AFTER_NOTE["open"]),
+    ("instant", "copy", tr("Copy"), tokens.CHOOSER_RECORD_AFTER_NOTE["instant"]),
+    ("save", "save", tr("Save"), tokens.CHOOSER_RECORD_AFTER_NOTE["save"]),
+    ("open", "pen", tr("Open"), tokens.CHOOSER_RECORD_AFTER_NOTE["open"]),
     ("gif", "image", "GIF", tokens.CHOOSER_RECORD_AFTER_NOTE["gif"]),
 ]
 

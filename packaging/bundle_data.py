@@ -37,6 +37,8 @@ def bundle_datas(repo_root: Path) -> list[tuple[str, str]]:
         (str(snipux_dir / "design" / "icons"), "snipux/design/icons"),
         (str(snipux_dir / "design" / "logo"), "snipux/design/logo"),
         (str(snipux_dir / "design" / "sounds"), "snipux/design/sounds"),
+        # i18n/catalog.py's translations, one JSON file per language.
+        (str(snipux_dir / "i18n" / "catalogs"), "snipux/i18n/catalogs"),
     ]
     # setup_desktop's .desktop templates (SNX-73), the app's and each
     # editor's. Bundled on every platform even though only Linux renders
@@ -70,5 +72,25 @@ def without(entries: list, unneeded: tuple[str, ...]) -> list:
             dest.startswith(item) if item.endswith("/") else dest == item
             for item in unneeded
         )
+
+    return [entry for entry in entries if needed(entry)]
+
+
+# The languages snipux speaks besides English: `snipux.i18n.TRANSLATED`,
+# written out because a spec cannot import snipux. tests/test_bundle_data.py
+# keeps the two the same.
+QT_LANGUAGES = ("es", "pt_BR", "de", "fr", "ja", "zh_CN")
+
+
+def without_qt_translations(entries: list, folder: str) -> list:
+    """`entries` less every Qt translation in `folder` (bundle-relative,
+    ending in `/`) except Qt's own words in the languages snipux speaks,
+    which `snipux.i18n.qt` loads. The rest -- other languages, and the
+    catalogs of Qt modules snipux shows nothing from -- are never read."""
+    keep = {f"{folder}qtbase_{code}.qm" for code in QT_LANGUAGES}
+
+    def needed(entry) -> bool:
+        dest = entry[0].replace("\\", "/")
+        return not dest.startswith(folder) or dest in keep
 
     return [entry for entry in entries if needed(entry)]

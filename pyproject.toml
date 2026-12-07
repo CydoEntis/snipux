@@ -134,3 +134,6 @@ include = ["snipux", "snipux.*"]
 # `snipux --setup` write a real .desktop entry from an installed wheel with
 # no repository checkout present. The editors' entries are the same.
 "snipux" = ["*.desktop"]
+# The translations, one JSON file per language, read at runtime by
+# i18n/catalog.py -- never imported, so they need declaring like the icons.
+"snipux.i18n" = ["catalogs/*.json"]

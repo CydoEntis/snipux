@@ -10,8 +10,12 @@ from ... import design
 from ...design import tokens
 from ...winchrome import ui_font
 from ...annotate.colours import rgba
+from ...i18n import tr
 
 _M = tokens.PlayerMetric
+
+# What the face names each format by: the file it writes, in any language.
+_FACES = {"webm": "WebM", "mp4": "MP4", "gif": "GIF", "frame": "PNG"}
 
 
 class SplitExportButton(QWidget):
@@ -29,7 +33,7 @@ class SplitExportButton(QWidget):
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self._face = "Export MP4"
+        self._face = tr("Export {format}", format=_FACES["mp4"])
         self._hover = ""
         self.setFixedHeight(tokens.WinMetric.FOOTER_BTN_H)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -37,12 +41,10 @@ class SplitExportButton(QWidget):
         self._fit_width()
 
     def set_format(self, format_id: str) -> None:
-        for fid, _glyph, label, _note, _rate in tokens.EXPORT_FORMATS:
-            if fid == format_id:
-                self._face = f"Export {label.split(' ')[0]}"
-                self._fit_width()
-                self.update()
-                return
+        if format_id in _FACES:
+            self._face = tr("Export {format}", format=_FACES[format_id])
+            self._fit_width()
+            self.update()
 
     def _fit_width(self) -> None:
         metrics = QFontMetrics(ui_font(12.5, 600))
