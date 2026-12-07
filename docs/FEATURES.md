@@ -69,6 +69,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       with nothing to press first; crop a screenshot too
 - [x] `dev` Backdrop: a background, round corners and a shadow in the image editor
 - [x] `dev` Search, join and drag out of the recents
+- [x] `dev` Compare two of the recents: every change boxed, over the newer one
+      or side by side
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 

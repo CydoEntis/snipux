@@ -14,6 +14,7 @@ _PAD, _GAP, _RADIUS = 12, 10, 12
 
 class PickedBar(QWidget):
     joining = pyqtSignal()
+    comparing = pyqtSignal()
     cleared = pyqtSignal()
 
     def __init__(self, parent: QWidget):
@@ -23,21 +24,27 @@ class PickedBar(QWidget):
         self._said.setStyleSheet(f"color: {tokens.Win.TEXT_PRIMARY}; background: transparent;")
         self.clear_button = SecondaryButton("Clear")
         self.clear_button.clicked.connect(self.cleared)
+        self.compare_button = SecondaryButton("Compare")
+        self.compare_button.setToolTip("Box what changed from the older one to the newer")
+        self.compare_button.clicked.connect(self.comparing)
         self.join_button = AccentButton("Join")
         self.join_button.clicked.connect(self.joining)
-        for button in (self.clear_button, self.join_button):
+        for button in (self.clear_button, self.compare_button, self.join_button):
             button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         row = QHBoxLayout(self)
         row.setContentsMargins(_PAD + 4, _PAD, _PAD, _PAD)
         row.setSpacing(_GAP)
         row.addWidget(self._said)
         row.addWidget(self.clear_button)
+        row.addWidget(self.compare_button)
         row.addWidget(self.join_button)
         self.hide()
 
     def show_count(self, count: int) -> None:
         self._said.setText("Pick one more" if count == 1 else f"{count} picked")
         self.join_button.setEnabled(count > 1)
+        # Only two can be told apart; a recording cannot be picked at all.
+        self.compare_button.setVisible(count == 2)
         self.setVisible(count > 0)
 
     def keep_to(self, middle: float, bottom: float) -> None:

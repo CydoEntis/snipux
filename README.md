@@ -52,8 +52,8 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.
-- **Measure the screen**, put a picture on a **backdrop**, and **search, join and
-  drag out** what you recently copied and saved.
+- **Measure the screen**, put a picture on a **backdrop**, and **search, join,
+  compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.

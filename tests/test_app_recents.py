@@ -50,6 +50,33 @@ class TestSeveralJoined:
         assert (copied, opened) == (([], [picture]) if action is Action.EDIT else ([picture], []))
 
 
+class TestTwoCompared:
+    def _make(self, make_controller):
+        return make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+
+    def test_edit_opens_it_unsaved_and_writes_nothing(self, make_controller, tmp_path):
+        controller = self._make(make_controller)
+        picture = make_image()
+
+        controller.history._on_compared(Action.EDIT, picture)
+
+        (opened,) = controller.editors.window.pages
+        assert opened.document_path is None and opened.has_unsaved_work
+        assert list(tmp_path.rglob("*.png")) == []
+
+    def test_copy_copies_it(self, make_controller, monkeypatch):
+        controller = self._make(make_controller)
+        copied = []
+        monkeypatch.setattr(output, "copy_image_to_clipboard", copied.append)
+        picture = make_image()
+
+        controller.history._on_compared(Action.COPY, picture)
+
+        assert copied == [picture] and controller.editors.window is None
+
+
 class TestAppControllerCopyHistory:
     """The tray's Copy history: the last few copies, a click copying one
     again. The list itself is output's and tested in test_output.py."""

@@ -25,6 +25,9 @@ use it; the commit history has the detail.
 - Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
+- **Spot the difference.** Ctrl+click two snips in the recents and press
+  Compare: every change from the older one to the newer gets a box, with a count
+  of them, over the newer one or side by side. Edit opens it in the image editor.
 - **A short tour** the first time Snipux starts: six pages that show your
   shortcuts. See it again with **Show the tour** in the tray menu or Settings.
 
