@@ -246,7 +246,7 @@ class TestHintHUDComposition:
 
         assert text == (
             "Esc discard ink · Enter copy & dismiss · "
-            "P H R O L A C S T B E I pick a tool · drag any edge to re-frame · "
+            "P H R O L A C S K T B E I pick a tool · drag any edge to re-frame · "
             "arrows nudge · Alt+arrows resize"
             " — the ink stays where you put it"
         )
@@ -259,7 +259,7 @@ class TestHintHUDComposition:
         assert key_texts == [
             "Esc",
             "Enter",
-            "P H R O L A C S T B E I",
+            "P H R O L A C S K T B E I",
             "arrows",
             "Alt+arrows",
         ]

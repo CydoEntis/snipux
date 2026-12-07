@@ -1,4 +1,5 @@
-"""What a running recording puts on screen: its red outline and its bar."""
+"""What a running recording puts on screen: its red outline, its bar, and
+the camera bubble where there is one."""
 
 from __future__ import annotations
 
@@ -8,6 +9,7 @@ from PySide6.QtWidgets import QApplication
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.recorder.bar import BarHost
+from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.placement import screen_for
 from snipux.app.screens import Screens
 from snipux.flowbars import RegionFrame
@@ -26,10 +28,17 @@ class RecordingChrome:
     """The overlay took its own frame with it when it closed, so without the
     outline there is nothing on screen saying which region is live."""
 
-    def __init__(self, bar: BarHost, screens: Screens, notices: Notices):
+    def __init__(
+        self,
+        bar: BarHost,
+        screens: Screens,
+        notices: Notices,
+        camera: CameraBubbleHost,
+    ):
         self._bar = bar
         self._screens = screens
         self._notices = notices
+        self._camera = camera
         self.region_frame = RegionFrame()
 
     def show(self, rect: QRectF | None) -> None:
@@ -47,6 +56,9 @@ class RecordingChrome:
             self._say_starting()
         else:
             self._say_how_to_stop()
+        # The outline was shown after the bubble and is kept on top as it
+        # is; the bubble goes back over it, being what the video is of.
+        self._camera.raise_()
         self._wait_until_painted(rect)
 
     def take_down(self, *, keep_bar: bool) -> None:
@@ -55,6 +67,10 @@ class RecordingChrome:
         # the bar standing afterwards -- hanging the outline off that would
         # leave a red rectangle around nothing until the bar timed out.
         self.region_frame.close()
+        # The camera goes with the recording, whatever happens to the bar:
+        # a face left floating over the desktop after Stop is the camera
+        # still running for nothing.
+        self._camera.close()
         if not keep_bar:
             self._bar.close()
         self._bar.is_clear_of_full_screen = False

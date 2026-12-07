@@ -330,7 +330,7 @@ class TestWindowsRecordHotkeyIntegration:
         heard = controller.shortcut.hotkey_filter._on_optional
         tools = [heard.pop(id_) for id_ in sorted(set(heard) - {RECORD_HOTKEY_ID, HISTORY_HOTKEY_ID})]
         assert [(tool.func, *tool.args) for tool in tools] == [
-            (controller.use_tool, name) for name in ("text", "measure", "steps")
+            (controller.use_tool, name) for name in ("text", "measure", "steps", "draw")
         ]
         assert heard == {
             RECORD_HOTKEY_ID: controller.start_recording_capture,

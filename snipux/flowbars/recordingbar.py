@@ -45,6 +45,7 @@ class RecordingBar(RecordingControls):
     stopClicked = Signal()
     pauseClicked = Signal()
     audioClicked = Signal()
+    cameraClicked = Signal()
     delayClicked = Signal()
     destinationClicked = Signal()
     discardClicked = Signal()
@@ -66,6 +67,7 @@ class RecordingBar(RecordingControls):
             (self._pause, self.pauseClicked),
             (self._destination_chip, self.destinationMenuRequested),
             (self._audio, self.audioClicked),
+            (self._camera, self.cameraClicked),
             (self._delay, self.delayClicked),
             (self._cancel, self.cancelClicked),
             (self._discard, self.discardClicked),
@@ -86,7 +88,7 @@ class RecordingBar(RecordingControls):
         self._audio.set_readout(False)
         self._action.setToolTip("Start recording — Enter")
         self._action.set_tone("accent")
-        self._show("action", "destination", "audio", "delay", "cancel")
+        self._show("action", "destination", "audio", "camera", "delay", "cancel")
 
     def set_counting(self, seconds: int) -> None:
         """Stage 4. The numeral itself goes inside the region -- see
@@ -233,6 +235,17 @@ class RecordingBar(RecordingControls):
 
     def set_audio_enabled(self, enabled: bool) -> None:
         self._audio.set_enabled(enabled)
+
+    # -- camera --------------------------------------------------------
+    def set_camera(self, label: str, *, on: bool) -> None:
+        """Say whether the camera bubble is on, and `label`, which camera
+        or why not, in the tooltip."""
+        self._camera.set_icon("camcorder" if on else "camcorderOff")
+        self._camera.setToolTip(f"Camera: {label}")
+
+    def camera_control(self) -> QWidget:
+        """The camera button, for its menu to anchor against."""
+        return self._camera
 
     def delay_control(self) -> QWidget:
         """The delay button, for a menu to anchor itself against."""

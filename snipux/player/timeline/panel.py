@@ -79,14 +79,21 @@ class TimelinePanel(QWidget):
         self.cut_button.setToolTip(
             "Leave a piece out of the middle: from here, and then to here"
         )
+        # One button for both ways to shorten a clip without losing what
+        # happens in it: the row has no room for two more.
+        self.shorten_button = RowButton("Shorten…", fits="Faster to here")
+        self.shorten_button.setToolTip("Play part of it faster, or cut out its silences")
         self.reset_button = RowButton("Reset", "", flat=True)
         self.close_up_button = RowButton("Zoom in", "Shift+Z")
         self.close_up_button.setToolTip("Closer to a part of the picture, from here")
         self.clicks_button = _ClicksButton("Clicks…")
         self.clicks_button.setToolTip("Zoom in on what you clicked, or show it")
+        self.hide_button = RowButton("Hide sensitive", fits="Stop checking")
         return (
             self.mark_in_button, self.mark_out_button, self.cut_button,
-            self.close_up_button, self.clicks_button, self.reset_button,
+            self.shorten_button, self.close_up_button, self.clicks_button,
+            self.hide_button,
+            self.reset_button,
         )
 
     def _make_mark_row(self) -> tuple[RowButton, ...]:
@@ -104,3 +111,6 @@ class TimelinePanel(QWidget):
 
     def show_cut_started(self, started: bool) -> None:
         self.cut_button.set_text("Cut to here" if started else "Cut from here")
+
+    def show_faster_started(self, started: bool) -> None:
+        self.shorten_button.set_text("Faster to here" if started else "Shorten…")

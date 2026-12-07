@@ -21,7 +21,7 @@ class PickMark(QAbstractButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         # The card has the keyboard, and Insert picks it.
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setToolTip("Pick it to join with others")
+        self.setToolTip("Pick it to join with others, or to compare with one")
         self.setAccessibleName("Pick")
         self.hide()
 

@@ -50,6 +50,7 @@ class FrameSource(QObject):
         wants: Callable[[float], bool],
         hold_at: int,
         go_on_at: int,
+        slows_down: bool = True,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -68,6 +69,8 @@ class FrameSource(QObject):
         self._stopped = False
         self._rate = self.PLAY_RATE
         self._waiting = False           # paused for what is written to catch up
+        # Whether each pause also halves the rate: see `keep_pace`.
+        self._slows_down = slows_down
 
     def open(self) -> None:
         self._sink = QVideoSink(self)
@@ -107,8 +110,11 @@ class FrameSource(QObject):
             self.player.pause()
             # It goes on delivering for a moment after that, and what it
             # delivers then is held: less of it, the less far ahead it runs.
-            self._rate = max(self.SLOWEST_RATE, self._rate / 2)
-            self.player.setPlaybackRate(self._rate)
+            # Not for a taker that wants only a few frames a second, which
+            # holds few, and would be left decoding at a crawl.
+            if self._slows_down:
+                self._rate = max(self.SLOWEST_RATE, self._rate / 2)
+                self.player.setPlaybackRate(self._rate)
         elif self._waiting and behind <= self._go_on_at:
             self._waiting = False
             self.player.play()
@@ -154,7 +160,9 @@ class FrameSource(QObject):
         if kept.is_after(position, fps):
             self._end()
             return
-        if kept.in_gap(position, fps) or not self._wants(position):
+        if kept.in_gap(position, fps) or kept.skips(position, fps):
+            return
+        if not self._wants(position):
             return
         image = frame.toImage().convertToFormat(QImage.Format.Format_RGB32)
         if image.isNull():

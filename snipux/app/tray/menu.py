@@ -17,6 +17,7 @@ class TrayMenu:
         self.text_action = self.qt.addAction("Copy text from the screen")
         self.measure_action = self.qt.addAction("Measure the screen")
         self.steps_action = self.qt.addAction("Record steps")
+        self.draw_action = self.qt.addAction("Draw on screen")
         # This is also a click on the icon, but GNOME's
         # indicator passes no clicks on, so it needs a menu row as well.
         self.history_action = self.qt.addAction("Show recents")

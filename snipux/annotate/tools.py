@@ -41,7 +41,9 @@ class AnnotationTools:
         self.hint = ToolHint(self._canvas, self._bar, self.styling.popover)
         self._build_crop()
         self._build_toast()
-        self.bar_menus = BarMenus(self._canvas, self._bar, self.styling.popover)
+        self.bar_menus = BarMenus(
+            self._canvas, self._bar, self.styling.popover, self.styling.styles
+        )
         self._connect_bar()
         self._connect_canvas()
         self._followed = None

@@ -13,6 +13,7 @@ from ..design import tokens
 from .canvas import VideoCanvas
 from .closeups.adding import AddingCloseUps
 from .edit import Edit
+from .hiding import HidingSensitive
 from .export import (
     FfmpegExporter,
     GifExporter,
@@ -23,6 +24,8 @@ from .export import (
 )
 from .export.base import Export
 from .playback import Playback
+
+_CHECKING = "Wait for the check for sensitive text to finish, or stop it"
 
 
 class Exporting(QObject):
@@ -41,6 +44,7 @@ class Exporting(QObject):
         crop_mode: CropMode,
         status: FooterStatus,
         close_ups: AddingCloseUps,
+        hiding: HidingSensitive,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -50,6 +54,7 @@ class Exporting(QObject):
         self._crop_mode = crop_mode
         self._status = status
         self._close_ups = close_ups
+        self._hiding = hiding
         self.format = tokens.EXPORT_DEFAULT
         self.busy = False
         self.exporter: Export | None = None
@@ -69,6 +74,9 @@ class Exporting(QObject):
         )
 
     def _refusal(self) -> str:
+        if self._hiding.busy:
+            # Nothing leaves with the boxes it is about to get still missing.
+            return _CHECKING
         reason = self.unavailable().get(self.format, "")
         trim = self._edit.trim
         if not reason and self.format != "frame" and trim.cuts and not trim.segments:
@@ -215,8 +223,9 @@ class Exporting(QObject):
         # is the only one Nautilus reads for a paste, and percent-encodes
         # the URI. Every default filename contains spaces, so a hand-built
         # copy failed to paste into a GNOME file manager every single time.
-        if self.busy:
-            self._status.say("Wait for the export to finish first", ok=False)
+        if self.busy or self._hiding.busy:
+            waiting = _CHECKING if self._hiding.busy else "Wait for the export to finish first"
+            self._status.say(waiting, ok=False)
             return
         self._settle()
         if not self._edit.saved and self.format != "frame":

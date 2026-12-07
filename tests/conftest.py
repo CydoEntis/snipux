@@ -150,6 +150,29 @@ def _no_system_ffmpeg():
 
 
 @pytest.fixture(autouse=True)
+def _no_cameras():
+    """Every test starts on a machine with no camera, and none can open
+    one: a test that turned the bubble on would otherwise light up the
+    developer's own webcam. A test that needs a camera says what it has, by
+    monkeypatching `camera.devices.list_cameras` and `open_session`.
+
+    Restored by hand for the reason `_isolated_config` gives.
+    """
+    from snipux.camera import devices
+
+    def refuse(camera_id):
+        raise AssertionError("a test tried to open a real camera")
+
+    real = devices.list_cameras, devices.open_session
+    devices.list_cameras = lambda: []
+    devices.open_session = refuse
+    try:
+        yield
+    finally:
+        devices.list_cameras, devices.open_session = real
+
+
+@pytest.fixture(autouse=True)
 def _no_system_tesseract():
     """Every test starts on a machine with no system tesseract.
 

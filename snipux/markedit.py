@@ -24,6 +24,7 @@ _BOX_HANDLES = {
     "se": (1.0, 1.0), "s": (0.5, 1.0), "sw": (0.0, 1.0), "w": (0.0, 0.5),
 }
 _ENDS = ("start", "end")
+_BOXES = (shapes.Rectangle, shapes.Ellipse, shapes.ObscuringShape, shapes.CloseUp, shapes.Stamp)
 
 _CURSORS = {
     "n": Qt.CursorShape.SizeVerCursor, "s": Qt.CursorShape.SizeVerCursor,
@@ -39,6 +40,7 @@ _TOOLS = {
     # Hide sensitive's own black, which has no tool.
     shapes.Redact: "blackout",
     shapes.StepMarker: "step",
+    shapes.Stamp: "stamp",
     shapes.Text: "text",
 }
 
@@ -102,7 +104,7 @@ def handles(shape: Shape) -> dict[str, QPointF]:
     of a box, and none on a mark that has no size of its own to change."""
     if isinstance(shape, (shapes.Line, shapes.Arrow, shapes.Callout)):
         return {name: QPointF(getattr(shape, name)) for name in _ENDS}
-    if isinstance(shape, (shapes.Rectangle, shapes.Ellipse, shapes.ObscuringShape, shapes.CloseUp)):
+    if isinstance(shape, _BOXES):
         return box_handles(bounds(shape))
     return {}
 
@@ -132,6 +134,7 @@ def style_of(shape: Shape) -> ToolStyle:
         fill=getattr(shape, "fill", "outline"),
         strength=getattr(shape, "strength", ToolStyle.strength),
         snap="text" if getattr(shape, "bands", None) else "free",
+        stamp=getattr(shape, "kind", ToolStyle.stamp),
     )
 
 

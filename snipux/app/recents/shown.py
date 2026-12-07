@@ -42,6 +42,7 @@ class ShownRecents:
         )
         overlay.acted.connect(self._on_acted)
         overlay.joined.connect(self._on_joined)
+        overlay.compared.connect(self._on_compared)
         overlay.destroyed.connect(self._forget)
         self.overlay = overlay
         overlay.show_over_active_screen(self._tray.qt.geometry())
@@ -80,4 +81,8 @@ class ShownRecents:
 
     def _on_joined(self, action: history.Action, picture: QImage) -> None:
         self._actions.do_joined(action, picture)
+        self.close()
+
+    def _on_compared(self, action: history.Action, picture: QImage) -> None:
+        self._actions.do_compared(action, picture)
         self.close()

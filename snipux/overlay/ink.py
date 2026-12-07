@@ -175,6 +175,7 @@ class Ink(OverlayPart):
             blur_strength=style.strength,
             fill=style.fill,
             dash=style.dash,
+            stamp=style.stamp,
         )
         if self.in_progress is not None:
             window.update()  # something to show from the very first pixel

@@ -99,7 +99,13 @@ history_shortcut            recents_style               accent
 backdrop                    text_shortcut               measure_shortcut
 steps_shortcut              recording_clicks            recording_keys
 click_ring_colour           click_ring_size             shutter_sound
+last_stamp                  draw_shortcut               recording_camera
+camera_bubble_size          camera_mirror
 ```
+
+`recording_camera` is the id Qt gives the camera shown in recordings (on Linux
+usually its `/dev/video` path), or empty for none. A camera that is not
+plugged in is kept, and the first one there is is used meanwhile.
 
 `updating_to` is the version an update is about to start, written just before
 snipux restarts into it and emptied by whichever version comes up next: if it is

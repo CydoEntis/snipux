@@ -91,6 +91,7 @@ class Drawing:
             blur_strength=style.strength,
             fill=style.fill,
             dash=style.dash,
+            stamp=style.stamp,
         )
         self._canvas.update()
 

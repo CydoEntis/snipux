@@ -14,6 +14,7 @@ from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder.arming import Arming
 from snipux.app.recorder.audio import AudioChoice
 from snipux.app.recorder.bar import BarHost
+from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.chrome import RecordingChrome
 from snipux.app.recorder.countdown import Countdown
 from snipux.app.recorder.ending import Ending
@@ -53,10 +54,11 @@ class RecordingFlow:
         self._find_recorders(registry)
         self.state = RecordingState()
         self.audio = AudioChoice()
-        self.bar = BarHost(screens, overlay, self.audio)
-        self.chrome = RecordingChrome(self.bar, screens, notices)
+        self.camera = CameraBubbleHost(screens, notices)
+        self.bar = BarHost(screens, overlay, self.audio, self.camera)
+        self.chrome = RecordingChrome(self.bar, screens, notices, self.camera)
         self.finished = FinishedBar(self.bar, screens, notices)
-        self.menus = BarMenus(self.state, self.bar, overlay, self.audio)
+        self.menus = BarMenus(self.state, self.bar, overlay, self.audio, self.camera)
         self.termination = TerminationWatch(quit)
         self.countdown = Countdown(self._on_countdown, self.start_armed)
         self.live = LiveRecording(
@@ -97,6 +99,7 @@ class RecordingFlow:
         self.bar.destinationMenuRequested.connect(self.menus.open_destination)
         self.bar.delayClicked.connect(self.menus.open_delay)
         self.bar.audioClicked.connect(self.menus.open_audio)
+        self.bar.cameraClicked.connect(self.menus.open_camera)
         self.bar.cancelClicked.connect(self.cancel)
         self.bar.stopClicked.connect(self.stop)
         self.bar.pauseClicked.connect(self.live.toggle_pause)
@@ -115,13 +118,18 @@ class RecordingFlow:
         if self.recorders is None:
             self._notices.say(self._no_recorders_because)
             return False
-        return self.arming.arm(rect, delay, after)
+        if not self.arming.arm(rect, delay, after):
+            return False
+        self.camera.show_for(rect)
+        return True
 
     def begin(self) -> None:
         self.arming.begin()
 
     def reframe(self, rect: QRectF) -> None:
         self.arming.reframe(rect)
+        if self.state.armed is not None and self.state.armed.rect is not None:
+            self.camera.follow(rect)
 
     def reselect(self) -> None:
         self.arming.reselect()

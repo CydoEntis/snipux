@@ -1,0 +1,157 @@
+"""The command: check the recording, and black out what is found."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QObject, QRectF
+from PySide6.QtGui import QColor
+
+from ... import platform
+from ...annotate import FooterStatus, RowButton
+from ...design import tokens
+from ...shapes import Redact
+from ..canvas import VideoCanvas
+from ..edit import Edit
+from ..times import FOREVER_S
+from .places import hide_list, reader
+from .scan import SensitiveScan
+from .spans import Covered
+
+_TIP = "Black out passwords, keys and card numbers while they are on screen"
+_START = "Hide sensitive"
+_STOP = "Stop checking"
+# A box found again where one already is, this much inside it, is not
+# added twice -- checking a second time adds only what is new.
+_ALREADY_HIDDEN = 0.9
+
+
+class HidingSensitive(QObject):
+    """One check at a time; the button stops the one running."""
+
+    def __init__(
+        self,
+        edit: Edit,
+        canvas: VideoCanvas,
+        button: RowButton,
+        status: FooterStatus,
+        parent: QObject | None = None,
+    ):
+        super().__init__(parent)
+        self._edit = edit
+        self._canvas = canvas
+        self._button = button
+        self._status = status
+        self._scan: SensitiveScan | None = None
+        button.clicked.connect(self.toggle)
+        self.offer()
+
+    @property
+    def busy(self) -> bool:
+        return self._scan is not None
+
+    def offer(self) -> None:
+        """Greyed, saying why, where no text can be read here. Asked again
+        for each recording: installing tesseract needs no restart."""
+        reason = _unavailable_reason()
+        self._button.set_muted_look(bool(reason))
+        self._button.setToolTip(reason or _TIP)
+
+    def toggle(self) -> None:
+        if self._scan is None:
+            self.start()
+            return
+        self.cancel()
+        self._status.report("Stopped checking. Nothing was hidden", ok=True)
+
+    def start(self) -> None:
+        reason = _unavailable_reason()
+        if reason:
+            self._status.report(f"Can't check for sensitive text: {reason}", ok=False)
+            return
+        if self._edit.path is None or self._edit.trim.duration <= 0:
+            self._status.report("Wait for the recording to open first", ok=False)
+            return
+        read = reader(platform.current.recognize_text, hide_list(), self._canvas.source_size)
+        self._scan = scan = SensitiveScan(self._edit.path, self._edit.trim, read, self)
+        scan.progressed.connect(self._say_progress)
+        scan.finished.connect(self._add)
+        scan.failed.connect(self._fail)
+        self._button.set_text(_STOP)
+        self._say_progress(0.0)
+        scan.start()
+
+    def cancel(self) -> None:
+        """Whatever was found so far is dropped: half a check is not one."""
+        scan = self._scan
+        if scan is None:
+            return
+        self._drop_scan()
+        scan.cancel()
+
+    def _drop_scan(self) -> None:
+        scan, self._scan = self._scan, None
+        self._button.set_text(_START)
+        if scan is not None:
+            scan.deleteLater()
+
+    # -- what it comes back with ----------------------------------------------
+
+    def _say_progress(self, fraction: float) -> None:
+        self._status.say(f"Checking for sensitive text… {int(fraction * 100)}%", ok=True)
+
+    def _fail(self, why: str) -> None:
+        self._drop_scan()
+        self._status.report(f"Sensitive text was not hidden: {why}", ok=False)
+
+    def _add(self, found: list[Covered]) -> None:
+        """Every box as one step of history: one Ctrl+Z takes the lot."""
+        self._drop_scan()
+        boxes = [_box(each) for each in found if not self._already_hidden(each)]
+        self._edit.store.add_all(boxes)
+        self._canvas.update()
+        self._status.report(_outcome(len(found), len(boxes)), ok=True)
+
+    def _already_hidden(self, found: Covered) -> bool:
+        start, end = found.span or (0.0, FOREVER_S)
+        for mark in self._edit.store.marks:
+            if not isinstance(mark, Redact):
+                continue
+            mark_start, mark_end = mark.span or (0.0, FOREVER_S)
+            if mark_start > start or mark_end < end:
+                continue
+            if _inside(found.rect, QRectF(mark.start, mark.end).normalized()) >= _ALREADY_HIDDEN:
+                return True
+        return False
+
+
+def _inside(rect: QRectF, cover: QRectF) -> float:
+    """How much of `rect` is under `cover`."""
+    both = rect.intersected(cover)
+    area = rect.width() * rect.height()
+    return both.width() * both.height() / area if area > 0 else 1.0
+
+
+def _unavailable_reason() -> str:
+    if platform.current.recognizes_text():
+        return ""
+    return platform.current.text_recognition_unavailable_reason() or "text can't be read here"
+
+
+def _box(found: Covered) -> Redact:
+    """Solid, never blurred or pixelated: an average of the pixels it covers
+    can be matched against candidates rendered the same way, and black
+    carries nothing of what is under it. See `shapes.Redact`."""
+    return Redact(
+        colour=QColor("#000000"),
+        stroke_width=tokens.Metric.STROKE_DEFAULT,
+        start=found.rect.topLeft(),
+        end=found.rect.bottomRight(),
+        span=found.span,
+    )
+
+
+def _outcome(found: int, added: int) -> str:
+    if not found:
+        return "Nothing sensitive found"
+    if not added:
+        return "Nothing new to hide: what was found is hidden already"
+    return f"Hid {added} item{'' if added == 1 else 's'}. Ctrl+Z undoes that."

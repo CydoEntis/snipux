@@ -15,8 +15,10 @@ class MarkAction:
     `kind` is `'replace'` for a mark changed where it is, with `shape` its
     (before, after, what `MarkStore.replace` was merging),
     `'add'` for a mark that was appended, `'add_all'` for several
-    appended together, `'erase'` for one that was removed, or `'clear'` for
-    the whole list emptied in one step. `index` is the position in draw
+    appended together, `'erase'` for one that was removed, `'clear'` for
+    the whole list emptied in one step, or `'other'` for a change to the
+    document that is not to its marks, whose `shape` takes itself back with
+    `undo()` and does itself again with `redo()`. `index` is the position in draw
     order the action happened at -- for `'add_all'` the first of the batch,
     and unused for `'clear'`, which always empties and restores the entire
     list. `shape` is the single `Shape` for `'add'`/`'erase'`, or a tuple
@@ -65,6 +67,14 @@ def _empty(marks: list[Shape], action: MarkAction) -> None:
     marks.clear()
 
 
+def _undo_other(marks: list[Shape], action: MarkAction) -> None:
+    action.shape.undo()
+
+
+def _redo_other(marks: list[Shape], action: MarkAction) -> None:
+    action.shape.redo()
+
+
 _Step = Callable[[list[Shape], MarkAction], None]
 
 # Per `MarkAction.kind`, what inverts it and what replays it.
@@ -74,6 +84,7 @@ _UNDO: dict[str, _Step] = {
     "erase": _insert,
     "replace": _put_before,
     "clear": _restore_all,
+    "other": _undo_other,
 }
 _REDO: dict[str, _Step] = {
     "add": _insert,
@@ -81,6 +92,7 @@ _REDO: dict[str, _Step] = {
     "erase": _pop,
     "replace": _put_after,
     "clear": _empty,
+    "other": _redo_other,
 }
 
 

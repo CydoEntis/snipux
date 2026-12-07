@@ -10,7 +10,9 @@ from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QImage
 
 from .... import markedit
-from ....shapes import Blur, CloseUp, Ellipse, Pixelate, Shape, Spotlight, Text, render, transformed
+from ....shapes import (
+    Blur, CloseUp, Ellipse, Pixelate, Shape, Spotlight, Stamp, Text, render, transformed,
+)
 from ...times import FOREVER_S
 
 Span = tuple[float, float]
@@ -92,7 +94,7 @@ def _reach(marks: list[Shape], whole: QRect) -> QRect:
     """What all the ink of `marks` is inside of."""
     reach = QRectF()
     for mark in marks:
-        if not isinstance(mark, (Ellipse, Text)):
+        if not isinstance(mark, (Ellipse, Stamp, Text)):
             return whole
         room = mark.stroke_width + 4
         reach = reach.united(markedit.bounds(mark).adjusted(-room, -room, room, room))

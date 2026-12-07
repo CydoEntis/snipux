@@ -30,12 +30,14 @@ from snipux.design import tokens
 from snipux.marks import MarkStore
 from snipux.player import exporting as exporting_module
 from snipux.player.canvas import VideoCanvas
+from snipux.annotate import RowButton
 from snipux.annotate.crop import Crop, CropBar, CropMode
 from snipux.player.closeups.adding import AddingCloseUps
 from snipux.player.edit import Edit
 from snipux.player.export.formats import EXPORT_UNAVAILABLE
 from snipux.player.exporting import Exporting
 from snipux.player.footer import PlayerFooter
+from snipux.player.hiding import HidingSensitive
 from snipux.player.playback import Playback
 from snipux.winchrome import WinWindow
 
@@ -151,6 +153,7 @@ class TestCopyFileGoesThroughOutput:
             edit, canvas, Playback(edit.trim, canvas),
             CropMode(canvas.crop, CropBar(canvas)), footer.status,
             AddingCloseUps(edit, canvas),
+            HidingSensitive(edit, canvas, RowButton("Hide sensitive"), footer.status),
         ).copy_file()
 
         assert copied == [recording]

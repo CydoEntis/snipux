@@ -142,7 +142,7 @@ class FfmpegCommand:
 
     def _filter_arguments(self) -> list[str]:
         filters = self._picture_filters()
-        if self.layers or self.cuts.gaps or self.views:
+        if self.layers or self.cuts.changes_time or self.views:
             return self._graph_arguments(filters)
         return ["-vf", ",".join(filters)] if filters else []
 
@@ -175,7 +175,7 @@ class FfmpegCommand:
         else:
             args = ["-filter_complex", graph]
         args += ["-map", "[out]"]
-        if not self.cuts.gaps or self.has_sound:
+        if not self.cuts.changes_time or self.has_sound:
             args += ["-map", sound]
         return args
 
@@ -185,11 +185,11 @@ class FfmpegCommand:
         if self.layers:
             ink, picture = ink_graph(self.layers, self.cuts.seek)
             graph = f"{ink};"
-        gaps = self.cuts.gaps
-        steps = [self.cuts.picture_filter(), *filters] if gaps else filters
+        retimed = self.cuts.changes_time
+        steps = [self.cuts.picture_filter(), *filters] if retimed else filters
         graph += f"{picture}{','.join(steps)}[out]"
         sound = "0:a?"
-        if gaps and self.has_sound:
+        if retimed and self.has_sound:
             graph += f";{self.cuts.sound_filter()}[sound]"
             sound = "[sound]"
         return graph, sound

@@ -89,6 +89,8 @@ snipux/
                 app/scrolling/ puts up the bar and delivers the picture
   frozen/       the frozen screen for a tool that is not a snip; copytext/ and
                 measure/ are windows over it, and app/tools/ starts them
+  livedraw/     drawing on the live screen, for a call or a recording: not a
+                capture, so nothing is grabbed. app/tools/drawing.py starts it
   qr/           reading QR codes, in pure Python
   guide/        the how-to guide recorded steps make, and its window;
                 app/steps/ takes them
@@ -117,7 +119,7 @@ snipux/
                 divergences.md). window.py wires; edit.py is what is being
                 edited; canvas/, rail/, timeline/, transport/ and footer/ are
                 views; export/ writes files (ffmpeg/, mp4/, gif/); closeups/
-                zooms in on part of it
+                zooms in on part of it; hiding/ blacks out what is sensitive
   history/      recent copies and saves, over the monitor in use. overlay.py wires;
                 line.py (the clothesline) and stack.py are the two ways to show
                 them, viewer.py one of them big, search/ finds one and

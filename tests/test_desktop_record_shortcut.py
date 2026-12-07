@@ -425,7 +425,8 @@ class TestRunSetupWithARecordShortcut:
         )
 
         assert reports == [
-            ("bound", "bound", None, None, None, None), ("bound", None, None, None, None, None)
+            ("bound", "bound", None, None, None, None, None),
+            ("bound", None, None, None, None, None, None),
         ]
 
 

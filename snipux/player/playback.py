@@ -152,10 +152,18 @@ class Playback(QObject):
             self._skip_gap(seconds)
             return
         self._move_to(seconds)
+        self._pace()
 
     def _move_to(self, seconds: float) -> None:
         self._trim.position = seconds
         self.moved.emit()
+
+    def _pace(self) -> None:
+        """The rate chosen to watch at, times that of the stretch the
+        playhead is in: what is played faster in the export is here too."""
+        rate = float(self.speed) * self._trim.times_at(self._trim.position)
+        if self.player.playbackRate() != rate:
+            self.player.setPlaybackRate(rate)
 
     # -- commands ---------------------------------------------------------
 
@@ -189,7 +197,7 @@ class Playback(QObject):
 
     def set_speed(self, speed: str) -> None:
         self.speed = speed
-        self.player.setPlaybackRate(float(speed))
+        self._pace()
         self.stateChanged.emit()
 
     # -- seeking ----------------------------------------------------------

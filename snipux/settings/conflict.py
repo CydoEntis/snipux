@@ -33,6 +33,7 @@ _WITHOUT = {
     setup_desktop.TEXT: "Copying text is still in the tray.",
     setup_desktop.MEASURE: "Measuring is still in the tray.",
     setup_desktop.STEPS: "Recording steps is still in the tray.",
+    setup_desktop.DRAW: "Drawing on the screen is still in the tray.",
 }
 
 
@@ -158,6 +159,8 @@ _TOOL_NOTES = {
     "or drag to measure a distance.",
     setup_desktop.STEPS: "Takes a numbered picture at each click until it is pressed "
     "again, for a how-to guide.",
+    setup_desktop.DRAW: "Draw over everything on the screen, to show something on a "
+    "call or in a recording. Press it again, or Esc, to stop.",
 }
 
 

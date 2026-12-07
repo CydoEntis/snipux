@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QGridLayout, QWidget
 from .. import platform, setup_desktop
 from ..design import tokens
 from ..winchrome import SecondaryButton, SectionHeading, ui_font
+from .camera import CameraRows
 from .destination import Destination
 from .pane import Pane
 from .radio import RadioGroup
@@ -54,6 +55,8 @@ class SavingPane(Pane):
         self.draw_cursor = self._build_draw_cursor()
         self.clicks, self.keys = self._build_input_rows()
         self._build_ring_choices()
+        self.camera = CameraRows(config_dir)
+        self.camera.connect_edited(self.edited)
         self.snips.edited.connect(self.edited)
         self.recordings.edited.connect(self.edited)
         self.recording_after.changed.connect(self.edited)
@@ -145,6 +148,7 @@ class SavingPane(Pane):
             ControlRow("Click ring colour", "For rings added in the editor.", self.ring_colour),
             ControlRow("Click ring size", "", self.ring_size),
             self.keys,
+            *self.camera.rows(),
             None,
             SectionHeading("When a recording finishes"),
             *self.recording_after.cards.values(),
@@ -165,6 +169,7 @@ class SavingPane(Pane):
             "click_ring_size": self.ring_size.value(),
             "recording_clicks": self.clicks.switch.isChecked(),
             "recording_keys": self.keys.switch.isChecked(),
+            **self.camera.values(),
             "recording_after": self.recording_after.value(),
             "recording_folder": self.recordings.folder.text(),
             "recording_filename_pattern": self.recordings.filename.text(),

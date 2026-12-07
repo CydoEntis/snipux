@@ -7,10 +7,14 @@ from pathlib import Path
 from PySide6.QtCore import QByteArray, QObject, QUrl, Signal
 from PySide6.QtMultimedia import QAudioBuffer, QAudioDecoder, QAudioFormat
 
+from ... import speed
+from .faster import kept_sound
+
 
 class SoundFeed(QObject):
-    """The sound of `start`..`end` (seconds) of `source`, without its `gaps`,
-    handed to a recorder as that and nothing else.
+    """The sound of `start`..`end` (seconds) of `source`, without its `gaps`
+    and with its `stretches` played faster, handed to a recorder as that and
+    nothing else.
 
     Every time here is counted in frames of sound from the in-point, and
     what is sent is contiguous by construction: a gap in the source becomes
@@ -29,16 +33,14 @@ class SoundFeed(QObject):
     _FRAME_BYTES = 2 * _CHANNELS
 
     def __init__(
-        self, source: Path, start: float, end: float, parent=None, *, gaps=()
+        self, source: Path, start: float, end: float, parent=None, *, gaps=(),
+        stretches=(),
     ):
         super().__init__(parent)
         self.done = False
         self._start = round(start * self._RATE)
         self._length = max(0, round(end * self._RATE) - self._start)
-        self._gaps = [
-            tuple(round(edge * self._RATE) - self._start for edge in gap)
-            for gap in gaps
-        ]
+        self._pieces = self._in_frames(gaps, stretches)
         # How far into the range, gaps and all, and how much of it is out.
         self._taken = 0
         self._sent = 0
@@ -56,6 +58,18 @@ class SoundFeed(QObject):
         self._decoder.finished.connect(self._on_decoded_all)
         self._decoder.error.connect(self._on_decoded_all)
         self._decoder.setSource(QUrl.fromLocalFile(str(source)))
+
+    def _in_frames(self, gaps, stretches) -> list[speed.Piece]:
+        """What is kept, in frames of sound from the in-point."""
+        def frame(seconds: float) -> int:
+            return round(seconds * self._RATE) - self._start
+
+        edges = [0, *(frame(edge) for gap in gaps for edge in gap), self._length]
+        faster = [
+            speed.Stretch(frame(each.start), frame(each.end), each.times)
+            for each in stretches
+        ]
+        return speed.paced(list(zip(edges[::2], edges[1::2])), faster)
 
     def start(self) -> None:
         self._decoder.start()
@@ -122,13 +136,7 @@ class SoundFeed(QObject):
         silence = b"\0" * (gap * self._FRAME_BYTES) if gap > self._RATE // 100 else b""
         chunk = (silence + sound)[: room * self._FRAME_BYTES]
         at, self._taken = self._taken, self._taken + len(chunk) // self._FRAME_BYTES
-        # From the last, so that the ones before it are where they were.
-        for left, right in reversed(self._gaps):
-            left, right = (
-                max(0, edge - at) * self._FRAME_BYTES for edge in (left, right)
-            )
-            chunk = chunk[:left] + chunk[right:]
-        self._chunk = chunk
+        self._chunk = kept_sound(chunk, at, self._pieces, self._CHANNELS)
 
     def _send(self) -> bool:
         buffer = QAudioBuffer(

@@ -57,8 +57,19 @@ class EntryActions:
         if action is Action.EDIT:
             self._editors.open_picture(picture)
         else:
-            output.copy_image_to_clipboard(picture)
-            self._notices.say("Copied to clipboard")
+            self._copy_made(picture)
+
+    def do_compared(self, action: Action, picture: QImage) -> None:
+        """What comparing two made. It is in no file and was never copied,
+        so the editor asks before closing it."""
+        if action is Action.EDIT:
+            self._editors.open_unsaved(picture)
+        else:
+            self._copy_made(picture)
+
+    def _copy_made(self, picture: QImage) -> None:
+        output.copy_image_to_clipboard(picture)
+        self._notices.say("Copied to clipboard")
 
     def _copy(self, entry: Entry) -> bool:
         """A copy goes back as it was; a saved file as its picture, or as the
