@@ -25,6 +25,8 @@ use it; the commit history has the detail.
 - Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
+- **A short tour** the first time Snipux starts: six pages that show your
+  shortcuts. See it again with **Show the tour** in the tray menu or Settings.
 
 ### Fixed
 
