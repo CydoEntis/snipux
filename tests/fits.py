@@ -35,7 +35,8 @@ def _problems(top, where: str) -> Iterator[str]:
             if child.sizeHint().width() > child.width() + 1:
                 yield f"{said} wants {child.sizeHint().width()}px, has {child.width()}px"
         elif child.wordWrap():
-            needed = child.heightForWidth(child.contentsRect().width())
+            # The widget's own width: heightForWidth takes off its padding.
+            needed = child.heightForWidth(child.width())
             if needed > child.height() + 1:
                 yield f"{said} wraps to {needed}px, has {child.height()}px"
         else:

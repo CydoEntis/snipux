@@ -85,7 +85,8 @@ class CaptureModePopover(BarChrome):
         self._select_row(self._mode)
         self._delay_row.set_value(self._delay)
         # The spec's width, unless a longer language's notes need more.
-        widest = max(row.sizeHint().width() for row in self._rows.values())
+        rows = [*self._rows.values(), self._delay_row]
+        widest = max(row.sizeHint().width() for row in rows)
         self.setFixedWidth(max(metric.MENU_W, widest + 2 * metric.MENU_PAD))
 
     @property
