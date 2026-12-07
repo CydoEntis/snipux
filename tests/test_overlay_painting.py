@@ -639,6 +639,9 @@ class TestPartialRepaint:
         overlay, painted = self._shown_overlay(monkeypatch)
         overlay.set_selection(QRect(200, 200, 800, 600))
         overlay.eyedropper.set_active(True)
+        # A tick of the marching ants repaints the whole outline, which is
+        # as big as the selection; on a slow runner one lands mid-hover.
+        overlay.selection_painter.ants_timer.stop()
 
         def hover(x, y):
             position = QPointF(x, y)
