@@ -21,7 +21,9 @@ from snipux.app.update_command import run_update
 from snipux.capture import BackendRegistry
 
 # Where argparse puts each tool's flag.
-_TOOL_ARGUMENTS = {"text": "copy_text", "measure": "measure", "steps": "steps"}
+_TOOL_ARGUMENTS = {
+    "text": "copy_text", "measure": "measure", "steps": "steps", "draw": "draw",
+}
 
 
 def main(

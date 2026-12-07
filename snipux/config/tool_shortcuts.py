@@ -1,5 +1,6 @@
 """The shortcuts of what Snipux does besides snipping: copying text off the
-screen, measuring it, and recording steps. Each is one there may be none of."""
+screen, measuring it, recording steps and drawing on it. Each is one there may
+be none of."""
 
 from __future__ import annotations
 
@@ -41,3 +42,11 @@ def load_steps_shortcut(config_dir: Path | None = None) -> str | None:
 
 def save_steps_shortcut(shortcut: str | None, config_dir: Path | None = None) -> bool:
     return write_optional("steps_shortcut", shortcut, config_dir)
+
+
+def load_draw_shortcut(config_dir: Path | None = None) -> str | None:
+    return read_optional("draw_shortcut", None, (), config_dir)
+
+
+def save_draw_shortcut(shortcut: str | None, config_dir: Path | None = None) -> bool:
+    return write_optional("draw_shortcut", shortcut, config_dir)

@@ -18,6 +18,7 @@ from .closeups.adding import AddingCloseUps
 from .edit import Edit
 from .exporting import Exporting
 from .footer import PlayerFooter
+from .hiding import HidingSensitive
 from .keys import handle_key
 from .marktimes import MarkTimes
 from .menus import PlayerMenus
@@ -120,9 +121,12 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.trimming = Trimming(self.state, self.canvas, self.panel, self)
         self.mark_times = MarkTimes(self.edit, self.canvas, self.panel, self)
         self.close_ups = AddingCloseUps(self.edit, self.canvas, self)
+        self.hiding = HidingSensitive(
+            self.edit, self.canvas, self.panel.hide_button, self.status, self
+        )
         self.exporting = Exporting(
             self.edit, self.canvas, self.playback, self.crop_mode, self.status,
-            self.close_ups, self
+            self.close_ups, self.hiding, self
         )
         self.menus = PlayerMenus(
             self.edit, self.playback, self.exporting, self.close_ups,
@@ -193,6 +197,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
         """
         self.playback.stop()
         self.probes.drop()
+        self.hiding.cancel()
+        self.hiding.offer()
         self.edit.open(path)
         self.trimming.cancel_cut()
         self.playback.set_muted(False)
@@ -456,6 +462,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             event.ignore()
             return
         self.cancel_export()
+        self.hiding.cancel()
         # Stopped explicitly: a QMediaPlayer left playing keeps its decoder
         # and its audio device alive after the window is gone.
         self.playback.stop()

@@ -99,7 +99,8 @@ history_shortcut            recents_style               accent
 backdrop                    text_shortcut               measure_shortcut
 steps_shortcut              recording_clicks            recording_keys
 click_ring_colour           click_ring_size             shutter_sound
-recording_camera            camera_bubble_size          camera_mirror
+last_stamp                  draw_shortcut               recording_camera
+camera_bubble_size          camera_mirror
 ```
 
 `recording_camera` is the id Qt gives the camera shown in recordings (on Linux

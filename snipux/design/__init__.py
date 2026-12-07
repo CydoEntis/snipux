@@ -45,7 +45,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QByteArray, QCoreApplication, Qt
+from PyQt6.QtCore import QByteArray, QCoreApplication, QRectF, Qt
 from PyQt6.QtGui import QColor, QFontDatabase, QIcon, QPainter, QPixmap
 from PyQt6.QtSvg import QSvgRenderer
 
@@ -103,17 +103,7 @@ def icon(name: str, color: QColor | str) -> QIcon:
     if cached is not None:
         return cached
 
-    path = _ICON_DIR / f"{name}.svg"
-    if not path.is_file():
-        # A missing icon is a programming error (a typo'd name, or a glyph
-        # never vendored), not a runtime condition a caller should have to
-        # handle — raising here is what keeps a typo from silently painting
-        # a blank button instead of failing the build/test that exercises it.
-        raise ValueError(f"no such design icon: {name!r}")
-
-    svg_text = path.read_text(encoding="utf-8").replace("currentColor", qcolor.name())
-
-    renderer = QSvgRenderer(QByteArray(svg_text.encode("utf-8")))
+    renderer = _renderer(name, qcolor)
     pixmap = QPixmap(renderer.defaultSize())
     pixmap.fill(Qt.GlobalColor.transparent)
 
@@ -132,6 +122,29 @@ def icon(name: str, color: QColor | str) -> QIcon:
         _icon_cache_cleanup_connected = True
     _ICON_CACHE[key] = result
     return result
+
+
+def paint_icon(painter: QPainter, name: str, color: QColor | str, rect: QRectF) -> None:
+    """Draw design icon `name` into `rect`, at whatever size that is.
+
+    For a glyph drawn big: `icon()`'s pixmap is the SVG's own 24px, and
+    scaled up it blurs. Rendered straight from the SVG it stays sharp at
+    any size and any device pixel ratio.
+    """
+    qcolor = color if isinstance(color, QColor) else QColor(color)
+    _renderer(name, qcolor).render(painter, rect)
+
+
+def _renderer(name: str, qcolor: QColor) -> QSvgRenderer:
+    path = _ICON_DIR / f"{name}.svg"
+    if not path.is_file():
+        # A missing icon is a programming error (a typo'd name, or a glyph
+        # never vendored), not a runtime condition a caller should have to
+        # handle — raising here is what keeps a typo from silently painting
+        # a blank button instead of failing the build/test that exercises it.
+        raise ValueError(f"no such design icon: {name!r}")
+    svg_text = path.read_text(encoding="utf-8").replace("currentColor", qcolor.name())
+    return QSvgRenderer(QByteArray(svg_text.encode("utf-8")))
 
 
 def win_color(token_name: str) -> QColor:

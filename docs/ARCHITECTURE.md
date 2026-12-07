@@ -43,7 +43,7 @@ entry        handoff.py  ->  app/ (CLI, tray, controllers)
                |
 views        editor/  (holds review/ and player/, both on annotate/)
              overlay/  chooser/  toolbar/  popovers/  flowbars/
-             settings/  history/  pin.py  winchrome/  glass.py
+             settings/  history/  pin.py  winchrome/  glass.py  tour/
              overlaychrome.py  watermark.py  labeleditor.py
                |
 model        shapes/  marks/  markedit.py  sensitive/  textsnap/

@@ -32,6 +32,7 @@ _JOBS = {
     setup_desktop.TEXT: "copying text",
     setup_desktop.MEASURE: "measuring",
     setup_desktop.STEPS: "recording steps",
+    setup_desktop.DRAW: "drawing on the screen",
 }
 
 

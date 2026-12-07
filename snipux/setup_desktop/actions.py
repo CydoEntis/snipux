@@ -87,7 +87,8 @@ def _tool(name: str, noun: str) -> ShortcutAction:
 TEXT = _tool("text", "copy text shortcut")
 MEASURE = _tool("measure", "measure shortcut")
 STEPS = _tool("steps", "steps shortcut")
-TOOLS = (TEXT, MEASURE, STEPS)
+DRAW = _tool("draw", "draw shortcut")
+TOOLS = (TEXT, MEASURE, STEPS, DRAW)
 
 # In the order they are bound, so that a clash is the later one's to lose.
 ACTIONS = (SNIP, RECORD, HISTORY, *TOOLS)

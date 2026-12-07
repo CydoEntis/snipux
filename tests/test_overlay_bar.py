@@ -38,13 +38,13 @@ class TestFloatingBarComposition:
 
         buttons = bar.findChildren(QPushButton)
 
-        # 8 slots + the watermark + undo + clear == 11 on the
+        # 9 slots + the watermark + undo + clear == 12 on the
         # overlay's bar. The destinations are one split action and the
         # style dot is a widget of its own, neither a QPushButton; the mode
         # chip and redo are built but not placed, since the handoff's
         # post-selection bar carries neither.
         visible = [button for button in buttons if not button.isHidden()]
-        assert len(visible) == 11
+        assert len(visible) == 12
         assert bar._action is not None
         assert bar._chip.isHidden()
         assert bar._redo_button.isHidden()
@@ -63,7 +63,8 @@ class TestFloatingBarComposition:
         bar = FloatingBar()
 
         assert list(bar._tool_buttons) == [
-            "pen", "highlighter", "shapes", "step", "text", "redact", "eraser", "eyedropper"
+            "pen", "highlighter", "shapes", "step", "stamp", "text", "redact", "eraser",
+            "eyedropper",
         ]
 
     def test_the_row_reads_action_tools_style_then_history(self):
@@ -128,16 +129,16 @@ class TestFloatingBarComposition:
 
             assert bar._action.geometry() == before, tool
 
-    def test_a_notch_is_on_the_family_slots_and_the_watermark_and_nowhere_else(self):
-        # A notch means this slot has more: a family's other siblings, or
-        # where the watermark goes and how strongly.
+    def test_a_notch_is_on_the_menu_slots_and_the_watermark_and_nowhere_else(self):
+        # A notch means this slot has more: a family's other siblings, the
+        # stamps to choose from, or where the watermark goes and how strongly.
         bar = FloatingBar()
 
         notched = [slot for slot, button in bar._tool_buttons.items() if button.notch is not None]
 
-        assert notched == ["shapes", "redact"]
+        assert notched == ["shapes", "stamp", "redact"]
         assert bar._watermark.notch is not None
-        assert len(bar.findChildren(_Notch)) == 3
+        assert len(bar.findChildren(_Notch)) == 4
 
     def test_undo_redo_clear_and_the_action_are_all_present(self):
         bar = FloatingBar()
@@ -787,6 +788,7 @@ class TestFloatingBarTooltips:
             ("highlighter", "Highlighter — H"),
             ("shapes", "Rectangle — R · click again for more shapes"),
             ("step", "Numbered step — S"),
+            ("stamp", "Stamp — K · click again to choose one"),
             ("text", "Text — T"),
             ("redact", "Blur — B · click again to switch"),
             ("eraser", "Eraser — E"),
@@ -811,6 +813,7 @@ class TestFloatingBarTooltips:
 
         assert bar._tool_buttons["shapes"].notch.toolTip() == "Choose a shape"
         assert bar._tool_buttons["redact"].notch.toolTip() == "Redaction mode"
+        assert bar._tool_buttons["stamp"].notch.toolTip() == "Choose a stamp"
 
     def test_undo_tooltip_names_the_control_and_its_shortcut(self):
         bar = FloatingBar()
