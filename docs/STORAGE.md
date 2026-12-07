@@ -99,6 +99,7 @@ history_shortcut            recents_style               accent
 backdrop                    text_shortcut               measure_shortcut
 steps_shortcut              recording_clicks            recording_keys
 click_ring_colour           click_ring_size             shutter_sound
+last_stamp
 ```
 
 `updating_to` is the version an update is about to start, written just before

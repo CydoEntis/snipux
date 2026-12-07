@@ -52,8 +52,8 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.
-- **Measure the screen**, put a picture on a **backdrop**, and **search, join and
-  drag out** what you recently copied and saved.
+- **Measure the screen**, put a picture on a **backdrop**, and **search, join,
+  compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.
@@ -520,6 +520,9 @@ Snipux runs resident in the background (with a tray icon, where one is
 available) so the shortcut reaches an already-warm process instead of paying
 startup cost on every snip.
 
+The first time it starts, a short tour shows the shortcuts you have. See it
+again any time with **Show the tour** in the tray menu or in Settings.
+
 1. **Press Ctrl+Alt+S.** The whole virtual desktop freezes into a full-screen
    overlay. This single frozen frame is what selection and annotation both work
    against, which is why the flow is identical on Wayland and X11.
@@ -729,8 +732,9 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
 | `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
+| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it. Click its button again to choose which |
 | `T` | Text | Click, then type into the label |
-| `C` | Callout | Drag from the thing it points to, then type |
+| `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
 | `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
 | | Pixelate | The same, in blocks |
 | | Blackout | Covers it completely: nothing underneath is left to recover |

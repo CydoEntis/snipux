@@ -46,7 +46,9 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Callout: a box with a tail and words in it
 - [x] `done` Spotlight: dim everything but one region
 - [x] `done` Eyedropper: pick a colour off the frozen frame
-- [ ] `now` Point a callout at something, then place its words (#105)
+- [x] `dev` Point a callout at something, then place its words (#105)
+- [x] `dev` Stamps: a check, cross, star, warning, question, info, heart, thumbs up
+  or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge, with a click or a drag
 - [x] `done` Keep the eyedropper's loupe clear of the bar
 - [x] `declined` Crop as a shape -- it only drew a dashed box; crop by reselecting
 
@@ -69,6 +71,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       with nothing to press first; crop a screenshot too
 - [x] `dev` Backdrop: a background, round corners and a shadow in the image editor
 - [x] `dev` Search, join and drag out of the recents
+- [x] `dev` Compare two of the recents: every change boxed, over the newer one
+      or side by side
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 
@@ -101,6 +105,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring and recording steps (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
 - [x] `done` Fast shortcut handoff to the running instance
+- [x] `dev` A short tour on the first launch that shows the shortcuts you have;
+      again from the tray or Settings
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`
 - [x] `done` Crash log instead of a silent exit

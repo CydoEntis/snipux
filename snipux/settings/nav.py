@@ -72,12 +72,15 @@ def version_line() -> str:
 
 
 class NavRail(QWidget):
-    """A row for each page, the version, and Report a problem."""
+    """A row for each page, the version, the tour and Report a problem."""
 
     pageChosen = pyqtSignal(int)
     reportRequested = pyqtSignal()
+    tourRequested = pyqtSignal()
 
-    def __init__(self, *, can_report: bool, parent: QWidget | None = None):
+    def __init__(
+        self, *, can_report: bool, can_tour: bool = False, parent: QWidget | None = None
+    ):
         super().__init__(parent)
         metric, win = tokens.WinMetric, tokens.Win
         self.setFixedWidth(metric.NAV_W)
@@ -97,7 +100,7 @@ class NavRail(QWidget):
         column.setSpacing(metric.NAV_ROW_GAP)
         self._add_pages(column)
         column.addStretch()
-        self._add_footer(column, can_report)
+        self._add_footer(column, can_report, can_tour)
 
     def _add_pages(self, column: QVBoxLayout) -> None:
         self.group = QButtonGroup(self)
@@ -111,7 +114,7 @@ class NavRail(QWidget):
             column.addWidget(row)
         self.group.idClicked.connect(self.pageChosen)
 
-    def _add_footer(self, column: QVBoxLayout, can_report: bool) -> None:
+    def _add_footer(self, column: QVBoxLayout, can_report: bool, can_tour: bool) -> None:
         self.version_label = QLabel(version_line())
         self.version_label.setFont(ui_font(11, 400))
         self.version_label.setStyleSheet(f"color: {tokens.Win.TEXT_FAINT};")
@@ -120,6 +123,10 @@ class NavRail(QWidget):
         # than let Qt silently clip it to a single line.
         self.version_label.setWordWrap(True)
         column.addWidget(self.version_label)
+        self.tour_button = SecondaryButton("Show the tour")
+        self.tour_button.clicked.connect(self.tourRequested)
+        self.tour_button.setVisible(can_tour)
+        column.addWidget(self.tour_button)
         self.report_button = SecondaryButton("Report a problem…")
         self.report_button.clicked.connect(self.reportRequested)
         # Hidden with no controller to hand the click to, rather than shown

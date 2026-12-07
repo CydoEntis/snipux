@@ -148,7 +148,10 @@ def _settle_in(controller: AppController) -> None:
     # depends on that too: it says nothing about when the shortcut takes
     # effect, because it never runs before this has.
     controller.install_hotkey_listener()
-    controller.run_first_launch_setup()
+    if controller.run_first_launch_setup():
+        # Here and not in `run_first_launch_setup`: only the process that
+        # stays resident shows it, never a controller a test builds.
+        controller.show_tour_after_first_launch()
     controller.recover_leftover_takes()
     # Once a day, on the launch that becomes resident -- so at most one
     # request per day however many snips are taken, and none at all on a

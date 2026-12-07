@@ -95,6 +95,14 @@ class EditorWindows(QObject):
 
         self.show_page(ReviewWindow(image.copy(), saved_path=None))
 
+    def open_unsaved(self, image: QImage) -> None:
+        """A picture that is nowhere else at all, so closing it asks first."""
+        from snipux.review import ReviewWindow
+
+        page = ReviewWindow(image.copy(), saved_path=None)
+        page.mark_unsaved()
+        self.show_page(page)
+
     def refresh_recent(self) -> None:
         if self.window is not None:
             self.window.refresh_recent()

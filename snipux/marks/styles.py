@@ -26,6 +26,8 @@ class ToolStyle:
     # A `SNAP_CYCLE` name: whether a highlighter sweep fits itself to the
     # text under it on release (`snap_to_text`).
     snap: str = "text"
+    # A `STAMP_KINDS` name: which stamp the stamp tool puts down next.
+    stamp: str = tokens.STAMP_DEFAULT
 
 
 def _clamped(value: int, bounds: tuple[int, int]) -> int:
