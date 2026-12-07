@@ -34,6 +34,7 @@ from ..config import (
     load_filename_pattern,
     load_hide_list,
     load_hide_sensitive,
+    load_draw_shortcut,
     load_hints_enabled,
     load_history_shortcut,
     load_instant_saves,
@@ -120,6 +121,7 @@ from ..config import (
     save_review_window,
     save_save_folder,
     save_setup_complete,
+    save_draw_shortcut,
     save_shortcut,
     save_steps_shortcut,
     save_text_shortcut,
@@ -139,6 +141,7 @@ from ..config import (
 )
 from .actions import (
     ACTIONS,
+    DRAW,
     HISTORY,
     MEASURE,
     RECORD,

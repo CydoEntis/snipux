@@ -52,6 +52,8 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.
+- **Draw on screen** — point something out on a call or in a recording with a
+  pen, highlighter, arrow or box that fades after a few seconds.
 - **Measure the screen**, put a picture on a **backdrop**, and **search, join,
   compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
@@ -470,6 +472,7 @@ running, this or the snip shortcut stops it.
 | Copy text | Ctrl+Alt+C | `snipux --copy-text` |
 | Measure | none | `snipux --measure` |
 | Record steps | none | `snipux --steps` |
+| Draw on screen | none | `snipux --draw` |
 
 Change it under **Record shortcut** in Settings, or turn it off with **Clear**
 — recording is still one click away on the overlay. From a terminal:
@@ -783,6 +786,7 @@ before adding the log.
 | `snipux --copy-text` | Copy text, or a QR code, from anywhere on the screen |
 | `snipux --measure` | Measure something on the screen |
 | `snipux --steps` | Start recording steps, or take one while they are being recorded |
+| `snipux --draw` | Draw over the screen, or stop drawing |
 | `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |

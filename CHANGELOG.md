@@ -25,6 +25,10 @@ use it; the commit history has the detail.
 - Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
+- **Draw on screen.** Pick it from the tray to draw over everything on the
+  screen with a pen, highlighter, arrow, box or ellipse, to point something out
+  on a call or in a recording. Marks fade after a few seconds unless you turn
+  Fade off. Esc or Done when finished. Give it a shortcut in Settings → Capture.
 - **Hide sensitive in recordings.** The video editor's Hide sensitive button
   blacks out passwords, keys and card numbers for as long as they are on
   screen. Each box can be moved, retimed or deleted, and one Ctrl+Z takes them

@@ -6,6 +6,7 @@ from snipux import setup_desktop
 from snipux.setup_desktop.actions import bound_after, bound_before
 
 from .hotkey import (
+    DRAW_HOTKEY_ID,
     HISTORY_HOTKEY_ID,
     MEASURE_HOTKEY_ID,
     RECORD_HOTKEY_ID,
@@ -23,6 +24,7 @@ _ID_AND_JOB = {
     setup_desktop.TEXT: (TEXT_HOTKEY_ID, "copy text off the screen"),
     setup_desktop.MEASURE: (MEASURE_HOTKEY_ID, "measure the screen"),
     setup_desktop.STEPS: (STEPS_HOTKEY_ID, "record steps"),
+    setup_desktop.DRAW: (DRAW_HOTKEY_ID, "draw on the screen"),
 }
 
 

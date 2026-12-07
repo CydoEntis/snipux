@@ -89,6 +89,8 @@ snipux/
                 app/scrolling/ puts up the bar and delivers the picture
   frozen/       the frozen screen for a tool that is not a snip; copytext/ and
                 measure/ are windows over it, and app/tools/ starts them
+  livedraw/     drawing on the live screen, for a call or a recording: not a
+                capture, so nothing is grabbed. app/tools/drawing.py starts it
   qr/           reading QR codes, in pure Python
   guide/        the how-to guide recorded steps make, and its window;
                 app/steps/ takes them

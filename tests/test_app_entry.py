@@ -520,7 +520,7 @@ class TestStartingUp:
 
     LATER = (
         "snipux.annotate", "snipux.app.updating.window", "snipux.editor",
-        "snipux.overlay", "snipux.player",
+        "snipux.livedraw", "snipux.overlay", "snipux.player",
         "snipux.review", "snipux.scrolling.joining", "snipux.settings",
         "snipux.shapes", "snipux.toolbar", "snipux.tour",
     )
