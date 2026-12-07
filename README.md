@@ -520,6 +520,9 @@ Snipux runs resident in the background (with a tray icon, where one is
 available) so the shortcut reaches an already-warm process instead of paying
 startup cost on every snip.
 
+The first time it starts, a short tour shows the shortcuts you have. See it
+again any time with **Show the tour** in the tray menu or in Settings.
+
 1. **Press Ctrl+Alt+S.** The whole virtual desktop freezes into a full-screen
    overlay. This single frozen frame is what selection and annotation both work
    against, which is why the flow is identical on Wayland and X11.
