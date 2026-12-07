@@ -3,7 +3,6 @@ and the rest live over it."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from PyQt6.QtCore import QRectF, Qt
@@ -33,10 +32,9 @@ class Ink:
             if mark is canvas.selected and canvas.selection.dragged is not None:
                 mark = canvas.selection.dragged
             if mark is canvas.labels.retyped:
-                # Its words are in the field over it.
-                if isinstance(mark, shapes.Text):
-                    continue
-                mark = replace(mark, text="")
+                # A label's words are in the field over it, and a callout is
+                # painted from the field by `paint_typed`.
+                continue
             if canvas.showing(mark):
                 shown.append(mark)
         return shown
@@ -85,9 +83,7 @@ class Ink:
         marks = self._marks()
         for shape in marks[self._baked(marks):]:
             shape.draw(painter)
-        if canvas.labels.pending_callout is not None:
-            # Its body, under the field being typed into.
-            canvas.labels.pending_callout.draw(painter)
+        canvas.labels.paint_typed(painter)
         if canvas.drawing.stroke is not None:
             self._paint_stroke(painter, canvas.drawing.stroke)
         painter.restore()
