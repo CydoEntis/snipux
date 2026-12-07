@@ -724,6 +724,7 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
 | `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
+| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it. Click its button again to choose which |
 | `T` | Text | Click, then type into the label |
 | `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
 | `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |

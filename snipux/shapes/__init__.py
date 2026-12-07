@@ -19,8 +19,8 @@ image-pixel space, once, at export -- points and painted lengths alike, see
 `Shape._scaled`.
 
 The marks are in one file per family (`strokes`, `lines`, `boxes`,
-`obscuring`, `spotlight`, `text`, `callout`, `steps`, `closeup`), over what they share
-(`base`, `style`, `pixels`); `renderer` flattens them, `transform` moves one
+`obscuring`, `spotlight`, `text`, `callout`, `steps`, `stamps`, `closeup`), over
+what they share (`base`, `style`, `pixels`); `renderer` flattens them, `transform` moves one
 into another space, and `finalize` decides what a drag commits.
 """
 
@@ -33,6 +33,7 @@ from .lines import Arrow, Line
 from .obscuring import Blackout, Blur, ObscuringShape, Pixelate, Redact
 from .renderer import render, render_selection
 from .spotlight import Spotlight
+from .stamps import Stamp
 from .steps import StepMarker, next_step_number
 from .strokes import Highlighter, Pen
 from .text import Text
@@ -56,6 +57,7 @@ __all__ = [
     "Redact",
     "Shape",
     "Spotlight",
+    "Stamp",
     "StepMarker",
     "Text",
     "Watermark",
