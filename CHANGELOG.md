@@ -25,6 +25,10 @@ use it; the commit history has the detail.
 - Choose the colour and size of click rings in Settings → Saving.
 - **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
   a snip is copied or saved. Off to begin with.
+- **Camera bubble.** Show yourself in a round bubble in the corner of a
+  recording: pick a camera from the camera button on the recording bar, or in
+  Settings → Saving. Drag it where you want it, right-click it for its size.
+  Off to begin with.
 - **Draw on screen.** Pick it from the tray to draw over everything on the
   screen with a pen, highlighter, arrow, box or ellipse, to point something out
   on a call or in a recording. Marks fade after a few seconds unless you turn

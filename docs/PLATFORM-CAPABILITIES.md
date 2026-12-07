@@ -18,10 +18,11 @@ and only for something the user just asked for.
 | `ffmpeg` (subprocess) | H.264 on Linux, re-encoded WebM, and faster exports | Optional, found on `PATH`, never installed by us. |
 | GitHub Releases API (`urllib`, HTTPS) | the update check, and the download behind Update | One unauthenticated GET, at most once a day plus whenever the tray asks; a second GET of the release file only if the user clicks Update. No token, no identifiers, nothing sent about the machine. On Linux the system's certificate list (`platform/linux/certificates.py`) is read for it. On Windows, when Python refuses GitHub's certificate, WinINet opens the same address once so that Windows fetches the authority behind it (`platform/windows/certificates.py`); nothing is read from that reply. |
 | A clear, always-on-top, fullscreen window per monitor (`WA_TranslucentBackground`) | Draw on screen | The desktop, live, under the marks, until Done or Esc; clicks go to the drawing and not the programs under it. No pixels are read: it is not a capture. Its windows are never kept out of a recording, so the marks are in one. Each pixel is 1/255 black, not clear, because Windows passes a click on a clear pixel to the window under it. |
+| Camera (`QMediaDevices`, `QCamera` -> `QVideoSink`, QtMultimedia) | the camera bubble in a recording | Only when the user picks a camera for recordings (off by default), and only from arming a recording to its end; the camera's own light shows then. The pictures go to the bubble on screen and nowhere else: they are in the video because the bubble is on the screen being recorded, and none is kept. The bubble is deliberately not kept out of captures. A camera that is missing, fails or sends nothing for 8 seconds (busy, or blocked in Windows' privacy settings) is said once, and the recording goes on without it. |
 | Default browser (`QDesktopServices.openUrl`) | Report a problem | Opens a prefilled GitHub new-issue page. Snipux makes no request itself; the user reads the report in the browser and posts it or not. The crash log goes in only if they say yes. |
 
-**Not used anywhere:** telemetry, crash upload, accounts, camera, location,
-keylogging. The only network is the row above: a daily check for a newer
+**Not used anywhere:** telemetry, crash upload, accounts, location,
+keylogging. The camera only for the camera bubble, above. The only network is the row above: a daily check for a newer
 release, and a download only if the user clicks Update. Report a problem
 hands a URL to the browser and sends nothing from snipux. Nothing installs
 itself. The microphone is used only
@@ -59,6 +60,14 @@ that type nothing are told on, and anything that types is dropped on the spot
 
 Pin is greyed on Wayland: a client cannot place its own window or keep it on
 top there.
+
+The camera bubble works on Wayland, with the same two limits, said in its
+menu and in Settings: it opens where the compositor puts it, not in the
+corner of the recorded area, and other windows can cover it (and be what is
+recorded instead). It can still be dragged anywhere, since dragging is the
+compositor's own move (`QWindow.startSystemMove`). On X11 and Windows it opens
+in the bottom-left corner of the recorded area and stays on top. Linux finds
+cameras through Qt's own backend (V4L2 devices), not the camera portal.
 
 Scroll takes the region's picture several times a second, from the moment it
 is framed until Done or Cancel and never otherwise: through Qt under X11 and

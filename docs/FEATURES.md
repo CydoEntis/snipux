@@ -96,6 +96,9 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Microphone audio in recordings (Windows)
 - [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg
+- [x] `dev` Camera bubble: your camera in a round, movable bubble in the
+      recording, mirrored, in three sizes (may be covered by other windows on
+      Wayland, which chooses where it opens)
 
 ## Desktop integration
 

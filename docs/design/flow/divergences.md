@@ -425,6 +425,25 @@ at. The rest are defects the old layout carried:
 - Live, the audio menu still opened, and changed a source that is only read
   when the recorder starts.
 
+## 10 · A camera glyph on the ready bar
+
+**The handoff has no camera.** The ready bar carries one more control after
+audio: a camcorder glyph with a notch, struck through while off, whose menu
+lists Off and every camera there is. It is built like audio (§9): the glyph
+says on or off, the tooltip names the camera. Ready stage only; live, the
+bubble itself is the readout, and its own right-click menu sizes it, mirrors
+it or turns it off.
+
+### Why
+
+The camera bubble is a recording option like the sound, and the sound is
+chosen here; a camera that could only be turned on in Settings would be two
+windows away at the one moment someone thinks of it. Choosing one puts the
+bubble up at once, over the frozen frame, so it can be dragged where it
+should be before anything is filmed. Unlike the delay and the ending, the
+choice is remembered (as audio's is, §2), since someone who records with
+their face on usually always does.
+
 ## The overlay chrome is cool, not warm glass
 
 **Handoff:** overlay furniture is warm glass, `#1a1c18`. `handoff-windows.md`

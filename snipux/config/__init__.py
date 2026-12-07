@@ -6,6 +6,14 @@ the real location. Nothing here builds a window or knows which desktop this is.
 """
 
 from .backdrop import load_backdrop, save_backdrop
+from .camera import (
+    load_camera_bubble_size,
+    load_camera_mirror,
+    load_recording_camera,
+    save_camera_bubble_size,
+    save_camera_mirror,
+    save_recording_camera,
+)
 from .capture import (
     load_after_capture,
     load_instant_saves,
