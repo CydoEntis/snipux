@@ -128,9 +128,11 @@ from .store import (
     config_path,
 )
 from .tool_shortcuts import (
+    load_draw_shortcut,
     load_measure_shortcut,
     load_steps_shortcut,
     load_text_shortcut,
+    save_draw_shortcut,
     save_measure_shortcut,
     save_steps_shortcut,
     save_text_shortcut,

@@ -33,6 +33,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Copy text, and QR codes, from anywhere on the screen
 - [x] `dev` Measure anything on the screen
 - [x] `dev` Record steps: a picture at each click (Windows, X11) or by hand, as a how-to guide
+- [x] `dev` Draw on the live screen, for a call or a recording: pen, highlighter, arrow, box, ellipse; marks fade like a laser pointer, or stay
 
 ## Annotate
 
@@ -97,7 +98,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Global shortcut (Ctrl+Alt+S), rebindable in Settings
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
-- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring and recording steps (none by default)
+- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring, recording steps and drawing on the screen (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
 - [x] `done` Fast shortcut handoff to the running instance
 - [x] `done` Standalone Windows exe that installs itself on first run

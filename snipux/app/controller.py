@@ -33,7 +33,7 @@ from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.flow import SnipFlow
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.steps.flow import StepsFlow
-from snipux.app.tools import Measuring, TextCopy, ToolScreen
+from snipux.app.tools import Measuring, ScreenDrawing, TextCopy, ToolScreen
 from snipux.app.transport import Transport
 from snipux.app.tray.clicks import TrayClicks
 from snipux.app.tray.icon import TrayIcon
@@ -147,10 +147,12 @@ class AppController:
     def _build_tools(self, registry: BackendRegistry, screens: Screens) -> None:
         self.tool_screen = ToolScreen(registry, screens, self.notices)
         self.steps = StepsFlow(registry, screens, self.notices)
+        self.drawing = ScreenDrawing(screens)
         self._tools = {
             "text": TextCopy(self.tool_screen, self.notices).start,
             "measure": Measuring(self.tool_screen).start,
             "steps": self.steps.start_or_take,
+            "draw": self.drawing.start_or_stop,
         }
 
     def _build_updating(self) -> None:
@@ -172,6 +174,7 @@ class AppController:
         self.menu.text_action.triggered.connect(lambda: self.use_tool("text"))
         self.menu.measure_action.triggered.connect(lambda: self.use_tool("measure"))
         self.menu.steps_action.triggered.connect(lambda: self.use_tool("steps"))
+        self.menu.draw_action.triggered.connect(lambda: self.use_tool("draw"))
         self.menu.history_action.triggered.connect(self.open_history)
         self.menu.editor_action.triggered.connect(lambda checked=False: self.open_editor())
         self.menu.settings_action.triggered.connect(self.open_settings)
@@ -225,9 +228,9 @@ class AppController:
 
     def _snip(self, **kind: str) -> None:
         self.history.close()
-        if self.tool_screen.is_open:
+        if self.tool_screen.is_open or self.drawing.is_open:
             # It would be what the snip is a picture of.
-            self.tool_screen.close()
+            self._close_tools()
             QTimer.singleShot(_TOOL_GONE_MS, partial(self.snips.start, **kind))
         else:
             self.snips.start(**kind)
@@ -238,6 +241,9 @@ class AppController:
             return
         self.history.close()
         self.tool_screen.close()
+        if tool != "draw":
+            # Its own request again is what puts it away.
+            self.drawing.close()
         self._tools[tool]()
 
     def open_settings(self) -> None:
@@ -258,8 +264,12 @@ class AppController:
         """The recents' shortcut. Not over a snip being taken: that
         overlay has the screen and the keyboard."""
         if not self._is_snipping():
-            self.tool_screen.close()
+            self._close_tools()
             self.history.toggle()
+
+    def _close_tools(self) -> None:
+        self.tool_screen.close()
+        self.drawing.close()
 
     def _is_snipping(self) -> bool:
         overlay = self.overlay.window
@@ -345,4 +355,4 @@ class AppController:
     def _is_on_screen(self) -> bool:
         more = (self.overlay.window, self.recording.bar.widget)
         windows = [*self._ordinary_windows(), *(w for w in more if w is not None)]
-        return any(window.isVisible() for window in windows)
+        return self.drawing.is_open or any(window.isVisible() for window in windows)

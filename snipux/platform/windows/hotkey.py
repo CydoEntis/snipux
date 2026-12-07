@@ -54,6 +54,8 @@ MEASURE_HOTKEY_ID = 6
 
 STEPS_HOTKEY_ID = 7
 
+DRAW_HOTKEY_ID = 8
+
 # The Windows Snipping Tool's own global shortcut (Windows 10 1809+) --
 # already spoken for on every fresh install, whether or not anything else
 # has claimed a hotkey yet, and invisible to a RegisterHotKey probe since it
@@ -169,6 +171,7 @@ _TOOL_OF_ID = {
     TEXT_HOTKEY_ID: setup_desktop.TEXT.name,
     MEASURE_HOTKEY_ID: setup_desktop.MEASURE.name,
     STEPS_HOTKEY_ID: setup_desktop.STEPS.name,
+    DRAW_HOTKEY_ID: setup_desktop.DRAW.name,
 }
 
 

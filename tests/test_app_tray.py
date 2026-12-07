@@ -231,6 +231,7 @@ class TestAppControllerTrayMenu:
             "Copy text from the screen",
             "Measure the screen",
             "Record steps",
+            "Draw on screen",
             "Show recents",
             "Open editor",
             "",

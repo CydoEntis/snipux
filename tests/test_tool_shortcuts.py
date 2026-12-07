@@ -11,7 +11,7 @@ from snipux import config, handoff, setup_desktop
 from snipux.platform import windows
 from snipux.platform.windows import hotkey
 
-TEXT, MEASURE, STEPS = setup_desktop.TOOLS
+TEXT, MEASURE, STEPS, DRAW = setup_desktop.TOOLS
 
 
 class TestWhatIsRemembered:
@@ -19,13 +19,14 @@ class TestWhatIsRemembered:
         assert config.load_text_shortcut() == "Control+Alt+C"
         assert config.load_measure_shortcut() is None
         assert config.load_steps_shortcut() is None
+        assert config.load_draw_shortcut() is None
 
     def test_its_default_gives_way_to_one_that_was_chosen(self):
         config.save_shortcut("Control+Alt+C")
 
         assert config.load_text_shortcut() is None
 
-    @pytest.mark.parametrize("name", ["text", "measure", "steps"])
+    @pytest.mark.parametrize("name", ["text", "measure", "steps", "draw"])
     def test_each_can_be_set_and_turned_off(self, name):
         save = getattr(config, f"save_{name}_shortcut")
         load = getattr(config, f"load_{name}_shortcut")
@@ -64,11 +65,11 @@ class TestOnWindows:
             lambda: None, lambda: None, lambda: None, pressed.append
         )
 
-        for id_ in (hotkey.TEXT_HOTKEY_ID, hotkey.STEPS_HOTKEY_ID):
+        for id_ in (hotkey.TEXT_HOTKEY_ID, hotkey.STEPS_HOTKEY_ID, hotkey.DRAW_HOTKEY_ID):
             message = hotkey._MSG(message=hotkey._WM_HOTKEY, wParam=id_)
             heard.nativeEventFilter(b"windows_generic_MSG", ctypes.addressof(message))
 
-        assert pressed == ["text", "steps"]
+        assert pressed == ["text", "steps", "draw"]
 
 
 def test_each_is_forwarded_without_loading_qt():

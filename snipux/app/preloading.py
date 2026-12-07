@@ -13,6 +13,7 @@ def load_the_windows() -> None:
     import snipux.copytext  # noqa: F401
     import snipux.editor  # noqa: F401
     import snipux.guide  # noqa: F401
+    import snipux.livedraw  # noqa: F401
     import snipux.measure  # noqa: F401
     import snipux.player  # noqa: F401
     import snipux.review  # noqa: F401

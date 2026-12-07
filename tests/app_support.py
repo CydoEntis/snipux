@@ -358,6 +358,7 @@ def make_controller():
         # whatever test runs next.
         controller.recording.termination.stop()
         controller.scrolling.cancel()
+        controller.drawing.close()
         if controller.update_status.window is not None:
             controller.update_status.window.close()
         if controller.recording.bar.widget is not None:
