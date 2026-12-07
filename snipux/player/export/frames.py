@@ -30,7 +30,7 @@ class FrameSource(QObject):
     # There is something in `pending`, or never will be again (`ended`).
     # QMediaRecorder refuses everything -- record(), its settings,
     # sendVideoFrame() -- when it is touched from anywhere but the thread it
-    # lives on, and a frame is decoded on another. PyQt queues
+    # lives on, and a frame is decoded on another. Qt queues
     # `videoFrameChanged` across to `on_frame`, and that must stay so: a
     # slot run on the decoder's own thread deadlocks with the first call
     # here that waits for that thread to stop.

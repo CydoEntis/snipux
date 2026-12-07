@@ -576,16 +576,15 @@ class TestPartialRepaint:
         QTest.qWaitForWindowExposed(overlay)
         QApplication.processEvents()
         painted = []
-        paint = OverlayWindow.paintEvent
 
-        def recording_paint(self, event):
-            # Only this overlay's: one left open by an earlier test can
-            # still be handed a late expose of its own.
-            if self is overlay:
-                painted.append(event.region().boundingRect())
-            paint(self, event)
+        def recording_paint(event):
+            painted.append(event.region().boundingRect())
+            OverlayWindow.paintEvent(overlay, event)
 
-        monkeypatch.setattr(OverlayWindow, "paintEvent", recording_paint)
+        # On this overlay, not its class: PySide6 holds on to the override
+        # a widget has already been painted with, and one left open by an
+        # earlier test can still be handed a late expose of its own.
+        monkeypatch.setattr(overlay, "paintEvent", recording_paint)
         return overlay, painted
 
     def test_an_ants_tick_without_a_selection_repaints_nothing(self, monkeypatch):

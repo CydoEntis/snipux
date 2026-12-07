@@ -44,7 +44,7 @@ def pixel(image, x, y=None):
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget, even
+    # PySide6 needs a live QApplication to construct any QWidget, even
     # offscreen. Module-scoped so every test in this file shares one.
     app = QApplication.instance()
     if app is None:

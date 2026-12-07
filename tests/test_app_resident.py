@@ -33,11 +33,11 @@ from snipux.platform.windows import HotkeyEventFilter
 
 
 class TestCrashLog:
-    """PyQt6 aborts the process when an exception escapes a Python override
-    of a Qt virtual, unless `sys.excepthook` has been replaced -- which is
-    how one missing provider method made Window mode kill snipux outright.
-    These pin that the crash log keeps the process alive, leaves something
-    a user can find, and cannot flood the disk doing it.
+    """An exception escaping a Python override of a Qt virtual reaches
+    `sys.excepthook` from the event loop -- which is how one missing provider
+    method made Window mode fail with nothing to show for it. These pin that
+    the crash log keeps the process alive, leaves something a user can find,
+    and cannot flood the disk doing it.
     """
 
     @staticmethod
@@ -57,9 +57,12 @@ class TestCrashLog:
             def event(self, event):
                 raise RuntimeError("raised inside a Qt handler")
 
-        # Getting past this line is half the test: under the default hook
-        # PyQt6 calls qFatal() here and the whole run aborts.
-        QCoreApplication.sendEvent(Exploding(), QEvent(QEvent.Type.User))
+        # Posted, not sent: sent from Python, PySide6 raises the error back
+        # into the caller; from the event loop, where a handler really runs,
+        # it goes to `sys.excepthook` and the loop carries on.
+        exploding = Exploding()
+        QCoreApplication.postEvent(exploding, QEvent(QEvent.Type.User))
+        QCoreApplication.processEvents()
 
         text = log.read_text()
         assert "RuntimeError: raised inside a Qt handler" in text
@@ -1021,7 +1024,7 @@ class TestQApplicationLifetime:
     def test_the_qapplication_is_held_beyond_the_callers_scope(self):
         # The original bug was subtler than the ordering: _ensure_qapplication
         # built one and returned it, run_resident_app discarded the return
-        # value, and PyQt collected it before try_claim() ran -- the same
+        # value, and PySide6 collected it before try_claim() ran -- the same
         # foot-gun this file documents for parentless widgets.
         returned = ensure_qapplication()
 

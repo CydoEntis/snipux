@@ -15,7 +15,7 @@ from tests.shapes_support import BACKGROUND, RED, make_image
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication before any QImage/QPainter work, even
+    # PySide6 needs a live QApplication before any QImage/QPainter work, even
     # offscreen, matching the convention in test_editor.py/test_overlay.py.
     app = QApplication.instance()
     if app is None:

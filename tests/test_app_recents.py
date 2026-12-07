@@ -222,7 +222,7 @@ class TestAppControllerClothesline:
         self, controller, qapp, monkeypatch
     ):
         # The copy rebuilds the line while the clicked button's card is still
-        # in its own handler; PyQt reports an exception there through here.
+        # in its own handler; PySide6 reports an exception there through here.
         raised = []
         monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
         output.copy_text_to_clipboard("wanted")

@@ -50,7 +50,7 @@ class Playback(QObject):
     def _connect_player(self) -> None:
         self.player.setVideoSink(self._sink)
         self.player.setAudioOutput(self.sound)
-        # The ordinary way, so that PyQt queues a frame over from the thread
+        # The ordinary way, so that Qt queues a frame over from the thread
         # that decodes: shown from there, stopping the player deadlocks.
         self._sink.videoFrameChanged.connect(self.on_frame)
         self.player.durationChanged.connect(self.on_duration)

@@ -150,7 +150,7 @@ class TestSave:
         assert result == Path("/chosen.png")
 
     def test_on_a_format_qt_cannot_write_opens_save_as(self, tmp_path):
-        # Per QImageWriter.supportedImageFormats(): this PyQt6 reads GIF
+        # Per QImageWriter.supportedImageFormats(): this PySide6 reads GIF
         # but does not write it.
         target = tmp_path / "photo.gif"
         target.write_bytes(b"GIF89a")
@@ -184,7 +184,7 @@ class TestSave:
 class _FakeDropEvent:
     """Stands in for a `QDropEvent`/`QDragEnterEvent`: `dragEnterEvent`/
     `dropEvent` only ever call `.mimeData()` and `.acceptProposedAction()`
-    on it, and PyQt6's own event constructors are fiddlier to build by hand
+    on it, and PySide6's own event constructors are fiddlier to build by hand
     than this window's own logic is worth testing through.
     """
 

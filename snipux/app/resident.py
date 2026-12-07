@@ -25,7 +25,7 @@ from snipux.capture import BackendRegistry
 _PRELOAD_MS = 1000
 
 # The process's QApplication, kept alive here for as long as the process
-# lives. PyQt collects a QApplication nothing holds a Python reference to,
+# lives. PySide6 collects a QApplication nothing holds a Python reference to,
 # exactly like a parentless widget -- and a
 # collected QApplication takes the thread's event dispatcher with it, which
 # is precisely the state `ensure_qapplication` exists to avoid. A local
@@ -52,7 +52,7 @@ def ensure_qapplication() -> QApplication:
     working and made it look like the shortcut alone was cursed.
 
     Reuses an existing instance rather than constructing unconditionally:
-    PyQt raises on a second QApplication in one process, which is exactly
+    Qt refuses a second QApplication in one process, which is exactly
     what a test suite's shared fixture provides.
     """
     global _QAPPLICATION

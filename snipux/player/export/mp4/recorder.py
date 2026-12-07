@@ -63,10 +63,10 @@ class Mp4Recorder(QObject):
         self.recorder.setMediaFormat(media_format)
         self.recorder.setOutputLocation(QUrl.fromLocalFile(str(self._part)))
         self._session.setRecorder(self.recorder)
-        # `errorOccurred` and `recorderStateChanged` cannot be connected from
-        # PyQt6 at all -- this build has no converter registered for
-        # QMediaRecorder's own Error and RecorderState enums, and the
-        # connect() is refused rather than failing later. `errorChanged`
+        # `errorOccurred` and `recorderStateChanged` could not be connected
+        # at all under the Qt bindings this was written against -- they had
+        # no converter registered for QMediaRecorder's own Error and
+        # RecorderState enums, and the connect() was refused. `errorChanged`
         # carries no arguments and `errorString()` is an ordinary QString,
         # so the same fact is reachable without the enum.
         self.recorder.errorChanged.connect(self._on_error)
@@ -166,8 +166,8 @@ class Mp4Recorder(QObject):
         self.is_closing = True
         self.recorder.stop()
         # The recorder finalises the container asynchronously, and for as
-        # long as a slow disk takes. Polled because PyQt6 cannot connect
-        # `recorderStateChanged` (see `open`).
+        # long as a slow disk takes. Polled because
+        # `recorderStateChanged` could not be connected (see `open`).
         self._give_up_at = time.monotonic() + FINISH_TIMEOUT_S
         self._finish_timer = QTimer(self)
         self._finish_timer.setInterval(50)

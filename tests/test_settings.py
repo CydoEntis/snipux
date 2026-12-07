@@ -44,7 +44,7 @@ _TICKET_ID = re.compile(r"\b[A-Z]{2,6}-\d+\b")
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget, even
+    # PySide6 needs a live QApplication to construct any QWidget, even
     # offscreen. Module-scoped, same as test_overlay.py's own.
     app = QApplication.instance()
     if app is None:

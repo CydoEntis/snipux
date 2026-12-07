@@ -439,6 +439,26 @@ def _no_unbind_outlives_its_test():
         disconnect_quit_time_unbind()
 
 
+@pytest.fixture(autouse=True)
+def _no_window_left_showing():
+    """Hide every window a test showed and let go of.
+
+    The collector frees such a window in some later test, and a shown one
+    is told it lost the screen as it goes -- by then into widgets whose
+    Python half the collector has already emptied, which PySide6 still
+    calls. Nothing in snipux lets go of a window it has not closed.
+    """
+    try:
+        yield
+    finally:
+        from PySide6.QtWidgets import QApplication
+
+        if QApplication.instance() is not None:
+            for window in QApplication.topLevelWidgets():
+                if window.isVisible():
+                    window.hide()
+
+
 class FakeRegistry:
     """An in-memory stand-in for the slice of `winreg` that
     `platform/windows/` uses, so no test can write this machine's real

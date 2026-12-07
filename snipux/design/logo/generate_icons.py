@@ -18,7 +18,7 @@ directory. Nothing downstream has to change: `setup_desktop.install_icons()`
 
     QT_QPA_PLATFORM=offscreen python snipux/design/logo/generate_icons.py
 
-PyQt6 only, no Pillow/numpy -- CLAUDE.md's "no imaging dependency" rule
+PySide6 only, no Pillow/numpy -- CLAUDE.md's "no imaging dependency" rule
 applies to build tooling too.
 """
 

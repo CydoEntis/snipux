@@ -21,7 +21,7 @@ sentence in the tray.
 
 The whole check is one GET to the GitHub Releases API, which is public and
 needs no token. `urllib` rather than anything new: CLAUDE.md's dependency
-list is PyQt6, jeepney and pytest, and one HTTPS request is not worth a
+list is PySide6, jeepney and pytest, and one HTTPS request is not worth a
 fourth.
 
 Every failure returns rather than raises -- a network that is down, a

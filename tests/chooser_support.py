@@ -23,7 +23,7 @@ FONT = tokens.BarFont
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget, even
+    # PySide6 needs a live QApplication to construct any QWidget, even
     # offscreen -- matching the convention in test_overlay.py/test_design.py.
     app = QApplication.instance()
     if app is None:

@@ -44,6 +44,7 @@ class AnnotationTools:
         self.bar_menus = BarMenus(self._canvas, self._bar, self.styling.popover)
         self._connect_bar()
         self._connect_canvas()
+        self._followed = None
         self._follow_store()
 
     def _build_crop(self) -> None:
@@ -82,16 +83,15 @@ class AnnotationTools:
 
     def _follow_store(self) -> None:
         """Point the bar at `_store`, now or after it has been replaced."""
-        for signal, slot in (
-            (self._bar.undoRequested, self._store.undo),
-            (self._bar.redoRequested, self._store.redo),
-            (self._bar.clearRequested, self._store.clear),
+        for signal, name in (
+            (self._bar.undoRequested, "undo"),
+            (self._bar.redoRequested, "redo"),
+            (self._bar.clearRequested, "clear"),
         ):
-            try:
-                signal.disconnect()
-            except TypeError:
-                pass                # nothing connected yet
-            signal.connect(slot)
+            if self._followed is not None:
+                signal.disconnect(getattr(self._followed, name))
+            signal.connect(getattr(self._store, name))
+        self._followed = self._store
         self._store.changed.connect(self._sync_undo_buttons)
         self._sync_undo_buttons()
 
