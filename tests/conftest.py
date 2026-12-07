@@ -677,3 +677,19 @@ def skip_on_windows(reason: str):
     deleting the coverage it represents on Linux.
     """
     return pytest.mark.skipif(ON_WINDOWS, reason=reason)
+
+
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Empty the clipboard while Python is still here.
+
+    Offscreen, Qt keeps clipboard data in a global of its own that is freed
+    by the C library's exit handlers, after Python has gone. A `QMimeData`
+    made in Python and still on it then calls back into a finished
+    interpreter, and a run that ends with a copy ends in a crash (PySide6).
+    """
+    from PySide6.QtGui import QGuiApplication
+
+    if QGuiApplication.instance() is not None:
+        QGuiApplication.clipboard().clear()
