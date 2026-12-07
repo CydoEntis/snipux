@@ -41,7 +41,9 @@ class TrimReadout(QLabel):
             self._set_span(state, mark.span)
             return
         start, end = format_timecode(state.start), format_timecode(state.end)
-        kept, whole = format_clock(state.kept), format_clock(state.duration)
+        # How long the export lasts, so output time: a stretch at 4x keeps
+        # all of its frames' moments and a quarter of their length.
+        kept, whole = format_clock(state.length), format_clock(state.duration)
         clauses = [
             (f"in <span style='color:{strong}'>{start}</span>", f"in {start}"),
             (f"out <span style='color:{strong}'>{end}</span>", f"out {end}"),

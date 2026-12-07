@@ -75,9 +75,10 @@ class GifExporter(DecodedExport):
             self._fail("there was nothing in that range to export")
             return
         # Shown until the out-point, or for one frame where that is only a
-        # cap on a clip of unknown length.
-        last = self._last_at + 1 / self._RATE
-        self._file.end(self._kept.offset(min(self._kept.end, last)))
+        # cap on a clip of unknown length. In output time: the last frame of
+        # a stretch played faster is still shown for a whole frame.
+        last = self._kept.offset(self._last_at) + 1 / self._RATE
+        self._file.end(min(self._kept.length, last))
 
     def _on_closed(self, why: str) -> None:
         if self._done:

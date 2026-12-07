@@ -78,6 +78,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` The image editor's tools on a recording, for the whole clip or
   part of it
 - [x] `done` Cut pieces out of the middle of a recording
+- [x] `dev` Play stretches of a recording 2×, 4× or 8× faster, in the preview and every export
+- [x] `dev` Cut silence: every pause over 1.5 s, cut as one undoable step, with no ffmpeg needed
 - [x] `done` Crop a recording
 - [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
 - [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11), with the clicks and shortcuts shown

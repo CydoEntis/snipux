@@ -668,6 +668,8 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Shift+O` | Set the end at the playhead |
 | `Shift+Z` | Zoom in from here, round what was just clicked or the middle |
 | `X` | Cut out the middle: once where the cut starts, once where it ends |
+| `F` | Play faster: once where it starts, once where it ends |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo a cut, a speed, Reset, or a mark |
 | `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
 | `Shift+L` | Loop the trimmed range |
@@ -687,6 +689,16 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 You can cut out as many pieces as you like. Each is hatched on the timeline:
 drag its edges to change it, or press its × to put it back. Playing skips them,
 so what you watch is what you will export.
+
+**Shorten…** has two more ways to make a clip shorter. *Faster from here*, then
+again where it should end, plays that stretch 2× faster: it is a blue band on
+the timeline, and its label makes it 4×, 8× or normal speed again. *Cut silence*
+listens to the recording and cuts out every pause longer than a second and a
+half, leaving a quarter of a second either side; one Ctrl+Z puts them all back.
+Quiet is judged against the recording's own loudness, so a soft voice and a
+noisy room both work. Both are in every export, with or without ffmpeg: with
+it, a faster stretch keeps the pitch of its sound; without it, its sound is
+played in short slices so it still keeps its pitch.
 
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.

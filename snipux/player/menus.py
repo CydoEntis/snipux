@@ -1,4 +1,5 @@
-"""The menus: how fast to play, what to do with clicks, and what to export as."""
+"""The menus: how fast to play, what to do with clicks, and what to export
+as -- and any other, opened over what it is for."""
 
 from __future__ import annotations
 
@@ -60,12 +61,13 @@ class PlayerMenus(QObject):
         # button underneath -- not a new click. See MenuReopenGuard.
         return not self._guard.blocks_reopen(anchor)
 
-    def _open(self, menu: FlowMenu, chosen, anchor: QWidget) -> None:
+    def _open(self, menu: FlowMenu, chosen, anchor: QWidget, rect: QRect | None = None) -> None:
+        """Over `rect` of `anchor`, in its own logical pixels: all of it
+        where there is none."""
+        rect = anchor.rect() if rect is None else rect
         self.menu = menu
         menu.chosen.connect(chosen)
-        menu.open_above(
-            QRect(anchor.mapToGlobal(anchor.rect().topLeft()), anchor.size())
-        )
+        menu.open_above(QRect(anchor.mapToGlobal(rect.topLeft()), rect.size()))
 
     def open_speed(self) -> None:
         if not self._may_open(self._speed_button):
@@ -73,6 +75,13 @@ class PlayerMenus(QObject):
         rows = [(value, f"{value}×", "", "", "") for value in tokens.SPEEDS]
         menu = FlowMenu(rows, self._playback.speed, 110, guard=self._guard)
         self._open(menu, self._playback.set_speed, self._speed_button)
+
+    def open_over(self, anchor: QWidget, rows, current: str, width: int, chosen, *,
+                  rect: QRect | None = None) -> None:
+        """A menu of `rows` over `rect` of `anchor` (all of it where there is
+        none), which hands `chosen` the value of the row picked."""
+        if self._may_open(anchor):
+            self._open(FlowMenu(rows, current, width, guard=self._guard), chosen, anchor, rect)
 
     def open_clicks(self) -> None:
         if not self._may_open(self._clicks_button):
@@ -113,7 +122,7 @@ class PlayerMenus(QObject):
         rows = []
         for fid, _glyph, label, note, _rate in tokens.EXPORT_FORMATS:
             reason = unavailable.get(fid, "")
-            size = "" if reason else f"{estimate_size_mb(fid, self._edit.trim.kept)} MB"
+            size = "" if reason else f"{estimate_size_mb(fid, self._edit.trim.length)} MB"
             if fid == "mp4":
                 label, note = _mp4_row(note)
             rows.append((fid, label, note, size, reason))

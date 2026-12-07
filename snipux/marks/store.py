@@ -175,6 +175,14 @@ class MarkStore(QObject):
         self.changed.emit()
         return True
 
+    def record_other(self, step) -> None:
+        """A change to the document besides its marks, already made, as a
+        step in the same history: Ctrl+Z takes back whichever came last.
+        `step` has `undo()` and `redo()`, which put it back and make it
+        again."""
+        self._history.record(MarkAction("other", len(self._marks), step))
+        self.changed.emit()
+
     def reset(self, keep=()) -> None:
         """Drop every mark and both stacks outright, with no way back.
 

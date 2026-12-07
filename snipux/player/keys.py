@@ -27,6 +27,7 @@ _KEYS = {
     (_Key.Key_O, _SHIFT): lambda window: window.trimming.mark_out(),
     (_Key.Key_Z, _SHIFT): lambda window: window.close_up_here(),
     (_Key.Key_X, _NONE): lambda window: window.trimming.mark_cut(),
+    (_Key.Key_F, _NONE): lambda window: window.trimming.mark_faster(),
     (_Key.Key_M, _NONE): lambda window: window.toggle_mute(),
     (_Key.Key_L, _SHIFT): lambda window: window.playback.toggle_loop(),
 }

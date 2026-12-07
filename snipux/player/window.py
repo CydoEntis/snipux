@@ -26,8 +26,11 @@ from .overlays import Overlays
 from .playback import Playback
 from .probes import Probes
 from .readouts import PendingLabel, status_text, title_detail, unplayable_reason
+from .shortening import Shortening
+from .silence import CuttingSilence
 from .timeline import TimelinePanel
 from .trimming import Trimming
+from .trimsteps import TrimHistory
 
 _M = tokens.PlayerMetric
 
@@ -117,7 +120,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _build_parts(self) -> None:
         self.playback = Playback(self.state, self.canvas, self)
         self.probes = Probes(self.rail, self)
-        self.trimming = Trimming(self.state, self.canvas, self.panel, self)
+        self.trim_history = TrimHistory(self.state, self._store, self)
+        self.trimming = Trimming(
+            self.state, self.canvas, self.panel, self.trim_history, self
+        )
+        self.silence = CuttingSilence(self.edit, self.playback, self.trim_history, self)
         self.mark_times = MarkTimes(self.edit, self.canvas, self.panel, self)
         self.close_ups = AddingCloseUps(self.edit, self.canvas, self)
         self.exporting = Exporting(
@@ -130,6 +137,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
             speed_button=self.transport.speed_button,
             export_button=self.footer_bar.export_button,
             parent=self,
+        )
+        self.shortening = Shortening(
+            self.trimming, self.silence, self.menus, self.panel, self
         )
         self.opening = Opening(
             self, self._empty, self.edit, self.exporting, self.status
@@ -164,6 +174,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.rail.trim_changed.connect(self._on_trim_changed)
         self.trimming.changed.connect(self._on_trim_changed)
         self.trimming.refused.connect(self._refuse)
+        self.trimming.said.connect(self._say_done)
+        self.silence.changed.connect(self._on_trim_changed)
+        self.silence.said.connect(self._say_done)
+        self.silence.refused.connect(self._refuse)
+        self.trim_history.restored.connect(self._on_trim_changed)
         self.panel.close_up_button.clicked.connect(self.close_up_here)
         self.panel.clicks_button.clicked.connect(self.menus.open_clicks)
         self.close_ups.said.connect(self._say_done)
@@ -195,6 +210,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.probes.drop()
         self.edit.open(path)
         self.trimming.cancel_cut()
+        self.silence.forget()
         self.playback.set_muted(False)
         self.rail.clear()
         self._clear_picture()
@@ -381,10 +397,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         playing = self.playback.is_playing()
         transport.show_playing(playing)
         self.canvas.set_paused(not playing)
-        # Position *within the trim range* over the trimmed duration: what
-        # you see is what you will get, so the numbers describe the clip
-        # being made rather than the file it came from.
-        transport.show_time(trim.within(trim.position), trim.kept)
+        # Position *within the trim range* over the trimmed duration, both in
+        # output time: what you see is what you will get, so the numbers
+        # describe the clip being made rather than the file it came from.
+        transport.show_time(trim.within(trim.position), trim.length)
         transport.show_muted(self.edit.muted)
         transport.show_looping(self.playback.looping)
         transport.show_speed(self.playback.speed)
