@@ -5,7 +5,7 @@ No state and no widget: `placer.BarPlacer` is what remembers.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QPointF, QRectF, QSize
+from PySide6.QtCore import QPoint, QPointF, QRectF, QSize
 
 from snipux import design, setup_desktop
 

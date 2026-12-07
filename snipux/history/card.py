@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRectF, QSize, QSizeF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPen
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QPoint, QRectF, QSize, QSizeF, Qt, Signal
+from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPen
+from PySide6.QtWidgets import QApplication, QWidget
 
 from ..design import tokens
 from ..winchrome import mono_font
@@ -23,10 +23,10 @@ class Card(QWidget):
     """Opens when clicked, with Copy, View and Delete on it while it is pointed
     at."""
 
-    opened = pyqtSignal()
-    acted = pyqtSignal(object)      # an Action
-    dragged = pyqtSignal()
-    picked = pyqtSignal()
+    opened = Signal()
+    acted = Signal(object)      # an Action
+    dragged = Signal()
+    picked = Signal()
 
     def __init__(self, entry: Entry, most: QSizeF, parent: QWidget):
         """`most` is the room there is for its picture."""

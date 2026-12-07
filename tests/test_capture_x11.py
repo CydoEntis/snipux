@@ -6,8 +6,8 @@ import subprocess
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QSizeF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QSizeF
+from PySide6.QtWidgets import QApplication
 
 from snipux import app
 from snipux.capture import Frame, screens as capture_screens

@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from review_support import (
     make_image,
@@ -41,7 +41,7 @@ class TestExport:
 
     def test_save_as_writes_the_format_the_name_asks_for(self, tmp_path):
         # It wrote PNG bytes into a file called .jpg.
-        from PyQt6.QtGui import QImageReader
+        from PySide6.QtGui import QImageReader
 
         window = ReviewWindow(make_image(60, 40))
 

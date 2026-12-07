@@ -6,9 +6,9 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QEventLoop
-from PyQt6.QtNetwork import QLocalServer
-from PyQt6.QtWidgets import QMessageBox
+from PySide6.QtCore import QCoreApplication, QEventLoop
+from PySide6.QtNetwork import QLocalServer
+from PySide6.QtWidgets import QMessageBox
 
 from app_support import (
     FakeCaptureBackend,
@@ -389,7 +389,7 @@ class TestCheckingForUpdates:
         version string while the handler read `.version` off it, so every
         check that reached GitHub died silently after "Checking for
         updates...". Each half passed its own tests."""
-        from PyQt6.QtCore import QCoreApplication, QEventLoop
+        from PySide6.QtCore import QCoreApplication, QEventLoop
 
         controller, said = self._controller(make_controller, monkeypatch)
         payload = json.dumps({"tag_name": f"v{__version__}", "assets": []}).encode()

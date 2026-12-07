@@ -4,9 +4,9 @@ import subprocess
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QUrl
-from PyQt6.QtGui import QGuiApplication, QImage, qRgb
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QUrl
+from PySide6.QtGui import QGuiApplication, QImage, qRgb
+from PySide6.QtTest import QTest
 
 from app_support import (
     _assume_integration_points_here,

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import struct
 
-from PyQt6.QtCore import QMimeData
+from PySide6.QtCore import QMimeData
 
 # Qt registers the Windows format named in one of these as it is.
 _FORMAT = 'application/x-qt-windows-mime;value="{}"'

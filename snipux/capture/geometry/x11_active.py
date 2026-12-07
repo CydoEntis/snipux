@@ -6,7 +6,7 @@ import os
 import re
 import shutil
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from ..session import detect_session_type
 from .furniture import is_furniture

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout
 
 from ..config.colour import hex_or_none
 from ..design import tokens
@@ -69,7 +69,7 @@ class ColourPopup(QFrame):
     """What `ColourPicker` opens: the "no colour of its own" choice, the
     swatches, and a hex field for anything else."""
 
-    chosen = pyqtSignal(object)
+    chosen = Signal(object)
 
     def __init__(self, current: str | None, inherit_label: str, inherit_colours, parent=None):
         super().__init__(parent)

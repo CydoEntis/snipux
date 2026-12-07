@@ -23,7 +23,7 @@ import sys
 from functools import partial
 from typing import Callable, Iterable
 
-from PyQt6.QtCore import QAbstractNativeEventFilter
+from PySide6.QtCore import QAbstractNativeEventFilter
 
 from snipux import setup_desktop
 

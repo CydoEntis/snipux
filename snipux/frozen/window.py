@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QKeyEvent, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QKeyEvent, QMouseEvent, QPainter
+from PySide6.QtWidgets import QWidget
 
 from snipux import design, platform
 from snipux.capture import Frame
@@ -21,7 +21,7 @@ class FrozenWindow(QWidget):
     """Everything is in the window's own logical pixels; `desk` converts."""
 
     # Esc, a right click, or nothing left to do here.
-    finished = pyqtSignal()
+    finished = Signal()
 
     def __init__(self, frame: Frame, monitors: list[QRectF]):
         super().__init__()

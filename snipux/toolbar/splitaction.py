@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath
+from PySide6.QtWidgets import QWidget
 
 from snipux import design
 
@@ -35,8 +35,8 @@ class _SplitAction(QWidget):
     which half a click will land in is visible before the click.
     """
 
-    activated = pyqtSignal(str)
-    menuRequested = pyqtSignal()
+    activated = Signal(str)
+    menuRequested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

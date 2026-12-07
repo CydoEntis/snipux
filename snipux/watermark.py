@@ -20,9 +20,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -212,8 +212,8 @@ class WatermarkMenu(BarChrome):
     gives.
     """
 
-    cornerPicked = pyqtSignal(str)
-    opacityChanged = pyqtSignal(int)
+    cornerPicked = Signal(str)
+    opacityChanged = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)

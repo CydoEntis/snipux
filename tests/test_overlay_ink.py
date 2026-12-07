@@ -1,10 +1,10 @@
 """Drawing on the overlay, and taking it back."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.shapes import (
@@ -789,7 +789,7 @@ class TestADragEndsWithoutItsRelease:
         assert overlay.ink.in_progress.start == QPointF(250, 250)
 
     def test_focus_leaving_the_window_commits_it(self):
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         overlay = self._dragged()
 

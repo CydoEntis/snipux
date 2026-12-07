@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from PyQt6.QtMultimedia import QMediaRecorder
+from PySide6.QtMultimedia import QMediaRecorder
 
 _POLL_SECONDS = 0.005
 

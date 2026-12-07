@@ -6,8 +6,8 @@ import os
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtCore import QTimer
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from snipux import handoff
 from snipux.app.transport import ClaimError, Delivery, Transport

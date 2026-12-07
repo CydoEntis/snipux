@@ -2,10 +2,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QFile, QRectF, Qt
-from PyQt6.QtGui import QDesktopServices, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QFile, QRectF, Qt
+from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,

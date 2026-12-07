@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRect
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QImage
 
 
 def extent(image: QImage, at: QPoint, tolerance: int) -> QRect:

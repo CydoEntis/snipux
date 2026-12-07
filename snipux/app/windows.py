@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import gc
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QWidget
 
 from snipux import platform
 

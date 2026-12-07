@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QHBoxLayout, QLineEdit, QSizePolicy, QWidget
+from PySide6.QtCore import QObject, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QHBoxLayout, QLineEdit, QSizePolicy, QWidget
 
 from .. import design, setup_desktop
 from ..design import tokens
@@ -26,7 +26,7 @@ class WatermarkText(QObject):
     `widgets` are for the page to place, in order.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
 
     def __init__(self, config_dir: Path | None, parent: QObject):
         super().__init__(parent)

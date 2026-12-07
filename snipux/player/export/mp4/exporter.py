@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRect, QTimer
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QRect, QTimer
+from PySide6.QtGui import QImage
 
 from .... import log
 from ....shapes import Shape

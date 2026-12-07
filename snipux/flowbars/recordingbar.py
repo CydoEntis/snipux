@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
 
@@ -38,16 +38,16 @@ class RecordingBar(RecordingControls):
     route.
     """
 
-    startClicked = pyqtSignal()
+    startClicked = Signal()
     # The ready stage's destination chip: offer the other endings.
-    destinationMenuRequested = pyqtSignal()
-    cancelClicked = pyqtSignal()
-    stopClicked = pyqtSignal()
-    pauseClicked = pyqtSignal()
-    audioClicked = pyqtSignal()
-    delayClicked = pyqtSignal()
-    destinationClicked = pyqtSignal()
-    discardClicked = pyqtSignal()
+    destinationMenuRequested = Signal()
+    cancelClicked = Signal()
+    stopClicked = Signal()
+    pauseClicked = Signal()
+    audioClicked = Signal()
+    delayClicked = Signal()
+    destinationClicked = Signal()
+    discardClicked = Signal()
 
     READY = "ready"
     COUNTING = "counting"

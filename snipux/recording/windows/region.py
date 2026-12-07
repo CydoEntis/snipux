@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt
 
 from .crop import rect_to_screen_pixels, screen_for_rect
 from .pipeline import Audio, Destination, Factories, Pipeline, unwind_failed_start, wire_errors

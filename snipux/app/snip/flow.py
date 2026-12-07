@@ -6,7 +6,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from snipux import design, platform, setup_desktop
 from snipux.app.notices import Notices

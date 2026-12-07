@@ -6,8 +6,8 @@ import threading
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QImage
 
 from .. import log
 from . import files
@@ -16,7 +16,7 @@ from . import files
 class _SaveJob(QObject):
     """Carries one background write's result back to the UI thread."""
 
-    written = pyqtSignal(object)  # OSError | None
+    written = Signal(object)  # OSError | None
 
 
 # Held until each lands: nothing else refers to a job once its caller's

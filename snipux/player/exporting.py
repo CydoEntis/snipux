@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from .. import output
 from ..annotate import FooterStatus
@@ -28,10 +28,10 @@ from .playback import Playback
 class Exporting(QObject):
     """The one export there can be at a time."""
 
-    exported = pyqtSignal(str)
-    starting = pyqtSignal()
+    exported = Signal(str)
+    starting = Signal()
     # One has been written, whether or not it is what is on screen.
-    written = pyqtSignal()
+    written = Signal()
 
     def __init__(
         self,

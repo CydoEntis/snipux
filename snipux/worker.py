@@ -6,7 +6,7 @@ import threading
 from queue import SimpleQueue
 from typing import Callable
 
-from PyQt6.QtCore import QCoreApplication, QObject, Qt, pyqtSignal
+from PySide6.QtCore import QCoreApplication, QObject, Qt, Signal
 
 from snipux import log
 
@@ -19,8 +19,8 @@ class Worker(QObject):
     is still on its way back is delivered through it.
     """
 
-    _done = pyqtSignal(object, object, object)  # then, result, error
-    _ended = pyqtSignal()
+    _done = Signal(object, object, object)  # then, result, error
+    _ended = Signal()
 
     def __init__(self, name: str):
         super().__init__(QCoreApplication.instance())

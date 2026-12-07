@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSizeF
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QSizeF
+from PySide6.QtWidgets import QWidget
 
 from .card import Card
 from .entries import Entry

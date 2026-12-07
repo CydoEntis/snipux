@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QRectF
+from PySide6.QtCore import QEvent, QRectF
 
 from .. import output
 from ..design import tokens

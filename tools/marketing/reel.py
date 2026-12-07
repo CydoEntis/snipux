@@ -15,8 +15,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPainterPath, QPen
 
 from snipux.design import font_families
 
@@ -63,7 +63,7 @@ class Encoder:
         if self._process is None:
             frame.save(str(self._frames / f"{self._count:04d}.png"), "PNG")
             return
-        self._process.stdin.write(frame.constBits().asstring(frame.sizeInBytes()))
+        self._process.stdin.write(frame.constBits()[:frame.sizeInBytes()].tobytes())
 
     def close(self) -> list[Path]:
         if self._process is None:

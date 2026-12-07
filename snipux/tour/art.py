@@ -8,9 +8,9 @@ pixels.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QRadialGradient
-from PyQt6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFontMetricsF, QPainter, QRadialGradient
+from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from snipux import design
 from snipux.design import tokens

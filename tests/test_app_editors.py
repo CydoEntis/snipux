@@ -2,9 +2,9 @@ import weakref
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QMimeData, QRect, QRectF, QUrl
-from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QCoreApplication, QMimeData, QRect, QRectF, QUrl
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FILL_COLOR,

@@ -17,8 +17,8 @@ from __future__ import annotations
 
 from enum import Enum
 
-from PyQt6.QtCore import QPointF, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QPainterPath, QTransform
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PySide6.QtGui import QPainterPath, QTransform
 
 from snipux import design
 

@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImage, QImageReader
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage, QImageReader
 
 from snipux.app.notices import Notices
 from snipux.app.openable import editor_for
@@ -28,7 +28,7 @@ class EditorWindows(QObject):
     Let go when it is closed, and the pictures in it with it.
     """
 
-    exported = pyqtSignal(str)
+    exported = Signal(str)
 
     def __init__(self, saves: RecentSaves, notices: Notices):
         super().__init__()

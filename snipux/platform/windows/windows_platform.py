@@ -6,7 +6,7 @@ import ctypes
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtMultimedia import QMediaDevices
+from PySide6.QtMultimedia import QMediaDevices
 
 from snipux import capture, recording, setup_desktop
 
@@ -37,7 +37,7 @@ from .shell_link import APP_USER_MODEL_ID
 # top, so a name imported out of either here could still be undefined when
 # `platform/__init__.py`'s `_select()` imports this module.
 if TYPE_CHECKING:
-    from PyQt6.QtCore import QMimeData
+    from PySide6.QtCore import QMimeData
 
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry

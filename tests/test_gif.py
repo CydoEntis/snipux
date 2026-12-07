@@ -6,8 +6,8 @@ import io
 import random
 
 import pytest
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QRect
-from PyQt6.QtGui import QColor, QImage, QImageReader, QPainter
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRect
+from PySide6.QtGui import QColor, QImage, QImageReader, QPainter
 
 from snipux.player.export.gif.rows import changed_rect
 from snipux.player.export.gif.writer import GifWriter
@@ -54,7 +54,7 @@ def noise(width, height, colours, seed=0):
     image.setColorTable(table)
     for y in range(height):
         row = image.scanLine(y)
-        row.setsize(width)
+        row = row[:width]
         row[0:width] = bytes(chance.randrange(colours) for _ in range(width))
     return image.convertToFormat(RGB)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import threading
 
-from PyQt6.QtCore import QEventLoop, QObject, QThreadPool, pyqtSignal
+from PySide6.QtCore import QEventLoop, QObject, QThreadPool, Signal
 
 
 class RecorderStarter(QObject):
@@ -28,7 +28,7 @@ class RecorderStarter(QObject):
     anything about concurrent use, which it does not.
     """
 
-    done = pyqtSignal()
+    done = Signal()
 
     def __init__(self, registry, rect, path, audio_source="off", options=None):
         super().__init__()
@@ -76,7 +76,7 @@ class RecorderStopper(QObject):
     reports back.
     """
 
-    done = pyqtSignal()
+    done = Signal()
 
     def __init__(self, backend):
         super().__init__()

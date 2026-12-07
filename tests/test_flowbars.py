@@ -12,10 +12,10 @@ only way to assert on it under QT_QPA_PLATFORM=offscreen.
 """
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
-from PyQt6.QtGui import QImage, QRegion
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QImage, QRegion
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import design
 from snipux.design import tokens

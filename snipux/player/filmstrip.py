@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QSize, Qt, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtMultimedia import QMediaPlayer, QVideoSink
+from PySide6.QtCore import QObject, QSize, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
 
 from ..design import tokens
 
@@ -61,8 +61,8 @@ class FilmstripProbe(QObject):
     opening.
     """
 
-    cell_ready = pyqtSignal(int, QImage)
-    finished = pyqtSignal()
+    cell_ready = Signal(int, QImage)
+    finished = Signal()
 
     def __init__(self, path: Path, duration_s: float, cells: int, parent=None):
         super().__init__(parent)

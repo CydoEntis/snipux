@@ -1,10 +1,10 @@
 """What the overlay paints, and how much of it."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
-from PyQt6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux.capture import Frame
 from snipux.design import color as design_color

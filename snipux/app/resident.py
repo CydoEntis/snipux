@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
 
 from snipux import design, platform
 from snipux.app.controller import AppController

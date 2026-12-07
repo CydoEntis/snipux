@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF, QSizeF
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF, QSizeF
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.shapes import (

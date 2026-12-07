@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, QRect, pyqtSignal
+from PySide6.QtCore import QObject, QRect, Signal
 
 from ... import setup_desktop
 from ...backdrop import Backdrop
@@ -19,9 +19,9 @@ _GAP = 14
 
 class Backing(QObject):
     # What the picture is on is not what it was.
-    changed = pyqtSignal()
+    changed = Signal()
     # There is more or less of the canvas for the picture.
-    panelMoved = pyqtSignal()
+    panelMoved = Signal()
 
     def __init__(self, canvas: ImageCanvas, parent: QObject):
         super().__init__(parent)

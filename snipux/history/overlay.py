@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6 import sip
-from PyQt6.QtCore import QRect, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QKeyEvent, QKeySequence, QMouseEvent, QPainter, QRegion
-from PyQt6.QtWidgets import QStackedLayout, QWidget
+import shiboken6
+from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QKeySequence, QMouseEvent, QPainter, QRegion
+from PySide6.QtWidgets import QStackedLayout, QWidget
 
 from .. import output, platform
 from .actions import Action
@@ -34,8 +34,8 @@ class RecentsOverlay(QWidget):
     """Closes on Escape, on a click beside the cards, or when another window
     takes the keyboard. `style` is one of `tokens.RECENTS_STYLES`."""
 
-    acted = pyqtSignal(object, object)      # an Action, an Entry
-    joined = pyqtSignal(object, QImage)     # Action.COPY or Action.EDIT
+    acted = Signal(object, object)      # an Action, an Entry
+    joined = Signal(object, QImage)     # Action.COPY or Action.EDIT
 
     def __init__(
         self,
@@ -287,7 +287,7 @@ class RecentsOverlay(QWidget):
         when both are garbage together Python clears the lambda's variables
         first, `destroyed` then calls it, and that is fatal.
         """
-        return sip.isdeleted(self)
+        return not shiboken6.isValid(self)
 
     def _leave(self) -> None:
         if self.is_looking or self.is_combining:

@@ -12,9 +12,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QKeyEvent, QMouseEvent, QPainter, QPen
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QKeyEvent, QMouseEvent, QPainter, QPen
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import design
 from snipux.design import PACKAGE_DIR, font_families
@@ -122,7 +122,7 @@ def make_recording(stage: Stage) -> Path | None:
     )
     for i in range(RECORDING_SECONDS * FPS):
         frame = recorded_frame(i / FPS).convertToFormat(QImage.Format.Format_ARGB32)
-        process.stdin.write(frame.constBits().asstring(frame.sizeInBytes()))
+        process.stdin.write(frame.constBits()[:frame.sizeInBytes()].tobytes())
     process.stdin.close()
     if process.wait() != 0:
         raise RuntimeError("ffmpeg failed writing the demo recording")

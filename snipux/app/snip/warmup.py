@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QSizeF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QPointF, QSizeF
+from PySide6.QtGui import QImage
 
 from snipux.capture import BackendRegistry, Frame, GeometryProvider
 from snipux.overlay import OverlayWindow

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import inspect
 
-from PyQt6.QtGui import QColor
+from PySide6.QtGui import QColor
 
 from . import tokens
 

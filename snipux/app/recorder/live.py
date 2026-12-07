@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QTimer
+from PySide6.QtCore import QRectF, QTimer
 
 from snipux import design
 from snipux.app.notices import Notices

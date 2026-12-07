@@ -11,8 +11,8 @@ from __future__ import annotations
 import threading
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtWidgets import QMessageBox
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtWidgets import QMessageBox
 
 from snipux import log, platform, setup_desktop
 from snipux.capture import Frame

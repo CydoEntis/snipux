@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from PyQt6.QtCore import QMimeData
+    from PySide6.QtCore import QMimeData
 
     from snipux.setup_desktop import ShortcutAction
 

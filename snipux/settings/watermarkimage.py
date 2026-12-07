@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QImageReader, QPixmap
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QImage, QImageReader, QPixmap
+from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -28,9 +28,9 @@ class WatermarkImage(QObject):
     is what copies it in. `row` and `note` are for the page to place.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
     # An image was picked, which is choosing to stamp one.
-    chosen = pyqtSignal()
+    chosen = Signal()
 
     def __init__(self, config_dir: Path | None, parent: QObject):
         super().__init__(parent)

@@ -7,17 +7,17 @@ import queue
 import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
 
 from .... import log
 from .writer import GifWriter
 
 
 class GifThread(QObject):
-    wrote_one = pyqtSignal()
+    wrote_one = Signal()
     # Why it failed, or nothing.
-    closed = pyqtSignal(str)
+    closed = Signal(str)
 
     def __init__(self, part: Path, name: str, parent: QObject | None = None):
         super().__init__(parent)

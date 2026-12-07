@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 # The last few things snipux put on the clipboard, so a snip
 # that was only ever copied -- never saved -- can be copied again after

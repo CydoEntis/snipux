@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage
 
 from snipux.capture import BackendRegistry, CaptureError
 

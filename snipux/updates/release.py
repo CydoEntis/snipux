@@ -8,7 +8,7 @@ import re
 import threading
 from typing import Callable
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from .. import log
 from .request import network_errors, open_url, why
@@ -173,7 +173,7 @@ class UpdateCheck(QObject):
     `.version` and the download URLs off it.
     """
 
-    finished = pyqtSignal(object)
+    finished = Signal(object)
 
     def __init__(self, opener: Callable[[str], bytes] | None = None, parent=None):
         super().__init__(parent)

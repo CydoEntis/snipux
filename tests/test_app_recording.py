@@ -1,8 +1,8 @@
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QRectF
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,

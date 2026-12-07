@@ -7,7 +7,7 @@ user left them.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QTimer
+from PySide6.QtCore import QRectF, QTimer
 
 from snipux import design, log
 from snipux.capture import BackendRegistry, CaptureError, Frame

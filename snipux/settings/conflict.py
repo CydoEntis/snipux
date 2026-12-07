@@ -17,7 +17,7 @@ session has its bindings in a file, which is read instead of asking GNOME.
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QLabel, QWidget
 
 from .. import platform, setup_desktop
 from ..design import tokens

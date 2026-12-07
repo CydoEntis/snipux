@@ -1,10 +1,10 @@
 """The first-run tour, as the user sees it: its pages, its keys, its window."""
 
 import pytest
-from PyQt6.QtCore import QPointF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.design import tokens
 from snipux.tour import RECENTS, RECORD, SNIP, TEXT, TourWindow, tour_pages

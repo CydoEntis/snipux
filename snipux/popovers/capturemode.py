@@ -12,9 +12,9 @@ Window/Full screen picking.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter
-from PyQt6.QtWidgets import QVBoxLayout
+from PySide6.QtCore import QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QVBoxLayout
 
 from snipux import design, glass
 from snipux.toolbar import BarChrome
@@ -36,8 +36,8 @@ class CaptureModePopover(BarChrome):
     already follow (see `OverlayWindow._on_tool_selected`'s docstring).
     """
 
-    modeSelected = pyqtSignal(str)
-    delayChanged = pyqtSignal(str)
+    modeSelected = Signal(str)
+    delayChanged = Signal(str)
 
     # The README gives this literal directly ("if bar top > 300px") rather
     # than as a tokens.Metric entry -- same convention FloatingBar's own

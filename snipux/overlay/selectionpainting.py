@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, QTimer
-from PyQt6.QtGui import QPainter, QPainterPath, QPen, QRegion
+from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtGui import QPainter, QPainterPath, QPen, QRegion
 
 from snipux import design
 from snipux.overlay import selectionframe

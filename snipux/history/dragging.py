@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QBuffer, QIODevice, QMimeData, QPoint, Qt, QUrl
-from PyQt6.QtGui import QDrag, QImage, QPixmap
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QBuffer, QIODevice, QMimeData, QPoint, Qt, QUrl
+from PySide6.QtGui import QDrag, QImage, QPixmap
+from PySide6.QtWidgets import QWidget
 
 from .. import platform
 from .entries import Entry, file_of, taken_at, text_of, thumbnail_of

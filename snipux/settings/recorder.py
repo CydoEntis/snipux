@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QKeyEvent, QKeySequence
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
+from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtGui import QKeyEvent, QKeySequence
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QWidget
 
 from ..design import tokens
 from ..winchrome import SecondaryButton, mono_font
@@ -73,7 +73,7 @@ class ShortcutRecorder(QWidget):
     the syntax this window exists to hide.
     """
 
-    recorded = pyqtSignal(str)
+    recorded = Signal(str)
 
     _PULSE_MS = 550  # half of the design's 1.1s opacity cycle
 

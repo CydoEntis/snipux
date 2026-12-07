@@ -6,8 +6,8 @@ they are handed to a bar that is a child of the overlay.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRectF, QSize, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRectF, QSize, Signal
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import platform
 from snipux.app.recorder.audio import AudioChoice
@@ -22,14 +22,14 @@ class BarHost(QObject):
     """Holds the bar from arming to its last summary, and passes its clicks
     on. `widget` is None when there was no room for one."""
 
-    startClicked = pyqtSignal()
-    destinationMenuRequested = pyqtSignal()
-    delayClicked = pyqtSignal()
-    audioClicked = pyqtSignal()
-    cancelClicked = pyqtSignal()
-    stopClicked = pyqtSignal()
-    pauseClicked = pyqtSignal()
-    discardClicked = pyqtSignal()
+    startClicked = Signal()
+    destinationMenuRequested = Signal()
+    delayClicked = Signal()
+    audioClicked = Signal()
+    cancelClicked = Signal()
+    stopClicked = Signal()
+    pauseClicked = Signal()
+    discardClicked = Signal()
 
     def __init__(self, screens: Screens, overlay: OpenOverlay, audio: AudioChoice):
         super().__init__()

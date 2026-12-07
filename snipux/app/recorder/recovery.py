@@ -6,7 +6,7 @@ import datetime
 import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
+from PySide6.QtCore import QObject, Qt, Signal
 
 from snipux import log
 from snipux.app.notices import Notices
@@ -18,7 +18,7 @@ class TakeRecovery(QObject):
     move is a copy whenever the two folders are on different disks, and
     nothing at startup should wait for gigabytes."""
 
-    done = pyqtSignal(list)         # where each one was put
+    done = Signal(list)         # where each one was put
 
     def __init__(self, leftovers: list[Path]):
         super().__init__()

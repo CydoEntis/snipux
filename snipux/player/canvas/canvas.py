@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter
+from PySide6.QtWidgets import QWidget
 
 from ...annotate import PictureCanvas
 from ...marks import MarkStore
@@ -28,9 +28,9 @@ class VideoCanvas(PictureCanvas):
     """
 
     # On the picture, and for nothing else there.
-    clicked = pyqtSignal()
+    clicked = Signal()
     # A drawing tool has been put to the picture.
-    drawingStarted = pyqtSignal()
+    drawingStarted = Signal()
 
     def __init__(self, store: MarkStore, parent: QWidget | None = None):
         # First, for a resize can arrive before the rest is built.

@@ -21,9 +21,10 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, QUrl
-from PyQt6.QtGui import QDesktopServices, QGuiApplication
-from PyQt6.QtWidgets import QMessageBox
+import PySide6
+from PySide6.QtCore import QUrl, qVersion
+from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtWidgets import QMessageBox
 
 from snipux import __version__, platform
 from snipux.capture import detect_session_type
@@ -59,7 +60,7 @@ def environment() -> str:
     if platform.is_linux():
         desktop = os.environ.get("XDG_CURRENT_DESKTOP") or "unknown"
         lines.append(f"- Session: {detect_session_type()}, desktop: {desktop}")
-    lines.append(f"- Qt: {QT_VERSION_STR}, PyQt6: {PYQT_VERSION_STR}")
+    lines.append(f"- Qt: {qVersion()}, PySide6: {PySide6.__version__}")
     # A PyInstaller bundle (the Windows exe, the AppImage) sets `frozen`;
     # nothing tells pip, pipx and a source checkout apart, so they share one
     # answer rather than a guess.

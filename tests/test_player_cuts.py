@@ -7,10 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QObject, QPoint, QPointF, QRect, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture
@@ -59,8 +59,7 @@ class _Buffer:
         return True
 
     def constData(self):  # noqa: N802 - Qt spelling
-        data = self._data
-        return type("V", (), {"asstring": lambda _self, _count: data})()
+        return memoryview(self._data)
 
     def byteCount(self):  # noqa: N802 - Qt spelling
         return len(self._data)
@@ -70,7 +69,7 @@ class _Buffer:
 
 
 class _SoundInput(QObject):
-    readyToSendAudioBuffer = pyqtSignal()
+    readyToSendAudioBuffer = Signal()
 
     def __init__(self):
         super().__init__()
@@ -79,7 +78,7 @@ class _SoundInput(QObject):
 
     def sendAudioBuffer(self, buffer):  # noqa: N802 - Qt spelling
         if self.open:
-            self.sent.append((buffer.startTime(), buffer.data().asstring(buffer.byteCount())))
+            self.sent.append((buffer.startTime(), buffer.data()[:buffer.byteCount()].tobytes()))
         return self.open
 
     @property

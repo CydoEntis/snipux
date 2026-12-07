@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QImage, QKeySequence, QShortcut
-from PyQt6.QtWidgets import QFileDialog, QLabel, QMessageBox, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QImage, QKeySequence, QShortcut
+from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox, QScrollArea, QVBoxLayout, QWidget
 
 from ..design import tokens
 from ..winchrome import AccentButton, SecondaryButton, WinWindow, ui_font
@@ -20,8 +20,8 @@ _PAD, _GAP = 24, 14
 
 
 class GuideWindow(WinWindow):
-    copied = pyqtSignal(QImage)
-    saved = pyqtSignal(Path)
+    copied = Signal(QImage)
+    saved = Signal(Path)
 
     def __init__(self, guide: Guide, folder: Path):
         """`folder` is where saving it starts from."""

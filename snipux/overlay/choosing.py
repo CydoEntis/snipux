@@ -7,7 +7,7 @@ shows; the overlay's other parts own everything downstream of them.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint
+from PySide6.QtCore import QPoint
 
 from snipux import design, platform, setup_desktop
 from snipux.overlay.part import OverlayPart

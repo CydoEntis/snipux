@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPointF, QRect, QRectF
+from PySide6.QtGui import QColor
 
 from ...design import tokens
 from ...recording.taps import Tap

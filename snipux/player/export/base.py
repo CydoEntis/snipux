@@ -6,7 +6,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ... import log
 
@@ -31,9 +31,9 @@ class Export(QObject):
     """One file being written. A subclass writes it to `_part` and calls
     `_announce` or `_fail`, and says in `_shut_down` how to stop."""
 
-    progressed = pyqtSignal(float)          # 0..1
-    finished = pyqtSignal(str)              # written path
-    failed = pyqtSignal(str)
+    progressed = Signal(float)          # 0..1
+    finished = Signal(str)              # written path
+    failed = Signal(str)
 
     def __init__(self, destination: Path, parent: QObject | None = None):
         super().__init__(parent)

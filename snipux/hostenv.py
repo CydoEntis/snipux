@@ -110,7 +110,7 @@ def apply_to_qprocess(process) -> None:
     through ``subprocess``."""
     if not needs_cleaning():
         return
-    from PyQt6.QtCore import QProcessEnvironment
+    from PySide6.QtCore import QProcessEnvironment
 
     environment = QProcessEnvironment()
     for key, value in host_env().items():

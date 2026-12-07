@@ -7,8 +7,8 @@ include.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QRegion
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QRegion
 
 from snipux import design, output
 from snipux.overlay import chips, loupe

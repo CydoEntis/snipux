@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from .custom import CustomList, custom_in_line, custom_list
 from .forms import form_fields

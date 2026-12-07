@@ -6,9 +6,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 import snipux.design as design
 from snipux.design import tokens

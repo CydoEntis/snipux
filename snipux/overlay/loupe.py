@@ -18,8 +18,8 @@ returned are all in the caller's window-local logical pixels. Only
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage
+from PySide6.QtCore import QPointF, QRect, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage
 
 
 # The eyedropper's loupe. Its source square is in *logical* px, so it covers

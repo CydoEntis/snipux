@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter, QPainterPath
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QPainter, QPainterPath
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ...design import tokens
 from ...winchrome import mono_font
@@ -38,11 +38,11 @@ class TransportBar(QWidget):
     only the middle of the window should feel new.
     """
 
-    play_toggled = pyqtSignal()
-    stepped = pyqtSignal(int)
-    mute_toggled = pyqtSignal()
-    loop_toggled = pyqtSignal()
-    speed_requested = pyqtSignal()
+    play_toggled = Signal()
+    stepped = Signal(int)
+    mute_toggled = Signal()
+    loop_toggled = Signal()
+    speed_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

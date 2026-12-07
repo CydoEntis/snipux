@@ -3,9 +3,9 @@ which shortcuts it names is the controller's to find out."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout
 
 from snipux.design import tokens
 from snipux.winchrome import AccentButton, SecondaryButton, WinWindow, ui_font

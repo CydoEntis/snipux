@@ -24,8 +24,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QRectF, pyqtSignal
-from PyQt6.QtGui import QColor, QImage
+from PySide6.QtCore import QObject, QRectF, Signal
+from PySide6.QtGui import QColor, QImage
 
 from snipux import design, log, sensitive, setup_desktop
 from snipux.shapes import Redact
@@ -67,7 +67,7 @@ class SensitiveCheckRelay(QObject):
     simply gone.
     """
 
-    finished = pyqtSignal(object, object, object)  # check, lines | None, reason | None
+    finished = Signal(object, object, object)  # check, lines | None, reason | None
 
 
 def recognize_for_check(recognize, image: QImage, check: SensitiveCheck, relay) -> None:

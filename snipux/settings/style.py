@@ -3,8 +3,8 @@ that open."""
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QPushButton
 
 from .. import design
 from ..design import tokens

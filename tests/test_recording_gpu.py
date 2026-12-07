@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux.recording import AUDIO_SYSTEM, gpu_screen_recorder, RecordingOptions
 from snipux.recording.gpu_screen_recorder import GpuScreenRecorderBackend

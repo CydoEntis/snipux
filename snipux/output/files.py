@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from .. import setup_desktop
 from ..design import tokens

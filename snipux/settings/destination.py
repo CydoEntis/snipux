@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
 
 from .. import setup_desktop
 from ..design import tokens
@@ -19,7 +19,7 @@ class Destination(QObject):
     `folder_row`, `filename` and `preview` are for the page to place.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
 
     def __init__(
         self,

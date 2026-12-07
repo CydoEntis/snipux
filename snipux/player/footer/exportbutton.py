@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPainterPath
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter, QPainterPath
+from PySide6.QtWidgets import QWidget
 
 from ... import design
 from ...design import tokens
@@ -24,8 +24,8 @@ class SplitExportButton(QWidget):
     clipboard-only result would be a lie about what happened.
     """
 
-    triggered = pyqtSignal()
-    menu_requested = pyqtSignal()
+    triggered = Signal()
+    menu_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QUrl
+from PySide6.QtCore import QUrl
 
 from snipux import design, setup_desktop
 
@@ -26,7 +26,7 @@ class Shutter:
 def _load_effect():
     # Imported on the first sound: most people never turn it on, and nothing
     # before the tray is up needs QtMultimedia.
-    from PyQt6.QtMultimedia import QSoundEffect
+    from PySide6.QtMultimedia import QSoundEffect
 
     effect = QSoundEffect()
     effect.setSource(QUrl.fromLocalFile(str(SOUND_PATH)))

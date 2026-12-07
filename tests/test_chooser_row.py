@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
-from PyQt6.QtGui import QFontMetricsF, QHelpEvent
-from PyQt6.QtWidgets import QApplication, QGraphicsOpacityEffect, QToolTip, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtGui import QFontMetricsF, QHelpEvent
+from PySide6.QtWidgets import QApplication, QGraphicsOpacityEffect, QToolTip, QWidget
 
 from snipux.chooser import Chooser
 from snipux.chooser.destinations import AFTER_ROWS, RECORD_AFTER_ROWS

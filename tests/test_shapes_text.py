@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QColor, QFontMetrics, QFontMetricsF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QFontMetrics, QFontMetricsF
+from PySide6.QtWidgets import QApplication
 
 from snipux import shapes
 from snipux.design.tokens import Color, Font, Metric

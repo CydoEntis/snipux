@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QCursor
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QCursor
 
 from snipux import design
 from snipux.overlay import monitors

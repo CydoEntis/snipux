@@ -7,9 +7,9 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtNetwork import QLocalServer, QLocalSocket
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtNetwork import QLocalServer, QLocalSocket
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from app_support import (
     FakeTransport,
@@ -487,7 +487,7 @@ class TestSnipRequestProtocol:
         root = Path(__file__).resolve().parent.parent
         code = (
             f"import sys; sys.path.insert(0, {str(root)!r}); "
-            "from PyQt6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
+            "from PySide6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
             "from snipux.app.local_socket import QLocalSocketTransport; "
             f"print(QLocalSocketTransport({name!r}).send_editor_request({editor!r}))"
         )
@@ -513,7 +513,7 @@ class TestSnipRequestProtocol:
         root = Path(__file__).resolve().parent.parent
         code = (
             f"import sys, time; sys.path.insert(0, {str(root)!r}); "
-            "from PyQt6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
+            "from PySide6.QtCore import QCoreApplication; qt = QCoreApplication([]); "
             "from snipux import handoff; "
             "from snipux.app.local_socket import QLocalSocketTransport; "
             f"s = QLocalSocketTransport({name!r})._connect(); "

@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from dataclasses import fields, replace
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor
 
 from . import shapes
 from .marks import FREEHAND_TOOLS, REDACTION_TOOLS, TWO_POINT_TOOLS, ToolStyle

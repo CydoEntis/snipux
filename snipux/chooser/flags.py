@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
 
 from snipux import design
 from snipux.design import tokens
@@ -72,7 +72,7 @@ class _Flag(_Surface):
 class _SwitchFlag(_Flag):
     """A flag that is on or off, and a click flips it."""
 
-    toggled = pyqtSignal(bool)
+    toggled = Signal(bool)
 
     def __init__(self, glyph: str, hints: dict[bool, str], parent=None):
         super().__init__(glyph, parent)
@@ -141,7 +141,7 @@ class _DelayFlag(_Flag):
     you, so it earns width exactly when it is armed.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__("timer", parent)

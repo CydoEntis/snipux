@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QRect, QSize, Qt, QUrl
-from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QImage
+from PySide6.QtCore import QRect, QSize, Qt, QUrl
+from PySide6.QtGui import QCursor, QDesktopServices, QGuiApplication, QImage
 
 from snipux import history, output, setup_desktop
 from snipux.app.editors import EditorWindows

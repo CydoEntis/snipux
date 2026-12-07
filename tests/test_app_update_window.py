@@ -1,9 +1,9 @@
 """Updating, as the user sees it: one window, from asking to restarting."""
 
 import pytest
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtTest import QTest
 
 from app_support import (
     FakeCaptureBackend,
@@ -30,8 +30,8 @@ ASSET = "snipux-setup-99.0.0.exe"
 
 
 class FakeDownload(QObject):
-    progressed = pyqtSignal(int, int)
-    finished = pyqtSignal(object)
+    progressed = Signal(int, int)
+    finished = Signal(object)
     made: list = []
 
     def __init__(self, url, destination, opener=None, *, sha256=None):
@@ -49,7 +49,7 @@ class FakeDownload(QObject):
 
 
 class FakeCheck(QObject):
-    finished = pyqtSignal(object)
+    finished = Signal(object)
     made: list = []
 
     def __init__(self, opener=None):

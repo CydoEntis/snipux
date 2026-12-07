@@ -9,9 +9,9 @@ rather than only through one of its two owners.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 from snipux import shapes
 from snipux.design import tokens

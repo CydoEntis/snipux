@@ -6,9 +6,9 @@ import inspect
 import re
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QSizeF, Qt
-from PyQt6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPointF, QSizeF, Qt
+from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.design import tokens

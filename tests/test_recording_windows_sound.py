@@ -4,9 +4,9 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QRect, QRectF
-from PyQt6.QtMultimedia import QMediaFormat
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect, QRectF
+from PySide6.QtMultimedia import QMediaFormat
+from PySide6.QtWidgets import QApplication
 
 from snipux.recording import AUDIO_MIC, AUDIO_OFF, AUDIO_SYSTEM
 from snipux.recording.windows import region_worker

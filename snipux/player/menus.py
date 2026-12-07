@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QRect, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QObject, QRect, Signal
+from PySide6.QtWidgets import QWidget
 
 from .. import platform
 from ..design import tokens
@@ -18,7 +18,7 @@ from .playback import Playback
 class PlayerMenus(QObject):
     """One open at a time."""
 
-    formatChosen = pyqtSignal()
+    formatChosen = Signal()
 
     def __init__(
         self,

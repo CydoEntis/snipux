@@ -5,7 +5,7 @@ from __future__ import annotations
 from array import array
 from collections import Counter
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from .rows import rows_of
 

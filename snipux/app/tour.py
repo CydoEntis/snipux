@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from PyQt6.QtCore import QTimer
+from PySide6.QtCore import QTimer
 
 from snipux import platform, setup_desktop
 from snipux.app.windows import present

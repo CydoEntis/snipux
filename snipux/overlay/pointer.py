@@ -4,8 +4,8 @@ or a release is for, in order.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QMouseEvent
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QMouseEvent
 
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionframe import HANDLE_CURSORS, Handle

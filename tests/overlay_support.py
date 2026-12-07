@@ -4,10 +4,10 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage, QMouseEvent, qRgb
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QMouseEvent, qRgb
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import CaptureBackend, Frame
 from snipux.shapes import Rectangle
@@ -112,8 +112,8 @@ def _send_mouse(widget, kind: str, pos: QPoint, buttons) -> None:
     buttons asked for -- which QTest cannot do for a move with nothing held
     after a press it never released.
     """
-    from PyQt6.QtCore import QEvent
-    from PyQt6.QtGui import QMouseEvent
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QMouseEvent
 
     event_type, button = {
         "press": (QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),

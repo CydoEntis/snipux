@@ -9,7 +9,7 @@ import tempfile
 import threading
 from typing import Callable
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from .. import log
 from .request import network_errors, open_url, why
@@ -157,8 +157,8 @@ class Download(QObject):
     any failure; `result` then says which failure it was.
     """
 
-    progressed = pyqtSignal(int, int)
-    finished = pyqtSignal(object)
+    progressed = Signal(int, int)
+    finished = Signal(object)
 
     def __init__(self, url: str, destination: pathlib.Path,
                  opener: Callable[[str], bytes] | None = None, parent=None,

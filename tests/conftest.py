@@ -27,6 +27,7 @@ import os
 import shutil
 import sys
 import time
+import warnings
 from pathlib import Path
 
 # CLAUDE.md requires this suite to pass headless -- a build machine has no
@@ -347,7 +348,7 @@ def disconnect_quit_time_unbind() -> None:
     shortcut above was removed: by a recording test that quits mid-stop,
     thousands of tests after the one that made the connection.
     """
-    from PyQt6.QtCore import QCoreApplication
+    from PySide6.QtCore import QCoreApplication
 
     from snipux import platform
 
@@ -357,10 +358,14 @@ def disconnect_quit_time_unbind() -> None:
     # All: the other shortcuts' unbinds are connected beside the snip one's.
     for name in ("unbind_shortcut", "unbind_record_shortcut", "unbind_history_shortcut"):
         while True:
-            try:
-                application.aboutToQuit.disconnect(getattr(platform.current, name))
-            except (TypeError, RuntimeError):
-                break   # not connected (any more)
+            # PySide6 answers False, and warns, where there is nothing left.
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                try:
+                    if not application.aboutToQuit.disconnect(getattr(platform.current, name)):
+                        break
+                except (TypeError, RuntimeError):
+                    break   # not connected (any more)
 
 
 @pytest.fixture(autouse=True)
@@ -552,7 +557,7 @@ def _no_save_outlives_its_test():
     file to its Recent list, or raising a notice it then counts.
     """
     yield
-    from PyQt6.QtTest import QTest
+    from PySide6.QtTest import QTest
 
     from snipux import output
 
@@ -567,7 +572,7 @@ def _no_copy_outlives_its_test():
     """Let a copy a test made finish its way to `wl-copy` before the next
     test begins, for the reason a background save has to."""
     yield
-    from PyQt6.QtTest import QTest
+    from PySide6.QtTest import QTest
 
     from snipux import output
 

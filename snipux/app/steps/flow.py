@@ -5,8 +5,8 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QPoint, QTimer
-from PyQt6.QtGui import QCursor
+from PySide6.QtCore import QPoint, QTimer
+from PySide6.QtGui import QCursor
 
 from snipux import output, platform, setup_desktop
 from snipux.app.notices import Notices

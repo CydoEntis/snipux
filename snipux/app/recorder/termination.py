@@ -5,7 +5,7 @@ from __future__ import annotations
 import signal
 from typing import Callable
 
-from PyQt6.QtCore import QTimer
+from PySide6.QtCore import QTimer
 
 
 class TerminationWatch:

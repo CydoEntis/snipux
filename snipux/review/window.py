@@ -24,8 +24,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import (
     QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
@@ -33,7 +33,7 @@ from PyQt6.QtGui import (
     QImageReader,
     QKeySequence,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QFileDialog,
     QMessageBox,
     QStackedWidget,
@@ -78,7 +78,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
     # A recording dropped on this window: the controller decides where it
     # goes. Unconnected (a window built on its own), the drop is refused
     # here as any other file this window cannot open.
-    otherEditorRequested = pyqtSignal(object)
+    otherEditorRequested = Signal(object)
 
     def __init__(
         self,

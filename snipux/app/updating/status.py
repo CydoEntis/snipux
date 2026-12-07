@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from snipux.app.notices import Notices
 from snipux.app.updating.stages import Stage
@@ -19,7 +19,7 @@ class UpdateStatus(QObject):
     is not: closing it stops nothing."""
 
     # An `Offer` the user took.
-    accepted = pyqtSignal(object)
+    accepted = Signal(object)
 
     def __init__(self, notices: Notices):
         super().__init__()

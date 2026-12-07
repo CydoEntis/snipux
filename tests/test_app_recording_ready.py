@@ -1,8 +1,8 @@
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QMargins, QPoint, QPointF, QRectF, QSize
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QMargins, QPoint, QPointF, QRectF, QSize
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,

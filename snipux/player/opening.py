@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from .. import setup_desktop
 from ..annotate import FooterStatus
@@ -32,7 +32,7 @@ class Opening(QObject):
     and the signals for a file that is not its own to open."""
 
     # A recording, and nothing in the way of loading it.
-    accepted = pyqtSignal(object)
+    accepted = Signal(object)
 
     def __init__(
         self,

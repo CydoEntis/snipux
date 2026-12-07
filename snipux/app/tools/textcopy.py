@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from snipux import log, output, platform, sensitive
 from snipux.app.notices import Notices

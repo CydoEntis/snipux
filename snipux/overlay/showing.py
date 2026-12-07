@@ -3,8 +3,8 @@ gets on and off the screen without the compositor animating it."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QScreen
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtGui import QScreen
 
 from snipux import platform
 from snipux.capture import Frame

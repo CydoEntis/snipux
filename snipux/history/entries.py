@@ -6,7 +6,7 @@ import datetime
 from pathlib import Path
 from typing import Union
 
-from PyQt6.QtGui import QImage, QImageReader
+from PySide6.QtGui import QImage, QImageReader
 
 from .. import output
 from .thumbnails import VIDEO_SUFFIXES, saved_thumbnail

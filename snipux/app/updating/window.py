@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QLabel, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from snipux.app.updating.bar import ProgressBar
 from snipux.app.updating.stages import Offer, Stage, progress_text
@@ -17,7 +17,7 @@ _MAX_HEIGHT = 480
 
 
 class UpdateWindow(WinWindow):
-    accepted = pyqtSignal(object)
+    accepted = Signal(object)
 
     def __init__(self):
         super().__init__("Update Snipux", size=(_WIDTH, _HEIGHT))

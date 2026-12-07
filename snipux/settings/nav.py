@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import os
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import QButtonGroup, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtWidgets import QButtonGroup, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import design
 from ..design import tokens
@@ -74,9 +74,9 @@ def version_line() -> str:
 class NavRail(QWidget):
     """A row for each page, the version, the tour and Report a problem."""
 
-    pageChosen = pyqtSignal(int)
-    reportRequested = pyqtSignal()
-    tourRequested = pyqtSignal()
+    pageChosen = Signal(int)
+    reportRequested = Signal()
+    tourRequested = Signal()
 
     def __init__(
         self, *, can_report: bool, can_tour: bool = False, parent: QWidget | None = None

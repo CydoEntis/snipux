@@ -10,8 +10,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRect, QRectF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRect, QRectF
+from PySide6.QtGui import QImage
 
 from snipux import output, setup_desktop
 from snipux.overlay.part import OverlayPart

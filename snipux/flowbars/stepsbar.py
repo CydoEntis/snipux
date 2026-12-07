@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetricsF, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QFontMetricsF, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import glass
 from snipux.design import tokens
@@ -21,10 +21,10 @@ from .readout import _Readout
 class StepsBar(QWidget):
     """It takes no focus: the keyboard is the program's that is shown."""
 
-    finishClicked = pyqtSignal()
-    takeClicked = pyqtSignal()
-    undoClicked = pyqtSignal()
-    discardClicked = pyqtSignal()
+    finishClicked = Signal()
+    takeClicked = Signal()
+    undoClicked = Signal()
+    discardClicked = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

@@ -11,7 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from .backend import RecordingBackend
 from .mp4 import mp4_is_finalised

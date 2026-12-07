@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ..design import tokens
 from .fonts import mono_font
@@ -19,7 +19,7 @@ class _ZoomStep(QLabel):
     a frame.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, glyph: str, parent: QWidget | None = None):
         super().__init__(glyph, parent)
@@ -67,7 +67,7 @@ class ZoomBadge(QWidget):
     lands.
     """
 
-    zoomChanged = pyqtSignal(int)
+    zoomChanged = Signal(int)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)

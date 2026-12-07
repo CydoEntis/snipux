@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 
 from snipux.design.tokens import DASH_CYCLE, FILL_OPACITY
 from snipux.shapes import Arrow, Ellipse, Line, Rectangle, render

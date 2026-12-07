@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QPoint, QTimer, pyqtSignal
-from PyQt6.QtGui import QCursor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QObject, QPoint, QTimer, Signal
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform
 from snipux.platform.base.inputwatch import Clicked, InputWatch, Pressed
@@ -13,8 +13,8 @@ _POLL_MS = 15
 
 
 class OtherInput(QObject):
-    clicked = pyqtSignal(QPoint)    # logical, virtual-desktop
-    pressed = pyqtSignal(str)       # "Ctrl+Shift+S"
+    clicked = Signal(QPoint)    # logical, virtual-desktop
+    pressed = Signal(str)       # "Ctrl+Shift+S"
 
     def __init__(self):
         super().__init__()

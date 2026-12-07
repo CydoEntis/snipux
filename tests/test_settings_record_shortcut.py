@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 
 import pytest
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QApplication, QLabel, QMessageBox
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 
 from snipux import platform, setup_desktop
 from snipux.settings import SettingsWindow

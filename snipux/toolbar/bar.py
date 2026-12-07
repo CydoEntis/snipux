@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import design, glass
 from snipux.marks import ToolStyle
@@ -42,38 +42,38 @@ class FloatingBar(DraggableChrome):
     `setWindowOpacity` would dim every glyph along with the background.
     """
 
-    toolSelected = pyqtSignal(str)
+    toolSelected = Signal(str)
     # A tool picked with the pointer on this row, emitted just before the
     # `toolSelected` it causes. Clicking a tool closes whatever menu is open;
     # a key that changes the tool does not have to, and only this tells the
     # two apart.
-    toolPicked = pyqtSignal(str)
+    toolPicked = Signal(str)
     # "shapes" or "redact": the notch was pressed, or the slot right-clicked.
-    familyMenuRequested = pyqtSignal(str)
-    styleRequested = pyqtSignal()
+    familyMenuRequested = Signal(str)
+    styleRequested = Signal()
     # The watermark slot pressed, or its notch -- only while there is a mark
     # to stamp. Whether the watermark is on is the hosting window's to say.
-    watermarkToggled = pyqtSignal()
-    watermarkMenuRequested = pyqtSignal()
-    undoRequested = pyqtSignal()
-    redoRequested = pyqtSignal()
-    clearRequested = pyqtSignal()
-    copyRequested = pyqtSignal()
-    cropRequested = pyqtSignal()
-    saveRequested = pyqtSignal()
-    openRequested = pyqtSignal()
+    watermarkToggled = Signal()
+    watermarkMenuRequested = Signal()
+    undoRequested = Signal()
+    redoRequested = Signal()
+    clearRequested = Signal()
+    copyRequested = Signal()
+    cropRequested = Signal()
+    saveRequested = Signal()
+    openRequested = Signal()
     # SNX-83: the destination menu's fourth ending, alongside the three
     # above -- see `OverlayWindow._open_destination_menu`.
-    pinRequested = pyqtSignal()
-    destinationMenuRequested = pyqtSignal()
-    captureChipClicked = pyqtSignal()
+    pinRequested = Signal()
+    destinationMenuRequested = Signal()
+    captureChipClicked = Signal()
     # Which tool the cursor is over, so a window can name it without relying
     # on Qt's tooltip timer -- see `ToolHintStrip`.
-    toolHovered = pyqtSignal(str)
-    toolUnhovered = pyqtSignal()
+    toolHovered = Signal(str)
+    toolUnhovered = Signal()
     # The same for a control that is not a tool: what it says about itself.
     # Leaving one is `toolUnhovered` too.
-    controlHovered = pyqtSignal(str)
+    controlHovered = Signal(str)
 
     UNDO_SHORTCUT = "Ctrl+Z"
     REDO_SHORTCUT = "Ctrl+Shift+Z"

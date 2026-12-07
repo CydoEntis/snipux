@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QLineEdit, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QLineEdit, QWidget
 
 from ...design import tokens
 from ...winchrome import ui_font
@@ -14,9 +14,9 @@ _LEAVING_KEYS = (Qt.Key.Key_Down, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Ke
 
 
 class SearchBox(QLineEdit):
-    wanted = pyqtSignal(str)
+    wanted = Signal(str)
     # Done typing: the keyboard is for what was found again.
-    left = pyqtSignal()
+    left = Signal()
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)

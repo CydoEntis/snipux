@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QUrl
-from PyQt6.QtMultimedia import QMediaFormat, QMediaRecorder
+from PySide6.QtCore import QUrl
+from PySide6.QtMultimedia import QMediaFormat, QMediaRecorder
 
 from .sound import SystemSound
 

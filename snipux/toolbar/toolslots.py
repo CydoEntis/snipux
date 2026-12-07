@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from snipux import design
 
@@ -27,11 +27,11 @@ class ToolSlots(QObject):
     """
 
     # A slot pressed for the tool it shows, before anything is armed.
-    picked = pyqtSignal(str)
+    picked = Signal(str)
     # "shapes" or "redact": the notch was pressed, or the slot right-clicked.
-    familyMenuRequested = pyqtSignal(str)
-    hovered = pyqtSignal(str)
-    unhovered = pyqtSignal()
+    familyMenuRequested = Signal(str)
+    hovered = Signal(str)
+    unhovered = Signal()
 
     def __init__(self, slots: list[str], parent: QObject):
         super().__init__(parent)

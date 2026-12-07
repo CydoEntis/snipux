@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QButtonGroup, QColorDialog, QHBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QButtonGroup, QColorDialog, QHBoxLayout, QWidget
 
 from ..design import tokens
 from ..winchrome import SecondaryButton
@@ -14,7 +14,7 @@ from .watermarkcontrols import ColorSwatch, style_label
 class WatermarkColour(QWidget):
     """The preset swatches, one for any other colour, and Custom…."""
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, colour: str, parent: QWidget | None = None):
         super().__init__(parent)

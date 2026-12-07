@@ -6,8 +6,8 @@ import base64
 from html import escape
 from pathlib import Path
 
-from PyQt6.QtCore import QMarginsF, QSizeF, QUrl, Qt
-from PyQt6.QtGui import (
+from PySide6.QtCore import QMarginsF, QSizeF, QUrl, Qt
+from PySide6.QtGui import (
     QImage,
     QPageLayout,
     QPageSize,

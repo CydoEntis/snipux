@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRect, QSize
+from PySide6.QtCore import QPoint, QRect, QSize
 
 from snipux.design import tokens
 from snipux.flowbars.menuplacement import menu_top_left

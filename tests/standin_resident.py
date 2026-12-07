@@ -11,8 +11,8 @@ A probe -- a connection that sends nothing -- is hung up on and not printed.
 import sys
 import time
 
-from PyQt6.QtCore import QCoreApplication
-from PyQt6.QtNetwork import QLocalServer
+from PySide6.QtCore import QCoreApplication
+from PySide6.QtNetwork import QLocalServer
 
 ACK = b"K"
 SLOW_ACK_S = 1.5

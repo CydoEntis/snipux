@@ -18,8 +18,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QPoint, QRect, QSize, Qt
+from PySide6.QtGui import QGuiApplication
 
 from snipux import __version__, dbus, log, recording, setup_desktop
 from snipux.platform import darwin, linux, linux_appimage, Platform

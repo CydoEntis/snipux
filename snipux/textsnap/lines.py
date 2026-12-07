@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QPointF
+from PySide6.QtCore import QPointF
 
 from .ink import columns
 from .rows import text_rows

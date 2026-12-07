@@ -1,5 +1,5 @@
-from PyQt6.QtGui import QColor, QIcon, QImage
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtGui import QColor, QIcon, QImage
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from snipux.app.notices import Notices
 from app_support import qapp  # noqa: F401

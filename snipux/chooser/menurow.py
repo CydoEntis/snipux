@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter
+from PySide6.QtWidgets import QWidget
 
 from snipux import design
 from snipux.design import tokens
@@ -22,7 +22,7 @@ class _MenuRow(_Surface):
     its press (so the overlay does not start a drag) and never clicks.
     """
 
-    clicked = pyqtSignal(str)
+    clicked = Signal(str)
 
     def __init__(self, spec: RowSpec, selected: bool = False, parent=None):
         super().__init__(parent, clickable=not spec.disabled)

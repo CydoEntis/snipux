@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QCoreApplication, QRectF, QThread
-from PyQt6.QtMultimedia import (
+from PySide6.QtCore import QCoreApplication, QRectF, QThread
+from PySide6.QtMultimedia import (
     QAudioInput,
     QMediaCaptureSession,
     QMediaDevices,

@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetricsF, QKeyEvent, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QFontMetricsF, QKeyEvent, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import glass
 from snipux.design import tokens
@@ -26,8 +26,8 @@ class ScrollingBar(QWidget):
     program being scrolled -- and Enter and Esc work once it is clicked.
     """
 
-    doneClicked = pyqtSignal()
-    cancelClicked = pyqtSignal()
+    doneClicked = Signal()
+    cancelClicked = Signal()
 
     def __init__(self, messages: list[str], parent: QWidget | None = None):
         super().__init__(parent)

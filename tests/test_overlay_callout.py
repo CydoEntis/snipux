@@ -1,9 +1,9 @@
 """A callout on the overlay: point, then place its words (#105)."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, Qt
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QPointF, QRect, Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.design import tokens
 from snipux.marks import ToolStyles

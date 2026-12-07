@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QMouseEvent, QWheelEvent
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QMouseEvent, QWheelEvent
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.frozen import FrozenWindow
@@ -18,8 +18,8 @@ _FIRST_TOLERANCE = 2
 
 class MeasureWindow(FrozenWindow):
     # A size that was clicked on, or dragged out, as it is said.
-    chosen = pyqtSignal(str)
-    toleranceChanged = pyqtSignal(int)
+    chosen = Signal(str)
+    toleranceChanged = Signal(int)
 
     def __init__(self, frame: Frame, monitors: list[QRectF]):
         super().__init__(frame, monitors)

@@ -3,7 +3,7 @@
 import subprocess
 from types import SimpleNamespace
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from snipux import capture
 from snipux.platform import linux

@@ -5,9 +5,9 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QSize, QTimer, QUrl, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtMultimedia import (
+from PySide6.QtCore import QObject, QSize, QTimer, QUrl, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtMultimedia import (
     QMediaCaptureSession,
     QMediaFormat,
     QMediaRecorder,
@@ -26,12 +26,12 @@ class Mp4Recorder(QObject):
     """Pictures -> `QVideoFrameInput` -> `QMediaRecorder` -> `part`."""
 
     # The first frame has come, so it is recording.
-    started = pyqtSignal()
+    started = Signal()
     # Everything handed over so far has gone in.
-    drained = pyqtSignal()
+    drained = Signal()
     # The file is whole. `written` says where it is.
-    closed = pyqtSignal()
-    failed = pyqtSignal(str)
+    closed = Signal()
+    failed = Signal(str)
 
     def __init__(self, part: Path, parent: QObject | None = None):
         super().__init__(parent)
@@ -50,7 +50,7 @@ class Mp4Recorder(QObject):
 
     def open(self) -> None:
         # Here rather than above: nothing but this needs a Qt that has it.
-        from PyQt6.QtMultimedia import QVideoFrameInput
+        from PySide6.QtMultimedia import QVideoFrameInput
 
         self._session = QMediaCaptureSession(self)
         self.video_input = QVideoFrameInput(self)
@@ -84,7 +84,7 @@ class Mp4Recorder(QObject):
         self.recorder.setVideoFrameRate(fps)
 
     def expect_sound(self) -> None:
-        from PyQt6.QtMultimedia import QAudioBufferInput
+        from PySide6.QtMultimedia import QAudioBufferInput
 
         media_format = self.recorder.mediaFormat()
         media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
@@ -202,13 +202,13 @@ def _copy_into(frame: QVideoFrame, image: QImage) -> bool:
     stride = frame.bytesPerLine(0)
     row_bytes = image.width() * 4
     bits = frame.bits(0)
-    bits.setsize(frame.mappedBytes(0))
+    bits = bits[:frame.mappedBytes(0)]
     if stride == row_bytes == image.bytesPerLine():
         size = row_bytes * image.height()
-        bits[0:size] = image.constBits().asstring(size)
+        bits[0:size] = image.constBits()[:size].tobytes()
     else:
         for y in range(image.height()):
             start = y * stride
-            bits[start:start + row_bytes] = image.constScanLine(y).asstring(row_bytes)
+            bits[start:start + row_bytes] = image.constScanLine(y)[:row_bytes].tobytes()
     frame.unmap()
     return True

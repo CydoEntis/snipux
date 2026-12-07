@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage
 
 from snipux import log, sensitive
 from snipux.overlay.sensitivecheck import SensitiveCheck, hide_list, rects_to_hide

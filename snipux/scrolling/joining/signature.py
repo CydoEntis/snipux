@@ -11,8 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from functools import cached_property
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
 
 from . import lanes
 
@@ -45,7 +45,7 @@ def _reduced(image: QImage, columns: int) -> bytes:
         Qt.TransformationMode.SmoothTransformation,
     ).convertToFormat(QImage.Format.Format_Grayscale8)
     stride = grey.bytesPerLine()
-    whole = grey.constBits().asstring(stride * grey.height())
+    whole = grey.constBits()[:stride * grey.height()].tobytes()
     if stride != columns:
         whole = b"".join(
             whole[row * stride : row * stride + columns] for row in range(grey.height())

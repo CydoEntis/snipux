@@ -3,9 +3,9 @@ the well and the rule that group them."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QHBoxLayout, QLayout, QWidget
 
 from snipux import design
 from snipux.design import tokens
@@ -24,7 +24,7 @@ class _KindButton(_Surface):
     (bars/divergences.md 25).
     """
 
-    picked = pyqtSignal(str)
+    picked = Signal(str)
 
     def __init__(self, kind: str, parent=None):
         super().__init__(parent)
@@ -111,7 +111,7 @@ class _ModeChip(_Surface):
     accent, its name, and a chevron for the menu it opens.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -215,7 +215,7 @@ class _DestinationButton(_Surface):
     bar's split button restates it a moment later, so the row need not.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)

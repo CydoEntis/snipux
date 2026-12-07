@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QSizeF
+from PySide6.QtCore import QSizeF
 
 from snipux.chooser.choices import Choices
 from snipux.design import tokens

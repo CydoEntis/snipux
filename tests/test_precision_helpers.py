@@ -1,7 +1,7 @@
 import math
 
-from PyQt6.QtCore import QPointF, QRect
-from PyQt6.QtGui import QColor, QImage
+from PySide6.QtCore import QPointF, QRect
+from PySide6.QtGui import QColor, QImage
 
 from snipux import setup_desktop
 from snipux.app.grab import grab

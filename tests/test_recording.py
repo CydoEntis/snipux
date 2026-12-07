@@ -4,8 +4,8 @@ import sys
 
 import jeepney
 import pytest
-from PyQt6.QtCore import QRectF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRectF
+from PySide6.QtWidgets import QApplication
 
 from snipux import dbus, recording
 from snipux.recording import (

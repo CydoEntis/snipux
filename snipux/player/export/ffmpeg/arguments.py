@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from PyQt6.QtCore import QRect
+from PySide6.QtCore import QRect
 
 from ...closeups.filter import view_filter
 from ...closeups.path import ViewPath

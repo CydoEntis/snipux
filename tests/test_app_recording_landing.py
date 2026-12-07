@@ -4,9 +4,9 @@ import shutil
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QMimeData, QObject, QPointF, QRectF, QUrl, pyqtSignal
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QMimeData, QObject, QPointF, QRectF, QUrl, Signal
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -425,9 +425,9 @@ class _FakeFfmpegExporter(QObject):
     applied to the one piece of this feature that is genuinely async.
     """
 
-    progressed = pyqtSignal(float)
-    finished = pyqtSignal(str)
-    failed = pyqtSignal(str)
+    progressed = Signal(float)
+    finished = Signal(str)
+    failed = Signal(str)
 
     def __init__(
         self, source, destination, state, format_id, *, muted, binary, **_kwargs

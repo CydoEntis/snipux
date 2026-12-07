@@ -3,8 +3,8 @@
 from unittest.mock import Mock
 
 import jeepney
-from PyQt6.QtCore import QSize, QThread
-from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
+from PySide6.QtCore import QSize, QThread
+from PySide6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
 
 from snipux.recording.windows import WindowsRecorderBackend
 
@@ -57,7 +57,7 @@ def fake_connection(reply=None, reply_error=None):
 
 
 class FakeSignal:
-    """A minimal stand-in for a pyqtSignal on the plain (non-QObject) fakes
+    """A minimal stand-in for a Signal on the plain (non-QObject) fakes
     below: enough for production code's `.connect(slot, type)` /
     `.disconnect(slot)` / (test-side) `.emit(*args)` to work, without
     needing a real Qt signal or a real cross-thread event loop for the
@@ -259,7 +259,7 @@ def make_frame(width, height, pixel_value_at):
     try:
         stride = frame.bytesPerLine(0)
         bits = frame.bits(0)
-        bits.setsize(stride * height)
+        bits = bits[:stride * height]
         for row in range(height):
             row_bytes = bytearray(stride)
             for col in range(width):
@@ -276,9 +276,9 @@ def read_pixel(frame, row, col):
     try:
         stride = frame.bytesPerLine(0)
         bits = frame.bits(0)
-        bits.setsize(stride * frame.height())
+        bits = bits[:stride * frame.height()]
         offset = row * stride + col * 4
-        return bits[offset][0]
+        return bits[offset]
     finally:
         frame.unmap()
 

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QVBoxLayout, QWidget
 
 from .. import setup_desktop
 from ..design import tokens
@@ -19,7 +19,7 @@ class Pane(QWidget):
     through `write`.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
 
     def __init__(self, config_dir: Path | None):
         super().__init__()
