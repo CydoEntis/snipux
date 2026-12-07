@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 
-from PySide6 import sip
+import shiboken6
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtGui import QImage
 
@@ -48,7 +48,7 @@ class Comparing(QObject):
             self._worker = None
 
     def _on_compared(self, asked: int, found: Compared | None, error: Exception | None) -> None:
-        if asked != self._asked or sip.isdeleted(self):
+        if asked != self._asked or not shiboken6.isValid(self):
             return
         if error is not None:
             log.note(f"Note: could not compare two pictures: {error!r}")
