@@ -7,6 +7,10 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Callout.** Press on the thing to point at, drag to where the words should
+  go, and type. The box opens where you let go, looks like a Text label, wraps
+  its words and grows as you type, and its tail can point any way, any length.
+  A click places a box with no tail, and a callout with no words is not kept.
 - The "Copied" and "Saved" notifications show a thumbnail of the snip instead
   of a blue information icon, and other messages show the Snipux logo.
 

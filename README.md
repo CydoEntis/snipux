@@ -722,7 +722,7 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 | `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
 | `T` | Text | Click, then type into the label |
-| `C` | Callout | Drag from the thing it points to, then type |
+| `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
 | `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
 | | Pixelate | The same, in blocks |
 | | Blackout | Covers it completely: nothing underneath is left to recover |

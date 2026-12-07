@@ -54,6 +54,8 @@ def bounds(shape: Shape) -> QRectF:
         return shape.chip_rect()
     if isinstance(shape, shapes.StepMarker):
         return shape._rect()
+    if isinstance(shape, shapes.Callout):
+        return shape.outline().boundingRect()
     if isinstance(shape, (shapes.Pen, shapes.Highlighter)):
         if getattr(shape, "bands", None):
             box = QRectF(shape.bands[0])
