@@ -40,8 +40,7 @@ class _Buffer:
         self._data, self._starts = samples.tobytes(), starts_us
 
     def constData(self):  # noqa: N802 - Qt spelling
-        data = self._data
-        return type("V", (), {"asstring": lambda _self, _count: data})()
+        return memoryview(self._data)
 
     def byteCount(self):  # noqa: N802 - Qt spelling
         return len(self._data)

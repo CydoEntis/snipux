@@ -131,7 +131,7 @@ class CameraBubble(QWidget):
         mirror.setChecked(self._mirrored)
         mirror.triggered.connect(self.mirror_toggled)
         menu.addSeparator()
-        menu.addAction("Turn off camera", self.turned_off)
+        menu.addAction("Turn off camera", self.turned_off.emit)
         return menu
 
 
