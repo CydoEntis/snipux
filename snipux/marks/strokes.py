@@ -47,6 +47,7 @@ def begin_stroke(
     blur_strength: int | None = None,
     fill: str = "outline",
     dash: str = "solid",
+    stamp: str = tokens.STAMP_DEFAULT,
 ) -> Shape | None:
     """The shape a press with `tool` starts, or None if that tool has no
     drag gesture (`step` commits on the click; `text` opens an editor; the
@@ -61,7 +62,8 @@ def begin_stroke(
     only `dash`, every other tool neither. The handoff remembers a style per
     tool with both keys in it whether that tool uses them or not, so a
     caller can pass one straight through. The defaults are the look every
-    mark had before either existed.
+    mark had before either existed. `stamp` is the kind the stamp tool puts
+    down, and reaches nothing else.
     """
     if tool in FREEHAND_TOOLS:
         return FREEHAND_TOOLS[tool](
@@ -69,12 +71,13 @@ def begin_stroke(
         )
     if tool in TWO_POINT_TOOLS:
         shape_class = TWO_POINT_TOOLS[tool]
-        taken = {each.name for each in fields(shape_class)}
-        style = {
-            name: value for name, value in (("fill", fill), ("dash", dash)) if name in taken
-        }
+        style = _styled_fields(shape_class, fill=fill, dash=dash)
         return shape_class(
             colour=colour, stroke_width=stroke_width, start=point, end=point, **style
+        )
+    if tool == "stamp":
+        return shapes.Stamp(
+            colour=colour, stroke_width=stroke_width, start=point, end=point, kind=stamp
         )
     if tool in REDACTION_TOOLS:
         extra = {} if blur_strength is None else {"strength": blur_strength}
@@ -82,6 +85,12 @@ def begin_stroke(
             colour=colour, stroke_width=stroke_width, start=point, end=point, **extra
         )
     return None
+
+
+def _styled_fields(shape_class: type[Shape], **style: str) -> dict[str, str]:
+    """The fields among `style` that `shape_class` has."""
+    taken = {each.name for each in fields(shape_class)}
+    return {name: value for name, value in style.items() if name in taken}
 
 
 def extend_stroke(shape: Shape, point: QPointF, *, constrain: bool = False) -> None:

@@ -54,6 +54,11 @@ _ACTIONS = (
         "how-to guide -- or finish the recording that is running",
     ),
     (
+        "--draw",
+        "draw over the screen, for showing something on a call or in a "
+        "recording -- or stop drawing, if you are",
+    ),
+    (
         "--grab",
         "write a picture of the whole desktop to PATH as a PNG, or to standard "
         "output with no PATH or with -, showing nothing -- for scripts",

@@ -40,9 +40,9 @@ class InkPainter(OverlayPart):
         painter.setClipRect(QRectF(self.window.selection.rect))
         self._paint_committed(painter)
         if ink.pending_callout is not None:
-            # Its body, under the field being typed into: without it the
-            # callout vanished the moment it was drawn.
-            ink.pending_callout.draw(painter)
+            # With the words typed so far: the field they are typed into
+            # shows nothing of its own.
+            ink.text_editor.paint_callout(painter, ink.pending_callout)
         if ink.in_progress is not None:
             _paint_in_progress(painter, ink.in_progress)
         painter.restore()

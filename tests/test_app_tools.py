@@ -383,6 +383,7 @@ class TestMeasuring:
 class TestAskingForOne:
     @pytest.mark.parametrize("flag, tool", [
         ("--copy-text", "text"), ("--measure", "measure"), ("--steps", "steps"),
+        ("--draw", "draw"),
     ])
     def test_a_later_launch_passes_it_on(self, flag, tool):
         state = make_transport_state()

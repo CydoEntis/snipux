@@ -931,6 +931,22 @@ class TestOpeningToolPersistence:
         assert setup_desktop.load_opening_tool(tmp_path) == "text"
 
 
+class TestLastStamp:
+    def test_with_none_picked_yet_it_is_the_check_mark(self, tmp_path):
+        assert setup_desktop.load_last_stamp(tmp_path) == "check"
+
+    def test_the_one_picked_is_kept(self, tmp_path):
+        assert setup_desktop.save_last_stamp("todo", tmp_path)
+
+        assert setup_desktop.load_last_stamp(tmp_path) == "todo"
+
+    @pytest.mark.parametrize("stored", ["smiley", 3, None, ["check"]])
+    def test_a_stamp_there_is_not_is_the_check_mark(self, tmp_path, stored):
+        store.write("last_stamp", stored, tmp_path)
+
+        assert setup_desktop.load_last_stamp(tmp_path) == "check"
+
+
 class TestStyleDefaultsPersistence:
     """The default ink and each tool's own defaults, from Settings ->
     Annotation."""
@@ -995,14 +1011,14 @@ class TestAFileEditedByHand:
         "after_capture", "bar_position", "default_ink", "default_tool",
         "editor_sidebar", "filename_pattern", "hide_sensitive",
         "hints_enabled", "instant_saves", "integration_revision",
-        "integration_target", "last_region", "last_tool", "recent_captures",
+        "integration_target", "last_region", "last_stamp", "last_tool", "recent_captures",
         "recording_after", "recording_audio", "recording_clicks", "recording_draw_cursor",
-        "recording_keys",
+        "recording_keys", "recording_camera", "camera_bubble_size", "camera_mirror",
         "recording_filename_pattern", "recording_folder",
         "recording_frame_rate", "remember_tool", "reuse_last_region",
         "save_folder", "setup_complete", "shortcut", "tool_defaults",
         "tray_toggles", "update_checked_on", "updating_to", "history_shortcut", "recents_style", "accent", "backdrop",
-        "text_shortcut", "measure_shortcut", "steps_shortcut", "watermark_backing",
+        "text_shortcut", "measure_shortcut", "steps_shortcut", "draw_shortcut", "watermark_backing",
         "watermark_color", "watermark_font", "watermark_image",
         "watermark_kind", "watermark_text",
     )

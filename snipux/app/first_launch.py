@@ -8,9 +8,10 @@ from typing import Callable
 from snipux import platform, setup_desktop
 
 
-def set_up_once(say: Callable[[str], None]) -> None:
+def set_up_once(say: Callable[[str], None]) -> bool:
     """Install desktop integration the first time this process is ever the
-    resident instance.
+    resident instance. True when this was that first time -- the one launch
+    the tour opens by itself on, so it is not shown again after an update.
 
     `setup_desktop.load_setup_complete()` is the record that it ran at
     all, and `load_integration_target()` is the record of *which build
@@ -29,7 +30,7 @@ def set_up_once(say: Callable[[str], None]) -> None:
     """
     if setup_desktop.load_setup_complete():
         _repoint_if_stale(say)
-        return
+        return False
 
     try:
         done = platform.current.install_desktop_integration() == 0
@@ -39,7 +40,7 @@ def set_up_once(say: Callable[[str], None]) -> None:
         # --setup once real support lands on this platform.
         setup_desktop.save_setup_complete(True)
         say(str(exc))
-        return
+        return True
 
     # Recorded even when it was not done, or this would be said at every
     # launch from a checkout. No target is, so a launch that does find one
@@ -50,9 +51,10 @@ def set_up_once(say: Callable[[str], None]) -> None:
             "Snipux could not add itself to the app menu or to what starts "
             "at login. Run `snipux --setup` to see why."
         )
-        return
+        return True
     _record_integration(integration_target())
     _announce(say)
+    return True
 
 
 def integration_target() -> str:

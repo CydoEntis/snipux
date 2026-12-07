@@ -35,12 +35,13 @@ class Ink(OverlayPart):
         # Marks and the field's host are in the same space here, so it
         # needs no mapping.
         self.text_editor = TextLabelEditor(window, self.store)
+        self.text_editor.changed.connect(window.update)
         # The mark a drag is building. Never while a handle is being
         # dragged: one press starts one or the other.
         self.in_progress: Shape | None = None
         # A callout whose drag is done and whose text is being typed: not a
-        # mark until the label editor commits, and painted from here until
-        # then.
+        # mark until the label editor commits words into it, and painted by
+        # the editor until then.
         self.pending_callout: Callout | None = None
         # For the whole of an eraser press, so it can be swept.
         self.erasing = False
@@ -50,8 +51,8 @@ class Ink(OverlayPart):
         self.auto_boxes: list[Shape] = []
 
     def reset(self) -> None:
-        """A new frame: nothing drawn on the old one is kept. The label goes
-        first: a callout being typed is added by abandoning it."""
+        """A new frame: nothing drawn on the old one is kept, nor any label or
+        callout still being typed."""
         self.text_editor.abandon()
         self.in_progress = None
         self.erasing = False
@@ -174,6 +175,7 @@ class Ink(OverlayPart):
             blur_strength=style.strength,
             fill=style.fill,
             dash=style.dash,
+            stamp=style.stamp,
         )
         if self.in_progress is not None:
             window.update()  # something to show from the very first pixel
@@ -190,16 +192,17 @@ class Ink(OverlayPart):
         self.text_editor.begin(pos, colour, self.window.tools.styles.of("text").size)
 
     def start_callout_text_entry(self, shape: Callout) -> None:
-        """Open the label editor over a just-dragged callout's body.
+        """Type into a just-dragged callout's body.
 
         `shape` is not in the mark store yet: committing adds it, once, with
         its text baked in, so undo removes body, tail and text together.
         """
         self.text_editor.begin(
-            shape.body_rect().topLeft(),
+            shape.text_rect().topLeft(),
             shape.colour,
             shape.stroke_width,
             on_commit=self._commit_callout,
+            unseen=True,
         )
         # After `begin`, which commits whatever label was open before it --
         # another callout, as likely as not.
@@ -207,12 +210,17 @@ class Ink(OverlayPart):
         self.window.update()
 
     def _commit_callout(self, text: str) -> None:
+        """Words make it a mark. None, as with a Text label, leave nothing."""
         shape, self.pending_callout = self.pending_callout, None
-        if shape is not None:
+        if shape is not None and text:
             self.add(replace(shape, text=text))
+        else:
+            self.window.update()
 
     def end_stroke(self) -> None:
-        """Commit the stroke as it stands, or drop one too small to mean."""
+        """Commit the stroke as it stands, or drop one too small to mean. A
+        callout is not a mark until it has words: see
+        `start_callout_text_entry`."""
         window = self.window
         shape, self.in_progress = self.in_progress, None
         if shape is None:

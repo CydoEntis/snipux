@@ -764,6 +764,23 @@ class TestReportAProblem:
         assert window.nav.report_button.isHidden()
 
 
+class TestShowTheTour:
+    def test_a_click_is_handed_to_the_controller(self, tmp_path):
+        clicks = []
+        window = SettingsWindow(config_dir=tmp_path, on_show_tour=lambda: clicks.append(1))
+
+        assert window.nav.tour_button.text() == "Show the tour"
+        assert not window.nav.tour_button.isHidden()
+        window.nav.tour_button.click()
+
+        assert clicks == [1]
+
+    def test_with_no_controller_it_is_not_offered(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+
+        assert window.nav.tour_button.isHidden()
+
+
 class TestReachableWithoutAMouseOrAScreen:
     """What a screen reader says and what Tab reaches."""
 

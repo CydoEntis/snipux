@@ -5,14 +5,23 @@ Not in `snipux.marks`: that is the model, and this drives a `QLineEdit`.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QPointF, Qt
+from PyQt6.QtCore import QObject, QPointF, Qt, pyqtSignal
+from PyQt6.QtGui import QColor, QPainter, QPen
 from PyQt6.QtWidgets import QLineEdit
 
 from snipux import design
 from snipux.marks import MarkStore
-from snipux.shapes import Text
+from snipux.shapes import Callout, Text
+
+# A callout's words are painted by the callout itself, so the field it is
+# typed into shows nothing of its own -- see `TextLabelEditor.begin`.
+_UNSEEN_STYLE = (
+    "QLineEdit { background: transparent; border: none; color: transparent;"
+    " selection-background-color: transparent; selection-color: transparent; }"
+)
 
 
 def _label_style() -> str:
@@ -81,6 +90,10 @@ class TextLabelEditor(QObject):
     mapping for the review window, whose marks live in image coordinates.
     """
 
+    # The field's words, caret or selection moved: a callout being typed
+    # into is painted from them.
+    changed = pyqtSignal()
+
     def __init__(self, host, store: MarkStore, to_document=None):
         # Parented to the host, and deliberately keeping no Python
         # reference back to it. `self._host = host` would close a reference
@@ -119,6 +132,7 @@ class TextLabelEditor(QObject):
         on_commit: "Callable[[str], None] | None" = None,
         on_abandon: "Callable[[], None] | None" = None,
         text: str = "",
+        unseen: bool = False,
     ) -> None:
         """Open a label at `point` (host coordinates), seeded with `text`
         and focused for immediate typing.
@@ -132,14 +146,13 @@ class TextLabelEditor(QObject):
         field, so nothing else would force the `editingFinished` the commit
         hangs off, and the previous label would be lost.
 
-        `on_commit`, when given, replaces the default "add a `Text` mark"
-        behaviour: `commit()` below calls it with whatever was typed --
-        empty included -- instead of touching `self._store` itself.
-        `Callout` reuses this (`OverlayWindow._start_callout_text_entry`,
-        and `ImageCanvas`'s own twin in review) so that typing into a
-        mark that already carries its own body and tail finishes that one
-        mark, rather than committing a second, separate one the way a bare
-        `Text` label would.
+        `on_commit`, when given, is handed whatever was typed -- empty
+        included -- in place of adding a `Text` mark: a callout's words
+        finish the one mark its drag began, not a second one.
+
+        `unseen` is for a callout: the field takes the keys but shows
+        nothing, and the host paints the callout from it (`paint_callout`),
+        so the body wraps and grows round the words as they are typed.
         """
         if self._field is not None:
             self.commit()
@@ -156,6 +169,16 @@ class TextLabelEditor(QObject):
         if text:
             field.insert(text)
             field.selectAll()
+        self._show_field(field, point, unseen)
+
+    def _show_field(self, field: "LabelLineEdit", point: QPointF, unseen: bool) -> None:
+        field.setStyleSheet(_UNSEEN_STYLE if unseen else _label_style())
+        # An unseen field must not take the clicks meant for the picture.
+        field.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, unseen)
+        if unseen:
+            field.resize(1, 1)
+        else:
+            field.adjustSize()
         field.move(point.toPoint())
         field.show()
         field.setFocus()
@@ -163,12 +186,14 @@ class TextLabelEditor(QObject):
     def _ensure_field(self) -> "LabelLineEdit":
         if self._field is None:
             self._field = LabelLineEdit(self.parent())
-            self._field.setStyleSheet(_label_style())
             # Grey hint text, not a seeded value -- `commit`'s own emptiness
             # guard is what makes a label nobody typed into cost nothing.
             self._field.setPlaceholderText("Label")
             self._field.hide()
             self._field.editingFinished.connect(self.commit)
+            self._field.textChanged.connect(self.changed)
+            self._field.cursorPositionChanged.connect(self.changed)
+            self._field.selectionChanged.connect(self.changed)
         return self._field
 
     def commit(self) -> None:
@@ -231,3 +256,22 @@ class TextLabelEditor(QObject):
             on_abandon()
         elif on_commit is not None:
             on_commit("")
+
+    def paint_callout(self, painter: QPainter, shape: Callout) -> None:
+        """`shape` with the words typed so far, the selection and the caret,
+        in `shape`'s own space -- whatever `painter` is set up to draw in.
+        """
+        field = self._field
+        live = replace(shape, text=field.text() if field is not None else "")
+        live.draw(painter)
+        if not self.is_active():
+            return
+        if field.hasSelectedText():
+            for rect in live.selection_rects(field.selectionStart(), field.selectionEnd()):
+                painter.fillRect(rect, QColor(255, 255, 255, 56))
+        pen = QPen(live.colour)
+        # Cosmetic: a caret at the screen's width at any zoom.
+        pen.setCosmetic(True)
+        pen.setWidthF(2.0)
+        painter.setPen(pen)
+        painter.drawLine(live.caret_line(field.cursorPosition()))

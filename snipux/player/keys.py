@@ -68,6 +68,9 @@ def _close_what_is_open(window: PlayerWindow, key: int) -> bool:
     if window.menus.is_open():
         window.menus.close()
         return True
+    if window.hiding.busy and not window.canvas.labels.is_active():
+        window.hiding.toggle()
+        return True
     if window.trimming.is_cutting() and window.canvas.is_selecting():
         window.trimming.cancel_cut()
         return True

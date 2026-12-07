@@ -6,6 +6,14 @@ the real location. Nothing here builds a window or knows which desktop this is.
 """
 
 from .backdrop import load_backdrop, save_backdrop
+from .camera import (
+    load_camera_bubble_size,
+    load_camera_mirror,
+    load_recording_camera,
+    save_camera_bubble_size,
+    save_camera_mirror,
+    save_recording_camera,
+)
 from .capture import (
     load_after_capture,
     load_instant_saves,
@@ -128,9 +136,11 @@ from .store import (
     config_path,
 )
 from .tool_shortcuts import (
+    load_draw_shortcut,
     load_measure_shortcut,
     load_steps_shortcut,
     load_text_shortcut,
+    save_draw_shortcut,
     save_measure_shortcut,
     save_steps_shortcut,
     save_text_shortcut,
@@ -139,12 +149,14 @@ from .tools import (
     clean_tool_defaults,
     load_default_ink,
     load_default_tool,
+    load_last_stamp,
     load_opening_tool,
     load_remember_tool,
     load_style_defaults,
     load_tool_defaults,
     save_default_ink,
     save_default_tool,
+    save_last_stamp,
     save_last_tool,
     save_remember_tool,
     save_tool_defaults,

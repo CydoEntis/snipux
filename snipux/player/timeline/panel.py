@@ -88,9 +88,11 @@ class TimelinePanel(QWidget):
         self.close_up_button.setToolTip("Closer to a part of the picture, from here")
         self.clicks_button = _ClicksButton("Clicks…")
         self.clicks_button.setToolTip("Zoom in on what you clicked, or show it")
+        self.hide_button = RowButton("Hide sensitive", fits="Stop checking")
         return (
             self.mark_in_button, self.mark_out_button, self.cut_button,
             self.shorten_button, self.close_up_button, self.clicks_button,
+            self.hide_button,
             self.reset_button,
         )
 
