@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import QStackedLayout, QWidget
 from .. import output, platform
 from .actions import Action
 from .combining import CombinePage, Picked, PickedBar
+from .comparing import ComparePage
 from .dragging import drag_out
 from .entries import Entry, file_of, is_recording, newest_first
 from .line import Line
@@ -36,6 +37,7 @@ class RecentsOverlay(QWidget):
 
     acted = pyqtSignal(object, object)      # an Action, an Entry
     joined = pyqtSignal(object, QImage)     # Action.COPY or Action.EDIT
+    compared = pyqtSignal(object, QImage)   # Action.COPY or Action.EDIT
 
     def __init__(
         self,
@@ -78,6 +80,7 @@ class RecentsOverlay(QWidget):
         self.search.left.connect(self._to_the_cards)
         self.bar = PickedBar(self)
         self.bar.joining.connect(self._join)
+        self.bar.comparing.connect(self._compare)
         self.bar.cleared.connect(self._clear_picked)
         self.rail.carry(self.search, self.bar)
         self.viewer = Viewer(self)
@@ -86,10 +89,14 @@ class RecentsOverlay(QWidget):
         self.combining = CombinePage(self)
         self.combining.acted.connect(self.joined)
         self.combining.left.connect(self.back)
+        self.comparing = ComparePage(self)
+        self.comparing.acted.connect(self.compared)
+        self.comparing.left.connect(self.back)
         self._stack = QStackedLayout(self)
         self._stack.addWidget(self.rail)
         self._stack.addWidget(self.viewer)
         self._stack.addWidget(self.combining)
+        self._stack.addWidget(self.comparing)
         self._posters = Posters(self)
         self._posters.made.connect(self._show_poster)
 
@@ -156,7 +163,7 @@ class RecentsOverlay(QWidget):
         self.rail.show_picked(picks)
         self.bar.show_count(len(picks))
         self.rail.place_carried()
-        if self.is_combining and len(picks) < 2:
+        if (self.is_combining and len(picks) < 2) or (self.is_comparing and len(picks) != 2):
             self.back()
 
     def _join(self) -> None:
@@ -168,6 +175,25 @@ class RecentsOverlay(QWidget):
     @property
     def is_combining(self) -> bool:
         return self._stack.currentWidget() is self.combining
+
+    # -- comparing two -----------------------------------------------------
+
+    def _compare(self) -> None:
+        if len(self._picked.entries) != 2:
+            return
+        self.comparing.compare(self._picked.entries)
+        self._stack.setCurrentWidget(self.comparing)
+        self.setFocus()
+        self.update()
+
+    @property
+    def is_comparing(self) -> bool:
+        return self._stack.currentWidget() is self.comparing
+
+    @property
+    def _is_making(self) -> bool:
+        """Showing what several of them make, where keys for one mean nothing."""
+        return self.is_combining or self.is_comparing
 
     # -- posters -----------------------------------------------------------
 
@@ -198,6 +224,7 @@ class RecentsOverlay(QWidget):
         self.update()
 
     def back(self) -> None:
+        self.comparing.stop()
         self._stack.setCurrentWidget(self.rail)
         self.update()
         if self.viewer.entry is not None:
@@ -210,7 +237,7 @@ class RecentsOverlay(QWidget):
 
     def _step(self, by: int) -> None:
         place = self._place()
-        if self.is_combining:
+        if self._is_making:
             return
         if place is None:
             self.rail.step(by)
@@ -218,7 +245,7 @@ class RecentsOverlay(QWidget):
             self.look_at(self._entries[place + by])
 
     def _current(self) -> Entry | None:
-        if self.is_combining:
+        if self._is_making:
             return None
         return self.viewer.entry if self.is_looking else self.rail.current()
 
@@ -233,6 +260,8 @@ class RecentsOverlay(QWidget):
     def _copy(self) -> None:
         if self.is_combining:
             self.combining.copy()
+        elif self.is_comparing:
+            self.comparing.copy()
         else:
             self._act(Action.COPY)
 
@@ -290,7 +319,7 @@ class RecentsOverlay(QWidget):
         return sip.isdeleted(self)
 
     def _leave(self) -> None:
-        if self.is_looking or self.is_combining:
+        if self.is_looking or self._is_making:
             self.back()
         elif self._picked.entries:
             self._clear_picked()
@@ -339,6 +368,7 @@ class RecentsOverlay(QWidget):
             return
         self._posters.stop()
         self._words.stop()
+        self.comparing.stop()
         super().closeEvent(event)
 
     def paintEvent(self, event) -> None:
