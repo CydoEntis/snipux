@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
-from ....i18n import tr
+from .... import setup_desktop
+from ....design import tokens
+from ....i18n import ENGLISH, LANGUAGES, SYSTEM, tr
+from ... import kit
 from ...page import Page
+from .recents import recents_cards
+from .startup import StartupCard
 
 
 class GeneralPage(Page):
@@ -21,4 +26,48 @@ class GeneralPage(Page):
     )
 
     def build(self) -> None:
-        pass
+        self.startup = StartupCard(self)
+        self.section(tr("Startup"), self.startup)
+        self._build_recents()
+        self.section(tr("Appearance"), kit.Card(self._accent_row(), self._language_row()))
+
+    def _build_recents(self) -> None:
+        intro = kit.description(
+            tr("How the Recents shortcut shows what you copied and saved lately.")
+        )
+        intro.setContentsMargins(4, 0, 0, 0)
+        self.recents = recents_cards(setup_desktop.load_recents_style(self.config_dir))
+        self.bind(self.recents, "recents_style")
+        self.section(tr("Recents"), intro, self.recents)
+
+    def _accent_row(self) -> kit.SettingRow:
+        chosen = setup_desktop.load_accent(self.config_dir)
+        self.accent = kit.Swatches(tokens.ACCENTS, chosen, tr("Accent colour"))
+        self.bind(self.accent, "accent")
+        row = kit.SettingRow(tr("Accent colour"), _accent_note(chosen), self.accent)
+        self.accent.changed.connect(lambda name: row.set_description(_accent_note(name)))
+        self.accent_row = row
+        return row
+
+    def _language_row(self) -> kit.SettingRow:
+        self.language = kit.Dropdown(
+            _language_options(), setup_desktop.load_language(self.config_dir), tr("Language")
+        )
+        self.bind(self.language, "language")
+        return kit.SettingRow(
+            tr("Language"), tr("Applies the next time Snipux starts."), self.language
+        )
+
+
+def _accent_note(chosen: str) -> str:
+    names = {name: label for name, label, _colour in tokens.ACCENTS}
+    return tr(
+        "Used in the overlay and windows Snipux opens. Now: {name}.", name=names[chosen]
+    )
+
+
+def _language_options() -> list[tuple[str, str]]:
+    """Following the system first, then each language by its own name,
+    English last: the one already showing needs finding least."""
+    own_names = [(code, name) for code, name in LANGUAGES.items() if code != ENGLISH]
+    return [(SYSTEM, tr("Same as the system")), *own_names, (ENGLISH, LANGUAGES[ENGLISH])]
