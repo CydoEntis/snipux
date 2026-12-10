@@ -4,7 +4,7 @@ import time
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QRectF
-from PySide6.QtGui import QColor, QGuiApplication, QImage
+from PySide6.QtGui import QDesktopServices, QColor, QGuiApplication, QImage
 
 from snipux import output, platform, setup_desktop
 from snipux.app.notices import Notices
@@ -239,33 +239,43 @@ def carded(qapp, monkeypatch):
 
 
 def offered(card):
-    return [button.tip_text for button in card.buttons]
+    return [button.label for button in card.buttons]
 
 
 def test_a_copy_is_confirmed_by_a_card_and_no_notification(carded, monkeypatch):
     announcement, cards, _, _, tray = carded
     desktop = Desktop(monkeypatch)
 
-    announcement.show(picture(), None, False)
+    announcement.show(picture(), None, False, window="Vault — codes")
     until(lambda: cards.card)
 
-    assert cards.card.title.text == "Copied"
-    assert offered(cards.card) == ["Save a copy", "Edit"]
+    assert cards.card.title.text == "Copied to clipboard"
+    size = picture().size()
+    assert cards.card.detail.text == f"{size.width()} × {size.height()} · Vault — codes"
+    assert cards.card.accessibleName() == (
+        f"Copied to clipboard, {size.width()} by {size.height()}"
+    )
+    assert offered(cards.card) == ["Save", "Edit"]
     assert desktop.shown == [] and tray.messages == []
 
 
-@pytest.mark.parametrize("copied", [False, True])
-def test_a_save_has_a_card_that_says_saved(carded, tmp_path, copied):
+@pytest.mark.parametrize("copied, title, buttons", [
+    (False, "Saved", ["Copy", "Edit"]),
+    (True, "Copied and saved", ["Open folder", "Edit"]),
+])
+def test_a_save_has_a_card_that_says_where(carded, tmp_path, copied, title, buttons):
     announcement, cards, _, _, _ = carded
+    path = saved(tmp_path)
 
-    announcement.show(picture(), saved(tmp_path), copied)
+    announcement.show(picture(), path, copied)
     until(lambda: cards.card)
 
-    assert cards.card.title.text == "Saved"
-    assert offered(cards.card) == ["Copy", "Edit"]
+    assert cards.card.title.text == title
+    assert cards.card.detail.text.endswith(path.name)
+    assert offered(cards.card) == buttons
 
 
-def test_save_a_copy_from_the_card(carded, tmp_path):
+def test_save_changes_the_card_in_place(carded, tmp_path):
     announcement, cards, _, saves, tray = carded
     setup_desktop.save_save_folder(tmp_path / "snips")
     announcement.show(picture(), None, False)
@@ -273,11 +283,30 @@ def test_save_a_copy_from_the_card(carded, tmp_path):
     card = cards.card
 
     card.buttons[0].click()
-    until(lambda: card.title.text == "Saved")
+    until(lambda: card.title.text == "Copied and saved")
 
     (path,) = (tmp_path / "snips").iterdir()
     assert saves.did == [("add", path)]
+    assert cards.cards == [card]
+    assert card.detail.text.endswith(path.name)
+    assert offered(card) == ["Open folder", "Edit"]
     assert tray.messages == []
+
+
+def test_open_folder_from_the_card(carded, tmp_path, monkeypatch):
+    announcement, cards, _, _, _ = carded
+    opened = []
+    monkeypatch.setattr(
+        QDesktopServices, "openUrl",
+        staticmethod(lambda url: opened.append(url.toLocalFile())),
+    )
+    path = saved(tmp_path)
+    announcement.show(picture(), path, True)
+    until(lambda: cards.card)
+
+    cards.card.buttons[0].click()
+
+    assert opened == [str(path.parent)] and cards.card is None
 
 
 def test_copy_from_the_card_of_a_saved_snip(carded, tmp_path):
@@ -291,7 +320,7 @@ def test_copy_from_the_card_of_a_saved_snip(carded, tmp_path):
     cards.card.buttons[0].click()
 
     assert QGuiApplication.clipboard().image().size() == picture().size()
-    assert cards.card.title.text == "Copied"
+    assert cards.card.title.text == "Copied and saved"
 
 
 @pytest.mark.parametrize("file, did", [(False, "edit picture"), (True, "edit file")])
@@ -303,18 +332,18 @@ def test_edit_from_the_card(carded, tmp_path, file, did):
     cards.card.buttons[1].click()
 
     assert [what for what, _ in editors.did] == [did]
-    assert cards.card.title.text == "Opened in Edit"
+    assert cards.card is None
 
 
-def test_the_thumbnail_of_a_saved_snip_opens_the_file(carded, tmp_path):
-    announcement, cards, _, saves, _ = carded
+def test_the_thumbnail_of_a_saved_snip_opens_it_in_edit(carded, tmp_path):
+    announcement, cards, editors, _, _ = carded
     path = saved(tmp_path)
     announcement.show(picture(), path, False)
     until(lambda: cards.card)
 
     cards.card.thumbnail.click()
 
-    assert saves.did == [("open", path)]
+    assert editors.did == [("edit file", path)]
 
 
 def test_a_snip_opened_in_edit_has_a_card_with_nothing_to_press(carded):

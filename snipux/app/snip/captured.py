@@ -61,7 +61,7 @@ class CapturedSnips:
     def make_way(self) -> None:
         """Something is about to read the screen: no card may be in it."""
         if self._cards is not None:
-            self._cards.close()
+            self._cards.tuck()
 
     def on_captured(
         self, image, path, *, outcome: str | None = None, save_error: str | None = None,
@@ -106,7 +106,9 @@ class CapturedSnips:
         if opening_review:
             self._open_in_edit(image, path, failed=save_error is not None)
         else:
-            self._announcement.show(image, path, copied, self._taken_from)
+            self._announcement.show(
+                image, path, copied, self._taken_from, self._window_name
+            )
 
     def _list_in_recents(self, image, path: Path | None) -> None:
         """A saved snip goes on the recent list; either way Recents is told

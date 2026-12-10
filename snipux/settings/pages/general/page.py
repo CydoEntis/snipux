@@ -7,6 +7,7 @@ from ....design import tokens
 from ....i18n import ENGLISH, LANGUAGES, SYSTEM, tr
 from ... import kit
 from ...page import Page
+from .corner import corner_row
 from .recents import recents_cards
 from .startup import StartupCard
 
@@ -21,6 +22,7 @@ class GeneralPage(Page):
         tr("Show a tray icon"),
         tr("Recent saves in the tray menu"),
         tr("Copied and Saved notifications"),
+        tr("Where the capture card shows"),
         tr("Check for updates automatically"),
         tr("Recents: clothesline, stack or grid"),
         tr("Accent colour"),
@@ -41,13 +43,14 @@ class GeneralPage(Page):
             setup_desktop.load_confirmations(self.config_dir),
         )
         self.bind(self.confirmations, "confirmations")
+        self.card_corner = corner_row(self)
         self.check_updates = kit.ToggleRow(
             tr("Check for updates automatically"),
             tr("Asks GitHub once a day. Off, “Check for updates” in the tray still works."),
             setup_desktop.load_check_updates(self.config_dir),
         )
         self.bind(self.check_updates, "check_updates")
-        return kit.Card(self.confirmations, self.check_updates)
+        return kit.Card(self.confirmations, self.card_corner, self.check_updates)
 
     def _build_recents(self) -> None:
         intro = kit.description(

@@ -104,6 +104,7 @@ camera_bubble_size          camera_mirror               language
 copy_on_save                check_updates               confirmations
 screenshot_format           jpeg_quality                recording_delay
 recording_microphone        recording_camera_last       recent_colours
+card_corner
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -114,6 +115,10 @@ of range. Neither touches the clipboard, which is always PNG.
 first is the daily update check only; asking from the tray is unaffected. The
 second is the "Copied" and "Saved" notifications; errors and warnings are
 shown either way.
+
+`card_corner` is where the card that confirms a capture shows: `bottom_right`
+(the default, and what anything unknown reads as), `bottom_left`, `top_right`,
+`top_left`, `bottom_centre` or `top_centre`.
 
 `copy_on_save` is Settings' "Finish with: Both": `true` means a snip that is
 saved is copied to the clipboard as well. It sits beside `after_capture` and

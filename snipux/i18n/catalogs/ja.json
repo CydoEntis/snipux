@@ -499,7 +499,6 @@
  "{month} {day}, {time}": "{month}{day}日 {time}",
  "Copied text": "コピーしたテキスト",
  "Saved": "保存済み",
- "Copied": "コピー済み",
  "Nothing here yet. What you copy or save with Snipux shows up here.": "まだ何もありません。Snipux でコピーや保存したものがここに表示されます。",
  "Reading your recents…": "最近の項目を読み込み中…",
  "Type to search": "入力して検索",
@@ -1138,8 +1137,6 @@
  "Tint": "薄塗り",
  "Opened in Edit": "編集で開きました",
  "Discarded": "破棄しました",
- "Trim": "トリミング",
- "Show in folder": "フォルダーで表示",
  "3 seconds": "3 秒",
  "5 seconds": "5 秒",
  "10 seconds": "10 秒",
@@ -1147,7 +1144,6 @@
  "Mic on": "マイクオン",
  "Webcam off": "Web カメラオフ",
  "Mic off": "マイクオフ",
- "Save a copy": "コピーを保存",
  "Could not save: {problem}. The snip is open in Edit.": "保存できませんでした: {problem}。切り取った画像は編集で開いています。",
  "Auto": "自動",
  "After selecting": "選択後",
@@ -1221,7 +1217,17 @@
  "{n} item": [
   "{n} 件"
  ],
-  "Record this area instead": "代わりにこの範囲を録画",
-  "Take a screenshot instead": "代わりにスクリーンショットを撮る",
-  "Marks are not recorded. Tab brings them back.": "書き込みは録画されません。Tab で戻れます。"
+ "Record this area instead": "代わりにこの範囲を録画",
+ "Take a screenshot instead": "代わりにスクリーンショットを撮る",
+ "Marks are not recorded. Tab brings them back.": "書き込みは録画されません。Tab で戻れます。",
+ "Recording copied": "録画をコピーしました",
+ "Recording saved": "録画を保存しました",
+ "Open folder": "フォルダーを開く",
+ "{title}, {width} by {height}": "{title}、{width} × {height}",
+ "Copied and saved": "コピーして保存しました",
+ "Click to edit · drag into any app": "クリックで編集 · どのアプリにもドラッグできます",
+ "On the monitor you captured. Now: {place}.": "キャプチャした画面に表示します。現在: {place}。",
+ "Where the capture card shows": "キャプチャカードの表示位置",
+ "Bottom centre": "下中央",
+ "Top centre": "上中央"
 }

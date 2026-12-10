@@ -1,17 +1,20 @@
-"""The one card on screen, if there is one."""
+"""The cards there are, and the window they are in while on screen."""
 
 from __future__ import annotations
 
 import gc
+from functools import partial
 from typing import Callable
 
 from PySide6.QtCore import QEventLoop, QRectF, QTimer
 from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
+from snipux.rail import motion
 
 from .card import ResultCard
 from .content import CardContent
+from .deck import MOST, Deck
 
 
 class ResultCards:
@@ -26,7 +29,18 @@ class ResultCards:
     ):
         self._usable_area = usable_area
         self._blocked = blocked
-        self.card: ResultCard | None = None
+        # Oldest first.
+        self.cards: list[ResultCard] = []
+        self.deck: Deck | None = None
+
+    @property
+    def card(self) -> ResultCard | None:
+        """The newest."""
+        return self.cards[-1] if self.cards else None
+
+    @property
+    def on_screen(self) -> bool:
+        return self.deck is not None and self.deck.isVisible()
 
     def available(self) -> bool:
         """Whether a card is how a capture is confirmed just now. Where it is
@@ -38,31 +52,81 @@ class ResultCards:
         )
 
     def show(self, content: CardContent, near: QRectF | None = None) -> ResultCard | None:
-        """Replace whatever card is up. None where one cannot be shown."""
+        """Add a card to the stack, on the monitor `near` is on. None where
+        one cannot be shown."""
         if not self.available():
             return None
         usable = self._usable_area(near)
         if usable is None:
             return None
-        self.close()
-        card = ResultCard(content)
-        if not platform.current.show_result_card(card, card.rect_in(usable)):
-            card.close()
+        deck = self._deck_in(usable, setup_desktop.load_card_corner())
+        if deck is None:
             return None
-        platform.current.exclude_from_capture(card)
-        card.closed.connect(self._forget)
-        self.card = card
-        card.start()
+        card = ResultCard(content)
+        card.closed.connect(partial(self._forget, card))
+        self.cards.append(card)
+        while len(self.cards) > MOST:
+            self.cards[0].close()
+        deck.hold(self.cards)
+        deck.enter(card)
         return card
 
-    def close(self) -> None:
+    def tuck(self) -> None:
         """Off the screen before this returns, as far as Qt can say: the
-        next thing may be a screenshot."""
-        if self.card is None:
+        next thing may be a screenshot. The cards go on counting, and any
+        with time left come back under the next one."""
+        if self.deck is None:
             return
-        self.card.close()
+        self._drop_deck()
         QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
 
-    def _forget(self) -> None:
-        self.card = None
+    def close(self) -> None:
+        """Be done with all of them, off the screen before this returns."""
+        self.tuck()
+        for card in list(self.cards):
+            card.close()
+
+    def _deck_in(self, usable: QRectF, corner: str) -> Deck | None:
+        """The window up already where it is still in the right place, and a
+        new one otherwise."""
+        deck = Deck(corner)
+        rect = deck.rect_in(usable)
+        if self.on_screen and self.deck.corner == corner and self.deck.placed == rect:
+            return self.deck
+        self._drop_deck()
+        if not platform.current.show_result_card(deck, rect):
+            deck.close()
+            return None
+        platform.current.exclude_from_capture(deck)
+        deck.placed = rect
+        self.deck = deck
+        return deck
+
+    def _drop_deck(self) -> None:
+        deck, self.deck = self.deck, None
+        if deck is not None:
+            deck.release()
+            deck.close()
+            deck.deleteLater()
+
+    def _forget(self, card: ResultCard) -> None:
+        if card not in self.cards:
+            return
+        self.cards.remove(card)
+        deck = self.deck
+        if deck is not None and card in deck.cards:
+            deck.leave(card)
+            deck.hold(self.cards)
+            if not self.cards:
+                self._drop_once_gone(deck)
         QTimer.singleShot(0, gc.collect)
+
+    def _drop_once_gone(self, deck: Deck) -> None:
+        def drop() -> None:
+            if self.deck is deck and not self.cards:
+                self._drop_deck()
+
+        if motion.ENABLED:
+            QTimer.singleShot(deck.exit().ms, drop)
+        else:
+            drop()

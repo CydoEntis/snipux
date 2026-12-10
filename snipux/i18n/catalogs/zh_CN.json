@@ -499,7 +499,6 @@
  "{month} {day}, {time}": "{month}{day}日 {time}",
  "Copied text": "已复制的文字",
  "Saved": "已保存",
- "Copied": "已复制",
  "Nothing here yet. What you copy or save with Snipux shows up here.": "这里还没有内容。你用 Snipux 复制或保存的内容会显示在这里。",
  "Reading your recents…": "正在读取最近项目…",
  "Type to search": "输入以搜索",
@@ -1138,8 +1137,6 @@
  "Tint": "浅色填充",
  "Opened in Edit": "已在编辑中打开",
  "Discarded": "已丢弃",
- "Trim": "剪辑",
- "Show in folder": "在文件夹中显示",
  "3 seconds": "3 秒",
  "5 seconds": "5 秒",
  "10 seconds": "10 秒",
@@ -1147,7 +1144,6 @@
  "Mic on": "麦克风已开启",
  "Webcam off": "摄像头已关闭",
  "Mic off": "麦克风已关闭",
- "Save a copy": "保存副本",
  "Could not save: {problem}. The snip is open in Edit.": "无法保存：{problem}。截图已在编辑中打开。",
  "Auto": "自动",
  "After selecting": "选择后",
@@ -1221,7 +1217,17 @@
  "{n} item": [
   "{n} 项"
  ],
-  "Record this area instead": "改为录制此区域",
-  "Take a screenshot instead": "改为截图",
-  "Marks are not recorded. Tab brings them back.": "标注不会被录制。按 Tab 可返回。"
+ "Record this area instead": "改为录制此区域",
+ "Take a screenshot instead": "改为截图",
+ "Marks are not recorded. Tab brings them back.": "标注不会被录制。按 Tab 可返回。",
+ "Recording copied": "录屏已复制",
+ "Recording saved": "录屏已保存",
+ "Open folder": "打开文件夹",
+ "{title}, {width} by {height}": "{title}，{width} × {height}",
+ "Copied and saved": "已复制并保存",
+ "Click to edit · drag into any app": "点击编辑 · 可拖到任意应用",
+ "On the monitor you captured. Now: {place}.": "显示在截取所在的显示器上。当前：{place}。",
+ "Where the capture card shows": "捕获卡片的显示位置",
+ "Bottom centre": "底部居中",
+ "Top centre": "顶部居中"
 }

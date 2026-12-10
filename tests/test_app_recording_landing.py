@@ -1009,15 +1009,16 @@ class TestTheResultCardAfterARecording:
         return controller, said
 
     def _offered(self, card):
-        return [button.tip_text for button in card.buttons]
+        return [button.label for button in card.buttons]
 
     def test_it_replaces_the_bar_and_the_notice(self, make_controller, monkeypatch):
         controller, said = self._stopped(make_controller, monkeypatch)
 
         card = controller.cards.card
-        assert card.title.text == "Saved"
+        assert card.title.text == "Recording saved"
         assert card.thumbnail.duration == "00:00"
-        assert self._offered(card) == ["Trim", "Copy", "Show in folder", "Discard"]
+        assert card.detail.text == "00:00 · MP4"
+        assert self._offered(card) == ["Copy file", "Open folder", "Discard"]
         assert controller.recording.bar.widget is None
         assert said == []
 
@@ -1025,8 +1026,8 @@ class TestTheResultCardAfterARecording:
         controller, said = self._stopped(make_controller, monkeypatch, "instant")
 
         card = controller.cards.card
-        assert card.title.text == "Copied"
-        assert self._offered(card) == ["Trim", "Copy", "Discard"]
+        assert card.title.text == "Recording copied"
+        assert self._offered(card) == ["Copy file", "Discard"]
         assert said == []
 
     def test_opened_in_edit_offers_nothing(self, make_controller, monkeypatch):
@@ -1054,12 +1055,12 @@ class TestTheResultCardAfterARecording:
         capture = controller.snips._registry.capture
         monkeypatch.setattr(
             controller.snips._registry, "capture",
-            lambda: seen.append(controller.cards.card) or capture(),
+            lambda: seen.append(controller.cards.on_screen) or capture(),
         )
 
         controller.start_capture()
 
-        assert seen == [None]
+        assert seen == [False]
         controller.overlay.window.close()
 
     def test_none_is_shown_over_a_recording(self, make_controller, monkeypatch):

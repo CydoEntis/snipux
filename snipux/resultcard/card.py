@@ -1,106 +1,122 @@
-"""The card: a small window of its own that never takes the keyboard."""
+"""One card: the thumbnail, the two lines, the buttons and the time left."""
 
 from __future__ import annotations
 
 from functools import partial
 
-from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QImage
+from PySide6 import QtGui
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QAccessible, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
-from snipux.i18n import tr
-from snipux.rail import RailButton, Surface, motion
+from snipux.rail import style
 
+from . import look
+from .buttons import ActionButton, ActionRow, Dismiss
 from .content import CardAction, CardContent
-from .parts import Thumbnail, Title
+from .life import Life
+from .parts import Thumbnail
+from .words import Detail, Title
 
 SHOWN_MS = 5000
-AFTER_ACTION_MS = 2500
-EDGE = 20           # between the card and the edges of the usable area
-_SLIDE = motion.SLIDE.dx
-_PAD = 8
-_SPACING = 10
-_RADIUS = 12
-_DISMISS = 28
+AFTER_DONE_MS = 2500
+_BAR_H = 2
+_BAR_OPACITY = 0.55
 
 
 class ResultCard(QWidget):
-    """The window is wider than the card by what the card slides in from:
-    only its content can be animated, since no compositor but Windows' and
-    X11's lets a program move its own window."""
+    """A child of the `Deck` it is shown in. Closing it is how it goes."""
 
     closed = Signal()
 
     def __init__(self, content: CardContent):
         super().__init__(None)
-        self.setWindowFlags(
-            Qt.WindowType.FramelessWindowHint
-            | Qt.WindowType.WindowStaysOnTopHint
-            | Qt.WindowType.Tool
-            | Qt.WindowType.WindowDoesNotAcceptFocus
-        )
-        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
-        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self._content: CardContent | None = content
-        self._left_ms = SHOWN_MS
-        self._hovered = False
-        self.timer = QTimer(self)
-        self.timer.setSingleShot(True)
-        self.timer.timeout.connect(self.close)
-        self._build(content)
-        self.resize(self.surface.width() + _SLIDE, self.surface.height())
-        motion.hold(self.surface, motion.SLIDE)
+        self.setFixedSize(look.WIDTH, look.height())
+        self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.life = Life(self)
+        self.life.expired.connect(self.close)
+        self.life.ticked.connect(self._repaint_bar)
+        self._content: CardContent | None = None
+        self._closed = False
+        self._build()
+        self.show_content(content)
 
-    def _build(self, content: CardContent) -> None:
-        self.surface = Surface(
-            self, ground="card", radius=_RADIUS, padding=_PAD, spacing=_SPACING
-        )
-        self.thumbnail = self.surface.add(Thumbnail(content.picture, content.duration))
+    def _build(self) -> None:
+        self.thumbnail = Thumbnail(self)
+        inset = look.PAD - look.THUMB_ROOM
+        self.thumbnail.move(inset, (self.height() - self.thumbnail.height()) // 2)
         self.thumbnail.clicked.connect(self._open)
-        self.title = self.surface.add(Title(content.title))
-        self.buttons: list[RailButton] = []
-        for action in content.actions:
-            button = self.surface.add(RailButton(action.icon, action.tip))
-            button.clicked.connect(partial(self._run, action))
-            self.buttons.append(button)
-        self.dismiss = self.surface.add(RailButton("close", tr("Dismiss"), size=_DISMISS))
-        self.dismiss.clicked.connect(self.close)
-        self.surface.adjustSize()
-
-    def rect_in(self, usable: QRectF) -> QRect:
-        """Where the window goes for the card to sit bottom-right of
-        `usable` (logical, virtual-desktop)."""
-        card: QSize = self.surface.size()
-        return QRect(
-            round(usable.right()) - EDGE - card.width(),
-            round(usable.bottom()) - EDGE - card.height(),
-            self.width(), self.height(),
+        self.thumbnail.dragged.connect(self._drag)
+        left = look.PAD + look.THUMB_W + look.GAP
+        self.title = Title(self)
+        self.title.move(left, look.PAD + 1)
+        self.detail = Detail(self)
+        self.detail.move(left, self.title.y() + self.title.height() + look.TITLE_GAP)
+        self.actions = ActionRow(self)
+        self.actions.move(left, self.height() - look.PAD - look.BUTTON_H)
+        self.dismiss = Dismiss(self)
+        self.dismiss.move(
+            self.width() - look.DISMISS - look.DISMISS_INSET, look.DISMISS_INSET
         )
+        self.dismiss.clicked.connect(self.close)
+        self.dismiss.hide()
 
-    def start(self) -> None:
-        """Once it is on screen: slide in, and start counting."""
-        motion.appear(self.surface, motion.SLIDE)
-        self._count(SHOWN_MS)
+    @property
+    def buttons(self) -> list[ActionButton]:
+        return self.actions.buttons
+
+    def show_content(self, content: CardContent) -> None:
+        """Say `content`, in place of anything said before, for a full
+        life."""
+        self._content = content
+        self.title.set_text(content.title)
+        self.detail.set_text(content.detail)
+        self.thumbnail.show_picture(
+            content.picture, content.duration,
+            opens=content.on_open is not None, drags=content.drag is not None,
+        )
+        buttons, compact = [], []
+        for action in content.actions:
+            button = ActionButton(action.icon, action.label)
+            button.clicked.connect(partial(self._run, action))
+            buttons.append(button)
+            if action.icon_only:
+                compact.append(button)
+        self.actions.fill(buttons, compact)
+        self.setAccessibleName(content.spoken or content.title)
+        self.life.start(SHOWN_MS)
+        if self.isVisible():
+            self.announce()
 
     def done(self, title: str) -> None:
-        """Something was done with it: say what, offer nothing more, and go
+        """There is nothing left to do with it: say what happened, and go
         shortly."""
         self.title.set_text(title)
-        for button in self.buttons:
-            button.hide()
-            button.setParent(None)
-        self.buttons = []
-        self.surface.adjustSize()
-        self.surface.move(self.width() - _SLIDE - self.surface.width(), 0)
-        self._count(AFTER_ACTION_MS)
+        self.actions.clear()
+        self._content = None
+        self.thumbnail.show_picture(
+            self.thumbnail.picture, self.thumbnail.duration, opens=False, drags=False
+        )
+        self.life.start(AFTER_DONE_MS)
 
     def set_picture(self, picture: QImage) -> None:
         self.thumbnail.set_picture(picture)
 
-    def _count(self, ms: int) -> None:
-        self._left_ms = ms
-        if not self._hovered:
-            self.timer.start(ms)
+    def set_detail(self, text: str) -> None:
+        self.detail.set_text(text)
+
+    def announce(self) -> None:
+        """Tell a screen reader, without interrupting it."""
+        # Qt before 6.8 has no such event.
+        event = getattr(QtGui, "QAccessibleAnnouncementEvent", None)
+        if event is not None and QAccessible.isActive():
+            QAccessible.updateAccessibility(event(self, self.accessibleName()))
+
+    def let_go(self) -> None:
+        """It is going off screen without the pointer having left it."""
+        self.dismiss.hide()
+        if not self._closed:
+            self.life.release()
 
     def _run(self, action: CardAction) -> None:
         action.run(self)
@@ -111,22 +127,56 @@ class ResultCard(QWidget):
             content.on_open()
             self.close()
 
+    def _drag(self) -> None:
+        content = self._content
+        if content is None or content.drag is None:
+            return
+        # It must not time out from under the drag.
+        self.life.hold()
+        content.drag(self.thumbnail)
+        if not self.underMouse():
+            self.life.release()
+
+    def _repaint_bar(self) -> None:
+        self.update(0, self.height() - _BAR_H, self.width(), _BAR_H)
+
     def enterEvent(self, event) -> None:
-        self._hovered = True
-        if self.timer.isActive():
-            # A coarse timer can report more left than it was started with.
-            self._left_ms = min(self._left_ms, self.timer.remainingTime())
-            self.timer.stop()
+        self.life.hold()
+        self.dismiss.show()
         super().enterEvent(event)
 
     def leaveEvent(self, event) -> None:
-        self._hovered = False
-        self.timer.start(self._left_ms)
+        self.let_go()
         super().leaveEvent(event)
 
+    def mousePressEvent(self, event) -> None:
+        event.accept()
+
     def closeEvent(self, event) -> None:
-        self.timer.stop()
+        self._closed = True
+        self.life.stop()
         # The actions hold the picture, full size for one that is in no file.
         self._content = None
         super().closeEvent(event)
         self.closed.emit()
+
+    def paintEvent(self, event) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        painter.setBrush(look.colour("ground"))
+        painter.setPen(QPen(look.colour("ring"), 1))
+        painter.drawRoundedRect(box, look.RADIUS, look.RADIUS)
+        self._paint_time_left(painter)
+        painter.end()
+
+    def _paint_time_left(self, painter: QPainter) -> None:
+        clip = QPainterPath()
+        clip.addRoundedRect(QRectF(self.rect()), look.RADIUS, look.RADIUS)
+        painter.setClipPath(clip)
+        painter.setOpacity(_BAR_OPACITY)
+        painter.fillRect(
+            QRectF(0, self.height() - _BAR_H, self.width() * self.life.share_left(), _BAR_H),
+            style.colour("accent"),
+        )
+

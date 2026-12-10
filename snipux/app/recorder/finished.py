@@ -6,8 +6,8 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSizeF, QTimer, QUrl
-from PySide6.QtGui import QDesktopServices
+from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QImageReader
 
 from snipux import design, history, output
 from snipux.app.editors import EditorWindows
@@ -46,46 +46,56 @@ class TakeCard:
     ) -> bool:
         """`copied` says the file is a temporary one that the clipboard
         points at, so there is no folder worth showing."""
+        title = tr("Recording copied") if copied else tr("Recording saved")
+        picture = history.saved_thumbnail(landed)
+        size = _picture_size(landed)
         content = CardContent(
-            tr("Copied") if copied else tr("Saved"),
-            history.saved_thumbnail(landed),
+            title,
+            picture,
+            detail=_take_detail(landed, elapsed, size),
             duration=elapsed,
             actions=self._actions(landed, copied),
-            on_open=partial(self._saves.open, landed),
+            on_open=partial(self._open, landed),
+            drag=partial(history.drag_out, landed),
+            spoken=f"{title}, {elapsed}",
         )
         card = self._cards.show(content, near)
         if card is None:
             return False
-        if content.picture is None:
-            self._find_a_picture(landed, card)
+        if picture is None:
+            self._find_a_picture(landed, elapsed, card)
         return True
 
     def show_opened(self, landed: Path) -> bool:
         """It went straight to the trim editor."""
         content = CardContent(
-            tr("Opened in Edit"), history.saved_thumbnail(landed), duration=""
+            tr("Opened in Edit"), history.saved_thumbnail(landed),
+            detail=landed.name, duration="",
         )
         return self._cards.show(content) is not None
 
     def _actions(self, landed: Path, copied: bool) -> tuple[CardAction, ...]:
-        actions = []
-        if editor_for(landed) == "video":
-            actions.append(CardAction("trim", tr("Trim"), partial(self._trim, landed)))
-        actions.append(CardAction("copy", tr("Copy"), partial(self._copy, landed)))
+        actions = [CardAction("copy", tr("Copy file"), partial(self._copy, landed))]
         if not copied:
             actions.append(CardAction(
-                "folder", tr("Show in folder"), partial(self._show_folder, landed)
+                "folder", tr("Open folder"), partial(self._show_folder, landed)
             ))
-        actions.append(CardAction("trash", tr("Discard"), partial(self._discard, landed)))
+        actions.append(CardAction(
+            "trash", tr("Discard"), partial(self._discard, landed), icon_only=True
+        ))
         return tuple(actions)
 
-    def _trim(self, landed: Path, card: ResultCard) -> None:
-        self._editors.open_path(landed)
-        card.done(tr("Opened in Edit"))
+    def _open(self, landed: Path) -> None:
+        """To be trimmed. A GIF has no editor here, so it goes to whatever
+        shows one."""
+        if editor_for(landed) == "video":
+            self._editors.open_path(landed)
+        else:
+            self._saves.open(landed)
 
     def _copy(self, landed: Path, card: ResultCard) -> None:
         output.copy_file_to_clipboard(landed)
-        card.done(tr("Copied"))
+        card.close()
 
     def _show_folder(self, landed: Path, card: ResultCard) -> None:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(landed.parent)))
@@ -103,17 +113,23 @@ class TakeCard:
             return
         card.done(tr("Discarded"))
 
-    def _find_a_picture(self, landed: Path, card: ResultCard) -> None:
-        """A recording's first frame takes a moment to decode."""
+    def _find_a_picture(self, landed: Path, elapsed: str, card: ResultCard) -> None:
+        """A recording's first frame takes a moment to decode, and its size
+        is only known then."""
         if self._posters is not None:
             self._posters.stop()
         self._posters = Posters()
 
+        def sized(_path: Path, size: QSize) -> None:
+            if card in self._cards.cards:
+                card.set_detail(_take_detail(landed, elapsed, size))
+
         def made() -> None:
             picture = history.saved_thumbnail(landed)
-            if picture is not None and self._cards.card is card:
+            if picture is not None and card in self._cards.cards:
                 card.set_picture(picture)
 
+        self._posters.sized.connect(sized)
         self._posters.made.connect(made)
         self._posters.make([landed])
 
@@ -234,6 +250,19 @@ class FinishedBar:
             self._linger = None
         self._bar.close()
         self.landed = None
+
+
+def _picture_size(landed: Path) -> QSize | None:
+    """Read from the file's header, which Qt can do for a GIF and not for a
+    video."""
+    size = QImageReader(str(landed)).size()
+    return size if size.isValid() else None
+
+
+def _take_detail(landed: Path, elapsed: str, size: QSize | None) -> str:
+    pixels = "" if size is None else f"{size.width()} × {size.height()}"
+    kind = landed.suffix.lstrip(".").upper()
+    return " · ".join(filter(None, (elapsed, pixels, kind)))
 
 
 def _size_text(path: Path) -> str:

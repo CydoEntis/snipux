@@ -14,6 +14,7 @@ a list of its own.
 from .actions import Action
 from .entries import Entry, file_of, is_recording, picture_of, taken_at, when
 from .catalog import Catalog
+from .dragging import drag_out
 from .overlay import RecentsOverlay
 from .search import WordIndex
 from .thumbnails import (
@@ -24,6 +25,7 @@ from .thumbnails import (
 )
 
 __all__ = [
+    "drag_out",
     "VIDEO_SUFFIXES",
     "Action",
     "Entry",
