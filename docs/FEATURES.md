@@ -32,7 +32,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `later` Scrolling sideways
 - [x] `dev` Copy text, and QR codes, from anywhere on the screen
 - [x] `dev` Measure anything on the screen
-- [x] `dev` Record steps: a picture at each click (Windows, X11) or by hand, as a how-to guide
+- [x] `dev` Record steps: a picture at each click (Windows, X11, Hyprland) or by hand, as a how-to guide
 - [x] `dev` Draw on the live screen, for a call or a recording: pen, highlighter, arrow, box, ellipse; marks fade like a laser pointer, or stay
 
 ## Annotate
@@ -57,7 +57,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 
 - [x] `done` Copy, Save, Open (review window), with the choice remembered
 - [x] `done` Instant saves, filename patterns, save folder
-- [x] `done` Pin a snip on top of the screen (not on Wayland)
+- [x] `done` Pin a snip on top of the screen (on Wayland, Hyprland only)
 - [x] `done` Recent captures in the tray menu
 - [x] `done` Recent copies in the tray: the last copies, in memory only
 - [x] `done` Recents as the clothesline or as a stack the height of the screen
@@ -87,7 +87,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Cut silence: every pause over 1.5 s, cut as one undoable step, with no ffmpeg needed
 - [x] `done` Crop a recording
 - [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
-- [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11), with the clicks and shortcuts shown
+- [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11, Hyprland), with the clicks and shortcuts shown
 - [x] `dev` Hide sensitive in a recording: passwords, keys and card numbers blacked out while they are on screen (Windows; Linux with a system tesseract)
 - [x] `done` Frame rate, cursor and destination settings
 - [x] `done` Land a recording as GIF without opening the player

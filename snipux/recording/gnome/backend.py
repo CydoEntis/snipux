@@ -10,6 +10,7 @@ from PySide6.QtCore import QRectF
 
 from snipux import ffmpeg
 from snipux.i18n import tr
+from snipux.platform import packages
 
 from ..backend import RecordingBackend
 from .pieces import Piece, PieceJoin, parts_error
@@ -60,10 +61,10 @@ class GnomeScreencastBackend(RecordingBackend):
     def pause_unavailable_reason(self) -> str | None:
         if self.can_pause:
             return None
-        return tr(
+        return packages.with_ffmpeg_command(tr(
             "Pausing a recording on Linux needs ffmpeg installed, to join "
             "the pieces when it stops."
-        )
+        ))
 
     # Nothing here is a QObject: jeepney's connection is a plain socket,
     # opened by start() and used by stop() strictly one thread at a time,

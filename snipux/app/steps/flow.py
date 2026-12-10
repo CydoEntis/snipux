@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QPoint, QTimer
-from PySide6.QtGui import QCursor
 
 from snipux import output, platform, setup_desktop
 from snipux.app.notices import Notices
@@ -52,7 +51,7 @@ class StepsFlow:
         if not self.is_running:
             self._start()
         elif self._clicks.sees:
-            self._take(QCursor.pos())
+            self._take(platform.current.pointer_position())
         else:
             self._take_by_hand()
 

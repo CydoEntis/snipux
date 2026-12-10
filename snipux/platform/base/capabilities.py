@@ -5,6 +5,9 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QCursor
+
 from snipux.i18n import tr
 
 from .inputwatch import InputWatch
@@ -113,6 +116,15 @@ class Capabilities(ABC):
     def input_watch_unavailable_reason(self) -> str:
         """Why `watch_input` would answer None; empty where it would not."""
         return tr("Not possible on this system")
+
+    def pointer_position(self) -> QPoint:
+        """Where the pointer is, logical and virtual-desktop."""
+        return QCursor.pos()
+
+    def show_pin(self, widget, rect: QRect) -> None:
+        """Show a pin at `rect` (logical, virtual-desktop). Its own geometry
+        and flags are enough, except where the compositor has to be asked."""
+        widget.show()
 
     def can_pin(self) -> bool:
         """Whether a pin (SNX-83) can be placed at the selection's exact

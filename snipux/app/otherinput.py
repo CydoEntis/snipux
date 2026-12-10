@@ -51,6 +51,10 @@ class OtherInput(QObject):
         if isinstance(each, Pressed):
             self.pressed.emit(each.keys)
             return
+        if each.at is not None:
+            # Whoever knows where it was has left out our own windows too.
+            self.clicked.emit(QPoint(*each.at))
+            return
         at = QCursor.pos()
         # Snipux's own windows are not what is being recorded.
         if QApplication.topLevelAt(at) is None:

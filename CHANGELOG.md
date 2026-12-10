@@ -19,6 +19,12 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Pin works on Hyprland.** A snip can now be kept on top of everything else
+  there too.
+- **Clicks are seen on Hyprland**, so Zoom in on clicks and Record steps work
+  there as they do on X11, shortcut captions included.
+- Where ffmpeg is missing, Snipux now says which command installs it, and the
+  `.deb` installs ffmpeg and tesseract along with itself.
 - **Snipux speaks your language.** Spanish, Brazilian Portuguese, German,
   French, Japanese and Simplified Chinese, as well as English. It follows the
   system's language, or pick one in Settings → Tray & startup → Language; the

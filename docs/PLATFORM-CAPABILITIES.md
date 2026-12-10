@@ -53,13 +53,14 @@ that type nothing are told on, and anything that types is dropped on the spot
 | `gsettings` (`org.gnome.settings-daemon.plugins.media-keys` custom keybindings; `shell`/`mutter`/`desktop.wm` keybindings to find clashes) | binding the three global shortcuts, each in a custom-keybinding slot of its own (`snipux`, `snipux-record`, `snipux-history`), and finding chords that clash | Written by `--setup` and by Save in Settings; undone by `--remove`. The record and recents shortcuts are not bound over a chord GNOME already uses. |
 | Hyprland `bindings.lua` / `hyprland.conf`, `hyprctl` | binding and validating the three global shortcuts on Hyprland | A backed-up, delimited block per shortcut (`snipux shortcut`, `snipux record shortcut`, `snipux clothesline shortcut`) is written by `--setup` and by Save in Settings, and removed exactly by `--remove`; existing bindings are not overwritten. |
 | `/usr/share/omarchy/default/hypr/bindings/*.lua` | finding a chord one of Omarchy's default bindings already holds | Read only, and only on Hyprland with a Lua config. A default the user's own `bindings.lua` releases with `hl.unbind` counts as free. |
-| libX11 `XQueryPointer` / `XQueryKeymap` (`ctypes`), about 60 times a second | clicks and shortcuts in other programs, for Record steps and Zoom in on clicks | Nothing. X11 sessions only, and only during one of those. Wayland shows no program another's input, so steps are taken by hand there. |
+| libX11 `XQueryPointer` / `XQueryKeymap` (`ctypes`), about 60 times a second | clicks and shortcuts in other programs, for Record steps and Zoom in on clicks | Nothing. X11 sessions only, and only during one of those. Wayland shows no program another's input, so except on Hyprland steps are taken by hand there. |
+| Hyprland binds that pass input on (`hyprctl eval`) and its event socket | the same, on Hyprland | Binds mouse buttons and shortcuts, never a key that types by itself; removed when the recording or steps end. |
 | `$XDG_RUNTIME_DIR` (a folder in memory) | a file for what is dragged out of the recents | Nothing. Deleted when Snipux quits; never on disk. |
 | Omarchy's current theme file, `gsettings` accent-color | the accent colour, where Settings says to follow the desktop | Nothing. Read only. |
 | `.desktop` files, autostart, hicolor icons | app launcher and start at login | Written by `--setup`; undone by `--remove`. |
 | `MimeType=` in the editor's `.desktop` file | "Snipux Editor" under "Open With" for images and recordings | Listed; Snipux does not set itself as the default -- nothing writes `mimeapps.list`. But where no default is configured for a type, XDG/GLib may pick the first entry claiming it, and user entries are searched first, so on a bare system Snipux could end up opening that type. Not yet checked: on a bare Hyprland system, run `xdg-mime query default image/png` (and `video/mp4`) after `--setup`. The `.deb` also installs it system-wide. |
 
-Pin is greyed on Wayland: a client cannot place its own window or keep it on
+Pin works on Hyprland, which is asked to float and pin the window. It is greyed on other Wayland desktops: a client cannot place its own window or keep it on
 top there.
 
 The camera bubble works on Wayland, with the same two limits, said in its

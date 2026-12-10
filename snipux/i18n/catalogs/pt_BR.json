@@ -605,6 +605,7 @@
  "This ffmpeg cannot record sound: it needs PulseAudio input and the Opus encoder.": "Este ffmpeg não consegue gravar som: ele precisa de entrada PulseAudio e do codificador Opus.",
  "Settings saved, but the snipux console script could not be found, so the shortcut was not re-bound.": "Configurações salvas, mas o script de console do snipux não foi encontrado, então o atalho não foi registrado de novo.",
  "Install grim to use this": "Instale o grim para usar isto",
+ "Install it with: {command}": "Instale com: {command}",
  "Recording sound on Linux needs ffmpeg installed -- GNOME's screen recorder has no audio of its own.": "Gravar som no Linux exige o ffmpeg instalado — o gravador de tela do GNOME não tem áudio próprio.",
  "Could not install the update ({problem}), so nothing was changed. Download the new AppImage from the Releases page and save it as {path}.": "Não foi possível instalar a atualização ({problem}), então nada foi alterado. Baixe o novo AppImage na página de Releases e salve-o como {path}.",
  "There is not enough free space in {folder} for the update, so nothing was changed. Free some space and pick Update again.": "Não há espaço livre suficiente em {folder} para a atualização, então nada foi alterado. Libere espaço e escolha Atualizar de novo.",

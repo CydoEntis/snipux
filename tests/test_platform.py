@@ -22,6 +22,7 @@ from snipux.platform import (
     darwin,
     linux,
     Platform,
+    packages,
     tesseract_ocr,
     UnimplementedPlatformError,
     windows,
@@ -391,7 +392,7 @@ class TestTextRecognition:
 
     def test_linux_without_tesseract_says_what_to_install(self, monkeypatch):
         monkeypatch.setattr(tesseract_ocr, "find_binary", lambda: None)
-        monkeypatch.setattr(tesseract_ocr, "_manager", "apt")
+        monkeypatch.setattr(packages, "_manager", "apt")
 
         platform_impl = linux.LinuxPlatform()
 

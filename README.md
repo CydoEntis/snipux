@@ -48,7 +48,7 @@ free, on Linux too — and a slightly better one back on Windows.
   you have open and saved lately beside it. Open it from the app menu, or pick
   Snipux under "Open with" for a picture or a recording.
 - **Zoom in on clicks** — a recording zooms in wherever you clicked, in one
-  press *(clicks are seen on Windows and X11; anywhere by hand)*.
+  press *(clicks are seen on Windows, X11 and Hyprland; anywhere by hand)*.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.

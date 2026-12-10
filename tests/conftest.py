@@ -85,7 +85,7 @@ i18n.set_language(i18n.ENGLISH)
 from snipux import ffmpeg
 from snipux.config import store as config_store
 from snipux.marks import session_styles
-from snipux.platform import Platform, linux, tesseract_ocr
+from snipux.platform import Platform, linux, packages, tesseract_ocr
 
 
 @pytest.fixture(autouse=True)
@@ -197,7 +197,7 @@ def _no_system_tesseract():
     """
     real = tesseract_ocr.find_binary
     tesseract_ocr.find_binary = lambda: None
-    tesseract_ocr._manager = None
+    packages._manager = None
     try:
         yield
     finally:

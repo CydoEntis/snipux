@@ -20,6 +20,9 @@ class Button(Enum):
 @dataclass(frozen=True)
 class Clicked:
     button: Button
+    # Logical, virtual-desktop. None where the toolkit can be asked where the
+    # pointer is, which a Wayland client cannot.
+    at: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True)

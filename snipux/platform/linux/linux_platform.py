@@ -26,15 +26,15 @@ from PySide6.QtGui import QGuiApplication
 from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
 from snipux.i18n import tr
 
-from . import accent, certificates, dragged_files, input_watch, notifications, session, x11
-from .. import linux_appimage, tesseract_ocr
+from . import accent, certificates, dragged_files, notifications, session, x11
+from .. import linux_appimage, packages, tesseract_ocr
 from ..base import Platform
-from ..base.inputwatch import InputWatch
 from .hyprland import own_windows, recording_windows
 from .hyprland.keep_maximised import MaximisedWindows
 from .hyprland.monitors import Monitors
 from .hyprland.overlay_focus import OverlayFocus
 from .hyprland.overlay_rules import OverlayRules
+from .over_others import OverOtherPrograms
 
 # Type-only: the capture and recording packages import this package at their
 # top, so a name imported out of either here could still be undefined when
@@ -61,7 +61,7 @@ def _bind_optional(action: setup_desktop.ShortcutAction, shortcut: str | None) -
     return setup_desktop.bind_linux_shortcut(exec_path, shortcut, action=action)
 
 
-class LinuxPlatform(Platform):
+class LinuxPlatform(OverOtherPrograms, Platform):
     def __init__(self):
         super().__init__()
         self._monitors = Monitors()
@@ -391,35 +391,6 @@ class LinuxPlatform(Platform):
             and setup_desktop.is_hyprland_session()
         )
 
-    def watch_input(self) -> InputWatch | None:
-        if self.input_watch_unavailable_reason():
-            return None
-        try:
-            return input_watch.X11InputWatch()
-        except OSError as problem:
-            log.note(f"Note: clicks cannot be seen: {problem}")
-            return None
-
-    def input_watch_unavailable_reason(self) -> str:
-        if session.on_x11():
-            return ""
-        return tr("Wayland does not let a program see clicks in others")
-
-    def can_pin(self) -> bool:
-        """True under X11, where an ordinary window can be placed at a
-        given rect and asked to stay on top -- the recording bar already
-        relies on the second half of that (`flowbars`,
-        `WindowStaysOnTopHint`). False under Wayland: a Wayland client can
-        neither place its own window nor ask to stay on top, so a pin there
-        could meet neither of Pin's own acceptance criteria.
-        """
-        return capture.detect_session_type() == "x11"
-
-    def pin_unavailable_reason(self) -> str:
-        if self.can_pin():
-            return ""
-        return tr("Wayland doesn't let an app place its own window or keep it on top.")
-
     def follows_scrolling(self) -> bool:
         """True under X11 and, with grim, on Hyprland. Elsewhere on Wayland
         a grab goes through the portal, which may ask, flash or take a
@@ -469,10 +440,10 @@ class LinuxPlatform(Platform):
             return ""
         capabilities = ffmpeg.probe()
         if capabilities is None:
-            return tr(
+            return packages.with_ffmpeg_command(tr(
                 "Recording sound on Linux needs ffmpeg installed -- GNOME's "
                 "screen recorder has no audio of its own."
-            )
+            ))
         if capabilities.records_sound:
             return ""
         return tr(
