@@ -623,12 +623,11 @@ selection you'd have screenshotted becomes the thing that gets filmed. Region,
 Window and Full screen all record.
 
 Committing a selection **arms** a recording rather than starting one, so you can
-still reframe it with the handles. One pill carries the whole thing and its
-button always names what a click does — **Record**, then "Starting in 3"
-during a delay, then the running clock and **Stop** — sitting top-centre of the
-monitor being recorded, moving out of the way only when the recording covers
-that strip. An optional 3s / 5s / 10s delay shows as a countdown numeral inside
-the region.
+still reframe it with the handles. A row under it switches the microphone (`M`),
+the computer's sound (`A`), the webcam (`W`), the pointer and a 3s / 5s / 10s
+delay, and ends in **Record** (`Enter`). A delay counts down inside the region;
+`Esc` goes back. While it records, a small bar shows the time and the
+microphone's level, with Pause, Stop and Discard.
 
 <p align="center">
   <img src="docs/screenshots/record.png" width="900"
@@ -749,30 +748,32 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
 | Key | Tool | What it does |
 |-----|------|--------------|
+| `V` | Select | Click a mark to move, resize, restyle or delete it |
 | `P` | Pen | Drag to draw freehand |
 | `H` | Highlighter | Sweep over the text that matters and it snaps to the lines, one band per line. Its style button switches it to freehand |
+| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Arrow (`A`), Straight line (`L`) and Callout |
 | `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
-| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
-| `S` | Step | Click to drop the next numbered marker |
-| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it. Click its button again to choose which |
+| `Shift+C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
+| `N` | Numbers | Click to drop the next numbered marker |
+| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it |
 | `T` | Text | Click, then type into the label |
-| `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
-| `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
-| | Pixelate | The same, in blocks |
-| | Blackout | Covers it completely: nothing underneath is left to recover |
-| | Spotlight | Dims everything except what you drag over |
+| `B` | Blur | Drag over anything private to obscure it. Press again for Pixelate, Blackout (nothing underneath is left to recover) and Spotlight (dims everything else) |
+| `X` | Eraser | Click a mark to remove it |
+| `C` | — | Colour and width |
 | `I` | Eyedropper | Click a pixel to copy its colour as hex, or Shift+click for `rgb(…)` |
-| `E` | Eraser | Click a mark to remove it |
-| `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
-| `Enter` | — | Copy the annotated snip to the clipboard and close the overlay |
-| `Esc` | — | First press discards all ink and leaves the overlay open; press again (once there's nothing left to discard) to close without capturing |
+| `Ctrl+H` / `Ctrl+Backspace` | — | Hide the marks / clear them all |
+| `Ctrl+C` / `Ctrl+S` / `E` | — | Copy / save / open in the editor |
+| `Enter` | — | Finish the way the green button says |
+| `Tab` | — | Switch the selection between screenshot and video |
+| `Space` | — | Open the capture-mode menu |
+| `Esc` | — | Close the open menu, or let go of a selected mark; otherwise close without capturing |
 | `?` | — | Toggle the on-screen shortcut hint bar |
 
-Colour and stroke width are chosen from the tray that appears once a drawing
-tool is selected — the eraser has none. Tool shortcuts and `Enter` are
-suppressed while a text label or a slider has keyboard focus; `Esc` and
-undo/redo always work regardless.
+Tool shortcuts and `Enter` are suppressed while a text label or a slider has
+keyboard focus; `Esc` and undo/redo always work regardless. The image and video
+editors keep their own keys, where `E` is the eraser, `S` numbered steps and `C`
+the callout.
 
 ## Where files go
 

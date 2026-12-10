@@ -19,6 +19,7 @@ and only for something the user just asked for.
 | GitHub Releases API (`urllib`, HTTPS) | the update check, and the download behind Update | One unauthenticated GET, at most once a day plus whenever the tray asks; a second GET of the release file only if the user clicks Update. No token, no identifiers, nothing sent about the machine. On Linux the system's certificate list (`platform/linux/certificates.py`) is read for it. On Windows, when Python refuses GitHub's certificate, WinINet opens the same address once so that Windows fetches the authority behind it (`platform/windows/certificates.py`); nothing is read from that reply. |
 | A clear, always-on-top, fullscreen window per monitor (`WA_TranslucentBackground`) | Draw on screen | The desktop, live, under the marks, until Done or Esc; clicks go to the drawing and not the programs under it. No pixels are read: it is not a capture. Its windows are never kept out of a recording, so the marks are in one. Each pixel is 1/255 black, not clear, because Windows passes a click on a clear pixel to the window under it. |
 | Camera (`QMediaDevices`, `QCamera` -> `QVideoSink`, QtMultimedia) | the camera bubble in a recording | Only when the user picks a camera for recordings (off by default), and only from arming a recording to its end; the camera's own light shows then. The pictures go to the bubble on screen and nowhere else: they are in the video because the bubble is on the screen being recorded, and none is kept. The bubble is deliberately not kept out of captures. A camera that is missing, fails or sends nothing for 8 seconds (busy, or blocked in Windows' privacy settings) is said once, and the recording goes on without it. |
+| Microphone level (`QAudioSource`, QtMultimedia) | the meter on the recording bar | Only while a recording with Mic on is running, on the same device, and closed when it ends. A few samples are measured ten times a second and dropped; no sound is kept or written. Where it cannot be read the bars stay flat. Not under test: `tests/conftest.py` stubs the one function that opens it. |
 | Default browser (`QDesktopServices.openUrl`) | Report a problem | Opens a prefilled GitHub new-issue page. Snipux makes no request itself; the user reads the report in the browser and posts it or not. The crash log goes in only if they say yes. |
 | System locale (`QLocale.system()`), Qt's `qtbase_<language>.qm` (`QTranslator`) | the language snipux speaks, when Settings says to follow the system; Qt's own words in it | Nothing: read once, at start. A locale snipux has no translation for is English. The `.qm` files ship with Qt; the bundles keep only the six languages snipux speaks. |
 
@@ -27,7 +28,8 @@ keylogging. The camera only for the camera bubble, above. The only network is th
 release, and a download only if the user clicks Update. Report a problem
 hands a URL to the browser and sends nothing from snipux. Nothing installs
 itself. The microphone is used only
-when the user picks Mic for a recording, and what the computer plays is
+when the user picks Mic for a recording (to record it, and to draw its level),
+and what the computer plays is
 heard only when they pick System, while it records. The
 global hotkey registers one chord each. Other keystrokes are looked at only while
 the user is recording steps, or a recording with Remember shortcuts turned on

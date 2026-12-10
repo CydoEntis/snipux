@@ -117,7 +117,9 @@ shown either way.
 
 `copy_on_save` is Settings' "Finish with: Both": `true` means a snip that is
 saved is copied to the clipboard as well. It sits beside `after_capture` and
-`instant_saves`, which keep their meaning; missing is `false`.
+`instant_saves`, which keep their meaning; missing is `false`. A pick in the
+menu beside the overlay's green button writes `after_capture` (or, where that
+is `instant`, `instant_saves`) as Settings would; Pin is never stored.
 
 `language` is the language snipux speaks: `system` (the default) to follow
 the system's, or one of `en`, `es`, `pt_BR`, `de`, `fr`, `ja`, `zh_CN`. It is
