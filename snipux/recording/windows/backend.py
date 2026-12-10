@@ -31,6 +31,14 @@ def _default_microphone() -> QAudioInput:
     return QAudioInput(QMediaDevices.defaultAudioInput())
 
 
+def _use_microphone(audio_input: QAudioInput, device_id: str) -> None:
+    """The chosen device, or the default still where it has been unplugged."""
+    for device in QMediaDevices.audioInputs():
+        if bytes(device.id()).decode("utf-8", "replace") == device_id:
+            audio_input.setDevice(device)
+            return
+
+
 class WindowsRecorderBackend(RecordingBackend):
     """Qt's `QScreenCapture` + `QMediaRecorder`, per the SNX-118 spike
     (measured on Windows 11, Qt 6.11) and `docs/design/recording.md`'s
@@ -173,6 +181,8 @@ class WindowsRecorderBackend(RecordingBackend):
                 f"qt-native: cannot record {self.audio_source!r} audio on Windows"
             )
         audio_input = self._audio_input_factory()
+        if self.options.microphone:
+            _use_microphone(audio_input, self.options.microphone)
         if audio_input.device().isNull():
             raise RuntimeError("qt-native: " + tr("no microphone to record from"))
         return Audio(microphone=audio_input)

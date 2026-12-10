@@ -52,9 +52,7 @@ class Starting:
         if self._state.armed is None:
             return
         armed, self._state.armed = self._state.armed, None
-        rect = armed.rect
-        if self._overlay.window is not None:
-            rect = self._take_over_from_the_overlay(rect)
+        rect = self._take_over_from_the_overlay(armed.rect)
 
         # The chrome goes up BEFORE the backend, not after. Starting a GNOME
         # screencast is a blocking D-Bus round trip -- measured at ~340ms on
@@ -96,27 +94,30 @@ class Starting:
             self._on_pending(pending)
 
     def _take_over_from_the_overlay(self, rect: QRectF | None) -> QRectF | None:
-        """Close the overlay, and return the region to record: it has been up
-        since the selection was committed so the region could still be
-        reframed, so *it* holds the rect that matters -- not the one handed
-        over at commit. Reading the one from commit would film the rectangle
-        first dragged and make the ready stage's handles a lie.
+        """Swap the rail for the live bar, close the overlay, and return the
+        region to record: the overlay has been up since the selection was
+        committed so the region could still be reframed, so *it* holds the
+        rect that matters -- not the one handed over at commit. Reading the
+        one from commit would film the rectangle first dragged and make the
+        ready stage's handles a lie.
         """
-        if rect is not None:
-            reframed = self._overlay.window.absolute_selection()
+        overlay = self._overlay.window
+        if overlay is not None and rect is not None:
+            reframed = overlay.absolute_selection()
             if reframed is not None:
                 rect = reframed
-        if self._bar.is_embedded:
-            self._bar.promote(rect)
+        self._bar.go_live(rect)
+        if overlay is None:
+            return rect
         # The overlay is a frozen, dimmed copy of this monitor. Fade its
         # chrome while leaving those pixels in place, then close the now
         # clean surface; removing the dimmed surface directly reads as a
         # whole-screen flash even when Hyprland maps every live control
         # at its final geometry.
-        self._overlay.window.prepare_recording_handoff()
+        overlay.prepare_recording_handoff()
         # Down before the backend starts: from here the frozen frame it
         # paints would be what gets filmed.
-        self._overlay.window.close()
+        overlay.close()
         return rect
 
     def _give_up(self, path: str, exc: Exception) -> None:
@@ -143,6 +144,7 @@ class Starting:
         options = RecordingOptions(
             frame_rate=setup_desktop.load_recording_frame_rate(),
             draw_cursor=setup_desktop.load_recording_draw_cursor(),
+            microphone=self._audio.recordable_microphone(),
         )
         # Only when every backend that could run says it is safe. The
         # Windows recorder builds a QScreenCapture, a QMediaCaptureSession

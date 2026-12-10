@@ -170,6 +170,7 @@ class GnomeScreencastBackend(RecordingBackend):
             f"{path}.audio{len(self._pieces) + 1}.mka",
             popen=self._popen,
             clock=self._clock,
+            microphone=self.options.microphone,
         )
         try:
             audio.start()

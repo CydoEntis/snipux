@@ -761,5 +761,4 @@ class TestARefusedRecordingAnswersNo:
         overlay.commit_selection(QRect(10, 20, 60, 40))
 
         assert overlay.recording.armed is False
-        assert overlay.chooser.tab.isVisible()
         overlay.close()

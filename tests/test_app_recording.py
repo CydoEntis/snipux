@@ -50,13 +50,11 @@ class TestAppControllerRecording:
 
         controller.recording.request(rect, "No delay")
 
-        # Committing a selection only arms: nothing is recording yet, and
-        # the pill is offering to start. This gap is the whole point --
+        # Committing a selection only arms: nothing is recording yet. This gap is the whole point --
         # there used to be no moment between choosing and recording, so
         # every recording opened with the user getting ready.
         assert backend.start_calls == []
         assert controller.recording.state.armed is not None
-        assert controller.recording.bar.widget.state() == RecordingBar.READY
 
         controller.recording.begin()
 
@@ -95,7 +93,6 @@ class TestAppControllerRecording:
 
         assert backend.start_calls == []
         assert controller.recording.countdown._timer is not None
-        assert controller.recording.bar.widget.state() == RecordingBar.COUNTING
 
         # Mirrors test_overlay.py's own `overlay._delay_timer.timeout.emit()`
         # convention for SNX-50's delayed capture -- firing the signal

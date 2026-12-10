@@ -508,14 +508,14 @@ class TestTheActionRoutesByState:
 
 
 class TestCountdownNumeral:
-    def test_it_is_the_token_diameter(self):
+    def test_it_is_a_110px_circle(self):
         numeral = CountdownNumeral()
         try:
             # Logical pixels -- see the note in
             # TestTheFourStates.test_every_state_is_exactly_one_row_tall.
             size = numeral.grab().deviceIndependentSize()
-            assert round(size.width()) == tokens.FlowMetric.COUNT_D
-            assert round(size.height()) == tokens.FlowMetric.COUNT_D
+            assert round(size.width()) == 110
+            assert round(size.height()) == 110
         finally:
             numeral.close()
 
@@ -534,7 +534,7 @@ class TestCountdownNumeral:
             # and a countdown that sits half a pixel off the region it is
             # announcing is not worth inheriting that convention for.
             centre = QRectF(region).center()
-            half = tokens.FlowMetric.COUNT_D / 2
+            half = 110 / 2
             assert numeral.x() == round(centre.x() - half)
             assert numeral.y() == round(centre.y() - half)
         finally:

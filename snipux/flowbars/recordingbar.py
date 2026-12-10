@@ -229,10 +229,12 @@ class RecordingBar(RecordingControls):
         """Reflect the chosen source. The bar renders it; whether a source is
         even offerable is the platform's business, not this widget's.
         """
-        icon, label = {
+        sources = {
             identifier: (icon, label)
             for identifier, icon, label, _note in tokens.AUDIO_SOURCES
-        }.get(source, ("mute", tr("Muted")))
+        }
+        sources["both"] = ("mic", tr("Mic and system"))
+        icon, label = sources.get(source, ("mute", tr("Muted")))
         self._audio.set_icon(icon)
         self._audio.setToolTip(tr("Audio: {source}", source=label))
 

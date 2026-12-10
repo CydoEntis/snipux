@@ -1,9 +1,9 @@
 from snipux import setup_desktop
 
 
-def test_off_medium_and_mirrored_until_chosen(tmp_path):
+def test_off_auto_sized_and_mirrored_until_chosen(tmp_path):
     assert setup_desktop.load_recording_camera(tmp_path) == ""
-    assert setup_desktop.load_camera_bubble_size(tmp_path) == "medium"
+    assert setup_desktop.load_camera_bubble_size(tmp_path) == "auto"
     assert setup_desktop.load_camera_mirror(tmp_path) is True
 
 
@@ -23,5 +23,5 @@ def test_values_of_the_wrong_kind_are_the_defaults(tmp_path):
     )
 
     assert setup_desktop.load_recording_camera(tmp_path) == ""
-    assert setup_desktop.load_camera_bubble_size(tmp_path) == "medium"
+    assert setup_desktop.load_camera_bubble_size(tmp_path) == "auto"
     assert setup_desktop.load_camera_mirror(tmp_path) is True

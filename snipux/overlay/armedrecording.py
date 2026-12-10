@@ -36,6 +36,8 @@ class ArmedRecording(OverlayPart):
         self.on_reframed = on_reframed
         # From a region being committed until the backend starts.
         self.armed = False
+        # The record rail `app` has put on this window, while it is up.
+        self.rail = None
         # None until the chrome fades, so closing this monitor-sized surface
         # cannot look like a full-screen flash.
         self.handoff_progress: float | None = None
@@ -70,8 +72,17 @@ class ArmedRecording(OverlayPart):
             self.on_start()
 
     def key(self, event: QKeyEvent) -> bool:
-        """The record rail's own keys, while a recording is armed. None yet."""
-        return False
+        """The record rail's own keys, while a recording is armed."""
+        if not self.armed or self.rail is None:
+            return False
+        chord = (
+            Qt.KeyboardModifier.ControlModifier
+            | Qt.KeyboardModifier.AltModifier
+            | Qt.KeyboardModifier.MetaModifier
+        )
+        if event.modifiers() & chord:
+            return False
+        return self.rail.key(event.key())
 
     def prepare_handoff(self) -> None:
         """Fade the overlay's chrome before recording removes the surface.

@@ -1,3 +1,4 @@
+import pytest
 from PySide6.QtCore import QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QImage, QMouseEvent
 from PySide6.QtWidgets import QApplication
@@ -93,8 +94,22 @@ class TestSize:
             bubble = CameraBubble(identifier, mirrored=True)
             assert (bubble.width(), bubble.height()) == (diameter, diameter)
 
-    def test_an_unknown_size_is_the_default(self):
-        assert diameter_of("huge") == diameter_of(tokens.CAMERA_BUBBLE_SIZE_DEFAULT)
+    def test_an_unknown_size_is_auto(self):
+        assert diameter_of("huge", 400) == diameter_of("auto", 400)
+
+    @pytest.mark.parametrize("short_side, diameter", [(100, 72), (400, 96), (2000, 140)])
+    def test_auto_is_a_share_of_the_short_side_within_limits(self, short_side, diameter):
+        assert diameter_of("auto", short_side) == diameter
+
+    def test_auto_follows_what_is_recorded_and_a_chosen_size_does_not(self, qapp):
+        auto, small = CameraBubble("auto", mirrored=True), CameraBubble("small", mirrored=True)
+        chosen = small.width()
+
+        auto.fit_to(QRectF(0, 0, 900, 500))
+        small.fit_to(QRectF(0, 0, 900, 500))
+
+        assert auto.width() == 120
+        assert small.width() == chosen
 
     def test_resizing_keeps_its_centre(self, qapp):
         bubble = CameraBubble("small", mirrored=True)

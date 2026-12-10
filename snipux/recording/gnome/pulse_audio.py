@@ -35,11 +35,16 @@ class PulseAudioCapture:
 
     DEVICES = {AUDIO_SYSTEM: "@DEFAULT_MONITOR@", AUDIO_MIC: "@DEFAULT_SOURCE@"}
 
-    def __init__(self, binary: str, source: str, path: str, *, popen, clock):
+    def __init__(
+        self, binary: str, source: str, path: str, *, popen, clock, microphone: str = ""
+    ):
         self.path = path
+        device = self.DEVICES[source]
+        if source == AUDIO_MIC and microphone:
+            device = microphone
         self._command = [
             binary, "-hide_banner", "-loglevel", "info", "-nostats", "-nostdin", "-y",
-            "-f", "pulse", "-i", self.DEVICES[source],
+            "-f", "pulse", "-i", device,
             "-c:a", "libopus", "-b:a", "128k",
             "-progress", "pipe:1", "-stats_period", "0.1",
             path,

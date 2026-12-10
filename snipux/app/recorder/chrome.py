@@ -10,7 +10,6 @@ from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.recorder.bar import BarHost
 from snipux.app.recorder.camera import CameraBubbleHost
-from snipux.app.recorder.placement import screen_for
 from snipux.app.screens import Screens
 from snipux.flowbars import RegionFrame
 from snipux.i18n import tr
@@ -23,6 +22,9 @@ _STARTING_LABEL = tr("Starting")
 # the backend anyway. It normally needs a frame or two; this only has to
 # be long enough that a slow compositor is not mistaken for a stuck one.
 _PAINT_BUDGET_MS = 150
+
+# The red edge round the region being filmed, logical pixels.
+_EDGE = 2
 
 
 class RecordingChrome:
@@ -40,7 +42,7 @@ class RecordingChrome:
         self._screens = screens
         self._notices = notices
         self._camera = camera
-        self.region_frame = RegionFrame()
+        self.region_frame = RegionFrame(thickness=_EDGE)
 
     def show(self, rect: QRectF | None) -> None:
         """Everything the user should *see* the moment a recording starts.
@@ -87,17 +89,9 @@ class RecordingChrome:
 
     def _prepare_frame(self, rect: QRectF) -> bool:
         """Build and map the live boundary at its final position."""
-        geometries = self._screens.geometries()
-        single_frame = platform.current.uses_single_recording_frame_window()
-        within = (
-            screen_for(rect, geometries)
-            if platform.current.places_windows()
-            else None
-        )
+        # The edge only: the live screen is never dimmed.
         self.region_frame.prepare_around(
-            rect,
-            within=within,
-            single_window=single_frame,
+            rect, single_window=platform.current.uses_single_recording_frame_window()
         )
         if not platform.current.show_recording_frame(
             self.region_frame.widgets()

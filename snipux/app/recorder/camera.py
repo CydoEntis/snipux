@@ -14,6 +14,7 @@ from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.recorder.placement import screen_for
 from snipux.app.screens import Screens
+from snipux.config.camera import load_last_camera, save_last_camera
 from snipux.i18n import tr
 
 if TYPE_CHECKING:
@@ -64,7 +65,22 @@ class CameraBubbleHost(QObject):
     def choose(self, camera_id: str) -> None:
         """Remembered, across recordings and restarts, like the sound."""
         setup_desktop.save_recording_camera(camera_id)
+        if camera_id:
+            save_last_camera(camera_id)
         self.changed.emit()
+
+    def toggle(self) -> None:
+        """Off, or back on with the camera that was last used."""
+        if self.chosen():
+            self.choose("")
+            return
+        from snipux import camera
+
+        found = camera.pick(self.cameras(), load_last_camera())
+        if found is None:
+            self._notices.say(tr("No camera was found."))
+            return
+        self.choose(found.id)
 
     # -- the bubble ------------------------------------------------------------
 
@@ -87,8 +103,12 @@ class CameraBubbleHost(QObject):
     def follow(self, recorded: QRectF) -> None:
         """The region was reframed: go with it, unless the user has already
         put the bubble somewhere of their own."""
-        if self.bubble is not None and self.bubble.pos() == self._placed_at:
+        if self.bubble is None:
+            return
+        if self.bubble.pos() == self._placed_at:
             self._place(recorded)
+        else:
+            self.bubble.fit_to(recorded)
 
     def raise_(self) -> None:
         """Above the overlay and the recording's outline, which were shown
@@ -124,6 +144,7 @@ class CameraBubbleHost(QObject):
         area = recorded if recorded is not None else self._whole_screen()
         if area is None:
             return
+        self.bubble.fit_to(area)
         self._placed_at = bubble_top_left(area, self.bubble.width())
         self.bubble.move(self._placed_at)
 
