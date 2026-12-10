@@ -74,6 +74,7 @@ class SearchResults(QWidget):
         super().__init__()
         self._index = index
         self.title = kit.title("")
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
         self.count = kit.subtitle("")
         self.column = QVBoxLayout(self)
         self.column.setContentsMargins(0, 0, 0, 0)

@@ -33,6 +33,8 @@ class StatusLine(QWidget):
         self._dot.setFixedSize(7, 7)
         self.words = QLabel()
         self.words.setFont(ui_font(12, 500))
+        # What holds a key is named by somebody else's config.
+        self.words.setTextFormat(Qt.TextFormat.PlainText)
         self.words.setWordWrap(True)
         row.addWidget(self._dot, 0, Qt.AlignmentFlag.AlignVCenter)
         row.addWidget(self.words, 1)

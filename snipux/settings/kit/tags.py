@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QSizePolicy
 
 from ...i18n import tr
@@ -23,6 +23,7 @@ class Tag(QFrame):
         row.setContentsMargins(10, 0, 3 if removable else 10, 0)
         row.setSpacing(6)
         words = QLabel(text)
+        words.setTextFormat(Qt.TextFormat.PlainText)
         words.setFont(mono_font(12) if mono else ui_font(13, 400))
         row.addWidget(words)
         self.remove_button: IconButton | None = None

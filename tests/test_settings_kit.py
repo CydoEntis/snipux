@@ -6,7 +6,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QColor, QFocusEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QLabel
 
 from snipux.design import theme
 from snipux.settings import kit
@@ -208,6 +208,13 @@ def test_a_removable_tag_says_which_entry():
     tag.remove_button.click()
 
     assert heard == ["ACME"]
+
+
+def test_a_tag_shows_an_entry_as_text_not_markup():
+    tag = kit.Tag("<b>Acme</b>")
+    words = tag.findChild(QLabel)
+
+    assert words.textFormat() == Qt.TextFormat.PlainText
 
 
 class TestSavingBlock:

@@ -47,7 +47,9 @@ def warning(text: str = "") -> QLabel:
 
 def preview(text: str = "") -> QLabel:
     """A path or a result, in the accent."""
-    return _styled(text, "preview", mono_font(12), wrap=True)
+    made = _styled(text, "preview", mono_font(12), wrap=True)
+    made.setTextFormat(Qt.TextFormat.PlainText)
+    return made
 
 
 def code(text: str) -> str:
