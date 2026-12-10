@@ -95,18 +95,11 @@ class Color:
     ACCENT_SOFT     = "#c3e399"
 
     # Selection frame
-    SEL_STROKE      = "#ffffff"   # at 92% alpha
     SEL_STROKE_ALPHA = 0.92
-    SEL_ANTS        = "#16181c"   # dark dashes over the white stroke
-    HANDLE          = "#ffffff"
     DIM             = Surface.SCRIM   # scrim outside the selection, 62% alpha
     DIM_ALPHA       = 0.62
 
     # Chips floating above the selection
-    CHIP_LIGHT_BG   = "#e9ecf2"
-    CHIP_LIGHT_FG   = "#12141a"
-    CHIP_LIGHT_MUTE = "#4b5563"
-    CHIP_DOT        = "#9ca3af"   # the middot between size and mark count
     CHIP_DARK_BG    = Surface.DEEP
     CHIP_DARK_BG_ALPHA = 0.78
     CHIP_DARK_FG    = "#d9dee7"
@@ -202,9 +195,6 @@ class Font:
     TRAY_LABEL    = (12.0, 500)   # "Pen" in the settings tray
     TRAY_HINT     = (11.5, 400)   # "Drag to draw freehand"
     READOUT       = (11.0, 500)   # "5px", mono
-    DIM_CHIP      = (12.0, 600)   # "1040 × 560", mono
-    DIM_CHIP_MUTE = (12.0, 400)   # "2 marks", mono
-    FROZEN        = (12.0, 400)   # "Frozen" pill label, sans
     HUD           = (12.0, 400)   # top hint bar
     MENU_LABEL    = (12.5, 500)
     MENU_NOTE     = (11.0, 400)
@@ -260,7 +250,6 @@ class Metric:
     # still be snipped.
     SEL_MIN_W        = 16
     SEL_MIN_H        = 16
-    SEL_STROKE_W     = 1
     ANTS_DASH        = (7, 7)     # on, off
     ANTS_PERIOD_MS   = 700        # one 14px dash cycle
     CORNER_LEN       = 26         # L-bracket arm length
@@ -552,7 +541,7 @@ AFTER_CAPTURE = [
     ("save", tr("Capture and save"),
      tr("The same frozen frame and tools as above, with Save as the button "
         "already under the cursor instead of Copy.")),
-    ("review", tr("Capture and review"),
+    ("review", tr("Open in Edit"),
      tr("Opens Edit afterwards, which annotates too.")),
 ]
 
@@ -697,12 +686,6 @@ RECORD_MODE_NEXT_STEP = {
     "Active window": tr("Frames the window you are in -- moving it later will not follow"),
 }
 
-# The next-step hint on a desk with more than one monitor, for the
-# MONITOR_MODES that arm there instead of firing.
-MULTI_MONITOR_NEXT_STEP = {
-    "Full screen": tr("Hover a monitor, click to take it"),
-}
-
 MODE_KEYS = {
     "R": "Region", "W": "Window", "F": "Full screen", "B": "Browser",
     "S": SCROLL_MODE,
@@ -819,26 +802,8 @@ RECORD_DISABLED_MODES = {
     SCROLL_MODE: tr("Screenshots only"),
 }
 
-# The record side's "then" vocabulary: Copy, Save and Open -- never Edit or
-# Review, because there is no annotate-in-place for a video. "open" is the
-# third destination this file long said would land "once editing exists":
-# it exists now, as `player.PlayerWindow`, and it is where a recording goes
-# to be trimmed and exported. "save" and "open" are destination ids that
-# exist only here, not in `AFTER_CAPTURE` (stills-only).
-#
-# These two are genuine alternatives, and the wording says which is which.
-# They were not always: landing a recording used to move the file into the
-# save folder *unconditionally* and only then consider `after`, so "instant"
-# both copied to the clipboard and left a file behind, while "save" was a
-# no-op that took credit for the move. A user who chose the clipboard got a
-# file anyway, in a folder they were never shown, and nothing in either
-# label said so.
-CHOOSER_RECORD_AFTER_NOTE = {
-    "instant": tr("Copy to the clipboard. No file is kept."),
-    "save": tr("Save to your recordings folder."),
-    "open": tr("Save, then open it to trim and export."),
-    "gif": tr("Convert and save as a GIF. Silent, loops -- big above ~10 seconds."),
-}
+# What Stop does where the user has not said. "save" and "open" are ids that
+# exist only on the record side, not in `AFTER_CAPTURE`.
 RECORD_AFTER_DEFAULT = "instant"
 
 # The same two, for Settings' own Recording pane to read down -- the
@@ -997,9 +962,6 @@ class FlowMetric:
     MENU_ROW_PAD     = (7, 8)
     MENU_ROW_RADIUS  = 7
     MENU_W_MODE      = 228
-    MENU_W_DEST      = 284
-    MENU_W_AUDIO     = 250
-    MENU_W_DELAY     = 146
 
     # Chips above the selection
     CHIP_OFFSET_Y    = 34
@@ -1024,10 +986,6 @@ class FlowMetric:
     # user to confirm a destination, and this build lands the file first --
     # see docs/design/flow/divergences.md.
     DONE_LINGER_MS   = 6000
-
-    # Countdown, centred IN the region -- where the user is already looking.
-    COUNT_D          = 118
-    COUNT_FONT       = 54
 
     # A drag smaller than this is discarded rather than captured. Note this
     # is the handoff's figure; TODO.md records a 16x16 minimum as an earlier
@@ -1428,12 +1386,6 @@ class BarMetric:
     # An outline-only shape's dot is a ring this wide, inside its diameter.
     STYLE_DOT_OUTLINE = 2
 
-    # The chooser row (#66).
-    WELL_PAD         = 2           # recessed group: the kind pair, the flag pair
-    WELL_GAP         = 2           # spec markup
-    WELL_RADIUS      = 9
-    WELL_BTN_RADIUS  = 7
-
     # The handoff's measurement of the chooser with Region chosen, in IBM
     # Plex Sans. Nothing is sized to it: the row is the metrics below plus
     # its label, which the spec's own markup sums to 246 + label -- about
@@ -1443,21 +1395,8 @@ class BarMetric:
     CHIP_PAD_L       = 9           # spec markup: the mode chip, the row's one label
     CHIP_PAD_R       = 7
     CHIP_GAP         = 6
-    CHIP_ICON        = 14
-    FLAG_PAD_H       = 8           # spec markup: Delay's horizontal padding
-    FLAG_GAP         = 5           # spec markup: Delay's glyph to its value
-    MENU_RULE_MARGIN = 4           # spec markup: the rule above Last region
     MENU_W_MODE      = 240
 
-    # The chooser's tab, once a selection exists.
-    TAB_H            = 22
-    TAB_PAD_H        = 11
-    TAB_GAP          = 8           # spec markup
-    TAB_ICON         = 12          # spec markup
-    TAB_ICON_GAP     = 6           # spec markup
-    TAB_SEP_H        = 11          # spec markup
-    TAB_RADIUS       = (0, 0, 10, 10)
-    TAB_OPACITY      = 0.70        # 1.0 on hover
     # The bar and the tool hint while a tool works under them: the
     # eyedropper's loupe or read spot, or a stroke's pointer, within
     # WORKING_REACH of them. 1.0 again the moment the pointer is on them.
@@ -1470,13 +1409,6 @@ class BarMetric:
     HINT_PAD         = (4, 10)     # v, h
     HINT_RADIUS      = 7
     HINT_ICON        = 12
-    HINT_ICON_GAP    = 6           # spec markup
-
-    # The spec's box-shadow is 0 18px 40px -14px. Qt's drop shadow has no
-    # spread, so the offset gives up the 14px the spread would have pulled
-    # it in by, or the shadow would sit well below the row.
-    SHADOW_BLUR      = 40
-    SHADOW_DY        = 4
 
     # The glass under every bar and menu: the frame behind it blurred by
     # this radius (snipux/glass.py). The bars handoff names its
@@ -1501,10 +1433,7 @@ class BarFont:
     READOUT          = (11.0, 500)  # mono: "5px", "8"
     # The chooser row.
     CHIP             = (12.0, 500)
-    DELAY            = (11.0, 500)  # mono
     HINT             = (11.0, 400)
-    TAB_MODE         = (11.0, 500)
-    TAB_TAIL         = (11.0, 400)
 
 
 class BarColor:
@@ -1593,37 +1522,19 @@ class BarColor:
     READOUT_FG           = "#b8bfca"
 
     # The chooser row (#66) -- spec markup where tokens_bars.py is silent.
-    WELL_BG              = "#000000"
     WELL_BG_ALPHA        = 0.34
-    MENU_RULE            = "#ffffff"
     MENU_RULE_ALPHA      = 0.10
-    FLAG_OFF_FG          = "#898e97"   # an unlit flag inside a well
-    CONTROL_HOVER_BG     = "#ffffff"   # the destination and the flags
     CONTROL_HOVER_BG_ALPHA = 0.07
-    CONTROL_HOVER_FG     = "#dfe4ec"
-    CHIP_FG              = "#e9edf3"
-    CHIP_BORDER_OPEN     = "#ffffff"
     CHIP_BORDER_OPEN_ALPHA = 0.20
     # The kind pair. Record lights red -- the one place red means "this
     # films" -- and stills lights neutral.
-    KIND_ON_BG           = "#ffffff"
     KIND_ON_BG_ALPHA     = 0.14
-    KIND_ON_FG           = "#e9edf3"
-    KIND_HOVER_BG        = "#ffffff"
     KIND_HOVER_BG_ALPHA  = 0.08
-    REC_ON_BG            = "#ff5a52"
     REC_ON_BG_ALPHA      = 0.20
-    REC_ON_FG            = "#ff8d86"
-    HINT_BG              = "#101112"
     HINT_BG_ALPHA        = 0.78
-    HINT_BORDER          = "#ffffff"
     HINT_BORDER_ALPHA    = 0.07
-    HINT_FG              = "#787c84"
-    TAB_BG               = Surface.CHROME
     TAB_BG_ALPHA         = 0.88
-    TAB_SEP              = "#ffffff"
     TAB_SEP_ALPHA        = 0.16
-    SHADOW               = "#000000"   # the row's drop shadow
     SHADOW_ALPHA         = 0.90
     # Where no blur can be had under the glass, a fill thinner than this
     # rises to it and nothing else changes (README, "Qt notes").
@@ -1794,36 +1705,11 @@ STRENGTH_RANGE = (2, 20)
 # icon makes no sense, i had to hover to tell what is was doing"; a menu row
 # carrying its name and its dimensions answers that without a label on the row.
 LAST_REGION_MODE = "Last region"
-LAST_REGION_GLYPH = "undo"
-LAST_REGION_SHORTCUT = "Shift+R"
 LAST_REGION_NOTE = tr("The rectangle your last capture came from")
 # Why the row is greyed. Two, because a capture remembered on a monitor that
 # is not here now is not "nothing captured".
 LAST_REGION_NONE = tr("Nothing captured yet")
 LAST_REGION_OFF_DESK = tr("Not on these monitors")
-
-HIDE_SENSITIVE_GLYPH = "eyeOff"
-
-# The record side's own flag: whether the pointer is filmed. `select` is the
-# cursor glyph -- the same artwork the app icon draws inside its marquee --
-# rather than a hand or a mouse, because what the toggle governs is the
-# pointer as it appears in the recording.
-RECORD_CURSOR_GLYPH = "select"
-# On/off wording, in the shape HIDE_SENSITIVE_HINT uses: keyed by the state
-# the flag is *in*, not the state clicking it would produce.
-RECORD_CURSOR_HINT = {
-    True: tr("The mouse pointer is in the recording -- click to leave it out"),
-    False: tr("Leave the mouse pointer out of the recording"),
-}
-
-# What the row's controls say. The hint pill shows these while one is hovered,
-# in place of Qt's tooltip (`chooser._Surface.explained_by_pill`).
-MODE_CHIP_TOOLTIP = tr("What to capture")
-KIND_TOOLTIP = {"stills": tr("Still image"), "record": tr("Screen recording")}
-DESTINATION_TOOLTIP = tr("After capture: {label} -- {note}")
-DELAY_TOOLTIP_OFF = tr("No delay -- click to add one")
-DELAY_TOOLTIP_ON = tr("{delay} countdown before the grab -- click for the next")
-TAB_TOOLTIP = tr("Reopen the chooser -- Space")
 
 
 # ---------------------------------------------------------------------------
@@ -2016,4 +1902,3 @@ CLICK_RING_SIZES = [
 CAMERA_BUBBLE_SIZES = [
     ("small", tr("Small"), 128), ("medium", tr("Medium"), 184), ("large", tr("Large"), 256),
 ]
-CAMERA_BUBBLE_SIZE_DEFAULT = "medium"
