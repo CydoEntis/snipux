@@ -12,15 +12,16 @@ from ..i18n import tr
 from .fonts import mono_font, ui_font
 
 # Every icon size is the same mark drawn at its own resolution -- see
-# design/logo/generate_icons.py. The title bar mark below picks from the
-# three small ones because that is the size it is shown at.
+# design/logo/generate_icons.py. The title bar mark keeps to the three small
+# ones because of the size it is shown at; a bigger mark may use the rest.
 _LOGO_DIR = design.PACKAGE_DIR / "design" / "logo"
 _SMALL_MARK_SIZES = (16, 24, 32)
+_LARGE_MARK_SIZES = (48, 64, 128, 256)
 _TITLEBAR_MARK_SIZE = 16  # logical px
 
 
-def title_bar_mark_pixmap() -> QPixmap:
-    """The snipux mark for the title bar, at the small artwork size closest
+def title_bar_mark_pixmap(logical_size: int = _TITLEBAR_MARK_SIZE) -> QPixmap:
+    """The snipux mark, `logical_size` across, from the artwork size closest
     to the screen's actual pixel density.
 
     Returns a null QPixmap if the artwork cannot be loaded -- a missing or
@@ -31,9 +32,12 @@ def title_bar_mark_pixmap() -> QPixmap:
     """
     screen = QGuiApplication.primaryScreen()
     dpr = screen.devicePixelRatio() if screen is not None else 1.0
-    physical = round(_TITLEBAR_MARK_SIZE * dpr)
+    physical = round(logical_size * dpr)
 
-    size = next((s for s in _SMALL_MARK_SIZES if s >= physical), _SMALL_MARK_SIZES[-1])
+    sizes = _SMALL_MARK_SIZES
+    if logical_size > _TITLEBAR_MARK_SIZE:
+        sizes += _LARGE_MARK_SIZES
+    size = next((s for s in sizes if s >= physical), sizes[-1])
     pixmap = QPixmap(str(_LOGO_DIR / f"snipux-{size}.png"))
     if pixmap.isNull():
         return pixmap

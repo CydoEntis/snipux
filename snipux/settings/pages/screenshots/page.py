@@ -17,6 +17,7 @@ class ScreenshotsPage(Page):
     icon = "brackets"
     search = (
         tr("After you select a region"),
+        tr("Start with your last region"),
         tr("Finish with copy, save or both"),
         tr("Shutter sound"),
         tr("Screenshot folder"),
@@ -70,7 +71,16 @@ class ScreenshotsPage(Page):
             setup_desktop.load_shutter_sound(self.config_dir),
         )
         self.bind(self.shutter_sound, "shutter_sound")
-        return kit.Card(self.finish_row, self.shutter_sound)
+        return kit.Card(self.finish_row, self._build_last_region(), self.shutter_sound)
+
+    def _build_last_region(self) -> kit.ToggleRow:
+        self.last_region = kit.ToggleRow(
+            tr("Start with your last region"),
+            tr("The area from your last snip is already selected when a new one opens."),
+            setup_desktop.load_reuse_last_region(self.config_dir),
+        )
+        self.bind(self.last_region, "reuse_last_region")
+        return self.last_region
 
     def _build_saving(self) -> kit.SavingBlock:
         self.saving = kit.SavingBlock(

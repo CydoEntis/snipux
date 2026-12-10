@@ -7,6 +7,13 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **The confirmation card has no shadow around it.**
+- **Settings shows the Snipux icon**, with room above it, and a tick when a
+  change is saved instead of a standing line of text.
+- **A new snip no longer starts on your last region** just because you picked
+  it once. There is a switch for that now, in Settings → Screenshots.
+- **Per-tool colours read "Default"** where a tool follows your default colour,
+  and no longer cut the words off.
 - **The magnifier only shows when you pick a colour.** It no longer pops up
   while you drag an area. The colour picker now has its own button on the
   toolbar, next to the colour (`I`).

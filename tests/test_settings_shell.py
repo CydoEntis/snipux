@@ -131,7 +131,10 @@ class TestInstantApply:
 
         assert _stored(window) == {"recents_style": "stack"}
         assert window.told == ["recents_style"]
-        assert window.sidebar.status.text.text() == "Saved"
+        # A tick, with the word only for a screen reader.
+        assert not window.sidebar.status.isHidden()
+        assert window.sidebar.status.accessibleName() == "Saved"
+        assert window.sidebar.status.text.text() == ""
 
     def test_only_the_changed_key_is_written(self, window):
         # Written by the overlay while Settings is open.
@@ -177,12 +180,13 @@ class TestInstantApply:
         assert "Could not save" in status.text.text()
         assert window.told == []
 
-    def test_saved_goes_back_to_the_idle_line(self, window):
+    def test_the_tick_goes_away_again(self, window):
+        assert window.sidebar.status.isHidden()
         window.pages["general"].save("accent", "blue")
 
         QTest.qWait(1600)
 
-        assert window.sidebar.status.text.text() == "Changes save as you go"
+        assert window.sidebar.status.isHidden()
 
 
 def test_a_new_accent_recolours_the_window_at_once(tmp_path):

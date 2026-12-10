@@ -14,7 +14,7 @@ from .colours import ColourSwatches, colour_name
 SEARCH = (
     tr("Overlay opens with (tool)"),
     tr("Remember last tool"),
-    tr("Ink colour"),
+    tr("Default colour"),
     tr("Hint bar"),
 )
 
@@ -36,11 +36,11 @@ class AnnotationGroup(QObject):
         self.ink = ColourSwatches(
             tokens.SETTINGS_SWATCHES,
             setup_desktop.load_default_ink(config_dir),
-            tr("Ink colour"),
+            tr("Default colour"),
             inherit=tr("Each tool's own"),
         )
         self.ink.changed.connect(self._save_ink)
-        self.ink_row = kit.SettingRow(tr("Ink colour"), "", self.ink)
+        self.ink_row = kit.SettingRow(tr("Default colour"), "", self.ink)
         self._say_ink()
         self.hints = _hint_row(setup_desktop.load_hints_enabled(config_dir))
         page.bind(self.hints, "hints_enabled")
@@ -78,7 +78,10 @@ class AnnotationGroup(QObject):
         if colour is None:
             note = tr("Each tool starts in its own colour.")
         else:
-            note = tr("Every tool that draws starts in this. Now: {name}.", name=colour_name(colour))
+            note = tr(
+                "Every tool draws in this unless you give it its own below. Now: {name}.",
+                name=colour_name(colour),
+            )
         self.ink_row.set_description(note)
 
 

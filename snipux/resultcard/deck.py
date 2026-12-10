@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QRegion
+from PySide6.QtGui import QRegion
 from PySide6.QtWidgets import QWidget
 
 from snipux.rail import motion
@@ -14,13 +14,9 @@ from .card import ResultCard
 MOST = 3
 EDGE = 24           # between a card and the edges of the usable area
 STACK_GAP = 10
-_BEYOND = 40        # past the farthest card, for its shadow
 _IN_MS, _OUT_MS = 240, 180
 _RISE = 12
 _SLIDE = 16
-# The shadow, as rounded rects of falling strength: (grown by, dropped by,
-# alpha).
-_SHADOW = [(spread, 4 + spread // 2, 9) for spread in range(2, 22, 3)]
 
 
 class Deck(QWidget):
@@ -116,29 +112,14 @@ class Deck(QWidget):
         region = QRegion()
         for card in self.cards:
             region = region.united(card.geometry())
-        # The window's mask, which only limits input; the widget's would clip
-        # the shadows too. An empty region would mean no mask at all.
+        # The window's mask, which only limits input. An empty region would
+        # mean no mask at all.
         handle.setMask(region if not region.isEmpty() else QRegion(0, 0, 1, 1))
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self._take_clicks_on_cards_only()
 
-    def paintEvent(self, event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, _SHADOW[0][2]))
-        for card in self.cards:
-            for spread, drop, _alpha in _SHADOW:
-                painter.drawRoundedRect(
-                    QRectF(card.geometry()).adjusted(
-                        -spread, drop - spread, spread, drop + spread
-                    ),
-                    look.RADIUS + spread, look.RADIUS + spread,
-                )
-        painter.end()
-
 
 def _height() -> int:
-    return EDGE + MOST * look.height() + (MOST - 1) * STACK_GAP + _BEYOND
+    return 2 * EDGE + MOST * look.height() + (MOST - 1) * STACK_GAP

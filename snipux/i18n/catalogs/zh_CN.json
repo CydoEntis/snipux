@@ -973,12 +973,10 @@
  "Needs the tray icon.": "需要托盘图标。",
  "Overlay opens with (tool)": "打开时使用的工具",
  "Remember last tool": "记住上次的工具",
- "Ink colour": "墨迹颜色",
  "Hint bar": "提示栏",
  "{esc} discards ink · {enter} copies and closes. Press {key} in the overlay to show it once.": "{esc} 丢弃墨迹 · {enter} 复制并关闭。在截图层按 {key} 可显示一次。",
  "Overlay opens with": "打开时使用",
  "Each tool starts in its own colour.": "每个工具使用各自的颜色。",
- "Every tool that draws starts in this. Now: {name}.": "所有绘图工具都从这个颜色开始。当前：{name}。",
  "Last used": "上次使用",
  "Last used picks up whatever your last snip ended on.": "“上次使用”沿用上次截图结束时的工具。",
  "Markup": "标记",
@@ -1090,7 +1088,6 @@
  ],
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "没有匹配项。试试“文件夹”“托盘”或“GIF”。",
  "Search settings": "搜索设置",
- "Changes save as you go": "更改会自动保存",
  "Could not save. Check your settings folder is writable.": "无法保存。请检查设置文件夹是否可写。",
  "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows 截图工具(可在 Windows 设置的“辅助功能”→“键盘”中关闭)",
  "Finish with copy, save or both": "以复制、保存或两者结束",
@@ -1233,5 +1230,9 @@
  "On the monitor you captured. Now: {place}.": "显示在截取所在的显示器上。当前：{place}。",
  "Where the capture card shows": "捕获卡片的显示位置",
  "Bottom centre": "底部居中",
- "Top centre": "顶部居中"
+ "Top centre": "顶部居中",
+ "Default colour": "默认颜色",
+ "Every tool draws in this unless you give it its own below. Now: {name}.": "除非在下面单独指定，所有工具都用这个颜色绘制。当前：{name}。",
+ "Start with your last region": "从上次的区域开始",
+ "The area from your last snip is already selected when a new one opens.": "开始新截图时，上次的区域已经选好。"
 }

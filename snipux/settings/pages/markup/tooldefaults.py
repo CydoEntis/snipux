@@ -52,8 +52,7 @@ class ToolDefaultsGroup(QObject):
         for tool, row in self.rows.items():
             if "color" in row.controls:
                 colour = ink or shipped_style(tool)["color"]
-                text = tr("Ink colour") if ink else tr("Default")
-                row.controls["color"].set_inherit(text, [colour])
+                row.controls["color"].set_inherit(tr("Default"), [colour])
 
     def _load(self) -> None:
         for tool, row in self.rows.items():

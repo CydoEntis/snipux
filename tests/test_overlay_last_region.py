@@ -147,23 +147,22 @@ class TestReuseLastRegionPreselectsIt:
         assert len(copied) == 1
         assert not overlay.isVisible()
 
-    def test_choosing_it_is_what_the_next_snip_opens_on(self):
+    def test_choosing_it_once_leaves_the_next_snip_alone(self):
+        # Picking it saved it as the default, with nowhere to switch it off.
         setup_desktop.save_last_region((-1720, 300, 640, 480))
         self._pick(self._overlay(), tokens.LAST_REGION_MODE)
 
-        assert setup_desktop.load_reuse_last_region() is True
-        second = self._overlay()
-        assert second.chooser.mode == tokens.LAST_REGION_MODE
-        assert second.selection.rect == QRect(200, 300, 640, 480)
+        assert setup_desktop.load_reuse_last_region() is False
+        assert self._overlay().selection.rect is None
 
-    def test_choosing_another_mode_is_what_turns_that_off(self):
+    def test_choosing_another_mode_leaves_the_setting_as_it_was(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
         setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
 
         self._pick(overlay, "Region")
 
-        assert setup_desktop.load_reuse_last_region() is False
+        assert setup_desktop.load_reuse_last_region() is True
 
     def test_the_stored_preference_is_still_what_it_opens_on(self):
         # Nobody who had the toggle on loses their rectangle to the change.

@@ -987,12 +987,10 @@
  "Needs the tray icon.": "Braucht das Tray-Symbol.",
  "Overlay opens with (tool)": "Overlay startet mit (Werkzeug)",
  "Remember last tool": "Letztes Werkzeug merken",
- "Ink colour": "Stiftfarbe",
  "Hint bar": "Hinweisleiste",
  "{esc} discards ink · {enter} copies and closes. Press {key} in the overlay to show it once.": "{esc} verwirft Zeichnungen · {enter} kopiert und schließt. {key} im Overlay zeigt sie einmal.",
  "Overlay opens with": "Overlay startet mit",
  "Each tool starts in its own colour.": "Jedes Werkzeug hat seine eigene Farbe.",
- "Every tool that draws starts in this. Now: {name}.": "Alle Zeichenwerkzeuge beginnen damit. Jetzt: {name}.",
  "Last used": "Zuletzt benutzt",
  "Last used picks up whatever your last snip ended on.": "„Zuletzt benutzt“ nimmt das vom letzten Mal.",
  "Markup": "Markierung",
@@ -1105,7 +1103,6 @@
  ],
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "Nichts gefunden. Versuchen Sie „Ordner“, „Tray“ oder „GIF“.",
  "Search settings": "Einstellungen suchen",
- "Changes save as you go": "Änderungen werden sofort gespeichert",
  "Could not save. Check your settings folder is writable.": "Speichern fehlgeschlagen. Prüfen Sie, ob der Einstellungsordner beschreibbar ist.",
  "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "das Windows Snipping Tool (in den Windows-Einstellungen unter Barrierefreiheit, Tastatur abschalten)",
  "Finish with copy, save or both": "Mit Kopieren, Speichern oder beidem abschließen",
@@ -1250,5 +1247,9 @@
  "On the monitor you captured. Now: {place}.": "Auf dem aufgenommenen Bildschirm. Jetzt: {place}.",
  "Where the capture card shows": "Wo die Aufnahmekarte erscheint",
  "Bottom centre": "Unten Mitte",
- "Top centre": "Oben Mitte"
+ "Top centre": "Oben Mitte",
+ "Default colour": "Standardfarbe",
+ "Every tool draws in this unless you give it its own below. Now: {name}.": "Jedes Werkzeug zeichnet in dieser Farbe, außer du gibst ihm unten eine eigene. Aktuell: {name}.",
+ "Start with your last region": "Mit dem letzten Bereich beginnen",
+ "The area from your last snip is already selected when a new one opens.": "Beim neuen Ausschnitt ist der Bereich des letzten schon ausgewählt."
 }

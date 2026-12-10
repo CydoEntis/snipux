@@ -973,12 +973,10 @@
  "Needs the tray icon.": "トレイ アイコンが必要です。",
  "Overlay opens with (tool)": "開いたときのツール",
  "Remember last tool": "最後のツールを記憶",
- "Ink colour": "インクの色",
  "Hint bar": "ヒント バー",
  "{esc} discards ink · {enter} copies and closes. Press {key} in the overlay to show it once.": "{esc} で描画を破棄 · {enter} でコピーして閉じます。オーバーレイで {key} を押すと一度表示します。",
  "Overlay opens with": "開いたときのツール",
  "Each tool starts in its own colour.": "各ツールは固有の色で始まります。",
- "Every tool that draws starts in this. Now: {name}.": "描画ツールはこの色で始まります。現在: {name}。",
  "Last used": "最後に使用",
  "Last used picks up whatever your last snip ended on.": "「最後に使用」は前回の終了時のツールです。",
  "Markup": "マークアップ",
@@ -1090,7 +1088,6 @@
  ],
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "一致する設定はありません。「フォルダー」「トレイ」「GIF」などで検索してください。",
  "Search settings": "設定を検索",
- "Changes save as you go": "変更は自動で保存されます",
  "Could not save. Check your settings folder is writable.": "保存できませんでした。設定フォルダーに書き込めるか確認してください。",
  "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows の Snipping Tool(Windows の設定の「アクセシビリティ」→「キーボード」でオフにできます)",
  "Finish with copy, save or both": "コピー、保存、またはその両方で完了",
@@ -1233,5 +1230,9 @@
  "On the monitor you captured. Now: {place}.": "キャプチャした画面に表示します。現在: {place}。",
  "Where the capture card shows": "キャプチャカードの表示位置",
  "Bottom centre": "下中央",
- "Top centre": "上中央"
+ "Top centre": "上中央",
+ "Default colour": "既定の色",
+ "Every tool draws in this unless you give it its own below. Now: {name}.": "下で個別に指定しない限り、すべてのツールがこの色で描きます。現在: {name}。",
+ "Start with your last region": "前回の範囲から始める",
+ "The area from your last snip is already selected when a new one opens.": "新しい切り取りを開くと、前回の範囲が選択された状態になります。"
 }

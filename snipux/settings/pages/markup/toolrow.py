@@ -12,9 +12,9 @@ from .colours import ColourDropdown
 
 _ROW_H = 52
 # Narrow enough for the table to fit Settings at its smallest.
-_COLUMN_W = (104, 124, 164)
+_COLUMN_W = (104, 140, 164)
 _TRACK_W = 104
-_EXTRA_W = 112
+_EXTRA_W = 152
 _RANGES = {"size": tokens.STROKE_RANGE, "strength": tokens.STRENGTH_RANGE}
 # The sections with no column of their own, on a line under the tool:
 # section -> (its name, [(value, text)]). The choices say what they are, so

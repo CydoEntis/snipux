@@ -93,7 +93,6 @@ class Choosing(OverlayPart):
         chooser = self.window.chooser
         self.window.last_region.seed()
         chooser.set_reuse_last_region(setup_desktop.load_reuse_last_region())
-        chooser.reuseLastRegionChanged.connect(setup_desktop.save_reuse_last_region)
 
     def connect_delay(self) -> None:
         """One delay, on the row and on the bar's popover, which has to exist

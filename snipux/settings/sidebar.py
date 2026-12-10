@@ -6,19 +6,21 @@ from __future__ import annotations
 import os
 from typing import Sequence
 
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
 from .. import design
 from ..i18n import tr
 from ..winchrome import ui_font
+from ..winchrome.titlebar import title_bar_mark_pixmap
 from . import kit
 from .kit import palette
 from .status import SaveStatus
 
 _NAV_ICON = 18
 _PAD_H = 14
+_PAD_TOP = 18
+_MARK = 28
 
 
 class SearchBox(QLineEdit):
@@ -61,23 +63,6 @@ class _NavRow(kit.KeyboardFocus, QPushButton):
         self.setIcon(design.icon(self._icon_name, colour))
 
 
-class _Mark(QWidget):
-    """The accent square with the selection's corners in it."""
-
-    def __init__(self):
-        super().__init__()
-        self.setFixedSize(26, 26)
-
-    def paintEvent(self, event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(palette.accent()))
-        painter.drawRoundedRect(QRectF(self.rect()), 7, 7)
-        design.paint_icon(painter, "brackets", palette.BG_INPUT, QRectF(5.5, 5.5, 15, 15))
-        painter.end()
-
-
 class Sidebar(QWidget):
     """`pages` are (identifier, name, icon). Views only: the window decides
     what a click means."""
@@ -95,7 +80,7 @@ class Sidebar(QWidget):
         self.search.returnPressed.connect(self.search_submitted)
         self.status = SaveStatus()
         column = QVBoxLayout(self)
-        column.setContentsMargins(_PAD_H, 6, _PAD_H, 16)
+        column.setContentsMargins(_PAD_H, _PAD_TOP, _PAD_H, 16)
         column.setSpacing(2)
         column.addWidget(_brand())
         column.addSpacing(14)
@@ -103,13 +88,14 @@ class Sidebar(QWidget):
         column.addSpacing(14)
         self._add_pages(column, pages)
         column.addStretch()
+        # Above the rule, so appearing moves nothing under it.
+        column.addWidget(self.status)
+        column.addSpacing(8)
         column.addWidget(_rule())
         column.addSpacing(10)
         footer = QVBoxLayout()
         footer.setContentsMargins(6, 0, 6, 0)
         footer.setSpacing(2)
-        footer.addWidget(self.status)
-        footer.addSpacing(6)
         self._add_footer(footer, can_report, can_tour)
         column.addLayout(footer)
         # The design's width, unless a page's name needs more, as a longer
@@ -155,7 +141,9 @@ def _brand() -> QWidget:
     row = QHBoxLayout(brand)
     row.setContentsMargins(6, 0, 0, 0)
     row.setSpacing(10)
-    row.addWidget(_Mark())
+    mark = QLabel()
+    mark.setPixmap(title_bar_mark_pixmap(_MARK))
+    row.addWidget(mark)
     name = QLabel(tr("Snipux Settings"))
     name.setProperty("kit", "label")
     name.setFont(ui_font(15, 600))

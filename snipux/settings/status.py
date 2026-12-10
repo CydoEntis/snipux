@@ -1,4 +1,4 @@
-"""The line at the foot of the sidebar that says changes are being saved."""
+"""The tick at the foot of the sidebar that shows a change was saved."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ _TEXT_W = palette.SIDEBAR_W - 2 * 20 - _ICON - 8
 
 
 class SaveStatus(QWidget):
-    """Idle, "Saved" for a moment after a write, or why one failed -- which
+    """Nothing, a tick for a moment after a write, or why one failed -- which
     stays until a write succeeds."""
 
     def __init__(self):
@@ -29,7 +29,7 @@ class SaveStatus(QWidget):
         self.text.setFont(ui_font(13, 400))
         self.text.setWordWrap(True)
         row = QHBoxLayout(self)
-        row.setContentsMargins(0, 0, 0, 0)
+        row.setContentsMargins(6, 0, 6, 0)
         row.setSpacing(8)
         row.addWidget(self._icon, 0, Qt.AlignmentFlag.AlignTop)
         row.addWidget(self.text, 1)
@@ -40,10 +40,13 @@ class SaveStatus(QWidget):
         self.show_idle()
 
     def show_idle(self) -> None:
-        self._say(tr("Changes save as you go"), palette.TEXT_2, "check")
+        self.text.clear()
+        self.setAccessibleName("")
+        self.hide()
 
     def show_saved(self) -> None:
-        self._say(tr("Saved"), palette.accent(), "check")
+        self._say("", palette.accent(), "check")
+        self.setAccessibleName(tr("Saved"))
         self._back.start()
 
     def show_failed(self, message: str) -> None:
@@ -54,6 +57,7 @@ class SaveStatus(QWidget):
         self.state_colour = colour
         self.text.setText(text)
         self.text.setStyleSheet(f"color: {colour};")
-        self.text.setMinimumHeight(self.text.heightForWidth(_TEXT_W))
+        self.text.setMinimumHeight(self.text.heightForWidth(_TEXT_W) if text else 0)
         self._icon.setPixmap(design.icon(icon, colour).pixmap(_ICON, _ICON))
         self.setAccessibleName(text)
+        self.show()

@@ -987,12 +987,10 @@
  "Needs the tray icon.": "Nécessite l'icône de notification.",
  "Overlay opens with (tool)": "La surimpression s'ouvre avec (outil)",
  "Remember last tool": "Retenir le dernier outil",
- "Ink colour": "Couleur d'encre",
  "Hint bar": "Barre d'aide",
  "{esc} discards ink · {enter} copies and closes. Press {key} in the overlay to show it once.": "{esc} efface les dessins · {enter} copie et ferme. {key} dans la surimpression l'affiche une fois.",
  "Overlay opens with": "Outil à l'ouverture",
  "Each tool starts in its own colour.": "Chaque outil commence avec sa couleur.",
- "Every tool that draws starts in this. Now: {name}.": "Tous les outils de dessin commencent avec. Actuelle : {name}.",
  "Last used": "Dernier utilisé",
  "Last used picks up whatever your last snip ended on.": "« Dernier utilisé » reprend celui de la dernière capture.",
  "Markup": "Marquage",
@@ -1105,7 +1103,6 @@
  ],
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "Aucun résultat. Essayez « dossier », « notification » ou « GIF ».",
  "Search settings": "Rechercher un paramètre",
- "Changes save as you go": "Enregistrement automatique",
  "Could not save. Check your settings folder is writable.": "Échec de l'enregistrement. Vérifiez que le dossier des paramètres est accessible en écriture.",
  "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "l’Outil Capture d’écran de Windows (à désactiver dans les Paramètres Windows, sous Accessibilité, Clavier)",
  "Finish with copy, save or both": "Terminer par copier, enregistrer ou les deux",
@@ -1250,5 +1247,9 @@
  "On the monitor you captured. Now: {place}.": "Sur l’écran capturé. Actuellement : {place}.",
  "Where the capture card shows": "Où s’affiche la carte de capture",
  "Bottom centre": "En bas au centre",
- "Top centre": "En haut au centre"
+ "Top centre": "En haut au centre",
+ "Default colour": "Couleur par défaut",
+ "Every tool draws in this unless you give it its own below. Now: {name}.": "Tous les outils dessinent avec cette couleur, sauf si vous leur en donnez une ci-dessous. Actuellement : {name}.",
+ "Start with your last region": "Commencer avec la dernière zone",
+ "The area from your last snip is already selected when a new one opens.": "La zone de la dernière capture est déjà sélectionnée à l’ouverture d’une nouvelle."
 }

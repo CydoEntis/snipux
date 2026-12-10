@@ -198,14 +198,14 @@ class TestPerToolDefaults:
             "highlighter": {"color": "#facc15"}
         }
 
-    def test_the_default_colour_is_named_for_the_ink_once_there_is_one(self, tmp_path):
+    def test_a_tool_following_the_default_colour_says_default(self, tmp_path):
         page = _page(tmp_path)
         colour = page.tool_defaults.rows["rect"].controls["color"]
         assert colour.currentText() == "Default"
 
         page.annotation.ink.swatches.buttons["#38bdf8"].click()
 
-        assert colour.currentText() == "Ink colour"
+        assert colour.currentText() == "Default"
 
     def test_a_stored_custom_colour_is_shown(self, tmp_path):
         setup_desktop.save_tool_defaults({"pen": {"color": "#123456"}}, tmp_path)
