@@ -45,7 +45,7 @@ class RecordRail(Surface):
         self.separator = self.add_separator()
         self._build_ending()
         self._connect()
-        self.adjustSize()
+        self.fit()
 
     def _build_sources(self) -> None:
         self.mic = RailButton("micOff", tr("Mic off"), "M", corners="left")
@@ -117,7 +117,7 @@ class RecordRail(Surface):
             else tr("Start delay")
         )
         self.record.set_label(self._delay_text or tr("Rec"))
-        self.adjustSize()
+        self.fit()
 
     def set_destination(self, label: str) -> None:
         self.destination_arrow.set_tip(tr("When it stops: {ending}", ending=label))
@@ -133,7 +133,20 @@ class RecordRail(Surface):
         self.record.set_label(tr("Starting in {seconds}", seconds=seconds))
         self.record.set_tip("")
         self.record.stand_alone()
-        self.adjustSize()
+        self.fit()
+
+    def fit(self) -> None:
+        """Take the size the buttons need now, not on Qt's next layout pass.
+
+        Inside out: a pair keeps the size it last worked out until its own
+        layout is told, and the rail would be too narrow by the difference.
+        """
+        for pair in (self._mic_pair, self._camera_pair, self.record.parentWidget()):
+            pair.layout().invalidate()
+            pair.updateGeometry()
+        self.row.invalidate()
+        self.row.activate()
+        self.resize(self.sizeHint())
 
     def key(self, key: int) -> bool:
         """M and C, the rail's own keys. Says whether it took `key`."""

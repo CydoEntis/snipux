@@ -155,7 +155,7 @@ class BarHost(QObject):
     def _attach_rail(self) -> None:
         rail = self.rail
         overlay = rail.parentWidget()
-        rail.adjustSize()
+        rail.fit()
         bounds = overlay.placement.bounds()
         region = bounds
         if self._region is not None:
