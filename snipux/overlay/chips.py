@@ -58,7 +58,13 @@ class Chips(OverlayPart):
             self.window.placement.bounds(),
             self._dimension_chip_size(),
             icon_chip_size(FROZEN_LABEL),
+            inside=self._rail_is_above(),
         )
+
+    def _rail_is_above(self) -> bool:
+        """A rail with no room below sits where the chips would."""
+        rail = self.window.recording.rail or self.window.bar
+        return not rail.isHidden() and rail.side == "above"
 
     def dimension_rect(self) -> QRectF:
         return self.rects()[0]

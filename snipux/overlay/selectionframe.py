@@ -157,11 +157,13 @@ def handle_at(selection: QRectF, pos: QPointF) -> Handle | None:
 
 
 def chip_rects(
-    selection: QRectF, bounds: QRectF, chip_size: QSizeF, pill_size: QSizeF
+    selection: QRectF, bounds: QRectF, chip_size: QSizeF, pill_size: QSizeF,
+    *, inside: bool = False,
 ) -> tuple[QRectF, QRectF]:
     """Where the size chip and the Frozen chip go, in the selection's own
     coordinates (logical): above the selection's two top corners, or just
-    inside them when it touches the top of its monitor.
+    inside them when it touches the top of its monitor, or when `inside`
+    says the room above is taken.
 
     On a selection too narrow to hold them apart, Frozen goes beside the
     size chip. Either way the pair is held inside `bounds`, the usable area
@@ -169,7 +171,7 @@ def chip_rects(
     """
     sel = selection
     top, left, right = sel.top() - CHIP_ABOVE, sel.left(), sel.right()
-    if top < bounds.top():
+    if inside or top < bounds.top():
         top = max(sel.top(), bounds.top()) + CHIP_INSET
         left, right = left + CHIP_INSET, right - CHIP_INSET
     left = max(bounds.left(), min(left, bounds.right() - chip_size.width()))
