@@ -7,6 +7,9 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **The magnifier only shows when you pick a colour.** It no longer pops up
+  while you drag an area. The colour picker now has its own button on the
+  toolbar, next to the colour (`I`).
 - **Switch between screenshot and video without starting over.** The bar at
   the top stays while an area is selected: pick screenshot or video there, or
   press `Tab`, and the same area is kept, marks and all.

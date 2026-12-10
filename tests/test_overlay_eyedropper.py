@@ -143,6 +143,39 @@ class TestEyedropperTool:
         assert overlay.cursor().shape() == Qt.CursorShape.PointingHandCursor
 
 
+class TestTheColourPickerIsATool:
+    def _overlay(self):
+        _close_stray_toplevel_windows()
+        frame = make_frame(image_size=(800, 800), logical_size=(800, 800))
+        overlay = OverlayWindow(frame, monitor_geometries=[QRectF(0, 0, 800, 800)])
+        overlay.setGeometry(0, 0, 800, 800)
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        return overlay
+
+    def test_dragging_an_area_shows_no_magnifier(self, monkeypatch):
+        overlay = self._overlay()
+        magnified = []
+        monkeypatch.setattr(loupe, "magnified", lambda *args: magnified.append(args))
+
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
+        QTest.mouseMove(overlay, QPoint(400, 300))
+        overlay.grab()
+        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(400, 300))
+
+        assert magnified == []
+
+    def test_its_button_arms_it_and_a_second_press_puts_it_down(self):
+        overlay = self._overlay()
+        overlay.set_selection(QRect(100, 100, 400, 300))
+
+        overlay.bar.dropper_button.click()
+        assert overlay.eyedropper.active
+
+        overlay.bar.dropper_button.click()
+        assert not overlay.eyedropper.active
+
+
 class TestEyedropperLoupeClearsTheChrome:
     """#106: the loupe and its hex chip open in the first corner around the
     pointer that clears the showing chrome and stays on the pointer's own

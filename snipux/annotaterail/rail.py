@@ -89,6 +89,11 @@ class AnnotateRail(DraggableChrome):
         self._style_dot = StyleDot(self)
         self._style_dot.clicked.connect(lambda: self.menuRequested.emit("style"))
         self._row.addWidget(self._style_dot)
+        self.dropper_button = RailButton(
+            "eyedropper", tr("Pick from screenshot"), "I", parent=self
+        )
+        self.dropper_button.clicked.connect(self.dropperRequested)
+        self._row.addWidget(self.dropper_button)
         self._row.addSpacing(style.Metric.GROUP_GAP)
         self.undo_button = RailButton("undo", tr("Undo"), "Ctrl Z", parent=self)
         self.undo_button.clicked.connect(self.undoRequested)
@@ -143,6 +148,9 @@ class AnnotateRail(DraggableChrome):
         for slot, button in self._tool_buttons.items():
             button.set_on(self.slot_tool(slot) == tool)
         self.toolSelected.emit(tool)
+
+    def set_dropper_on(self, on: bool) -> None:
+        self.dropper_button.set_on(on)
 
     def set_stamp_kind(self, kind: str) -> None:
         """The stamp the stamp tool puts down, which the Markers button shows."""
