@@ -1,10 +1,9 @@
-"""The capture flow's recording bar, stages 3b-6 of docs/design/flow.
+"""The capture flow's recording bar, stages 5 and 6 of docs/design/flow.
 
 View only -- nothing here is wired to a recorder, and nothing in this file
 should call into `recording` or any platform registry. What it covers:
-the four states, that each names its own action, that the chrome between
-groups appears only when it separates something, and the two controls the
-handoff specifies but divergences.md defers.
+the three states, what each shows, and that the chrome between groups
+appears only when it separates something.
 
 `grab()` runs a full `paintEvent` into an offscreen pixmap without showing
 anything, which is CLAUDE.md's preferred way to test painting code and the
@@ -45,16 +44,15 @@ def _click(widget):
     )
 
 
-class TestTheFourStates:
+class TestTheStates:
     def test_every_state_is_exactly_one_row_tall(self, bar):
         # ROW_H is "6 pad + 28 control + 6 pad + 2x1px border". The border's
         # pixel is easy to leave out of the margins, which gives a 40px bar
         # against a 42px token and makes every placement measured from it
         # two pixels wrong.
         for setup in (
-            bar.set_ready,
-            lambda: bar.set_counting(3),
             lambda: bar.set_live("0:12", size="1280x720"),
+            bar.set_saving,
             lambda: bar.set_done("00:27 - 11.3 MB - webm"),
         ):
             setup()
@@ -66,107 +64,38 @@ class TestTheFourStates:
             assert round(height) == tokens.FlowMetric.ROW_H, bar.state()
 
     def test_each_state_reports_itself(self, bar):
-        bar.set_ready()
-        assert bar.state() == RecordingBar.READY
-        bar.set_counting(3)
-        assert bar.state() == RecordingBar.COUNTING
-        bar.set_live("0:01")
         assert bar.state() == RecordingBar.LIVE
+        bar.set_saving()
+        assert bar.state() == RecordingBar.SAVING
         bar.set_done("00:27")
         assert bar.state() == RecordingBar.DONE
 
-    def test_the_action_always_names_what_pressing_it_does(self, bar):
-        # The pill this replaces was a bare elapsed-time readout whose whole
-        # surface silently stopped the recording. Naming the action is the
-        # point of the shape; a state that shows only a number is the bug.
-        bar.set_ready()
-        assert bar._action._label.startswith("Record")
+    def test_the_action_says_stop_and_wears_a_square(self, bar):
         bar.set_live("0:12")
+
         assert bar._action._label == "Stop"
-        bar.set_done("00:27", destination="Save")
-        assert bar._action._label == "Save"
-
-    def test_the_glyph_follows_the_action_not_just_the_label(self, bar):
-        # A filled circle beside the word "Stop" reads as record whatever
-        # the label says -- the exact shape of mistake this redesign exists
-        # to stop making, so the glyph changes with the action.
-        bar.set_ready()
-        assert bar._action._glyph == "circle"
-        bar.set_live("0:12")
         assert bar._action._glyph == "square"
-        # `done` hides the action entirely unless a destination is given,
-        # so the glyph is only asked about when there is a button wearing it.
-        bar.set_done("00:27", destination="Copy")
-        assert bar._action._glyph is None
-
-    def test_counting_says_how_long_is_left_without_offering_an_action(self, bar):
-        bar.set_counting(2)
-
-        assert "2" in bar._action._label
-        # Cancel is its own control rather than a second meaning for the
-        # action, so pressing the armed pill mid-countdown does nothing.
-        fired = []
-        bar.startClicked.connect(lambda: fired.append("start"))
-        bar.stopClicked.connect(lambda: fired.append("stop"))
-        bar._on_action()
-        assert fired == []
 
 
 class TestWhatEachStateShows:
-    def test_ready_offers_audio_and_delay_but_no_clock(self, bar):
+    def test_live_shows_the_clock_stop_and_pause(self, bar):
         # `isHidden()` rather than `isVisible()`: a child of a window that
-        # was never shown is not visible whatever its own flag says, so
-        # isVisible() would be False for every control here and the test
-        # would pass without checking anything.
-        bar.set_ready()
-
-        assert bar._audio.isHidden() is False
-        assert bar._delay.isHidden() is False
-        assert bar._clock.isHidden() is True
-        assert bar._summary.isHidden() is True
-
-    def test_live_shows_the_clock_and_drops_the_delay(self, bar):
+        # was never shown is not visible whatever its own flag says.
         bar.set_live("0:12", size="1280x720")
 
         assert bar._clock.isHidden() is False
-        assert bar._delay.isHidden() is True
         assert bar._clock.text() == "0:12"
-
-    def test_pause_is_only_offered_while_live(self, bar):
-        bar.set_ready()
-        assert bar._pause.isHidden() is True
-        bar.set_counting(3)
-        assert bar._pause.isHidden() is True
-        bar.set_live("0:12")
+        assert bar._action.isHidden() is False
         assert bar._pause.isHidden() is False
-        bar.set_done("00:27")
-        assert bar._pause.isHidden() is True
-
-    def test_delay_is_gone_once_it_is_rolling(self, bar):
-        # A countdown control during a recording is a control that cannot
-        # act -- the same "a control that opens a menu it can't act on is a
-        # lie" rule the handoff applies to the mode chip.
-        bar.set_live("0:01")
-        assert bar._delay.isHidden() is True
-        bar.set_done("00:27")
-        assert bar._delay.isHidden() is True
+        assert bar._discard.isHidden() is True
 
     def test_done_shows_the_summary_and_a_way_to_throw_it_away(self, bar):
         bar.set_done("00:27 - 11.3 MB - webm")
 
         assert bar._summary.text() == "00:27 - 11.3 MB - webm"
         assert bar._discard.isHidden() is False
-        assert bar._cancel.isHidden() is True
-
-    def test_done_shows_no_action_unless_a_destination_is_given(self, bar):
-        # The file has already landed by then, so an accent button reading
-        # "Copy" would be a control with nothing to do -- the exact thing
-        # this design removes everywhere else.
-        bar.set_done("00:27 - 11.3 MB - webm")
         assert bar._action.isHidden() is True
-
-        bar.set_done("00:27 - 11.3 MB - webm", destination="Copy")
-        assert bar._action.isHidden() is False
+        assert bar._pause.isHidden() is True
 
     def test_saving_says_so_and_offers_nothing_to_press(self, bar):
         # Between Stop and the file landing the recorder is finishing the
@@ -179,7 +108,7 @@ class TestWhatEachStateShows:
         assert bar.state() == RecordingBar.SAVING
         assert bar._summary.isHidden() is False
         assert bar._summary.text() == "Saving…"
-        for control in (bar._action, bar._pause, bar._clock, bar._discard, bar._cancel):
+        for control in (bar._action, bar._pause, bar._clock, bar._discard):
             assert control.isHidden() is True
         assert bar._action_divider.isHidden() is True
         assert bar._tail_divider.isHidden() is True
@@ -195,14 +124,11 @@ class TestWhatEachStateShows:
         assert fired == []
 
     def test_a_divider_only_appears_when_it_separates_something(self, bar):
-        # Two dividers with nothing between them is how a bar looks broken
-        # in one state and fine in every other.
-        bar.set_counting(3)
-        assert bar._tail_divider.isHidden() is False  # action | cancel
-
-        bar.set_live("0:12")
         # Nothing after audio in the live state, so the tail divider would
         # sit at the bar's right edge with nothing beyond it.
+        bar.set_live("0:12")
+
+        assert bar._action_divider.isHidden() is False
         assert bar._tail_divider.isHidden() is True
 
 
@@ -214,7 +140,7 @@ class TestTheLiveStateIsTheOnlyRedOne:
         return image.pixelColor(round(0.5 * ratio), mid_y)
 
     def test_live_paints_a_red_hairline_and_the_others_do_not(self, bar):
-        bar.set_ready()
+        bar.set_done("00:27")
         idle = self._border_pixels(bar)
         bar.set_live("0:12")
         live = self._border_pixels(bar)
@@ -251,30 +177,14 @@ class TestAudio:
 
         assert bar._audio._icon_name == "mute"
 
-    def test_a_disabled_control_stays_visible_and_inert(self, bar):
+    def test_a_disabled_control_stays_visible(self, bar):
         # docs/design/flow/divergences.md 2: GNOME's screencast has no audio
-        # at all, and the handoff's own rule is that an option which cannot
-        # work is shown with the reason rather than hidden. Hiding it is the
-        # same lie told quietly.
-        bar.set_ready()
+        # at all, and an option which cannot work is shown with the reason
+        # rather than hidden.
+        bar.set_live("0:12")
         bar.set_audio_enabled(False)
-        fired = []
-        bar.audioClicked.connect(lambda: fired.append(True))
-
-        _click(bar._audio)
 
         assert bar._audio.isHidden() is False
-        assert fired == []
-
-    def test_an_enabled_control_reports_its_click(self, bar):
-        bar.set_ready()
-        bar.set_audio_enabled(True)
-        fired = []
-        bar.audioClicked.connect(lambda: fired.append(True))
-
-        _click(bar._audio)
-
-        assert fired == [True]
 
 
 class TestPause:
@@ -352,159 +262,21 @@ class TestPause:
         assert bar._pause._label == "Pause"
 
 
-class TestTheDestinationChip:
-    """What Stop will do with the recording is its own control beside
-    Record, not a caret on it: a press on Record always records."""
-
-    @pytest.mark.parametrize("identifier, glyph, label", [
-        (identifier, glyph, label)
-        for identifier, glyph, label, _note in tokens.RECORD_DESTINATIONS
-    ])
-    def test_the_chip_names_the_destination(self, bar, identifier, glyph, label):
-        bar.set_destination(identifier)
-        bar.set_ready()
-
-        assert bar._destination_chip.label() == label
-        assert bar._destination_chip._icon_name == glyph
-        assert bar.destination() == identifier
-
-    def test_record_says_record_whatever_the_destination(self, bar):
-        bar.set_ready()
-        bar.set_destination("gif")
-
-        assert bar._action._label == "Record"
-
-    def test_an_unknown_destination_falls_back_to_the_default(self, bar):
-        bar.set_destination("review")  # a stills destination, not a recording's
-
-        assert bar.destination() == tokens.RECORD_AFTER_DEFAULT
-
-    def test_the_chip_asks_for_the_menu_and_record_starts(self, bar):
-        bar.set_ready()
-        fired = []
-        bar.startClicked.connect(lambda: fired.append("start"))
-        bar.destinationMenuRequested.connect(lambda: fired.append("menu"))
-
-        _click(bar._destination_chip)
-        _click(bar._action)
-
-        assert fired == ["menu", "start"]
-
-    def test_the_chip_sits_right_after_the_action_group(self, bar):
-        # Rule 3: the action group, a divider, then everything else -- and
-        # the destination is the first of everything else.
-        bar.set_ready()
-        bar.adjustSize()
-
-        assert bar._action.geometry().right() < bar._action_divider.geometry().left()
-        assert bar._action_divider.geometry().right() < bar._destination_chip.geometry().left()
-        assert bar._destination_chip.geometry().right() < bar._audio.geometry().left()
-
-    def test_only_the_ready_stage_offers_it(self, bar):
-        bar.set_ready()
-        assert bar._destination_chip.isHidden() is False
-        bar.set_counting(3)
-        assert bar._destination_chip.isHidden() is True
-        bar.set_live("0:01")
-        assert bar._destination_chip.isHidden() is True
-        bar.set_done("00:27")
-        assert bar._destination_chip.isHidden() is True
-
-    def test_record_names_its_key(self, bar):
-        # No inline "↵", as the stills split carries none; Enter still
-        # starts it, and the tooltip is where that is said.
-        bar.set_ready()
-
-        assert "Enter" in bar._action.toolTip()
-
-
-class TestTheDelayShowsWhatIsSet:
-    def test_no_delay_is_the_bare_glyph(self, bar):
-        bar.set_ready()
-        bar.set_delay(tokens.DELAYS[0])
-
-        assert bar._delay.value() == ""
-        assert bar._delay.width() == tokens.FlowMetric.BTN
-
-    def test_a_set_delay_is_on_the_bar(self, bar):
-        # A countdown carried over from the chooser used to be invisible
-        # here, until Record was pressed and nothing happened.
-        bar.set_ready()
-
-        bar.set_delay("10s")
-
-        assert bar._delay.value() == "10s"
-        assert bar._delay.width() > tokens.FlowMetric.BTN
-
-
-class TestTheLiveAudioIsAReadout:
-    def test_a_live_audio_click_opens_nothing(self, bar):
-        # The source is read when the recorder starts; a menu mid-recording
-        # would change nothing that is being recorded.
-        bar.set_live("0:12")
-        bar.set_audio_enabled(True)
-        fired = []
-        bar.audioClicked.connect(lambda: fired.append(True))
-
-        _click(bar._audio)
-
-        assert bar._audio.isHidden() is False
-        assert fired == []
-
-    def test_ready_again_makes_it_a_control_again(self, bar):
-        bar.set_live("0:12")
-        bar.set_ready()
-        bar.set_audio_enabled(True)
-        fired = []
-        bar.audioClicked.connect(lambda: fired.append(True))
-
-        _click(bar._audio)
-
-        assert fired == [True]
-
-
 class TestTheBarsOwnChrome:
-    def test_the_countdown_does_not_draw_two_dividers_side_by_side(self, bar):
-        bar.set_counting(3)
-
-        shown = [
-            divider for divider in (bar._action_divider, bar._tail_divider)
-            if not divider.isHidden()
-        ]
-
-        assert len(shown) == 1
-
     def test_with_nothing_to_blur_the_fill_hides_what_is_behind_it(self, bar):
         # 93% let a window title on the desktop show through the bar as a
         # ghost of some other control. With no frozen frame to blur, the
         # fill is the glass fallback's instead.
-        bar.set_ready()
+        bar.set_live("0:12")
         bar.adjustSize()
         image = QImage(bar.size(), QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         bar.render(image, QPoint(), QRegion(), QWidget.RenderFlag.DrawWindowBackground)
 
-        # A point of bare fill: past the Record button, on the bar's padding.
-        alpha = image.pixelColor(bar._action.geometry().left() - 3, bar.height() // 2).alphaF()
+        # A point of bare fill: on the bar's own padding.
+        alpha = image.pixelColor(3, bar.height() // 2).alphaF()
 
         assert alpha >= tokens.BarColor.FALLBACK_BG_ALPHA - 0.01
-
-
-class TestTheActionRoutesByState:
-    def test_ready_starts_live_stops_done_fires_the_destination(self, bar):
-        fired = []
-        bar.startClicked.connect(lambda: fired.append("start"))
-        bar.stopClicked.connect(lambda: fired.append("stop"))
-        bar.destinationClicked.connect(lambda: fired.append("destination"))
-
-        bar.set_ready()
-        bar._on_action()
-        bar.set_live("0:12")
-        bar._on_action()
-        bar.set_done("00:27")
-        bar._on_action()
-
-        assert fired == ["start", "stop", "destination"]
 
 
 class TestCountdownNumeral:

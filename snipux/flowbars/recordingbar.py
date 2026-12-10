@@ -12,97 +12,43 @@ from .recordingcontrols import RecordingControls
 
 
 class RecordingBar(RecordingControls):
-    """The recording side of the flow, stages 3b through 6.
+    """What a running recording is driven from, stages 5 and 6 of the flow.
+    Setting one up is the record rail's (`snipux.recordrail`).
 
-    Five states on one widget -- `ready`, `counting`, `live`, `saving`,
-    `done` -- and every control for all of them is built once
-    (`RecordingControls`) and then shown or hidden. Rebuilding the layout per
-    state would change the bar's width and therefore move both its edges,
-    which rule 1 of this package forbids; it is also what makes a control's
-    identity survive a state change, so a click already in flight lands on
-    the thing the user pressed.
+    Three states on one widget -- `live`, `saving`, `done` -- and every
+    control for all of them is built once (`RecordingControls`) and then
+    shown or hidden. Rebuilding the layout per state would change the bar's
+    width and therefore move both its edges, which rule 1 of this package
+    forbids; it is also what makes a control's identity survive a state
+    change, so a click already in flight lands on the thing the user
+    pressed.
 
-    One control the handoff specifies is deliberately absent by default,
-    per docs/design/flow/divergences.md 5: the `done` state's destination
-    button. The destination is chosen before recording, so the file lands on
-    Stop; `set_done(destination=...)` puts the button back for a caller that
-    wires it.
-
-    **Pause** (#87) is built: a control on the `live` state, beside
-    Stop, that always names what a click does next -- "Pause", then
-    "Resume · 0:12" once paused. Whether the active backend can honour it
-    at all is `RecordingBackend.can_pause`, a capability the backend
-    declares rather than this widget guessing; where it can't, the control
-    stays visible and greyed with its reason
-    (`set_pause_enabled`/`pause_control`), the same "an option that cannot
-    work says why" rule `_audio` already follows for GNOME's missing audio
-    route.
+    **Pause** (#87) is a control on the `live` state, beside Stop, that
+    always names what a click does next -- "Pause", then "Resume · 0:12"
+    once paused. Whether the active backend can honour it at all is
+    `RecordingBackend.can_pause`; where it can't, the control stays visible
+    and greyed with its reason (`set_pause_enabled`/`pause_control`).
     """
 
-    startClicked = Signal()
-    # The ready stage's destination chip: offer the other endings.
-    destinationMenuRequested = Signal()
-    cancelClicked = Signal()
     stopClicked = Signal()
     pauseClicked = Signal()
-    audioClicked = Signal()
-    cameraClicked = Signal()
-    delayClicked = Signal()
-    destinationClicked = Signal()
     discardClicked = Signal()
 
-    READY = "ready"
-    COUNTING = "counting"
     LIVE = "live"
     SAVING = "saving"
     DONE = "done"
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        self._state = self.READY
+        self._state = self.LIVE
         self._paused = False
-        self._delay_available = True
-        self._destination = tokens.RECORD_AFTER_DEFAULT
         self._action.clicked.connect(self._on_action)
-        for control, signal in (
-            (self._pause, self.pauseClicked),
-            (self._destination_chip, self.destinationMenuRequested),
-            (self._audio, self.audioClicked),
-            (self._camera, self.cameraClicked),
-            (self._delay, self.delayClicked),
-            (self._cancel, self.cancelClicked),
-            (self._discard, self.discardClicked),
-        ):
-            control.clicked.connect(signal)
-        self.set_ready()
+        self._pause.clicked.connect(self.pauseClicked)
+        self._discard.clicked.connect(self.discardClicked)
+        self.set_live("")
 
-    # -- state ---------------------------------------------------------
     def state(self) -> str:
         return self._state
-
-    def set_ready(self) -> None:
-        """Stage 3b. The one stage where the selection can still be resized,
-        which is why the hint says so and why Record is the only accent.
-        """
-        self._state = self.READY
-        self._action.set_label(tr("Record"), shortcut="", glyph="circle")
-        self._audio.set_readout(False)
-        self._action.setToolTip(tr("Start recording — Enter"))
-        self._action.set_tone("accent")
-        self._show("action", "destination", "audio", "camera", "delay", "cancel")
-
-    def set_counting(self, seconds: int) -> None:
-        """Stage 4. The numeral itself goes inside the region -- see
-        `CountdownNumeral` -- so the bar reduces to an armed pill and a way
-        out, and nothing here restates the count.
-        """
-        self._state = self.COUNTING
-        self._action.set_label(
-            tr("Starting in {seconds}", seconds=seconds), shortcut="", glyph="circle"
-        )
-        self._action.setToolTip("")
-        self._action.set_tone("accent")
-        self._show("action", "cancel")
 
     def clock_text(self) -> str:
         """What the clock slot currently reads.
@@ -135,10 +81,7 @@ class RecordingBar(RecordingControls):
         # resuming through `set_live` rather than a dedicated method is
         # what makes several pause/resume cycles just work.
         self._pause.set_content("pause", tr("Pause"))
-        # What is being recorded, not a choice: the source is read when the
-        # recorder starts, so a menu here would change nothing it records.
-        self._audio.set_readout(True)
-        self._show("action", "clock", "pause", "audio", *(["summary"] if size else []))
+        self._show_only(("action", "clock", "pause", "audio", *(["summary"] if size else [])))
 
     def is_paused(self) -> bool:
         """True between `set_paused` and the `set_live` that resumes."""
@@ -177,52 +120,17 @@ class RecordingBar(RecordingControls):
         self._paused = False
         self._summary.setText(tr("Saving…"))
         self._clock.set_wash(None)
-        self._show("summary")
+        self._show_only(("summary",))
 
-    def set_done(self, summary: str, *, destination: str | None = None) -> None:
+    def set_done(self, summary: str) -> None:
         """Stage 6: what was produced, and a way to decide it was not worth
-        keeping.
-
-        `destination is None` -- the shipped shape -- shows the summary and
-        Discard alone, because the file has already landed and there is
-        nothing left to confirm. Passing one puts it back as an accent
-        action, which is the handoff's own stage 6; do not pass one without
-        wiring `destinationClicked`, or the bar grows exactly the
-        visibly-enabled control doing nothing that this design exists to
-        remove.
+        keeping. The destination was chosen before recording, so the file
+        has already landed.
         """
         self._state = self.DONE
-        if destination is not None:
-            # No glyph: the destination is a word, and a record dot beside
-            # "Copy" would say the recording is still running.
-            self._action.set_label(destination, shortcut="↵", glyph=None)
-            self._action.set_tone("accent")
         self._summary.setText(summary)
         self._clock.set_wash(None)
-        self._show(*(["action"] if destination is not None else []), "summary", "discard")
-
-    # -- destination -------------------------------------------------
-    def set_destination(self, destination: str) -> None:
-        """Name what Stop will do on the destination chip -- one of
-        `tokens.RECORD_DESTINATIONS`' ids, or the default for anything
-        else. The bar only says it; the caller owns what the menu offers.
-        """
-        rows = {
-            identifier: (glyph, label)
-            for identifier, glyph, label, _note in tokens.RECORD_DESTINATIONS
-        }
-        if destination not in rows:
-            destination = tokens.RECORD_AFTER_DEFAULT
-        self._destination = destination
-        self._destination_chip.set_content(*rows[destination])
-        self.adjustSize()
-
-    def destination(self) -> str:
-        return self._destination
-
-    def destination_control(self) -> QWidget:
-        """The destination chip, for its menu to anchor against."""
-        return self._destination_chip
+        self._show_only(("summary", "discard"))
 
     # -- audio ---------------------------------------------------------
     def set_audio(self, source: str) -> None:
@@ -241,28 +149,6 @@ class RecordingBar(RecordingControls):
     def set_audio_enabled(self, enabled: bool) -> None:
         self._audio.set_enabled(enabled)
 
-    # -- camera --------------------------------------------------------
-    def set_camera(self, label: str, *, on: bool) -> None:
-        """Say whether the camera bubble is on, and `label`, which camera
-        or why not, in the tooltip."""
-        self._camera.set_icon("camcorder" if on else "camcorderOff")
-        self._camera.setToolTip(tr("Camera: {camera}", camera=label))
-
-    def camera_control(self) -> QWidget:
-        """The camera button, for its menu to anchor against."""
-        return self._camera
-
-    def delay_control(self) -> QWidget:
-        """The delay button, for a menu to anchor itself against."""
-        return self._delay
-
-    def set_delay(self, delay: str) -> None:
-        """Show the countdown Record will start with -- one of
-        `tokens.DELAYS`, the first of which is none and shows nothing.
-        """
-        self._delay.set_value("" if delay == tokens.DELAYS[0] else delay)
-        self.adjustSize()
-
     def audio_control(self) -> QWidget:
         """The audio button itself, so a caller can hang the platform's own
         reason on it as a tooltip. Handed out rather than taking the string
@@ -270,19 +156,6 @@ class RecordingBar(RecordingControls):
         sentence to write, not this widget's.
         """
         return self._audio
-
-    def set_delay_available(self, available: bool) -> None:
-        """Show or hide the delay control.
-
-        Hidden while it has no menu to open. The handoff puts a delay
-        dropdown in this bar precisely because the stage without one had "a
-        visibly-enabled control doing nothing", so shipping an inert one
-        here would reintroduce that bug under a new name.
-        """
-        self._delay_available = available
-        # Re-applied, so a change in what is available takes effect without
-        # the caller re-entering the state.
-        self._show(*self._shown)
 
     # -- pause -----------------------------------------------------------
     def set_pause_enabled(self, enabled: bool) -> None:
@@ -306,21 +179,8 @@ class RecordingBar(RecordingControls):
 
     # -- internals -----------------------------------------------------
     def _on_action(self) -> None:
-        if self._state == self.READY:
-            self.startClicked.emit()
-        elif self._state == self.LIVE:
+        if self._state == self.LIVE:
             self.stopClicked.emit()
-        elif self._state == self.DONE:
-            self.destinationClicked.emit()
-        # COUNTING's action is the armed pill: it reports nothing, because
-        # the only thing to do during a countdown is cancel, and Cancel is
-        # its own control rather than a second meaning for this one.
-
-    def _show(self, *names: str) -> None:
-        self._shown = names
-        self._show_only(
-            name for name in names if name != "delay" or self._delay_available
-        )
 
     def _is_filming(self) -> bool:
         return self._state == self.LIVE and not self._paused

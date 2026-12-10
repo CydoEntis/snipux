@@ -220,35 +220,29 @@ def record(stage: Stage) -> QImage:
     overlay = open_overlay(scene)
     overlay.chooser.set_kind("record")
     overlay.commit_selection(RECORD_SELECTION)
-    place_recording_bar(overlay, QRectF(RECORD_SELECTION))
+    place_record_rail(overlay, QRectF(RECORD_SELECTION))
     settle(400)
     image = full_frame(compose(overlay))
     close_all()
     return image
 
 
-def place_recording_bar(overlay, region: QRectF):
-    """The ready bar the controller would show, embedded in the overlay the
-    way app does where it cannot place windows of its own."""
-    from snipux.app.recorder.placement import place_recording_hud
-    from snipux.flowbars import RecordingBar
+def place_record_rail(overlay, region: QRectF):
+    """The record rail the controller would put on the overlay."""
+    from snipux.design import tokens
+    from snipux.rail import rail_position
+    from snipux.recordrail import RecordRail
 
-    bar = RecordingBar(overlay)
-    bar.set_ready()
-    bar.set_destination(overlay.outcome)
-    bar.set_backdrop_host(overlay)
-    bar.adjustSize()
-    spot = place_recording_hud(region, [QRectF(overlay.rect())], bar.sizeHint())
-    if spot is None:
-        # No room by the app's rules, which happens with Linux CI's wider
-        # fonts. The published shots are rendered on Windows (README), so
-        # here it only has to land somewhere for the test to render it.
-        spot = QRectF(region.center().x() - bar.width() / 2, region.bottom(),
-                      bar.width(), bar.height())
-    bar.move(QRectF(spot).center().toPoint() - bar.rect().center())
-    bar.show()
-    bar.raise_()
-    return bar
+    rail = RecordRail(overlay)
+    rail.set_system(True)
+    rail.set_cursor(True)
+    rail.set_delay(tokens.DELAYS[0])
+    position, side = rail_position(region, QRectF(overlay.placement.bounds()), rail.size())
+    rail.set_side(side)
+    rail.move(position)
+    rail.show()
+    rail.raise_()
+    return rail
 
 
 def review(stage: Stage) -> QImage:

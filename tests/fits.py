@@ -46,6 +46,35 @@ def _problems(top, where: str) -> Iterator[str]:
                 yield f"{said} needs {needed}px, has {child.contentsRect().width()}px"
 
 
+def _squeezed(top, where: str) -> Iterator[str]:
+    """The rail's buttons paint their own words, so `text()` is empty and
+    only their size says whether they made room."""
+    from PySide6.QtWidgets import QAbstractButton
+
+    top.grab()
+    if top.width() < top.sizeHint().width():
+        yield f"{where}: wants {top.sizeHint().width()}px, has {top.width()}px"
+    for button in top.findChildren(QAbstractButton):
+        if button.isVisibleTo(top) and button.width() + 1 < button.sizeHint().width():
+            yield (f"{where}: {button.accessibleName()!r} wants "
+                   f"{button.sizeHint().width()}px, has {button.width()}px")
+
+
+def _record_rail(folder: Path) -> Iterator[str]:
+    from snipux.recordrail import RecordRail
+
+    rail = RecordRail()
+    states = {
+        "ready": lambda: None,
+        "delayed": lambda: rail.set_delay("10s"),
+        "counting": lambda: rail.set_counting(10),
+    }
+    for state, show in states.items():
+        show()
+        rail.fit()
+        yield from _squeezed(rail, f"record rail, {state}")
+
+
 def _settings(folder: Path) -> Iterator[str]:
     from PySide6.QtWidgets import QApplication
 
@@ -80,7 +109,6 @@ def _bars(folder: Path) -> Iterator[str]:
 
     bar = RecordingBar()
     states = {
-        "ready": bar.set_ready,
         "live": lambda: bar.set_live("00:12", size="3.4 MB"),
         "paused": lambda: bar.set_paused("00:12", "00:03"),
         "saving": bar.set_saving,
@@ -135,7 +163,7 @@ def _update(folder: Path) -> Iterator[str]:
 
 
 CHECKS: list[Callable[[Path], Iterator[str]]] = [
-    _settings, _tour, _bars, _menus, _editors, _update,
+    _settings, _tour, _bars, _record_rail, _menus, _editors, _update,
 ]
 
 
