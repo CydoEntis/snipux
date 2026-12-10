@@ -8,7 +8,6 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PySide6.QtWidgets import QMessageBox
 
 from app_support import (
     FakeTransport,
@@ -27,7 +26,6 @@ from snipux.app import first_launch
 from snipux.capture import BackendRegistry
 from snipux.platform import windows
 from snipux.platform.windows import hotkey
-from snipux.settings import SettingsWindow
 from snipux.setup_desktop import gnome
 from test_desktop_record_shortcut import _GsettingsWithBindings
 from test_platform_windows_hotkey import FakeUser32Hotkey, patch_windows_hotkey_dll
@@ -254,35 +252,3 @@ class TestWhatTheFirstLaunchSays:
 
         assert "shows your recents" not in said[0]
         assert said[0].endswith("Its recents shortcut is not bound: It is taken.")
-
-
-@pytest.mark.usefixtures("gnome_conflict_check")
-class TestInSettings:
-    @pytest.fixture(autouse=True)
-    def _gnome_holds_nothing(self, monkeypatch):
-        monkeypatch.setattr(
-            setup_desktop, "find_shortcut_conflicts_named", lambda shortcut: []
-        )
-
-    def test_clear_then_save_turns_it_off(self, tmp_path):
-        window = SettingsWindow(config_dir=tmp_path)
-
-        window.capture_pane.history_recorder._clear.click()
-        window._save()
-
-        assert setup_desktop.load_history_shortcut(tmp_path) is None
-        assert "still open from the tray" in window.capture_pane._history_conflict.text()
-
-    @pytest.mark.parametrize("taken", ["Control+Alt+S", "Control+Alt+R"])
-    def test_save_refuses_another_shortcuts_key(self, tmp_path, monkeypatch, taken):
-        warnings = []
-        monkeypatch.setattr(
-            QMessageBox, "warning", lambda parent, title, text: warnings.append(text)
-        )
-        window = SettingsWindow(config_dir=tmp_path)
-        window.capture_pane.history_recorder.set_shortcut(taken)
-
-        window._save()
-
-        assert len(warnings) == 1 and "showing recents" in warnings[0]
-        assert setup_desktop.load_history_shortcut(tmp_path) == "Control+Alt+H"

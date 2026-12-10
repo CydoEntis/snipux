@@ -4,16 +4,28 @@ made."""
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import (
+    QAbstractButton,
+    QAbstractSlider,
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QScrollBar,
+)
 
 from snipux import setup_desktop
 from snipux.design import theme
 from snipux.settings import SettingsWindow
 from snipux.settings.kit import palette
+from snipux.settings.sidebar import version_line
 
 pytestmark = pytest.mark.usefixtures("gnome_conflict_check")
 
@@ -184,6 +196,49 @@ def test_a_new_accent_recolours_the_window_at_once(tmp_path):
     finally:
         theme.apply(None)
         window.close()
+
+
+class TestVersionLine:
+    def test_is_snipuxs_own_version_and_nothing_else(self, monkeypatch):
+        monkeypatch.delenv("SNIPUX_DEMO", raising=False)
+        monkeypatch.setattr(
+            "importlib.metadata.version", lambda name: "1.2.3" if name == "snipux" else "9"
+        )
+
+        assert version_line() == "Snipux 1.2.3"
+
+    def test_demo_mode_leaves_the_version_out(self, monkeypatch):
+        monkeypatch.setenv("SNIPUX_DEMO", "1")
+
+        assert version_line() == "Snipux"
+
+
+def test_every_control_says_what_it_is(window):
+    kinds = (
+        QAbstractButton, QAbstractSlider, QAbstractSpinBox, QComboBox, QLineEdit, QPlainTextEdit,
+    )
+    unnamed = [
+        type(widget).__name__
+        for kind in kinds
+        for widget in window.findChildren(kind)
+        # Qt's own pieces of a control are spoken as the control.
+        if not widget.objectName().startswith("qt_")
+        and not isinstance(widget, QScrollBar)
+        and not isinstance(widget.parentWidget(), QLineEdit)
+        and not widget.accessibleName()
+        and not (isinstance(widget, QAbstractButton) and widget.text())
+    ]
+
+    assert unnamed == []
+
+
+def test_no_text_in_the_window_names_a_ticket(window):
+    texts = [window.windowTitle()]
+    texts += [label.text() for label in window.findChildren(QLabel)]
+    for button in window.findChildren(QAbstractButton):
+        texts += [button.text(), button.toolTip()]
+
+    assert [text for text in texts if re.search(r"\b[A-Z]{2,6}-\d+\b", text)] == []
 
 
 class TestFooter:

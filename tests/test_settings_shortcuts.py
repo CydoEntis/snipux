@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 from snipux import handoff, platform, setup_desktop
 from snipux.platform.linux.hyprland import binds, ctl
 from snipux.platform.windows import HotkeyEventFilter
-from snipux.settings.pages.shortcuts import ShortcutsPage, clashes
+from snipux.settings.pages.shortcuts import ShortcutsPage, clashes, keys
 from snipux.settings.writer import Writer
 
 # Whatever OS runs this, so it is the GNOME check these tests meet.
@@ -21,6 +21,7 @@ pytestmark = pytest.mark.usefixtures("gnome_conflict_check")
 _CTRL = Qt.KeyboardModifier.ControlModifier
 _ALT = Qt.KeyboardModifier.AltModifier
 _SHIFT = Qt.KeyboardModifier.ShiftModifier
+_SUPER = Qt.KeyboardModifier.MetaModifier
 _NONE = Qt.KeyboardModifier.NoModifier
 
 
@@ -239,6 +240,28 @@ class TestCapturing:
         assert page.rows[setup_desktop.RECORD].clear.isHidden()
 
 
+class TestSpelling:
+    """A key press, as the one string the clash check and the desktop's own
+    bindings are keyed on."""
+
+    def test_modifiers_are_in_a_fixed_order(self):
+        held = keys.modifiers_held(_SUPER | _SHIFT | _CTRL)
+
+        assert keys.accelerator(Qt.Key.Key_S, held) == "Control+Shift+Super+S"
+
+    def test_named_keys_keep_their_capitals(self):
+        assert keys.accelerator(Qt.Key.Key_Print, ["Alt"]) == "Alt+Print"
+
+    def test_a_key_with_no_modifier_is_not_a_shortcut(self):
+        # It would swallow that key desktop-wide.
+        assert keys.accelerator(Qt.Key.Key_S, []) is None
+
+    def test_what_it_gives_the_command_line_accepts(self):
+        spelled = keys.accelerator(Qt.Key.Key_K, ["Control", "Super"])
+
+        assert setup_desktop.validate_shortcut(spelled) is None
+
+
 class TestOneKeyTwoJobs:
     def test_it_is_refused_before_anything_is_written(self, make_page, tmp_path, saved):
         page = make_page()
@@ -249,6 +272,16 @@ class TestOneKeyTwoJobs:
         assert saved == []
         assert _keys(page, setup_desktop.RECORD) == "Control+Alt+R"
         assert _says(page, setup_desktop.RECORD) == "Not changed: Ctrl+Alt+S is the same as Snip"
+
+    def test_another_spelling_of_the_same_keys_is_still_the_same(
+        self, make_page, tmp_path
+    ):
+        setup_desktop.save_measure_shortcut("Alt+Control+K", tmp_path)
+        page = make_page()
+
+        _capture(page.rows[setup_desktop.SNIP], Qt.Key.Key_K, _CTRL | _ALT)
+
+        assert setup_desktop.load_shortcut(tmp_path) == "Control+Alt+S"
 
     def test_a_stored_pair_is_pointed_out_on_both(self, make_page, tmp_path):
         setup_desktop.save_measure_shortcut("Control+Alt+S", tmp_path)
@@ -269,6 +302,9 @@ class TestOneKeyTwoJobs:
 
 
 class TestGnome:
+    def test_the_footnote_says_nothing_of_altgr(self):
+        assert "AltGr" not in clashes.footnote()
+
     def test_a_taken_key_is_warned_about_and_still_saved(self, make_page, tmp_path, gnome_holds):
         gnome_holds["Control+Alt+T"] = "GNOME's “Launch terminal”"
         page = make_page()

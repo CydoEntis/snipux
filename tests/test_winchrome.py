@@ -22,7 +22,7 @@ from snipux.winchrome.resize import cursor_for, edges_at
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
     # PySide6 needs a live QApplication to construct any QWidget/QPixmap, even
-    # offscreen -- same convention as test_design.py/test_settings.py.
+    # offscreen -- same convention as test_design.py.
     app = QApplication.instance()
     if app is None:
         app = QApplication([])

@@ -446,13 +446,11 @@ class Win:
     CONTROL_BG_HOVER = "#252931"
     CONTROL_BORDER  = "#2f333b"
     CONTROL_BORDER_HOVER = "#3a3f49"
-    FIELD_BG        = Surface.CHROME   # text input, inset well
     FIELD_BORDER    = "#656c79"   # 3:1 on every ground a field is on
     SEGMENT_BORDER  = "#262a31"   # segmented-control well
     SELECTED_BG     = "#2c313c"   # active nav row, active segment
     ROW_HOVER       = "#20242b"
     TOGGLE_OFF      = "#626874"   # switch track, off -- 3:1 on the pane
-    RADIO_RING      = "#6b7280"   # radio ring, not picked -- 3:1 as well
     FOCUS_RING      = "#d3d8e1"   # what has the keyboard, on any ground here
     SCROLL_THUMB    = "#2f333b"   # scrollbar handle, idle -- same weight as a control border
     SCROLL_THUMB_HOVER = "#3a3f49"
@@ -491,21 +489,10 @@ class Win:
     # what separates them is weight and alpha, which is what the values
     # below now say. A status that needed its own hue would be a warning or
     # an error, and both of those have one.
-    OK_FG           = Color.ACCENT_SOFT   # accent as text, on a dark ground
     OK_BG           = Color.ACCENT        # at 10% alpha
     OK_BG_ALPHA     = 0.10
-    OK_BORDER       = Color.ACCENT        # at 24% alpha
-    OK_BORDER_ALPHA = 0.24
     OK_STRONG       = Color.ACCENT        # "Saved" tick
     WARN_FG         = "#c8a54a"   # "Unsaved changes", "Edited — not saved"
-    ERR_FG          = "#e8a5a5"
-    ERR_BG          = "#c85050"   # at 12% alpha
-    ERR_BG_ALPHA    = 0.12
-    ERR_BORDER      = "#c85050"   # at 28% alpha
-    ERR_BORDER_ALPHA = 0.28
-    # The filename preview under the Saving fields: an accent-coloured
-    # readout, so it is the accent rather than a fourth near-miss green.
-    PATH_FG         = Color.ACCENT_SOFT   # filename preview, mono
 
 
 class Gradient:
@@ -515,9 +502,7 @@ class Gradient:
 
 
 class WinMetric:
-    """Settings + review window geometry. Logical pixels."""
-    SETTINGS_W       = 780
-    SETTINGS_H       = 580
+    """Geometry of the ordinary windows. Logical pixels."""
     REVIEW_W         = 1020
     REVIEW_H         = 700
 
@@ -527,22 +512,9 @@ class WinMetric:
     TITLEBAR_BTN_R   = 6
     TITLEBAR_ICON    = 14
 
-    NAV_W            = 182
-
-
-# Settings nav rail
-    NAV_PAD          = (12, 10)   # v, h
-    NAV_ROW_PAD      = (9, 10)
-    NAV_ROW_RADIUS   = 8
-    NAV_ROW_GAP      = 2
-    NAV_ICON         = 16
-
-    PANE_PAD         = (20, 22)   # content pane padding, v/h
     GROUP_GAP        = 22         # between labelled groups
-    FIELD_GAP        = 11         # within a group
 
     CONTROL_H        = 36         # text field, secondary button
-    RECORDER_H       = 38         # the shortcut field is one step taller
     CONTROL_RADIUS   = 9
     FOOTER_H         = 56
     FOOTER_BTN_H     = 34
@@ -551,26 +523,7 @@ class WinMetric:
     SWITCH_H         = 19
     SWITCH_KNOB      = 15
     SWITCH_PAD       = 2
-    RADIO_D          = 15         # radio-card ring
-    RADIO_DOT        = 7
     CARD_PAD         = (11, 12)
-    SETTINGS_SWATCH  = 30         # larger than the overlay's 22px tray swatch
-
-    # EntryList, the Settings list control: an entry per row, an add field
-    # beneath. A row is the design's 8px inset row and a step shorter than a
-    # field, so a list of them reads as contents rather than as more inputs.
-    ENTRY_ROW_H      = 32
-    ENTRY_ROW_RADIUS = 8
-    ENTRY_ROW_GAP    = 6          # between rows, and above the add field
-    ENTRY_TEXT_INSET = 11         # lines an entry up with a field's own text
-    ENTRY_GAP        = 8          # a field and the button beside it
-    ENTRY_REMOVE     = 24         # the remove control, square
-    ENTRY_REMOVE_ICON = 12
-    ENTRY_REMOVE_RADIUS = 6
-    ENTRY_REMOVE_INSET = 4        # keeps it off the row's right edge
-    ENTRY_REASON_GAP = 4          # a row and the reason beneath it
-    HIDE_TOGGLE_H    = 26         # Edit as text: small enough to sit beside a heading
-    HIDE_TEXT_H      = 96         # its box: a handful of lines before it scrolls
 
     # Review window
     REVIEW_BADGE_INSET = (16, 20) # h, v from the canvas corner
@@ -579,47 +532,6 @@ class WinMetric:
     REVIEW_FOOTER_PAD = (13, 16)
     ZOOM_STEPS        = (60, 160, 20)  # min, max, step
 
-
-# Settings nav rail, in order: (id, icon, label)
-SETTINGS_NAV = [
-    ("capture", "camera", tr("Capture")),
-    ("saving",  "save",   tr("Saving")),
-    ("ink",     "pen",    tr("Annotation")),
-    ("watermark", "layers", tr("Watermark")),
-    ("hide",    "blur",   tr("Hide sensitive")),
-    ("tray",    "panel",  tr("Tray & startup")),
-]
-
-# The three kinds of entry in the user's own hide list, as the Settings page
-# presents them: (section, title, what it does). The note is the whole
-# explanation a user gets, so it says what the entry *does* rather than what
-# it is called.
-HIDE_LIST_FIELDS = (
-    (
-        "words",
-        tr("Words to hide"),
-        tr(
-            "Hidden wherever they appear -- your address, your employer, a "
-            "project codename. One per line."
-        ),
-    ),
-    (
-        "labels",
-        tr("Field names"),
-        tr(
-            "The value next to one of these is hidden, the way Password already "
-            "is: on the same line, or in the box beside or beneath it."
-        ),
-    ),
-    (
-        "patterns",
-        tr("Patterns"),
-        tr(
-            "Regular expressions, if you want them: ACME-\\d{6} hides any "
-            "ACME- badge number."
-        ),
-    ),
-)
 
 # "After capture" — mutually exclusive, radio cards. (id, label, note)
 # What happens once the selection is made. One axis, three answers, in
@@ -1987,19 +1899,10 @@ class WatermarkMetric:
     HALO_SHARE       = 0.11
 
     # The Settings page.
-    THUMB_W          = 132
-    THUMB_H          = 72
-    THUMB_PAD        = 8
     TEXT_MAX_CHARS   = 120
-    SWATCH           = 26          # between the overlay's 22 and Settings' 30
     SWATCH_GAP       = 6
     SWATCH_RADIUS    = 7
     SWATCH_RING      = 2           # the picked swatch's ring
-    FONT_COMBO_W     = 220
-    FONT_COMBO_ARROW_W = 22
-    FONT_COMBO_CHEVRON = 14
-    PREVIEW_H        = 64          # the mark on light and on dark, side by side
-    STYLE_LABEL_W    = 56          # "Colour" and "Font", so their controls line up
 
 
 class WatermarkFont:

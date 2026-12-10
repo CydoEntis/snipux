@@ -125,6 +125,12 @@ class TestStartup:
         assert setup_desktop.load_tray_toggles(tmp_path)["recent"] is False
 
 
+def test_every_startup_toggle_there_is_does_something():
+    # "Shutter sound" and "Save at native resolution" were toggles for a
+    # year and nothing read either.
+    assert [row[0] for row in tokens.TRAY_TOGGLES] == ["startup", "tray", "recent"]
+
+
 class TestRecents:
     def test_shows_what_is_stored(self, build, tmp_path):
         setup_desktop.save_recents_style("stack", tmp_path)

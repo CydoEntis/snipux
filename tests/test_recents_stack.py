@@ -16,7 +16,6 @@ from snipux.history.line import Line
 from snipux.history.metrics import STACK_EDGE, STACK_PAD, STACK_W
 from snipux.history.showing import is_left_of
 from snipux.history.stack import Stack
-from snipux.settings import SettingsWindow
 
 _NOON = datetime.datetime(2026, 1, 2, 12, 0)
 _SCREEN = QRect(0, 0, 1280, 800)
@@ -181,15 +180,6 @@ class TestChoosingIt:
         overlay = RecentsOverlay([], [])
         assert isinstance(overlay.rail, Line)
         overlay.close()
-
-    def test_settings_saves_it(self, tmp_path):
-        window = SettingsWindow(config_dir=tmp_path)
-
-        window.tray_pane.recents.choose("stack")
-        assert window.changes.dirty
-        window._save()
-
-        assert setup_desktop.load_recents_style(tmp_path) == "stack"
 
     def test_a_style_that_is_not_one_is_the_clothesline(self, tmp_path):
         setup_desktop.save_recents_style("heap", tmp_path)

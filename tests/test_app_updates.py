@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QCoreApplication, QEventLoop
 from PySide6.QtNetwork import QLocalServer
-from PySide6.QtWidgets import QMessageBox
 
 from app_support import (
     FakeCaptureBackend,
@@ -908,25 +907,6 @@ class TestRestartingIntoTheUpdate:
             ("said", "Updated to Snipux 99.0.0, restarting…"),
             ("quit",),
         ]
-
-    def test_unsaved_settings_kept_open_leave_this_one_listening(
-        self, make_controller, monkeypatch, tmp_path
-    ):
-        # A window that will not close cancels the quit, and the socket is
-        # gone by then: nothing could reach this process again.
-        controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
-        monkeypatch.setattr(
-            QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Cancel
-        )
-        controller.open_settings()
-        controller.settings.dialog._mark_dirty()
-
-        controller.update_installer.on_downloaded(str(tmp_path / "Snipux.AppImage"))
-
-        assert [event[0] for event in events] == ["said"]
-        assert "Quit Snipux" in events[0][1]
-        controller.settings.dialog.changes.dirty = False
-        controller.settings.dialog.close()
 
     def test_an_editor_kept_open_leaves_this_one_listening(
         self, make_controller, monkeypatch, tmp_path
