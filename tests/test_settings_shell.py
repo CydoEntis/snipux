@@ -1,0 +1,232 @@
+"""Settings' window: its sidebar, search, and writing changes as they are
+made."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from snipux import setup_desktop
+from snipux.design import theme
+from snipux.settings import SettingsWindow
+from snipux.settings.kit import palette
+
+pytestmark = pytest.mark.usefixtures("gnome_conflict_check")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def qapp():
+    return QApplication.instance() or QApplication([])
+
+
+@pytest.fixture
+def window(tmp_path):
+    saved = []
+    built = SettingsWindow(config_dir=tmp_path, on_saved=saved.append)
+    built.told = saved
+    yield built
+    built.close()
+
+
+def _stored(window) -> dict:
+    path = setup_desktop.config_path(window.writer.config_dir)
+    return json.loads(path.read_text()) if path.exists() else {}
+
+
+class TestPages:
+    def test_the_six_are_in_order(self, window):
+        assert list(window.sidebar.buttons) == [
+            "general", "shortcuts", "screenshots", "recording", "markup", "privacy",
+        ]
+
+    def test_opens_on_general(self, window):
+        assert window.current_page == "general"
+        assert window.sidebar.buttons["general"].isChecked()
+
+    def test_a_row_opens_its_page(self, window):
+        window.sidebar.buttons["privacy"].click()
+
+        assert window.current_page == "privacy"
+        checked = [name for name, row in window.sidebar.buttons.items() if row.isChecked()]
+        assert checked == ["privacy"]
+
+    def test_opening_it_writes_nothing(self, window):
+        window.close()
+
+        assert _stored(window) == {}
+        assert window.told == []
+
+    def test_the_sidebar_is_the_designs_width_or_wider(self, window):
+        assert window.sidebar.width() >= palette.SIDEBAR_W
+
+    def test_every_page_paints(self, window):
+        for identifier in window.pages:
+            window.show_page(identifier)
+            assert not window.grab().isNull()
+
+
+class TestSearch:
+    def test_finds_a_setting_whatever_its_case(self, window):
+        window.sidebar.search.setText("ACCENT")
+
+        assert [row.entry.label for row in window.results.rows] == ["Accent colour"]
+        assert window.results.rows[0].entry.page == "general"
+        assert window.results.count.text() == "1 setting"
+
+    def test_highlights_no_page_while_searching(self, window):
+        window.sidebar.search.setText("folder")
+
+        assert not any(row.isChecked() for row in window.sidebar.buttons.values())
+
+    def test_clicking_a_result_opens_its_page_and_empties_the_box(self, window):
+        window.sidebar.search.setText("watermark")
+
+        window.results.rows[0].click()
+
+        assert window.current_page == "markup"
+        assert window.sidebar.search.text() == ""
+
+    def test_enter_opens_the_first_result(self, window):
+        window.sidebar.search.setText("frame rate")
+
+        QTest.keyClick(window.sidebar.search, Qt.Key.Key_Return)
+
+        assert window.current_page == "recording"
+
+    def test_escape_goes_back_to_the_page_that_was_open(self, window):
+        window.show_page("shortcuts")
+        window.sidebar.search.setText("tray")
+
+        QTest.keyClick(window.sidebar.search, Qt.Key.Key_Escape)
+
+        assert window.sidebar.search.text() == ""
+        assert window.sidebar.buttons["shortcuts"].isChecked()
+
+    def test_says_when_nothing_matches(self, window):
+        window.sidebar.search.setText("zzzz")
+
+        assert window.results.rows == []
+        assert window.results.count.text() == "0 settings"
+
+
+class TestInstantApply:
+    def test_a_change_is_written_at_once_and_the_app_told_its_name(self, window):
+        assert window.pages["general"].save("recents_style", "stack")
+
+        assert _stored(window) == {"recents_style": "stack"}
+        assert window.told == ["recents_style"]
+        assert window.sidebar.status.text.text() == "Saved"
+
+    def test_only_the_changed_key_is_written(self, window):
+        # Written by the overlay while Settings is open.
+        setup_desktop.save_last_tool("arrow", window.writer.config_dir)
+
+        window.pages["general"].save("accent", "blue")
+
+        assert _stored(window) == {"last_tool": "arrow", "accent": "blue"}
+
+    def test_typing_is_written_once_it_stops(self, window):
+        page = window.pages["screenshots"]
+
+        page.save_later("filename_pattern", "a")
+        page.save_later("filename_pattern", "ab")
+        before = _stored(window)
+        QTest.qWait(450)
+
+        assert before == {}
+        assert _stored(window) == {"filename_pattern": "ab"}
+        assert window.told == ["filename_pattern"]
+
+    def test_closing_writes_what_is_still_waiting(self, window):
+        window.pages["screenshots"].save_later("filename_pattern", "typed then closed")
+
+        window.close()
+
+        assert _stored(window) == {"filename_pattern": "typed then closed"}
+
+    def test_saving_now_drops_an_older_value_still_waiting(self, window):
+        page = window.pages["screenshots"]
+        page.save_later("filename_pattern", "old")
+
+        page.save("filename_pattern", "new")
+        window.writer.flush()
+
+        assert _stored(window) == {"filename_pattern": "new"}
+
+    def test_a_write_that_fails_says_so_and_stays_said(self, window):
+        assert not window.pages["general"].apply("anything", lambda: False)
+
+        status = window.sidebar.status
+        assert status.state_colour == palette.WARN
+        assert "Could not save" in status.text.text()
+        assert window.told == []
+
+    def test_saved_goes_back_to_the_idle_line(self, window):
+        window.pages["general"].save("accent", "blue")
+
+        QTest.qWait(1600)
+
+        assert window.sidebar.status.text.text() == "Changes save as you go"
+
+
+def test_a_new_accent_recolours_the_window_at_once(tmp_path):
+    window = SettingsWindow(
+        config_dir=tmp_path, on_saved=lambda _name: theme.apply("#6aa8ff")
+    )
+    try:
+        window.pages["general"].save("accent", "blue")
+
+        assert "#6aa8ff" in window.styleSheet()
+    finally:
+        theme.apply(None)
+        window.close()
+
+
+class TestFooter:
+    def test_report_and_tour_are_offered_only_with_someone_to_tell(self, tmp_path):
+        bare = SettingsWindow(config_dir=tmp_path)
+        asked = []
+        wired = SettingsWindow(
+            config_dir=tmp_path,
+            on_report_problem=lambda: asked.append("report"),
+            on_show_tour=lambda: asked.append("tour"),
+        )
+
+        wired.sidebar.report_button.click()
+        wired.sidebar.tour_button.click()
+
+        assert bare.sidebar.report_button.isHidden() and bare.sidebar.tour_button.isHidden()
+        assert asked == ["report", "tour"]
+
+
+class TestWhatTheAppDoesAboutIt:
+    """A shortcut that failed to bind is tried again whenever the app is
+    asked to, and says so, so it must be asked only about shortcuts."""
+
+    def _asked(self, name) -> list[str]:
+        from types import SimpleNamespace
+
+        from snipux.app.controller import AppController
+
+        asked: list[str] = []
+        controller = SimpleNamespace(
+            tray=SimpleNamespace(apply_settings=lambda: asked.append("tray")),
+            saves_menu=SimpleNamespace(rebuild=lambda: asked.append("menu")),
+            shortcut=SimpleNamespace(bind_if_changed=lambda: asked.append("bind")),
+        )
+        AppController._on_settings_saved(controller, name)
+        return asked
+
+    @pytest.mark.parametrize("name", ["shortcut", "record_shortcut", "steps_shortcut"])
+    def test_a_shortcut_is_rebound(self, name):
+        assert self._asked(name) == ["bind"]
+
+    def test_the_tray_is_redrawn_for_its_own_toggles(self):
+        assert self._asked("tray_toggles") == ["tray", "menu"]
+
+    def test_anything_else_touches_neither(self):
+        assert self._asked("filename_pattern") == []

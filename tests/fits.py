@@ -50,10 +50,9 @@ def _settings(folder: Path) -> Iterator[str]:
     from snipux.settings import SettingsWindow
 
     window = SettingsWindow(config_dir=folder)
-    window.resize(window.sizeHint())
-    for index in range(len(window.panes)):
-        window._show_pane(index)
-        yield from _problems(window, f"settings page {index}")
+    for identifier in window.pages:
+        window.show_page(identifier)
+        yield from _problems(window, f"settings page {identifier}")
 
 
 def _tour(folder: Path) -> Iterator[str]:

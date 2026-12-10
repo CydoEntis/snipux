@@ -7,6 +7,9 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Settings has been redesigned.** Six sections (General, Shortcuts,
+  Screenshots, Recording, Markup, Privacy), a search box that finds any
+  setting, and no Save button: a change applies as you make it.
 - **Callout.** Press on the thing to point at, drag to where the words should
   go, and type. The box opens where you let go, looks like a Text label, wraps
   its words and grows as you type, and its tail can point any way, any length.

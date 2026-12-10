@@ -333,11 +333,17 @@ class AppController:
 
     # -- what one piece needs to know of the others --
 
-    def _on_settings_saved(self) -> None:
-        apply_accent()
-        self.tray.apply_settings()
-        self.saves_menu.rebuild()
-        self.shortcut.bind_if_changed()
+    def _on_settings_saved(self, name: str | None = None) -> None:
+        """Settings wrote `name`; None is anything at all."""
+        if name in (None, "accent"):
+            apply_accent()
+        if name in (None, "tray_toggles"):
+            self.tray.apply_settings()
+            self.saves_menu.rebuild()
+        # Only for a shortcut: one that failed to bind is tried again, and
+        # says so, which must not happen for every unrelated change.
+        if name is None or name.endswith("shortcut"):
+            self.shortcut.bind_if_changed()
 
     def _on_exported(self, written: str) -> None:
         """An export is a capture like any other: it goes in Recent, where
