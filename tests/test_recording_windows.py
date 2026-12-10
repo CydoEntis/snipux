@@ -4,10 +4,10 @@ import sys
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QRect, QRectF, Qt
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtMultimedia import QMediaFormat, QMediaRecorder
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect, QRectF, Qt
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtMultimedia import QMediaFormat, QMediaRecorder
+from PySide6.QtWidgets import QApplication
 
 from snipux.recording import AUDIO_MIC
 from snipux.recording.windows import region, WindowsRecorderBackend

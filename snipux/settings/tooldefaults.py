@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtWidgets import QPushButton
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtWidgets import QPushButton
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import ui_font
 from .colourpicker import ColourPicker
 from .rows import ControlRow
@@ -43,7 +44,7 @@ class ToolDefaults(QObject):
     `rows` and `reset` are for the page to place.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
 
     def __init__(
         self, edits: dict[str, dict], default_ink: Callable[[], str | None], parent: QObject
@@ -57,7 +58,7 @@ class ToolDefaults(QObject):
         # In `tokens.STYLE_SECTIONS`' own names, so a tool's sections are
         # the rows it shows.
         self.controls = {
-            "color": ColourPicker(None, "Default", []),
+            "color": ColourPicker(None, tr("Default"), []),
             "size": SliderControl(5, tokens.STROKE_RANGE, "px"),
             "dash": Select(
                 [(value, label, None) for value, _pattern, label in tokens.DASH_CYCLE], "solid"
@@ -77,7 +78,7 @@ class ToolDefaults(QObject):
 
     def _build_reset(self) -> QPushButton:
         win = tokens.Win
-        button = QPushButton("Reset all tools")
+        button = QPushButton(tr("Reset all tools"))
         button.setCursor(Qt.CursorShape.PointingHandCursor)
         button.setFont(ui_font(11.5, 500))
         button.setStyleSheet(
@@ -92,7 +93,7 @@ class ToolDefaults(QObject):
         default ink, or the one it shipped with."""
         tool = self.tool.value()
         colour = self._default_ink() or _shipped_style(tool)["color"]
-        self.controls["color"].set_inherit("Default", [colour])
+        self.controls["color"].set_inherit(tr("Default"), [colour])
 
     def _load(self) -> None:
         """Show the picked tool's rows, holding its values -- its own where
@@ -132,10 +133,10 @@ class ToolDefaults(QObject):
 
 
 _ROW_LABELS = {
-    "color": "Colour",
-    "size": "Size",
-    "dash": "Line",
-    "fill": "Fill",
-    "strength": "Strength",
-    "snap": "Sweep",
+    "color": tr("Colour"),
+    "size": tr("Size"),
+    "dash": tr("Line"),
+    "fill": tr("Fill"),
+    "strength": tr("Strength"),
+    "snap": tr("Sweep"),
 }

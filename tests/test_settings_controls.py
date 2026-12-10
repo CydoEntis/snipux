@@ -6,9 +6,9 @@ import inspect
 import re
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QSizeF, Qt
-from PyQt6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPointF, QSizeF, Qt
+from PySide6.QtGui import QFocusEvent, QKeyEvent, QMouseEvent
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.design import tokens
@@ -27,7 +27,7 @@ pytestmark = pytest.mark.usefixtures("gnome_conflict_check")
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget, even
+    # PySide6 needs a live QApplication to construct any QWidget, even
     # offscreen. Module-scoped, same as test_overlay.py's own.
     app = QApplication.instance()
     if app is None:

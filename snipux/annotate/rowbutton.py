@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QMouseEvent, QPainter
+from PySide6.QtWidgets import QWidget
 
 from ..design import tokens
 from ..winchrome import mono_font, ui_font
@@ -23,7 +23,7 @@ class RowButton(QWidget):
     without either label having to say "of the clip".
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(
         self,
@@ -42,18 +42,41 @@ class RowButton(QWidget):
         self._flat = flat
         self._hover = False
         self._muted = False
+        self._fits = fits
+        self._shortcut_shown = True
+        self._shortcut_tip = False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(_M.ROW_BTN_H)
-        self.setFixedWidth(self._natural_width(fits))
+        self.setFixedWidth(self.full_width())
 
-    def _natural_width(self, fits: str) -> int:
+    def full_width(self) -> int:
+        """Wide enough for its text and its key."""
+        return self._natural_width(with_shortcut=True)
+
+    def show_shortcut(self, shown: bool) -> None:
+        """Without its key where a row has no room for it -- German and
+        French labels run a third longer than English. The key moves to the
+        tooltip, unless that already says something."""
+        if shown == self._shortcut_shown or not self._shortcut:
+            return
+        self._shortcut_shown = shown
+        if not shown and not self.toolTip():
+            self.setToolTip(self._shortcut)
+            self._shortcut_tip = True
+        elif shown and self._shortcut_tip:
+            self.setToolTip("")
+            self._shortcut_tip = False
+        self.setFixedWidth(self._natural_width(with_shortcut=shown))
+        self.update()
+
+    def _natural_width(self, *, with_shortcut: bool) -> int:
         metrics = QFontMetrics(ui_font(11.5, 500))
         # Room for what else it is going to say, so that saying it moves
         # nothing.
-        width = 20 + max(metrics.horizontalAdvance(each) for each in (self._text, fits))
+        width = 20 + max(metrics.horizontalAdvance(each) for each in (self._text, self._fits))
         if self._edge:
             width += 8
-        if self._shortcut:
+        if self._shortcut and with_shortcut:
             width += 6 + QFontMetrics(mono_font(10)).horizontalAdvance(self._shortcut)
         return width
 
@@ -93,7 +116,7 @@ class RowButton(QWidget):
         if self._edge == "right":
             self._paint_edge(painter, x + 6)
             x += 8
-        if self._shortcut:
+        if self._shortcut and self._shortcut_shown:
             self._paint_shortcut(painter, x + 6)
         painter.end()
 

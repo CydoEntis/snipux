@@ -5,8 +5,8 @@ from __future__ import annotations
 import datetime
 
 import pytest
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux import output
 from snipux.history import RecentsOverlay

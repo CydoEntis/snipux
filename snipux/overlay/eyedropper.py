@@ -7,12 +7,13 @@ include.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QRegion
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QRegion
 
 from snipux import design, output
+from snipux.i18n import tr
 from snipux.overlay import chips, loupe
-from snipux.overlay.loupe import hex_of
+from snipux.overlay.loupe import hex_of, rgb_of
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionpainting import REPAINT_MARGIN
 
@@ -43,9 +44,17 @@ class Eyedropper(OverlayPart):
         return image.pixelColor(x, y)
 
     def pick_at(self, point: QPointF) -> None:
-        hex_value = hex_of(self.color_at(point))
-        output.copy_text_to_clipboard(hex_value)
-        self.window.notices.say("eyedropper", f"Copied {hex_value}")
+        """Hex, or `rgb(...)` with Shift held."""
+        shift = QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
+        value = (rgb_of if shift else hex_of)(self.color_at(point))
+        output.copy_text_to_clipboard(value)
+        self.window.notices.say("eyedropper", tr("Copied {value}", value=value))
+
+    def sizing(self) -> bool:
+        """Whether an edge of the selection is being dragged, which the loupe
+        is as much use for as for a colour."""
+        window = self.window
+        return window.region_drag.is_active or window.reframing.handle is not None
 
     def rects(self, cursor: QPointF) -> tuple[QRectF, QRectF]:
         """Where the loupe box and its hex chip go, window-local: clear of
@@ -70,7 +79,8 @@ class Eyedropper(OverlayPart):
     def paint(self, painter: QPainter) -> None:
         window = self.window
         cursor = window.placement.cursor_pos
-        if not self.active or not self.is_over(cursor):
+        picking = self.active and self.is_over(cursor)
+        if cursor is None or not (picking or self.sizing()):
             return
         zoomed = loupe.magnified(
             window.desk.frame.image, cursor, window.desk.frame_scale(window.rect())
@@ -84,7 +94,8 @@ class Eyedropper(OverlayPart):
         painter.setPen(loupe.LOUPE_CROSSHAIR_COLOR)
         painter.drawLine(QPointF(box.left(), center.y()), QPointF(box.right(), center.y()))
         painter.drawLine(QPointF(center.x(), box.top()), QPointF(center.x(), box.bottom()))
-        _paint_readout(painter, readout, self.color_at(cursor))
+        if picking:
+            _paint_readout(painter, readout, self.color_at(cursor))
 
 
 def _paint_readout(painter: QPainter, rect: QRectF, colour: QColor) -> None:

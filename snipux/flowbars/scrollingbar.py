@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetricsF, QKeyEvent, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QFontMetricsF, QKeyEvent, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import glass
 from snipux.design import tokens
+from snipux.i18n import tr
 
 from .actionbutton import _ActionButton
 from .buttons import _Divider
@@ -26,8 +27,8 @@ class ScrollingBar(QWidget):
     program being scrolled -- and Enter and Esc work once it is clicked.
     """
 
-    doneClicked = pyqtSignal()
-    cancelClicked = pyqtSignal()
+    doneClicked = Signal()
+    cancelClicked = Signal()
 
     def __init__(self, messages: list[str], parent: QWidget | None = None):
         super().__init__(parent)
@@ -57,13 +58,13 @@ class ScrollingBar(QWidget):
             metric.PAD, metric.PAD + border, metric.PAD, metric.PAD + border
         )
         layout.setSpacing(metric.GROUP_GAP)
-        done = _ActionButton("Done", parent=self)
+        done = _ActionButton(tr("Done"), parent=self)
         done.clicked.connect(self.doneClicked)
         self._message = _Readout(self)
         metrics = QFontMetricsF(self._message.font())
         longest = max(metrics.horizontalAdvance(each) for each in messages)
         self._message.setFixedWidth(math.ceil(longest) + metric.PAD)
-        cancel = _TextButton("Cancel", self)
+        cancel = _TextButton(tr("Cancel"), self)
         cancel.clicked.connect(self.cancelClicked)
         for widget in (done, _Divider(self), self._message, _Divider(self), cancel):
             layout.addWidget(widget)

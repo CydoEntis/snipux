@@ -20,9 +20,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter, QPen
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QFont, QImage, QPainter, QPen
+from PySide6.QtWidgets import (
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 )
 
 from snipux import design, glass, setup_desktop
+from snipux.i18n import tr
 from snipux.toolbar import BarChrome
 
 
@@ -212,8 +213,8 @@ class WatermarkMenu(BarChrome):
     gives.
     """
 
-    cornerPicked = pyqtSignal(str)
-    opacityChanged = pyqtSignal(int)
+    cornerPicked = Signal(str)
+    opacityChanged = Signal(int)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -244,7 +245,7 @@ class WatermarkMenu(BarChrome):
         corners = QVBoxLayout()
         corners.setContentsMargins(0, 0, 0, 0)
         corners.setSpacing(metric.MENU_LABEL_GAP)
-        heading = self._build_label("Corner".upper(), "SECTION", "SECTION_FG")
+        heading = self._build_label(tr("Corner").upper(), "SECTION", "SECTION_FG")
         font = heading.font()
         font.setLetterSpacing(
             QFont.SpacingType.AbsoluteSpacing,
@@ -272,12 +273,12 @@ class WatermarkMenu(BarChrome):
         opacity = QHBoxLayout()
         opacity.setContentsMargins(0, 0, 0, 0)
         opacity.setSpacing(tokens.WatermarkMetric.OPACITY_GAP)
-        opacity.addWidget(self._build_label("Opacity", "LABEL", "LABEL_FG"))
+        opacity.addWidget(self._build_label(tr("Opacity"), "LABEL", "LABEL_FG"))
         self._slider = QSlider(Qt.Orientation.Horizontal, self)
         low, high = tokens.WATERMARK["opacity_range"]
         self._slider.setRange(low, high)
         self._slider.setValue(tokens.WATERMARK["default_opacity"])
-        self._slider.setToolTip("Watermark opacity")
+        self._slider.setToolTip(tr("Watermark opacity"))
         self._slider.valueChanged.connect(self._on_slider_moved)
         opacity.addWidget(self._slider, 1)
         self._readout = self._build_label("", "READOUT", "READOUT_FG", mono=True)

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QPainter, QPen
-from PyQt6.QtWidgets import QAbstractButton
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
+from PySide6.QtWidgets import QAbstractButton
 
 from ...backdrop import GROUNDS, gist, paint_ground, rounded
 from ...design import tokens
@@ -16,7 +16,7 @@ _CHECK = 5                  # of the chequers see-through is shown as
 
 
 class GroundSwatch(QAbstractButton):
-    picked = pyqtSignal(str)
+    picked = Signal(str)
 
     def __init__(self, name: str):
         super().__init__()

@@ -2,29 +2,36 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from .. import speed
+from ..speed import Stretch
 from ..trim import TrimState
 
 
 @dataclass(frozen=True)
 class KeptRange:
-    """`start` to `end` of the source, in seconds, without its `gaps`."""
+    """`start` to `end` of the source, in seconds, without its `gaps`, and
+    with its `stretches` played faster. All of those are source time; what
+    `offset` gives is output time."""
 
     start: float
     end: float
     gaps: list[tuple[float, float]]
+    stretches: list[Stretch] = field(default_factory=list)
 
     @classmethod
     def of(cls, state: TrimState) -> KeptRange:
-        return cls(*state.span, state.gaps)
+        return cls(*state.span, state.gaps, list(state.stretches))
+
+    @property
+    def _pieces(self) -> list[speed.Piece]:
+        edges = [self.start, *(edge for gap in self.gaps for edge in gap), self.end]
+        return speed.paced(list(zip(edges[::2], edges[1::2])), self.stretches)
 
     def offset(self, position: float) -> float:
         """Where in what is written `position` of the source is."""
-        before = sum(
-            min(position, last) - first for first, last in self.gaps if first < position
-        )
-        return max(0.0, position - self.start - before)
+        return speed.output_time(position, self._pieces)
 
     @property
     def length(self) -> float:
@@ -45,3 +52,12 @@ class KeptRange:
     def in_gap(self, position: float, fps: float) -> bool:
         early = position + 0.4 / fps
         return any(first <= early < last for first, last in self.gaps)
+
+    def skips(self, position: float, fps: float) -> bool:
+        """Whether the frame from `position` is one a faster stretch leaves
+        out: at 4x, three of every four, counted from where it starts. The
+        frames kept then come at the source's own rate."""
+        stretch = speed.stretch_at(position + 0.4 / fps, self.stretches)
+        if stretch is None:
+            return False
+        return round((position - stretch.start) * fps) % stretch.times != 0

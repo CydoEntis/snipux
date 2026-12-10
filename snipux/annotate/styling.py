@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from .. import markedit, setup_desktop
 from ..design import tokens
@@ -25,6 +25,7 @@ class Styling:
         # This can be the first window a session opens (a file handed to
         # `snipux`), so it seeds from Settings too.
         self.styles.configure(*setup_desktop.load_style_defaults())
+        self.styles.update("stamp", stamp=setup_desktop.load_last_stamp())
         # The selected mark's, kept apart: styling one mark is not a choice
         # about the next one drawn.
         self.mark_styles = ToolStyles()

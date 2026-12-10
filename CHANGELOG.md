@@ -7,8 +7,68 @@ use it; the commit history has the detail.
 
 ### Changed
 
-- **The toolbar waits for your region.** It stays out of the way while you drag
-  one out, and shows up when you let go.
+- **Callout.** Press on the thing to point at, drag to where the words should
+  go, and type. The box opens where you let go, looks like a Text label, wraps
+  its words and grows as you type, and its tail can point any way, any length.
+  A click places a box with no tail, and a callout with no words is not kept.
+- The "Copied" and "Saved" notifications show a thumbnail of the snip instead
+  of a blue information icon, and other messages show the Snipux logo.
+- Snipux now runs on PySide6, Qt's own Python bindings. Nothing changes in
+  use. The downloads carry `THIRD-PARTY-NOTICES.md`, with the licences of Qt,
+  PySide6 and FFmpeg, and "Report a problem" names the PySide6 version.
+
+### Added
+
+- **Snipux speaks your language.** Spanish, Brazilian Portuguese, German,
+  French, Japanese and Simplified Chinese, as well as English. It follows the
+  system's language, or pick one in Settings → Tray & startup → Language; the
+  change shows the next time Snipux starts.
+- Hold Shift while drawing for a straight line or arrow at 45° steps, or a
+  square or circle.
+- A magnifier follows the pointer while you drag out or resize a selection.
+- Shift+click with the eyedropper copies the colour as `rgb(…)`.
+- `snipux --grab shot.png` writes the whole desktop to a file, or to standard
+  output with no file name.
+- Choose the colour and size of click rings in Settings → Saving.
+- **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
+  a snip is copied or saved. Off to begin with.
+- **Play part of a recording faster.** In the video editor, Shorten… (or `F`,
+  once where it starts and once where it ends) plays that stretch 2× faster;
+  its label on the timeline makes it 4×, 8× or normal again. Exports and the
+  length shown follow it, and zooms and marks stay on their moment.
+- **Cut silence.** Shorten… → Cut silence finds every pause over a second and a
+  half and cuts it out, keeping a quarter of a second either side so no word is
+  clipped. Ctrl+Z puts them all back at once, and in the video editor it now
+  takes back a cut made with `X`, and Reset, too.
+- **Camera bubble.** Show yourself in a round bubble in the corner of a
+  recording: pick a camera from the camera button on the recording bar, or in
+  Settings → Saving. Drag it where you want it, right-click it for its size.
+  Off to begin with.
+- **Draw on screen.** Pick it from the tray to draw over everything on the
+  screen with a pen, highlighter, arrow, box or ellipse, to point something out
+  on a call or in a recording. Marks fade after a few seconds unless you turn
+  Fade off. Esc or Done when finished. Give it a shortcut in Settings → Capture.
+- **Hide sensitive in recordings.** The video editor's Hide sensitive button
+  blacks out passwords, keys and card numbers for as long as they are on
+  screen. Each box can be moved, retimed or deleted, and one Ctrl+Z takes them
+  all away.
+- **Stamps** (`K`): click to drop a check mark, cross, star, warning sign,
+  question mark, info sign, heart, thumbs up or pointer, or a NEW, FIXED, BUG,
+  TODO, OK or NO badge; drag to make it bigger. Click the Stamp button again to
+  choose which, and Snipux remembers your choice. Works in the image and video
+  editors too.
+- **Spot the difference.** Ctrl+click two snips in the recents and press
+  Compare: every change from the older one to the newer gets a box, with a count
+  of them, over the newer one or side by side. Edit opens it in the image editor.
+- **A short tour** the first time Snipux starts: six pages that show your
+  shortcuts. See it again with **Show the tour** in the tray menu or Settings.
+
+### Fixed
+
+- Opening Snipux while it is already running shows Settings instead of taking a
+  screenshot.
+- On Windows, a silent install (winget, scripts) now starts Snipux, so it is in
+  the tray and the Start menu straight away.
 
 ## 1.9.0 — 2026-12-02
 

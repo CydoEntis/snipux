@@ -5,7 +5,7 @@ The stored rectangle is absolute logical, and so is everything asked of it.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import design, setup_desktop
 from snipux.overlay.part import OverlayPart

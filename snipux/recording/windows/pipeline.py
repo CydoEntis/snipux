@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PyQt6.QtCore import QUrl
-from PyQt6.QtMultimedia import QMediaFormat, QMediaRecorder
+from PySide6.QtCore import QUrl
+from PySide6.QtMultimedia import QMediaFormat, QMediaRecorder
 
 from .sound import SystemSound
 
@@ -111,7 +111,7 @@ def wire_errors(screen_capture, recorder, errors: list[str]) -> None:
     .errorOccurred` does not: connecting *anything* to it -- even a
     bare `print`, with no lambda involved -- raises `TypeError:
     connect() failed between (QMediaRecorder::Error,QString) and
-    unislot()` in this PyQt6 6.11.0 / Qt 6.11.1 QtMultimedia build,
+    unislot()` in the Qt 6.11.1 QtMultimedia bindings it was found with,
     reproduced standalone and independent of the slot's own signature.
     That is a binding-level failure on Qt's side, not a mistake in the
     slot passed here, so the actual plan (wire the signal Qt exposes

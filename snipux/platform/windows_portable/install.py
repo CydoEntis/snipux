@@ -13,6 +13,8 @@ import subprocess
 from pathlib import Path
 from typing import Callable
 
+from snipux.i18n import tr
+
 from .build import FOLDER_EXE, LIBRARIES
 from .process import child_environment
 
@@ -41,10 +43,10 @@ def install_folder_build(
     def assemble(staging: Path) -> None:
         _stage(folder_exe, staging)
         if not _starts(staging / target.name):
-            raise InstallError(
-                f"The copy prepared for {target.parent} did not start, so it was "
-                "not put there."
-            )
+            raise InstallError(tr(
+                "The copy prepared for {folder} did not start, so it was not put there.",
+                folder=target.parent,
+            ))
 
     _install(target, assemble, keep_replaced)
 
@@ -74,10 +76,10 @@ def _install(
         for leftover in (STAGING, REPLACED, _DISCARDED):
             _discard(root / leftover)
         if in_use(target):
-            raise StillRunning(
-                f"Snipux is running from {target}, so this version could not "
-                "replace it."
-            )
+            raise StillRunning(tr(
+                "Snipux is running from {path}, so this version could not replace it.",
+                path=target,
+            ))
         assemble(staging)
         _swap(staging, target)
     except OSError as exc:
@@ -90,8 +92,8 @@ def _install(
 
 def _reason(exc: OSError, root: Path) -> str:
     if exc.errno == errno.ENOSPC:
-        return f"There is not enough free space in {root}."
-    return f"Could not install Snipux to {root}: {exc}."
+        return tr("There is not enough free space in {folder}.", folder=root)
+    return tr("Could not install Snipux to {folder}: {problem}.", folder=root, problem=exc)
 
 
 def in_use(exe: Path) -> bool:
@@ -202,7 +204,7 @@ def restore(target: Path) -> None:
     root = target.parent
     replaced, staging = root / REPLACED, root / STAGING
     if not (replaced / target.name).is_file():
-        raise InstallError("There was no version before it.")
+        raise InstallError(tr("There was no version before it."))
     _discard(staging)
     try:
         os.rename(replaced, staging)

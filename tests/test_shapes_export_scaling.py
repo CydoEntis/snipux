@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF, QSizeF
-from PyQt6.QtGui import QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF, QSizeF
+from PySide6.QtGui import QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.design.tokens import Metric
@@ -42,7 +42,7 @@ from tests.shapes_support import (
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication before any QImage/QPainter work, even
+    # PySide6 needs a live QApplication before any QImage/QPainter work, even
     # offscreen, matching the convention in test_editor.py/test_overlay.py.
     app = QApplication.instance()
     if app is None:
@@ -234,7 +234,7 @@ class TestExportedLengths:
                 colour=RED, stroke_width=width, start=QPointF(30, 20), end=QPointF(170, 100)
             ),
             "callout": lambda: Callout(
-                colour=RED, stroke_width=width, start=QPointF(20, 20), end=QPointF(170, 100),
+                colour=RED, stroke_width=width, start=QPointF(20, 20), end=QPointF(70, 40),
                 text="Hi",
             ),
         }[kind]()
@@ -311,7 +311,7 @@ class TestExportedLengths:
             Arrow(colour=BLUE, stroke_width=width, start=QPointF(30, 100), end=QPointF(170, 40)),
             Text(colour=RED, stroke_width=width, text="Hi gy", point=QPointF(30, 40)),
             StepMarker(colour=BLUE, stroke_width=width, point=QPointF(140, 60), number=2),
-            Callout(colour=RED, stroke_width=width, start=QPointF(30, 20), end=QPointF(170, 100),
+            Callout(colour=RED, stroke_width=width, start=QPointF(30, 20), end=QPointF(80, 50),
                     text="Hi"),
         ]
 
@@ -322,17 +322,58 @@ class TestExportedLengths:
 
 
 class TestCalloutExportScaling:
-    """The ticket's own "exported at 1.0 and 1.5 display scaling with the
-    text the same size relative to its box in both": font size and the
-    body's own size are both lengths (`Callout._font`, `TAIL_LENGTH`) that
-    go through `_scaled` together with the crop's point-mapping, so their
-    *ratio* should survive a change of scale even though neither one does
-    on its own -- `render_selection`'s `transformed` call is exercised
-    directly here, the same one it uses internally, rather than a second,
-    parallel scaling computation that could drift from it.
+    """#105: exported at 1.0 and 1.5 scaling, the words are the same size
+    relative to their body. Exported through `render_selection` itself, the
+    way a copy is, and measured off the pixels: the body is everything
+    painted, the words only what is red.
     """
 
-    def test_ratios_match_between_1x_and_1_5x(self):
+    WORDS = "Point then place these words"
+
+    def exported(self, ratio: float) -> QImage:
+        logical = QSizeF(320, 160)
+        frame = Frame(
+            image=make_image(size=(round(320 * ratio), round(160 * ratio))),
+            logical_origin=QPointF(0, 0), logical_size=logical,
+        )
+        mark = Callout(
+            colour=RED, stroke_width=4, start=QPointF(10, 20), end=QPointF(40, 60),
+            text=self.WORDS,
+        )
+        return render_selection(frame, [mark], QRectF(QPointF(0, 0), logical))
+
+    @staticmethod
+    def red_extent(image: QImage) -> tuple[int, int]:
+        xs, ys = [], []
+        for y in range(image.height()):
+            for x in range(image.width()):
+                colour = image.pixelColor(x, y)
+                if colour.red() > 150 and colour.green() < 90 and colour.blue() < 90:
+                    xs.append(x)
+                    ys.append(y)
+        return max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+    @pytest.mark.parametrize("ratio", [1.0, 1.5])
+    def test_the_body_is_drawn_at_the_scale_of_the_export(self, ratio):
+        _pixels, width, height = painted_extent(self.exported(ratio))
+        _pixels, width_1x, height_1x = painted_extent(self.exported(1.0))
+
+        assert width == pytest.approx(width_1x * ratio, rel=0.08)
+        assert height == pytest.approx(height_1x * ratio, rel=0.08)
+
+    def test_the_words_are_the_same_size_relative_to_the_body(self):
+        def ratios(image: QImage) -> tuple[float, float]:
+            _pixels, body_width, body_height = painted_extent(image)
+            words_width, words_height = self.red_extent(image)
+            return words_width / body_width, words_height / body_height
+
+        across_1x, down_1x = ratios(self.exported(1.0))
+        across, down = ratios(self.exported(1.5))
+
+        assert across == pytest.approx(across_1x, rel=0.06)
+        assert down == pytest.approx(down_1x, rel=0.1)
+
+    def test_the_font_and_the_body_scale_together(self):
         callout = Callout(
             colour=RED, stroke_width=4, start=QPointF(20, 20), end=QPointF(160, 100), text="Hi",
         )

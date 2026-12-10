@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
 
 from .. import design
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import mono_font
 from .entrytext import EntryText, RowEditor
 from .style import rgba
@@ -30,8 +31,8 @@ class EntryRow(QWidget):
     another row.
     """
 
-    edit_committed = pyqtSignal(str)
-    remove_requested = pyqtSignal()
+    edit_committed = Signal(str)
+    remove_requested = Signal()
 
     def __init__(self, entry: str, parent: QWidget | None = None):
         super().__init__(parent)
@@ -66,7 +67,7 @@ class EntryRow(QWidget):
         # them its stylesheet's :hover never applies.
         frame.setAttribute(Qt.WidgetAttribute.WA_Hover)
         frame.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        frame.setAccessibleDescription("Enter to edit, Delete to remove")
+        frame.setAccessibleDescription(tr("Enter to edit, Delete to remove"))
         line = QHBoxLayout(frame)
         line.setContentsMargins(metric.ENTRY_TEXT_INSET, 0, metric.ENTRY_REMOVE_INSET, 0)
         line.setSpacing(metric.ENTRY_GAP)
@@ -77,7 +78,7 @@ class EntryRow(QWidget):
 
     def _build_editor(self) -> RowEditor:
         editor = RowEditor()
-        editor.setAccessibleName("Entry")
+        editor.setAccessibleName(tr("Entry"))
         editor.setFont(mono_font(12))
         editor.setStyleSheet(
             "QLineEdit { background: transparent; border: none; padding: 0;"
@@ -92,7 +93,7 @@ class EntryRow(QWidget):
         win, metric = tokens.Win, tokens.WinMetric
         button = QPushButton()
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setToolTip("Remove")
+        button.setToolTip(tr("Remove"))
         button.setIcon(design.icon("close", win.ICON_IDLE))
         button.setIconSize(QSize(metric.ENTRY_REMOVE_ICON, metric.ENTRY_REMOVE_ICON))
         button.setFixedSize(metric.ENTRY_REMOVE, metric.ENTRY_REMOVE)
@@ -117,7 +118,7 @@ class EntryRow(QWidget):
 
     def _name_for(self, entry: str) -> None:
         self._frame.setAccessibleName(entry)
-        self._remove.setAccessibleName(f"Remove {entry}")
+        self._remove.setAccessibleName(tr("Remove {entry}", entry=entry))
 
     def set_entry(self, entry: str) -> None:
         self._entry = entry

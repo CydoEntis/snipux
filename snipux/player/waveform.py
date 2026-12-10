@@ -5,8 +5,8 @@ from __future__ import annotations
 from array import array
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
-from PyQt6.QtMultimedia import QAudioDecoder, QAudioFormat
+from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtMultimedia import QAudioDecoder, QAudioFormat
 
 
 def loudest(raw: bytes) -> float | None:
@@ -39,7 +39,7 @@ class WaveformProbe(QObject):
     fact as no audio at all.
     """
 
-    ready = pyqtSignal(list)
+    ready = Signal(list)
 
     _SAMPLE_RATE = 8000
 
@@ -69,7 +69,7 @@ class WaveformProbe(QObject):
             frames = buffer.frameCount()
             if frames <= 0:
                 continue
-            peak = loudest(buffer.constData().asstring(buffer.byteCount()))
+            peak = loudest(buffer.constData()[:buffer.byteCount()].tobytes())
             if peak is None:
                 continue
             start_s = buffer.startTime() / 1_000_000

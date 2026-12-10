@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..design import tokens
 from ..winchrome import Switch, ui_font
@@ -57,8 +57,13 @@ class ControlRow(QWidget):
         # A bare label centres on its control; one with a note under it
         # tops out level with the control, as `SwitchRow`'s does.
         align = Qt.AlignmentFlag.AlignTop if note else Qt.AlignmentFlag.AlignVCenter
+        # Topped out by a stretch under it rather than by aligning the
+        # layout: an aligned layout loses its height-for-width, and a note
+        # that wraps to one line more than guessed -- as a longer
+        # language's does -- had its last line cut off.
+        if note:
+            text.addStretch()
         row.addLayout(text, 1)
-        row.setAlignment(text, align)
 
         self.control = control
         # The slider inside, where there is one: that is what takes focus.

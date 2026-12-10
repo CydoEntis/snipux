@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SecondaryButton, ui_font
 from .entryrow import EntryRow
 from .text import mono_field
@@ -24,7 +25,7 @@ class EntryList(QWidget):
     accepting it here for a save to drop silently later.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, placeholder: str, parent: QWidget | None = None):
         super().__init__(parent)
@@ -44,7 +45,7 @@ class EntryList(QWidget):
         self._add_field.setPlaceholderText(placeholder)
         self._add_field.textChanged.connect(lambda _text: self._refresh_add())
         self._add_field.returnPressed.connect(self._add_typed)
-        self._add_button = SecondaryButton("Add")
+        self._add_button = SecondaryButton(tr("Add"))
         self._add_button.clicked.connect(self._add_typed)
         add_row = QHBoxLayout()
         add_row.setContentsMargins(0, 0, 0, 0)
@@ -53,7 +54,7 @@ class EntryList(QWidget):
         add_row.addWidget(self._add_button)
         column.addLayout(add_row)
 
-        self._add_note = QLabel("Already in the list.")
+        self._add_note = QLabel(tr("Already in the list."))
         self._add_note.setFont(ui_font(11.5, 400))
         self._add_note.setStyleSheet(f"color: {tokens.Win.WARN_FG};")
         self._add_note.hide()

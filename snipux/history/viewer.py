@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QMouseEvent
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QMouseEvent
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import AccentButton, SecondaryButton, scrollbar_style, ui_font
 from .actions import Action, actions_for
 from .bigpicture import BigPicture
@@ -21,16 +22,16 @@ class Viewer(QWidget):
     """The picture as big as it fits, what can be done with it underneath,
     and the one before and after it at either side."""
 
-    acted = pyqtSignal(object, object)      # an Action, an Entry
-    stepped = pyqtSignal(int)
+    acted = Signal(object, object)      # an Action, an Entry
+    stepped = Signal(int)
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
         self.entry: Entry | None = None
         self.buttons: dict[Action, QPushButton] = {}
         self._body: QWidget | None = None
-        self.before_button = self._step_button("‹", "Previous", -1)
-        self.after_button = self._step_button("›", "Next", 1)
+        self.before_button = self._step_button("‹", tr("Previous"), -1)
+        self.after_button = self._step_button("›", tr("Next"), 1)
         self._title = _label(14.0, 600, tokens.Win.TEXT_PRIMARY)
         self._caption = _label(12.0, 400, tokens.Win.TEXT_SECONDARY)
         self._row = QHBoxLayout()
@@ -103,7 +104,7 @@ class Viewer(QWidget):
 
     def _action_button(self, action: Action) -> QPushButton:
         kind = AccentButton if action is Action.COPY else SecondaryButton
-        button = kind(action.value)
+        button = kind(action.label)
         button.setProperty("action", action)
         button.clicked.connect(self._on_button)
         return button

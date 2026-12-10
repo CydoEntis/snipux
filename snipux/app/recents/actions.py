@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QRect, QSize, Qt, QUrl
-from PyQt6.QtGui import QCursor, QDesktopServices, QGuiApplication, QImage
+from PySide6.QtCore import QRect, QSize, Qt, QUrl
+from PySide6.QtGui import QCursor, QDesktopServices, QGuiApplication, QImage
 
 from snipux import history, output, setup_desktop
 from snipux.app.editors import EditorWindows
@@ -14,6 +14,7 @@ from snipux.app.pins import Pins
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.saves import RecentSaves
 from snipux.history import Action, Entry
+from snipux.i18n import tr
 
 # How much of the screen a pin may take, of what was not cut from it just now.
 _PIN_SHARE = 0.6
@@ -57,8 +58,19 @@ class EntryActions:
         if action is Action.EDIT:
             self._editors.open_picture(picture)
         else:
-            output.copy_image_to_clipboard(picture)
-            self._notices.say("Copied to clipboard")
+            self._copy_made(picture)
+
+    def do_compared(self, action: Action, picture: QImage) -> None:
+        """What comparing two made. It is in no file and was never copied,
+        so the editor asks before closing it."""
+        if action is Action.EDIT:
+            self._editors.open_unsaved(picture)
+        else:
+            self._copy_made(picture)
+
+    def _copy_made(self, picture: QImage) -> None:
+        output.copy_image_to_clipboard(picture)
+        self._notices.say(tr("Copied to clipboard"))
 
     def _copy(self, entry: Entry) -> bool:
         """A copy goes back as it was; a saved file as its picture, or as the
@@ -72,7 +84,7 @@ class EntryActions:
                 output.copy_file_to_clipboard(entry)
             else:
                 output.copy_image_to_clipboard(image)
-        self._notices.say("Copied to clipboard")
+        self._notices.say(tr("Copied to clipboard"))
         return True
 
     def _edit(self, entry: Entry) -> bool:
@@ -97,15 +109,15 @@ class EntryActions:
                 entry.value, setup_desktop.load_save_folder(), on_written=self._on_written
             )
         except OSError as problem:
-            self._notices.warn(f"Could not save: {problem}")
+            self._notices.warn(tr("Could not save: {problem}", problem=problem))
         return False
 
     def _on_written(self, path: Path, error: OSError | None) -> None:
         if error is not None:
-            self._notices.warn(f"Could not save: {error}")
+            self._notices.warn(tr("Could not save: {problem}", problem=error))
             return
         self._saves.add(path)
-        self._notices.say(f"Saved to {path.parent.name}/{path.name}")
+        self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"))
 
     def _show_in_folder(self, entry: Entry) -> bool:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(_file(entry).parent)))

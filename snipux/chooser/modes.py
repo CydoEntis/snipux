@@ -45,7 +45,7 @@ def mode_rows(choices: Choices) -> tuple[list[RowSpec], RowSpec]:
         reason = choices.unavailable_reason(label)
         rows.append(
             RowSpec(
-                label, glyph, label, keys.get(label, ""),
+                label, glyph, tokens.mode_label(label), keys.get(label, ""),
                 subtitle=reason or "", tooltip=notes.get(label, note),
                 disabled=reason is not None,
             )
@@ -60,7 +60,8 @@ def _last_region_row(choices: Choices) -> RowSpec:
     if reason is None and size is not None:
         subtitle = f"{round(size.width())} × {round(size.height())}"
     return RowSpec(
-        tokens.LAST_REGION_MODE, tokens.LAST_REGION_GLYPH, tokens.LAST_REGION_MODE,
+        tokens.LAST_REGION_MODE, tokens.LAST_REGION_GLYPH,
+        tokens.mode_label(tokens.LAST_REGION_MODE),
         tokens.LAST_REGION_SHORTCUT,
         subtitle=subtitle, subtitle_mono=reason is None,
         tooltip=tokens.LAST_REGION_NOTE, disabled=reason is not None,

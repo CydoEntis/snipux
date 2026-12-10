@@ -10,10 +10,11 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage
 
 from snipux import log, sensitive
+from snipux.i18n import tr
 from snipux.overlay.sensitivecheck import SensitiveCheck, hide_list, rects_to_hide
 from snipux.worker import Worker
 
@@ -65,7 +66,7 @@ def read(
             then(None, str(error))
         elif error is not None:
             log.note(f"Note: text recognition stopped unexpectedly: {error!r}")
-            then(None, "text recognition stopped unexpectedly")
+            then(None, tr("text recognition stopped unexpectedly"))
         else:
             then(rects, None)
 

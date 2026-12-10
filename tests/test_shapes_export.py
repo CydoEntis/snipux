@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF, QSizeF
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF, QSizeF
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.shapes import (
@@ -28,7 +28,7 @@ from tests.shapes_support import BACKGROUND, BLUE, RED, make_image
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication before any QImage/QPainter work, even
+    # PySide6 needs a live QApplication before any QImage/QPainter work, even
     # offscreen, matching the convention in test_editor.py/test_overlay.py.
     app = QApplication.instance()
     if app is None:
@@ -102,14 +102,13 @@ class TestFinalizeMark:
         assert result.start == QPointF(50, 50)
         assert result.end == QPointF(10, 10)
 
-    @pytest.mark.parametrize("shape_class", [Ellipse, Line, Crop, Callout])
+    @pytest.mark.parametrize("shape_class", [Ellipse, Line, Crop])
     def test_restored_shape_tools_discard_a_stray_click(self, shape_class):
         # SNX-64: Ellipse/Line/Crop joined Arrow/Rectangle/ObscuringShape in
         # finalize_mark's drop-threshold check when they were wired up as
         # overlay mark tools -- a click too small to be a deliberate
         # drag must not leave an invisible mark behind for any of them,
-        # same as it already didn't for Rectangle. Callout joined the same
-        # group when it was added.
+        # same as it already didn't for Rectangle.
         tiny = shape_class(
             colour=RED, stroke_width=4, start=QPointF(10, 10),
             end=QPointF(10 + DROP_THRESHOLD, 10 + DROP_THRESHOLD),
@@ -146,6 +145,11 @@ class TestFinalizeMark:
 
         assert result.start == QPointF(50, 50)
         assert result.end == QPointF(10, 10)
+
+    def test_a_callout_click_is_kept_as_a_body_without_a_tail(self):
+        click = Callout(colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(11, 10))
+
+        assert finalize_mark(click) is click
 
     def test_other_shapes_commit_unchanged(self):
         text = Text(colour=RED, stroke_width=4, point=QPointF(5, 5), text="hi")

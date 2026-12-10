@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QFontMetricsF
+from PySide6.QtGui import QFontMetricsF
 
 from snipux.chooser import Chooser
 from snipux.chooser.painting import chooser_font

@@ -8,11 +8,12 @@ drag, so none leaves the selection an anchor.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 
 from snipux import design
 from snipux.overlay.part import OverlayPart
 from snipux.capture.geometry import GeometryProvider, UnsupportedGeometryProvider
+from snipux.i18n import tr
 
 
 class Picking(OverlayPart):
@@ -133,7 +134,7 @@ class Picking(OverlayPart):
         """
         window = self.window
         if not self.provider.is_available():
-            window.notices.say("window", "Window capture isn't available on this session")
+            window.notices.say("window", tr("Window capture isn't available on this session"))
             self.fall_back_to_region()
             return
         self.window_armed = True

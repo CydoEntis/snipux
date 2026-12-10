@@ -4,14 +4,17 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from PyQt6.QtCore import QObject, QPointF, QRect, pyqtSignal
+from PySide6.QtCore import QObject, QPointF, QRect, Signal
 
+from ... import setup_desktop
+from ...design import tokens
 from ...recording.taps import Tap, session_taps
 from ...shapes import Shape
 from ..canvas import VideoCanvas
 from ..edit import Edit
 from . import fromtaps
 from .path import ViewPath
+from ...i18n import ntr, tr
 
 _HOLDS_S = 3.0
 # How long ago a click may have been for it to be what is meant by "here".
@@ -22,7 +25,7 @@ class AddingCloseUps(QObject):
     """Shows the canvas closer too, while it plays."""
 
     # What was done, in words.
-    said = pyqtSignal(str)
+    said = Signal(str)
 
     def __init__(self, edit: Edit, canvas: VideoCanvas, parent: QObject | None = None):
         super().__init__(parent)
@@ -82,26 +85,54 @@ class AddingCloseUps(QObject):
     def close_up_on_clicks(self) -> None:
         self._place(
             fromtaps.close_ups(self.taps, self._canvas.crop.whole)[: fromtaps.MOST],
-            "close-up", "close-ups",
+            "close-up",
         )
 
     def show_clicks(self) -> None:
-        self._place(fromtaps.rings(self.taps, self._canvas.crop.whole), "click", "clicks")
+        colour = setup_desktop.load_click_ring_colour()
+        scales = {size: scale for size, _label, scale in tokens.CLICK_RING_SIZES}
+        rings = fromtaps.rings(
+            self.taps, self._canvas.crop.whole,
+            None if colour == "accent" else colour,
+            scales[setup_desktop.load_click_ring_size()],
+        )
+        self._place(rings, "click")
 
     def show_keys(self) -> None:
         marks = fromtaps.captions(
             self.taps, self._kept(), self.path(), self._edit.trim.within
         )
-        self._place(marks, "shortcut", "shortcuts")
+        self._place(marks, "shortcut")
 
-    def _place(self, marks: list[Shape], one: str, many: str) -> None:
+    def _place(self, marks: list[Shape], kind: str) -> None:
         """Those there are already stay as they are, and are not added twice."""
         there = {(type(mark), mark.span) for mark in self._edit.store.marks}
         marks = [mark for mark in marks if (type(mark), mark.span) not in there]
         self._edit.store.add_all(marks)
-        count = len(marks)
-        self.said.emit(
-            f"Added {count} {one if count == 1 else many}. Ctrl+Z undoes that."
-            if marks else f"There are no more {many} to add."
-        )
+        self.said.emit(_placed(kind, len(marks)))
         self._canvas.update()
+
+
+def _placed(kind: str, count: int) -> str:
+    """What adding `count` of `kind` says. Whole sentences, so each language
+    can count them its own way."""
+    if kind == "close-up":
+        if not count:
+            return tr("There are no more close-ups to add.")
+        return ntr(
+            "Added {n} close-up. Ctrl+Z undoes that.",
+            "Added {n} close-ups. Ctrl+Z undoes that.", count,
+        )
+    if kind == "click":
+        if not count:
+            return tr("There are no more clicks to add.")
+        return ntr(
+            "Added {n} click. Ctrl+Z undoes that.",
+            "Added {n} clicks. Ctrl+Z undoes that.", count,
+        )
+    if not count:
+        return tr("There are no more shortcuts to add.")
+    return ntr(
+        "Added {n} shortcut. Ctrl+Z undoes that.",
+        "Added {n} shortcuts. Ctrl+Z undoes that.", count,
+    )

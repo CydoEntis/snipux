@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon
-from PyQt6.QtWidgets import QMenu, QPushButton, QWidget
+from PySide6.QtCore import QPoint, QSize, Qt, Signal
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QMenu, QPushButton, QWidget
 
 from .. import design
 from ..design import tokens
@@ -23,7 +23,7 @@ class Select(QPushButton):
     pick that changes the value, never on `set_value`.
     """
 
-    changed = pyqtSignal(str)
+    changed = Signal(str)
 
     def __init__(self, options, current: str, parent: QWidget | None = None):
         super().__init__(parent)

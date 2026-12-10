@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from snipux import design
+from snipux.i18n import tr
 
 from .buttons import _PillButton
 
@@ -12,7 +13,7 @@ def capture_chip() -> _PillButton:
     metric = design.tokens.Metric
     chip = _PillButton(
         "chevron",
-        label,
+        design.tokens.mode_label(label),
         icon_size=14,
         # Neutral, not accent: the primary action is the *only*
         # accent-filled control in the bar.
@@ -21,7 +22,7 @@ def capture_chip() -> _PillButton:
         icon_after=True,
         pad_left=metric.CHIP_PAD_L,
         pad_right=metric.CHIP_PAD_R,
-        tooltip="Capture mode",
+        tooltip=tr("Capture mode"),
     )
     chip.setFixedHeight(design.tokens.BarMetric.BTN)
     return chip

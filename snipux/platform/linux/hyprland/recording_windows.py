@@ -9,8 +9,8 @@ import subprocess
 import time
 from typing import Callable
 
-from PyQt6.QtCore import QCoreApplication, QEventLoop, QPoint, QSize, Qt
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QCoreApplication, QEventLoop, QPoint, QSize, Qt
+from PySide6.QtGui import QGuiApplication
 
 from .ctl import evaluates
 from .rules import retire_rules_code

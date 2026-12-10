@@ -11,6 +11,7 @@ from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder import takes
 from snipux.app.recorder.taps import TapWatch
+from snipux.i18n import tr
 
 
 def finish_recording(path: Path, after: str) -> None:
@@ -90,9 +91,9 @@ class RecordingLander:
 
     def say_saved(self, destination: Path, reason: str | None) -> None:
         if reason is not None:
-            self._notices.say(f"{reason} Saved to {destination}")
+            self._notices.say(f"{reason} " + tr("Saved to {file}", file=destination))
         else:
-            self._notices.say(f"Recording saved to {destination}")
+            self._notices.say(tr("Recording saved to {file}", file=destination))
 
     def report_failed(self, what: str, exc: object, path: Path) -> None:
         """Say a recording went wrong and where what there is of it is now.
@@ -106,7 +107,7 @@ class RecordingLander:
             self._notices.say(f"{what}: {exc}")
             return
         self._saves.add(kept)
-        self._notices.say(f"{what}: {exc}. What was recorded is at {kept}")
+        self._notices.say(f"{what}: {exc}. " + tr("What was recorded is at {path}", path=kept))
 
     def _copy(self, taken: Path, reason: str | None) -> Path:
         """The file stays under the temp dir: `copy_file_to_clipboard` puts a

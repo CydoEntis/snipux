@@ -11,9 +11,11 @@ from pathlib import Path
 
 from .. import handoff
 from ..config import human_shortcut
+from ..i18n import tr
 from . import omarchy, xdg
 from .actions import ACTIONS, SNIP, ShortcutAction, bound_after, load_action_shortcut
 from .hyprconfig import binding_block, binding_conflict, block_in, without_our_block
+from .reports import NOTE, Bound
 
 
 def is_hyprland_session() -> bool:
@@ -48,7 +50,7 @@ def _backup_before_edit(path: Path) -> Path | None:
 
 def _reload_hyprland(run=subprocess.run) -> str:
     if shutil.which("hyprctl") is None:
-        return " Hyprland will load it at the next reload."
+        return " " + tr("Hyprland will load it at the next reload.")
     try:
         reloaded = run(
             ["hyprctl", "reload"], capture_output=True, text=True, timeout=5
@@ -57,14 +59,16 @@ def _reload_hyprland(run=subprocess.run) -> str:
             ["hyprctl", "configerrors"], capture_output=True, text=True, timeout=5
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        return f" Note: could not reload Hyprland: {exc}"
+        return " " + NOTE + tr("could not reload Hyprland: {problem}", problem=exc)
     errors = (checked.stdout or checked.stderr or "").strip()
     if reloaded.returncode != 0:
         detail = (reloaded.stderr or reloaded.stdout or "reload failed").strip()
-        return f" Note: hyprctl reload failed: {detail}"
+        return " " + NOTE + tr("hyprctl reload failed: {detail}", detail=detail)
     if checked.returncode != 0 or errors:
-        return f" Note: Hyprland reports config errors: {errors or 'unknown error'}"
-    return " Hyprland reloaded with no config errors."
+        return " " + NOTE + tr(
+            "Hyprland reports config errors: {errors}", errors=errors or tr("unknown error")
+        )
+    return " " + tr("Hyprland reloaded with no config errors.")
 
 
 def shortcut_command(exec_path: Path, action: ShortcutAction = SNIP) -> str:
@@ -124,10 +128,10 @@ def _held(text: str, shortcut: str, path: Path, lua: bool) -> tuple[str, str] | 
     """Who in `text`, or in Omarchy's defaults behind it, has `shortcut`: a
     phrase for it, and whatever more there is to say."""
     if binding_conflict(text, shortcut, lua) is not None:
-        return f"bound in {path}", ""
+        return tr("bound in {path}", path=path), ""
     default = omarchy.default_conflict(text, shortcut) if lua else None
     if default is not None:
-        return "one of Omarchy's own bindings", f" -- {default}"
+        return tr("one of Omarchy's own bindings"), f" -- {default}"
     return None
 
 
@@ -168,11 +172,14 @@ def bind_hyprland_shortcut(
     try:
         original = path.read_text(encoding="utf-8") if path.exists() else ""
     except (OSError, UnicodeError) as exc:
-        return f"Note: could not read {path}: {exc}"
+        return NOTE + tr("could not read {path}: {problem}", path=path, problem=exc)
     others = _others(original, action, shortcut, lua)
     held = _held(others, shortcut, path, lua)
     if held is not None:
-        return f"{human_shortcut(shortcut)} is already {''.join(held)}; Snipux left it unchanged."
+        return tr(
+            "{keys} is already {holder}; Snipux left it unchanged.",
+            keys=human_shortcut(shortcut), holder="".join(held),
+        )
 
     command = shortcut_command(exec_path, action)
     block = binding_block(shortcut, command, lua, action)
@@ -182,10 +189,14 @@ def bind_hyprland_shortcut(
     # already has would swap them -- a write, a backup and a reload for no
     # change at all.
     if block_in(original, action, lua) == block and others == without_ours:
-        return f"{human_shortcut(shortcut)} is already bound by Snipux in {path}."
+        return Bound(tr(
+            "{keys} is already bound by Snipux in {path}.",
+            keys=human_shortcut(shortcut), path=path,
+        ))
     return _write_bind(
         path, others + ("\n" if others else "") + block,
-        f"{human_shortcut(shortcut)} to run: {command}", action, run,
+        tr("{keys} to run: {command}", keys=human_shortcut(shortcut), command=command),
+        action, run,
     )
 
 
@@ -195,9 +206,15 @@ def _write_bind(path: Path, text: str, what: str, action: ShortcutAction, run) -
         backup = _backup_before_edit(path)
         path.write_text(text, encoding="utf-8")
     except OSError as exc:
-        return f"Note: could not write the Hyprland {action.noun} to {path}: {exc}"
-    backed_up = f" (backup: {backup})" if backup is not None else ""
-    return f"Bound {what} in {path}{backed_up}." + _reload_hyprland(run)
+        return NOTE + tr(
+            "could not write the Hyprland {shortcut} to {path}: {problem}",
+            shortcut=action.label, path=path, problem=exc,
+        )
+    if backup is None:
+        bound = tr("Bound {what} in {path}.", what=what, path=path)
+    else:
+        bound = tr("Bound {what} in {path} (backup: {backup}).", what=what, path=path, backup=backup)
+    return Bound(bound + _reload_hyprland(run))
 
 
 def _bound_files(config_root: Path) -> list[tuple[Path, bool]]:
@@ -239,13 +256,22 @@ def unbind_hyprland_shortcut(
             backup = _backup_before_edit(path)
             path.write_text(updated, encoding="utf-8")
         except (OSError, UnicodeError) as exc:
-            return f"Note: could not remove the Hyprland {action.noun} from {path}: {exc}"
+            return NOTE + tr(
+                "could not remove the Hyprland {shortcut} from {path}: {problem}",
+                shortcut=action.label, path=path, problem=exc,
+            )
         changed.append(path)
         if backup is not None:
             backups.append(backup)
     if not changed:
-        return f"The Snipux Hyprland {action.noun} was not set -- nothing to remove."
-    message = f"Removed the Snipux {action.noun} from " + ", ".join(map(str, changed)) + "."
+        return tr(
+            "The Snipux Hyprland {shortcut} was not set -- nothing to remove.",
+            shortcut=action.label,
+        )
+    message = tr(
+        "Removed the Snipux {shortcut} from {paths}.",
+        shortcut=action.label, paths=", ".join(map(str, changed)),
+    )
     if backups:
-        message += " Backups: " + ", ".join(map(str, backups)) + "."
+        message += " " + tr("Backups: {paths}.", paths=", ".join(map(str, backups)))
     return message + _reload_hyprland(run)

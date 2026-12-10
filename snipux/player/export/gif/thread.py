@@ -7,17 +7,19 @@ import queue
 import threading
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage
 
 from .... import log
+from ....worker import start_thread
 from .writer import GifWriter
+from ....i18n import tr
 
 
 class GifThread(QObject):
-    wrote_one = pyqtSignal()
+    wrote_one = Signal()
     # Why it failed, or nothing.
-    closed = pyqtSignal(str)
+    closed = Signal(str)
 
     def __init__(self, part: Path, name: str, parent: QObject | None = None):
         super().__init__(parent)
@@ -38,8 +40,7 @@ class GifThread(QObject):
 
     def add(self, image: QImage, at: float) -> None:
         if self._thread is None:
-            self._thread = threading.Thread(target=self._run, name="snipux-gif")
-            self._thread.start()
+            self._thread = start_thread(self, self._run, "snipux-gif", daemon=False)
         self._frames.put((image, at))
 
     def end(self, at: float) -> None:
@@ -57,10 +58,10 @@ class GifThread(QObject):
         try:
             self._write()
         except OSError as exc:
-            why = f"could not write {self._name}: {exc}"
+            why = tr("could not write {name}: {error}", name=self._name, error=exc)
         except Exception as exc:  # noqa: BLE001 -- the thread's outer boundary
             log.note(f"Note: writing a GIF stopped unexpectedly: {exc!r}")
-            why = "the GIF could not be written"
+            why = tr("the GIF could not be written")
         try:
             self.closed.emit(why)
         except RuntimeError:

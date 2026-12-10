@@ -46,12 +46,14 @@ classifiers = [
     "Topic :: Multimedia :: Video :: Capture",
     "Topic :: Utilities",
 ]
-# Matches requirements.txt's two runtime packages. pytest stays a
+# Matches requirements.txt's runtime packages. pytest stays a
 # dev/test-only dependency -- no snipux/*.py module imports it.
 dependencies = [
     # >=6.8: QVideoFrameInput (SNX-118's Windows region-recording path) is
-    # a Qt 6.8 addition -- see requirements.txt for the same floor.
-    "PyQt6>=6.8",
+    # a Qt 6.8 addition -- see requirements.txt for the same floor, and for
+    # why these two rather than the `PySide6` package.
+    "PySide6-Essentials>=6.8",
+    "PySide6-Addons>=6.8",
     # Unconditional, deliberately, even though jeepney only *does* anything
     # on Linux (it is the D-Bus client behind the portal and GNOME Shell
     # backends). capture.py imports it at module top level and app.py
@@ -63,7 +65,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Build-only (SNX-96): PyInstaller bundles the interpreter, PyQt6 and
+# Build-only (SNX-96): PyInstaller bundles the interpreter, PySide6 and
 # snipux itself into packaging/windows/snipux.spec's standalone Windows
 # executable. Nothing under snipux/ imports it, and it is deliberately an
 # extra rather than a `dependencies` entry, or an addition to
@@ -126,9 +128,12 @@ include = ["snipux", "snipux.*"]
 # and setup_desktop.py's install_icons() -- SNX-81: this is exactly the
 # mistake SNX-56 had to fix for icons/*.svg, so the new logo assets are
 # declared here from the start rather than repeating it.
-"snipux.design" = ["icons/*.svg", "fonts/*.ttf", "fonts/*.otf", "logo/*.png"]
+"snipux.design" = ["icons/*.svg", "fonts/*.ttf", "fonts/*.otf", "logo/*.png", "sounds/*.wav"]
 # snipux.desktop is read at runtime by setup_desktop.py via Path(__file__),
 # the same pattern as design/icons above -- SNX-73: this is what lets
 # `snipux --setup` write a real .desktop entry from an installed wheel with
 # no repository checkout present. The editors' entries are the same.
 "snipux" = ["*.desktop"]
+# The translations, one JSON file per language, read at runtime by
+# i18n/catalog.py -- never imported, so they need declaring like the icons.
+"snipux.i18n" = ["catalogs/*.json"]

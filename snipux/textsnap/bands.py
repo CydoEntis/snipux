@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QPointF, QRect, QRectF
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QPointF, QRect, QRectF
+from PySide6.QtGui import QImage
 
 from .fit import fit_band
 from .ink import grey_rows, ink_masks

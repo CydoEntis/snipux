@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QWidget
 
 from snipux import design
 from snipux.design import tokens
@@ -42,7 +42,7 @@ class _IconButton(QWidget):
     vanishing.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, icon_name: str, parent: QWidget | None = None):
         super().__init__(parent)

@@ -1,9 +1,10 @@
-"""The menus: how fast to play, what to do with clicks, and what to export as."""
+"""The menus: how fast to play, what to do with clicks, and what to export
+as -- and any other, opened over what it is for."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QRect, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QObject, QRect, Signal
+from PySide6.QtWidgets import QWidget
 
 from .. import platform
 from ..design import tokens
@@ -13,12 +14,13 @@ from .edit import Edit
 from .export import estimate_size_mb, system_ffmpeg
 from .exporting import Exporting
 from .playback import Playback
+from ..i18n import tr
 
 
 class PlayerMenus(QObject):
     """One open at a time."""
 
-    formatChosen = pyqtSignal()
+    formatChosen = Signal()
 
     def __init__(
         self,
@@ -60,12 +62,13 @@ class PlayerMenus(QObject):
         # button underneath -- not a new click. See MenuReopenGuard.
         return not self._guard.blocks_reopen(anchor)
 
-    def _open(self, menu: FlowMenu, chosen, anchor: QWidget) -> None:
+    def _open(self, menu: FlowMenu, chosen, anchor: QWidget, rect: QRect | None = None) -> None:
+        """Over `rect` of `anchor`, in its own logical pixels: all of it
+        where there is none."""
+        rect = anchor.rect() if rect is None else rect
         self.menu = menu
         menu.chosen.connect(chosen)
-        menu.open_above(
-            QRect(anchor.mapToGlobal(anchor.rect().topLeft()), anchor.size())
-        )
+        menu.open_above(QRect(anchor.mapToGlobal(rect.topLeft()), rect.size()))
 
     def open_speed(self) -> None:
         if not self._may_open(self._speed_button):
@@ -73,6 +76,13 @@ class PlayerMenus(QObject):
         rows = [(value, f"{value}×", "", "", "") for value in tokens.SPEEDS]
         menu = FlowMenu(rows, self._playback.speed, 110, guard=self._guard)
         self._open(menu, self._playback.set_speed, self._speed_button)
+
+    def open_over(self, anchor: QWidget, rows, current: str, width: int, chosen, *,
+                  rect: QRect | None = None) -> None:
+        """A menu of `rows` over `rect` of `anchor` (all of it where there is
+        none), which hands `chosen` the value of the row picked."""
+        if self._may_open(anchor):
+            self._open(FlowMenu(rows, current, width, guard=self._guard), chosen, anchor, rect)
 
     def open_clicks(self) -> None:
         if not self._may_open(self._clicks_button):
@@ -82,14 +92,15 @@ class PlayerMenus(QObject):
 
     def _clicks_rows(self) -> list[tuple[str, str, str, str, str]]:
         taps = self._close_ups.taps
-        clicked = "" if any(tap.place for tap in taps) else "Nothing was clicked"
+        clicked = "" if any(tap.place for tap in taps) else tr("Nothing was clicked")
         pressed = "" if any(tap.keys for tap in taps) else (
-            "None were remembered. Settings → Saving has the switch."
+            tr("None were remembered. Settings → Saving has the switch.")
         )
         return [
-            ("close-up", "Zoom in on clicks", "Closer wherever you clicked", "", clicked),
-            ("clicks", "Show clicks", "A ring round each one", "", clicked),
-            ("keys", "Show shortcuts", "Such as Ctrl+S, as they were pressed", "", pressed),
+            ("close-up", tr("Zoom in on clicks"), tr("Closer wherever you clicked"), "", clicked),
+            ("clicks", tr("Show clicks"), tr("A ring round each one"), "", clicked),
+            ("keys", tr("Show shortcuts"), tr("Such as Ctrl+S, as they were pressed"), "",
+             pressed),
         ]
 
     def _do_with_clicks(self, what: str) -> None:
@@ -113,7 +124,8 @@ class PlayerMenus(QObject):
         rows = []
         for fid, _glyph, label, note, _rate in tokens.EXPORT_FORMATS:
             reason = unavailable.get(fid, "")
-            size = "" if reason else f"{estimate_size_mb(fid, self._edit.trim.kept)} MB"
+            megabytes = estimate_size_mb(fid, self._edit.trim.length)
+            size = "" if reason else tr("{size} MB", size=megabytes)
             if fid == "mp4":
                 label, note = _mp4_row(note)
             rows.append((fid, label, note, size, reason))
@@ -131,4 +143,4 @@ def _mp4_row(note: str) -> tuple[str, str]:
     and must not claim to."""
     if system_ffmpeg() is not None or platform.current.qt_encodes_h264:
         return "MP4 (H.264)", note
-    return "MP4 (MPEG-4)", "Desktop players only."
+    return "MP4 (MPEG-4)", tr("Desktop players only.")

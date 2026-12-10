@@ -243,9 +243,9 @@ the build machine: 1.06 s for the old portable exe on every start; now
 1.75 s once per version, 0.13 s from the shortcuts afterwards, and 1.15 s
 if the downloaded file is run again. The download grew from 37.6 to
 41.0 MB and the install it makes is 89 MB, the same as the installer's.
-Both builds also leave out what PyQt6's hooks collect but snipux never
+Both builds also leave out what PySide6's hooks collect but snipux never
 loads — software OpenGL, the PDF image plugin and Qt6Pdf, Qt's TLS
-backends and their OpenSSL, Qt's translations; the list and the reason for
+backends and their OpenSSL, Qt's translations, the on-screen keyboard; the list and the reason for
 each entry are in the spec. Python's own OpenSSL, which the update check's
 HTTPS uses, stays.
 

@@ -1,8 +1,8 @@
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QRectF
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -508,13 +508,14 @@ class TestAppControllerRecordingHud:
         )
         hud = controller.recording.bar.widget
         painted = []
-        real_paint = RecordingBar.paintEvent
 
-        def paint(bar, event):
-            painted.append(bar.state())
-            real_paint(bar, event)
+        def paint(event):
+            painted.append(hud.state())
+            RecordingBar.paintEvent(hud, event)
 
-        monkeypatch.setattr(RecordingBar, "paintEvent", paint)
+        # On the bar itself, not its class: PySide6 holds on to the
+        # override a widget has already been painted with.
+        monkeypatch.setattr(hud, "paintEvent", paint)
         seen_when_stop_began = []
         monkeypatch.setattr(
             backend,
@@ -659,7 +660,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True, pause_result=False
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         controller.recording.bar.widget.pauseClicked.emit()
 
@@ -763,7 +764,7 @@ class TestARecordingInPieces:
     ):
         controller, _backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
 
         controller.recording.stop()
 
@@ -789,7 +790,7 @@ class TestARecordingInPieces:
     ):
         controller, backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
         controller.recording.bar.widget.pauseClicked.emit()
         backend.resume_error = RuntimeError("Shell refused")
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Callable
 
 from snipux import log
+from snipux.i18n import tr
 
 from ..base import UpdateError
 from .build import is_folder_build, is_this_process, owned_by_installer
@@ -65,12 +66,12 @@ def _is_writable(folder: Path) -> bool:
 
 
 def manual_hint(target: Path) -> str:
-    how = "quit Snipux, then download snipux.exe from the Releases page and run it."
     if _is_writable(target.parent):
-        return how[0].upper() + how[1:]
-    return (
-        f"Snipux cannot write to {target.parent}, so it cannot update itself: "
-        "make that folder writable and pick Check for updates again."
+        return tr("Quit Snipux, then download snipux.exe from the Releases page and run it.")
+    return tr(
+        "Snipux cannot write to {folder}, so it cannot update itself: "
+        "make that folder writable and pick Check for updates again.",
+        folder=target.parent,
     )
 
 
@@ -86,18 +87,19 @@ def start_update(
         process = start_detached(downloaded, *arguments)
     except OSError as exc:
         log.note(f"Note: could not start the update {downloaded}: {exc}")
-        raise UpdateError(
-            f"Windows would not start the update ({exc.strerror or exc}), so "
+        raise UpdateError(tr(
+            "Windows would not start the update ({problem}), so "
             "nothing was changed. Try again, or quit Snipux, then download "
-            "snipux.exe from the Releases page and run it."
-        ) from exc
+            "snipux.exe from the Releases page and run it.",
+            problem=exc.strerror or exc,
+        )) from exc
     if not _took_over(process, downloaded.with_name(STARTED), sleep):
         log.note(f"Note: the update {downloaded} was started and did not come up")
-        raise UpdateError(
+        raise UpdateError(tr(
             "The update did not start, so nothing was changed. Try again, or "
             "quit Snipux, then download snipux.exe from the Releases page and "
             "run it."
-        )
+        ))
 
 
 def _took_over(process, started: Path, sleep: Callable[[float], None]) -> bool:

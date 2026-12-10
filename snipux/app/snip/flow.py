@@ -6,7 +6,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from snipux import design, platform, setup_desktop
 from snipux.app.notices import Notices
@@ -24,6 +24,7 @@ from snipux.capture import (
     GeometryProvider,
     detect_session_type,
 )
+from snipux.i18n import tr
 
 if TYPE_CHECKING:
     from snipux.overlay import OverlayWindow
@@ -75,7 +76,7 @@ class SnipFlow:
             # A failed capture must not take down the resident process --
             # but silently returning to idle left a Print Screen press with
             # no feedback at all, indistinguishable from the key doing nothing.
-            self._notices.notify(str(exc), title="Snip failed", warning=True)
+            self._notices.notify(str(exc), title=tr("Snip failed"), warning=True)
             return
 
         captured = time.perf_counter()

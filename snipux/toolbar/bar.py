@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import design, glass
+from snipux.i18n import tr
 from snipux.marks import ToolStyle
 
 from .buttons import _Divider, _IconButton
@@ -24,15 +25,17 @@ _DESTINATION_ICONS = {"Copy": "copy", "Save": "save", "Open": "eye", "Pin": "pin
 class FloatingBar(DraggableChrome):
     """The stills bar: one row under the selection, per
     docs/design/bars/README.md section 2 -- the destination at the left end,
-    eight tool slots in a fixed order of consequence, the style dot and the
-    watermark, then undo and clear.
+    the tool slots in a fixed order of consequence (the handoff's eight, and
+    the stamp after the step), the style dot and the watermark, then undo
+    and clear.
 
     Two of the slots hold families (`tokens.FAMILIES`): shapes and
     redaction. A family slot shows whichever sibling was used last, a notch
     in its corner asks for the family's menu, and each sibling keeps its own
     shortcut. The menu itself is the hosting window's, as is the popover the
     style dot opens: they are chrome over that window, not part of this row
-    (see `FamilyMenu`).
+    (see `FamilyMenu`). The stamp slot has a notch too, for the menu of
+    stamps it can put down.
 
     A real child widget of the window it sits over, built from real buttons
     -- never painted inside that window's paintEvent -- which is what gives
@@ -42,38 +45,39 @@ class FloatingBar(DraggableChrome):
     `setWindowOpacity` would dim every glyph along with the background.
     """
 
-    toolSelected = pyqtSignal(str)
+    toolSelected = Signal(str)
     # A tool picked with the pointer on this row, emitted just before the
     # `toolSelected` it causes. Clicking a tool closes whatever menu is open;
     # a key that changes the tool does not have to, and only this tells the
     # two apart.
-    toolPicked = pyqtSignal(str)
-    # "shapes" or "redact": the notch was pressed, or the slot right-clicked.
-    familyMenuRequested = pyqtSignal(str)
-    styleRequested = pyqtSignal()
+    toolPicked = Signal(str)
+    # "shapes", "redact" or "stamp": the notch was pressed, or the slot
+    # right-clicked.
+    familyMenuRequested = Signal(str)
+    styleRequested = Signal()
     # The watermark slot pressed, or its notch -- only while there is a mark
     # to stamp. Whether the watermark is on is the hosting window's to say.
-    watermarkToggled = pyqtSignal()
-    watermarkMenuRequested = pyqtSignal()
-    undoRequested = pyqtSignal()
-    redoRequested = pyqtSignal()
-    clearRequested = pyqtSignal()
-    copyRequested = pyqtSignal()
-    cropRequested = pyqtSignal()
-    saveRequested = pyqtSignal()
-    openRequested = pyqtSignal()
+    watermarkToggled = Signal()
+    watermarkMenuRequested = Signal()
+    undoRequested = Signal()
+    redoRequested = Signal()
+    clearRequested = Signal()
+    copyRequested = Signal()
+    cropRequested = Signal()
+    saveRequested = Signal()
+    openRequested = Signal()
     # SNX-83: the destination menu's fourth ending, alongside the three
     # above -- see `OverlayWindow._open_destination_menu`.
-    pinRequested = pyqtSignal()
-    destinationMenuRequested = pyqtSignal()
-    captureChipClicked = pyqtSignal()
+    pinRequested = Signal()
+    destinationMenuRequested = Signal()
+    captureChipClicked = Signal()
     # Which tool the cursor is over, so a window can name it without relying
     # on Qt's tooltip timer -- see `ToolHintStrip`.
-    toolHovered = pyqtSignal(str)
-    toolUnhovered = pyqtSignal()
+    toolHovered = Signal(str)
+    toolUnhovered = Signal()
     # The same for a control that is not a tool: what it says about itself.
     # Leaving one is `toolUnhovered` too.
-    controlHovered = pyqtSignal(str)
+    controlHovered = Signal(str)
 
     UNDO_SHORTCUT = "Ctrl+Z"
     REDO_SHORTCUT = "Ctrl+Shift+Z"
@@ -132,7 +136,7 @@ class FloatingBar(DraggableChrome):
         self._action: _SplitAction | None = None
         self._crop_button: _IconButton | None = None
         if self._trailing == "crop":
-            self._crop_button = _IconButton("crop", "Crop — keep part of the picture")
+            self._crop_button = _IconButton("crop", tr("Crop — keep part of the picture"))
             self._crop_button.clicked.connect(self.cropRequested)
             layout.addWidget(self._crop_button)
         else:
@@ -196,12 +200,12 @@ class FloatingBar(DraggableChrome):
         it was a button pressed far less often than the tools it was widening
         the bar for.
         """
-        self._undo_button = _IconButton("undo", f"Undo — {self.UNDO_SHORTCUT}")
+        self._undo_button = _IconButton("undo", tr("Undo — {key}", key=self.UNDO_SHORTCUT))
         self._undo_button.clicked.connect(self.undoRequested)
         self._undo_button.setEnabled(False)
         layout.addWidget(self._undo_button)
 
-        self._redo_button = _IconButton("redo", f"Redo — {self.REDO_SHORTCUT}")
+        self._redo_button = _IconButton("redo", tr("Redo — {key}", key=self.REDO_SHORTCUT))
         self._redo_button.clicked.connect(self.redoRequested)
         self._redo_button.setEnabled(False)
         if self._trailing == "crop":
@@ -211,7 +215,7 @@ class FloatingBar(DraggableChrome):
 
         self._clear_button = _IconButton(
             "trash",
-            "Clear ink",
+            tr("Clear ink"),
             hover_bg=design.bar_color("DANGER_BG"),
             hover_color=design.bar_color("DANGER_FG"),
         )
@@ -292,7 +296,7 @@ class FloatingBar(DraggableChrome):
     # -- capture mode ----------------------------------------------------
 
     def set_capture_mode(self, label: str) -> None:
-        """Update the chip's own label to `label`, and re-centre the bar for
+        """Update the chip's own label to the mode `label`, and re-centre the bar for
         its new width.
 
         SNX-68: `_PillButton.sizeHint` (SNX-59) already measures the new
@@ -303,7 +307,7 @@ class FloatingBar(DraggableChrome):
         resize when `reposition` was never called at all -- a bare
         `FloatingBar()` with no selection yet.
         """
-        self._chip.set_text(label)
+        self._chip.set_text(design.tokens.mode_label(label))
         if not self.place_again():
             self.resize(self.sizeHint())
 

@@ -13,6 +13,7 @@ from snipux.app.recorder import takes
 from snipux.app.recorder.finished import FinishedBar
 from snipux.app.recorder.landing import RecordingLander
 from snipux.app.recorder.state import RecordingState
+from snipux.i18n import tr
 
 if TYPE_CHECKING:
     from snipux.player import FfmpegExporter, GifExporter
@@ -78,7 +79,7 @@ class GifLander:
             )
             exporter = _exporter_for(source, destination)
         except (OSError, ValueError) as exc:
-            problem = f"Converting to GIF failed: {exc}."
+            problem = tr("Converting to GIF failed: {error}.", error=exc)
         landing = _GifLanding(exporter, source, destination, elapsed, reason)
         if exporter is None:
             self._land_instead(landing, problem)
@@ -116,7 +117,7 @@ class GifLander:
             self._finished.show(destination, landing.elapsed)
 
     def _on_failed(self, landing: _GifLanding, why: str) -> None:
-        self._land_instead(landing, f"Converting to GIF failed: {why}.")
+        self._land_instead(landing, tr("Converting to GIF failed: {error}.", error=why))
 
     def _land_instead(self, landing: _GifLanding, why: str) -> None:
         """Save the recording itself where the GIF would have gone. It is
@@ -128,7 +129,7 @@ class GifLander:
             landed = self._lander.land(str(landing.source), "save", reason=said)
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             self._lander.report_failed(
-                f"{said} Saving the recording failed", exc, landing.source
+                f"{said} " + tr("Saving the recording failed"), exc, landing.source
             )
             if owns_bar:
                 self._finished.close()

@@ -10,9 +10,9 @@ import os
 import subprocess
 
 import pytest
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication
 
 from snipux import sensitive
 from snipux.platform import tesseract_ocr

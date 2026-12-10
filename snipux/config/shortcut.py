@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from ..design import tokens
+from ..i18n import tr
 from . import store
 
 # The canonical form everywhere in snipux is the design's readable one --
@@ -67,16 +68,19 @@ def validate_shortcut(shortcut: str) -> str | None:
     whole reason this is configurable.
     """
     if not shortcut or shortcut.strip() != shortcut or " " in shortcut:
-        return "a shortcut cannot be empty or contain spaces"
+        return tr("a shortcut cannot be empty or contain spaces")
     normalised = normalise_shortcut(shortcut)
     if normalised is None:
-        return (
-            f"'{shortcut}' is not a shortcut -- modifiers then a key, "
-            "e.g. 'Control+Alt+S' or 'Super+Shift+X'"
+        return tr(
+            "'{shortcut}' is not a shortcut -- modifiers then a key, "
+            "e.g. 'Control+Alt+S' or 'Super+Shift+X'",
+            shortcut=shortcut,
         )
     if "+" not in normalised:
         # A bare key would swallow that key desktop-wide.
-        return f"'{shortcut}' needs at least one modifier, e.g. 'Control+Alt+S'"
+        return tr(
+            "'{shortcut}' needs at least one modifier, e.g. 'Control+Alt+S'", shortcut=shortcut
+        )
     return None
 
 

@@ -15,7 +15,7 @@
 > reasoning for both is in TODO.md:
 >
 > - *"No ffmpeg, and therefore no editing in v1"* — trimming and format
->   conversion need no ffmpeg binary. PyQt6's own wheel ships the FFmpeg
+>   conversion need no ffmpeg binary. Qt's own wheel (PySide6-Addons) ships the FFmpeg
 >   libraries and Qt exposes the encoder, so the player trims and exports
 >   today. A *system* ffmpeg is used when one is already on `PATH`, purely
 >   to reach H.264 in software, and is never a dependency.
@@ -129,7 +129,7 @@ capture there, so the Qt route is Windows and X11 only.
 Recording does not need it. `org.gnome.Shell.Screencast` records a region
 straight to a file on GNOME under both X11 and Wayland, and Qt's own
 recorder should do the same on Windows. Playback needs nothing either —
-`QMediaPlayer` is already in PyQt6.
+`QMediaPlayer` is already in PySide6.
 
 Only editing needs it: trimming, mp4/webm transcoding, and GIF, which
 wants a two-pass `palettegen`/`paletteuse` or it looks terrible. There is

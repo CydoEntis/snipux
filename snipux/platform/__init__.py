@@ -3,7 +3,7 @@
 SNX-85: snipux is going cross-platform (Windows to full parity, macOS
 later), and almost none of it needs to know that -- overlay, shapes, marks,
 review, settings and the chooser are all ordinary Qt and already behave
-identically everywhere PyQt6 runs. What actually differs by platform is
+identically everywhere PySide6 runs. What actually differs by platform is
 three things the app asks for at its edges:
 
   * installing/removing whatever makes an installed snipux launchable and

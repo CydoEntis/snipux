@@ -17,10 +17,11 @@ session has its bindings in a file, which is read instead of asking GNOME.
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QLabel, QWidget
 
 from .. import platform, setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..platform.windows import HotkeyEventFilter
 from ..winchrome import ui_font
 from .style import rgba
@@ -28,11 +29,12 @@ from .style import rgba
 
 # How what an optional shortcut does is reached without it.
 _WITHOUT = {
-    setup_desktop.RECORD: "Recording still starts from the overlay's Record switch.",
-    setup_desktop.HISTORY: "Your recents still open from the tray.",
-    setup_desktop.TEXT: "Copying text is still in the tray.",
-    setup_desktop.MEASURE: "Measuring is still in the tray.",
-    setup_desktop.STEPS: "Recording steps is still in the tray.",
+    setup_desktop.RECORD: tr("Recording still starts from the overlay's Record switch."),
+    setup_desktop.HISTORY: tr("Your recents still open from the tray."),
+    setup_desktop.TEXT: tr("Copying text is still in the tray."),
+    setup_desktop.MEASURE: tr("Measuring is still in the tray."),
+    setup_desktop.STEPS: tr("Recording steps is still in the tray."),
+    setup_desktop.DRAW: tr("Drawing on the screen is still in the tray."),
 }
 
 
@@ -74,11 +76,12 @@ def _verdict(
 ) -> tuple[bool, str]:
     """Whether there is a clash, and what to say."""
     if not shortcut:
-        return False, f"No shortcut. {_WITHOUT.get(action, '')}"
+        return False, f"{tr('No shortcut.')} {_WITHOUT.get(action, '')}"
     if any(setup_desktop.same_shortcut(shortcut, other) for other in others):
-        return True, (
-            f"✕  {shortcut} is used by another shortcut here. One "
-            "combination cannot do two things."
+        return True, "✕  " + tr(
+            "{shortcut} is used by another shortcut here. One "
+            "combination cannot do two things.",
+            shortcut=shortcut,
         )
     if HotkeyEventFilter.is_available():
         return _windows_verdict(shortcut)
@@ -90,15 +93,20 @@ def _verdict(
 def _windows_verdict(shortcut: str) -> tuple[bool, str]:
     holder = platform.current.find_shortcut_conflict(shortcut)
     if holder is not None:
-        return True, f"✕  {shortcut} is already used by {holder}."
-    return False, f"✓  {shortcut} is free to register."
+        return True, "✕  " + tr(
+            "{shortcut} is already used by {holder}.", shortcut=shortcut, holder=holder
+        )
+    return False, "✓  " + tr("{shortcut} is free to register.", shortcut=shortcut)
 
 
 def _hyprland_verdict(shortcut: str) -> tuple[bool, str]:
     holder = setup_desktop.find_hyprland_conflict(shortcut)
     if holder is not None:
-        return True, f"✕  {shortcut} is already {holder}. Snipux will not bind over it."
-    return False, f"✓  No Hyprland binding uses {shortcut}."
+        return True, "✕  " + tr(
+            "{shortcut} is already {holder}. Snipux will not bind over it.",
+            shortcut=shortcut, holder=holder,
+        )
+    return False, "✓  " + tr("No Hyprland binding uses {shortcut}.", shortcut=shortcut)
 
 
 def _gnome_verdict(
@@ -106,26 +114,31 @@ def _gnome_verdict(
 ) -> tuple[bool, str]:
     conflicts = setup_desktop.find_shortcut_conflicts_named(shortcut)
     if not conflicts:
-        return False, f"✓  No GNOME shortcut uses {shortcut}."
-    outcome = (
-        "Snipux will not bind over it."
-        if action.optional
-        else "GNOME will not warn you — it will just fire the wrong one."
+        return False, "✓  " + tr("No GNOME shortcut uses {shortcut}.", shortcut=shortcut)
+    holder = conflicts[0][1]
+    if action.optional:
+        return True, "✕  " + tr(
+            "{shortcut} is already {holder}. Snipux will not bind over it.",
+            shortcut=shortcut, holder=holder,
+        )
+    return True, "✕  " + tr(
+        "{shortcut} is already {holder}. GNOME will not warn you — it will "
+        "just fire the wrong one.",
+        shortcut=shortcut, holder=holder,
     )
-    return True, f"✕  {shortcut} is already {conflicts[0][1]}. {outcome}"
 
 
 def why_it_is_checked() -> str:
     """What the check can and cannot see, for under the banner."""
     if HotkeyEventFilter.is_available():
-        return (
+        return tr(
             "Windows keeps no registry of who owns a shortcut the way "
             "GNOME does, so this checks the one thing that is always "
             "already taken — the Windows Snipping Tool's own "
             "Win+Shift+S — and, for everything else, whether Windows "
             "itself refuses to register the combination."
         )
-    return (
+    return tr(
         "GNOME accepts two applications claiming the same combination "
         "without a word, then fires whichever it likes. This check is the "
         "only warning you get — and it cannot see applications that "
@@ -135,7 +148,7 @@ def why_it_is_checked() -> str:
 
 def record_note() -> str:
     """What the record shortcut does, for under its banner."""
-    note = (
+    note = tr(
         "Opens the same overlay already switched to Record: drag a region "
         "and it is armed to record. While a recording is running, this or the "
         "snip shortcut stops it."
@@ -145,19 +158,29 @@ def record_note() -> str:
 
 def history_note() -> str:
     """What the recents shortcut does, for under its banner."""
-    return (
+    return tr(
         "Shows what you copied and saved lately, as the clothesline or the "
         "stack (Tray & startup says which). Press it again to put it away."
     ) + _altgr_note()
 
 
 _TOOL_NOTES = {
-    setup_desktop.TEXT: "Drag a box over anything on the screen, and the words in "
-    "it are on the clipboard.",
-    setup_desktop.MEASURE: "Hover over anything on the screen to see how big it is, "
-    "or drag to measure a distance.",
-    setup_desktop.STEPS: "Takes a numbered picture at each click until it is pressed "
-    "again, for a how-to guide.",
+    setup_desktop.TEXT: tr(
+        "Drag a box over anything on the screen, and the words in it are on "
+        "the clipboard."
+    ),
+    setup_desktop.MEASURE: tr(
+        "Hover over anything on the screen to see how big it is, or drag to "
+        "measure a distance."
+    ),
+    setup_desktop.STEPS: tr(
+        "Takes a numbered picture at each click until it is pressed again, "
+        "for a how-to guide."
+    ),
+    setup_desktop.DRAW: tr(
+        "Draw over everything on the screen, to show something on a call or "
+        "in a recording. Press it again, or Esc, to stop."
+    ),
 }
 
 
@@ -172,8 +195,8 @@ def _altgr_note() -> str:
     # AltGr is Ctrl+Alt to Windows, so on a layout that types with it
     # (German, French, Polish, ...) AltGr and the letter would fire this.
     # Said here because the defaults are exactly that shape.
-    return (
-        " On keyboard layouts with AltGr, Windows treats AltGr as "
+    return " " + tr(
+        "On keyboard layouts with AltGr, Windows treats AltGr as "
         "Ctrl+Alt, so AltGr and the same letter fires it too; choose "
         "another combination if that gets in the way of typing."
     )

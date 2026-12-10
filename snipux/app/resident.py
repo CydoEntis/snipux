@@ -7,8 +7,8 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
 
 from snipux import design, platform
 from snipux.app.controller import AppController
@@ -19,13 +19,14 @@ from snipux.app.preloading import load_the_windows
 from snipux.app.registries import build_default_registry
 from snipux.app.transport import Transport
 from snipux.capture import BackendRegistry
+from snipux.i18n.qt import install_qt_translator
 
 
 # Long enough for a snip asked for at launch to be on screen first.
 _PRELOAD_MS = 1000
 
 # The process's QApplication, kept alive here for as long as the process
-# lives. PyQt collects a QApplication nothing holds a Python reference to,
+# lives. PySide6 collects a QApplication nothing holds a Python reference to,
 # exactly like a parentless widget -- and a
 # collected QApplication takes the thread's event dispatcher with it, which
 # is precisely the state `ensure_qapplication` exists to avoid. A local
@@ -52,7 +53,7 @@ def ensure_qapplication() -> QApplication:
     working and made it look like the shortcut alone was cursed.
 
     Reuses an existing instance rather than constructing unconditionally:
-    PyQt raises on a second QApplication in one process, which is exactly
+    Qt refuses a second QApplication in one process, which is exactly
     what a test suite's shared fixture provides.
     """
     global _QAPPLICATION
@@ -60,6 +61,7 @@ def ensure_qapplication() -> QApplication:
     if app is None:
         platform.current.set_app_identity()
         app = QApplication(sys.argv)
+        install_qt_translator()
     # Held module-level, not merely returned: a caller that drops the
     # returned value -- which `run_resident_app` legitimately does, having
     # no further use for it before `become_resident` asks again -- would
@@ -148,7 +150,10 @@ def _settle_in(controller: AppController) -> None:
     # depends on that too: it says nothing about when the shortcut takes
     # effect, because it never runs before this has.
     controller.install_hotkey_listener()
-    controller.run_first_launch_setup()
+    if controller.run_first_launch_setup():
+        # Here and not in `run_first_launch_setup`: only the process that
+        # stays resident shows it, never a controller a test builds.
+        controller.show_tour_after_first_launch()
     controller.recover_leftover_takes()
     # Once a day, on the launch that becomes resident -- so at most one
     # request per day however many snips are taken, and none at all on a
@@ -171,9 +176,10 @@ def run_resident_app(
     """The real, resident entry point: builds the `QApplication`, enforces
     single-instance, and runs the event loop until Quit.
 
-    If another instance is already running, forwards a capture request to
-    it instead of starting a second tray icon, and returns immediately
-    without starting an event loop of its own.
+    If another instance is already running, asks it to show Settings instead
+    of starting a second tray icon, and returns without an event loop of its
+    own. Not a capture: this is someone opening the app, from the Start Menu
+    or a downloaded file, and `--snip` is how a snip is asked for.
     """
     if registry is None:
         registry = build_default_registry()
@@ -184,7 +190,7 @@ def run_resident_app(
     ensure_qapplication()
 
     if not transport.try_claim():
-        transport.send_snip_request()
+        transport.send_settings_request()
         return 0
 
     return become_resident(registry, transport)

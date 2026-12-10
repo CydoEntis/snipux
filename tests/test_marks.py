@@ -9,9 +9,9 @@ rather than only through one of its two owners.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 from snipux import shapes
 from snipux.design import tokens
@@ -344,7 +344,7 @@ class TestStrokeFactory:
 
         assert shape.end == QPointF(10, 10)
 
-    @pytest.mark.parametrize("tool", ["rect", "ellipse", "callout"])
+    @pytest.mark.parametrize("tool", ["rect", "ellipse"])
     def test_a_closed_shape_takes_a_fill_and_a_line_style(self, tool):
         shape = begin_stroke(
             tool, QPointF(1, 1), colour=QColor("#fff"), stroke_width=4, fill="both", dash="dotted"
@@ -361,7 +361,7 @@ class TestStrokeFactory:
         assert shape.dash == "dashed"
         assert not hasattr(shape, "fill")
 
-    @pytest.mark.parametrize("tool", ["pen", "highlighter", "blur"])
+    @pytest.mark.parametrize("tool", ["pen", "highlighter", "blur", "callout"])
     def test_a_tool_with_nothing_to_style_ignores_a_style(self, tool):
         # A remembered per-tool style carries both keys whether the tool
         # uses them or not, so being handed one must not break the tool.
@@ -372,7 +372,7 @@ class TestStrokeFactory:
         assert shape is not None
         assert not hasattr(shape, "fill") and not hasattr(shape, "dash")
 
-    @pytest.mark.parametrize("tool", ["rect", "ellipse", "line", "arrow", "callout"])
+    @pytest.mark.parametrize("tool", ["rect", "ellipse", "line", "arrow"])
     def test_no_style_given_is_todays_look(self, tool):
         shape = begin_stroke(tool, QPointF(1, 1), colour=QColor("#fff"), stroke_width=4)
 

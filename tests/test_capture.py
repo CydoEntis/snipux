@@ -7,9 +7,9 @@ import sys
 
 import jeepney
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF
-from PyQt6.QtGui import QImage, qRgb
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QRectF, QSizeF
+from PySide6.QtGui import QImage, qRgb
+from PySide6.QtWidgets import QApplication
 
 from snipux import dbus
 from snipux.capture import (

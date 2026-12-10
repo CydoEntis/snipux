@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
+
+from snipux.i18n import tr
 
 from .options import AUDIO_OFF, RecordingOptions
 
@@ -122,7 +124,9 @@ class RecordingBackend(ABC):
         `Platform.audio_unavailable_reason()` already follows. None when
         `can_pause` is True, since there is nothing to explain.
         """
-        return None if self.can_pause else f"{self.name()} cannot pause a recording"
+        if self.can_pause:
+            return None
+        return tr("{recorder} cannot pause a recording", recorder=self.name())
 
     def pause(self) -> bool:
         """Pause the recording in progress and report whether it actually

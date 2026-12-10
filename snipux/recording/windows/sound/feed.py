@@ -6,8 +6,8 @@ import time
 from collections import deque
 from collections.abc import Callable
 
-from PyQt6.QtCore import QCoreApplication, QEventLoop, QObject, Qt, pyqtSignal
-from PyQt6.QtMultimedia import QAudioBuffer, QAudioFormat
+from PySide6.QtCore import QCoreApplication, QEventLoop, QObject, Qt, Signal
+from PySide6.QtMultimedia import QAudioBuffer, QAudioFormat
 
 from .convert import FRAME_BYTES, RATE
 from .track import Chunk
@@ -37,7 +37,7 @@ class SoundFeed(QObject):
     time -- so a window that is busy for a second costs the sound nothing.
     """
 
-    _arrived = pyqtSignal()
+    _arrived = Signal()
 
     def __init__(self, buffer_input):
         super().__init__()

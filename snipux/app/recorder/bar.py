@@ -6,11 +6,12 @@ they are handed to a bar that is a child of the overlay.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRectF, QSize, pyqtSignal
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRectF, QSize, Signal
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import platform
 from snipux.app.recorder.audio import AudioChoice
+from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.placement import place_recording_hud, screen_for
 from snipux.app.recorder.state import ArmedRecording
 from snipux.app.screens import Screens
@@ -22,20 +23,29 @@ class BarHost(QObject):
     """Holds the bar from arming to its last summary, and passes its clicks
     on. `widget` is None when there was no room for one."""
 
-    startClicked = pyqtSignal()
-    destinationMenuRequested = pyqtSignal()
-    delayClicked = pyqtSignal()
-    audioClicked = pyqtSignal()
-    cancelClicked = pyqtSignal()
-    stopClicked = pyqtSignal()
-    pauseClicked = pyqtSignal()
-    discardClicked = pyqtSignal()
+    startClicked = Signal()
+    destinationMenuRequested = Signal()
+    delayClicked = Signal()
+    audioClicked = Signal()
+    cameraClicked = Signal()
+    cancelClicked = Signal()
+    stopClicked = Signal()
+    pauseClicked = Signal()
+    discardClicked = Signal()
 
-    def __init__(self, screens: Screens, overlay: OpenOverlay, audio: AudioChoice):
+    def __init__(
+        self,
+        screens: Screens,
+        overlay: OpenOverlay,
+        audio: AudioChoice,
+        camera: CameraBubbleHost,
+    ):
         super().__init__()
         self._screens = screens
         self._overlay = overlay
         self._audio = audio
+        self._camera = camera
+        camera.changed.connect(self.show_camera)
         self.widget: RecordingBar | None = None
         # Where the bar's centre stays while its width changes with state.
         self.anchor: QPointF | None = None
@@ -153,6 +163,11 @@ class BarHost(QObject):
             self.is_clear_of_full_screen = True
         platform.current.exclude_from_capture(bar)
 
+    def show_camera(self) -> None:
+        """Name the chosen camera on the bar, after it changed."""
+        if self.widget is not None:
+            self.widget.set_camera(self._camera.label(), on=bool(self._camera.chosen()))
+
     def forget(self) -> None:
         """Let go of a bar that is being destroyed with its parent."""
         self.widget = None
@@ -182,6 +197,7 @@ class BarHost(QObject):
         bar.set_audio_enabled(platform.current.records_audio())
         if not platform.current.records_audio():
             bar.audio_control().setToolTip(platform.current.audio_unavailable_reason())
+        bar.set_camera(self._camera.label(), on=bool(self._camera.chosen()))
         bar.set_delay_available(True)
         if armed is not None:
             bar.set_destination(armed.after)
@@ -199,6 +215,7 @@ class BarHost(QObject):
         bar.destinationMenuRequested.connect(self.destinationMenuRequested)
         bar.delayClicked.connect(self.delayClicked)
         bar.audioClicked.connect(self.audioClicked)
+        bar.cameraClicked.connect(self.cameraClicked)
         bar.cancelClicked.connect(self.cancelClicked)
         bar.stopClicked.connect(self.stopClicked)
         bar.pauseClicked.connect(self.pauseClicked)

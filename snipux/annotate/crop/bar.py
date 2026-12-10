@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ... import design, glass
 from ...design import tokens
 from ...toolbar import BarChrome
 from ...winchrome import mono_font
 from ..rowbutton import RowButton
+from ...i18n import tr
 
 _M = tokens.BarMetric
 
@@ -27,9 +28,9 @@ class CropBar(BarChrome):
         self.size_label.setStyleSheet(
             f"color: {tokens.Win.TEXT_SECONDARY}; background: transparent;"
         )
-        self.done_button = RowButton("Crop", "Enter", edge="left")
-        self.whole_button = RowButton("Whole picture", flat=True)
-        self.cancel_button = RowButton("Cancel", "Esc", flat=True)
+        self.done_button = RowButton(tr("Crop"), "Enter", edge="left")
+        self.whole_button = RowButton(tr("Whole picture"), flat=True)
+        self.cancel_button = RowButton(tr("Cancel"), "Esc", flat=True)
         row = QHBoxLayout(self)
         row.setContentsMargins(14, 0, 8, 0)
         row.setSpacing(8)
@@ -41,7 +42,7 @@ class CropBar(BarChrome):
     def show_size(self, kept: QSize, whole: QSize) -> None:
         text = f"{kept.width()} × {kept.height()}"
         if kept != whole:
-            text += f" of {whole.width()} × {whole.height()}"
+            text = tr("{kept} of {whole}", kept=text, whole=f"{whole.width()} × {whole.height()}")
         self.size_label.setText(text)
 
     def paintEvent(self, event) -> None:

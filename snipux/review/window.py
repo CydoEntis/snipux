@@ -24,8 +24,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt, QUrl, pyqtSignal
-from PyQt6.QtGui import (
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import (
     QDesktopServices,
     QDragEnterEvent,
     QDropEvent,
@@ -33,7 +33,7 @@ from PyQt6.QtGui import (
     QImageReader,
     QKeySequence,
 )
-from PyQt6.QtWidgets import (
+from PySide6.QtWidgets import (
     QFileDialog,
     QMessageBox,
     QStackedWidget,
@@ -50,8 +50,9 @@ from . import saving
 from .backing import Backing
 from .canvas import ImageCanvas
 from .footer import ReviewFooter
+from ..i18n import tr
 
-IMAGE_FILTER = open_filter("Images", tokens.EDITOR_IMAGE_SUFFIXES)
+IMAGE_FILTER = open_filter(tr("Images"), tokens.EDITOR_IMAGE_SUFFIXES)
 
 
 def _no_image() -> QImage:
@@ -78,7 +79,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
     # A recording dropped on this window: the controller decides where it
     # goes. Unconnected (a window built on its own), the drop is refused
     # here as any other file this window cannot open.
-    otherEditorRequested = pyqtSignal(object)
+    otherEditorRequested = Signal(object)
 
     def __init__(
         self,
@@ -114,10 +115,10 @@ class ReviewWindow(AnnotationTools, WinWindow):
 
     def _name_document(self) -> None:
         if not self._has_image:
-            self.set_title("Image Editor")
+            self.set_title(tr("Image Editor"))
             return
         self.set_title(
-            self._saved_path.name if self._saved_path is not None else "Unsaved snip"
+            self._saved_path.name if self._saved_path is not None else tr("Unsaved snip")
         )
         self._show_size()
 
@@ -132,8 +133,8 @@ class ReviewWindow(AnnotationTools, WinWindow):
         body.addWidget(self._pages)
         self._empty = EmptyState(
             "image",
-            "Open an image to edit",
-            "Mark up, blur or pixelate any screenshot, then copy it or save it.",
+            tr("Open an image to edit"),
+            tr("Mark up, blur or pixelate any screenshot, then copy it or save it."),
         )
         self._empty.openRequested.connect(self.choose_file)
         self._pages.addWidget(self._empty)
@@ -217,13 +218,13 @@ class ReviewWindow(AnnotationTools, WinWindow):
     def _refresh_status(self) -> None:
         status = self.status
         if not self._has_image:
-            status.say_plainly("No image open")
+            status.say_plainly(tr("No image open"))
         elif self._dirty:
-            status.say("Edited — not saved", ok=False)
+            status.say(tr("Edited — not saved"), ok=False)
         elif self._saved_path is not None:
-            status.say("Saved", ok=True)
+            status.say(tr("Saved"), ok=True)
         else:
-            status.say_plainly("Copied to the clipboard — not saved to disk.")
+            status.say_plainly(tr("Copied to the clipboard — not saved to disk."))
         status.show_path(self._saved_path if self._has_image else None)
         self.documentChanged.emit()
 
@@ -294,7 +295,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         output.copy_image_to_clipboard(self._canvas.finished_image())
         self._dirty = False
         self._refresh_status()
-        self._show_toast("copy", "Copied to clipboard")
+        self._show_toast("copy", tr("Copied to clipboard"))
 
     def _settle(self) -> None:
         """Whatever is half done to the picture is part of it."""
@@ -329,7 +330,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         if path is None:
             path, _ = QFileDialog.getSaveFileName(
                 self,
-                "Save snip",
+                tr("Save snip"),
                 str(saving.suggested_path(self._saved_path)),
                 saving.save_filters(),
             )
@@ -344,14 +345,16 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self.backing.remember()
         image = self._canvas.finished_image()
         if not saving.write(image, path):
-            self.status.report(f"Could not write {output.display_path(path)}", ok=False)
+            self.status.report(
+                tr("Could not write {path}", path=output.display_path(path)), ok=False
+            )
             return None
         self._saved_path = path
         self._dirty = False
         self._offer()
         self.set_title(path.name)
         self._refresh_status()
-        self._show_toast("save", f"Saved to {output.display_path(path)}")
+        self._show_toast("save", tr("Saved to {path}", path=output.display_path(path)))
         return path
 
     def show_in_folder(self) -> None:
@@ -381,7 +384,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         image = reader.read()
         if image.isNull():
             QMessageBox.warning(
-                self, "Could not open image", f"{path.name}: {reader.errorString()}"
+                self, tr("Could not open image"), f"{path.name}: {reader.errorString()}"
             )
             return
         self._put_tools_away()
@@ -416,7 +419,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
             else setup_desktop.load_save_folder()
         )
         chosen, _ = QFileDialog.getOpenFileName(
-            self, "Open an image", str(folder), IMAGE_FILTER
+            self, tr("Open an image"), str(folder), IMAGE_FILTER
         )
         if chosen:
             self.open_path(Path(chosen))
@@ -428,8 +431,8 @@ class ReviewWindow(AnnotationTools, WinWindow):
         """
         answer = QMessageBox.question(
             self,
-            "Discard changes?",
-            "This snip has been edited but not saved. Discard the changes?",
+            tr("Discard changes?"),
+            tr("This snip has been edited but not saved. Discard the changes?"),
             QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
         )
         return answer == QMessageBox.StandardButton.Discard

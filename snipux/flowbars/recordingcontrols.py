@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import glass
 from snipux.design import tokens
+from snipux.i18n import tr
 
 from .actionbutton import _ActionButton
 from .buttons import _Divider, _IconButton
@@ -93,11 +94,11 @@ class RecordingControls(QWidget):
         self._clock = _Readout(self, token="REC_CLOCK")
         self._layout.addWidget(self._clock)
 
-        self._action = _ActionButton("Record", glyph="circle", parent=self)
+        self._action = _ActionButton(tr("Record"), glyph="circle", parent=self)
         self._layout.addWidget(self._action)
 
         # Beside Stop, live state only -- see `RecordingBar`'s Pause note.
-        self._pause = _IconTextButton("pause", "Pause", self)
+        self._pause = _IconTextButton("pause", tr("Pause"), self)
         self._layout.addWidget(self._pause)
 
     def _build_settings(self) -> None:
@@ -105,7 +106,7 @@ class RecordingControls(QWidget):
         # this bar a glyph alone would leave the user guessing at. Its own
         # control rather than a caret on Record, so pressing Record never
         # risks landing on the menu instead.
-        self._destination_chip = _LabelledIcon("copy", "Copy", self)
+        self._destination_chip = _LabelledIcon("copy", tr("Copy"), self)
         self._layout.addWidget(self._destination_chip)
 
         # A glyph and a notch, not the spec's labelled "System ⌄" chip. The
@@ -118,6 +119,12 @@ class RecordingControls(QWidget):
         self._audio.set_notch(True)
         self._layout.addWidget(self._audio)
 
+        # The camera bubble, the same shape as audio: a glyph that says on
+        # or off, a notch, and the camera's name in the tooltip.
+        self._camera = _IconButton("camcorderOff", self)
+        self._camera.set_notch(True)
+        self._layout.addWidget(self._camera)
+
         self._delay = _DelayButton(self)
         self._delay.set_notch(True)
         self._layout.addWidget(self._delay)
@@ -129,7 +136,7 @@ class RecordingControls(QWidget):
         # A word, not a cross. The spec spells Cancel out, and at this
         # stage nothing has happened yet -- an X beside a Record button
         # reads as "close the bar", which is not what it does.
-        self._cancel = _TextButton("Cancel", self)
+        self._cancel = _TextButton(tr("Cancel"), self)
         self._layout.addWidget(self._cancel)
 
         self._discard = _IconButton("trash", self)
@@ -167,6 +174,7 @@ class RecordingControls(QWidget):
             "middle": {
                 "destination": self._destination_chip,
                 "audio": self._audio,
+                "camera": self._camera,
                 "delay": self._delay,
                 "summary": self._summary,
             },

@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import shutil
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from .. import screens
 from ..session import detect_session_type

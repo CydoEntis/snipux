@@ -22,8 +22,8 @@ import math
 from collections.abc import Sequence
 from dataclasses import replace
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QImage, QPainter
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QImage, QPainter
 
 from snipux.capture import Frame
 from snipux.overlay.markbounds import mark_bounds

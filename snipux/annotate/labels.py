@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QPointF
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QPainter
 
 from .. import shapes
 from ..labeleditor import TextLabelEditor
@@ -37,6 +37,7 @@ class LabelEntry:
         self.editor = TextLabelEditor(
             self._canvas, store, to_document=self._canvas.to_image
         )
+        self.editor.changed.connect(self._canvas.update)
 
     def is_active(self) -> bool:
         return self.editor.is_active()
@@ -50,7 +51,6 @@ class LabelEntry:
         self.editor.abandon()
 
     def drop(self) -> None:
-        # First: abandoning the label commits the callout it is for.
         self.pending_callout = None
         self.editor.abandon()
 
@@ -62,16 +62,16 @@ class LabelEntry:
         self.editor.begin(at, QColor(style.colour), style.size)
 
     def begin_callout(self, shape: shapes.Callout) -> None:
-        """As on the overlay: open the label editor over the just-dragged
-        callout's body, and add the mark, once, when it commits. Its body,
-        tail and text become one mark only then -- `shapes.Callout`'s own
-        docstring says why.
+        """As on the overlay: type into the just-dragged callout's body, and
+        add the mark, once, when words are committed, so that body, tail and
+        text are one step of undo.
         """
         self.editor.begin(
-            self._canvas.to_widget(shape.body_rect().topLeft()),
+            self._canvas.to_widget(shape.text_rect().topLeft()),
             shape.colour,
             shape.stroke_width,
             on_commit=self._commit_callout,
+            unseen=True,
         )
         # After `begin`, which commits whatever label was open before it.
         self.pending_callout = shape
@@ -79,15 +79,31 @@ class LabelEntry:
 
     def _commit_callout(self, text: str) -> None:
         shape, self.pending_callout = self.pending_callout, None
-        if shape is None:
+        self._canvas.update()
+        # Nothing typed adds nothing, as with a Text label.
+        if shape is None or not text:
             return
         self._canvas.store.add(replace(shape, text=text))
         self._canvas.marksChanged.emit()
 
     # -- one there already -------------------------------------------------
 
+    def typed_callout(self) -> shapes.Callout | None:
+        """The callout whose words are being typed, new or not: the editor
+        paints it, from the field."""
+        if isinstance(self.retyped, shapes.Callout):
+            return self.retyped
+        return self.pending_callout
+
+    def paint_typed(self, painter: QPainter) -> None:
+        """The callout being typed into, if one is, in document space."""
+        callout = self.typed_callout()
+        if callout is not None:
+            self.editor.paint_callout(painter, callout)
+
     def retype(self, mark: shapes.Text | shapes.Callout) -> None:
-        corner = mark.point if isinstance(mark, shapes.Text) else mark.body_rect().topLeft()
+        is_text = isinstance(mark, shapes.Text)
+        corner = mark.point if is_text else mark.text_rect().topLeft()
         self.editor.begin(
             self._canvas.to_widget(corner),
             mark.colour,
@@ -95,6 +111,7 @@ class LabelEntry:
             on_commit=self._on_retyped,
             on_abandon=self._stop_retyping,
             text=mark.text,
+            unseen=not is_text,
         )
         # After `begin`, which commits whatever label was open before it.
         self.retyped = mark
@@ -111,7 +128,7 @@ class LabelEntry:
             return
         selection = self._canvas.selection
         selection.select(mark)
-        if isinstance(mark, shapes.Text) and not text:
+        if not text:
             selection.delete()
         else:
             selection.replace(replace(mark, text=text))

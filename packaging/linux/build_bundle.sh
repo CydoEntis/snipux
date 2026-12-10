@@ -47,7 +47,7 @@ esac
 
 # __init__.py, not pyproject.toml: it is the version the running app reports,
 # and read with a regex rather than by importing snipux, which would need
-# PyQt6 present in whatever interpreter runs this script.
+# PySide6 present in whatever interpreter runs this script.
 SNIPUX_VERSION="$(
     python3 - "$REPO_ROOT/snipux/__init__.py" <<'PY'
 import pathlib, re, sys
@@ -98,7 +98,7 @@ python3 -m venv "$BUILD_VENV"
 "$BUILD_VENV/bin/python" -m pip install --quiet --upgrade pip
 
 # .[build-linux] rather than a bare `pip install pyinstaller`: PyInstaller
-# has to import snipux and PyQt6 to analyse them, so the project and its
+# has to import snipux and PySide6 to analyse them, so the project and its
 # runtime dependencies belong in this environment too, at the versions
 # pyproject.toml pins.
 echo "Installing snipux and PyInstaller (from this checkout)..."

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetricsF, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QFontMetricsF, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from snipux import glass
 from snipux.design import tokens
+from snipux.i18n import ntr, tr
 
 from .actionbutton import _ActionButton
 from .buttons import _Divider
@@ -21,10 +22,10 @@ from .readout import _Readout
 class StepsBar(QWidget):
     """It takes no focus: the keyboard is the program's that is shown."""
 
-    finishClicked = pyqtSignal()
-    takeClicked = pyqtSignal()
-    undoClicked = pyqtSignal()
-    discardClicked = pyqtSignal()
+    finishClicked = Signal()
+    takeClicked = Signal()
+    undoClicked = Signal()
+    discardClicked = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -35,13 +36,13 @@ class StepsBar(QWidget):
         )
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.setWindowTitle("Snipux steps")
+        self.setWindowTitle(tr("Snipux steps"))
         self.glass = glass.Glass(self)
         self._build()
         self.show_count(0)
 
     def show_count(self, count: int) -> None:
-        self._message.setText("1 step" if count == 1 else f"{count} steps")
+        self._message.setText(ntr("{n} step", "{n} steps", count))
         self.undo_button.set_enabled(count > 0)
 
     def _build(self) -> None:
@@ -52,14 +53,15 @@ class StepsBar(QWidget):
             metric.PAD, metric.PAD + border, metric.PAD, metric.PAD + border
         )
         layout.setSpacing(metric.GROUP_GAP)
-        self.finish_button = _ActionButton("Finish", parent=self)
+        self.finish_button = _ActionButton(tr("Finish"), parent=self)
         self.finish_button.clicked.connect(self.finishClicked)
         self._message = _Readout(self)
-        longest = QFontMetricsF(self._message.font()).horizontalAdvance("888 steps")
+        widest = ntr("{n} step", "{n} steps", 888)
+        longest = QFontMetricsF(self._message.font()).horizontalAdvance(widest)
         self._message.setFixedWidth(math.ceil(longest) + metric.PAD)
-        self.take_button = self._text_button("Take step", self.takeClicked)
-        self.undo_button = self._text_button("Undo", self.undoClicked)
-        self.discard_button = self._text_button("Discard", self.discardClicked)
+        self.take_button = self._text_button(tr("Take step"), self.takeClicked)
+        self.undo_button = self._text_button(tr("Undo"), self.undoClicked)
+        self.discard_button = self._text_button(tr("Discard"), self.discardClicked)
         for widget in (
             self.finish_button, _Divider(self), self._message, _Divider(self),
             self.take_button, self.undo_button, self.discard_button,

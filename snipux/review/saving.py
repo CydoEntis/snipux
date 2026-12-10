@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage, QImageWriter, QPainter
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QImageWriter, QPainter
 
 from .. import setup_desktop
+from ..i18n import tr
 
 _OPAQUE_FORMATS = ("jpg", "jpeg", "jfif", "bmp", "ppm")
 
@@ -55,11 +56,11 @@ def write(image: QImage, path: Path) -> bool:
 def save_filters() -> str:
     """PNG, then whichever of JPEG and WebP this Qt build can write."""
     writable = writable_formats()
-    filters = ["PNG image (*.png)"]
+    filters = [tr("PNG image ({patterns})", patterns="*.png")]
     if "jpg" in writable:
-        filters.append("JPEG image (*.jpg *.jpeg)")
+        filters.append(tr("JPEG image ({patterns})", patterns="*.jpg *.jpeg"))
     if "webp" in writable:
-        filters.append("WebP image (*.webp)")
+        filters.append(tr("WebP image ({patterns})", patterns="*.webp"))
     return ";;".join(filters)
 
 

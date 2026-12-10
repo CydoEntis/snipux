@@ -2,21 +2,23 @@
 
 from __future__ import annotations
 
-import threading
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QImage
 
 from .. import log
+from ..i18n import tr
+from ..worker import start_thread
 from . import files
 
 
 class _SaveJob(QObject):
     """Carries one background write's result back to the UI thread."""
 
-    written = pyqtSignal(object)  # OSError | None
+    written = Signal(object)  # OSError | None
 
 
 # Held until each lands: nothing else refers to a job once its caller's
@@ -34,7 +36,7 @@ def _write_for_job(job: _SaveJob, image: QImage, path: Path) -> None:
         # file, no clipboard copy and no notice, and the snip is simply
         # gone. Reported as the failed write it amounts to.
         log.note(f"Note: saving {path.name} stopped unexpectedly: {exc!r}")
-        job.written.emit(OSError(f"could not write {path}"))
+        job.written.emit(OSError(tr("could not write {path}", path=path)))
     else:
         job.written.emit(None)
 
@@ -76,9 +78,7 @@ def save_image_later(
 
     # Queued: emitted from the worker, delivered here.
     job.written.connect(landed, Qt.ConnectionType.QueuedConnection)
-    threading.Thread(
-        target=_write_for_job, args=(job, image, path), name="snipux-save"
-    ).start()
+    start_thread(job, partial(_write_for_job, job, image, path), "snipux-save", daemon=False)
     return path
 
 

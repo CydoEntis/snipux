@@ -3,13 +3,14 @@ footer."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSize
-from PyQt6.QtWidgets import QLabel
+from PySide6.QtCore import QSize
+from PySide6.QtWidgets import QLabel
 
 from ..design import tokens
 from ..winchrome import ui_font
 from .edit import Edit
 from .times import format_clock
+from ..i18n import tr
 
 _C = tokens.PlayerColor
 
@@ -28,8 +29,8 @@ class PendingLabel(QLabel):
 
     def show_edit(self, edit: Edit) -> None:
         pending = (
-            "No pending edits" if edit.saved
-            else "Unsaved edits" if edit.is_drawn_on else "Unsaved trim"
+            tr("No pending edits") if edit.saved
+            else tr("Unsaved edits") if edit.is_drawn_on else tr("Unsaved trim")
         )
         colour = tokens.Win.TEXT_FAINT if edit.saved else _C.DIRTY_FG
         self.setText(f"●  {pending}")
@@ -50,13 +51,13 @@ def title_detail(edit: Edit, size: QSize) -> str:
 
 def status_text(edit: Edit) -> str:
     if not edit.saved:
-        return "Edited — not exported"
+        return tr("Edited — not exported")
     if edit.last_export is not None:
         # Stays up, rather than giving way to a bare "Saved" after a few
         # seconds: the name is the only thing that says the edit went to a
         # new file and where.
-        return f"Saved to {edit.last_export.name}"
-    return "Saved"
+        return tr("Saved to {name}", name=edit.last_export.name)
+    return tr("Saved")
 
 
 def unplayable_reason(edit: Edit, message: str) -> str:
@@ -68,5 +69,8 @@ def unplayable_reason(edit: Edit, message: str) -> str:
     except OSError:
         empty = False
     if empty:
-        return "This recording is empty: nothing was saved to it, so there is nothing to play or trim"
-    return f"Could not play this file: {message}"
+        return tr(
+            "This recording is empty: nothing was saved to it, so there is nothing "
+            "to play or trim"
+        )
+    return tr("Could not play this file: {message}", message=message)

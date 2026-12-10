@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QCursor, QGuiApplication, QScreen
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QCursor, QGuiApplication, QScreen
+from PySide6.QtWidgets import QWidget
 
 from .. import platform
 from ..capture import detect_session_type

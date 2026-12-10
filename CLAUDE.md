@@ -14,7 +14,7 @@ the user is dragging is inherently platform-specific at the one moment that
 matters, because every OS's live-interaction APIs differ. Everything
 *downstream* of the grab — selection, chrome, annotation — is ordinary
 drawing on an image already held in memory, and ordinary Qt runs unchanged
-wherever PyQt6 does. That split is what let the same overlay/marks/shapes
+wherever PySide6 does. That split is what let the same overlay/marks/shapes
 code behave identically on X11 and Wayland, and it is exactly what makes
 Windows and macOS tractable as ports rather than rewrites: it is the reason
 the Windows port (SNX-85/86) touches roughly 210 lines rather than the whole
@@ -52,7 +52,7 @@ Linux and Windows, at full feature parity. macOS is out of scope for now.
 
 Development happens on Windows and in an Ubuntu VM. Qt behaves the same on
 all three — everything except the platform seam below is ordinary, portable
-PyQt6, so keep platform-specific code confined to the `platform/` package
+PySide6, so keep platform-specific code confined to the `platform/` package
 (see Layout).
 
 ## Layout
@@ -78,6 +78,8 @@ snipux/
                 gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
                 whose sound/ is the computer's own sound
   dbus.py       jeepney, loaded only when something asks for a connection
+  i18n/         every user-visible text goes through its `tr`/`ntr`; one JSON
+                catalog per language, and Qt's own words (docs/TRANSLATIONS.md)
   overlay/      the frozen-frame overlay. window.py wires and routes Qt
                 events; part.py is the base of its collaborators: selection,
                 pointer, keyboard, picking, ink, hiding (Hide sensitive),
@@ -89,6 +91,8 @@ snipux/
                 app/scrolling/ puts up the bar and delivers the picture
   frozen/       the frozen screen for a tool that is not a snip; copytext/ and
                 measure/ are windows over it, and app/tools/ starts them
+  livedraw/     drawing on the live screen, for a call or a recording: not a
+                capture, so nothing is grabbed. app/tools/drawing.py starts it
   qr/           reading QR codes, in pure Python
   guide/        the how-to guide recorded steps make, and its window;
                 app/steps/ takes them
@@ -117,7 +121,7 @@ snipux/
                 divergences.md). window.py wires; edit.py is what is being
                 edited; canvas/, rail/, timeline/, transport/ and footer/ are
                 views; export/ writes files (ffmpeg/, mp4/, gif/); closeups/
-                zooms in on part of it
+                zooms in on part of it; hiding/ blacks out what is sensitive
   history/      recent copies and saves, over the monitor in use. overlay.py wires;
                 line.py (the clothesline) and stack.py are the two ways to show
                 them, viewer.py one of them big, search/ finds one and
@@ -202,10 +206,12 @@ has the long version.
 
 ## Conventions
 
-- **Python 3.10+, PyQt6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
+- **Python 3.10+, PySide6.** Qt6 enums are fully scoped: `Qt.PenStyle.DashLine`,
   never `Qt.DashLine`.
-- **Dependencies are PyQt6, jeepney and pytest.** Adding a fourth is a decision
-  worth raising in the ticket, not a detail. `ffmpeg` is the one *optional*
+- **Dependencies are PySide6, jeepney and pytest.** PySide6 because it is
+  LGPL: Qt stays a separate, replaceable library, so snipux's own licence
+  is its own choice (`THIRD-PARTY-NOTICES.md`). Adding a fourth is a
+  decision worth raising in the ticket, not a detail. `ffmpeg` is the one *optional*
   exception and is not a dependency: `player.system_ffmpeg()` uses one if the
   system already has it, because Qt's bundled FFmpeg cannot encode H.264 in
   software, and every export works without it one codec down. Never import it,
@@ -239,12 +245,13 @@ use the tool: say what they will see, not which module changed.
 The long-form rules live in `docs/`. Read the one that matches the job:
 
 - `docs/ARCHITECTURE.md` -- layers, dependency direction, known drift
-- `docs/CODE-STANDARDS.md` -- Python/PyQt6 style, coordinates, errors, tests
+- `docs/CODE-STANDARDS.md` -- Python/PySide6 style, coordinates, errors, tests
 - `docs/PATTERNS.md` -- how a feature flows: views, controller, backends, seam
 - `docs/STORAGE.md` -- `config.json` and every file snipux writes
 - `docs/ENVIRONMENT.md` -- setup, env vars, secrets (there are none)
 - `docs/PLATFORM-CAPABILITIES.md` -- every OS facility snipux touches
 - `docs/FEATURES.md` -- what exists and what is next
+- `docs/TRANSLATIONS.md` -- the languages, and correcting or adding one
 - `docs/IMPLEMENTATION-PHASES.md` -- issue -> dev -> main, and the queue
 - `docs/COMMIT-STANDARDS.md` -- commit and PR format
 

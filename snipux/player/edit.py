@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ..annotate.crop import Crop
 from ..design import tokens
@@ -17,7 +17,7 @@ class Edit(QObject):
     """Every readout in the window is a phrasing of this one."""
 
     # It is no longer what was saved, or it has been saved now.
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(
         self,
@@ -44,6 +44,7 @@ class Edit(QObject):
         self.trim.duration = self.trim.start = self.trim.end = 0.0
         self.trim.position = 0.0
         self.trim.cuts = []
+        self.trim.stretches = []
         self.muted = False
 
     def start_over(self) -> None:
@@ -74,7 +75,7 @@ class Edit(QObject):
         """What an export of this recording would be, now."""
         return (
             self.trim.start, self.trim.end, tuple(self.trim.cuts),
-            self.muted, self.store.marks, self.crop.kept,
+            tuple(self.trim.stretches), self.muted, self.store.marks, self.crop.kept,
         )
 
     @property

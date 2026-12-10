@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, Qt, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QEvent, Qt, Signal
+from PySide6.QtWidgets import QWidget
 
 from snipux import glass
 
@@ -36,7 +36,7 @@ class _Surface(QWidget):
     row has one to paint with.
     """
 
-    hovered = pyqtSignal(QWidget, bool)
+    hovered = Signal(QWidget, bool)
 
     # Set on a control the hint pill speaks for, so it is not described
     # twice. Where Qt's tooltip does appear -- Windows -- both were up. The

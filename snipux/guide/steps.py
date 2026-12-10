@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from PyQt6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QSize
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QPointF, QSize
+from PySide6.QtGui import QImage
 
 from .spot import mark_spot
 

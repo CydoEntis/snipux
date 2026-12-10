@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import tempfile
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from . import screens
 from .frame import Frame

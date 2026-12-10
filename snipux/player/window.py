@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QUrl, pyqtSignal
-from PyQt6.QtGui import QDesktopServices, QImage
-from PyQt6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtCore import QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from ..annotate import AnnotationTools
 from ..design import tokens
@@ -18,6 +18,7 @@ from .closeups.adding import AddingCloseUps
 from .edit import Edit
 from .exporting import Exporting
 from .footer import PlayerFooter
+from .hiding import HidingSensitive
 from .keys import handle_key
 from .marktimes import MarkTimes
 from .menus import PlayerMenus
@@ -26,8 +27,12 @@ from .overlays import Overlays
 from .playback import Playback
 from .probes import Probes
 from .readouts import PendingLabel, status_text, title_detail, unplayable_reason
+from .shortening import Shortening
+from .silence import CuttingSilence
 from .timeline import TimelinePanel
 from .trimming import Trimming
+from .trimsteps import TrimHistory
+from ..i18n import tr
 
 _M = tokens.PlayerMetric
 
@@ -40,13 +45,13 @@ class PlayerWindow(AnnotationTools, WinWindow):
     until Open… or a dropped file gives it a recording.
     """
 
-    exported = pyqtSignal(str)
+    exported = Signal(str)
     # Anything but a recording dropped on this window -- an image, most
     # likely: the controller decides where it goes. Unconnected, the drop
     # is refused here.
-    otherEditorRequested = pyqtSignal(object)
+    otherEditorRequested = Signal(object)
     # The first frame of a recording is on screen.
-    pictureReady = pyqtSignal()
+    pictureReady = Signal()
 
     def __init__(
         self,
@@ -57,7 +62,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
     ):
         path = Path(path) if path is not None else None
         super().__init__(
-            path.name if path is not None else "Video Editor",
+            path.name if path is not None else tr("Video Editor"),
             size=_M.WINDOW_MIN,
             parent=parent,
         )
@@ -89,8 +94,8 @@ class PlayerWindow(AnnotationTools, WinWindow):
         outer.addWidget(self._pages)
         self._empty = EmptyState(
             "camcorder",
-            "Open a recording to trim",
-            "Play it back, cut the start and the end, drop the sound, and export it.",
+            tr("Open a recording to trim"),
+            tr("Play it back, cut the start and the end, drop the sound, and export it."),
         )
         self._empty.openRequested.connect(self.choose_file)
         self._pages.addWidget(self._empty)
@@ -117,12 +122,19 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _build_parts(self) -> None:
         self.playback = Playback(self.state, self.canvas, self)
         self.probes = Probes(self.rail, self)
-        self.trimming = Trimming(self.state, self.canvas, self.panel, self)
+        self.trim_history = TrimHistory(self.state, self._store, self)
+        self.trimming = Trimming(
+            self.state, self.canvas, self.panel, self.trim_history, self
+        )
+        self.silence = CuttingSilence(self.edit, self.playback, self.trim_history, self)
         self.mark_times = MarkTimes(self.edit, self.canvas, self.panel, self)
         self.close_ups = AddingCloseUps(self.edit, self.canvas, self)
+        self.hiding = HidingSensitive(
+            self.edit, self.canvas, self.panel.hide_button, self.status, self
+        )
         self.exporting = Exporting(
             self.edit, self.canvas, self.playback, self.crop_mode, self.status,
-            self.close_ups, self
+            self.close_ups, self.hiding, self
         )
         self.menus = PlayerMenus(
             self.edit, self.playback, self.exporting, self.close_ups,
@@ -130,6 +142,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
             speed_button=self.transport.speed_button,
             export_button=self.footer_bar.export_button,
             parent=self,
+        )
+        self.shortening = Shortening(
+            self.trimming, self.silence, self.menus, self.panel, self
         )
         self.opening = Opening(
             self, self._empty, self.edit, self.exporting, self.status
@@ -164,6 +179,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.rail.trim_changed.connect(self._on_trim_changed)
         self.trimming.changed.connect(self._on_trim_changed)
         self.trimming.refused.connect(self._refuse)
+        self.trimming.said.connect(self._say_done)
+        self.silence.changed.connect(self._on_trim_changed)
+        self.silence.said.connect(self._say_done)
+        self.silence.refused.connect(self._refuse)
+        self.trim_history.restored.connect(self._on_trim_changed)
         self.panel.close_up_button.clicked.connect(self.close_up_here)
         self.panel.clicks_button.clicked.connect(self.menus.open_clicks)
         self.close_ups.said.connect(self._say_done)
@@ -193,8 +213,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         """
         self.playback.stop()
         self.probes.drop()
+        self.hiding.cancel()
+        self.hiding.offer()
         self.edit.open(path)
         self.trimming.cancel_cut()
+        self.silence.forget()
         self.playback.set_muted(False)
         self.rail.clear()
         self._clear_picture()
@@ -369,7 +392,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
     def _sync_chrome(self) -> None:
         if self.path is None:
             self.set_detail("")
-            self.status.say_plainly("No recording open")
+            self.status.say_plainly(tr("No recording open"))
             return
         self.set_detail(title_detail(self.edit, self.canvas.kept_size))
         self.pending_label.show_edit(self.edit)
@@ -381,10 +404,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         playing = self.playback.is_playing()
         transport.show_playing(playing)
         self.canvas.set_paused(not playing)
-        # Position *within the trim range* over the trimmed duration: what
-        # you see is what you will get, so the numbers describe the clip
-        # being made rather than the file it came from.
-        transport.show_time(trim.within(trim.position), trim.kept)
+        # Position *within the trim range* over the trimmed duration, both in
+        # output time: what you see is what you will get, so the numbers
+        # describe the clip being made rather than the file it came from.
+        transport.show_time(trim.within(trim.position), trim.length)
         transport.show_muted(self.edit.muted)
         transport.show_looping(self.playback.looping)
         transport.show_speed(self.playback.speed)
@@ -456,6 +479,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
             event.ignore()
             return
         self.cancel_export()
+        self.hiding.cancel()
         # Stopped explicitly: a QMediaPlayer left playing keeps its decoder
         # and its audio device alive after the window is gone.
         self.playback.stop()

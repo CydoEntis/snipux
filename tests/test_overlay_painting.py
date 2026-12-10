@@ -1,10 +1,10 @@
 """What the overlay paints, and how much of it."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
-from PyQt6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux.capture import Frame
 from snipux.design import color as design_color
@@ -576,16 +576,15 @@ class TestPartialRepaint:
         QTest.qWaitForWindowExposed(overlay)
         QApplication.processEvents()
         painted = []
-        paint = OverlayWindow.paintEvent
 
-        def recording_paint(self, event):
-            # Only this overlay's: one left open by an earlier test can
-            # still be handed a late expose of its own.
-            if self is overlay:
-                painted.append(event.region().boundingRect())
-            paint(self, event)
+        def recording_paint(event):
+            painted.append(event.region().boundingRect())
+            OverlayWindow.paintEvent(overlay, event)
 
-        monkeypatch.setattr(OverlayWindow, "paintEvent", recording_paint)
+        # On this overlay, not its class: PySide6 holds on to the override
+        # a widget has already been painted with, and one left open by an
+        # earlier test can still be handed a late expose of its own.
+        monkeypatch.setattr(overlay, "paintEvent", recording_paint)
         return overlay, painted
 
     def test_an_ants_tick_without_a_selection_repaints_nothing(self, monkeypatch):
@@ -640,6 +639,9 @@ class TestPartialRepaint:
         overlay, painted = self._shown_overlay(monkeypatch)
         overlay.set_selection(QRect(200, 200, 800, 600))
         overlay.eyedropper.set_active(True)
+        # A tick of the marching ants repaints the whole outline, which is
+        # as big as the selection; on a slow runner one lands mid-hover.
+        overlay.selection_painter.ants_timer.stop()
 
         def hover(x, y):
             position = QPointF(x, y)

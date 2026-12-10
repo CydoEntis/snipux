@@ -47,10 +47,7 @@ def install_update(downloaded: Path) -> bool:
     `/VERYSILENT`, which shows nothing at all: this process is gone by then,
     and the installer's own progress is the only sign that anything is
     happening.
-    `/LAUNCHAPP=1` is snipux.iss's own switch, which is what brings the
-    application back afterwards: Inno skips its normal post-install
-    launch in silent mode, so without it the update would end with
-    snipux simply gone.
+    The installer starts the new version itself, silent or not.
 
     Started detached and then True: the installer has to close this
     process to write over its file, and the caller quits on True so it
@@ -58,7 +55,7 @@ def install_update(downloaded: Path) -> bool:
     """
     try:
         subprocess.Popen(
-            [str(downloaded), "/SILENT", "/NORESTART", "/LAUNCHAPP=1"],
+            [str(downloaded), "/SILENT", "/NORESTART"],
             close_fds=True,
         )
     except OSError as exc:

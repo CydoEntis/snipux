@@ -3,8 +3,8 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QPoint, QRectF, QTimer
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QCoreApplication, QPoint, QRectF, QTimer
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -432,7 +432,7 @@ class TestTheInterfaceStaysAliveWhileTheRecorderStops:
         )
         _record(controller, QRectF(50, 50, 200, 150), "No delay", after)
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, said
 
     @staticmethod

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, pyqtSignal
-from PyQt6.QtGui import QWheelEvent
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRect, Signal
+from PySide6.QtGui import QWheelEvent
+from PySide6.QtWidgets import QWidget
 
 from .card import Card
 from .entries import Entry
@@ -15,10 +15,10 @@ class Rail(QWidget):
     """What the clothesline and the stack have in common. One of them says how
     its cards are made and where they go."""
 
-    opened = pyqtSignal(object)             # an Entry
-    acted = pyqtSignal(object, object)      # an Action, an Entry
-    dragged = pyqtSignal(object)            # an Entry
-    picked = pyqtSignal(object)             # an Entry
+    opened = Signal(object)             # an Entry
+    acted = Signal(object, object)      # an Action, an Entry
+    dragged = Signal(object)            # an Entry
+    picked = Signal(object)             # an Entry
 
     # How dark what is behind it is.
     SCRIM_ALPHA = 0.0

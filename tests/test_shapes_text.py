@@ -1,21 +1,21 @@
-"""Labels, callouts and step badges."""
+"""Labels and step badges."""
 
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QColor, QFontMetrics, QFontMetricsF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF
+from PySide6.QtGui import QColor, QFontMetrics, QFontMetricsF
+from PySide6.QtWidgets import QApplication
 
 from snipux import shapes
 from snipux.design.tokens import Color, Font, Metric
-from snipux.shapes import Callout, Rectangle, StepMarker, Text, next_step_number, render
+from snipux.shapes import Rectangle, StepMarker, Text, next_step_number, render
 from tests.shapes_support import BACKGROUND, RED, make_image
 
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication before any QImage/QPainter work, even
+    # PySide6 needs a live QApplication before any QImage/QPainter work, even
     # offscreen, matching the convention in test_editor.py/test_overlay.py.
     app = QApplication.instance()
     if app is None:
@@ -236,194 +236,3 @@ class TestStepMarkerNumbering:
 
         assert [marker.number for marker in survivors] == [2, 3]
 
-
-class TestCalloutGeometry:
-    """`start` is the tail's own tip -- where the drag began -- and the
-    body is the drag's bounding rect, pulled in by `TAIL_LENGTH` at
-    whichever corner `start` sits on. See `Callout._geometry`.
-    """
-
-    def test_body_is_the_drag_inset_by_the_tail_notch(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-
-        body = callout.body_rect()
-
-        assert body == QRectF(QPointF(10 + Callout.TAIL_LENGTH, 10 + Callout.TAIL_LENGTH),
-                               QPointF(110, 90))
-
-    def test_tail_tip_is_where_the_drag_began_not_where_it_ended(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-
-        _body, tail = callout._geometry()
-
-        assert tail[0] == QPointF(10, 10)
-
-    def test_body_follows_whichever_corner_start_dragged_from(self):
-        # Dragged from the bottom-right this time: the notch -- and the
-        # tail -- move to that corner instead.
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(110, 90), end=QPointF(10, 10)
-        )
-
-        body = callout.body_rect()
-
-        assert body == QRectF(QPointF(10, 10),
-                               QPointF(110 - Callout.TAIL_LENGTH, 90 - Callout.TAIL_LENGTH))
-
-    def test_a_zero_width_drag_leaves_no_room_for_a_tail(self):
-        # Below DROP_THRESHOLD this never reaches finalize_mark, but
-        # _geometry itself must not produce a negative notch, or divide by
-        # zero, for a drag with no width to inset a corner from.
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(10, 90)
-        )
-
-        body, tail = callout._geometry()
-
-        assert body.width() == 0
-        assert tail is None
-
-
-class TestCalloutRendering:
-    def test_body_outline_is_painted_and_its_interior_is_not(self):
-        base = make_image(size=(200, 200))
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-
-        result = render(base, [callout])
-
-        body = callout.body_rect()
-        assert result.pixelColor(round(body.left()), round(body.center().y())) == RED
-        assert result.pixelColor(
-            round(body.center().x()), round(body.center().y())
-        ) == QColor(BACKGROUND)
-
-    def test_the_tail_is_painted_from_its_tip_to_the_body(self):
-        base = make_image(size=(200, 200))
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-
-        result = render(base, [callout])
-
-        _body, tail = callout._geometry()
-        tip, base_a = tail[0], tail[1]
-        midpoint = QPointF((tip.x() + base_a.x()) / 2, (tip.y() + base_a.y()) / 2)
-        assert result.pixelColor(round(midpoint.x()), round(midpoint.y())).green() < 128
-
-    def test_text_paints_inside_the_body_in_the_marks_colour(self):
-        base = make_image(size=(200, 200))
-        callout = Callout(
-            colour=RED, stroke_width=6, start=QPointF(10, 10), end=QPointF(150, 100),
-            text="Hi",
-        )
-
-        result = render(base, [callout])
-
-        rect = callout._text_rect(callout.body_rect())
-        metrics = QFontMetricsF(callout._font())
-        xs = range(int(rect.left()), int(rect.left() + metrics.horizontalAdvance("Hi")) + 1)
-        ys = range(int(rect.top()), int(rect.top() + metrics.height()) + 1)
-        painted = [result.pixelColor(x, y) for x in xs for y in ys]
-
-        assert any(p == RED for p in painted)
-
-    def test_empty_text_paints_no_glyphs(self):
-        base = make_image(size=(200, 200))
-        with_text = render(base, [Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(150, 100), text="X",
-        )])
-        without_text = render(base, [Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(150, 100), text="",
-        )])
-
-        assert with_text != without_text
-
-
-class TestCalloutWrapping:
-    """The wrap point depends on the font this mark actually draws with --
-    worked out from `QFontMetrics` below rather than assumed, per
-    CLAUDE.md: CI's Ubuntu runner only has DejaVu Sans, wider than this
-    desk's own font, and Windows rasterises text differently again.
-    """
-
-    def test_empty_text_wraps_to_no_lines(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(90, 70)
-        )
-
-        assert callout.wrapped_lines() == []
-
-    def test_text_narrower_than_the_body_stays_on_one_line(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(300, 200), text="Hi",
-        )
-
-        assert callout.wrapped_lines() == ["Hi"]
-
-    def test_long_text_wraps_without_losing_or_reordering_any_word(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(90, 70),
-            text="one two three four five six seven eight nine ten",
-        )
-        metrics = QFontMetricsF(callout._font())
-        max_width = callout._text_rect(callout.body_rect()).width()
-
-        lines = callout.wrapped_lines()
-
-        assert len(lines) > 1
-        assert " ".join(lines).split() == callout.text.split()
-        for line in lines:
-            assert metrics.horizontalAdvance(line) <= max_width + 0.5
-
-    def test_a_single_word_wider_than_the_body_gets_its_own_line(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(50, 70),
-            text="a supercalifragilisticexpialidocious word",
-        )
-
-        lines = callout.wrapped_lines()
-
-        assert "supercalifragilisticexpialidocious" in lines
-
-
-class TestCalloutHitTest:
-    def test_hits_the_body_outline_not_its_interior(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-        body = callout.body_rect()
-
-        assert callout.hit_test(QPointF(body.left(), body.center().y())) is True
-        assert callout.hit_test(body.center()) is False
-
-    def test_hits_the_tail(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-        _body, tail = callout._geometry()
-        tip, base_a = tail[0], tail[1]
-        midpoint = QPointF((tip.x() + base_a.x()) / 2, (tip.y() + base_a.y()) / 2)
-
-        assert callout.hit_test(midpoint) is True
-
-    def test_misses_well_clear_of_the_mark(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90)
-        )
-
-        assert callout.hit_test(QPointF(500, 500)) is False
-
-    def test_filled_callout_counts_its_interior_as_a_hit(self):
-        callout = Callout(
-            colour=RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(110, 90),
-            fill="filled",
-        )
-        body = callout.body_rect()
-
-        assert callout.hit_test(body.center()) is True

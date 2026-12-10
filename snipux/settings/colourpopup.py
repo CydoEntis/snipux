@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout
 
 from ..config.colour import hex_or_none
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import mono_font, ui_font
 from .style import field_style
 
@@ -69,7 +70,7 @@ class ColourPopup(QFrame):
     """What `ColourPicker` opens: the "no colour of its own" choice, the
     swatches, and a hex field for anything else."""
 
-    chosen = pyqtSignal(object)
+    chosen = Signal(object)
 
     def __init__(self, current: str | None, inherit_label: str, inherit_colours, parent=None):
         super().__init__(parent)
@@ -109,7 +110,7 @@ class ColourPopup(QFrame):
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(2)
         for name, colour in tokens.SETTINGS_SWATCHES:
-            swatch = _Swatch(name, colour, colour == current)
+            swatch = _Swatch(tokens.colour_name(name), colour, colour == current)
             swatch.clicked.connect(lambda _c=False, c=colour: self._choose(c))
             row.addWidget(swatch)
             self.swatches.append(swatch)
@@ -118,7 +119,7 @@ class ColourPopup(QFrame):
     def _hex_field(self, current: str | None) -> QLineEdit:
         field = QLineEdit(current.upper() if current else "")
         field.setPlaceholderText("#RRGGBB")
-        field.setAccessibleName("Colour as #RRGGBB")
+        field.setAccessibleName(tr("Colour as #RRGGBB"))
         field.setMaxLength(7)
         field.setFont(mono_font(12))
         field.setFixedHeight(28)

@@ -9,10 +9,10 @@ Every size here is logical. `grab()` returns physical pixels, so a correct
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QEnterEvent, QFontMetricsF
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSizeF, Qt
+from PySide6.QtGui import QColor, QEnterEvent, QFontMetricsF
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.chooser.painting import chooser_font
 from snipux.design import tokens
@@ -23,7 +23,7 @@ FONT = tokens.BarFont
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget, even
+    # PySide6 needs a live QApplication to construct any QWidget, even
     # offscreen -- matching the convention in test_overlay.py/test_design.py.
     app = QApplication.instance()
     if app is None:

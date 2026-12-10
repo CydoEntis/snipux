@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import pytest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeTransport,
@@ -178,7 +178,7 @@ class TestTheRecordShortcutIsBoundWithTheSnipOne:
         monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -330,7 +330,7 @@ class TestWindowsRecordHotkeyIntegration:
         heard = controller.shortcut.hotkey_filter._on_optional
         tools = [heard.pop(id_) for id_ in sorted(set(heard) - {RECORD_HOTKEY_ID, HISTORY_HOTKEY_ID})]
         assert [(tool.func, *tool.args) for tool in tools] == [
-            (controller.use_tool, name) for name in ("text", "measure", "steps")
+            (controller.use_tool, name) for name in ("text", "measure", "steps", "draw")
         ]
         assert heard == {
             RECORD_HOTKEY_ID: controller.start_recording_capture,
@@ -348,7 +348,7 @@ class TestWindowsRecordHotkeyIntegration:
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.install_hotkey_listener()
 

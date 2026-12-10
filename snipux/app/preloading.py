@@ -10,11 +10,14 @@ def load_the_windows() -> None:
     replaced the files under this process.
     """
     import snipux.app.updating.window  # noqa: F401
+    import snipux.camera  # noqa: F401
     import snipux.copytext  # noqa: F401
     import snipux.editor  # noqa: F401
     import snipux.guide  # noqa: F401
+    import snipux.livedraw  # noqa: F401
     import snipux.measure  # noqa: F401
     import snipux.player  # noqa: F401
     import snipux.review  # noqa: F401
     import snipux.scrolling.joining  # noqa: F401
     import snipux.settings  # noqa: F401
+    import snipux.tour  # noqa: F401

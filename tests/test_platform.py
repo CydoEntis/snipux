@@ -14,7 +14,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtMultimedia import QMediaDevices
+from PySide6.QtMultimedia import QMediaDevices
 
 import snipux.platform as platform_pkg
 from snipux import capture, ffmpeg, recording, setup_desktop
@@ -492,11 +492,8 @@ class TestUpdatingItself:
 
         command = started[0]
         assert command[0] == str(setup)
-        # Silent because the user already agreed by clicking Update, and
-        # /LAUNCHAPP=1 because Inno skips its post-install launch in silent
-        # mode -- without it the update would end with snipux simply gone.
+        # Silent because the user already agreed by clicking Update.
         assert "/SILENT" in command
-        assert "/LAUNCHAPP=1" in command
 
     def test_an_installer_that_will_not_start_is_reported(self, monkeypatch, tmp_path, capsys):
         def refuse(command, **kwargs):

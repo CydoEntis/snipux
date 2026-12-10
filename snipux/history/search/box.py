@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QKeyEvent
-from PyQt6.QtWidgets import QLineEdit, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QLineEdit, QWidget
 
 from ...design import tokens
+from ...i18n import tr
 from ...winchrome import ui_font
 from ..metrics import SEARCH_H
 
@@ -14,14 +15,14 @@ _LEAVING_KEYS = (Qt.Key.Key_Down, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Ke
 
 
 class SearchBox(QLineEdit):
-    wanted = pyqtSignal(str)
+    wanted = Signal(str)
     # Done typing: the keyboard is for what was found again.
-    left = pyqtSignal()
+    left = Signal()
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
-        self.setPlaceholderText("Search")
-        self.setAccessibleName("Search recents")
+        self.setPlaceholderText(tr("Search"))
+        self.setAccessibleName(tr("Search recents"))
         self.setFixedHeight(SEARCH_H)
         self.setFont(ui_font(13.0, 400))
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)

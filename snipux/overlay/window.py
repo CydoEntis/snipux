@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QEvent, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QImage, QKeyEvent, QMouseEvent, QPainter, QScreen
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent, QPainter, QScreen
+from PySide6.QtWidgets import QWidget
 
 from snipux import design, platform
 from snipux.capture import BackendRegistry, Frame

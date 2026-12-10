@@ -32,12 +32,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QPoint, QRect, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QCursor, QImage, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QMenu, QPushButton, QToolTip, QWidget
+from PySide6.QtCore import QPoint, QRect, QSize, Qt, Signal
+from PySide6.QtGui import QCursor, QImage, QMouseEvent, QPainter
+from PySide6.QtWidgets import QMenu, QPushButton, QToolTip, QWidget
 
 from . import output, setup_desktop
 from .design import tokens
+from .i18n import tr
 
 # How far in from an edge still counts as grabbing it, matched to
 # `winchrome._RESIZE_MARGIN` -- much less and the window is not resizable
@@ -96,6 +97,7 @@ class _CloseAffordance(QPushButton):
             f" border-radius: {tokens.WinMetric.TITLEBAR_BTN_R}px; }}"
             f"QPushButton:hover {{ background: {tokens.Win.CLOSE_HOVER}; }}"
         )
+        self.setToolTip(tr("Close"))
         self.hide()
 
 
@@ -109,7 +111,7 @@ class PinWindow(QWidget):
     ticket calls out as what makes Pin feel right rather than gimmicky.
     """
 
-    closed = pyqtSignal()
+    closed = Signal()
 
     def __init__(self, image: QImage, rect: QRect, parent: QWidget | None = None):
         super().__init__(parent)
@@ -168,8 +170,8 @@ class PinWindow(QWidget):
         loop waiting for a click that offscreen tests never make.
         """
         menu = QMenu(self)
-        menu.addAction("Copy", self.copy)
-        menu.addAction("Save", self.save)
+        menu.addAction(tr("Copy"), self.copy)
+        menu.addAction(tr("Save"), self.save)
         return menu
 
     def copy(self) -> None:
@@ -190,7 +192,7 @@ class PinWindow(QWidget):
             # No status line and no toast in this window -- it is a bare
             # pinned image -- so the one place a failure can be said is the
             # tooltip the pointer is already near.
-            QToolTip.showText(QCursor.pos(), f"Could not save: {exc}", self)
+            QToolTip.showText(QCursor.pos(), tr("Could not save: {error}", error=exc), self)
             return None
 
     # -- hover close affordance -------------------------------------------

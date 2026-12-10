@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SectionHeading
 from .pane import Pane
 from .radio import RadioGroup
@@ -38,15 +39,17 @@ class WatermarkPane(Pane):
     def _lay_out(self) -> None:
         mark, faint = tokens.WatermarkMetric, tokens.Win.TEXT_FAINT
         self._fill(
-            SectionHeading("Watermark"),
+            SectionHeading(tr("Watermark")),
             note_label(
-                "The watermark button on the stills bar stamps this on a snip, in "
-                "the corner and at the opacity picked there. It lands once, when "
-                "the snip is copied or saved, above everything drawn on it.",
+                tr(
+                    "The watermark button on the stills bar stamps this on a snip, "
+                    "in the corner and at the opacity picked there. It lands once, "
+                    "when the snip is copied or saved, above everything drawn on it."
+                ),
                 faint,
             ),
             None,
-            SectionHeading("What the mark is"),
+            SectionHeading(tr("What the mark is")),
             self.kind.cards["text"],
             *self.text.widgets,
             None,
@@ -54,11 +57,15 @@ class WatermarkPane(Pane):
             self.image.row,
             self.image.note,
             None,
-            SectionHeading("Size"),
+            SectionHeading(tr("Size")),
             note_label(
-                f"Sized to the snip: {round(mark.MARK_H_SHARE * 100)}% of its shorter "
-                f"side, between {mark.MARK_H_MIN} and {mark.MARK_H_MAX} pixels tall, "
-                "and never stretched past an image's own pixels.",
+                tr(
+                    "Sized to the snip: {share}% of its shorter side, between "
+                    "{low} and {high} pixels tall, and never stretched past an "
+                    "image's own pixels.",
+                    share=round(mark.MARK_H_SHARE * 100),
+                    low=mark.MARK_H_MIN, high=mark.MARK_H_MAX,
+                ),
                 faint,
             ),
         )

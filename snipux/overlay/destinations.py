@@ -2,17 +2,19 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect
+from PySide6.QtCore import QRect
 
 from snipux import design, platform
 from snipux.flowbars import FlowMenu, MenuReopenGuard
+from snipux.i18n import tr
 from snipux.overlay.part import OverlayPart
 
-# A destination, its line in the menu and its key.
+# A destination, its name and line in the menu, and its key. The first is
+# what the code goes by; the second is only ever shown.
 _ROWS = (
-    ("Copy", "Image on the clipboard, paste anywhere.", "C"),
-    ("Save", "Straight to your snips folder.", "S"),
-    ("Open", "Review window -- annotate, export.", "O"),
+    ("Copy", tr("Copy"), tr("Image on the clipboard, paste anywhere."), "C"),
+    ("Save", tr("Save"), tr("Straight to your snips folder."), "S"),
+    ("Open", tr("Open"), tr("Review window -- annotate, export."), "O"),
 )
 # `tokens.AFTER_CAPTURE` values and the face each puts on the button.
 _FACES = {"instant": "Copy", "edit": "Copy", "save": "Save", "review": "Open"}
@@ -77,9 +79,9 @@ class Destinations(OverlayPart):
 
 
 def _menu_rows() -> list[tuple[str, str, str, str, str]]:
-    rows = [(name, name, note, key, "") for name, note, key in _ROWS]
+    rows = [(name, label, note, key, "") for name, label, note, key in _ROWS]
     # Greyed with its reason rather than left out where it cannot work.
     current = platform.current
     reason = "" if current.can_pin() else current.pin_unavailable_reason()
-    rows.append(("Pin", "Pin", "Stays on top while you work elsewhere.", "P", reason))
+    rows.append(("Pin", tr("Pin"), tr("Stays on top while you work elsewhere."), "P", reason))
     return rows

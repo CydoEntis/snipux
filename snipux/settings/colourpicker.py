@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QPushButton, QWidget
+from PySide6.QtCore import QPoint, QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QPushButton, QWidget
 
 from ..design import tokens
 from ..winchrome import ui_font
@@ -16,7 +16,7 @@ def _swatch_name(colour: str) -> str:
     """The swatch's own name for `colour`, or the hex where it has none."""
     for name, hex_colour in tokens.SETTINGS_SWATCHES:
         if hex_colour == colour:
-            return name
+            return tokens.colour_name(name)
     return colour.upper()
 
 
@@ -28,7 +28,7 @@ class ColourPicker(QPushButton):
     that changes it, never on `set_value`.
     """
 
-    changed = pyqtSignal(object)
+    changed = Signal(object)
 
     def __init__(
         self,

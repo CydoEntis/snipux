@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Callable
 
 from snipux import __version__, log
+from snipux.i18n import tr
 
 from .build import bundled_folder_exe, is_this_process, owned_by_installer
 from .install import (
@@ -33,7 +34,7 @@ from .update import CANCELLED, FINISH_FLAG, SINGLE_FILE, STARTED
 _QUIT_TIMEOUT_S = 60.0
 _COME_UP_TIMEOUT_S = 60.0
 _POLL_S = 0.5
-_BY_HAND = "Download snipux.exe from the Releases page and run it."
+_BY_HAND = tr("Download snipux.exe from the Releases page and run it.")
 
 
 def is_update(target: Path, arguments: list[str]) -> bool:
@@ -61,8 +62,10 @@ def finish_update(
         return 1
     if not quit_or_cancelled:
         return _give_up(
-            "Snipux was still running, so nothing was changed. Quit Snipux, "
-            "open it again and pick Update.",
+            tr(
+                "Snipux was still running, so nothing was changed. Quit Snipux, "
+                "open it again and pick Update."
+            ),
             tell,
         )
     try:
@@ -98,10 +101,10 @@ def _until(
 
 def _install(target: Path, *, may_be_single_file: bool) -> None:
     if owned_by_installer(target):
-        raise InstallError("It belongs to the Snipux installer now.")
+        raise InstallError(tr("It belongs to the Snipux installer now."))
     folder_exe = bundled_folder_exe()
     if folder_exe is None:
-        raise InstallError("The file that was downloaded is not a portable Snipux.")
+        raise InstallError(tr("The file that was downloaded is not a portable Snipux."))
     try:
         install_folder_build(target, folder_exe, keep_replaced=True)
     except StillRunning:
@@ -127,11 +130,14 @@ def _start_new(
         restore(target)
     except InstallError as exc:
         return _give_up(
-            "It was installed and did not start, and the version before it "
-            f"could not be put back: {exc} {_BY_HAND}",
+            tr(
+                "It was installed and did not start, and the version before it "
+                "could not be put back: {problem} {by_hand}",
+                problem=exc, by_hand=_BY_HAND,
+            ),
             tell,
         )
-    return _go_back(target, "It did not start.", tell)
+    return _go_back(target, tr("It did not start."), tell)
 
 
 def _came_up(process, target: Path, sleep: Callable[[float], None]) -> bool:
@@ -150,14 +156,19 @@ def _go_back(target: Path, reason: str, tell: Callable[[str], None]) -> int:
     one. One already running again is left to it: starting it twice asks it
     for a snip."""
     if in_use(target) or start_app(target) is not None:
-        return _give_up(f"{reason} You still have the version you had.", tell)
+        return _give_up(reason + " " + tr("You still have the version you had."), tell)
     return _give_up(
-        f"{reason} The version you had could not be started again. {_BY_HAND}", tell
+        reason + " " + tr(
+            "The version you had could not be started again. {by_hand}", by_hand=_BY_HAND
+        ),
+        tell,
     )
 
 
 def _give_up(reason: str, tell: Callable[[str], None]) -> int:
-    message = f"Snipux {__version__} could not be installed. {reason}"
+    message = tr(
+        "Snipux {version} could not be installed. {reason}", version=__version__, reason=reason
+    )
     log.note(f"Note: {message}")
     tell(message)
     return 1

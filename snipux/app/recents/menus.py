@@ -6,15 +6,16 @@ it does not -- nothing greyed out, nothing shown for an empty list.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, Qt, pyqtSignal
-from PyQt6.QtGui import QIcon, QImage, QPixmap
-from PyQt6.QtWidgets import QMenu
+from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtGui import QIcon, QImage, QPixmap
+from PySide6.QtWidgets import QMenu
 
 from snipux import history, output, setup_desktop
 from snipux.app.recents.copies import RecentCopies, label
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.tray.menu import TrayMenu
 from snipux.design import tokens
+from snipux.i18n import tr
 
 _THUMBNAIL = 48
 
@@ -34,7 +35,7 @@ class RecentCopiesMenu:
     def __init__(self, tray_menu: TrayMenu, copies: RecentCopies):
         self._tray_menu = tray_menu
         self._copies = copies
-        self.qt = QMenu("Recent copies")
+        self.qt = QMenu(tr("Recent copies"))
 
     def rebuild(self) -> None:
         items = self._copies.live()[: tokens.TRAY_COPIES]
@@ -48,7 +49,7 @@ class RecentCopiesMenu:
             )
         if items:
             self.qt.addSeparator()
-            clear = self.qt.addAction("Clear history")
+            clear = self.qt.addAction(tr("Clear history"))
             clear.triggered.connect(output.clear_copy_history)
 
         if not items:
@@ -65,14 +66,14 @@ class RecentSavesMenu(QObject):
     landing is the rebuild that can be counted on.
     """
 
-    rebuilt = pyqtSignal()
+    rebuilt = Signal()
 
     def __init__(self, tray_menu: TrayMenu, saves: RecentSaves, copies_menu: RecentCopiesMenu):
         super().__init__()
         self._tray_menu = tray_menu
         self._saves = saves
         self._copies_menu = copies_menu
-        self.qt = QMenu("Recent saves")
+        self.qt = QMenu(tr("Recent saves"))
 
     def rebuild(self, *, thumbnails: bool = True) -> None:
         """`thumbnails` is False for the one build made while starting up --

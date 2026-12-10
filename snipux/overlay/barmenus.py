@@ -7,11 +7,11 @@ has to give way to every one of them.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint
+from PySide6.QtCore import QPoint
 
-from snipux import design
+from snipux import design, setup_desktop
 from snipux.overlay.part import OverlayPart
-from snipux.popovers import CaptureModePopover, FamilyMenu
+from snipux.popovers import CaptureModePopover, FamilyMenu, StampMenu
 
 
 class BarMenus(OverlayPart):
@@ -24,8 +24,13 @@ class BarMenus(OverlayPart):
             family: FamilyMenu(family, window) for family in design.tokens.FAMILIES
         }
         for menu in self.families.values():
-            menu.hide()
             menu.siblingPicked.connect(self._on_sibling_picked)
+        self.stamps = StampMenu(window)
+        self.stamps.stampPicked.connect(self._on_stamp_picked)
+        # One of the menus off a slot, so it opens and closes as they do.
+        self.families["stamp"] = self.stamps
+        for menu in self.families.values():
+            menu.hide()
 
     def hide_all(self) -> None:
         """The bar and everything off it."""
@@ -71,7 +76,12 @@ class BarMenus(OverlayPart):
             return
         self.close()
         bar = window.bar
-        menu.set_current(bar.family_choice(family))
+        if menu is self.stamps:
+            style = window.tools.styles.of("stamp")
+            menu.set_current(style.stamp)
+            menu.set_colour(style.colour)
+        else:
+            menu.set_current(bar.family_choice(family))
         menu.reposition(
             bar.slot_rect(family, window), bar.geometry(), window.placement.bar_bounds()
         )
@@ -83,6 +93,13 @@ class BarMenus(OverlayPart):
         """The same path a click on a slot takes."""
         self.close()
         self.window.bar.select_tool(tool)
+
+    def _on_stamp_picked(self, kind: str) -> None:
+        """The stamp the tool puts down from now on, and next time too."""
+        self.close()
+        self.window.tools.styles.update("stamp", stamp=kind)
+        setup_desktop.save_last_stamp(kind)
+        self.window.bar.select_tool("stamp")
 
     def on_tool_picked(self, _tool: str) -> None:
         """A tool clicked on the bar closes whatever menu is open."""

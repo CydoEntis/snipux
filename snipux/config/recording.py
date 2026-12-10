@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..design import tokens
+from ..i18n import tr
 from . import store
 
 # No screen is refreshed faster, and no recorder takes more.
@@ -73,6 +74,29 @@ def load_recording_clicks(config_dir: Path | None = None) -> bool:
 
 def save_recording_clicks(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("recording_clicks", bool(enabled), config_dir)
+
+
+def click_ring_colours() -> list[tuple[str, str]]:
+    """(stored value, name). "accent" follows Snipux's own colour."""
+    return [("accent", tr("Accent")), *[(colour, tokens.colour_name(name)) for name, colour in tokens.INK_SWATCHES]]
+
+
+def load_click_ring_colour(config_dir: Path | None = None) -> str:
+    valid = {value for value, _name in click_ring_colours()}
+    return store.read_choice("click_ring_colour", valid, "accent", config_dir)
+
+
+def save_click_ring_colour(colour: str, config_dir: Path | None = None) -> bool:
+    return store.write("click_ring_colour", colour, config_dir)
+
+
+def load_click_ring_size(config_dir: Path | None = None) -> str:
+    valid = {identifier for identifier, _label, _scale in tokens.CLICK_RING_SIZES}
+    return store.read_choice("click_ring_size", valid, "medium", config_dir)
+
+
+def save_click_ring_size(size: str, config_dir: Path | None = None) -> bool:
+    return store.write("click_ring_size", size, config_dir)
 
 
 def load_recording_keys(config_dir: Path | None = None) -> bool:

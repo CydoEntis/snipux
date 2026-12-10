@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject
+from PySide6.QtCore import QObject
 
 from ..design import tokens
 from .edit import Edit

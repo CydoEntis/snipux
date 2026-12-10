@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRectF, QSizeF, Qt, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPoint, QRectF, QSizeF, Qt, Signal
+from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
 from snipux.flowbars import MenuReopenGuard
@@ -29,16 +29,16 @@ class Chooser(QWidget):
     desk puts the row in a gap between screens.
     """
 
-    modeChosen = pyqtSignal(str)
-    fireImmediately = pyqtSignal(str)
-    cancelled = pyqtSignal()
-    kindChanged = pyqtSignal(str)
-    afterChanged = pyqtSignal(str)
-    delayChanged = pyqtSignal(str)
-    reuseLastRegionChanged = pyqtSignal(bool)
-    hideSensitiveChanged = pyqtSignal(bool)
+    modeChosen = Signal(str)
+    fireImmediately = Signal(str)
+    cancelled = Signal()
+    kindChanged = Signal(str)
+    afterChanged = Signal(str)
+    delayChanged = Signal(str)
+    reuseLastRegionChanged = Signal(bool)
+    hideSensitiveChanged = Signal(bool)
     # The record side's equivalent: whether the pointer is filmed.
-    recordCursorChanged = pyqtSignal(bool)
+    recordCursorChanged = Signal(bool)
 
     def __init__(self, parent=None, *, screen_rect: QRectF | None = None, origin=None):
         super().__init__(parent)

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..design import tokens
+from . import speed
+from .speed import Stretch
 
 
 @dataclass
@@ -13,7 +15,9 @@ class TrimState:
 
     `duration` is the source's; `start`/`end` are the range being kept, and
     `cuts` what is left out of the middle of it: from the first time up to
-    the second, in order and clear of one another.
+    the second, in order and clear of one another. `stretches` are played
+    faster, likewise in order and clear of one another. All of those are in
+    source time; see `speed` for the other clock.
     Kept as one object because every readout in the window -- the canvas
     badge, the transport's time, the trim row's sentence, the export
     estimate -- is a different phrasing of these three numbers, and they
@@ -25,6 +29,7 @@ class TrimState:
     end: float = 0.0
     position: float = 0.0
     cuts: list[tuple[float, float]] = field(default_factory=list)
+    stretches: list[Stretch] = field(default_factory=list)
     # The source's own rate: nothing shorter than a frame is a piece of it.
     fps: float = float(tokens.PLAYER_FPS)
 
@@ -56,11 +61,31 @@ class TrimState:
         pieces = self.segments
         return (pieces[0][0], pieces[-1][1]) if pieces else (self.start, self.end)
 
+    @property
+    def pieces(self) -> list[speed.Piece]:
+        """What is kept, split where its speed changes."""
+        return speed.paced(self.segments, self.stretches)
+
     def within(self, seconds: float) -> float:
-        """How far into what is kept `seconds` of the source is."""
-        return sum(
-            max(0.0, min(seconds, end) - start) for start, end in self.segments
-        )
+        """How far into what is kept `seconds` of the source is: source time
+        in, output time out."""
+        return speed.output_time(seconds, self.pieces)
+
+    def source_at(self, output: float) -> float:
+        """The moment of the source `output` seconds into what is kept."""
+        return speed.source_time(output, self.pieces)
+
+    def times_at(self, seconds: float) -> int:
+        return speed.times_at(seconds, self.stretches)
+
+    @property
+    def length(self) -> float:
+        """How long the clip an export writes is: output time."""
+        return speed.output_length(self.pieces)
+
+    @property
+    def is_sped_up(self) -> bool:
+        return any(times > 1 for _start, _end, times in self.pieces)
 
     def in_gap(self, seconds: float) -> bool:
         """Whether a frame from `seconds` is left out. A frame's own time is
@@ -85,6 +110,7 @@ class TrimState:
 
     @property
     def kept(self) -> float:
+        """How much of the source is kept, at whatever speed."""
         return sum(end - start for start, end in self.segments)
 
     @property
@@ -96,7 +122,9 @@ class TrimState:
         # A hair of slack: dragging a handle to the very end lands within a
         # rounding error of the duration, and calling that "trimmed" would
         # claim a cut nobody made.
-        return bool(self.gaps) or self.kept < self.duration - 0.05
+        return (
+            bool(self.gaps) or self.kept < self.duration - 0.05 or self.is_sped_up
+        )
 
     @property
     def cut_is_reportable(self) -> bool:

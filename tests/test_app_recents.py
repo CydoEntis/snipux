@@ -2,10 +2,10 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QFile, QRectF, Qt
-from PyQt6.QtGui import QDesktopServices, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QFile, QRectF, Qt
+from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -28,6 +28,7 @@ from snipux import history, output, platform, setup_desktop
 from snipux.capture import BackendRegistry
 from snipux.design import tokens
 from snipux.history import Action
+from snipux.history.poster import Posters
 from snipux.recording import RecorderRegistry
 
 
@@ -47,6 +48,33 @@ class TestSeveralJoined:
         controller.history._on_joined(action, picture)
 
         assert (copied, opened) == (([], [picture]) if action is Action.EDIT else ([picture], []))
+
+
+class TestTwoCompared:
+    def _make(self, make_controller):
+        return make_controller(
+            BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
+        )
+
+    def test_edit_opens_it_unsaved_and_writes_nothing(self, make_controller, tmp_path):
+        controller = self._make(make_controller)
+        picture = make_image()
+
+        controller.history._on_compared(Action.EDIT, picture)
+
+        (opened,) = controller.editors.window.pages
+        assert opened.document_path is None and opened.has_unsaved_work
+        assert list(tmp_path.rglob("*.png")) == []
+
+    def test_copy_copies_it(self, make_controller, monkeypatch):
+        controller = self._make(make_controller)
+        copied = []
+        monkeypatch.setattr(output, "copy_image_to_clipboard", copied.append)
+        picture = make_image()
+
+        controller.history._on_compared(Action.COPY, picture)
+
+        assert copied == [picture] and controller.editors.window is None
 
 
 class TestAppControllerCopyHistory:
@@ -145,7 +173,7 @@ class TestAppControllerClothesline:
     @pytest.fixture
     def said(self, controller, monkeypatch):
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         monkeypatch.setattr(controller.notices, "warn", said.append)
         return said
 
@@ -221,7 +249,7 @@ class TestAppControllerClothesline:
         self, controller, qapp, monkeypatch
     ):
         # The copy rebuilds the line while the clicked button's card is still
-        # in its own handler; PyQt reports an exception there through here.
+        # in its own handler; PySide6 reports an exception there through here.
         raised = []
         monkeypatch.setattr(sys, "excepthook", lambda *exc: raised.append(exc))
         output.copy_text_to_clipboard("wanted")
@@ -235,7 +263,12 @@ class TestAppControllerClothesline:
         assert qapp.clipboard().text() == "wanted"
         assert raised == []
 
-    def test_a_recording_that_is_gone_says_so_and_comes_off(self, controller, said, tmp_path):
+    def test_a_recording_that_is_gone_says_so_and_comes_off(
+        self, controller, said, tmp_path, monkeypatch
+    ):
+        # Reading its poster would hold the file open, and Windows will not
+        # delete a file that is open.
+        monkeypatch.setattr(Posters, "make", lambda self, paths: None)
         output.copy_text_to_clipboard("still here")
         path = tmp_path / "clip.mp4"
         path.write_bytes(b"x")
@@ -505,7 +538,7 @@ class TestAppControllerRecentCaptures:
         opened = []
         monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         action.trigger()
 

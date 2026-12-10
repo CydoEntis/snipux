@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QFont, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from snipux import design
+from snipux.i18n import tr
 
 
 def _font(family: str, size: float, weight: int) -> QFont:
@@ -213,7 +214,7 @@ class _DelayRow(_Row):
         )
         layout.addWidget(icon_label)
         label = self._build_label(
-            "Delay",
+            tr("Delay"),
             _font(families.ui, *design.tokens.Font.MENU_LABEL),
             design.color("ICON_IDLE"),
         )
@@ -225,7 +226,7 @@ class _DelayRow(_Row):
         layout.addWidget(self._value)
 
     def set_value(self, text: str) -> None:
-        self._value.setText(text)
+        self._value.setText(design.tokens.delay_label(text))
 
     def enterEvent(self, event) -> None:
         self._hovered = True

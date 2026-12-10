@@ -6,8 +6,8 @@ they are not run here at all -- `python -m tools.marketing.shoot --clips`.
 """
 
 import pytest
-from PyQt6.QtCore import QPointF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform
 from snipux.shapes import Redact

@@ -6,7 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 
 class RecognitionFailed(Exception):

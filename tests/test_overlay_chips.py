@@ -1,9 +1,9 @@
 """The chips above the selection."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QMargins
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QMargins
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 
 from snipux import platform
 from snipux.design import color as design_color

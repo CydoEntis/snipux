@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QWidget
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SecondaryButton, mono_font
 from .text import mono_field
 
@@ -19,7 +20,7 @@ class Destination(QObject):
     `folder_row`, `filename` and `preview` are for the page to place.
     """
 
-    edited = pyqtSignal()
+    edited = Signal()
 
     def __init__(
         self,
@@ -46,8 +47,8 @@ class Destination(QObject):
         self._refresh()
 
     def _build_folder_row(self, folder_name: str) -> QWidget:
-        choose = SecondaryButton("Choose…")
-        choose.setAccessibleName(f"Choose the {folder_name.lower()}")
+        choose = SecondaryButton(tr("Choose…"))
+        choose.setAccessibleName(tr("Choose the {folder}", folder=folder_name.lower()))
         choose.clicked.connect(self._choose_folder)
         widget = QWidget()
         row = QHBoxLayout(widget)

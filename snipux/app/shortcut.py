@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
@@ -123,7 +123,7 @@ class CaptureShortcut:
         message = platform.current.bind_shortcut()
         # Linux's report is all there is to go by: the shortcut belongs to
         # the desktop, which says nothing back.
-        self._bind_failed = not message.startswith("Bound")
+        self._bind_failed = setup_desktop.shortcut_problem(message) is not None
         self.bound = None if self._bind_failed else shortcut
         return message
 

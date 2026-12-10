@@ -1,20 +1,23 @@
-"""What a running recording puts on screen: its red outline and its bar."""
+"""What a running recording puts on screen: its red outline, its bar, and
+the camera bubble where there is one."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QElapsedTimer, QEventLoop, QRectF
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QElapsedTimer, QEventLoop, QRectF
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.recorder.bar import BarHost
+from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.recorder.placement import screen_for
 from snipux.app.screens import Screens
 from snipux.flowbars import RegionFrame
+from snipux.i18n import tr
 
 # What the pill reads between the Start press and the recorder actually
 # running. Not a clock: see `RecordingChrome._say_starting`.
-_STARTING_LABEL = "Starting"
+_STARTING_LABEL = tr("Starting")
 
 # How long to let the recording outline reach the screen before starting
 # the backend anyway. It normally needs a frame or two; this only has to
@@ -26,10 +29,17 @@ class RecordingChrome:
     """The overlay took its own frame with it when it closed, so without the
     outline there is nothing on screen saying which region is live."""
 
-    def __init__(self, bar: BarHost, screens: Screens, notices: Notices):
+    def __init__(
+        self,
+        bar: BarHost,
+        screens: Screens,
+        notices: Notices,
+        camera: CameraBubbleHost,
+    ):
         self._bar = bar
         self._screens = screens
         self._notices = notices
+        self._camera = camera
         self.region_frame = RegionFrame()
 
     def show(self, rect: QRectF | None) -> None:
@@ -47,6 +57,9 @@ class RecordingChrome:
             self._say_starting()
         else:
             self._say_how_to_stop()
+        # The outline was shown after the bubble and is kept on top as it
+        # is; the bubble goes back over it, being what the video is of.
+        self._camera.raise_()
         self._wait_until_painted(rect)
 
     def take_down(self, *, keep_bar: bool) -> None:
@@ -55,6 +68,10 @@ class RecordingChrome:
         # the bar standing afterwards -- hanging the outline off that would
         # leave a red rectangle around nothing until the bar timed out.
         self.region_frame.close()
+        # The camera goes with the recording, whatever happens to the bar:
+        # a face left floating over the desktop after Stop is the camera
+        # still running for nothing.
+        self._camera.close()
         if not keep_bar:
             self._bar.close()
         self._bar.is_clear_of_full_screen = False
@@ -121,14 +138,14 @@ class RecordingChrome:
         anything about it, so the one thing that cannot be worked out by
         looking is said out loud, once, naming the shortcut the user has."""
         why = (
-            "the bar is hidden because it would be in the recording"
+            tr("the bar is hidden because it would be in the recording")
             if platform.current.places_windows()
-            else "this desktop won't let Snipux keep a bar out of the recording"
+            else tr("this desktop won't let Snipux keep a bar out of the recording")
         )
-        self._notices.say(
-            f"Recording. Press {setup_desktop.load_shortcut()} or use the tray "
-            f"to stop -- {why}."
-        )
+        self._notices.say(tr(
+            "Recording. Press {shortcut} or use the tray to stop -- {why}.",
+            shortcut=setup_desktop.load_shortcut(), why=why,
+        ))
 
     def _wait_until_painted(self, rect: QRectF | None) -> None:
         """Showing a window maps it; it does not paint it. Both happen when

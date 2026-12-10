@@ -6,9 +6,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 import snipux.design as design
 from snipux.design import tokens
@@ -402,7 +402,7 @@ def wheel_contents(tmp_path_factory):
     # against the built artifact catches that class of bug.
     out_dir = tmp_path_factory.mktemp("snipux-wheel")
     # --no-deps: this only needs to prove what's *packaged*, not resolve
-    # PyQt6/jeepney again. --no-build-isolation: build with the
+    # PySide6/jeepney again. --no-build-isolation: build with the
     # setuptools/wheel already installed from requirements.txt instead of
     # pip fetching a second, isolated copy of them.
     subprocess.run(

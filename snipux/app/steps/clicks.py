@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QElapsedTimer, QObject, QPoint, pyqtSignal
+from PySide6.QtCore import QElapsedTimer, QObject, QPoint, Signal
 
 from snipux.app.otherinput import OtherInput
 
@@ -11,7 +11,7 @@ _SAME_MS, _SAME_PX = 450, 8
 
 
 class ClickWatch(QObject):
-    clicked = pyqtSignal(QPoint)    # logical, virtual-desktop
+    clicked = Signal(QPoint)    # logical, virtual-desktop
 
     def __init__(self):
         super().__init__()

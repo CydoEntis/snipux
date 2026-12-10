@@ -6,14 +6,24 @@ the real location. Nothing here builds a window or knows which desktop this is.
 """
 
 from .backdrop import load_backdrop, save_backdrop
+from .camera import (
+    load_camera_bubble_size,
+    load_camera_mirror,
+    load_recording_camera,
+    save_camera_bubble_size,
+    save_camera_mirror,
+    save_recording_camera,
+)
 from .capture import (
     load_after_capture,
     load_instant_saves,
+    load_shutter_sound,
     load_last_region,
     load_reuse_last_region,
     load_review_window,
     save_after_capture,
     save_instant_saves,
+    save_shutter_sound,
     save_last_region,
     save_reuse_last_region,
     save_review_window,
@@ -53,6 +63,7 @@ from .interface import (
     save_hints_enabled,
     save_recents_style,
 )
+from .language import load_language, save_language
 from .optional_shortcut import is_shortcut_off
 from .record_shortcut import (
     DEFAULT_RECORD_SHORTCUT,
@@ -63,6 +74,11 @@ from .recording import (
     load_recording_after,
     load_recording_audio,
     load_recording_clicks,
+    click_ring_colours,
+    load_click_ring_colour,
+    save_click_ring_colour,
+    load_click_ring_size,
+    save_click_ring_size,
     load_recording_draw_cursor,
     load_recording_frame_rate,
     load_recording_keys,
@@ -121,9 +137,11 @@ from .store import (
     config_path,
 )
 from .tool_shortcuts import (
+    load_draw_shortcut,
     load_measure_shortcut,
     load_steps_shortcut,
     load_text_shortcut,
+    save_draw_shortcut,
     save_measure_shortcut,
     save_steps_shortcut,
     save_text_shortcut,
@@ -132,12 +150,14 @@ from .tools import (
     clean_tool_defaults,
     load_default_ink,
     load_default_tool,
+    load_last_stamp,
     load_opening_tool,
     load_remember_tool,
     load_style_defaults,
     load_tool_defaults,
     save_default_ink,
     save_default_tool,
+    save_last_stamp,
     save_last_tool,
     save_remember_tool,
     save_tool_defaults,

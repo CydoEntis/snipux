@@ -7,8 +7,8 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QTimer
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QRectF, QTimer
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import output
 from snipux.app import first_launch
@@ -33,7 +33,8 @@ from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.flow import SnipFlow
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.steps.flow import StepsFlow
-from snipux.app.tools import Measuring, TextCopy, ToolScreen
+from snipux.app.tools import Measuring, ScreenDrawing, TextCopy, ToolScreen
+from snipux.app.tour import Tour
 from snipux.app.transport import Transport
 from snipux.app.tray.clicks import TrayClicks
 from snipux.app.tray.icon import TrayIcon
@@ -45,6 +46,7 @@ from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry, GeometryProvider
+from snipux.i18n import tr
 from snipux.recording import RecorderRegistry
 
 # How long a compositor may take to fade a window out.
@@ -87,7 +89,10 @@ class AppController:
         self.pins = Pins()
         self._build_shown_recents()
         self.shortcut = CaptureShortcut(self.notices)
-        self.settings = SettingsWindow(self.shortcut, self._on_settings_saved)
+        self.tour = Tour(is_busy=self._is_snipping)
+        self.settings = SettingsWindow(
+            self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour
+        )
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
         self._build_snipping(
             registry, Screens(monitor_geometries), geometry_provider,
@@ -147,10 +152,12 @@ class AppController:
     def _build_tools(self, registry: BackendRegistry, screens: Screens) -> None:
         self.tool_screen = ToolScreen(registry, screens, self.notices)
         self.steps = StepsFlow(registry, screens, self.notices)
+        self.drawing = ScreenDrawing(screens)
         self._tools = {
             "text": TextCopy(self.tool_screen, self.notices).start,
             "measure": Measuring(self.tool_screen).start,
             "steps": self.steps.start_or_take,
+            "draw": self.drawing.start_or_stop,
         }
 
     def _build_updating(self) -> None:
@@ -172,11 +179,13 @@ class AppController:
         self.menu.text_action.triggered.connect(lambda: self.use_tool("text"))
         self.menu.measure_action.triggered.connect(lambda: self.use_tool("measure"))
         self.menu.steps_action.triggered.connect(lambda: self.use_tool("steps"))
+        self.menu.draw_action.triggered.connect(lambda: self.use_tool("draw"))
         self.menu.history_action.triggered.connect(self.open_history)
         self.menu.editor_action.triggered.connect(lambda checked=False: self.open_editor())
         self.menu.settings_action.triggered.connect(self.open_settings)
         self.menu.discard_action.triggered.connect(self.recording.discard)
         self.menu.update_action.triggered.connect(self.update_installer.on_menu_item)
+        self.menu.tour_action.triggered.connect(self.show_tour)
         self.menu.report_action.triggered.connect(report_problem)
         self.menu.quit_action.triggered.connect(self.quit)
         self.tray.set_menu(self.menu.qt)
@@ -225,9 +234,9 @@ class AppController:
 
     def _snip(self, **kind: str) -> None:
         self.history.close()
-        if self.tool_screen.is_open:
+        if self.tool_screen.is_open or self.drawing.is_open:
             # It would be what the snip is a picture of.
-            self.tool_screen.close()
+            self._close_tools()
             QTimer.singleShot(_TOOL_GONE_MS, partial(self.snips.start, **kind))
         else:
             self.snips.start(**kind)
@@ -238,10 +247,16 @@ class AppController:
             return
         self.history.close()
         self.tool_screen.close()
+        if tool != "draw":
+            # Its own request again is what puts it away.
+            self.drawing.close()
         self._tools[tool]()
 
     def open_settings(self) -> None:
         self.settings.open()
+
+    def show_tour(self) -> None:
+        self.tour.open()
 
     def open_path(self, path: Path) -> None:
         self.editors.open_path(path)
@@ -258,8 +273,12 @@ class AppController:
         """The recents' shortcut. Not over a snip being taken: that
         overlay has the screen and the keyboard."""
         if not self._is_snipping():
-            self.tool_screen.close()
+            self._close_tools()
             self.history.toggle()
+
+    def _close_tools(self) -> None:
+        self.tool_screen.close()
+        self.drawing.close()
 
     def _is_snipping(self) -> bool:
         overlay = self.overlay.window
@@ -282,8 +301,12 @@ class AppController:
             self.use_tool,
         )
 
-    def run_first_launch_setup(self) -> None:
-        first_launch.set_up_once(self.notices.say)
+    def run_first_launch_setup(self) -> bool:
+        """True on the very first launch."""
+        return first_launch.set_up_once(self.notices.say)
+
+    def show_tour_after_first_launch(self) -> None:
+        self.tour.open_after_first_launch()
 
     def recover_leftover_takes(self) -> None:
         self.leftover_takes.recover()
@@ -329,20 +352,22 @@ class AppController:
     def _busy_with_a_recording(self) -> str | None:
         """Why snipux cannot be replaced by a new version just now."""
         if self.recording.state.is_running:
-            return "A recording is running."
+            return tr("A recording is running.")
         if self.scrolling.is_running:
-            return "A scrolling screenshot is being taken."
+            return tr("A scrolling screenshot is being taken.")
         if self.steps.is_running:
-            return "Steps are being recorded."
+            return tr("Steps are being recorded.")
         if self.recording.is_converting or self.editors.is_exporting:
-            return "A recording is still being exported."
+            return tr("A recording is still being exported.")
         return None
 
     def _ordinary_windows(self) -> list[QWidget]:
-        windows = (self.settings.dialog, self.editors.window, *self.steps.windows)
+        windows = (
+            self.settings.dialog, self.editors.window, self.tour.window, *self.steps.windows
+        )
         return [window for window in windows if window is not None]
 
     def _is_on_screen(self) -> bool:
         more = (self.overlay.window, self.recording.bar.widget)
         windows = [*self._ordinary_windows(), *(w for w in more if w is not None)]
-        return any(window.isVisible() for window in windows)
+        return self.drawing.is_open or any(window.isVisible() for window in windows)

@@ -3,10 +3,10 @@
 import os
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QLabel, QLineEdit
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel, QLineEdit
 
 from pathlib import Path
 import snipux.output as output_module
@@ -246,7 +246,7 @@ class TestHintHUDComposition:
 
         assert text == (
             "Esc discard ink · Enter copy & dismiss · "
-            "P H R O L A C S T B E I pick a tool · drag any edge to re-frame · "
+            "P H R O L A C S K T B E I pick a tool · drag any edge to re-frame · "
             "arrows nudge · Alt+arrows resize"
             " — the ink stays where you put it"
         )
@@ -259,7 +259,7 @@ class TestHintHUDComposition:
         assert key_texts == [
             "Esc",
             "Enter",
-            "P H R O L A C S T B E I",
+            "P H R O L A C S K T B E I",
             "arrows",
             "Alt+arrows",
         ]

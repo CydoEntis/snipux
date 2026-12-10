@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from ..progress import Progress
 from .offsets import AT_REST, Verdict, find_offset, fit_near, settled

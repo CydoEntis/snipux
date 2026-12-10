@@ -8,14 +8,15 @@ first, and again when they are run afterwards.
 
 from __future__ import annotations
 
-import threading
+from functools import partial
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtWidgets import QMessageBox
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtWidgets import QMessageBox
 
 from snipux import log, platform, setup_desktop
 from snipux.capture import Frame
+from snipux.i18n import ntr, tr
 from snipux.overlay import sensitivecheck
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.sensitivecheck import (
@@ -24,22 +25,17 @@ from snipux.overlay.sensitivecheck import (
     recognize_for_check,
 )
 from snipux.shapes import Redact
+from snipux.worker import start_thread
 
 
 class Hiding(OverlayPart):
     _UNHIDDEN_NOTICE_MS = 8000
-    _CHECKING_NOTICE = "Checking for sensitive text\u2026"
+    _CHECKING_NOTICE = tr("Checking for sensitive text\u2026")
 
     def __init__(self, window):
         super().__init__(window)
         # The read still out with the recogniser, if any.
         self.check: SensitiveCheck | None = None
-        # Queued on purpose: the worker emits from its own thread and the
-        # result must land on this one.
-        self._relay = SensitiveCheckRelay()
-        self._relay.finished.connect(
-            self._on_finished, Qt.ConnectionType.QueuedConnection
-        )
         # What the last read that came back covered, window-local: a copy of
         # anything inside it needs no other.
         self._checked: QRectF | None = None
@@ -87,12 +83,20 @@ class Hiding(OverlayPart):
         """Ask whether an instant snip should still be copied or saved when its
         text could not be read.
         """
-        verb = "Save" if setup_desktop.load_instant_saves() else "Copy"
+        if setup_desktop.load_instant_saves():
+            question = tr(
+                "Snipux could not check this snip for sensitive text: {reason}.\n\n"
+                "Nothing in it has been hidden. Save it anyway?", reason=reason,
+            )
+        else:
+            question = tr(
+                "Snipux could not check this snip for sensitive text: {reason}.\n\n"
+                "Nothing in it has been hidden. Copy it anyway?", reason=reason,
+            )
         answer = QMessageBox.warning(
             self.window,
-            "Sensitive text was not hidden",
-            f"Snipux could not check this snip for sensitive text: {reason}.\n\n"
-            f"Nothing in it has been hidden. {verb} it anyway?",
+            tr("Sensitive text was not hidden"),
+            question,
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
             QMessageBox.StandardButton.Cancel,
         )
@@ -100,8 +104,8 @@ class Hiding(OverlayPart):
 
     def _say_nothing_was_hidden(self, reason: str) -> None:
         """Before anything is copied or saved."""
-        notice = f"Sensitive text was not hidden: {reason}"
-        log.note(f"Note: {notice}")
+        log.note(f"Note: Sensitive text was not hidden: {reason}")
+        notice = tr("Sensitive text was not hidden: {reason}", reason=reason)
         self._warn(notice)
         if not self.window.isVisible():
             # Still being built, or hidden for a delayed capture.
@@ -155,15 +159,18 @@ class Hiding(OverlayPart):
             custom=sensitivecheck.hide_list(),
         )
         self.check = check
-        threading.Thread(
-            target=recognize_for_check,
-            # A deep copy: the worker reads it while this thread goes on
-            # painting from the frame it was cut out of.
-            args=(platform.current.recognize_text, cropped.image.copy(), check, self._relay),
-            name="snipux-hide-sensitive",
-            # A PowerShell that never answers must not keep a quit waiting.
-            daemon=True,
-        ).start()
+        relay = SensitiveCheckRelay()
+        # Queued on purpose: the worker emits from its own thread and the
+        # result must land on this one.
+        relay.finished.connect(self._on_finished, Qt.ConnectionType.QueuedConnection)
+        # A deep copy: the worker reads it while this thread goes on
+        # painting from the frame it was cut out of.
+        read = partial(
+            recognize_for_check,
+            platform.current.recognize_text, cropped.image.copy(), check, relay,
+        )
+        # A daemon: a PowerShell that never answers must not keep a quit waiting.
+        start_thread(relay, read, "snipux-hide-sensitive")
 
     def awaiting(self) -> bool:
         """Whether the current selection is still waiting to be read."""
@@ -342,4 +349,4 @@ class Hiding(OverlayPart):
         window.ink.store.add_all(boxes)
         if boxes:
             count = len(boxes)
-            window.notices.say("blur", f"Hid {count} item{'' if count == 1 else 's'}")
+            window.notices.say("blur", ntr("Hid {n} item", "Hid {n} items", count))

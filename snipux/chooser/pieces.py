@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF
+from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
+from snipux.i18n import tr
 
 from .choices import Choices
 from .hintpill import _HintPill
@@ -32,7 +33,8 @@ class Pieces:
         _glyph, after_label, _note = choices.after_display()
         hide = self.row.hide_flag
         self.tab.set_content(
-            choices.glyph, choices.mode, f"then {after_label}",
+            choices.glyph, tokens.mode_label(choices.mode),
+            tr("then {destination}", destination=after_label),
             choices.kind == "stills" and hide.is_armed() and hide.is_available(),
         )
 
@@ -41,7 +43,7 @@ class Pieces:
         stills = choices.kind == "stills"
         row.stills.set_active(stills)
         row.record.set_active(not stills)
-        row.mode_chip.set_content(choices.glyph, choices.mode)
+        row.mode_chip.set_content(choices.glyph, tokens.mode_label(choices.mode))
         after_glyph, _label, _note = choices.after_display()
         row.destination.set_glyph(after_glyph)
         row.destination.setToolTip(choices.destination_tooltip())

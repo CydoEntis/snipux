@@ -5,8 +5,8 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from PyQt6.QtCore import QBuffer, QIODevice, QMimeData, QUrl
-from PyQt6.QtGui import QGuiApplication, QImage
+from PySide6.QtCore import QBuffer, QIODevice, QMimeData, QUrl
+from PySide6.QtGui import QGuiApplication, QImage
 
 from .history import CopiedItem, remember
 from .wlcopy import keep_after_quit

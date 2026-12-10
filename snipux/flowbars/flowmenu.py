@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QFontMetrics, QFontMetricsF, QGuiApplication, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QFontMetricsF, QGuiApplication, QPainter
+from PySide6.QtWidgets import QWidget
 
 from snipux import design, glass
 from snipux.design import tokens
@@ -36,7 +36,7 @@ class FlowMenu(QWidget):
     feature from a broken one.
     """
 
-    chosen = pyqtSignal(str)
+    chosen = Signal(str)
 
     def hideEvent(self, event) -> None:  # noqa: N802 - Qt override
         """Every way this closes -- a pick, a press outside, Escape -- ends

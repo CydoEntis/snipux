@@ -18,8 +18,8 @@ returned are all in the caller's window-local logical pixels. Only
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage
+from PySide6.QtCore import QPointF, QRect, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage
 
 
 # The eyedropper's loupe. Its source square is in *logical* px, so it covers
@@ -41,6 +41,10 @@ def hex_of(colour: QColor) -> str:
     not.
     """
     return f"#{colour.red():02x}{colour.green():02x}{colour.blue():02x}"
+
+
+def rgb_of(colour: QColor) -> str:
+    return f"rgb({colour.red()}, {colour.green()}, {colour.blue()})"
 
 
 # The gap between the loupe box and its hex chip.

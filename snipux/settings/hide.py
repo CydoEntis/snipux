@@ -4,19 +4,20 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtWidgets import QWidget
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SectionHeading
 from .hidesection import HideListSection
 from .pane import Pane
 from .text import mono_field, note_label
 
 _PLACEHOLDERS = {
-    "words": "Add a word or phrase",
-    "labels": "Add a field name",
-    "patterns": "Add a pattern",
+    "words": tr("Add a word or phrase"),
+    "labels": tr("Add a field name"),
+    "patterns": tr("Add a pattern"),
 }
 
 
@@ -41,7 +42,7 @@ class HidePane(Pane):
             hide_list.changed.connect(self._on_edited)
             self.lists[section] = hide_list
         self.file = mono_field(
-            str(setup_desktop.hide_list_path(config_dir)), "Hide list file", read_only=True
+            str(setup_desktop.hide_list_path(config_dir)), tr("Hide list file"), read_only=True
         )
         # Checked before anything is edited: a hand-edited file can already
         # hold an entry Save will refuse, and its row should say so now
@@ -55,19 +56,23 @@ class HidePane(Pane):
         for hide_list in self.lists.values():
             rows += [hide_list, None]
         self._fill(
-            SectionHeading("Your own list"),
+            SectionHeading(tr("Your own list")),
             note_label(
-                "Snipux already finds cards, keys, emails and the values next to "
-                "labels like Password. Add the things only you know are "
-                "sensitive.",
+                tr(
+                    "Snipux already finds cards, keys, emails and the values next "
+                    "to labels like Password. Add the things only you know are "
+                    "sensitive."
+                ),
                 faint,
             ),
             None,
             *rows,
-            SectionHeading("Where it is kept"),
+            SectionHeading(tr("Where it is kept")),
             note_label(
-                "The same list as a plain text file -- edit it here, or by hand, "
-                "or copy it to another machine.",
+                tr(
+                    "The same list as a plain text file -- edit it here, or by "
+                    "hand, or copy it to another machine."
+                ),
                 faint,
             ),
             self.file,
@@ -94,8 +99,8 @@ class HidePane(Pane):
         if not complaints:
             return None
         return (
-            "Check your hide list",
-            "Snipux cannot use these lines:\n\n" + "\n".join(complaints),
+            tr("Check your hide list"),
+            tr("Snipux cannot use these lines:") + "\n\n" + "\n".join(complaints),
         )
 
     def write(self, name: str, value, before) -> str:

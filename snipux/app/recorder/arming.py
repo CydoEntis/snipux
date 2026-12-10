@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import design
 from snipux.app.notices import Notices
@@ -16,6 +16,7 @@ from snipux.app.recorder.countdown import Countdown
 from snipux.app.recorder.live import LiveRecording
 from snipux.app.recorder.state import ArmedRecording, RecordingState
 from snipux.app.snip.open_overlay import OpenOverlay
+from snipux.i18n import tr
 
 
 class Arming:
@@ -63,15 +64,15 @@ class Arming:
             # The overlay closes right after a commit, so a second press of
             # the shortcut sails through the guard against a second overlay
             # and lands here. Overwriting what is in flight would strand it.
-            self._notices.say(
+            self._notices.say(tr(
                 "Snipux is already recording, or about to start -- finish that "
                 "recording before starting another."
-            )
+            ))
             return False
         try:
             path = _reserve_a_file()
         except OSError as exc:
-            self._notices.say(f"Could not start recording: {exc}")
+            self._notices.say(tr("Could not start recording: {error}", error=exc))
             return False
 
         self._state.armed = ArmedRecording(rect, delay, after, path)
@@ -82,7 +83,7 @@ class Arming:
             # The capture shortcut still starts it, so say so -- an armed
             # recording with no visible way to start would just look like
             # nothing happened.
-            self._notices.say("Ready to record -- press the capture shortcut to start.")
+            self._notices.say(tr("Ready to record -- press the capture shortcut to start."))
         return True
 
     def reframe(self, rect: QRectF) -> None:
@@ -141,7 +142,7 @@ class Arming:
         self._countdown.stop()
         _release(armed)
         self._live.take_down()
-        self._notices.say("Recording cancelled.")
+        self._notices.say(tr("Recording cancelled."))
 
     def show_count(self, seconds: int) -> None:
         if self._bar.widget is not None:

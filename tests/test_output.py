@@ -12,9 +12,9 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtGui import QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux import output
 
@@ -422,7 +422,7 @@ class TestWlCopyThatDoesNotAnswer:
 
 @pytest.fixture
 def qapp_for_clipboard():
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     return QApplication.instance() or QApplication([])
 

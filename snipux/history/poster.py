@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
+from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 
 from .thumbnails import remember_thumbnail, saved_thumbnail
 
@@ -16,7 +16,7 @@ class Posters(QObject):
     """
 
     # One has landed in the thumbnail cache.
-    made = pyqtSignal()
+    made = Signal()
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -50,7 +50,7 @@ class Posters(QObject):
 
     def _build_player(self):
         # Here, because the tray must not wait for the multimedia module.
-        from PyQt6.QtMultimedia import QMediaPlayer, QVideoSink
+        from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
 
         player = QMediaPlayer(self)
         self._sink = QVideoSink(self)

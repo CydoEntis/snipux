@@ -9,8 +9,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QMargins, QRect, Qt, QTimer
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QMargins, QRect, Qt, QTimer
+from PySide6.QtGui import QGuiApplication
 
 from snipux import capture, setup_desktop
 from snipux.platform import darwin, linux, windows
@@ -253,13 +253,13 @@ class TestSkipMapAnimation:
 
     @pytest.fixture(autouse=True)
     def _qapp(self):
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
 
         return QApplication.instance() or QApplication([])
 
     @staticmethod
     def _widget():
-        from PyQt6.QtWidgets import QWidget
+        from PySide6.QtWidgets import QWidget
 
         return QWidget()
 
@@ -672,7 +672,7 @@ class TestHyprlandTreatsSnipuxWindowsAsItsOwn:
 
     @pytest.fixture(autouse=True)
     def _qapp(self):
-        from PyQt6.QtWidgets import QApplication
+        from PySide6.QtWidgets import QApplication
 
         return QApplication.instance() or QApplication([])
 
@@ -696,7 +696,7 @@ class TestHyprlandTreatsSnipuxWindowsAsItsOwn:
 
     @staticmethod
     def _window(title="shot.png", size=(640, 480)):
-        from PyQt6.QtWidgets import QWidget
+        from PySide6.QtWidgets import QWidget
 
         widget = QWidget()
         widget.setWindowTitle(title)

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QObject, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import (
     QButtonGroup,
     QHBoxLayout,
     QLabel,
@@ -118,7 +118,7 @@ class RadioGroup(QButtonGroup):
     """The cards for `options`, `(value, label, note)` each, with `current`
     picked. `changed` fires for every card that goes on or off."""
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, options, current: str, parent: QObject):
         super().__init__(parent)

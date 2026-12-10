@@ -774,4 +774,4 @@ Habits that actually catch things here:
 ## Housekeeping
 
 Development on Linux needs a venv (`python -m venv .venv`, then
-`pip install -r requirements.txt`); there is no system PyQt6.
+`pip install -r requirements.txt`); there is no system PySide6.

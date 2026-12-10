@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter, QPainterPath
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QPainter, QPainterPath
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ...design import tokens
 from ...winchrome import mono_font
 from ...annotate.colours import rgba
 from ..times import format_clock, format_timecode
 from .button import BarButton
+from ...i18n import tr
 
 _M = tokens.PlayerMetric
 _C = tokens.PlayerColor
@@ -38,11 +39,11 @@ class TransportBar(QWidget):
     only the middle of the window should feel new.
     """
 
-    play_toggled = pyqtSignal()
-    stepped = pyqtSignal(int)
-    mute_toggled = pyqtSignal()
-    loop_toggled = pyqtSignal()
-    speed_requested = pyqtSignal()
+    play_toggled = Signal()
+    stepped = Signal(int)
+    mute_toggled = Signal()
+    loop_toggled = Signal()
+    speed_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -78,7 +79,7 @@ class TransportBar(QWidget):
         self.mute_button.clicked.connect(self.mute_toggled)
         # Loop starts on: you are judging a short clip, and a clip that
         # stops dead after two seconds cannot be judged.
-        self.loop_button = BarButton("redo", text="Loop", tone="accent")
+        self.loop_button = BarButton("redo", text=tr("Loop"), tone="accent")
         self.loop_button.clicked.connect(self.loop_toggled)
         self.speed_button = BarButton(None, text="1×", caret=True)
         self.speed_button.clicked.connect(self.speed_requested)
@@ -101,9 +102,9 @@ class TransportBar(QWidget):
         self.mute_button.set_glyph("mute" if muted else "speaker")
         self.mute_button.set_tone("danger" if muted else "idle")
         self.mute_button.setToolTip(
-            "Unmute — the export keeps audio (M)"
+            tr("Unmute — the export keeps audio (M)")
             if muted
-            else "Mute — the export drops the audio track (M)"
+            else tr("Mute — the export drops the audio track (M)")
         )
 
     def show_looping(self, looping: bool) -> None:

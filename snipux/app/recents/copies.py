@@ -7,6 +7,7 @@ from pathlib import Path
 from snipux import output
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import gone
+from snipux.i18n import tr
 
 _LABEL_CHARS = 40
 
@@ -38,13 +39,14 @@ class RecentCopies:
         if item.kind == "file" and not self.still_there(item.value):
             return
         output.recopy(item)
-        self._notices.say("Copied to clipboard")
+        self._notices.say(tr("Copied to clipboard"))
 
 
 def label(item) -> str:
     when = item.copied_at.strftime("%H:%M")
     if item.kind == "image":
-        return f"Picture {item.value.width()}×{item.value.height()}  ·  {when}"
+        size = tr("Picture {width}×{height}", width=item.value.width(), height=item.value.height())
+        return f"{size}  ·  {when}"
     if item.kind == "file":
         return f"{item.value.name}  ·  {when}"
     # The first line only, and not all of that: a menu row is not the

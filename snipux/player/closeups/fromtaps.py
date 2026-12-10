@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPointF, QRect, QRectF
+from PySide6.QtGui import QColor
 
 from ...design import tokens
 from ...recording.taps import Tap
@@ -70,16 +70,18 @@ def _on(place: QPointF, size: QRect) -> QPointF:
     return QPointF(place.x() * size.width(), place.y() * size.height())
 
 
-def rings(taps: list[Tap], size: QRect) -> list[Ellipse]:
-    """One round each click."""
-    radius = max(10.0, min(size.width(), size.height()) * 0.028)
+def rings(
+    taps: list[Tap], size: QRect, colour: str | None = None, scale: float = 1.0
+) -> list[Ellipse]:
+    """One round each click, `scale` times the usual size."""
+    radius = max(10.0, min(size.width(), size.height()) * 0.028) * scale
     reach = QPointF(radius, radius)
     found = []
     for tap in taps:
         if tap.place is not None:
             centre = _on(QPointF(*tap.place), size)
             found.append(Ellipse(
-                colour=QColor(tokens.Color.ACCENT), stroke_width=max(2, round(radius / 6)),
+                colour=QColor(colour or tokens.Color.ACCENT), stroke_width=max(2, round(radius / 6)),
                 start=centre - reach, end=centre + reach, fill="both",
                 span=(tap.at, tap.at + _RING_S),
             ))

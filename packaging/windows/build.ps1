@@ -45,7 +45,7 @@ function Invoke-Checked {
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 Push-Location $RepoRoot
 try {
-    # The runtime dependencies (PyQt6, jeepney) first, exactly what running
+    # The runtime dependencies (PySide6, jeepney) first, exactly what running
     # or testing snipux needs, then PyInstaller itself via pyproject.toml's
     # `build-windows` extra -- deliberately not in requirements.txt, so
     # `pip install -r requirements.txt` (what the test suite installs from)

@@ -5,10 +5,11 @@ from __future__ import annotations
 import copy
 from pathlib import Path
 
-from PyQt6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from .. import setup_desktop
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SectionHeading
 from .colourpicker import ColourPicker
 from .pane import Pane
@@ -27,26 +28,30 @@ class AnnotationPane(Pane):
         super().__init__(config_dir)
         self.opening_tool = Select(
             [
-                (tool, "No tool", "select") if tool == tokens.OPENING_TOOL_NONE
+                (tool, tr("No tool"), "select") if tool == tokens.OPENING_TOOL_NONE
                 else tool_options(tool)
                 for tool in tokens.OPENING_TOOLS
             ],
             setup_desktop.load_default_tool(config_dir),
         )
         self.remember_tool = SwitchRow(
-            "Remember my last tool instead",
-            "Opens with whichever tool your last snip ended on. The tool "
-            "above is used until there is one.",
+            tr("Remember my last tool instead"),
+            tr(
+                "Opens with whichever tool your last snip ended on. The tool "
+                "above is used until there is one."
+            ),
             setup_desktop.load_remember_tool(config_dir),
         )
         self.default_ink = ColourPicker(
-            setup_desktop.load_default_ink(config_dir), "Each tool's own", _EACH_TOOLS_OWN
+            setup_desktop.load_default_ink(config_dir), tr("Each tool's own"), _EACH_TOOLS_OWN
         )
         self.show_hints = SwitchRow(
-            "Show the hint bar",
-            "Esc discard ink · Enter copy & close, across the top of the "
-            "overlay. Off by default; press ? in the overlay to reveal it "
-            "for one session without changing this.",
+            tr("Show the hint bar"),
+            tr(
+                "Esc discard ink · Enter copy & close, across the top of the "
+                "overlay. Off by default; press ? in the overlay to reveal it "
+                "for one session without changing this."
+            ),
             setup_desktop.load_hints_enabled(config_dir),
         )
         self.tools = ToolDefaults(
@@ -62,29 +67,33 @@ class AnnotationPane(Pane):
     def _lay_out(self) -> None:
         note = tokens.Win.TEXT_NOTE
         self._fill(
-            SectionHeading("Annotation"),
+            SectionHeading(tr("Annotation")),
             note_label(
-                "These set the state the overlay opens in. The tools themselves "
-                "are the overlay's own.",
+                tr(
+                    "These set the state the overlay opens in. The tools "
+                    "themselves are the overlay's own."
+                ),
                 note,
             ),
             None,
-            ControlRow("Tool the overlay opens with", "", self.opening_tool),
+            ControlRow(tr("Tool the overlay opens with"), "", self.opening_tool),
             self.remember_tool,
             ControlRow(
-                "Default ink colour",
-                "Every tool that draws in a colour starts with this.",
+                tr("Default ink colour"),
+                tr("Every tool that draws in a colour starts with this."),
                 self.default_ink,
             ),
             self.show_hints,
             None,
             self._tools_heading(),
             note_label(
-                "What each tool starts a session with. Anything left alone follows "
-                "the defaults above.",
+                tr(
+                    "What each tool starts a session with. Anything left alone "
+                    "follows the defaults above."
+                ),
                 note,
             ),
-            ControlRow("Tool", "", self.tools.tool),
+            ControlRow(tr("Tool"), "", self.tools.tool),
             *self.tools.rows.values(),
         )
 
@@ -92,7 +101,7 @@ class AnnotationPane(Pane):
         heading = QWidget()
         row = QHBoxLayout(heading)
         row.setContentsMargins(0, 0, 0, 0)
-        row.addWidget(SectionHeading("Per-tool defaults"))
+        row.addWidget(SectionHeading(tr("Per-tool defaults")))
         row.addStretch()
         row.addWidget(self.tools.reset)
         return heading

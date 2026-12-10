@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtGui import QImageReader
+from PySide6.QtGui import QImageReader
 
 from snipux import design
 

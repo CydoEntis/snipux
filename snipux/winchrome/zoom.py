@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from .fonts import mono_font
 
 
@@ -19,7 +20,7 @@ class _ZoomStep(QLabel):
     a frame.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, glyph: str, parent: QWidget | None = None):
         super().__init__(glyph, parent)
@@ -67,7 +68,7 @@ class ZoomBadge(QWidget):
     lands.
     """
 
-    zoomChanged = pyqtSignal(int)
+    zoomChanged = Signal(int)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -82,7 +83,7 @@ class ZoomBadge(QWidget):
         )
 
         self._minus = _ZoomStep("−", self)
-        self._minus.setAccessibleName("Zoom out")
+        self._minus.setAccessibleName(tr("Zoom out"))
         self._percent = QLabel(self)
         self._percent.setFont(mono_font(11.5))
         self._percent.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -90,7 +91,7 @@ class ZoomBadge(QWidget):
             f"background: transparent; border: none; color: {tokens.Win.TEXT_SECONDARY};"
         )
         self._plus = _ZoomStep("+", self)
-        self._plus.setAccessibleName("Zoom in")
+        self._plus.setAccessibleName(tr("Zoom in"))
 
         row = QHBoxLayout(self)
         row.setContentsMargins(9, 5, 9, 5)

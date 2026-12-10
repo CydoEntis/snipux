@@ -27,6 +27,7 @@ import os
 import shutil
 import sys
 import time
+import warnings
 from pathlib import Path
 
 # CLAUDE.md requires this suite to pass headless -- a build machine has no
@@ -68,7 +69,18 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 if sys.platform == "win32":
     os.environ.setdefault("QT_QPA_FONTDIR", r"C:\Windows\Fonts")
 
+# No test may reach the developer's own notifications: Qt's tray puts real
+# popups on the desktop even offscreen. Nowhere to connect to is what stops it.
+os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
+
 import pytest
+
+# English whatever this machine's locale or config says, and before anything
+# else is imported: much of the text is translated as its module loads.
+# A test of another language sets it and puts English back.
+from snipux import i18n
+
+i18n.set_language(i18n.ENGLISH)
 
 from snipux import ffmpeg
 from snipux.config import store as config_store
@@ -142,6 +154,29 @@ def _no_system_ffmpeg():
         yield
     finally:
         ffmpeg.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_cameras():
+    """Every test starts on a machine with no camera, and none can open
+    one: a test that turned the bubble on would otherwise light up the
+    developer's own webcam. A test that needs a camera says what it has, by
+    monkeypatching `camera.devices.list_cameras` and `open_session`.
+
+    Restored by hand for the reason `_isolated_config` gives.
+    """
+    from snipux.camera import devices
+
+    def refuse(camera_id):
+        raise AssertionError("a test tried to open a real camera")
+
+    real = devices.list_cameras, devices.open_session
+    devices.list_cameras = lambda: []
+    devices.open_session = refuse
+    try:
+        yield
+    finally:
+        devices.list_cameras, devices.open_session = real
 
 
 @pytest.fixture(autouse=True)
@@ -343,7 +378,7 @@ def disconnect_quit_time_unbind() -> None:
     shortcut above was removed: by a recording test that quits mid-stop,
     thousands of tests after the one that made the connection.
     """
-    from PyQt6.QtCore import QCoreApplication
+    from PySide6.QtCore import QCoreApplication
 
     from snipux import platform
 
@@ -353,10 +388,14 @@ def disconnect_quit_time_unbind() -> None:
     # All: the other shortcuts' unbinds are connected beside the snip one's.
     for name in ("unbind_shortcut", "unbind_record_shortcut", "unbind_history_shortcut"):
         while True:
-            try:
-                application.aboutToQuit.disconnect(getattr(platform.current, name))
-            except (TypeError, RuntimeError):
-                break   # not connected (any more)
+            # PySide6 answers False, and warns, where there is nothing left.
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                try:
+                    if not application.aboutToQuit.disconnect(getattr(platform.current, name)):
+                        break
+                except (TypeError, RuntimeError):
+                    break   # not connected (any more)
 
 
 @pytest.fixture(autouse=True)
@@ -428,6 +467,26 @@ def _no_unbind_outlives_its_test():
         yield
     finally:
         disconnect_quit_time_unbind()
+
+
+@pytest.fixture(autouse=True)
+def _no_window_left_showing():
+    """Hide every window a test showed and let go of.
+
+    The collector frees such a window in some later test, and a shown one
+    is told it lost the screen as it goes -- by then into widgets whose
+    Python half the collector has already emptied, which PySide6 still
+    calls. Nothing in snipux lets go of a window it has not closed.
+    """
+    try:
+        yield
+    finally:
+        from PySide6.QtWidgets import QApplication
+
+        if QApplication.instance() is not None:
+            for window in QApplication.topLevelWidgets():
+                if window.isVisible():
+                    window.hide()
 
 
 class FakeRegistry:
@@ -548,7 +607,7 @@ def _no_save_outlives_its_test():
     file to its Recent list, or raising a notice it then counts.
     """
     yield
-    from PyQt6.QtTest import QTest
+    from PySide6.QtTest import QTest
 
     from snipux import output
 
@@ -563,7 +622,7 @@ def _no_copy_outlives_its_test():
     """Let a copy a test made finish its way to `wl-copy` before the next
     test begins, for the reason a background save has to."""
     yield
-    from PyQt6.QtTest import QTest
+    from PySide6.QtTest import QTest
 
     from snipux import output
 
@@ -625,3 +684,19 @@ def skip_on_windows(reason: str):
     deleting the coverage it represents on Linux.
     """
     return pytest.mark.skipif(ON_WINDOWS, reason=reason)
+
+
+
+
+def pytest_sessionfinish(session, exitstatus):
+    """Empty the clipboard while Python is still here.
+
+    Offscreen, Qt keeps clipboard data in a global of its own that is freed
+    by the C library's exit handlers, after Python has gone. A `QMimeData`
+    made in Python and still on it then calls back into a finished
+    interpreter, and a run that ends with a copy ends in a crash (PySide6).
+    """
+    from PySide6.QtGui import QGuiApplication
+
+    if QGuiApplication.instance() is not None:
+        QGuiApplication.clipboard().clear()

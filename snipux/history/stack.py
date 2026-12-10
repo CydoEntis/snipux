@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QMouseEvent, QPainter
+from PySide6.QtWidgets import QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import ui_font
 from .entries import Entry
 from .metrics import (
@@ -152,7 +153,7 @@ class _Strip(QWidget):
         painter.setFont(ui_font(14.0, 600))
         painter.drawText(
             STACK_PAD, 0, wide, STACK_HEAD_H,
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, "Recents",
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr("Recents"),
         )
         painter.setPen(QColor(win.TEXT_MUTED))
         painter.setFont(ui_font(11.0, 400))

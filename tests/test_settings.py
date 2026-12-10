@@ -7,10 +7,10 @@ from __future__ import annotations
 import re
 
 import pytest
-from PyQt6.QtCore import QEvent, Qt
-from PyQt6.QtGui import QColor, QFocusEvent, QPalette
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QColor, QFocusEvent, QPalette
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import (
     QAbstractButton,
     QAbstractSlider,
     QAbstractSpinBox,
@@ -44,7 +44,7 @@ _TICKET_ID = re.compile(r"\b[A-Z]{2,6}-\d+\b")
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget, even
+    # PySide6 needs a live QApplication to construct any QWidget, even
     # offscreen. Module-scoped, same as test_overlay.py's own.
     app = QApplication.instance()
     if app is None:
@@ -762,6 +762,23 @@ class TestReportAProblem:
         window = SettingsWindow(config_dir=tmp_path)
 
         assert window.nav.report_button.isHidden()
+
+
+class TestShowTheTour:
+    def test_a_click_is_handed_to_the_controller(self, tmp_path):
+        clicks = []
+        window = SettingsWindow(config_dir=tmp_path, on_show_tour=lambda: clicks.append(1))
+
+        assert window.nav.tour_button.text() == "Show the tour"
+        assert not window.nav.tour_button.isHidden()
+        window.nav.tour_button.click()
+
+        assert clicks == [1]
+
+    def test_with_no_controller_it_is_not_offered(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+
+        assert window.nav.tour_button.isHidden()
 
 
 class TestReachableWithoutAMouseOrAScreen:

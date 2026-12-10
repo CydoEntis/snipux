@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QFontMetrics
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QVBoxLayout
 
 from ...annotate.rowbutton import RowButton
 from ...backdrop import GROUNDS, LIMIT, Backdrop
@@ -16,6 +16,7 @@ from ...popovers.surface import paint_menu
 from ...toolbar import BarChrome
 from ...winchrome import Switch, ui_font
 from .swatch import GroundSwatch
+from ...i18n import tr
 
 _PAD = 14
 _GAP = 10
@@ -25,8 +26,8 @@ _LABEL_PX = 12
 
 
 class BackdropPanel(BarChrome):
-    changed = pyqtSignal(object)        # the Backdrop
-    removed = pyqtSignal()
+    changed = Signal(object)        # the Backdrop
+    removed = Signal()
 
     def __init__(self, backdrop: Backdrop, parent):
         super().__init__(parent)
@@ -51,18 +52,18 @@ class BackdropPanel(BarChrome):
     def _build_shape(self) -> QHBoxLayout:
         row = QHBoxLayout()
         row.setSpacing(_GAP)
-        self.padding = self._add_slider(row, "Room", self._backdrop.padding)
-        self.rounding = self._add_slider(row, "Corners", self._backdrop.rounding)
+        self.padding = self._add_slider(row, tr("Room"), self._backdrop.padding)
+        self.rounding = self._add_slider(row, tr("Corners"), self._backdrop.rounding)
         self.padding.valueChanged.connect(self._on_padding)
         self.rounding.valueChanged.connect(self._on_rounding)
-        row.addWidget(_label("Shadow"))
+        row.addWidget(_label(tr("Shadow")))
         self.shadow = Switch()
         self.shadow.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.shadow.setChecked(self._backdrop.shadow)
         self.shadow.toggled.connect(self._on_shadow)
         row.addWidget(self.shadow)
         row.addStretch()
-        self.remove_button = RowButton("Remove", flat=True)
+        self.remove_button = RowButton(tr("Remove"), flat=True)
         self.remove_button.clicked.connect(self.removed)
         row.addWidget(self.remove_button)
         return row

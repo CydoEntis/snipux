@@ -5,6 +5,8 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+from snipux.i18n import tr
+
 
 class InstallOperations:
     """The launch that installs, relaunches or updates itself. Every one has
@@ -124,7 +126,10 @@ class InstallOperations:
     def update_kept_waiting(self, version: str) -> str:
         """What to say when a window of Snipux's would not close, so it
         cannot restart into the update."""
-        return f"Snipux {version} is installed. Quit Snipux and open it again to use it."
+        return tr(
+            "Snipux {version} is installed. Quit Snipux and open it again to use it.",
+            version=version,
+        )
 
     def confirm_update(self) -> bool:
         """Whether this is the first time the version an update installed
@@ -139,5 +144,5 @@ class InstallOperations:
         a platform with more than one names the right one.
         """
         if getattr(sys, "frozen", False):
-            return "Download it from the Releases page."
-        return "Run `snipux --update` to install it."
+            return tr("Download it from the Releases page.")
+        return tr("Run `snipux --update` to install it.")

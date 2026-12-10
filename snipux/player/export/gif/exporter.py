@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRect, Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QRect, Qt
+from PySide6.QtGui import QImage
 
 from ....shapes import Shape
 from ...closeups.path import ViewPath
 from ...trim import TrimState
 from ..decoded import DecodedExport
 from .thread import GifThread
+from ....i18n import tr
 
 
 class GifExporter(DecodedExport):
@@ -72,12 +73,13 @@ class GifExporter(DecodedExport):
 
     def _finish_writing(self) -> None:
         if not self._file.has_started:
-            self._fail("there was nothing in that range to export")
+            self._fail(tr("there was nothing in that range to export"))
             return
         # Shown until the out-point, or for one frame where that is only a
-        # cap on a clip of unknown length.
-        last = self._last_at + 1 / self._RATE
-        self._file.end(self._kept.offset(min(self._kept.end, last)))
+        # cap on a clip of unknown length. In output time: the last frame of
+        # a stretch played faster is still shown for a whole frame.
+        last = self._kept.offset(self._last_at) + 1 / self._RATE
+        self._file.end(min(self._kept.length, last))
 
     def _on_closed(self, why: str) -> None:
         if self._done:

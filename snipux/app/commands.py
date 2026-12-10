@@ -9,6 +9,7 @@ from functools import partial
 from pathlib import Path
 
 from snipux import handoff, platform
+from snipux.app.grab import grab
 from snipux.app.delivery import after_delivery, report_delivery
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.openable import unopenable_reason
@@ -20,7 +21,9 @@ from snipux.app.update_command import run_update
 from snipux.capture import BackendRegistry
 
 # Where argparse puts each tool's flag.
-_TOOL_ARGUMENTS = {"text": "copy_text", "measure": "measure", "steps": "steps"}
+_TOOL_ARGUMENTS = {
+    "text": "copy_text", "measure": "measure", "steps": "steps", "draw": "draw",
+}
 
 
 def main(
@@ -106,6 +109,8 @@ def _request_for(args: argparse.Namespace):
             return partial(_tool, tool)
     if args.quit:
         return _quit
+    if args.grab:
+        return _grab
     if args.path is not None:
         return _open_path
     if args.editor or args.image_editor or args.video_editor:
@@ -171,6 +176,10 @@ def _tool(tool: str, _args, registry, transport) -> int:
     if _claimed(transport):
         return _become(registry, transport, use_tool_immediately=tool)
     return report_delivery(transport.send_tool_request(tool))
+
+
+def _grab(args, registry, _transport) -> int:
+    return grab(args.path, registry)
 
 
 def _quit(_args, _registry, transport) -> int:

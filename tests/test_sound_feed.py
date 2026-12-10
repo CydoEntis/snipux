@@ -1,9 +1,9 @@
 """Sound handed to the recorder, and a whole recording's sound together."""
 
 import pytest
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtMultimedia import QAudioFormat
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtMultimedia import QAudioFormat
+from PySide6.QtWidgets import QApplication
 
 from snipux.platform.base.sound import SoundFormat, SoundLost
 from snipux.recording.windows.sound import system_sound
@@ -20,7 +20,7 @@ def qapp():
 class FakeInput(QObject):
     """A `QAudioBufferInput` that takes `room` buffers at a time."""
 
-    readyToSendAudioBuffer = pyqtSignal()
+    readyToSendAudioBuffer = Signal()
 
     def __init__(self, room=10**9):
         super().__init__()
@@ -31,7 +31,7 @@ class FakeInput(QObject):
         if self.room <= 0:
             return False
         self.room -= 1
-        self.sent.append(bytes(buffer.constData().asstring(buffer.byteCount())))
+        self.sent.append(bytes(buffer.constData()[:buffer.byteCount()].tobytes()))
         return True
 
     def frames(self):

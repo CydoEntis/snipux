@@ -9,6 +9,8 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.snip.open_overlay import OpenOverlay
+from snipux.app.snip.shutter import Shutter
+from snipux.i18n import tr
 
 
 class CapturedSnips:
@@ -25,6 +27,7 @@ class CapturedSnips:
         self._saves = saves
         self._editors = editors
         self._notices = notices
+        self._shutter = Shutter()
 
     def on_captured(
         self, image, path, *, outcome: str | None = None, save_error: str | None = None
@@ -42,6 +45,7 @@ class CapturedSnips:
         be. Any other capture arrives while its overlay is still open, and
         the two are read from it.
         """
+        self._shutter.play()
         # A still with nowhere else to reopen it from goes on the tray's
         # Recent list. `path` is None for a clipboard-only destination.
         if path is not None:
@@ -62,15 +66,16 @@ class CapturedSnips:
             # place may not have landed, and a window holding the picture is
             # the one place it certainly is. It does not say that its save
             # failed, so the notice does.
-            self._notices.say(
-                f"Could not save: {save_error}. The snip is open in the editor."
-            )
+            self._notices.say(tr(
+                "Could not save: {problem}. The snip is open in the editor.",
+                problem=save_error,
+            ))
             opening_review = True
 
         if opening_review:
             self._review(image, path, unsaved=save_error is not None)
         else:
-            self._confirm(path)
+            self._confirm(path, image)
 
     def open_unsaved(self, image) -> None:
         """Open a picture that is nowhere else, so closing it asks first."""
@@ -87,7 +92,7 @@ class CapturedSnips:
             page.mark_unsaved()
         self._editors.show_page(page)
 
-    def _confirm(self, path: Path | None) -> None:
+    def _confirm(self, path: Path | None, image) -> None:
         """Say, through the tray, that a snip actually happened.
 
         The overlay has a toast of its own and the user never sees it:
@@ -101,9 +106,9 @@ class CapturedSnips:
         that go", and a full path elides to uselessness in a balloon.
         """
         if path is None:
-            self._notices.say("Copied to clipboard")
+            self._notices.say(tr("Copied to clipboard"), image)
         else:
-            self._notices.say(f"Saved to {path.parent.name}/{path.name}")
+            self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"), image)
 
 
 def _wants_review(outcome: str | None) -> bool:

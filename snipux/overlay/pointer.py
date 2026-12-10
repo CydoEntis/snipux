@@ -4,8 +4,8 @@ or a release is for, in order.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QMouseEvent
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QMouseEvent
 
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionframe import HANDLE_CURSORS, Handle
@@ -146,7 +146,7 @@ class Pointer(OverlayPart):
         window.placement.follow_pointer()
         self._repaint_loupe(previous)
         if not self._hovers_a_pick(pos):
-            self._work(pos)
+            self._work(pos, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
             window.fade.sync()
         return True
 
@@ -174,10 +174,10 @@ class Pointer(OverlayPart):
             return False
         return True
 
-    def _work(self, pos: QPointF) -> None:
+    def _work(self, pos: QPointF, constrain: bool) -> None:
         window = self.window
         if window.ink.in_progress is not None:
-            window.ink.extend_stroke(pos)
+            window.ink.extend_stroke(pos, constrain)
         handle = window.reframing.handle
         if handle is not None:
             window.reframing.resize(pos)

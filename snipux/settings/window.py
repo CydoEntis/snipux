@@ -14,8 +14,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -26,6 +26,7 @@ from PyQt6.QtWidgets import (
 )
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import AccentButton, SecondaryButton, WinWindow, ui_font, scrollbar_style
 from .annotation import AnnotationPane
 from .capture import CapturePane
@@ -51,17 +52,22 @@ class SettingsWindow(WinWindow):
         config_dir: Path | None = None,
         on_saved: Callable[[], None] | None = None,
         on_report_problem: Callable[[], None] | None = None,
+        on_show_tour: Callable[[], None] | None = None,
     ):
         super().__init__(
-            "Snipux Settings",
+            tr("Snipux Settings"),
             size=(tokens.WinMetric.SETTINGS_W, tokens.WinMetric.SETTINGS_H),
             parent=parent,
         )
         self._on_saved = on_saved
         self._on_report_problem = on_report_problem
-        self.nav = NavRail(can_report=on_report_problem is not None)
+        self.nav = NavRail(
+            can_report=on_report_problem is not None, can_tour=on_show_tour is not None
+        )
         self.nav.pageChosen.connect(self._show_pane)
         self.nav.reportRequested.connect(self._report_problem)
+        if on_show_tour is not None:
+            self.nav.tourRequested.connect(on_show_tour)
 
         body = QHBoxLayout(self.body)
         body.setContentsMargins(0, 0, 0, 0)
@@ -112,7 +118,7 @@ class SettingsWindow(WinWindow):
         self._dirty_label.setFont(ui_font(12, 400))
         self.footer_left.addWidget(self._dirty_label)
 
-        cancel = SecondaryButton("Cancel")
+        cancel = SecondaryButton(tr("Cancel"))
         cancel.clicked.connect(self._cancel)
         self.footer_right.addWidget(cancel)
 
@@ -120,15 +126,15 @@ class SettingsWindow(WinWindow):
         # from a symbol font that does not match the label beside it and
         # reads as ragged. A primary action does not need decoration --
         # Cancel next to it has none.
-        save = AccentButton("Save")
+        save = AccentButton(tr("Save"))
         save.clicked.connect(self._save)
         self.footer_right.addWidget(save)
 
     def _refresh_dirty(self) -> None:
         if self.changes.dirty:
-            self._say("Unsaved changes", tokens.Win.WARN_FG)
+            self._say(tr("Unsaved changes"), tokens.Win.WARN_FG)
         else:
-            self._say("Everything saved", tokens.Win.TEXT_FAINT)
+            self._say(tr("Everything saved"), tokens.Win.TEXT_FAINT)
 
     def _say(self, text: str, colour: str) -> None:
         self._dirty_label.setText(text)
@@ -159,8 +165,8 @@ class SettingsWindow(WinWindow):
     def _confirm_discard(self) -> bool:
         answer = QMessageBox.question(
             self,
-            "Discard changes?",
-            "Settings have been changed but not saved. Discard them?",
+            tr("Discard changes?"),
+            tr("Settings have been changed but not saved. Discard them?"),
             QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
         )
         return answer == QMessageBox.StandardButton.Discard
@@ -180,7 +186,7 @@ class SettingsWindow(WinWindow):
             # value is still in the controls, so a fixed permission and a
             # second Save loses nothing.
             QMessageBox.warning(
-                self, "Could not save your settings", "\n\n".join(problems)
+                self, tr("Could not save your settings"), "\n\n".join(problems)
             )
             return
         self.changes.dirty = False
@@ -190,7 +196,7 @@ class SettingsWindow(WinWindow):
         # Keep Settings open so Save is an action, not an accidental Done
         # button.  The explicit confirmation remains until the next edit,
         # when `_mark_dirty()` replaces it with "Unsaved changes".
-        self._say("Settings saved", tokens.Win.OK_FG)
+        self._say(tr("Settings saved"), tokens.Win.OK_FG)
 
 
 def _scrolling(pane: Pane) -> QScrollArea:

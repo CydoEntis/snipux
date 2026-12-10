@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QHBoxLayout, QSizePolicy, QVBoxLayout, QWidget
 
 from snipux.combo import BETWEENS, Between, Combo, join
 
+from ...i18n import tr
 from ...winchrome import AccentButton, SecondaryButton
 from ..actions import Action
 from ..entries import Entry, picture_of
@@ -20,9 +21,20 @@ from .preview import Preview
 _BY, _STACKED = "Side by side", "Stacked"
 
 
+def _labels() -> dict[str, str]:
+    """What each choice's button says, by the name it is chosen by."""
+    return {
+        _BY: tr("Side by side"),
+        _STACKED: tr("Stacked"),
+        Between.NOTHING.value: tr("Plain"),
+        Between.ARROWS.value: tr("Arrows"),
+        Between.NAMES.value: tr("Names"),
+    }
+
+
 class CombinePage(QWidget):
-    acted = pyqtSignal(object, QImage)      # Action.COPY or Action.EDIT
-    left = pyqtSignal()
+    acted = Signal(object, QImage)      # Action.COPY or Action.EDIT
+    left = Signal()
 
     def __init__(self, parent: QWidget):
         super().__init__(parent)
@@ -40,15 +52,15 @@ class CombinePage(QWidget):
         layout.addLayout(self._build_row())
 
     def _build_row(self) -> QHBoxLayout:
-        self.ways = Choices((_BY, _STACKED))
+        self.ways = Choices((_BY, _STACKED), _labels())
         self.ways.chosen.connect(self._on_way)
-        self.betweens = Choices(tuple(each.value for each in BETWEENS))
+        self.betweens = Choices(tuple(each.value for each in BETWEENS), _labels())
         self.betweens.chosen.connect(self._on_between)
-        self.copy_button = AccentButton("Copy")
+        self.copy_button = AccentButton(tr("Copy"))
         self.copy_button.clicked.connect(self.copy)
-        self.edit_button = SecondaryButton("Edit")
+        self.edit_button = SecondaryButton(tr("Edit"))
         self.edit_button.clicked.connect(self._on_edit)
-        self.back_button = SecondaryButton("Back")
+        self.back_button = SecondaryButton(tr("Back"))
         self.back_button.clicked.connect(self.left)
         row = QHBoxLayout()
         row.setSpacing(VIEW_GAP)
@@ -67,7 +79,7 @@ class CombinePage(QWidget):
         pictures = [picture_of(entry) for entry in entries]
         self._pictures = [picture for picture in pictures if picture is not None]
         # Two of them are nearly always a thing and what became of it.
-        names = "Before / after" if len(self._pictures) == 2 else "Numbers"
+        names = tr("Before / after") if len(self._pictures) == 2 else tr("Numbers")
         self.betweens.rename(Between.NAMES.value, names)
         if len(self._pictures) < 2:
             return False

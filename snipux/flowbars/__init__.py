@@ -27,6 +27,7 @@ of three.
 """
 
 from .countdown import CountdownNumeral
+from .drawbar import DrawBar
 from .flowmenu import FlowMenu
 from .recordingbar import RecordingBar
 from .regionframe import RegionFrame
@@ -36,6 +37,7 @@ from .stepsbar import StepsBar
 
 __all__ = [
     "CountdownNumeral",
+    "DrawBar",
     "FlowMenu",
     "MenuReopenGuard",
     "RecordingBar",

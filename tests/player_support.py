@@ -5,10 +5,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QEvent, QObject, QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QImage, QMouseEvent
-from PyQt6.QtMultimedia import QMediaRecorder
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QObject, QPointF, Qt, Signal
+from PySide6.QtGui import QColor, QImage, QMouseEvent
+from PySide6.QtMultimedia import QMediaRecorder
+from PySide6.QtWidgets import QApplication
 
 from snipux import output
 from snipux.design import tokens
@@ -129,9 +129,9 @@ class _FakeExporter(QObject):
     """Stands in for `FfmpegExporter`: records what it was asked to write
     and, on `start()`, writes a file there and says so. No ffmpeg runs."""
 
-    progressed = pyqtSignal(float)
-    finished = pyqtSignal(str)
-    failed = pyqtSignal(str)
+    progressed = Signal(float)
+    finished = Signal(str)
+    failed = Signal(str)
     made: list = []
     fail_with: str | None = None
     # Held until the test calls `finish()`, as a real one is for seconds.

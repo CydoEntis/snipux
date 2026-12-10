@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QSlider, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QWidget
 
 from ..design import tokens
 from ..winchrome import mono_font
@@ -15,7 +15,7 @@ class SliderControl(QWidget):
     popover's own control for stroke and strength, in this window's
     styling."""
 
-    changed = pyqtSignal(int)
+    changed = Signal(int)
 
     def __init__(self, value: int, bounds: tuple[int, int], suffix: str = "", parent=None):
         super().__init__(parent)

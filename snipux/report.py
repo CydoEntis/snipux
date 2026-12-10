@@ -21,12 +21,14 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR, QUrl
-from PyQt6.QtGui import QDesktopServices, QGuiApplication
-from PyQt6.QtWidgets import QMessageBox
+import PySide6
+from PySide6.QtCore import QUrl, qVersion
+from PySide6.QtGui import QDesktopServices, QGuiApplication
+from PySide6.QtWidgets import QMessageBox
 
 from snipux import __version__, platform
 from snipux.capture import detect_session_type
+from snipux.i18n import tr
 
 NEW_ISSUE_URL = "https://github.com/CydoEntis/snipux/issues/new"
 
@@ -59,7 +61,7 @@ def environment() -> str:
     if platform.is_linux():
         desktop = os.environ.get("XDG_CURRENT_DESKTOP") or "unknown"
         lines.append(f"- Session: {detect_session_type()}, desktop: {desktop}")
-    lines.append(f"- Qt: {QT_VERSION_STR}, PyQt6: {PYQT_VERSION_STR}")
+    lines.append(f"- Qt: {qVersion()}, PySide6: {PySide6.__version__}")
     # A PyInstaller bundle (the Windows exe, the AppImage) sets `frozen`;
     # nothing tells pip, pipx and a source checkout apart, so they share one
     # answer rather than a guess.
@@ -144,10 +146,12 @@ def read_crash_log(path: Path) -> str | None:
 def ask_to_include_log() -> bool:
     answer = QMessageBox.question(
         None,
-        "Report a problem",
-        "Add the most recent part of Snipux's error log to the report?\n\n"
-        "It can contain file paths that include your user name. You will see "
-        "the whole report in your browser before anything is posted.",
+        tr("Report a problem"),
+        tr(
+            "Add the most recent part of Snipux's error log to the report?\n\n"
+            "It can contain file paths that include your user name. You will see "
+            "the whole report in your browser before anything is posted."
+        ),
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.No,
     )
@@ -173,8 +177,10 @@ def open_report(crash_log_path: Path, notes_path: Path | None = None) -> str:
 def tell_the_link_was_copied() -> None:
     QMessageBox.information(
         None,
-        "Report a problem",
-        "Snipux could not open your browser.\n\n"
-        "The report's link is on your clipboard: paste it into a browser to "
-        "see the report and post it.",
+        tr("Report a problem"),
+        tr(
+            "Snipux could not open your browser.\n\n"
+            "The report's link is on your clipboard: paste it into a browser to "
+            "see the report and post it."
+        ),
     )

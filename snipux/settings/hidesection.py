@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPlainTextEdit, QVBoxLayout, QWidget
 
 from ..design import tokens
+from ..i18n import tr
 from ..winchrome import SecondaryButton, mono_font, ui_font, scrollbar_style
 from .entrylist import EntryList
 from .style import field_style
@@ -22,7 +23,7 @@ class HideListSection(QWidget):
     is.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(
         self,
@@ -63,7 +64,7 @@ class HideListSection(QWidget):
         heading.setFont(ui_font(12.5, 600))
         heading.setStyleSheet(f"color: {tokens.Win.TEXT_PRIMARY};")
         row.addWidget(heading, 1)
-        self.as_text = SecondaryButton("Edit as text")
+        self.as_text = SecondaryButton(tr("Edit as text"))
         self.as_text.setCheckable(True)
         self.as_text.setFont(ui_font(11, 500))
         self.as_text.setFixedHeight(metric.HIDE_TOGGLE_H)
@@ -112,4 +113,4 @@ class HideListSection(QWidget):
         self.rows.setVisible(not as_text)
         self.text.setVisible(as_text)
         self.complaints.setVisible(as_text and bool(self.complaints.text()))
-        self.as_text.setText("Edit as list" if as_text else "Edit as text")
+        self.as_text.setText(tr("Edit as list") if as_text else tr("Edit as text"))

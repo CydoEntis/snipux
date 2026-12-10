@@ -68,7 +68,7 @@ fix(recording): pause and resume on windows
 refactor(shapes): move callout geometry out of the painter
 test(player): cover gif export without ffmpeg
 docs(architecture): record the platform seam rules
-build(deps): require pyqt6 6.8 for qvideoframeinput
+build(deps): require pyside6 6.8 for qvideoframeinput
 chore(release): 0.9.0
 ```
 

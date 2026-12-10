@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from .base import Shape
 

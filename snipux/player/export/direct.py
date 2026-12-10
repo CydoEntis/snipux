@@ -6,7 +6,9 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
+
+from ...i18n import tr
 
 
 def export_copy(source: Path, destination: Path) -> str:
@@ -23,7 +25,7 @@ def export_copy(source: Path, destination: Path) -> str:
 def export_frame(image: QImage, destination: Path) -> str:
     """"Current frame as PNG" -- how a still gets out without leaving the window."""
     if image is None or image.isNull():
-        raise ValueError("no frame under the playhead")
+        raise ValueError(tr("no frame under the playhead"))
     if not image.save(str(destination), "PNG"):
-        raise OSError(f"could not write {destination}")
+        raise OSError(tr("could not write {name}", name=destination))
     return str(destination)

@@ -52,13 +52,18 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.
-- **Measure the screen**, put a picture on a **backdrop**, and **search, join and
-  drag out** what you recently copied and saved.
+- **Draw on screen** — point something out on a call or in a recording with a
+  pen, highlighter, arrow or box that fades after a few seconds.
+- **Measure the screen**, put a picture on a **backdrop**, and **search, join,
+  compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
 - **Keep the pointer out of a recording** — or in it, decided on the same row
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.
 - **Two shortcuts** — Ctrl+Alt+S to snip and Ctrl+Alt+R to record, on both
   platforms. Change either, or turn the second one off.
+- **Speaks your language** — English, Español, Português (Brasil), Deutsch,
+  Français, 日本語 and 简体中文: the system's, or pick one in Settings → Tray &
+  startup.
 
 MIT licensed. Install it with the Windows installer, a `.deb`, an
 AppImage, or `pip install snipux` — see [Install](#install). What changed in
@@ -183,7 +188,7 @@ snipux &
 system-wide `pip install` is refused outright — "externally-managed-
 environment" — because that Python belongs to apt. On 22.04 pip does not
 refuse, which is worse rather than better: it installs into `~/.local`,
-where a later `apt upgrade` of PyQt6 can leave two versions disagreeing
+where a later `apt upgrade` of PySide6 can leave two versions disagreeing
 about which one is loaded. pipx gives Snipux and its dependencies an
 environment of their own and puts a `snipux` launcher on `PATH`. `--setup`
 writes the pieces pipx can't — the `.desktop` entry, the autostart entry, and
@@ -470,6 +475,7 @@ running, this or the snip shortcut stops it.
 | Copy text | Ctrl+Alt+C | `snipux --copy-text` |
 | Measure | none | `snipux --measure` |
 | Record steps | none | `snipux --steps` |
+| Draw on screen | none | `snipux --draw` |
 
 Change it under **Record shortcut** in Settings, or turn it off with **Clear**
 — recording is still one click away on the overlay. From a terminal:
@@ -519,6 +525,9 @@ hangs up what you recently copied and saved, and `snipux --quit` stops Snipux.
 Snipux runs resident in the background (with a tray icon, where one is
 available) so the shortcut reaches an already-warm process instead of paying
 startup cost on every snip.
+
+The first time it starts, a short tour shows the shortcuts you have. See it
+again any time with **Show the tour** in the tray menu or in Settings.
 
 1. **Press Ctrl+Alt+S.** The whole virtual desktop freezes into a full-screen
    overlay. This single frozen frame is what selection and annotation both work
@@ -668,12 +677,14 @@ and a real waveform, in/out handles with a plain-language readout, and export.
 | `Shift+O` | Set the end at the playhead |
 | `Shift+Z` | Zoom in from here, round what was just clicked or the middle |
 | `X` | Cut out the middle: once where the cut starts, once where it ends |
+| `F` | Play faster: once where it starts, once where it ends |
+| `Ctrl+Z` / `Ctrl+Y` | Undo / redo a cut, a speed, Reset, or a mark |
 | `←` / `→`, or `,` / `.` | Previous / next frame |
 | `M` | Mute — drops the audio track on export |
 | `Shift+L` | Loop the trimmed range |
 | `Ctrl+S` | Export |
 | `Ctrl+C` | Copy the file |
-| `Esc` | Close an open menu, or drop a cut you have only started |
+| `Esc` | Close an open menu, drop a cut you have only started, or stop Hide sensitive |
 
 **Export formats:**
 
@@ -688,6 +699,16 @@ You can cut out as many pieces as you like. Each is hatched on the timeline:
 drag its edges to change it, or press its × to put it back. Playing skips them,
 so what you watch is what you will export.
 
+**Shorten…** has two more ways to make a clip shorter. *Faster from here*, then
+again where it should end, plays that stretch 2× faster: it is a blue band on
+the timeline, and its label makes it 4×, 8× or normal speed again. *Cut silence*
+listens to the recording and cuts out every pause longer than a second and a
+half, leaving a quarter of a second either side; one Ctrl+Z puts them all back.
+Quiet is judged against the recording's own loudness, so a soft voice and a
+noisy room both work. Both are in every export, with or without ffmpeg: with
+it, a faster stretch keeps the pitch of its sound; without it, its sound is
+played in short slices so it still keeps its pitch.
+
 Trimming re-encodes; the untrimmed original stays at its own path until you
 overwrite it.
 
@@ -697,6 +718,14 @@ What you draw is on the whole clip unless you say otherwise: select a mark
 (`V`, then click it) and **Show from here** and **Show to here** set when it
 comes and goes, or drag the ends of its bar under the timeline. It is in
 everything you export.
+
+**Hide sensitive** reads the recording and puts a black box over every
+password, key and card number for as long as it is on screen, the same things
+it finds in a screenshot (and your own hide list). It needs the same text
+recognition: Windows' own, or a system `tesseract` on Linux; without it the
+button is greyed and says what to install. The boxes are ordinary marks: move,
+resize or delete any of them, change when it shows, or take them all away with
+one `Ctrl+Z`.
 
 Closing a recording with a trim or marks you haven't exported asks before
 throwing them away.
@@ -718,16 +747,17 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 |-----|------|--------------|
 | `P` | Pen | Drag to draw freehand |
 | `H` | Highlighter | Sweep over the text that matters and it snaps to the lines, one band per line. Its style button switches it to freehand |
-| `A` | Arrow | Drag from tail to head |
+| `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
 | `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
 | `S` | Step | Click to drop the next numbered marker |
+| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it. Click its button again to choose which |
 | `T` | Text | Click, then type into the label |
-| `C` | Callout | Drag from the thing it points to, then type |
+| `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
 | `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
 | | Pixelate | The same, in blocks |
 | | Blackout | Covers it completely: nothing underneath is left to recover |
 | | Spotlight | Dims everything except what you drag over |
-| `I` | Eyedropper | Click a pixel to copy its colour as hex |
+| `I` | Eyedropper | Click a pixel to copy its colour as hex, or Shift+click for `rgb(…)` |
 | `E` | Eraser | Click a mark to remove it |
 | `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
@@ -761,7 +791,8 @@ before adding the log.
 
 | Command | What it does |
 |---------|--------------|
-| `snipux` | Start the resident/tray instance (or forward a snip request to one already running) |
+| `snipux --grab [FILE]` | Write the whole desktop as a PNG to `FILE`, or to standard output |
+| `snipux` | Start the resident/tray instance (or open Settings in the one already running) |
 | `snipuxw` | The same, with no console window. On Windows this is what the Start Menu and Startup entries run, and what a bare `snipux` starts before giving the terminal back — so closing the terminal does not close Snipux |
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --record` | The same, with the overlay already switched to Record. This is what the record shortcut runs |
@@ -770,6 +801,7 @@ before adding the log.
 | `snipux --copy-text` | Copy text, or a QR code, from anywhere on the screen |
 | `snipux --measure` | Measure something on the screen |
 | `snipux --steps` | Start recording steps, or take one while they are being recorded |
+| `snipux --draw` | Draw over the screen, or stop drawing |
 | `snipux --quit` | Stop the Snipux that is running |
 | `snipux FILE` | Open FILE in its editor: a recording (`.mp4`, `.webm`, `.mkv`, `.mov`) in the player, an image in the review window |
 | `snipux --editor` | Open the editor window, to open or drop a screenshot or a recording into. The older `--image-editor` and `--video-editor` do the same |
@@ -891,7 +923,7 @@ mystery.
 ## Requirements
 
 - **Python 3.10+** (not needed for the Windows `.exe`)
-- **PyQt6 6.8+** and **jeepney** — installed automatically
+- **PySide6 6.8+** and **jeepney** — installed automatically
 - **`libxcb-cursor0`** on Linux (`sudo apt install libxcb-cursor0`). Qt 6.5+
   needs it to load its xcb platform plugin, and nothing else on a stock Ubuntu
   desktop pulls it in. Without it Snipux installs cleanly and then crashes on

@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QUrl, pyqtSignal
-from PyQt6.QtGui import QImage
-from PyQt6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoSink
+from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtGui import QImage
+from PySide6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoSink
 
 from ...design import tokens
 from .kept import KeptRange
+from ...i18n import tr
 
 
 class FrameSource(QObject):
@@ -26,16 +27,16 @@ class FrameSource(QObject):
     """
 
     # Once: the source is open, and its rate known.
-    loaded = pyqtSignal()
+    loaded = Signal()
     # There is something in `pending`, or never will be again (`ended`).
     # QMediaRecorder refuses everything -- record(), its settings,
     # sendVideoFrame() -- when it is touched from anywhere but the thread it
-    # lives on, and a frame is decoded on another. PyQt queues
+    # lives on, and a frame is decoded on another. Qt queues
     # `videoFrameChanged` across to `on_frame`, and that must stay so: a
     # slot run on the decoder's own thread deadlocks with the first call
     # here that waits for that thread to stop.
-    arrived = pyqtSignal()
-    failed = pyqtSignal(str)
+    arrived = Signal()
+    failed = Signal(str)
 
     # From faster than most things decode, down to what is worth the pauses.
     PLAY_RATE = 16.0
@@ -50,6 +51,7 @@ class FrameSource(QObject):
         wants: Callable[[float], bool],
         hold_at: int,
         go_on_at: int,
+        slows_down: bool = True,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -68,6 +70,8 @@ class FrameSource(QObject):
         self._stopped = False
         self._rate = self.PLAY_RATE
         self._waiting = False           # paused for what is written to catch up
+        # Whether each pause also halves the rate: see `keep_pace`.
+        self._slows_down = slows_down
 
     def open(self) -> None:
         self._sink = QVideoSink(self)
@@ -107,8 +111,11 @@ class FrameSource(QObject):
             self.player.pause()
             # It goes on delivering for a moment after that, and what it
             # delivers then is held: less of it, the less far ahead it runs.
-            self._rate = max(self.SLOWEST_RATE, self._rate / 2)
-            self.player.setPlaybackRate(self._rate)
+            # Not for a taker that wants only a few frames a second, which
+            # holds few, and would be left decoding at a crawl.
+            if self._slows_down:
+                self._rate = max(self.SLOWEST_RATE, self._rate / 2)
+                self.player.setPlaybackRate(self._rate)
         elif self._waiting and behind <= self._go_on_at:
             self._waiting = False
             self.player.play()
@@ -116,7 +123,7 @@ class FrameSource(QObject):
     # -- what the player reports -------------------------------------------
 
     def _on_error(self, *_args) -> None:
-        self.failed.emit(self.player.errorString() or "the source could not be read")
+        self.failed.emit(self.player.errorString() or tr("the source could not be read"))
 
     def _on_status(self, status) -> None:
         if self._stopped:
@@ -154,7 +161,9 @@ class FrameSource(QObject):
         if kept.is_after(position, fps):
             self._end()
             return
-        if kept.in_gap(position, fps) or not self._wants(position):
+        if kept.in_gap(position, fps) or kept.skips(position, fps):
+            return
+        if not self._wants(position):
             return
         image = frame.toImage().convertToFormat(QImage.Format.Format_RGB32)
         if image.isNull():
