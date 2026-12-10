@@ -106,12 +106,16 @@ from .saving import (
     load_recent_captures,
     load_recording_filename_pattern,
     load_recording_folder,
+    load_jpeg_quality,
     load_save_folder,
+    load_screenshot_format,
     save_filename_pattern,
     save_recent_captures,
     save_recording_filename_pattern,
     save_recording_folder,
+    save_jpeg_quality,
     save_save_folder,
+    save_screenshot_format,
 )
 from .shortcut import (
     DEFAULT_SHORTCUT,

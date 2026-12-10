@@ -219,6 +219,40 @@ class TestSaving:
         assert setup_desktop.load_save_folder(tmp_path) == tmp_path / "snips"
         assert page.told == ["save_folder"]
 
+    def test_choosing_jpeg_saves_it_and_changes_the_preview(self, tmp_path):
+        page = _page(tmp_path)
+        assert page.file_type.quality_row.isHidden()
+
+        page.file_type.format.buttons["jpg"].click()
+
+        assert setup_desktop.load_screenshot_format(tmp_path) == "jpg"
+        assert page.saving.preview.text().endswith(".jpg")
+        assert not page.file_type.quality_row.isHidden()
+
+        page.file_type.format.buttons["png"].click()
+        assert page.saving.preview.text().endswith(".png")
+        assert page.file_type.quality_row.isHidden()
+
+    def test_a_stored_jpeg_is_shown(self, tmp_path):
+        _store(tmp_path, screenshot_format="jpg", jpeg_quality=70)
+
+        page = _page(tmp_path)
+
+        assert page.file_type.format.value() == "jpg"
+        assert page.file_type.quality.value() == 70
+        assert not page.file_type.quality_row.isHidden()
+        assert page.saving.preview.text().endswith(".jpg")
+
+    def test_the_quality_is_saved_once_the_slider_rests(self, tmp_path):
+        _store(tmp_path, screenshot_format="jpg")
+        page = _page(tmp_path)
+
+        page.file_type.quality.track.setValue(60)
+        page.writer.flush()
+
+        assert setup_desktop.load_jpeg_quality(tmp_path) == 60
+        assert page.told == ["jpeg_quality"]
+
     def test_the_preview_is_a_png_path(self, tmp_path):
         page = _page(tmp_path)
 

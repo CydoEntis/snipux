@@ -38,6 +38,9 @@ use it; the commit history has the detail.
 - **Two switches in Settings → General**, both on: turn off the "Copied" and
   "Saved" notifications (errors and warnings still show), or turn off the
   daily check for updates. **Check for updates** in the tray still works.
+- **Save screenshots as JPEG.** Pick PNG or JPEG under Settings →
+  Screenshots → Saving, with a quality slider for JPEG. Anything transparent
+  comes out white in a JPEG. The clipboard is unchanged.
 - **Pin works on Hyprland.** A snip can now be kept on top of everything else
   there too.
 - **Clicks are seen on Hyprland**, so Zoom in on clicks and Record steps work

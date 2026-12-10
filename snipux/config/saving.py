@@ -31,6 +31,30 @@ def save_filename_pattern(pattern: str, config_dir: Path | None = None) -> bool:
     return store.write("filename_pattern", pattern, config_dir)
 
 
+def load_screenshot_format(config_dir: Path | None = None) -> str:
+    """The extension a screenshot is saved under, without the dot: one of
+    `tokens.FORMATS`."""
+    known = {extension for extension, _name in tokens.FORMATS}
+    return store.read_choice("screenshot_format", known, tokens.FORMATS[0][0], config_dir)
+
+
+def save_screenshot_format(extension: str, config_dir: Path | None = None) -> bool:
+    return store.write("screenshot_format", extension, config_dir)
+
+
+def load_jpeg_quality(config_dir: Path | None = None) -> int:
+    """How hard a JPEG screenshot is compressed, within `tokens.QUALITY_RANGE`."""
+    stored = store.read(config_dir).get("jpeg_quality")
+    low, high = tokens.QUALITY_RANGE
+    if type(stored) is not int or not low <= stored <= high:
+        return tokens.QUALITY_DEFAULT
+    return stored
+
+
+def save_jpeg_quality(quality: int, config_dir: Path | None = None) -> bool:
+    return store.write("jpeg_quality", int(quality), config_dir)
+
+
 def default_recording_folder() -> Path:
     """Where recordings go when nothing is stored.
 

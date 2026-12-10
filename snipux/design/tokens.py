@@ -579,8 +579,11 @@ FILENAME_TOKENS = [
 ]
 FILENAME_DEFAULT = "Screenshot from %Y-%m-%d %H-%M-%S"
 
-FORMATS = ["PNG", "JPEG", "WebP"]      # quality slider shows for the lossy two
+# What a screenshot can be saved as, `(extension, name)`; the first is the
+# default. Quality is JPEG's alone.
+FORMATS = [("png", "PNG"), ("jpg", "JPEG")]
 QUALITY_DEFAULT = 88
+QUALITY_RANGE = (50, 100)   # under 50, the words in a screenshot smear
 
 # How many of each the tray's own menus list.
 TRAY_SAVES = 5

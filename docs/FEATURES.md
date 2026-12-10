@@ -57,6 +57,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 
 - [x] `done` Copy, Save, Open (review window), with the choice remembered
 - [x] `dev` Finish with both: save the file and copy it in one go
+- [x] `dev` Save screenshots as PNG or JPEG, with a JPEG quality setting
 - [x] `done` Instant saves, filename patterns, save folder
 - [x] `done` Pin a snip on top of the screen (on Wayland, Hyprland only)
 - [x] `done` Recent captures in the tray menu

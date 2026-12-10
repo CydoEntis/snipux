@@ -45,8 +45,8 @@ each other, and is deleted shortly after the new version starts. A
 folder with `unins000.exe` in it is the installer's, and the portable exe
 writes nothing to it.
 
-A snip is written as `<name>.png.part` beside where it is going and renamed
-once it is complete (`output.write_image`), so the real name never holds
+A snip is written as `<name>.png.part` (or `<name>.jpg.part`) beside where it
+is going and renamed once it is complete (`output.write_image`), so the real name never holds
 half a picture. A `.part` file left in the save folder is a write that was
 cut off -- by a crash or a power loss -- and is safe to delete.
 
@@ -102,7 +102,12 @@ click_ring_colour           click_ring_size             shutter_sound
 last_stamp                  draw_shortcut               recording_camera
 camera_bubble_size          camera_mirror               language
 copy_on_save                check_updates               confirmations
+screenshot_format           jpeg_quality
 ```
+
+`screenshot_format` is what a screenshot is saved as: `png` (the default) or
+`jpg`. `jpeg_quality` is a whole number from 50 to 100, 88 when missing or out
+of range. Neither touches the clipboard, which is always PNG.
 
 `check_updates` and `confirmations` are both on unless stored `false`. The
 first is the daily update check only; asking from the tray is unaffected. The

@@ -1165,5 +1165,10 @@
  "Check for updates automatically": "Verificar atualizações automaticamente",
  "Notifications and updates": "Notificações e atualizações",
  "Says when a capture was copied or saved. Errors show either way.": "Avisa quando uma captura é copiada ou salva. Erros aparecem de qualquer forma.",
- "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Consulta o GitHub uma vez por dia. Desativado, “Verificar atualizações” na bandeja continua funcionando."
+ "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Consulta o GitHub uma vez por dia. Desativado, “Verificar atualizações” na bandeja continua funcionando.",
+ "Screenshot format: PNG or JPEG": "Formato da captura: PNG ou JPEG",
+ "JPEG quality": "Qualidade JPEG",
+ "Higher looks better and makes bigger files.": "Mais alta fica melhor e gera arquivos maiores.",
+ "Smaller files. Fine detail softens, and transparent areas turn white.": "Arquivos menores. Detalhes finos suavizam e áreas transparentes ficam brancas.",
+ "Every pixel kept exactly. The clipboard is always PNG.": "Cada pixel é mantido exatamente. A área de transferência é sempre PNG."
 }

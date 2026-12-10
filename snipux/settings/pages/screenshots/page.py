@@ -7,6 +7,7 @@ from ....i18n import tr
 from ... import kit
 from ...page import Page
 from . import choices
+from .filetype import FileTypeRows
 
 
 class ScreenshotsPage(Page):
@@ -20,6 +21,8 @@ class ScreenshotsPage(Page):
         tr("Shutter sound"),
         tr("Screenshot folder"),
         tr("Screenshot filename"),
+        tr("Screenshot format: PNG or JPEG"),
+        tr("JPEG quality"),
     )
 
     def build(self) -> None:
@@ -73,10 +76,11 @@ class ScreenshotsPage(Page):
         self.saving = kit.SavingBlock(
             setup_desktop.load_save_folder(self.config_dir),
             setup_desktop.load_filename_pattern(self.config_dir),
-            "png",
+            setup_desktop.load_screenshot_format(self.config_dir),
             dialog_title=tr("Save snips to"),
         )
         self.bind_saving(self.saving, "save_folder", "filename_pattern")
+        self.file_type = FileTypeRows(self, self.saving)
         return self.saving
 
     def _show_finish_row(self) -> None:

@@ -1149,5 +1149,10 @@
  "Check for updates automatically": "自动检查更新",
  "Notifications and updates": "通知和更新",
  "Says when a capture was copied or saved. Errors show either way.": "截图或录屏复制、保存后提示。错误始终会显示。",
- "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "每天向 GitHub 查询一次。关闭后，托盘中的“检查更新”仍然可用。"
+ "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "每天向 GitHub 查询一次。关闭后，托盘中的“检查更新”仍然可用。",
+ "Screenshot format: PNG or JPEG": "截图格式：PNG 或 JPEG",
+ "JPEG quality": "JPEG 质量",
+ "Higher looks better and makes bigger files.": "越高画质越好，文件越大。",
+ "Smaller files. Fine detail softens, and transparent areas turn white.": "文件更小。细节会略微模糊，透明区域变为白色。",
+ "Every pixel kept exactly. The clipboard is always PNG.": "完整保留每个像素。剪贴板始终为 PNG。"
 }

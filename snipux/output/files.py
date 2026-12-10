@@ -5,11 +5,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtGui import QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPainter
 
 from .. import setup_desktop
 from ..design import tokens
 from ..i18n import tr
+
+JPEG_SUFFIXES = (".jpg", ".jpeg", ".jfif")
 
 
 def display_path(path: Path | None) -> str:
@@ -38,8 +41,9 @@ def save_image(
     *,
     pattern: str | None = None,
 ) -> Path:
-    """Write `image` as a PNG into `directory` (or `~/Pictures` by default)
-    under the filename pattern from Settings, and return the path written.
+    """Write `image` into `directory` (or `~/Pictures` by default) under the
+    filename pattern from Settings, in the format chosen there, and return
+    the path written.
 
     The directory is created if it doesn't exist — "save without naming it"
     implies this must not fail just because `~/Pictures` isn't there yet on
@@ -53,7 +57,7 @@ def save_image(
     a user's own may not count at all, so two saves could land on one name
     and the second silently replaced the first; a later one gets " (2)".
     """
-    path = _unused_path(directory, pattern)
+    path = _unused_path(directory, pattern, setup_desktop.load_screenshot_format())
     write_image(image, path)
     return path
 
@@ -106,8 +110,30 @@ def _unused_path(
     return path
 
 
+def on_white(image: QImage) -> QImage:
+    """`image` with white wherever there is nothing of it, for a format that
+    cannot leave that out: Qt's own answer is black."""
+    if not image.hasAlphaChannel():
+        return image
+    opaque = QImage(image.size(), QImage.Format.Format_RGB32)
+    opaque.fill(Qt.GlobalColor.white)
+    painter = QPainter(opaque)
+    painter.drawImage(opaque.rect(), image)
+    painter.end()
+    return opaque
+
+
+def _encode(image: QImage, target: Path, suffix: str) -> bool:
+    """`image` into `target`, as a JPEG where `suffix` says so and a PNG
+    otherwise."""
+    if suffix.lower() in JPEG_SUFFIXES:
+        return on_white(image).save(str(target), "JPEG", setup_desktop.load_jpeg_quality())
+    return image.save(str(target), "PNG")
+
+
 def write_image(image: QImage, path: Path) -> None:
-    """Write `image` to `path` as a PNG, whole or not at all.
+    """Write `image` to `path` in the format its name asks for, whole or not
+    at all.
 
     Encoded under a temporary name beside it and renamed once complete, so
     the real name never holds half a picture: quitting, a crash or a full
@@ -125,7 +151,7 @@ def write_image(image: QImage, path: Path) -> None:
         # Recent list. Raising is what gives the caller something to tell
         # the user -- `review` already checks the same boolean for its
         # own writes.
-        if not image.save(str(part), "PNG"):
+        if not _encode(image, part, path.suffix):
             raise OSError(tr("could not write {path}", path=path))
         os.replace(part, path)
     except OSError:

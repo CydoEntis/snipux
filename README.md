@@ -777,7 +777,7 @@ undo/redo always work regardless.
 
 | | Folder | Default filename |
 |---|---|---|
-| Snips | `~/Pictures/snipux` | `Screenshot from YYYY-MM-DD HH-MM-SS.png` |
+| Snips | `~/Pictures/snipux` | `Screenshot from YYYY-MM-DD HH-MM-SS.png` (or `.jpg`) |
 | Recordings | `~/Videos/snipux` | `Recording from YYYY-MM-DD HH-MM-SS.webm` |
 
 Both directories are created if they don't exist yet, and a toast confirms the

@@ -16,7 +16,14 @@ from .clipboard import (
     copy_text_to_clipboard,
     recopy,
 )
-from .files import _promised_paths, _unused_path, display_path, save_image
+from .files import (
+    JPEG_SUFFIXES,
+    _promised_paths,
+    _unused_path,
+    display_path,
+    on_white,
+    save_image,
+)
 from .history import (
     CopiedItem,
     _copy_history,
