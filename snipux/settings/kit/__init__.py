@@ -8,6 +8,7 @@ Every control that holds a value has `value()`, `set_value()` and a
 from . import palette
 from .buttons import Button, Chip, IconButton, LinkButton
 from .card import Card
+from .corners import CornerPicker
 from .fields import Dropdown, Slider, TextField
 from .flow import Flow, FlowLayout
 from .focus import KeyboardFocus, paint_ring
@@ -34,7 +35,8 @@ from .text import (
 from .toggle import Toggle
 
 __all__ = [
-    "Badge", "Button", "Card", "Chip", "ChoiceButton", "Dropdown", "Flow", "FlowLayout",
+    "Badge", "Button", "Card", "Chip", "ChoiceButton",
+    "CornerPicker", "Dropdown", "Flow", "FlowLayout",
     "IconButton", "KeyCombo", "KeyboardFocus", "Keycap", "LinkButton", "OptionList",
     "PictureCards", "SavingBlock", "SectionHeading", "Segmented", "SettingRow", "Slider",
     "Swatches", "Tag", "TextField", "Toggle", "ToggleRow", "code", "description",

@@ -35,6 +35,22 @@ def save_confirmations(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("confirmations", bool(enabled), config_dir)
 
 
+# Where on the monitor the result card goes, the default first.
+CARD_CORNERS = (
+    "bottom_right", "bottom_left", "top_right", "top_left", "bottom_centre", "top_centre",
+)
+
+
+def load_card_corner(config_dir: Path | None = None) -> str:
+    """Which of `CARD_CORNERS` the card that confirms a capture shows in."""
+    stored = store.read(config_dir).get("card_corner")
+    return stored if stored in CARD_CORNERS else CARD_CORNERS[0]
+
+
+def save_card_corner(corner: str, config_dir: Path | None = None) -> bool:
+    return store.write("card_corner", corner, config_dir)
+
+
 def load_editor_sidebar(config_dir: Path | None = None) -> bool:
     """Whether the editor window shows its list of files. On unless the
     user has hidden it."""

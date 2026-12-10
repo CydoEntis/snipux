@@ -7,12 +7,13 @@ it closes as the toast goes up.
 
 from __future__ import annotations
 
+import datetime
 from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QRectF, Qt, QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QImage
 
 from snipux import history, output, platform, setup_desktop
 from snipux.app.editors import EditorWindows
@@ -43,11 +44,13 @@ class SnipAnnouncement:
         self._cards = cards
 
     def show(
-        self, image: QImage, path: Path | None, copied: bool, near: QRectF | None = None
+        self, image: QImage, path: Path | None, copied: bool,
+        near: QRectF | None = None, window: str = "",
     ) -> None:
         """`path` is None for a snip that only went to the clipboard, and
         `copied` says a saved one went there as well. `near` is where on the
-        desktop it was taken from."""
+        desktop it was taken from, and `window` the title of the window it was
+        of."""
         # A saved snip is read back from its file. One that is only copied is
         # held here for as long as its buttons work, in a copy of its own:
         # the overlay's image is backed by buffers that go when it does.
@@ -56,13 +59,19 @@ class SnipAnnouncement:
         if self._cards is None or not self._cards.available():
             notify()
             return
-        self._show_card(self._card(_thumbnail(image), kept, path), near, notify)
+        if path is None:
+            content = self._copied_card(_thumbnail(image), kept, window)
+        else:
+            content = self._saved_card(_thumbnail(image), image.size(), path, copied)
+        self._show_card(content, near, notify)
 
     def show_opened(self, image: QImage, near: QRectF | None = None) -> None:
         """A snip that went straight to Edit. The window says so too, which is
         why there is no notification for it."""
         if self._cards is not None and self._cards.available():
-            content = CardContent(tr("Opened in Edit"), _thumbnail(image))
+            content = CardContent(
+                tr("Opened in Edit"), _thumbnail(image), detail=_pixels(image.size())
+            )
             self._show_card(content, near, lambda: None)
 
     def _show_card(
@@ -77,39 +86,65 @@ class SnipAnnouncement:
 
         QTimer.singleShot(0, show)
 
-    def _card(self, picture: QImage, kept: QImage | None, path: Path | None) -> CardContent:
-        edit = CardAction("edit", tr("Edit"), partial(self._edit_from_card, kept, path))
-        if path is None:
-            first = CardAction("save", tr("Save a copy"), partial(self._save_from_card, kept))
-            title, on_open = tr("Copied"), partial(self._editors.open_picture, kept)
-        else:
-            first = CardAction("copy", tr("Copy"), partial(self._copy_from_card, path))
-            title, on_open = tr("Saved"), partial(self._saves.open, path)
-        return CardContent(title, picture, actions=(first, edit), on_open=on_open)
+    def _copied_card(self, picture: QImage, kept: QImage, window: str) -> CardContent:
+        title = tr("Copied to clipboard")
+        edit = partial(self._edit, kept, None)
+        item = output.CopiedItem("image", kept, datetime.datetime.now())
+        return CardContent(
+            title,
+            picture,
+            detail=" · ".join(filter(None, (_pixels(kept.size()), window))),
+            actions=(
+                CardAction("save", tr("Save"), partial(self._save_from_card, kept)),
+                CardAction("edit", tr("Edit"), partial(_then_close, edit)),
+            ),
+            on_open=edit,
+            drag=partial(history.drag_out, item),
+            spoken=_spoken(title, kept.size()),
+        )
 
-    def _edit_from_card(
-        self, image: QImage | None, path: Path | None, card: ResultCard
-    ) -> None:
-        self._edit(image, path)
-        card.done(tr("Opened in Edit"))
+    def _saved_card(
+        self, picture: QImage, size: QSize, path: Path, copied: bool
+    ) -> CardContent:
+        """A copied one has its folder to offer; one that was only saved has
+        yet to be copied."""
+        title = tr("Copied and saved") if copied else tr("Saved")
+        edit = partial(self._edit, None, path)
+        if copied:
+            first = CardAction("folder", tr("Open folder"), partial(_open_folder, path))
+        else:
+            first = CardAction(
+                "copy", tr("Copy"), partial(self._copy_from_card, picture, path)
+            )
+        return CardContent(
+            title,
+            picture,
+            detail=_from_home(path),
+            actions=(first, CardAction("edit", tr("Edit"), partial(_then_close, edit))),
+            on_open=edit,
+            drag=partial(history.drag_out, path),
+            spoken=_spoken(title, size),
+        )
 
     def _save_from_card(self, image: QImage, card: ResultCard) -> None:
         def saved(path: Path | None) -> None:
             if path is None:
                 card.close()
             else:
-                card.done(tr("Saved"))
+                card.show_content(
+                    self._saved_card(_thumbnail(image), image.size(), path, True)
+                )
 
         self._save(image, saved)
 
-    def _copy_from_card(self, path: Path, card: ResultCard) -> None:
+    def _copy_from_card(self, picture: QImage, path: Path, card: ResultCard) -> None:
         image = QImage(str(path))
         if image.isNull():
             self._notices.say(gone(path))
             card.close()
             return
         output.copy_image_to_clipboard(image, saved_as=path)
-        card.done(tr("Copied"))
+        card.show_content(self._saved_card(picture, image.size(), path, True))
 
     def _notification(
         self, image: QImage, path: Path | None, copied: bool
@@ -168,6 +203,35 @@ class SnipAnnouncement:
             written(None, problem)
 
 
+def _then_close(do: Callable[[], None], card: ResultCard) -> None:
+    do()
+    card.close()
+
+
+def _open_folder(path: Path, card: ResultCard) -> None:
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
+    card.close()
+
+
+def _pixels(size: QSize) -> str:
+    """Physical pixels, which is what the picture is."""
+    return f"{size.width()} × {size.height()}"
+
+
+def _spoken(title: str, size: QSize) -> str:
+    return tr(
+        "{title}, {width} by {height}",
+        title=title, width=size.width(), height=size.height(),
+    )
+
+
+def _from_home(path: Path) -> str:
+    try:
+        return f"~/{path.relative_to(Path.home()).as_posix()}"
+    except ValueError:
+        return str(path)
+
+
 def _title(path: Path | None, copied: bool) -> str:
     if path is None:
         return tr("Screenshot copied")
@@ -175,8 +239,7 @@ def _title(path: Path | None, copied: bool) -> str:
 
 
 def _detail(image: QImage, path: Path | None) -> str:
-    """Physical pixels, which is what the picture is."""
-    size = f"{image.width()} × {image.height()}"
+    size = _pixels(image.size())
     if path is None:
         return size
     try:

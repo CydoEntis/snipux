@@ -60,8 +60,13 @@ use it; the commit history has the detail.
 - **Record your voice and the computer's sound together** with GPU Screen
   Recorder, as used on Hyprland.
 - **A card in the corner replaces the notification** after a screenshot or
-  recording: a thumbnail with Copy, Save and Edit, gone after a few seconds.
+  recording. It says what happened and what was captured, over a thumbnail you
+  can click to edit or drag into another app. **Save** and **Edit** sit under a
+  screenshot, **Copy file** and **Open folder** under a recording. It stays five
+  seconds, longer while the pointer is on it, and up to three stack up.
   GNOME on Wayland keeps the notification.
+- **Choose where that card shows**, in Settings → General: any corner, or the
+  middle of the top or bottom.
 - The review window is now called **Edit** everywhere.
 - **Settings has been redesigned.** Six sections (General, Shortcuts,
   Screenshots, Recording, Markup, Privacy), a search box that finds any

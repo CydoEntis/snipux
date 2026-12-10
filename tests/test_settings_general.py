@@ -192,3 +192,27 @@ class TestNotificationsAndUpdates:
         assert getattr(setup_desktop, f"load_{row}")(tmp_path) is False
         assert page.saved == [row]
         assert getattr(build(), row).value() is False
+
+
+def test_the_card_corner_is_picked_and_saved(build, tmp_path):
+    page = build()
+    assert page.corner.value() == "bottom_right"
+
+    page.corner.buttons["top_centre"].click()
+
+    assert setup_desktop.load_card_corner(tmp_path) == "top_centre"
+    assert "Top centre" in page.card_corner.description.text()
+
+
+def test_the_corner_is_greyed_with_the_notifications_off(build):
+    page = build()
+
+    page.confirmations.toggle.click()
+
+    assert not page.card_corner.isEnabled()
+
+
+def test_there_is_no_corner_to_pick_where_there_is_no_card(build, monkeypatch):
+    monkeypatch.setattr(platform.current, "shows_result_card", lambda: False)
+
+    assert build().card_corner.isHidden()

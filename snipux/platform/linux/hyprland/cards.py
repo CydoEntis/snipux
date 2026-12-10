@@ -1,4 +1,4 @@
-"""The result card: floating in a corner, never given the keyboard."""
+"""The result cards' window: floating in a corner, never given the keyboard."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def _rule_code(screen, rect: QRect, title: str) -> str:
         f"move = {{ {rect.x() - geometry.x()}, {rect.y() - geometry.y()} }}, "
         f"size = {{ {rect.width()}, {rect.height()} }}"
     )
-    # One rule, replaced each time: there is only ever one card.
+    # One rule, replaced each time: there is only ever one such window.
     return (
         "if _G.snipux_card then "
         "pcall(function() _G.snipux_card:set_enabled(false) end) end\n"
