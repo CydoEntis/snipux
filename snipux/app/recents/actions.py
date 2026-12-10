@@ -70,7 +70,7 @@ class EntryActions:
 
     def _copy_made(self, picture: QImage) -> None:
         output.copy_image_to_clipboard(picture)
-        self._notices.say(tr("Copied to clipboard"))
+        self._notices.confirm(tr("Copied to clipboard"))
 
     def _copy(self, entry: Entry) -> bool:
         """A copy goes back as it was; a saved file as its picture, or as the
@@ -84,7 +84,7 @@ class EntryActions:
                 output.copy_file_to_clipboard(entry)
             else:
                 output.copy_image_to_clipboard(image)
-        self._notices.say(tr("Copied to clipboard"))
+        self._notices.confirm(tr("Copied to clipboard"))
         return True
 
     def _edit(self, entry: Entry) -> bool:
@@ -117,7 +117,7 @@ class EntryActions:
             self._notices.warn(tr("Could not save: {problem}", problem=error))
             return
         self._saves.add(path)
-        self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"))
+        self._notices.confirm(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"))
 
     def _show_in_folder(self, entry: Entry) -> bool:
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(_file(entry).parent)))

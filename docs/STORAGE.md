@@ -101,8 +101,13 @@ steps_shortcut              recording_clicks            recording_keys
 click_ring_colour           click_ring_size             shutter_sound
 last_stamp                  draw_shortcut               recording_camera
 camera_bubble_size          camera_mirror               language
-copy_on_save
+copy_on_save                check_updates               confirmations
 ```
+
+`check_updates` and `confirmations` are both on unless stored `false`. The
+first is the daily update check only; asking from the tray is unaffected. The
+second is the "Copied" and "Saved" notifications; errors and warnings are
+shown either way.
 
 `copy_on_save` is Settings' "Finish with: Both": `true` means a snip that is
 saved is copied to the clipboard as well. It sits beside `after_capture` and

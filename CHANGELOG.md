@@ -35,6 +35,9 @@ use it; the commit history has the detail.
   Screenshots) and a snip is saved to your folder and put on the clipboard,
   with one notification for the two. Copy on the bar and Ctrl+C still only
   copy.
+- **Two switches in Settings → General**, both on: turn off the "Copied" and
+  "Saved" notifications (errors and warnings still show), or turn off the
+  daily check for updates. **Check for updates** in the tray still works.
 - **Pin works on Hyprland.** A snip can now be kept on top of everything else
   there too.
 - **Clicks are seen on Hyprland**, so Zoom in on clicks and Record steps work

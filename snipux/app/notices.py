@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QSystemTrayIcon
 
-from snipux import log, platform
+from snipux import log, platform, setup_desktop
 from snipux.app.tray.artwork import load_app_icon
 from snipux.app.tray.icon import TrayIcon
 
@@ -25,6 +25,12 @@ class Notices:
         """Tell the user how something they asked for went. `picture` is
         what it was about, shown beside the words where there is a tray."""
         self.notify(message, picture=picture)
+
+    def confirm(self, message: str, picture: QImage | None = None) -> None:
+        """Say that something was copied or saved, which Settings can switch
+        off. Anything that went wrong is `say` or `warn`."""
+        if setup_desktop.load_confirmations():
+            self.say(message, picture)
 
     def warn(self, message: str) -> None:
         self.notify(message, warning=True)

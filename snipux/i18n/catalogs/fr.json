@@ -1160,5 +1160,10 @@
  "Both": "Les deux",
  "Enter or Save copies the snip and saves it too.": "Entrée ou Enregistrer copie la capture et l’enregistre aussi.",
  "Snipux could not check this snip for sensitive text: {reason}.\n\nNothing in it has been hidden. Copy and save it anyway?": "Snipux n'a pas pu rechercher de texte sensible dans cette capture : {reason}.\n\nRien n'y a été masqué. La copier et l’enregistrer quand même ?",
- "Copied and saved to {file}": "Copié et enregistré dans {file}"
+ "Copied and saved to {file}": "Copié et enregistré dans {file}",
+ "Copied and Saved notifications": "Notifications de copie et d’enregistrement",
+ "Check for updates automatically": "Rechercher les mises à jour automatiquement",
+ "Notifications and updates": "Notifications et mises à jour",
+ "Says when a capture was copied or saved. Errors show either way.": "Signale qu’une capture a été copiée ou enregistrée. Les erreurs s’affichent toujours.",
+ "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Interroge GitHub une fois par jour. Désactivé, « Rechercher des mises à jour » dans la zone de notification fonctionne toujours."
 }

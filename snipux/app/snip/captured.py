@@ -109,14 +109,14 @@ class CapturedSnips:
         that go", and a full path elides to uselessness in a balloon.
         """
         if path is None:
-            self._notices.say(tr("Copied to clipboard"), image)
+            self._notices.confirm(tr("Copied to clipboard"), image)
             return
         file = f"{path.parent.name}/{path.name}"
         said = (
             tr("Copied and saved to {file}", file=file) if copied
             else tr("Saved to {file}", file=file)
         )
-        self._notices.say(said, image)
+        self._notices.confirm(said, image)
 
 
 def _wants_review(outcome: str | None) -> bool:

@@ -25,6 +25,16 @@ def save_hints_enabled(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("hints_enabled", bool(enabled), config_dir)
 
 
+def load_confirmations(config_dir: Path | None = None) -> bool:
+    """Whether "Copied" and "Saved" are said in a notification. On unless
+    switched off. Errors and warnings are said either way."""
+    return store.read(config_dir).get("confirmations") is not False
+
+
+def save_confirmations(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("confirmations", bool(enabled), config_dir)
+
+
 def load_editor_sidebar(config_dir: Path | None = None) -> bool:
     """Whether the editor window shows its list of files. On unless the
     user has hidden it."""

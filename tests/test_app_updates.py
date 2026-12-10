@@ -555,6 +555,29 @@ class TestTheDailyCheck:
 
         assert self.tidied == [None]
 
+    def test_switched_off_it_asks_nobody(self, make_controller, monkeypatch):
+        controller, _said = self._controller(make_controller, monkeypatch)
+        self._checked_on(monkeypatch, "2020-01-01")
+        started = self._never_reaches_the_network(monkeypatch)
+        monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
+
+        assert controller.update_checker.check_daily() is False
+
+        assert started == []
+        # Tidying up is not a request.
+        assert self.tidied == [None]
+
+    def test_switched_off_asking_from_the_tray_still_works(
+        self, make_controller, monkeypatch
+    ):
+        controller, _said = self._controller(make_controller, monkeypatch)
+        started = self._never_reaches_the_network(monkeypatch)
+        monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
+
+        controller.update_checker.check()
+
+        assert started
+
     def test_a_second_launch_the_same_day_does_not(self, make_controller, monkeypatch):
         controller, _said = self._controller(make_controller, monkeypatch)
         self._checked_on(monkeypatch, datetime.date.today().isoformat())

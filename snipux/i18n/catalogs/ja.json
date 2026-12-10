@@ -1144,5 +1144,10 @@
  "Both": "両方",
  "Enter or Save copies the snip and saves it too.": "Enter か「保存」で、切り取り画像をコピーして保存もします。",
  "Snipux could not check this snip for sensitive text: {reason}.\n\nNothing in it has been hidden. Copy and save it anyway?": "Snipux はこの切り取り画像の機密情報を確認できませんでした: {reason}。\n\n何も隠されていません。このままコピーして保存しますか?",
- "Copied and saved to {file}": "コピーして {file} に保存しました"
+ "Copied and saved to {file}": "コピーして {file} に保存しました",
+ "Copied and Saved notifications": "コピー・保存の通知",
+ "Check for updates automatically": "更新を自動で確認",
+ "Notifications and updates": "通知と更新",
+ "Says when a capture was copied or saved. Errors show either way.": "キャプチャをコピーまたは保存したら知らせます。エラーは常に表示されます。",
+ "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "1 日 1 回 GitHub に確認します。オフでも、トレイの「更新を確認」は使えます。"
 }

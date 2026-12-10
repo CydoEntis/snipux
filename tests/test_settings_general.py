@@ -179,3 +179,16 @@ class TestAppearance:
 
         assert setup_desktop.load_language(tmp_path) == "de"
         assert page.saved == ["language"]
+
+
+class TestNotificationsAndUpdates:
+    @pytest.mark.parametrize("row", ["confirmations", "check_updates"])
+    def test_on_until_switched_off(self, build, tmp_path, row):
+        page = build()
+        assert getattr(page, row).value() is True
+
+        getattr(page, row).toggle.click()
+
+        assert getattr(setup_desktop, f"load_{row}")(tmp_path) is False
+        assert page.saved == [row]
+        assert getattr(build(), row).value() is False

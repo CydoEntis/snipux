@@ -338,6 +338,13 @@ class TestWhereItGoes:
         assert controller.said == [f"Copied and saved to {tmp_path.name}/{saved.name}"]
         assert len(controller.copied) == 1
 
+    def test_with_confirmations_off_nothing_is_said(self, controller, tmp_path, monkeypatch):
+        monkeypatch.setattr(setup_desktop, "load_confirmations", lambda cd=None: False)
+        monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda cd=None: False)
+        self.deliver(controller, "instant")
+        until(lambda: controller.copied)
+        assert controller.said == []
+
     def test_review_saves_and_opens_it(self, controller, tmp_path):
         self.deliver(controller, "review")
         until(lambda: controller.editors.window is not None)

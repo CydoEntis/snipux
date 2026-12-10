@@ -93,7 +93,7 @@ class RecordingLander:
         if reason is not None:
             self._notices.say(f"{reason} " + tr("Saved to {file}", file=destination))
         else:
-            self._notices.say(tr("Recording saved to {file}", file=destination))
+            self._notices.confirm(tr("Recording saved to {file}", file=destination))
 
     def report_failed(self, what: str, exc: object, path: Path) -> None:
         """Say a recording went wrong and where what there is of it is now.
@@ -136,5 +136,8 @@ class RecordingLander:
         # which of those will work -- it is what produced "looks like its
         # in my clip board but its hard to know that".
         copied = design.tokens.DESTINATION_WORDING["instant"]["record"][2]
-        self._notices.say(f"{copied}." if reason is None else f"{reason} {copied}.")
+        if reason is None:
+            self._notices.confirm(f"{copied}.")
+        else:
+            self._notices.say(f"{reason} {copied}.")
         return path

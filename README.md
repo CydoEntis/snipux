@@ -388,7 +388,9 @@ on put back if the new one does not start; on Linux it is the AppImage,
 replaced where it is, with the version you were on kept beside it as `Snipux.AppImage.<version>.bak`.
 
 Nothing installs itself. The check can only put a sentence in the tray; every
-update is a click.
+update is a click. To stop the daily check altogether, turn off **Check for
+updates automatically** in Settings → General; **Check for updates** in the
+tray still works.
 
 Where that one click is not possible, it tells you what is: `snipux --update`
 for a pip install, `pipx upgrade snipux` for a pipx one, and the file to

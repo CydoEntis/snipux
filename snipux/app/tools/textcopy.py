@@ -66,7 +66,7 @@ class TextCopy:
         if text:
             output.copy_text_to_clipboard(text)
             self._screen.close()
-            self._notices.say(tr("Copied: {text}", text=_shortened(text)))
+            self._notices.confirm(tr("Copied: {text}", text=_shortened(text)))
         else:
             desk.say(_why_not(error))
 

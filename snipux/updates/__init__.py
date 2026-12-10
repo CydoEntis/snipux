@@ -11,7 +11,8 @@ release that publishes no digest for the file is not installed from here at
 all -- see `Release.sha256`.
 
 The check happens at most once a day, on the first launch after that day
-turns over, and otherwise when someone picks it from the tray. It used to
+turns over -- unless Settings has switched that off -- and otherwise when
+someone picks it from the tray. It used to
 happen only when asked, on the reasoning that a screenshot tool phoning
 home unasked is one people stop trusting. That reasoning is about sending
 something; this sends nothing but the request, and the alternative was a

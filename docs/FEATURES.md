@@ -121,6 +121,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       again from the tray or Settings
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`
+- [x] `dev` Settings to turn off the daily update check, and the "Copied" and
+      "Saved" notifications (errors still show)
 - [x] `done` Crash log instead of a silent exit
 - [ ] `dev` Report a problem (tray and Settings): a prefilled GitHub issue opened in
       the browser, crash log only if the user says yes; snipux sends nothing

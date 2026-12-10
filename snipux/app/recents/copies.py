@@ -39,7 +39,7 @@ class RecentCopies:
         if item.kind == "file" and not self.still_there(item.value):
             return
         output.recopy(item)
-        self._notices.say(tr("Copied to clipboard"))
+        self._notices.confirm(tr("Copied to clipboard"))
 
 
 def label(item) -> str:

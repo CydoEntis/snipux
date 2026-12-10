@@ -1160,5 +1160,10 @@
  "Both": "Ambos",
  "Enter or Save copies the snip and saves it too.": "Intro o Guardar copian el recorte y además lo guardan.",
  "Snipux could not check this snip for sensitive text: {reason}.\n\nNothing in it has been hidden. Copy and save it anyway?": "Snipux no pudo buscar texto sensible en este recorte: {reason}.\n\nNo se ocultó nada. ¿Copiarlo y guardarlo de todos modos?",
- "Copied and saved to {file}": "Copiado y guardado en {file}"
+ "Copied and saved to {file}": "Copiado y guardado en {file}",
+ "Copied and Saved notifications": "Avisos de copiado y guardado",
+ "Check for updates automatically": "Buscar actualizaciones automáticamente",
+ "Notifications and updates": "Avisos y actualizaciones",
+ "Says when a capture was copied or saved. Errors show either way.": "Avisa cuando una captura se copia o se guarda. Los errores se muestran siempre.",
+ "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Consulta GitHub una vez al día. Desactivado, «Buscar actualizaciones» de la bandeja sigue funcionando."
 }

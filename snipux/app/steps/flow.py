@@ -156,10 +156,10 @@ class StepsFlow:
 
     def _on_copied(self, picture) -> None:
         output.copy_image_to_clipboard(picture)
-        self._notices.say(tr("Copied to clipboard"))
+        self._notices.confirm(tr("Copied to clipboard"))
 
     def _on_saved(self, path) -> None:
-        self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"))
+        self._notices.confirm(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"))
 
     def _forget(self, window: GuideWindow) -> None:
         if window in self.windows:
