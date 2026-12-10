@@ -18,21 +18,24 @@ from . import icons, motion, style, tooltip
 
 _TONES = {
     "go": ("accent", "accent_hover", "accent_ink"),
-    "stop": ("stop", "stop_hover", "icon_hover"),
+    "stop": ("stop", "stop_hover", "on_stop"),
 }
 _PAD_H = 10             # round a label
 _PART_GAP = 7           # between a glyph, its label and its chevron
-_CHEVRON = 10
+_CHEVRON = 12
+_DIVIDER_INSET = 8
 
 
 class RailButton(QAbstractButton):
-    """An icon button, 32px square unless it has a label or a chevron.
+    """An icon button, 34px square unless it has a label or a chevron.
 
-    `menu` puts the 7px corner triangle on it: it brightens on hover and turns
-    the accent colour while `set_open(True)`. `chevron`, "up" or "down", draws
-    an arrow that turns over while open. `tone` is "plain", "go" (the accent
-    fill) or "stop" (red). `corners` is which side is rounded, for the two
-    halves of a split button: "all", "left" or "right".
+    `menu` puts the small corner triangle on it, for a button with options.
+    `chevron`, "up" or "down", draws an arrow that turns over while open.
+    `tone` is "plain", "go" (the accent fill) or "stop" (red). `corners` is
+    which side is rounded, for the two halves of a split button: "all",
+    "left" or "right"; the right half draws the line between them.
+
+    On, or with its menu up, a plain button shows its glyph in the accent.
 
     The tooltip is the design's own (`tooltip`), never Qt's.
     """
@@ -53,6 +56,7 @@ class RailButton(QAbstractButton):
         size: int = style.Metric.BUTTON,
         width: int | None = None,
         corners: str = "all",
+        icon_size: int = style.Metric.ICON,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
@@ -66,6 +70,9 @@ class RailButton(QAbstractButton):
         self._size = size
         self._width = width
         self._corners = corners
+        self._icon_size = icon_size
+        self._off = False
+        self.badge = ""
         self._on = False
         self._open = False
         self._hover = 0.0
@@ -97,6 +104,20 @@ class RailButton(QAbstractButton):
     @property
     def has_menu(self) -> bool:
         return self._has_menu
+
+    @property
+    def is_off(self) -> bool:
+        return self._off
+
+    def set_off(self, off: bool) -> None:
+        """A device that is off: its glyph is greyed, and still pressed."""
+        self._off = bool(off)
+        self.update()
+
+    def set_badge(self, text: str) -> None:
+        """A few characters in a dot at the top right, or "" for none."""
+        self.badge = text
+        self.update()
 
     def set_icon(self, icon: str | None, colour: QColor | None = None) -> None:
         self._icon, self.icon_colour = icon, colour
@@ -132,7 +153,7 @@ class RailButton(QAbstractButton):
             return QSize(self._size, self._size)
         wide = QFontMetricsF(self._label_font()).horizontalAdvance(self._label)
         if self._icon:
-            wide += style.Metric.ICON + _PART_GAP
+            wide += self._icon_size + _PART_GAP
         if self._chevron:
             wide += _CHEVRON + _PART_GAP
         return QSize(max(self._size, round(wide) + 2 * _PAD_H), self._size)
@@ -179,11 +200,15 @@ class RailButton(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self.isEnabled():
-            painter.setOpacity(0.3)
+            painter.setOpacity(style.Metric.DISABLED_OPACITY)
         self._paint_ground(painter)
         self.paint_content(painter, QRectF(self.rect()), self.content_colour())
+        if self._tone in _TONES and self._corners == "right":
+            self._paint_divider(painter)
         if self._has_menu:
             self._paint_triangle(painter)
+        if self.badge:
+            self._paint_badge(painter)
         painter.end()
 
     def content_colour(self) -> QColor:
@@ -191,15 +216,18 @@ class RailButton(QAbstractButton):
             return self.icon_colour
         if self._tone in _TONES:
             return style.colour(_TONES[self._tone][2])
-        lit = self.isEnabled() and (self._on or self._open or self._hover > 0.5)
-        return style.colour("icon_hover" if lit else "icon")
+        if self.isEnabled() and (self._on or self._open):
+            return style.colour("accent")
+        if self.isEnabled() and self._hover > 0.5:
+            return style.colour("icon_hover")
+        return style.colour("off" if self._off else "icon")
 
     def paint_content(self, painter: QPainter, rect: QRectF, colour: QColor) -> None:
         """The glyph, the label and the chevron, centred. A subclass with
         something else to show overrides this."""
         parts = []
         if self._icon:
-            side = style.Metric.ICON
+            side = self._icon_size
             parts.append((side, lambda x: icons.paint(
                 painter, self._icon, colour,
                 QRectF(x, rect.center().y() - side / 2, side, side),
@@ -233,12 +261,12 @@ class RailButton(QAbstractButton):
         painter.translate(x + _CHEVRON / 2, rect.center().y())
         painter.rotate(180 * turned)
         path = QPainterPath()
-        point = -1.5 if self._chevron == "up" else 1.5
-        path.moveTo(QPointF(-3, -point))
+        point = -1.75 if self._chevron == "up" else 1.75
+        path.moveTo(QPointF(-3.5, -point))
         path.lineTo(QPointF(0, point))
-        path.lineTo(QPointF(3, -point))
-        if self._open and self._tone == "plain":
-            colour = style.colour("accent")
+        path.lineTo(QPointF(3.5, -point))
+        if self._tone == "plain":
+            colour = style.colour("chevron")
         pen = QPen(colour, 1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         painter.setPen(pen)
@@ -249,7 +277,7 @@ class RailButton(QAbstractButton):
     def _paint_ground(self, painter: QPainter) -> None:
         if self._tone in _TONES:
             base, hover = (style.colour(name) for name in _TONES[self._tone][:2])
-            fill = _mixed(base, hover, self._hover)
+            fill = _mixed(base, hover, 1.0 if self._open else self._hover)
         elif self._on or self._open:
             fill = style.colour("button_on")
         else:
@@ -260,7 +288,8 @@ class RailButton(QAbstractButton):
         painter.drawPath(self._ground_path())
 
     def _ground_path(self) -> QPainterPath:
-        radius = style.Metric.BUTTON_RADIUS
+        toned = self._tone in _TONES
+        radius = style.Metric.PILL_RADIUS if toned else style.Metric.BUTTON_RADIUS
         rect = QRectF(self.rect())
         path = QPainterPath()
         path.addRoundedRect(rect, radius, radius)
@@ -275,12 +304,15 @@ class RailButton(QAbstractButton):
         flat.addRect(square)
         return path.united(flat)
 
+    def _paint_divider(self, painter: QPainter) -> None:
+        line = style.colour("accent_ink")
+        line.setAlphaF(0.25)
+        painter.fillRect(QRectF(0, _DIVIDER_INSET, 1, self.height() - 2 * _DIVIDER_INSET), line)
+
     def _paint_triangle(self, painter: QPainter) -> None:
-        if self._open:
-            fill = style.colour("accent")
-        else:
-            lit = self._on or self._hover > 0.5
-            fill = style.colour("triangle_lit" if lit else "triangle")
+        fill = QColor(self.content_colour())
+        lit = self._on or self._open or self._hover > 0.5
+        fill.setAlphaF(0.9 if lit else 0.45)
         leg, inset = style.Metric.TRIANGLE, style.Metric.TRIANGLE_INSET
         right, bottom = self.width() - inset, self.height() - inset
         path = QPainterPath()
@@ -289,6 +321,17 @@ class RailButton(QAbstractButton):
         path.lineTo(right - leg, bottom)
         path.closeSubpath()
         painter.fillPath(path, fill)
+
+    def _paint_badge(self, painter: QPainter) -> None:
+        font = style.font(9, 700)
+        wide = max(13.0, QFontMetricsF(font).horizontalAdvance(self.badge) + 6)
+        dot = QRectF(self.width() - 3 - wide, 3, wide, 13)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(style.colour("accent"))
+        painter.drawRoundedRect(dot, 6.5, 6.5)
+        painter.setFont(font)
+        painter.setPen(style.colour("accent_ink"))
+        painter.drawText(dot, Qt.AlignmentFlag.AlignCenter, self.badge)
 
 
 def _animation(owner: QAbstractButton, ms: int, on_value) -> QVariantAnimation:

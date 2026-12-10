@@ -403,7 +403,34 @@ class TestTheDestinationMenuChangesTheDestination:
         overlay.destinations.open_menu()
 
         keys = {name: row.key for name, row in overlay.destinations.menu.rows.items()}
-        assert keys == {"Copy": "Ctrl C", "Save": "Enter", "Open": "Ctrl E", "Pin": ""}
+        assert keys == {"Copy": "Ctrl C", "Save": "Enter", "Open": "E", "Pin": ""}
+        assert overlay.destinations.menu.rows["Save"].label == "Save (default)"
+
+    @pytest.mark.parametrize(
+        "stored, picked, expected",
+        [
+            ("edit", "Save", ("save", False)),
+            ("save", "Copy", ("edit", False)),
+            ("edit", "Open", ("review", False)),
+            # Still finishing right away: only what that does changes.
+            ("instant", "Save", ("instant", True)),
+            ("instant", "Copy", ("instant", False)),
+            ("edit", "Pin", ("edit", False)),
+        ],
+    )
+    def test_a_pick_from_the_menu_becomes_the_default(
+        self, monkeypatch, tmp_path, stored, picked, expected
+    ):
+        setup_desktop.save_after_capture(stored)
+        setup_desktop.save_instant_saves(False)
+        overlay = self._overlay(monkeypatch, tmp_path, stored)
+        monkeypatch.setattr(overlay.destinations, "run", lambda destination: None)
+
+        overlay.destinations.pick(picked)
+
+        assert (
+            setup_desktop.load_after_capture(), setup_desktop.load_instant_saves()
+        ) == expected
 
     def test_the_caret_opens_the_menu(self, monkeypatch, tmp_path):
         overlay = self._overlay(monkeypatch, tmp_path, "review")

@@ -72,12 +72,35 @@ class TestWhereItGoes:
 
         assert abs(chooser.row.geometry().center().x() - 960) <= 1
 
-    def test_collapsing_takes_it_away_and_space_brings_it_back(self):
+    def test_it_stays_up_collapsed_and_space_opens_its_menu(self):
         _host, chooser = hosted_chooser()
         chooser.set_screen(QRectF(0, 0, 900, 700), QPoint(0, 0))
 
         chooser.collapse()
-        assert chooser.row.isHidden()
+        assert not chooser.row.isHidden()
 
         assert chooser.handle_key(0x20, " ")
-        assert not chooser.row.isHidden()
+        assert chooser.menu is not None
+
+    @pytest.mark.parametrize(
+        "selection, rail, at_top",
+        [
+            # In the middle: the top.
+            (QRectF(200, 200, 400, 300), QRectF(200, 516, 500, 42), True),
+            # Up against the top edge: the bottom.
+            (QRectF(200, 0, 500, 300), QRectF(200, 316, 500, 42), False),
+            # Its rail up there instead: the bottom too.
+            (QRectF(200, 80, 500, 600), QRectF(200, 20, 500, 42), False),
+            # The whole screen: over the picture, but never over the rail.
+            (QRectF(0, 0, 900, 700), QRectF(200, 642, 500, 42), True),
+            (QRectF(0, 0, 900, 700), QRectF(200, 16, 500, 42), False),
+        ],
+    )
+    def test_it_keeps_clear_of_the_selection_and_its_rail(self, selection, rail, at_top):
+        _host, chooser = hosted_chooser()
+
+        chooser.set_screen(QRectF(0, 0, 900, 700), QPoint(0, 0), selection, rail)
+
+        bar = QRectF(chooser.row.geometry())
+        assert (bar.top() == 16) == at_top
+        assert not bar.intersects(rail)

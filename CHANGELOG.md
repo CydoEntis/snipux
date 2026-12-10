@@ -7,10 +7,9 @@ use it; the commit history has the detail.
 
 ### Changed
 
-- **Switch between screenshot and video without starting over.** A new button
-  on the row under your selection, or `Tab`, turns a screenshot into a
-  recording of the same area and back. Your marks are kept for the way back.
-  `Space` goes back to the top bar, from a recording too.
+- **Switch between screenshot and video without starting over.** The bar at
+  the top stays while an area is selected: pick screenshot or video there, or
+  press `Tab`, and the same area is kept, marks and all.
 - **The Stack view of Recents leaves your screen as it is**, with no dimming or
   blur beside it.
 
@@ -29,13 +28,19 @@ use it; the commit history has the detail.
 - **Deleting in Recents can be undone** for a few seconds, and nothing is
   removed until they are up.
 - **The screen you snip on has been redesigned.** A small bar at the top picks
-  screenshot or video and what to capture; delay, **After selecting** and Hide
-  sensitive are in its dropdown. A choice of what happens after selecting is
-  for that snip only.
-- **One row of icons under your selection** replaces the old toolbar. The
-  green button follows **Finish with**, the arrow beside it holds the other
-  ways to finish, and Ctrl+S saves and Ctrl+E opens Edit. Numbered steps are
-  on `N` and Spotlight on `X`.
+  screenshot or video (`S`, `R`) and what to capture; delay, **After
+  selecting** and Hide sensitive are in its dropdown, which `Space` opens. It
+  moves to the bottom when your selection is in its way. A choice of what
+  happens after selecting is for that snip only.
+- **One row of icons under your selection** replaces the old toolbar, ending in
+  a green button that follows **Finish with**. The arrow beside it holds Copy,
+  Save, Edit and Pin, and the one you pick becomes the button from then on.
+  Hide marks (`Ctrl+H`), Clear all marks (`Ctrl+Backspace`, with Undo), Hide
+  sensitive and the watermark are under **…**.
+- **Some keys on that row have moved.** `X` is the eraser, `E` opens Edit, `C`
+  opens colour and width, numbered steps are on `N` and the callout on
+  `Shift+C`. Press `B` again for Spotlight and the other ways of covering
+  something up. `Ctrl+S` saves.
 - **Move, resize or delete a mark with any tool** except the eraser. Click a
   label to restyle it from the bar above it (typeface, size, bold, background,
   colour), or double-click it to change the words.
@@ -45,10 +50,13 @@ use it; the commit history has the detail.
 - **Esc closes the snip at once**, even with marks on it. While you are typing
   a label it ends the label and keeps it.
 - **A new bar for recording.** Turn the microphone, computer sound, webcam and
-  pointer on and off right there (`M` and `C` for microphone and camera),
-  choose which microphone, and the start delay is remembered. The webcam
-  bubble sizes itself to what you record, and the screen is no longer dimmed
-  while it records.
+  pointer on and off right there (`M`, `A` and `W` for microphone, sound and
+  webcam), choose which microphone, and the start delay is remembered. `Esc`
+  during the countdown goes back instead of closing. The webcam bubble sizes
+  itself to what you record, and the screen is no longer dimmed while it
+  records.
+- **While recording**, a small bar shows the time and how loud your microphone
+  is, with Pause, Stop and Discard.
 - **Record your voice and the computer's sound together** with GPU Screen
   Recorder, as used on Hyprland.
 - **A card in the corner replaces the notification** after a screenshot or

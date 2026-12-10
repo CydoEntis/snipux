@@ -16,7 +16,7 @@ class Countdown:
     """The seconds left, and the numeral showing them *inside* the region.
 
     Inside is where the user is already looking: they are watching the thing
-    about to be filmed, not the chrome beside it.
+    about to be filmed. The rail and the top bar are away while it counts.
     """
 
     def __init__(
@@ -76,13 +76,20 @@ class Countdown:
             self._numeral.set_seconds(self._remaining)
 
     def _show_numeral(self, rect: QRectF | None) -> None:
-        # A full-screen recording has no region to sit inside; the rail's
-        # own count carries it.
-        if rect is None:
-            return
         overlay = self._overlay.window
         if overlay is not None and not overlay.isVisible():
             overlay = None
+        if rect is None:
+            # A full-screen recording has no region to sit inside: the middle
+            # of the monitor being filmed.
+            if overlay is None:
+                return
+            bounds = overlay.placement.bounds()
+            if not self._has_numeral():
+                self._numeral = CountdownNumeral(overlay)
+            self._numeral.set_seconds(self._remaining)
+            self._numeral.show_centered_on(bounds)
+            return
         # Without the overlay the numeral is a window, which only goes where
         # it is put on a platform that places windows.
         if overlay is None and not platform.current.places_windows():

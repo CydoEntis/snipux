@@ -37,9 +37,10 @@ class TestTheModeRows:
         rows = open_menu(chooser).rows
 
         assert [rows[mode].key for mode in ("Region", "Window", "Full screen")] == [
-            "R", "W", "F",
+            "Drag", "Click", "F",
         ]
-        assert rows["Last region"].key.endswith("Shift R")
+        assert rows["Last region"].key.endswith("L")
+        assert rows["Scroll"].key == "Shift S"
 
     def test_last_region_shows_the_size_it_restores(self):
         _host, chooser = hosted_chooser()

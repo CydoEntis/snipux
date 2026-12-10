@@ -7,6 +7,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
 from snipux import platform
+from snipux.rail.shadow import Shadow
 from snipux.rail.style import Metric
 from snipux import setup_desktop
 from snipux.design import tokens
@@ -327,13 +328,14 @@ class TestControlsLandOnTheCapturesMonitor:
                 QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
             )
             if child.isVisible() and not child.isWindow() and child is not overlay.chooser
+            # A shadow reaches past what casts it, monitor edge or not.
+            and not isinstance(child, Shadow)
         ]
 
     # What belongs to the capture rather than to the bar, and so stays on
-    # the capture's monitor wherever the bar goes (#50). The tab is the
-    # chooser row folded once there is a selection (#66): it names the
-    # capture's mode and destination and reopens the row over the capture.
-    _THE_CAPTURES_OWN = {"Toast", "CloseButton", "_Tab"}
+    # the capture's monitor wherever the bar goes (#50). The chooser's row is
+    # the top bar of the monitor the capture is on.
+    _THE_CAPTURES_OWN = {"OverlayToast", "CloseButton", "ChooserRow"}
 
     def _off(self, overlay, monitor: QRectF, bar_on: QRectF | None = None) -> list[str]:
         """Every visible piece of chrome that is not where it belongs: the
@@ -358,7 +360,7 @@ class TestControlsLandOnTheCapturesMonitor:
         overlay.tools.toggle_style()
         overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"AnnotateRail", "StylePopup", "Toast"} <= set(names), names
+        assert {"AnnotateRail", "StylePopup", "OverlayToast", "ChooserRow"} <= set(names), names
         assert self._off(overlay, monitor, bar_on) == []
         # A family strip is placed by a path of its own too, and closes the
         # style popup as it opens -- one menu at a time -- so it is

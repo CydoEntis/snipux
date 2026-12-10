@@ -388,13 +388,13 @@ class TestAppControllerRecordingHud:
         assert controller.recording.bar.widget is not None
         # The pill names the action, not just the time -- clicking it
         # stops the recording, and nothing used to say so.
-        assert controller.recording.bar.widget._clock.text() == "00:00"
+        assert controller.recording.bar.widget.clock_text() == "00:00"
         assert controller.recording.bar.widget.state() == RecordingBar.LIVE
 
         controller.recording.live.tick()
 
         assert controller.tray.qt.toolTip() == "01:05"
-        assert controller.recording.bar.widget._clock.text() == "01:05"
+        assert controller.recording.bar.widget.clock_text() == "01:05"
 
     def test_no_hud_for_a_full_screen_recording(self, make_controller, monkeypatch):
         controller, _backend = self._start_a_recording(
@@ -517,7 +517,7 @@ class TestAppControllerRecordingHud:
         monkeypatch.setattr(
             backend,
             "stop",
-            lambda: seen_when_stop_began.append((list(painted), hud._summary.text())),
+            lambda: seen_when_stop_began.append((list(painted), hud.summary.text())),
         )
 
         controller.recording.stop()
@@ -612,7 +612,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=False
         )
 
-        assert controller.recording.bar.widget.pause_control()._enabled is False
+        assert controller.recording.bar.widget.pause_button.isEnabled() is False
 
     def test_the_control_is_live_when_the_backend_can_pause(
         self, make_controller, monkeypatch
@@ -621,7 +621,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True
         )
 
-        assert controller.recording.bar.widget.pause_control()._enabled is True
+        assert controller.recording.bar.widget.pause_button.isEnabled() is True
 
     def test_clicking_pause_pauses_and_clicking_again_resumes(
         self, make_controller, monkeypatch
@@ -637,13 +637,13 @@ class TestAppControllerPauseRecording:
         # Still LIVE -- Pause is a control within the live state, not a
         # fifth one of its own.
         assert controller.recording.bar.widget.state() == RecordingBar.LIVE
-        assert controller.recording.bar.widget._pause._label.startswith("Resume")
+        assert controller.recording.bar.widget.pause_button.tip_text.startswith("Resume")
 
         controller.recording.bar.widget.pauseClicked.emit()
 
         assert backend.resume_calls == [True]
         assert controller.recording.live.clock.is_paused is False
-        assert controller.recording.bar.widget._pause._label == "Pause"
+        assert controller.recording.bar.widget.pause_button.tip_text == "Pause"
 
     def test_a_backend_that_silently_ignores_pause_reports_a_toast_and_stays_live(
         self, make_controller, monkeypatch
@@ -663,7 +663,7 @@ class TestAppControllerPauseRecording:
 
         assert backend.pause_calls == [True]
         assert controller.recording.live.clock.is_paused is False
-        assert controller.recording.bar.widget._pause._label == "Pause"
+        assert controller.recording.bar.widget.pause_button.tip_text == "Pause"
         assert controller.recording.bar.widget.state() == RecordingBar.LIVE
         assert messages == ["This recording can't be paused."]
 

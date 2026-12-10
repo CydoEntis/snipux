@@ -1,8 +1,6 @@
 """Changing your mind with a region already chosen: from a screenshot to a
-recording of it and back, and from a recording back to the top bar.
-
-The top bar has left by then, and Esc, which was the other way, throws the
-region away with it.
+recording of it and back, by the top bar's switch or Tab, and from a
+recording back to choosing an area.
 """
 
 from __future__ import annotations
@@ -16,8 +14,9 @@ from snipux.overlay.part import OverlayPart
 
 class Switching(OverlayPart):
     def key(self, event: QKeyEvent) -> bool:
-        """Tab swaps screenshot and recording. Space goes back to the top bar
-        from an armed recording; over a screenshot it already opens it."""
+        """Tab swaps screenshot and recording. Space goes back to choosing
+        from an armed recording; over a screenshot it opens the top bar's
+        menu."""
         window = self.window
         if event.modifiers() != Qt.KeyboardModifier.NoModifier:
             return False
@@ -31,6 +30,15 @@ class Switching(OverlayPart):
         else:
             self.to_record()
         return True
+
+    def pick(self, kind: str) -> None:
+        """The top bar's switch. A region already chosen is kept."""
+        if not self._has_region():
+            self.window.chooser.set_kind(kind)
+        elif kind == "record":
+            self.to_record()
+        else:
+            self.to_stills()
 
     def to_record(self) -> None:
         """Arm a recording of the selection. Marks stay where they are, for
@@ -56,7 +64,11 @@ class Switching(OverlayPart):
 
     def to_stills(self) -> None:
         window = self.window
-        if not self._has_region() or window.recording.counting:
+        if (
+            not self._has_region()
+            or window.chooser.kind == "stills"
+            or window.recording.counting
+        ):
             return
         window.popups.close(animate=False)
         window.recording.stand_down()

@@ -40,7 +40,7 @@ class MenuHost(QObject):
         self, menu: QWidget, button: QWidget, *, side: str = "up", align: str = "left"
     ) -> None:
         """Put `menu` up on `side` ("up" or "down") of `button`, flipped where
-        that side has no room. `align` is "left" or "center"."""
+        that side has no room. `align` is "left", "center" or "right"."""
         self.close()
         host = self.parent()
         menu.setParent(host)
@@ -103,6 +103,10 @@ def _place(anchor: QRect, size, area: QRect, side: str, align: str) -> tuple[QPo
         side = "down"
     elif side == "down" and down + size.height() > area.bottom() - margin:
         side = "up"
-    x = anchor.left() if align == "left" else anchor.center().x() - size.width() // 2
+    x = {
+        "left": anchor.left(),
+        "center": anchor.center().x() - size.width() // 2,
+        "right": anchor.right() + 1 - size.width(),
+    }[align]
     x = max(area.left() + margin, min(x, area.right() - margin - size.width()))
     return QPoint(x, up if side == "up" else down), side

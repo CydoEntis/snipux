@@ -1,4 +1,4 @@
-"""How a snip finishes: what the green button does, and the menu of the other
+"""How a snip finishes: what the accent button does, and the menu of the other
 ways."""
 
 from __future__ import annotations
@@ -42,6 +42,11 @@ class Destinations(OverlayPart):
         reason = "" if current.can_pin() else current.pin_unavailable_reason()
         self.menu.prepare(self.primary(), reason)
 
+    def pick(self, destination: str) -> None:
+        """A pick from the menu: finish that way, and from now on."""
+        _remember(destination)
+        self.run(destination)
+
     def run(self, destination: str) -> None:
         """Finish this snip `destination`'s way, once. Nothing is written back
         to Settings.
@@ -53,3 +58,15 @@ class Destinations(OverlayPart):
         if after is not None:
             self.window.chooser.set_after(after)
         self.window.bar._on_destination_activated(destination)
+
+
+def _remember(destination: str) -> None:
+    """Into the setting "Finish with" reads. Pin is not one of its choices."""
+    after = _OUTCOMES.get(destination)
+    if after is None:
+        return
+    if after != "review" and setup_desktop.load_after_capture() == "instant":
+        # Still finishing right away: only whether that copies or saves.
+        setup_desktop.save_instant_saves(after == "save")
+        return
+    setup_desktop.save_after_capture(after)

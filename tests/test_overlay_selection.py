@@ -148,10 +148,10 @@ class TestEdgeHandles:
         overlay.set_selection(self.SEL)
         return overlay
 
-    def test_it_is_a_28_by_8_pill_centred_on_the_edge(self):
+    def test_it_is_an_18_by_4_pill_centred_on_the_edge(self):
         overlay = self._overlay()
         sel = QRectF(self.SEL)
-        long_, short = 28, 8
+        long_, short = 18, 4
 
         top = overlay.selection.edge_handle_rect(Handle.TOP)
         assert (top.width(), top.height()) == (long_, short)

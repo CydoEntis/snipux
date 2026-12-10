@@ -100,14 +100,22 @@ class TestOnTheOverlay:
 
         assert overlay.ink.marks == ()
 
-    def test_its_button_arms_it_and_opens_the_menu(self, overlay):
-        slot = overlay.bar._tool_buttons["stamp"]
+    def test_the_markers_flyout_leads_to_every_stamp(self, overlay):
+        overlay.bar.button("markers").click()
 
-        slot.click()
+        overlay.popups.current.buttons["stamp"].click()
 
         assert overlay.bar.active_tool == "stamp"
         assert overlay.popups.current is overlay.menus.stamps
-        slot.click()
+
+    @pytest.mark.parametrize("kind", ["check", "cross", "warning"])
+    def test_the_markers_flyout_picks_a_stamp_in_one_press(self, overlay, kind):
+        overlay.bar.button("markers").click()
+
+        overlay.popups.current.buttons[kind].click()
+
+        assert overlay.bar.active_tool == "stamp"
+        assert overlay.tools.styles.of("stamp").stamp == kind
         assert not overlay.menus.is_open()
 
     def test_a_pick_is_put_down_from_then_on_and_remembered(self, overlay):

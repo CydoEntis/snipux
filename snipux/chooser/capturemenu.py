@@ -73,7 +73,7 @@ class CaptureMenu(Menu):
         self.hide_row = None
         self._add_modes(choices)
         if choices.kind == "stills":
-            self.add_separator()
+            self.add_gap(6)
             self._add_delay(choices)
             self._add_after(choices)
             self._add_hide(choices)

@@ -136,10 +136,25 @@ class Arming:
         self._live.take_down()
         self._notices.say(tr("Recording cancelled."))
 
+    def stop_count(self) -> None:
+        """Esc during the count: back to the rail, still armed."""
+        if not self._countdown.is_running:
+            return
+        self._countdown.take_down()
+        if self._bar.rail is not None:
+            self._bar.rail.set_ready()
+        self._sync_the_overlay()
+
     def show_count(self, seconds: int) -> None:
         if self._bar.widget is not None:
             self._bar.widget.set_counting(seconds)
             self._bar.reposition()
+            self._sync_the_overlay()
+
+    def _sync_the_overlay(self) -> None:
+        """The top bar is away for as long as the count runs."""
+        if self._overlay.window is not None:
+            self._overlay.window.choosing.sync()
 
     def _abandon(self) -> None:
         if self._state.armed is not None:

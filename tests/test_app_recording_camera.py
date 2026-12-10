@@ -71,21 +71,21 @@ class TestOffByDefault:
 
 
 class TestChoosing:
-    def test_the_arrow_lists_every_camera(self, make_controller, monkeypatch):
+    def test_its_button_lists_every_camera(self, make_controller, monkeypatch):
         plug_in(monkeypatch, FRONT, USB)
         controller = _controller(make_controller)
 
-        _armed(controller).camera_arrow.click()
+        _armed(controller).camera.click()
 
         rows = controller.recording.menus.menu.rows
         assert [(key, row.label) for key, row in rows.items()] == [
-            (FRONT.id, FRONT.name), (USB.id, USB.name),
+            ("off", "No camera"), (FRONT.id, FRONT.name), (USB.id, USB.name),
         ]
 
     def test_with_no_camera_the_menu_says_so(self, make_controller):
         controller = _controller(make_controller)
 
-        _armed(controller).camera_arrow.click()
+        _armed(controller).camera.click()
 
         row = controller.recording.menus.menu.rows["none"]
         assert row.label == "No camera found" and not row.isEnabled()
@@ -96,7 +96,7 @@ class TestChoosing:
         sessions = plug_in(monkeypatch, FRONT, USB)
         controller = _controller(make_controller)
         rail = _armed(controller)
-        rail.camera_arrow.click()
+        rail.camera.click()
 
         controller.recording.menus.menu.rows[USB.id].click()
 
@@ -107,7 +107,7 @@ class TestChoosing:
         assert rail.camera.is_on and rail.camera.tip_text == f"Camera: {USB.name}"
         assert _controller(make_controller).recording.camera.chosen() == USB.id
 
-    def test_c_turns_it_off_and_back_on_with_the_same_camera(
+    def test_w_turns_it_off_and_back_on_with_the_same_camera(
         self, make_controller, monkeypatch
     ):
         sessions = plug_in(monkeypatch, FRONT, USB)
@@ -118,12 +118,12 @@ class TestChoosing:
         controller.overlay.window.commit_selection(REGION.toRect())
         rail = controller.recording.bar.rail
 
-        QTest.keyClick(controller.overlay.window, Qt.Key.Key_C)
+        QTest.keyClick(controller.overlay.window, Qt.Key.Key_W)
 
         assert controller.recording.camera.bubble is None
         assert sessions[0].stopped and not rail.camera.is_on
 
-        QTest.keyClick(controller.overlay.window, Qt.Key.Key_C)
+        QTest.keyClick(controller.overlay.window, Qt.Key.Key_W)
 
         assert setup_desktop.load_recording_camera() == USB.id
         assert controller.recording.camera.bubble.isVisible()
@@ -132,7 +132,7 @@ class TestChoosing:
         controller = _controller(make_controller)
         said = _hear(monkeypatch, controller)
 
-        _armed(controller).camera.click()
+        _armed(controller).key(Qt.Key.Key_W)
 
         assert said == ["No camera was found."]
         assert setup_desktop.load_recording_camera() == ""
@@ -143,7 +143,7 @@ class TestChoosing:
         monkeypatch.setattr(platform.current, "places_windows", lambda: False)
         controller = _controller(make_controller)
 
-        _armed(controller).camera_arrow.click()
+        _armed(controller).camera.click()
 
         assert "cover" in controller.recording.menus.menu.footnote
 

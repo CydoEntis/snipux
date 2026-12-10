@@ -1,6 +1,6 @@
 """What opens off the rail, one at a time through `window.popups`: the finish
-menu, the tool families, the stamps, the eraser's and the style popup. The
-watermark's is `Watermarking`'s own.
+menu, the tool families, the stamps, "…" and the style popup. The watermark's
+is `Watermarking`'s own.
 """
 
 from __future__ import annotations
@@ -8,7 +8,13 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, QPointF
 
 from snipux import setup_desktop
-from snipux.annotaterail import MENU_SLOTS, EraserMenu, FamilyStrip, FinishMenu
+from snipux.annotaterail import (
+    MENU_SLOTS,
+    FamilyStrip,
+    FinishMenu,
+    MarkerStrip,
+    MoreMenu,
+)
 from snipux.overlay.part import OverlayPart
 from snipux.popovers import CaptureModePopover, StampMenu
 from snipux.rail import menu_side
@@ -23,19 +29,27 @@ class BarMenus(OverlayPart):
         self.capture.hide()
         self.finish = FinishMenu(window)
         self.finish.picked.connect(self._on_finish_picked)
-        self.eraser = EraserMenu(window)
-        self.eraser.clearRequested.connect(self._on_clear)
+        self.more = MoreMenu(window)
+        self._connect_more()
         self.stamps = StampMenu(window)
         self.stamps.stampPicked.connect(self._on_stamp_picked)
         self.stamps.hide()
         self.families = {
             "shapes": FamilyStrip("shapes", window),
             "redact": FamilyStrip("redact", window),
-            "stamp": self.stamps,
-            "eraser": self.eraser,
+            "markers": MarkerStrip(window),
         }
         for name in ("shapes", "redact"):
             self.families[name].picked.connect(self._on_sibling_picked)
+        self.families["markers"].picked.connect(self._on_marker_picked)
+        window.bar.set_stamp_kind(window.tools.styles.of("stamp").stamp)
+
+    def _connect_more(self) -> None:
+        self.more.hideMarksRequested.connect(self.toggle_marks)
+        self.more.clearRequested.connect(self._on_clear)
+        self.more.hideSensitiveToggled.connect(self.window.bar.hideSensitiveToggled)
+        self.more.watermarkToggled.connect(self.window.bar.watermarkToggled)
+        self.more.watermarkOptionsRequested.connect(self.window.bar.watermarkMenuRequested)
 
     def menu(self, name: str):
         """The menu the rail's button called `name` opens."""
@@ -43,6 +57,10 @@ class BarMenus(OverlayPart):
             return self.finish
         if name == "style":
             return self.window.tools.popup
+        if name == "more":
+            return self.more
+        if name == "stamp":
+            return self.stamps
         return self.families[name]
 
     def toggle(self, name: str) -> None:
@@ -68,7 +86,7 @@ class BarMenus(OverlayPart):
         self.capture.hide()
         window.popups.open(
             self.menu(name), bar.button(name), side=menu_side(bar.side),
-            align="left" if name == "finish" else "center",
+            align="right" if name in ("finish", "more") else "center",
         )
 
     def _prepare(self, name: str) -> None:
@@ -77,12 +95,17 @@ class BarMenus(OverlayPart):
             window.destinations.prepare_menu()
         elif name == "style":
             window.tools.sync_style()
+        elif name == "more":
+            window.bar_host.sync_hide_sensitive()
+            self.more.prepare(window.bar.extras, bool(window.ink.marks), window.ink.hidden)
         elif name == "stamp":
             style = window.tools.styles.of("stamp")
             self.stamps.set_current(style.stamp)
             self.stamps.set_colour(style.colour)
-        elif name == "eraser":
-            self.eraser.clear_row.setEnabled(bool(window.ink.marks))
+        elif name == "markers":
+            self.families[name].set_current(
+                window.bar.slot_tool(name), window.tools.styles.of("stamp").stamp
+            )
         else:
             self.families[name].set_current(window.bar.slot_tool(name))
 
@@ -121,7 +144,10 @@ class BarMenus(OverlayPart):
         return True
 
     def _is_rails(self, menu) -> bool:
-        own = (self.finish, self.window.tools.popup, self.window.watermark.menu)
+        own = (
+            self.finish, self.more, self.stamps, self.window.tools.popup,
+            self.window.watermark.menu,
+        )
         return menu is not None and menu in (*own, *self.families.values())
 
     def dismiss_capture(self, pos: QPoint) -> bool:
@@ -134,11 +160,27 @@ class BarMenus(OverlayPart):
 
     def _on_finish_picked(self, destination: str) -> None:
         self.close()
-        self.window.destinations.run(destination)
+        self.window.destinations.pick(destination)
 
     def _on_sibling_picked(self, tool: str) -> None:
         self.close()
         self.window.bar.select_tool(tool)
+
+    def _on_marker_picked(self, entry: str) -> None:
+        if entry == "step":
+            self._on_sibling_picked(entry)
+        elif entry == "stamp":
+            self.close()
+            self.window.bar.select_tool(entry)
+            self.open(entry)
+        else:
+            self._on_stamp_picked(entry)
+
+    def toggle_marks(self) -> None:
+        """Off the screen to look under them, and back."""
+        self.close()
+        ink = self.window.ink
+        ink.set_hidden(bool(ink.marks) and not ink.hidden)
 
     def _on_clear(self) -> None:
         self.close()
@@ -149,6 +191,7 @@ class BarMenus(OverlayPart):
         self.close()
         self.window.tools.styles.update("stamp", stamp=kind)
         setup_desktop.save_last_stamp(kind)
+        self.window.bar.set_stamp_kind(kind)
         self.window.bar.select_tool("stamp")
 
     def on_tool_picked(self, _tool: str) -> None:

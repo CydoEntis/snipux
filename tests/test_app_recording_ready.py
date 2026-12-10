@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QMargins, QPoint, QPointF, QRectF, QSize, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QSystemTrayIcon
+from PySide6.QtWidgets import QLabel, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -286,9 +286,9 @@ class TestTheRailsSound:
         controller, backend = _controller(make_controller, monkeypatch, MixingBackend())
         rail = _armed(controller)
 
-        rail.mic.click()
+        rail.key(Qt.Key.Key_M)
         rail.system.click()
-        assert rail.mic.is_on and rail.system.is_on
+        assert not rail.mic.is_off and not rail.system.is_off
         rail.record.click()
 
         assert backend.audio_source == "both"
@@ -297,10 +297,10 @@ class TestTheRailsSound:
         controller, backend = _controller(make_controller, monkeypatch)
         rail = _armed(controller)
 
-        rail.mic.click()
+        rail.key(Qt.Key.Key_M)
         rail.system.click()
 
-        assert rail.system.is_on and not rail.mic.is_on
+        assert not rail.system.is_off and rail.mic.is_off
         rail.record.click()
         assert backend.audio_source == "system"
 
@@ -335,7 +335,7 @@ class TestTheRailsSound:
         controller, _backend = _controller(make_controller, monkeypatch, MixingBackend())
         rail = _armed(controller)
 
-        rail.mic.click()
+        rail.key(Qt.Key.Key_M)
         rail.system.click()
 
         assert setup_desktop.load_recording_audio() == "both"
@@ -347,21 +347,38 @@ class TestTheRailsSound:
 
         assert setup_desktop.load_recording_audio() == "off"
 
-    def test_the_arrow_lists_the_microphones_and_the_choice_is_recorded(
+    def test_its_button_lists_the_microphones_and_the_choice_is_recorded(
         self, make_controller, monkeypatch
     ):
         controller, backend = _controller(make_controller, monkeypatch)
         rail = _armed(controller)
 
-        rail.mic_arrow.click()
-        assert list(controller.recording.menus.menu.rows) == ["", *(m.id for m in MICS)]
+        rail.mic.click()
+        assert list(controller.recording.menus.menu.rows) == [
+            "off", "", *(m.id for m in MICS),
+        ]
         assert controller.overlay.window.popups.current is controller.recording.menus.menu
         _pick(controller, MICS[1].id)
 
         assert not controller.overlay.window.popups.is_open
-        assert rail.mic.is_on and rail.mic.tip_text == "USB microphone"
+        assert not rail.mic.is_off
+        assert rail.mic.tip_text == "Microphone: USB microphone"
         rail.record.click()
         assert backend.options.microphone == MICS[1].id
+
+    def test_no_microphone_in_the_menu_switches_it_off(
+        self, make_controller, monkeypatch
+    ):
+        setup_desktop.save_recording_audio("mic")
+        controller, backend = _controller(make_controller, monkeypatch)
+        rail = _armed(controller)
+
+        rail.mic.click()
+        _pick(controller, "off")
+
+        assert rail.mic.is_off
+        rail.record.click()
+        assert backend.audio_source == "off"
 
     def test_a_microphone_that_was_unplugged_leaves_the_default(
         self, make_controller, monkeypatch
@@ -375,26 +392,28 @@ class TestTheRailsSound:
         assert backend.audio_source == "mic"
         assert backend.options.microphone == ""
 
-    def test_where_microphones_cannot_be_listed_the_arrow_says_why(
+    def test_where_microphones_cannot_be_listed_the_menu_says_why(
         self, make_controller, monkeypatch
     ):
         monkeypatch.setattr(microphones, "unavailable_reason", lambda: "needs pactl")
+        monkeypatch.setattr(microphones, "list_microphones", lambda: [])
         controller, _backend = _controller(make_controller, monkeypatch)
-
         rail = _armed(controller)
 
-        assert not rail.mic_arrow.isEnabled()
-        assert rail.mic_arrow.tip_text == "needs pactl"
-        assert rail.mic.isEnabled()
+        rail.mic.click()
+
+        menu = controller.recording.menus.menu
+        assert list(menu.rows) == ["off", ""]
+        assert "needs pactl" in [label.text() for label in menu.findChildren(QLabel)]
 
     def test_m_switches_the_microphone(self, make_controller, monkeypatch):
         controller, _backend = _controller(make_controller, monkeypatch)
         rail = _committed(controller)
 
         QTest.keyClick(controller.overlay.window, Qt.Key.Key_M)
-        assert rail.mic.is_on
+        assert not rail.mic.is_off
         QTest.keyClick(controller.overlay.window, Qt.Key.Key_M)
-        assert not rail.mic.is_on
+        assert rail.mic.is_off
 
 
 class TestAppControllerArmingARecording:
@@ -415,7 +434,7 @@ class TestAppControllerArmingARecording:
         assert rail.parentWidget() is controller.overlay.window
         assert rail.isVisible()
         assert rail.state() == RecordRail.READY
-        assert rail.record.label == "Rec"
+        assert rail.record.label == "Record"
 
     def test_reselecting_removes_only_the_ready_recording(self, make_controller, monkeypatch):
         controller, backend = _controller(make_controller, monkeypatch)
@@ -442,7 +461,7 @@ class TestAppControllerArmingARecording:
         bar = controller.recording.bar.widget
         assert bar.state() == RecordingBar.LIVE
         assert bar.parentWidget() is None
-        assert "Stop" in bar._action._label
+        assert not bar.stop_button.isHidden()
 
     def test_the_capture_hotkey_abandons_an_armed_recording_for_a_new_snip(
         self, make_controller, monkeypatch
@@ -460,7 +479,7 @@ class TestAppControllerArmingARecording:
         assert controller.recording.state.armed is None
         assert controller.overlay.window is not None
 
-    def test_the_count_is_on_the_rail_and_inside_the_region(
+    def test_the_count_is_inside_the_region_with_the_bars_away(
         self, make_controller, monkeypatch
     ):
         controller, _backend = _controller(make_controller, monkeypatch)
@@ -469,16 +488,17 @@ class TestAppControllerArmingARecording:
         rail.record.click()
 
         assert rail.state() == RecordRail.COUNTING
-        assert rail.record.label == "Starting in 3"
-        assert not rail.mic.isVisible()
+        assert not rail.isVisible()
+        assert not controller.overlay.window.chooser.row.isVisible()
         numeral = controller.recording.countdown._numeral
         assert numeral.parentWidget() is controller.overlay.window
         local = controller.overlay.window.to_local_point(REGION.center())
         assert (numeral.geometry().center() - local.toPoint()).manhattanLength() <= 2
 
+        assert numeral._seconds == 3
         controller.recording.countdown._timer.timeout.emit()
 
-        assert rail.record.label == "Starting in 2"
+        assert numeral._seconds == 2
 
     def test_the_numeral_is_gone_before_the_recording_starts(
         self, make_controller, monkeypatch
@@ -500,19 +520,37 @@ class TestAppControllerArmingARecording:
         assert seen == [False]
         assert controller.recording.countdown._numeral is None
 
-    def test_closing_during_the_countdown_cancels_without_recording(
+    def test_escape_during_the_countdown_goes_back_to_the_rail(
         self, make_controller, monkeypatch
     ):
         controller, backend = _controller(make_controller, monkeypatch)
-        rail = _armed(controller, delay="3s")
+        rail = _committed(controller)
+        controller.recording.state.armed = controller.recording.state.armed._replace(
+            delay="3s"
+        )
         rail.record.click()
+        window = controller.overlay.window
+
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+
+        assert backend.start_calls == []
+        assert controller.recording.countdown._timer is None
+        assert controller.recording.countdown._numeral is None
+        assert controller.recording.state.armed is not None
+        assert rail.state() == RecordRail.READY and rail.isVisible()
+        assert window.chooser.row.isVisible()
+
+    def test_closing_after_that_cancels_without_recording(
+        self, make_controller, monkeypatch
+    ):
+        controller, backend = _controller(make_controller, monkeypatch)
+        _committed(controller)
         path = controller.recording.state.armed.path
 
-        rail.close_button.click()
+        controller.overlay.window.chooser.row.close_button.click()
 
         assert backend.start_calls == []
         assert controller.recording.state.armed is None
-        assert controller.recording.countdown._timer is None
         assert controller.recording.bar.widget is None
         # The reserved temp file goes with it -- the next crash sweep
         # could not tell an abandoned reservation from a recording that
@@ -635,19 +673,19 @@ class TestTheRailPicksTheEnding:
         _pick(controller, "5s")
 
         assert controller.recording.state.armed.delay == "5s"
-        assert rail.record.label == "5s"
-        assert rail.delay.label == "5s" and rail.delay.is_on
+        assert rail.delay.badge == "5"
+        assert rail.delay.tip_text == "Starts after 5s"
         again, _backend = _controller(make_controller, monkeypatch)
-        assert _armed(again).record.label == "5s"
+        assert _armed(again).delay.badge == "5"
 
     def test_the_cursor_switch_is_remembered(self, make_controller, monkeypatch):
         controller, backend = _controller(make_controller, monkeypatch)
         rail = _armed(controller)
-        assert rail.cursor_button.is_on
+        assert not rail.cursor_button.is_off
 
         rail.cursor_button.click()
 
-        assert not rail.cursor_button.is_on
+        assert rail.cursor_button.is_off
         assert setup_desktop.load_recording_draw_cursor() is False
         assert controller.overlay.window.chooser.record_cursor is False
         rail.record.click()
@@ -839,11 +877,11 @@ class TestSwitchingToAScreenshot:
         self, make_controller, monkeypatch
     ):
         controller, backend = _controller(make_controller, monkeypatch)
-        rail = _committed(controller)
+        _committed(controller)
         window = controller.overlay.window
         reserved = controller.recording.state.armed.path
 
-        rail.stills.click()
+        window.chooser.row.stills.click()
 
         assert controller.recording.state.armed is None
         assert controller.recording.bar.widget is None
@@ -854,9 +892,11 @@ class TestSwitchingToAScreenshot:
 
     def test_and_back_to_a_recording(self, make_controller, monkeypatch):
         controller, _backend = _controller(make_controller, monkeypatch)
-        _committed(controller).stills.click()
+        _committed(controller)
+        window = controller.overlay.window
+        window.chooser.row.stills.click()
 
-        controller.overlay.window.bar.record_button.click()
+        window.chooser.row.record.click()
 
         assert controller.recording.state.armed is not None
         assert controller.recording.bar.rail is not None

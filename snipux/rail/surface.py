@@ -6,7 +6,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import QBoxLayout, QFrame, QHBoxLayout, QVBoxLayout, QWidget
 
-from . import style
+from . import shadow, style
 
 
 class Separator(QFrame):
@@ -60,10 +60,16 @@ class Surface(QWidget):
         self.row: QBoxLayout = QVBoxLayout(self) if vertical else QHBoxLayout(self)
         self.row.setContentsMargins(padding, padding, padding, padding)
         self.row.setSpacing(spacing)
+        shadow.cast(self, radius)
 
     def add(self, widget: QWidget) -> QWidget:
         self.row.addWidget(widget)
         return widget
+
+    def add_gap(self, size: int = style.Metric.GROUP_GAP) -> None:
+        """The space between two groups. A layout adds no spacing of its own
+        next to one, so this is the whole of it."""
+        self.row.addSpacing(size)
 
     def add_separator(self) -> Separator:
         return self.add(Separator(self, upright=not self._vertical))
@@ -72,7 +78,8 @@ class Surface(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setBrush(style.colour(self._ground))
-        painter.setPen(QPen(style.colour("ring"), 1))
+        ring = "menu_ring" if self._ground == "menu" else "ring"
+        painter.setPen(QPen(style.colour(ring), 1))
         painter.drawRoundedRect(
             QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self._radius, self._radius
         )

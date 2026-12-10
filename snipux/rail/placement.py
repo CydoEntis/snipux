@@ -37,4 +37,5 @@ def menu_side(rail_side: str) -> str:
 
 
 def tip_side(rail_side: str) -> str:
-    return "below" if rail_side == "above" else "above"
+    """Below the button, wherever the rail is; one with no room flips."""
+    return "below"

@@ -71,12 +71,13 @@ HANDLE_CURSORS = {
 
 
 # What is drawn, logical pixels.
-HANDLE_LONG = 28          # an edge pill, along its edge
-HANDLE_SHORT = 8          # and across it
-CORNER_SIZE = 8
+HANDLE_LONG = 18          # an edge pill, along its edge
+HANDLE_SHORT = 4          # and across it
+CORNER_SIZE = 6
 # What takes a press is larger than what is drawn.
 CORNER_HIT_OFFSET = 7     # how far a corner's target reaches outside it
-EDGE_HIT_MARGIN = 2       # round an edge pill
+EDGE_HIT_MARGIN_ALONG = 7     # past each end of an edge pill
+EDGE_HIT_MARGIN_ACROSS = 4    # and to each side of it
 # From the selection's top edge up to a chip's, and the chips' inset when
 # they have to go inside it.
 CHIP_ABOVE = 30
@@ -146,11 +147,11 @@ def handle_at(selection: QRectF, pos: QPointF) -> Handle | None:
     for handle in CORNER_HANDLES:
         if corner_hit_rect(selection, handle).contains(pos):
             return handle
-    margin = EDGE_HIT_MARGIN
+    along, across = EDGE_HIT_MARGIN_ALONG, EDGE_HIT_MARGIN_ACROSS
     for handle in EDGE_HANDLES:
-        target = edge_handle_rect(selection, handle).adjusted(
-            -margin, -margin, margin, margin
-        )
+        flat = handle in (Handle.TOP, Handle.BOTTOM)
+        x, y = (along, across) if flat else (across, along)
+        target = edge_handle_rect(selection, handle).adjusted(-x, -y, x, y)
         if target.contains(pos):
             return handle
     return None

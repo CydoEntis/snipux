@@ -688,13 +688,14 @@ RECORD_MODE_NEXT_STEP = {
     "Active window": tr("Frames the window you are in -- moving it later will not follow"),
 }
 
+# S and R are the top bar's Screenshot/Record switch, L is Last region and
+# Shift S is Scroll (`chooser.modes`). Region needs no key: it is a drag.
 MODE_KEYS = {
-    "R": "Region", "W": "Window", "F": "Full screen", "B": "Browser",
-    "S": SCROLL_MODE,
+    "W": "Window", "F": "Full screen", "B": "Browser",
     # A is also Arrow on the stills bar, and the two are never live at the
     # same moment: the chooser takes keys only while nothing is selected,
     # and the bar exists only once something is. That split already lets R
-    # be Region here and Rectangle there.
+    # be Record here and Rectangle there.
     "A": "Active window",
 }
 

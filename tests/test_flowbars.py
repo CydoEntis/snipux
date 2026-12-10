@@ -69,197 +69,192 @@ class TestTheStates:
         assert bar.state() == RecordingBar.SAVING
         bar.set_done("00:27")
         assert bar.state() == RecordingBar.DONE
+        bar.set_discarded("Recording discarded")
+        assert bar.state() == RecordingBar.DISCARDED
 
-    def test_the_action_says_stop_and_wears_a_square(self, bar):
-        bar.set_live("0:12")
 
-        assert bar._action._label == "Stop"
-        assert bar._action._glyph == "square"
+def _shown(bar):
+    """The controls on show. `isHidden()` rather than `isVisible()`: a child
+    of a window that was never shown is not visible whatever its own flag
+    says."""
+    named = (
+        "clock", "meter", "pause_button", "stop_button", "summary", "discard_button",
+    )
+    return {name for name in named if not getattr(bar, name).isHidden()}
 
 
 class TestWhatEachStateShows:
-    def test_live_shows_the_clock_stop_and_pause(self, bar):
-        # `isHidden()` rather than `isVisible()`: a child of a window that
-        # was never shown is not visible whatever its own flag says.
+    def test_live_shows_the_clock_the_meter_pause_stop_and_discard(self, bar):
         bar.set_live("0:12", size="1280x720")
 
-        assert bar._clock.isHidden() is False
-        assert bar._clock.text() == "0:12"
-        assert bar._action.isHidden() is False
-        assert bar._pause.isHidden() is False
-        assert bar._discard.isHidden() is True
+        assert _shown(bar) == {
+            "clock", "meter", "pause_button", "stop_button", "discard_button",
+        }
+        assert bar.clock_text() == "0:12"
+        assert bar.clock.toolTip() == "1280x720"
 
     def test_done_shows_the_summary_and_a_way_to_throw_it_away(self, bar):
         bar.set_done("00:27 - 11.3 MB - webm")
 
-        assert bar._summary.text() == "00:27 - 11.3 MB - webm"
-        assert bar._discard.isHidden() is False
-        assert bar._action.isHidden() is True
-        assert bar._pause.isHidden() is True
+        assert bar.summary.text() == "00:27 - 11.3 MB - webm"
+        assert _shown(bar) == {"summary", "discard_button"}
 
     def test_saving_says_so_and_offers_nothing_to_press(self, bar):
         # Between Stop and the file landing the recorder is finishing the
-        # file. The bar went on reading "0:12 Stop" through all of it, so a
-        # second press looked like the thing to do.
+        # file, and a bar still reading "0:12" with a Stop button asks for a
+        # second press.
         bar.set_live("0:12", size="1280x720")
 
         bar.set_saving()
 
-        assert bar.state() == RecordingBar.SAVING
-        assert bar._summary.isHidden() is False
-        assert bar._summary.text() == "Saving…"
-        for control in (bar._action, bar._pause, bar._clock, bar._discard):
-            assert control.isHidden() is True
-        assert bar._action_divider.isHidden() is True
-        assert bar._tail_divider.isHidden() is True
+        assert bar.summary.text() == "Saving…"
+        assert _shown(bar) == {"summary"}
+
+    def test_discarded_only_says_so(self, bar):
+        bar.set_discarded("Recording discarded")
+
+        assert bar.summary.text() == "Recording discarded"
+        assert _shown(bar) == {"summary"}
 
     def test_a_press_while_saving_stops_nothing(self, bar):
         fired = []
         bar.stopClicked.connect(lambda: fired.append("stop"))
-        bar.set_live("0:12")
         bar.set_saving()
 
-        bar._on_action()
+        bar.stop_button.click()
 
         assert fired == []
 
-    def test_a_divider_only_appears_when_it_separates_something(self, bar):
-        # Nothing after audio in the live state, so the tail divider would
-        # sit at the bar's right edge with nothing beyond it.
-        bar.set_live("0:12")
+    @pytest.mark.parametrize(
+        "name, signal",
+        [
+            ("stop_button", "stopClicked"),
+            ("pause_button", "pauseClicked"),
+            ("discard_button", "discardClicked"),
+        ],
+    )
+    def test_each_control_reports_its_click(self, bar, name, signal):
+        fired = []
+        getattr(bar, signal).connect(lambda: fired.append(True))
 
-        assert bar._action_divider.isHidden() is False
-        assert bar._tail_divider.isHidden() is True
+        _click(getattr(bar, name))
 
+        assert fired == [True]
 
-class TestTheLiveStateIsTheOnlyRedOne:
-    def _border_pixels(self, bar):
-        image = bar.grab().toImage()
-        ratio = image.devicePixelRatio()
-        mid_y = round((bar.height() / 2) * ratio)
-        return image.pixelColor(round(0.5 * ratio), mid_y)
+    def test_the_stop_button_names_the_shortcut_that_stops_it_too(self, bar):
+        bar.set_stop_key("Ctrl Shift R")
 
-    def test_live_paints_a_red_hairline_and_the_others_do_not(self, bar):
-        bar.set_done("00:27")
-        idle = self._border_pixels(bar)
-        bar.set_live("0:12")
-        live = self._border_pixels(bar)
-
-        assert live != idle
-        # Red is the whole signal: it appears nowhere else in the product,
-        # which is what lets the border say "recording" without a label.
-        # Asserted as dominance rather than proximity to the raw token --
-        # the hairline is 34% alpha over the glass, so it composites well
-        # short of #ff5a52 and a distance threshold would only be measuring
-        # the fill behind it.
-        assert live.red() > live.green() and live.red() > live.blue()
-        assert live.red() > idle.red()
-        assert idle.red() <= idle.green()  # the idle hairline is neutral
-
-    def test_saving_is_not_red(self, bar):
-        # Nothing is being filmed any more.
-        bar.set_live("0:12")
-        bar.set_saving()
-
-        saving = self._border_pixels(bar)
-
-        assert saving.red() <= saving.green()
+        assert bar.stop_button.tip_key == "Ctrl Shift R"
 
 
-class TestAudio:
-    def test_the_glyph_follows_the_chosen_source(self, bar):
-        for identifier, icon_name, _label, _note in tokens.AUDIO_SOURCES:
-            bar.set_audio(identifier)
-            assert bar._audio._icon_name == icon_name
+class TestTheLevelMeter:
+    def test_it_is_flat_until_there_is_a_reading(self, bar):
+        assert bar.meter.levels is None
+        assert len(set(bar.meter.bar_heights())) == 1
 
-    def test_an_unknown_source_falls_back_to_muted(self, bar):
-        bar.set_audio("something-else")
+    def test_louder_is_taller(self, bar):
+        bar.set_levels([0.0, 0.5, 1.0])
 
-        assert bar._audio._icon_name == "mute"
+        quiet, middle, loud = bar.meter.bar_heights()[-3:]
+        assert quiet < middle < loud
 
-    def test_a_disabled_control_stays_visible(self, bar):
-        # docs/design/flow/divergences.md 2: GNOME's screencast has no audio
-        # at all, and an option which cannot work is shown with the reason
-        # rather than hidden.
-        bar.set_live("0:12")
-        bar.set_audio_enabled(False)
+    def test_losing_the_reading_makes_it_flat_again(self, bar):
+        bar.set_levels([1.0] * 6)
 
-        assert bar._audio.isHidden() is False
+        bar.set_levels(None)
+
+        assert len(set(bar.meter.bar_heights())) == 1
+
+    def test_a_pause_flattens_it_and_readings_wait_for_the_resume(self, bar):
+        bar.set_levels([1.0] * 6)
+
+        bar.set_paused("0:12", "0:03")
+        bar.set_levels([1.0] * 6)
+
+        assert bar.meter.levels is None
+
+    @pytest.mark.parametrize("source", [key for key, *_ in tokens.AUDIO_SOURCES])
+    def test_hovering_it_says_what_is_being_recorded(self, bar, source):
+        labels = {key: label for key, _icon, label, _note in tokens.AUDIO_SOURCES}
+
+        bar.set_audio(source)
+
+        assert labels[source] in bar.meter.toolTip()
+
+    def test_where_no_sound_can_be_recorded_it_says_why(self, bar):
+        bar.set_audio_unavailable("No sound on this desktop")
+
+        assert bar.meter.toolTip() == "No sound on this desktop"
 
 
 class TestPause:
     """#87: whether a click on this control does anything is
     `RecordingBackend.can_pause`, answered by `app` and applied here
-    through `set_pause_enabled` -- the same "the bar renders it, the
-    caller decides it" split `TestAudio` already covers for GNOME's
-    missing audio route.
+    through `set_pause_enabled`.
     """
 
-    def test_live_names_pause_beside_stop(self, bar):
-        bar.set_live("0:12")
-
-        assert bar._pause._label == "Pause"
-        assert bar._action._label == "Stop"
-
-    def test_a_disabled_control_stays_visible_and_inert(self, bar):
-        bar.set_live("0:12")
-        bar.set_pause_enabled(False)
+    def _pauses(self, bar):
         fired = []
         bar.pauseClicked.connect(lambda: fired.append(True))
+        return fired
 
-        _click(bar._pause)
+    def test_a_disabled_control_stays_visible_inert_and_says_why(self, bar):
+        bar.set_pause_enabled(False, "This recorder cannot pause")
+        fired = self._pauses(bar)
 
-        assert bar._pause.isHidden() is False
+        _click(bar.pause_button)
+        QTest.keyClick(bar, Qt.Key.Key_Space)
+
+        assert not bar.pause_button.isHidden()
+        assert bar.pause_button.tip_text == "This recorder cannot pause"
         assert fired == []
 
-    def test_an_enabled_control_reports_its_click(self, bar):
-        bar.set_live("0:12")
-        bar.set_pause_enabled(True)
-        fired = []
-        bar.pauseClicked.connect(lambda: fired.append(True))
+    def test_space_pauses_too(self, bar):
+        fired = self._pauses(bar)
 
-        _click(bar._pause)
+        QTest.keyClick(bar, Qt.Key.Key_Space)
 
         assert fired == [True]
 
-    def test_pause_control_is_handed_out_for_a_tooltip(self, bar):
-        assert bar.pause_control() is bar._pause
+    def test_space_does_nothing_once_it_is_saving(self, bar):
+        bar.set_saving()
+        fired = self._pauses(bar)
+
+        QTest.keyClick(bar, Qt.Key.Key_Space)
+
+        assert fired == []
 
     def test_a_paused_bar_stops_looking_live(self, bar):
-        # Red is what says "live". The paused bar kept its red clock and
-        # red border, so only the word on the button said otherwise.
+        # Red is what says "live".
         bar.set_live("0:12")
-        assert "background" in bar._clock.styleSheet()
+        live = bar.clock.dot_colour()
 
         bar.set_paused("0:12", "0:03")
-
         assert bar.is_paused()
-        assert "background" not in bar._clock.styleSheet()
+        assert bar.clock.dot_colour() != live
 
         bar.set_live("0:12")
-
         assert not bar.is_paused()
-        assert "background" in bar._clock.styleSheet()
+        assert bar.clock.dot_colour() == live
 
-    def test_set_paused_names_resume_and_freezes_the_clock(self, bar):
+    def test_pause_becomes_resume_and_the_clock_freezes(self, bar):
         bar.set_live("0:12")
 
         bar.set_paused("0:12", "0:03")
 
-        assert bar._pause._label == "Resume · 0:03"
-        assert bar._clock.text() == "0:12"
-        # Still the live state -- Stop and Discard work exactly as they do
-        # while recording, per the class docstring.
+        assert bar.pause_button.tip_text == "Resume · 0:03"
+        assert bar.pause_button.icon_name == "play"
+        assert bar.clock_text() == "0:12"
+        # Still the live state: Stop and Discard work as they did.
         assert bar.state() == RecordingBar.LIVE
 
-    def test_set_live_resumes_the_control_back_to_pause(self, bar):
-        # live -> paused -> live, and as many times as the user pauses.
-        bar.set_live("0:12")
+    def test_resuming_puts_pause_back(self, bar):
         bar.set_paused("0:12", "0:03")
 
         bar.set_live("0:15")
 
-        assert bar._pause._label == "Pause"
+        assert bar.pause_button.tip_text == "Pause"
+        assert bar.pause_button.icon_name == "pause"
 
 
 class TestTheBarsOwnChrome:
@@ -280,14 +275,14 @@ class TestTheBarsOwnChrome:
 
 
 class TestCountdownNumeral:
-    def test_it_is_a_110px_circle(self):
+    def test_it_is_a_120px_circle(self):
         numeral = CountdownNumeral()
         try:
             # Logical pixels -- see the note in
             # TestTheFourStates.test_every_state_is_exactly_one_row_tall.
             size = numeral.grab().deviceIndependentSize()
-            assert round(size.width()) == 110
-            assert round(size.height()) == 110
+            assert round(size.width()) == 120
+            assert round(size.height()) == 120
         finally:
             numeral.close()
 
@@ -306,7 +301,7 @@ class TestCountdownNumeral:
             # and a countdown that sits half a pixel off the region it is
             # announcing is not worth inheriting that convention for.
             centre = QRectF(region).center()
-            half = 110 / 2
+            half = 120 / 2
             assert numeral.x() == round(centre.x() - half)
             assert numeral.y() == round(centre.y() - half)
         finally:

@@ -54,15 +54,14 @@ class Keyboard(OverlayPart):
         that are a level of their own."""
         window = self.window
         selected = window.selection.rect is not None and not window.recording.armed
-        if selected and window.picking.window_armed:
+        if window.recording.counting:
+            window.recording.stop_count()
+        elif selected and window.picking.window_armed:
             # Out of Window mode, back to choosing.
             window.set_selection(None)
             window.chooser.reopen()
             window.choosing.sync()
             window.apply_idle_cursor()
-        elif selected and window.chooser.phase == "choosing":
-            # The top bar reopened over a selection folds away first.
-            window.chooser.collapse()
         else:
             window.cancel()
 
@@ -86,7 +85,9 @@ class Keyboard(OverlayPart):
             return True
         if self.window.markpick.key(event) or self.window.recording.key(event):
             return True
-        if any(step(event) for step in (self._nudge, self._enter, self._copy, self._finish)):
+        if any(step(event) for step in (
+            self._nudge, self._enter, self._copy, self._finish, self._marks,
+        )):
             return True
         # The tool and style letters are bare keys. A chord that happens to
         # end in one (Ctrl+X, Alt+R) is somebody else's shortcut, not a
@@ -95,12 +96,39 @@ class Keyboard(OverlayPart):
             return self._alt_gr_step(event)
         window = self.window
         return (
-            window.bar.handle_tool_key(event.key())
+            self._rail_key(event)
+            or window.bar.handle_tool_key(event.key(), bool(event.modifiers() & _SHIFT))
             # 1-6, [ ] and D style the selected mark or the tool in hand,
             # whether the popup is open or not, and never close it.
             or window.tools.handle_key(event.key())
             or self._toggle_hints(event)
         )
+
+    def _rail_key(self, event: QKeyEvent) -> bool:
+        """E opens Edit and C the colour popup; with Shift, C is the callout."""
+        if event.modifiers() & _SHIFT:
+            return False
+        if event.key() == Qt.Key.Key_E:
+            if self._has_still():
+                self.window.delivery.finish_as("Open")
+            return True
+        if event.key() == Qt.Key.Key_C:
+            if self._has_still():
+                self.window.tools.toggle_style()
+            return True
+        return False
+
+    def _marks(self, event: QKeyEvent) -> bool:
+        """Ctrl+H hides the marks and Ctrl+Backspace clears them."""
+        if event.modifiers() != _CONTROL or not self._has_still():
+            return False
+        if event.key() == Qt.Key.Key_H:
+            self.window.menus.toggle_marks()
+        elif event.key() == Qt.Key.Key_Backspace:
+            self.window.ink.clear()
+        else:
+            return False
+        return True
 
     def _close_popup(self, event: QKeyEvent) -> bool:
         """Esc closes an open menu before it does anything else."""
@@ -142,25 +170,25 @@ class Keyboard(OverlayPart):
         return True
 
     def _row_key(self, event: QKeyEvent) -> bool:
-        """The chooser's letters, live whenever its row is on screen: with
-        nothing selected, and again when it reopens over a selection. With
-        the row collapsed they are the bar's tools.
+        """The chooser's letters: with nothing selected, and while its menu is
+        open over a selection. Otherwise they are the rail's tools.
 
-        Not Escape over a selection, which folds the row and keeps the snip
-        where the chooser reads it as cancelling.
+        Not Escape over a selection, which the chooser reads as cancelling.
         """
-        chooser = self.window.chooser
-        if self.window.selection.rect is not None and (
-            chooser.phase != "choosing" or event.key() == Qt.Key.Key_Escape
-        ):
+        window = self.window
+        chooser = window.chooser
+        chosen = window.selection.rect is not None and not window.picking.window_armed
+        if chosen and (chooser.menu is None or event.key() == Qt.Key.Key_Escape):
+            return False
+        if window.selection.rect is not None and event.key() == Qt.Key.Key_Escape:
             return False
         return not self.suppressed() and chooser.handle_key(
             event.key(), event.text(), event.modifiers()
         )
 
     def _toggle_row(self, event: QKeyEvent) -> bool:
-        """Space stays the chooser's with a selection: it opens the row from
-        its tab, and folds it back over the selection it left alone."""
+        """Space over a selection opens the top bar's menu, and closes it
+        again with the selection left alone."""
         window = self.window
         if (
             event.key() != Qt.Key.Key_Space
@@ -170,10 +198,10 @@ class Keyboard(OverlayPart):
             or self.suppressed()
         ):
             return False
-        if window.chooser.phase == "collapsed":
-            window.chooser.reopen()
-        else:
+        if window.chooser.close_menu():
             window.chooser.collapse()
+        else:
+            window.chooser.open_menu()
         return True
 
     def _escape(self, event: QKeyEvent) -> bool:
@@ -243,7 +271,7 @@ class Keyboard(OverlayPart):
 
     def _copy(self, event: QKeyEvent) -> bool:
         """Ctrl+C, which Snipping Tool users press by habit. Taken whatever
-        comes of it, or it falls through to C, the Callout letter.
+        comes of it.
 
         Nothing on the record side: a still of the region a recording is
         being set up around is the wrong capture, and the handoff gives the

@@ -267,12 +267,13 @@ class TestCaptureChooser:
 
         assert overlay.chooser.handle_key(Qt.Key.Key_Z, "z") is False
 
-    def test_it_leaves_once_there_is_a_selection(self):
+    def test_it_stays_up_once_there_is_a_selection(self):
         overlay = self._overlay()
 
         overlay.set_selection(QRect(100, 100, 300, 200))
 
-        assert not overlay.chooser.row.isVisibleTo(overlay)
+        assert overlay.chooser.row.isVisibleTo(overlay)
+        assert overlay.chooser.phase == "collapsed"
         assert overlay.bar.isVisibleTo(overlay)
 
     def test_seeding_back_from_the_bar_does_not_rearm(self):
@@ -482,13 +483,20 @@ class TestTheTopBarLeavesOnceSomethingIsSelected:
     def test_it_is_up_while_nothing_is_selected(self):
         assert self._showing(self._overlay())
 
-    def test_a_drag_takes_it_away(self):
+    def test_a_drag_takes_it_away_until_the_release(self):
         overlay = self._overlay()
 
-        self._drag(overlay)
-
-        assert overlay.chooser.phase == "collapsed"
+        QTest.mousePress(
+            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(700, 300)
+        )
+        QTest.mouseMove(overlay, QPoint(1000, 600))
         assert not self._showing(overlay)
+
+        QTest.mouseRelease(
+            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(1000, 600)
+        )
+        assert self._showing(overlay)
+        assert overlay.chooser.phase == "collapsed"
 
     def test_hovering_a_window_is_not_a_selection(self):
         # Nothing is chosen until the click, so the bar stays up through the
@@ -522,20 +530,21 @@ class TestTheTopBarLeavesOnceSomethingIsSelected:
         assert overlay.selection.rect == self.WINDOW.toRect()
         assert overlay.chooser.phase == "collapsed"
 
-    def test_space_brings_it_back_and_takes_it_away_again(self):
+    def test_space_opens_its_menu_and_closes_it_again(self):
         overlay = self._overlay()
         self._drag(overlay)
         selection = overlay.selection.rect
 
         QTest.keyClick(overlay, Qt.Key.Key_Space)
-        assert self._showing(overlay)
+        assert overlay.chooser.menu is not None
         assert overlay.bar.isVisible()
 
         QTest.keyClick(overlay, Qt.Key.Key_Space)
+        assert overlay.chooser.menu is None
         assert overlay.chooser.phase == "collapsed"
         assert overlay.selection.rect == selection
 
-    def test_escape_puts_a_reopened_bar_away_before_anything_else(self):
+    def test_escape_closes_its_menu_before_anything_else(self):
         overlay = self._overlay()
         self._drag(overlay)
         selection = overlay.selection.rect
@@ -543,11 +552,11 @@ class TestTheTopBarLeavesOnceSomethingIsSelected:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay.chooser.phase == "collapsed"
+        assert overlay.chooser.menu is None
         assert overlay.selection.rect == selection
         assert overlay.isVisible()
 
-    def test_a_press_on_the_frame_puts_a_reopened_bar_away(self):
+    def test_a_press_on_the_frame_closes_its_menu(self):
         overlay = self._overlay()
         self._drag(overlay)
         QTest.keyClick(overlay, Qt.Key.Key_Space)
@@ -570,16 +579,28 @@ class TestTheTopBarLeavesOnceSomethingIsSelected:
         assert overlay.chooser.phase == "choosing"
         assert self._showing(overlay)
 
-    def test_it_is_out_of_the_way_while_a_recording_is_armed(self):
-        # app holds that state; a mode picked from the bar would pull the
-        # region out from under it.
+    def test_it_stays_up_while_a_recording_is_armed(self):
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: None)
         overlay.chooser.set_kind("record")
 
         self._drag(overlay)
 
         assert overlay.recording.armed
-        assert not self._showing(overlay)
+        assert self._showing(overlay)
+
+    def test_a_mode_picked_over_an_armed_recording_gives_it_up_first(self):
+        given_up = []
+        overlay = self._overlay(
+            on_recording_requested=lambda rect, delay, after: None,
+            on_recording_reselect=lambda: given_up.append(True),
+        )
+        overlay.chooser.set_kind("record")
+        self._drag(overlay)
+
+        overlay.chooser.set_mode("Window")
+
+        assert given_up == [True]
+        assert not overlay.recording.armed
 
     def test_picking_what_follows_changes_no_setting(self):
         stored = setup_desktop.load_after_capture()

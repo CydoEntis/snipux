@@ -22,7 +22,7 @@ class StylePopup(Menu):
     dropperRequested = Signal()
 
     def __init__(self, parent=None):
-        super().__init__(parent, min_width=0, padding=8, spacing=4)
+        super().__init__(parent, min_width=0, padding=10, spacing=10)
         self.tool: str | None = None
         self.rows: dict[str, QWidget] = {}
         self._built: tuple = ()
@@ -47,8 +47,6 @@ class StylePopup(Menu):
         self.rows = {}
         self._built = (names, recent)
         for name in names:
-            if self.rows:
-                self.add_separator()
             self.rows[name] = self.add(stylerows.build(name, self, recent))
         self.fit()
 

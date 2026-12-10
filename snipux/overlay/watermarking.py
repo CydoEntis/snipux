@@ -60,7 +60,7 @@ class Watermarking(OverlayPart):
             self._sync()
         bar = window.bar
         window.popups.toggle(
-            self.menu, bar.watermark_button, side=menu_side(bar.side), align="center"
+            self.menu, bar.button("more"), side=menu_side(bar.side), align="right"
         )
 
     def _on_corner(self, corner: str) -> None:

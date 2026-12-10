@@ -40,7 +40,7 @@ def choice_menu(
         menu.rows[choice.id] = row
     menu.footnote = footnote
     if footnote:
-        menu.add_separator()
+        menu.add_gap(6)
         menu.add(_note(footnote))
     return menu
 

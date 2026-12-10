@@ -178,6 +178,7 @@ class MarkPick(OverlayPart):
         window = self.window
         return (
             self.is_live()
+            and not window.ink.hidden
             and not window.tools.eraser_active
             and not window.eyedropper.active
         )

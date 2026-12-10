@@ -38,11 +38,11 @@ class Motion:
     origin: tuple[float, float] = (0.5, 0.5)
 
 
-DROP = Motion(220, dy=-8)                                   # the top bar
-RISE = Motion(220, dy=8)                                    # a rail
+DROP = Motion(200, dy=6)                                    # the top bar
+RISE = Motion(200, dy=6)                                    # a rail
 SLIDE = Motion(250, dx=16)                                  # the result card
-MENU_UP = Motion(140, dy=6, scale=0.97, origin=(0.0, 1.0))  # a menu above
-MENU_DOWN = Motion(140, dy=-6, scale=0.97, origin=(0.0, 0.0))
+MENU_UP = Motion(180, dy=6, scale=0.97, origin=(0.0, 1.0))  # a menu above
+MENU_DOWN = Motion(180, dy=-6, scale=0.97, origin=(0.0, 0.0))
 
 
 def run(animation: QVariantAnimation, start: float, end: float) -> None:
@@ -91,7 +91,9 @@ def _eased(owner, ms: int) -> QVariantAnimation:
     animation.setDuration(ms)
     animation.setStartValue(0.0)
     animation.setEndValue(1.0)
-    animation.setEasingCurve(QEasingCurve.Type.OutCubic)
+    curve = QEasingCurve(QEasingCurve.Type.BezierSpline)
+    curve.addCubicBezierSegment(QPointF(0.2, 0.8), QPointF(0.2, 1.0), QPointF(1.0, 1.0))
+    animation.setEasingCurve(curve)
     return animation
 
 

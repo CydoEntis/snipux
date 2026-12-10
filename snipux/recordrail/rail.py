@@ -11,26 +11,33 @@ from snipux.rail import RailButton, Surface, style, tip_side
 
 from .recbutton import RecButton
 
+_PILL_GAP = 2
+
 
 class RecordRail(Surface):
-    """Mic, system audio, webcam, cursor, start delay, Record, then over to a
-    screenshot and the way out. It reports clicks and shows what it is told.
+    """Mic, system audio, webcam, cursor, start delay and Record. It reports
+    what was asked for and shows what it is told.
+
+    A click on the microphone, the webcam or the delay asks for its menu;
+    their keys switch them straight off and on. The way to a screenshot and
+    the way out are the top bar's, with S and Esc.
 
     `side` is where it sits against the region, as `rail_position` says,
-    which is what its menus and tooltips open away from.
+    which is what its menus open away from.
     """
 
     startClicked = Signal()
-    cancelClicked = Signal()
-    micClicked = Signal()
+    micToggled = Signal()
     micMenuClicked = Signal()
     systemClicked = Signal()
-    cameraClicked = Signal()
+    cameraToggled = Signal()
     cameraMenuClicked = Signal()
     cursorClicked = Signal()
     delayClicked = Signal()
     destinationClicked = Signal()
-    stillsClicked = Signal()
+    stillsRequested = Signal()
+    # Esc while it counts down: back to choosing.
+    countStopped = Signal()
 
     READY = "ready"
     COUNTING = "counting"
@@ -39,47 +46,39 @@ class RecordRail(Surface):
         super().__init__(parent)
         self.side = "below"
         self._state = self.READY
-        self._delay_text = ""
-        self._build_sources()
+        self.mic = self.add(RailButton("micOff", tr("Mic off"), "M", menu=True))
+        self.system = self.add(RailButton("speakerOff", tr("System audio off"), "A"))
+        self.camera = self.add(RailButton("videoOff", tr("Webcam off"), "W", menu=True))
         self.cursor_button = self.add(RailButton("cursor"))
         self.delay = self.add(RailButton("timer", tr("Start delay"), menu=True))
-        self.separator = self.add_separator()
+        self.add_gap(style.Metric.GROUP_GAP + _PILL_GAP)
         self._build_ending()
         self._connect()
         self.fit()
 
-    def _build_sources(self) -> None:
-        self.mic = RailButton("micOff", tr("Mic off"), "M", corners="left")
-        self.mic_arrow = _arrow(tr("Choose microphone"))
-        self._mic_pair = self.add(_pair(self.mic, self.mic_arrow))
-        self.system = self.add(RailButton("speakerOff", tr("System audio off")))
-        self.camera = RailButton("videoOff", tr("Webcam off"), "C", corners="left")
-        self.camera_arrow = _arrow(tr("Choose camera"))
-        self._camera_pair = self.add(_pair(self.camera, self.camera_arrow))
-
     def _build_ending(self) -> None:
-        self.record = RecButton(tr("Start"), "Enter", corners="left")
+        self.record = RecButton(tr("Start recording"), "Enter", corners="left")
         # What happens at Stop, on the far side of Record so that a press on
         # Record never lands on a menu.
         self.destination_arrow = RailButton(
             tone="stop", chevron="up", width=style.Metric.COPY_ARROW_W, corners="right"
         )
-        self.add(_pair(self.record, self.destination_arrow, gap=1))
-        self.stills = self.add(RailButton("shot", tr("Take a screenshot instead"), "Tab"))
-        self.close_button = self.add(RailButton("close", tr("Close"), "Esc"))
+        self._pill = QWidget()
+        row = QHBoxLayout(self._pill)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.record)
+        row.addWidget(self.destination_arrow)
+        self.add(self._pill)
 
     def _connect(self) -> None:
         for button, signal in (
-            (self.mic, self.micClicked),
-            (self.mic_arrow, self.micMenuClicked),
+            (self.mic, self.micMenuClicked),
             (self.system, self.systemClicked),
-            (self.camera, self.cameraClicked),
-            (self.camera_arrow, self.cameraMenuClicked),
+            (self.camera, self.cameraMenuClicked),
             (self.cursor_button, self.cursorClicked),
             (self.delay, self.delayClicked),
             (self.destination_arrow, self.destinationClicked),
-            (self.stills, self.stillsClicked),
-            (self.close_button, self.cancelClicked),
         ):
             button.clicked.connect(signal)
         self.record.clicked.connect(self._on_record)
@@ -91,73 +90,77 @@ class RecordRail(Surface):
         self.side = side
         self.tip_side = tip_side(side)
 
-    def set_mic(self, on: bool, tip: str, reason: str = "", list_reason: str = "") -> None:
-        """`reason` is why there is no sound to record, `list_reason` why
-        there is no choosing between microphones."""
-        _set_toggle(self.mic, on, ("mic", "micOff"), tip, "M", reason)
-        why = reason or list_reason
-        self.mic_arrow.setEnabled(not why)
-        self.mic_arrow.set_tip(why or tr("Choose microphone"))
+    def set_mic(self, on: bool, tip: str, reason: str = "") -> None:
+        """`reason` is why there is no sound to record."""
+        on = on and not reason
+        self.mic.setEnabled(not reason)
+        self.mic.set_off(not on)
+        self.mic.set_icon("mic" if on else "micOff")
+        self.mic.set_tip(reason or tip, "" if reason else "M")
 
     def set_system(self, on: bool, reason: str = "") -> None:
-        tip = tr("System audio on") if on else tr("System audio off")
-        _set_toggle(self.system, on, ("speaker", "speakerOff"), tip, "", reason)
+        tip = tr("System audio on") if on and not reason else tr("System audio off")
+        _set_switch(self.system, on, ("speaker", "speakerOff"), tip, "A", reason)
 
     def set_camera(self, on: bool, tip: str) -> None:
-        _set_toggle(self.camera, on, ("video", "videoOff"), tip, "C", "")
+        # The one that takes the accent: a camera left on is seen by others.
+        self.camera.set_on(on)
+        _set_switch(self.camera, on, ("video", "videoOff"), tip, "W", "")
 
     def set_cursor(self, shown: bool) -> None:
-        self.cursor_button.set_on(shown)
+        self.cursor_button.set_off(not shown)
         self.cursor_button.set_tip(tr("Cursor shown") if shown else tr("Cursor hidden"))
 
     def set_delay(self, delay: str) -> None:
         """One of `tokens.DELAYS`, the first of which is none."""
-        self._delay_text = "" if delay == tokens.DELAYS[0] else delay
-        self.delay.set_label(self._delay_text)
-        self.delay.set_on(bool(self._delay_text))
+        text = "" if delay == tokens.DELAYS[0] else delay
+        self.delay.set_badge(text.rstrip("s"))
         self.delay.set_tip(
-            tr("Starts after {delay}", delay=self._delay_text) if self._delay_text
-            else tr("Start delay")
+            tr("Starts after {delay}", delay=text) if text else tr("Start delay")
         )
-        self.record.set_label(self._delay_text or tr("Rec"))
-        self.fit()
 
     def set_destination(self, label: str) -> None:
         self.destination_arrow.set_tip(tr("When it stops: {ending}", ending=label))
 
     def set_counting(self, seconds: int) -> None:
-        """Nothing is left to choose: the count, and the way out."""
+        """Nothing is left to choose: the rail is away while the number in the
+        region counts."""
         self._state = self.COUNTING
-        for widget in (
-            self._mic_pair, self.system, self._camera_pair, self.cursor_button,
-            self.delay, self.separator, self.destination_arrow, self.stills,
-        ):
-            widget.hide()
-        self.record.set_label(tr("Starting in {seconds}", seconds=seconds))
-        self.record.set_tip("")
-        self.record.stand_alone()
-        self.fit()
+        self.hide()
+
+    def set_ready(self) -> None:
+        self._state = self.READY
+        self.show()
+
+    def stop_count(self) -> None:
+        if self._state == self.COUNTING:
+            self.countStopped.emit()
 
     def fit(self) -> None:
         """Take the size the buttons need now, not on Qt's next layout pass.
 
-        Inside out: a pair keeps the size it last worked out until its own
+        Inside out: the pill keeps the size it last worked out until its own
         layout is told, and the rail would be too narrow by the difference.
         """
-        for pair in (self._mic_pair, self._camera_pair, self.record.parentWidget()):
-            pair.layout().invalidate()
-            pair.updateGeometry()
+        self._pill.layout().invalidate()
+        self._pill.updateGeometry()
         self.row.invalidate()
         self.row.activate()
         self.resize(self.sizeHint())
 
     def key(self, key: int) -> bool:
-        """M and C, the rail's own keys. Says whether it took `key`."""
-        button = {Qt.Key.Key_M: self.mic, Qt.Key.Key_C: self.camera}.get(key)
-        if button is None or self._state != self.READY:
+        """M, A, W and S, the rail's own keys. Says whether it took `key`."""
+        actions = {
+            Qt.Key.Key_M: (self.mic, self.micToggled),
+            Qt.Key.Key_A: (self.system, self.systemClicked),
+            Qt.Key.Key_W: (self.camera, self.cameraToggled),
+            Qt.Key.Key_S: (None, self.stillsRequested),
+        }
+        if key not in actions or self._state != self.READY:
             return False
-        if button.isEnabled():
-            button.click()
+        button, signal = actions[key]
+        if button is None or button.isEnabled():
+            signal.emit()
         return True
 
     def _on_record(self) -> None:
@@ -165,27 +168,11 @@ class RecordRail(Surface):
             self.startClicked.emit()
 
 
-def _arrow(tip: str) -> RailButton:
-    return RailButton(
-        tip=tip, chevron="up", width=style.Metric.SPLIT_ARROW_W, corners="right"
-    )
-
-
-def _pair(first: RailButton, second: RailButton, *, gap: int = 0) -> QWidget:
-    """A button and its arrow, closer together than two buttons."""
-    pair = QWidget()
-    row = QHBoxLayout(pair)
-    row.setContentsMargins(0, 0, 0, 0)
-    row.setSpacing(gap)
-    row.addWidget(first)
-    row.addWidget(second)
-    return pair
-
-
-def _set_toggle(
+def _set_switch(
     button: RailButton, on: bool, icons: tuple[str, str], tip: str, key: str, reason: str
 ) -> None:
+    on = on and not reason
     button.setEnabled(not reason)
-    button.set_on(on and not reason)
-    button.set_icon(icons[0] if on and not reason else icons[1])
+    button.set_off(not on)
+    button.set_icon(icons[0] if on else icons[1])
     button.set_tip(reason or tip, "" if reason else key)

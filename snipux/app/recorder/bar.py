@@ -11,7 +11,7 @@ import shiboken6
 from PySide6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRectF, QSize, Signal
 from PySide6.QtWidgets import QApplication
 
-from snipux import platform
+from snipux import platform, setup_desktop
 from snipux.app.recorder.audio import AudioChoice
 from snipux.app.recorder.placement import place_recording_hud, screen_for
 from snipux.app.recorder.state import ArmedRecording
@@ -19,6 +19,7 @@ from snipux.app.screens import Screens
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.flowbars import RecordingBar
 from snipux.rail import motion, rail_position
+from snipux.recording import AUDIO_BOTH, AUDIO_MIC
 from snipux.recordrail import RecordRail
 
 
@@ -28,7 +29,7 @@ class BarHost(QObject):
 
     railBuilt = Signal(object)
     startClicked = Signal()
-    cancelClicked = Signal()
+    countStopped = Signal()
     stopClicked = Signal()
     pauseClicked = Signal()
     discardClicked = Signal()
@@ -69,16 +70,18 @@ class BarHost(QObject):
             return
         rail = RecordRail(overlay)
         rail.startClicked.connect(self.startClicked)
-        rail.cancelClicked.connect(self.cancelClicked)
-        rail.stillsClicked.connect(overlay.switching.to_stills)
+        rail.countStopped.connect(self.countStopped)
+        rail.stillsRequested.connect(overlay.switching.to_stills)
         self._widget = rail
         self._region = armed.rect
-        # The overlay's M and C are the rail's.
+        # The overlay's keys for it are the rail's.
         overlay.recording.rail = rail
         self.railBuilt.emit(rail)
         self.reposition()
         rail.show()
         rail.raise_()
+        # The top bar was placed before there was a rail to keep clear of.
+        overlay.choosing.sync()
         motion.appear(rail, motion.RISE)
 
     def follow(self, rect: QRectF) -> bool:
@@ -100,6 +103,13 @@ class BarHost(QObject):
             self._attach_rail()
         elif self.widget is not None and self.anchor is not None:
             self._centre_bar()
+
+    def recorded_microphone(self) -> str | None:
+        """The device being recorded, "" for the default, or None where no
+        microphone is."""
+        if self._audio.recordable() not in (AUDIO_MIC, AUDIO_BOTH):
+            return None
+        return self._audio.recordable_microphone()
 
     def go_live(self, rect: QRectF | None) -> None:
         """Replace the rail with the bar a running recording is stopped from.
@@ -163,7 +173,10 @@ class BarHost(QObject):
             region = QRectF(overlay.to_local_point(self._region.topLeft()), self._region.size())
         position, side = rail_position(region, bounds, rail.size())
         rail.set_side(side)
-        rail.move(position)
+        if position != rail.pos():
+            rail.move(position)
+            if not rail.isHidden():
+                overlay.choosing.sync()
 
     def _centre_bar(self) -> None:
         """Keep the bar centred on its anchor as its width changes.
@@ -189,9 +202,10 @@ class BarHost(QObject):
         """The live bar, neither shown nor placed."""
         bar = RecordingBar()
         bar.set_audio(self._audio.recordable())
-        bar.set_audio_enabled(platform.current.records_audio())
         if not platform.current.records_audio():
-            bar.audio_control().setToolTip(platform.current.audio_unavailable_reason())
+            bar.set_audio_unavailable(platform.current.audio_unavailable_reason())
+        stop_key = setup_desktop.load_record_shortcut() or setup_desktop.load_shortcut()
+        bar.set_stop_key(stop_key.replace("Control", "Ctrl").replace("+", " "))
         bar.stopClicked.connect(self.stopClicked)
         bar.pauseClicked.connect(self.pauseClicked)
         bar.discardClicked.connect(self.discardClicked)
@@ -206,6 +220,9 @@ class BarHost(QObject):
         if placement is None:
             return False
         self._widget = bar
+        # Tips open away from what is being filmed.
+        above = rect is not None and QRectF(placement).center().y() < rect.center().y()
+        bar.tip_side = "above" if above else "below"
         # The centre of the spot found, not its top-left: the bar's width
         # changes with its state, and the centre is what must stay put.
         self.anchor = QRectF(placement).center()

@@ -9,7 +9,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from snipux import setup_desktop
-from snipux.rail import Separator
 from snipux.rail.style import INK_COLOURS
 from snipux.design import font_families
 from snipux.design import tokens
@@ -740,12 +739,14 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         assert overlay.selection.rect == before
         assert overlay.region_drag.anchor is None
 
-    def test_a_press_on_a_divider_inside_the_bar_stops_at_the_bar(self):
+    def test_a_press_in_a_gap_between_the_bars_groups_stops_at_the_bar(self):
         overlay = self._overlay()
         before = self._selected(overlay)
-        divider = overlay.bar.findChild(Separator)
+        dot = overlay.bar.button("style").geometry()
+        gap = QPoint(dot.left() - 5, dot.center().y())
+        assert overlay.bar.childAt(gap) is None
 
-        self._press(divider)
+        self._press(overlay.bar, gap)
 
         assert overlay.selection.rect == before
 
@@ -909,7 +910,7 @@ class TestWatermarkMenuStaysClickable:
     _screen_overlay = TestFamilyMenuRowsStayClickable._overlay
 
     def _open(self, overlay):
-        overlay.bar.watermark_button.rightClicked.emit()
+        overlay.bar.watermarkMenuRequested.emit()
         menu = overlay.watermark.menu
         assert not menu.isHidden()
         return menu

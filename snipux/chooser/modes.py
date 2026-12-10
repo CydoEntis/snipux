@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, NamedTuple
 
 from snipux.design import tokens
+from snipux.i18n import tr
 
 if TYPE_CHECKING:
     from .choices import Choices
@@ -32,7 +33,18 @@ MODE_GLYPHS = {
     tokens.BROWSER_MODE: "panel",
     tokens.SCROLL_MODE: "scroll",
 }
-LAST_REGION_KEY = "Shift R"
+LAST_REGION_KEY = "L"
+SCROLL_KEY = "Shift S"
+# Shift R was Last region before it had a letter of its own, and still is.
+_SHIFTED = {"S": tokens.SCROLL_MODE, "R": tokens.LAST_REGION_MODE}
+
+
+def mode_for_key(letter: str, shifted: bool) -> str | None:
+    if shifted and letter in _SHIFTED:
+        return _SHIFTED[letter]
+    if letter == LAST_REGION_KEY:
+        return tokens.LAST_REGION_MODE
+    return tokens.MODE_KEYS.get(letter)
 
 
 def mode_rows(choices: Choices) -> list[RowSpec]:
@@ -45,14 +57,21 @@ def mode_rows(choices: Choices) -> list[RowSpec]:
         reason = choices.unavailable_reason(mode)
         rows.append(
             RowSpec(
-                mode, glyph, tokens.mode_label(mode), reason or _key(mode, choices),
+                mode, glyph, tokens.mode_label(mode), reason or _aside(mode, choices),
                 tooltip=notes[mode], disabled=reason is not None,
             )
         )
     return rows
 
 
-def _key(mode: str, choices: Choices) -> str:
+def _aside(mode: str, choices: Choices) -> str:
+    """How the mode is aimed, or the key that picks it."""
+    if mode == "Region":
+        return tr("Drag")
+    if mode == "Window":
+        return tr("Click")
+    if mode == tokens.SCROLL_MODE:
+        return SCROLL_KEY
     if mode != tokens.LAST_REGION_MODE:
         return next((key for key, each in tokens.MODE_KEYS.items() if each == mode), "")
     size = choices.last_region_size

@@ -161,8 +161,6 @@ class TestReuseLastRegionPreselectsIt:
         setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
 
-        # Opened on the region, so the row is a tab: Space brings it back.
-        QTest.keyClick(overlay, Qt.Key.Key_Space)
         self._pick(overlay, "Region")
 
         assert setup_desktop.load_reuse_last_region() is False
@@ -309,7 +307,6 @@ class TestReuseLastRegionPreselectsIt:
         setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
 
-        QTest.keyClick(overlay, Qt.Key.Key_Space)
         self._pick(overlay, "Region")
         assert overlay.selection.rect is None
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))

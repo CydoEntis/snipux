@@ -186,14 +186,30 @@ class TestLastRegionIsAMode:
         assert handled
         assert chooser.mode == tokens.LAST_REGION_MODE
 
-    def test_plain_r_is_still_region(self):
+    def test_l_chooses_it_too(self):
         chooser = Chooser(parent=None)
         chooser.set_last_region(QSizeF(640, 480))
-        chooser.set_mode("Window", announce=False)
+
+        assert chooser.handle_key(Qt.Key.Key_L, "l")
+
+        assert chooser.mode == tokens.LAST_REGION_MODE
+
+    def test_plain_r_is_the_record_side_and_s_the_screenshot_side(self):
+        chooser = Chooser(parent=None)
 
         chooser.handle_key(Qt.Key.Key_R, "r")
+        assert chooser.kind == "record"
 
-        assert chooser.mode == "Region"
+        chooser.handle_key(Qt.Key.Key_S, "s")
+        assert chooser.kind == "stills"
+
+    def test_shift_s_is_scroll(self):
+        chooser = Chooser(parent=None)
+        chooser.set_scroll_available(True)
+
+        chooser.handle_key(Qt.Key.Key_S, "S", Qt.KeyboardModifier.ShiftModifier)
+
+        assert chooser.mode == tokens.SCROLL_MODE
 
     def test_picking_it_and_picking_away_are_what_the_next_snip_opens_on(self):
         chooser = Chooser(parent=None)

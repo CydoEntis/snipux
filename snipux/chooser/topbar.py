@@ -12,24 +12,26 @@ from snipux.i18n import tr
 from snipux.rail import RailButton, Surface, motion, style
 
 _TRACK_PAD = 2
-_TRACK_RADIUS = 8
-_THUMB_RADIUS = 6
-_SLIDE_MS = 200
+_TRACK_RADIUS = 10
+_THUMB_RADIUS = 8
+_SLIDE_MS = 220
+_CLOSE_GAP = 6
 
 
 class _KindButton(RailButton):
     """One side of the switch. No ground of its own: the highlight under it
     is the switch's, and slides."""
 
-    def __init__(self, kind: str, icon: str, tip: str, parent=None):
-        super().__init__(icon, tip, parent=parent)
+    def __init__(self, kind: str, icon: str, tip: str, key: str, parent=None):
+        super().__init__(icon, tip, key, parent=parent)
         self.kind = kind
 
     def set_chosen(self, chosen: bool) -> None:
         self.set_on(chosen)
         # Red, so a recording is obvious before anything is dragged.
         red = chosen and self.kind == "record"
-        self.set_icon(self.icon_name, style.colour("record_icon") if red else None)
+        lit = style.colour("icon_hover") if chosen else None
+        self.set_icon(self.icon_name, style.colour("record_icon") if red else lit)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -45,8 +47,8 @@ class KindSwitch(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.stills = _KindButton("stills", "shot", tr("Screenshot"), self)
-        self.record = _KindButton("record", "video", tr("Record"), self)
+        self.stills = _KindButton("stills", "shot", tr("Screenshot"), "S", self)
+        self.record = _KindButton("record", "video", tr("Record"), "R", self)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(_TRACK_PAD, _TRACK_PAD, _TRACK_PAD, _TRACK_PAD)
         layout.setSpacing(0)
@@ -97,11 +99,12 @@ class ChooserRow(Surface):
         super().__init__(parent)
         self.tip_side = "below"
         self.kind_switch = self.add(KindSwitch(self))
-        self.add_separator()
+        self.add_gap()
         self.area = self.add(
             RailButton("region", tr("What to capture"), label=" ", chevron="down", parent=self)
         )
-        self.add_separator()
+        self.area.icon_colour = style.colour("label")
+        self.add_gap(_CLOSE_GAP)
         self.close_button = self.add(RailButton("close", tr("Close"), "Esc", parent=self))
         self.hide()
 
@@ -120,7 +123,7 @@ class ChooserRow(Surface):
             # The delay lives in the dropdown, and one that is set has to be
             # seen without opening it.
             label = f"{label} · {delay}"
-        self.area.set_icon(glyph)
+        self.area.set_icon(glyph, style.colour("label"))
         self.area.set_label(label)
         self.fit()
 

@@ -21,8 +21,9 @@ class InkPainter(OverlayPart):
         over the pixels it was drawn on across a re-frame.
         """
         window = self.window
+        marks = () if window.ink.hidden else window.ink.marks
         return window.ink.layers.base_layer_image(
-            window.desk.frame, window.ink.marks, window.desk.frame_scale(window.rect())
+            window.desk.frame, marks, window.desk.frame_scale(window.rect())
         )
 
     def paint(self, painter: QPainter) -> None:
@@ -34,6 +35,8 @@ class InkPainter(OverlayPart):
         into the marks, and the export came out renumbered.
         """
         ink = self.window.ink
+        if ink.hidden:
+            return
         if not ink.marks and ink.in_progress is None and ink.pending_callout is None:
             return
         painter.save()

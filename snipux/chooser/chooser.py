@@ -1,4 +1,4 @@
-"""The chooser: the top bar, its dropdown and their two phases."""
+"""The chooser: the top bar, its dropdown and who has the letter keys."""
 
 from __future__ import annotations
 
@@ -8,22 +8,27 @@ from PySide6.QtWidgets import QWidget
 from snipux.design import tokens
 from snipux.rail import MenuHost, motion
 
+from . import placement
 from .capturemenu import CaptureMenu
 from .choices import Choices
 from .destinations import is_destination
+from .modes import mode_for_key
 from .topbar import ChooserRow
 
-# Between the monitor's top edge and the bar.
-TOP_MARGIN = 16
+
+_KIND_KEYS = {"S": "stills", "R": "record"}
 
 
 class Chooser(QWidget):
     """The top bar and its phases.
 
-    Two phases. **choosing**: the bar is up. **collapsed**: it is away, once
-    a selection exists. `OverlayWindow` moves between them (`collapse`,
-    `reopen`), because only it knows when a selection exists; picking a mode
-    never changes the phase, because picking a mode does not arm it.
+    The bar stays up for as long as the host has it up (`set_screen` until
+    `hide_all`); the phase says whose the letter keys are. **choosing**: the
+    bar's, with nothing selected or its menu asked for. **collapsed**: the
+    rail's, once a selection exists. `OverlayWindow` moves between them
+    (`collapse`, `reopen`), because only it knows when a selection exists;
+    picking a mode never changes the phase, because picking a mode does not
+    arm it.
 
     Everything positions against `set_screen`'s rect, the monitor the
     overlay hands over -- never the virtual desktop, which on a staggered
@@ -41,6 +46,9 @@ class Chooser(QWidget):
     delayChanged = Signal(str)
     reuseLastRegionChanged = Signal(bool)
     hideSensitiveChanged = Signal(bool)
+    # A side of the switch was asked for. It flips this chooser's own kind
+    # unless a host takes it over (`hand_kind_picks_to`).
+    kindPicked = Signal(str)
 
     def __init__(self, parent=None, *, screen_rect: QRectF | None = None, origin=None):
         super().__init__(parent)
@@ -53,11 +61,14 @@ class Chooser(QWidget):
         if self._popups is None and parent is not None:
             self._popups = MenuHost(parent)
         self.row = ChooserRow(parent)
-        self.row.kind_switch.picked.connect(self.set_kind)
+        self.row.kind_switch.picked.connect(self.kindPicked)
+        self.kindPicked.connect(self.set_kind)
         self.row.area.clicked.connect(self._toggle_menu)
         self.row.close_button.clicked.connect(self._on_close_clicked)
         self._screen_rect = screen_rect
         self._origin = origin or QPoint(0, 0)
+        self._keep_clear: tuple[QRectF, QRectF] = (QRectF(), QRectF())
+        self._shown = screen_rect is not None
         self._refresh()
 
     # -- state -----------------------------------------------------------
@@ -267,16 +278,26 @@ class Chooser(QWidget):
             self.delayChanged.emit(self.delay)
         self.kindChanged.emit(kind)
 
+    def hand_kind_picks_to(self, slot) -> None:
+        """A host with a selection to keep decides what a pick does."""
+        self.kindPicked.disconnect(self.set_kind)
+        self.kindPicked.connect(slot)
+
     def collapse(self) -> None:
-        """Away. The overlay's call, once a selection exists."""
+        """The letters are the rail's. The overlay's call, once a selection
+        exists."""
         self._close_menu()
         self._phase = "collapsed"
-        self._layout()
 
     def reopen(self) -> None:
-        """Back, with every choice as it was."""
+        """The letters are the bar's again, with every choice as it was."""
         self._phase = "choosing"
-        self._layout()
+
+    def open_menu(self) -> None:
+        """The dropdown from the keyboard, over a selection."""
+        self.reopen()
+        if self.menu is None:
+            self._toggle_menu()
 
     # -- keyboard --------------------------------------------------------
 
@@ -285,23 +306,24 @@ class Chooser(QWidget):
     ) -> bool:
         """Returns True if the key was the chooser's.
 
-        The mode letters, Shift+R for Last region, Space to bring the bar
-        back, and Escape -- which closes the menu when one is open and
-        otherwise cancels the snip.
+        S and R for the switch, the mode letters, Space to open the dropdown
+        over a selection, and Escape -- which closes the menu when one is open
+        and otherwise cancels the snip.
         """
         if key == Qt.Key.Key_Escape:
             if not self._close_menu():
                 self.cancelled.emit()
             return True
         if key == Qt.Key.Key_Space and self._phase == "collapsed":
-            self.reopen()
+            self.open_menu()
             return True
         letter = (text or "").upper()
         shifted = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
-        if letter == "R" and shifted:
-            mode = tokens.LAST_REGION_MODE
-        else:
-            mode = tokens.MODE_KEYS.get(letter)
+        if not shifted and letter in _KIND_KEYS:
+            self._close_menu()
+            self.kindPicked.emit(_KIND_KEYS[letter])
+            return True
+        mode = mode_for_key(letter, shifted)
         if mode is None:
             return False
         self._close_menu()
@@ -322,6 +344,10 @@ class Chooser(QWidget):
         menu.hideToggled.connect(self._on_hide_toggled)
         self._menu = menu
         self._popups.open(menu, self.row.area, side="down")
+
+    def close_menu(self) -> bool:
+        """Close the dropdown, and say whether it was open."""
+        return self._close_menu()
 
     def _close_menu(self) -> bool:
         return self.menu is not None and self._popups.close()
@@ -344,34 +370,41 @@ class Chooser(QWidget):
         self.row.show_choices(choices.kind, choices.glyph, choices.mode, choices.delay)
         self._layout()
 
-    def set_screen(self, screen_rect: QRectF, origin: QPoint) -> None:
-        """`screen_rect` is the monitor to be on, in absolute logical
-        coordinates, already less whatever the desktop reserves on it;
+    def set_screen(
+        self, screen_rect: QRectF, origin: QPoint,
+        selection: QRectF | None = None, rail: QRectF | None = None,
+    ) -> None:
+        """Show the bar on `screen_rect`, the monitor to be on, in absolute
+        logical coordinates, already less whatever the desktop reserves on it;
         `origin` is the host window's top-left in the same space. A negative
         origin is ordinary -- a monitor left of or above the primary.
+
+        `selection` and `rail`, in the host's own coordinates, are what the
+        bar should not cover.
         """
         self._screen_rect, self._origin = QRectF(screen_rect), QPoint(origin)
+        self._keep_clear = (selection or QRectF(), rail or QRectF())
+        self._shown = True
         self._layout()
 
     def _layout(self) -> None:
-        if self._screen_rect is None:
-            return
-        if self._phase != "choosing":
-            if not self.row.isHidden():
-                motion.vanish(self.row, motion.DROP)
+        if self._screen_rect is None or not self._shown:
             return
         # Window-local logical: the monitor's absolute rect less the host
         # window's absolute origin.
         local = self._screen_rect.translated(-self._origin.x(), -self._origin.y())
-        self.row.move(
-            round(local.center().x() - self.row.width() / 2), round(local.y() + TOP_MARGIN)
-        )
+        position = placement.top_left(local, self.row.size(), *self._keep_clear)
         arriving = self.row.isHidden()
+        if position.y() != self.row.y():
+            # To the other edge: a menu would be left behind.
+            self._close_menu()
+        self.row.move(position)
         self.row.show()
-        self.row.raise_()
         if arriving:
+            self.row.raise_()
             motion.appear(self.row, motion.DROP)
 
     def hide_all(self) -> None:
         self._close_menu()
+        self._shown = False
         self.row.hide()

@@ -102,15 +102,15 @@ class TestPlacement:
 
     def test_below_where_there_is_room(self):
         position, side = rail_position(QRectF(300, 200, 400, 300), self.BOUNDS, self.SIZE)
-        assert (position, side) == (QPoint(300, 512), "below")
+        assert (position, side) == (QPoint(300, 516), "below")
 
     def test_above_where_there_is_none_below(self):
         position, side = rail_position(QRectF(300, 400, 400, 390), self.BOUNDS, self.SIZE)
-        assert (position.y(), side) == (346, "above")
+        assert (position.y(), side) == (342, "above")
 
     def test_inside_where_there_is_neither(self):
         position, side = rail_position(QRectF(0, 0, 1000, 800), self.BOUNDS, self.SIZE)
-        assert (position.y(), side) == (746, "inside")
+        assert (position.y(), side) == (742, "inside")
 
 
 class TestMotion:

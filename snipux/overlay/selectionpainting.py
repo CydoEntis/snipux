@@ -26,18 +26,18 @@ ANTS_TIMER_INTERVAL_MS = 33
 
 # The scrim over everything but the selection, lighter before there is one,
 # and lighter still around a recording about to be made.
-DIM = QColor(8, 9, 11, round(0.4 * 255))
+DIM = QColor(0, 0, 0, round(0.32 * 255))
 DIM_UNSELECTED = QColor(8, 9, 11, round(0.3 * 255))
 DIM_RECORDING = QColor(8, 9, 11, round(0.25 * 255))
 
-EDGE_W = 1.5
-EDGE = QColor(255, 255, 255, round(0.95 * 255))
+EDGE_W = 1.0
+EDGE = QColor(255, 255, 255, round(0.7 * 255))
 # On and off, in pen widths.
 DASH = (4.0, 3.0)
 RECORDING_EDGE_W = 2.0
 HANDLE_FILL = QColor("#ffffff")
 HANDLE_RING = QColor(0, 0, 0, round(0.35 * 255))
-PILL_RADIUS = 4
+PILL_RADIUS = 2
 CORNER_RADIUS = 2
 
 

@@ -13,12 +13,13 @@ from PySide6.QtWidgets import QAbstractButton, QSizePolicy, QWidget
 from . import icons, style
 from .surface import Surface
 
-_PAD, _GAP, _CHECK_W, _KEY_GAP = 8, 10, 14, 18
+_PAD, _GAP, _CHECK_W, _KEY_GAP = 10, 10, 14, 18
 
 
 class MenuRow(QAbstractButton):
     """A row: a check where the menu is a choice, a glyph, its name and its
-    key. `checked` None leaves the check column out."""
+    key. `checked` None leaves the check column out. `danger` is for what
+    throws something away."""
 
     def __init__(
         self,
@@ -28,9 +29,11 @@ class MenuRow(QAbstractButton):
         key: str = "",
         checked: bool | None = None,
         label_font=None,
+        danger: bool = False,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
+        self.danger = danger
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
@@ -40,6 +43,15 @@ class MenuRow(QAbstractButton):
         self.setAccessibleName(label)
         self.setFixedHeight(style.Metric.ROW_H)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+
+    def set_key(self, key: str) -> None:
+        self.key = key
+        self.update()
+
+    def set_content(self, label: str, icon: str | None) -> None:
+        self.label, self.icon_name = label, icon
+        self.setAccessibleName(label)
+        self.update()
 
     @property
     def is_checked(self) -> bool:
@@ -68,14 +80,14 @@ class MenuRow(QAbstractButton):
         if not self.isEnabled():
             painter.setOpacity(0.4)
         hovered = self.isEnabled() and self.underMouse()
-        if hovered or self._checked:
+        if hovered:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(style.colour("row_hover" if hovered else "row_checked"))
-            painter.drawRoundedRect(QRectF(self.rect()), 6, 6)
+            painter.setBrush(style.colour("row_hover"))
+            painter.drawRoundedRect(QRectF(self.rect()), 7, 7)
         x = self._paint_marks(painter, float(_PAD))
         text = QRectF(x, 0, self.width() - x - _PAD, self.height())
         painter.setFont(self._font())
-        painter.setPen(style.colour("text"))
+        painter.setPen(style.colour("danger" if self.danger else "row_text"))
         painter.drawText(text, Qt.AlignmentFlag.AlignVCenter, self.label)
         if self.key:
             painter.setFont(style.font(11, mono=True))
@@ -92,13 +104,13 @@ class MenuRow(QAbstractButton):
             if self._checked:
                 icons.paint(
                     painter, "check", style.colour("accent"),
-                    QRectF(x, middle - _CHECK_W / 2, _CHECK_W, _CHECK_W), weight=2.6,
+                    QRectF(x, middle - _CHECK_W / 2, _CHECK_W, _CHECK_W), weight=2.4,
                 )
             x += _CHECK_W + _GAP
         if self.icon_name:
             side = style.Metric.ROW_ICON
             icons.paint(
-                painter, self.icon_name, style.colour("icon"),
+                painter, self.icon_name, style.colour("danger" if self.danger else "icon"),
                 QRectF(x, middle - side / 2, side, side),
             )
             x += side + _GAP
@@ -139,10 +151,11 @@ class Menu(Surface):
         key: str = "",
         checked: bool | None = None,
         label_font=None,
+        danger: bool = False,
     ) -> MenuRow:
         return self.add(MenuRow(
             label, icon=icon, key=key, checked=checked,
-            label_font=label_font, parent=self,
+            label_font=label_font, danger=danger, parent=self,
         ))
 
     def clear(self) -> None:

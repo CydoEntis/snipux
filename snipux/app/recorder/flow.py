@@ -106,7 +106,7 @@ class RecordingFlow:
         self.bar.railBuilt.connect(self.menus.dress)
         self.bar.railBuilt.connect(self.ready.dress)
         self.bar.startClicked.connect(self.begin)
-        self.bar.cancelClicked.connect(self.cancel)
+        self.bar.countStopped.connect(self.stop_count)
         self.bar.stopClicked.connect(self.stop)
         self.bar.pauseClicked.connect(self.live.toggle_pause)
         self.bar.discardClicked.connect(self.on_discard_clicked)
@@ -133,6 +133,10 @@ class RecordingFlow:
         if self.bar.rail is not None:
             self.bar.rail.parentWidget().popups.close()
         self.arming.begin()
+
+    def stop_count(self) -> None:
+        self.arming.stop_count()
+        self.ready.sync()
 
     def reframe(self, rect: QRectF) -> None:
         self.arming.reframe(rect)

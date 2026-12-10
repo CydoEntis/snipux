@@ -7,7 +7,7 @@ shows; the overlay's other parts own everything downstream of them.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, QRectF
 
 from snipux import design, platform, setup_desktop
 from snipux.overlay.part import OverlayPart
@@ -17,9 +17,9 @@ class Choosing(OverlayPart):
     def __init__(self, window, kind: str):
         """`kind` is the side of the switch this snip opens on."""
         super().__init__(window)
-        # Whether `sync` last saw a selection, so the bar leaves once, as
-        # one appears, rather than on every sync -- which would undo Space
-        # bringing it back.
+        # Whether `sync` last saw a selection, so the letters pass to the
+        # rail once, as one appears, rather than on every sync -- which
+        # would undo Space opening the bar's menu.
         self._had_selection = False
         # What the frame was last painted as, so arming repaints it.
         self._painted_armed = False
@@ -104,10 +104,9 @@ class Choosing(OverlayPart):
         window.chooser.delayChanged.connect(window.delayed.set_delay)
 
     def sync(self) -> None:
-        """Up while there is a question to answer, away once there is a
-        selection, and away while a recording is armed: `app` holds that
-        state, and a mode picked from the bar would pull the region out from
-        under it.
+        """Up for as long as the overlay is, a selection or not: it holds the
+        screenshot/record switch. Away while a region is being dragged out and
+        while a recording counts down.
         """
         window, chooser = self.window, self.window.chooser
         # A Window-mode hover is not a selection: nothing is chosen until
@@ -118,7 +117,12 @@ class Choosing(OverlayPart):
         elif not selected and chooser.phase != "choosing":
             chooser.reopen()
         self._had_selection = selected
-        if not window.isVisible() or not window.session.active or window.recording.armed:
+        if (
+            not window.isVisible()
+            or not window.session.active
+            or window.region_drag.is_active
+            or window.recording.counting
+        ):
             chooser.hide_all()
         else:
             self._place(selected)
@@ -142,7 +146,17 @@ class Choosing(OverlayPart):
         window.chooser.set_screen(
             window.desk.usable_area(monitor),
             QPoint(round(origin.x()), round(origin.y())),
+            QRectF(window.selection.rect) if selected else None,
+            self._rail_rect() if selected else None,
         )
+
+    def _rail_rect(self) -> QRectF | None:
+        """The annotate rail's or the record rail's, whichever is up."""
+        window = self.window
+        for rail in (window.bar, window.recording.rail):
+            if rail is not None and not rail.isHidden():
+                return QRectF(rail.geometry())
+        return None
 
     def _on_kind_changed(self, kind: str) -> None:
         """The stills/record switch flipped. Over a selection already made,
@@ -170,5 +184,11 @@ class Choosing(OverlayPart):
         window.update()
 
     def on_mode(self, mode: str) -> None:
-        if self.window.session.accepts(replace_selection=True):
-            self.window.picking.select_mode(mode)
+        window = self.window
+        if not window.session.accepts(replace_selection=True):
+            return
+        if window.recording.armed:
+            # Another area: the recording of this one is given up first.
+            window.recording.stand_down()
+            window.set_selection(None)
+        window.picking.select_mode(mode)

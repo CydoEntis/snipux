@@ -84,6 +84,11 @@ class ArmedRecording(OverlayPart):
     def counting(self) -> bool:
         return self.rail is not None and self.rail.state() == self.rail.COUNTING
 
+    def stop_count(self) -> None:
+        """Back from the countdown to the rail, with nothing recorded."""
+        if self.rail is not None:
+            self.rail.stop_count()
+
     def reframed(self, rect: QRect | QRectF) -> None:
         if self.armed and self.on_reframed is not None:
             self.on_reframed(self.window.desk.to_absolute_rect(rect))

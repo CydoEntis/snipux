@@ -271,11 +271,11 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
         QTest.keyClick(overlay, Qt.Key.Key_Space)
         assert overlay.chooser.phase == "choosing"
 
-    def test_an_accepted_recording_is_armed_with_the_chooser_away(self):
+    def test_an_accepted_recording_is_armed_with_the_chooser_still_up(self):
         overlay = self._overlay_after_a_record_drag(True)
 
         assert overlay.recording.armed is True
-        assert not overlay.chooser.row.isVisible()
+        assert overlay.chooser.row.isVisible()
 
 
 class TestSwitchingToRecordOverASelection:

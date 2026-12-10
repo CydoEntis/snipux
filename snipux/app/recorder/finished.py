@@ -22,6 +22,9 @@ from snipux.i18n import tr
 from snipux.resultcard import CardAction, CardContent, ResultCard, ResultCards
 
 
+_DISCARDED_MS = 1700
+
+
 class TakeCard:
     """The result card for a recording."""
 
@@ -198,11 +201,13 @@ class FinishedBar:
                 usable.top() + 12 + bar.height() / 2,
             )
         self._bar.reposition()
+        self._close_after(design.tokens.FlowMetric.DONE_LINGER_MS)
 
+    def _close_after(self, ms: int) -> None:
         self._linger = QTimer()
         self._linger.setSingleShot(True)
         self._linger.timeout.connect(self.close)
-        self._linger.start(design.tokens.FlowMetric.DONE_LINGER_MS)
+        self._linger.start(ms)
 
     def _show_card(self, landed: Path, elapsed: str, copied: bool) -> bool:
         if self.card is None or not self.card.available():
@@ -213,6 +218,16 @@ class FinishedBar:
             return False
         self.close()
         return True
+
+    def show_discarded(self) -> None:
+        """Say so on the bar that was recording, briefly, or as a notice
+        where there is no bar."""
+        if self._bar.widget is None or self._bar.rail is not None:
+            self._notices.say(tr("Recording discarded."))
+            return
+        self._bar.widget.set_discarded(tr("Recording discarded"))
+        self._bar.reposition()
+        self._close_after(_DISCARDED_MS)
 
     def discard(self) -> None:
         """Delete the file itself, rather than leave the user to find it."""

@@ -18,6 +18,8 @@ from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from snipux import platform
 from snipux import setup_desktop
+from snipux.rail import style
+from snipux.rail.shadow import Shadow
 from snipux.rail.style import Metric
 from snipux.design import tokens
 from snipux.shapes import Rectangle
@@ -369,7 +371,7 @@ class TestTheBarWithNoRoomAnywhere:
 
         bar = QRectF(overlay.bar.geometry())
 
-        assert bar.bottom() == overlay.placement.bounds().bottom() - self.MARGIN
+        assert bar.bottom() == overlay.placement.bounds().bottom() - style.Metric.RAIL_GAP
         assert self._inside(overlay).contains(bar)
 
     def test_a_drag_moves_it_off_what_it_covered(self, monkeypatch):
@@ -450,7 +452,7 @@ class TestTheBarWithNoRoomAnywhere:
         assert setup_desktop.load_bar_position() is None
         self._whole(overlay)
         bar = QRectF(overlay.bar.geometry())
-        assert bar.bottom() == overlay.placement.bounds().bottom() - self.MARGIN
+        assert bar.bottom() == overlay.placement.bounds().bottom() - style.Metric.RAIL_GAP
 
     def test_the_dragged_place_holds_while_the_snip_is_marked_up(self, monkeypatch):
         overlay = self._overlay(monkeypatch)
@@ -479,7 +481,7 @@ class TestTheBarWithNoRoomAnywhere:
         overlay = self._whole(self._overlay(monkeypatch))
 
         bar = QRectF(overlay.bar.geometry())
-        assert bar.bottom() == overlay.placement.bounds().bottom() - self.MARGIN
+        assert bar.bottom() == overlay.placement.bounds().bottom() - style.Metric.RAIL_GAP
 
     # -- a drag ends without its release, as a mark's does ----------------
 
@@ -605,15 +607,14 @@ class TestADraggedBarClearsTheDock:
         assert overlay.bar.isVisible()
         return overlay
 
-    @staticmethod
-    def _assert_inside(bounds: QRectF, bar: QRectF) -> None:
-        # The offscreen screen is 533 logical px wide at 1.5x, narrower than
-        # the bar itself, so no placement can contain it sideways there.
-        # What this class is about -- the top bar and the dock -- is
-        # vertical, and holds at any scale; the sides are checked wherever
-        # the bar can fit at all.
+    def _assert_inside(self, bounds: QRectF, bar: QRectF) -> None:
+        # The offscreen screen is 533 logical px wide at 1.5x, too narrow
+        # for the bar and its margins, so no placement can contain it
+        # sideways there. What this class is about -- the top bar and the
+        # dock -- is vertical, and holds at any scale; the sides are checked
+        # wherever the bar can fit at all.
         assert bounds.top() <= bar.top() and bar.bottom() <= bounds.bottom()
-        if bar.width() <= bounds.width():
+        if bar.width() + 2 * self.MARGIN <= bounds.width():
             assert bounds.contains(bar)
 
     def test_dragging_it_down_stops_above_a_bottom_dock(self, monkeypatch):
@@ -773,7 +774,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         bar = self._absolute(overlay.bar)
         usable = overlay.desk.usable_area(monitor)
         assert self._inside(usable).contains(bar), f"bar at {bar}"
-        assert bar.bottom() == usable.bottom() - self.MARGIN
+        assert bar.bottom() == usable.bottom() - style.Metric.RAIL_GAP
         # Centred on the selection, which a dock down one side does not move.
         assert abs(bar.center().x() - monitor.center().x()) <= 1
         assert overlay.placement.bar_bounds() == overlay.placement.bounds()
@@ -834,10 +835,14 @@ class TestTheBarWithNoRoomBesideTheSelection:
             overlay.notices.close_button,
             overlay.notices.toast,
             overlay.chooser,
+            overlay.chooser.row,
         }
         for child in overlay.findChildren(
             QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
         ):
+            # A shadow reaches past what casts it, monitor edge or not.
+            if isinstance(child, Shadow):
+                continue
             if child.isVisible() and not child.isWindow() and child not in stays:
                 assert_inside(type(child).__name__, child)
 
@@ -886,7 +891,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         bar = self._absolute(overlay.bar, origin)
 
         assert overlay.placement.bar_elsewhere() is None
-        assert bar.bottom() == ABOVE_TOP.bottom() - self.MARGIN
+        assert bar.bottom() == ABOVE_TOP.bottom() - style.Metric.RAIL_GAP
         assert self._inside(ABOVE_TOP).contains(bar)
 
     def test_on_a_single_monitor_a_drag_is_remembered_as_its_own(self, monkeypatch):
@@ -1007,7 +1012,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
         bar = self._absolute(overlay.bar)
         usable = overlay.desk.usable_area(ABOVE_MAIN)
         assert self._inside(usable).contains(bar), f"bar at {bar}"
-        assert bar.bottom() == usable.bottom() - self.MARGIN
+        assert bar.bottom() == usable.bottom() - style.Metric.RAIL_GAP
 
     # -- the export -------------------------------------------------------------
 

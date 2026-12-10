@@ -9,29 +9,22 @@ from PySide6.QtWidgets import QHBoxLayout
 from snipux import design
 from snipux.i18n import tr
 from snipux.marks import ToolStyle
-from snipux.rail import RailButton, Separator, style, tip_side
+from snipux.rail import RailButton, Separator, shadow, style, tip_side
 from snipux.toolbar.draggable import DraggableChrome
 
-from .buttons import PrimaryAction, StyleDot, WatermarkButton
-from .keys import BLUR_KEY_CODE, TOOL_KEY_CODES, TOOL_KEYS
+from .buttons import PrimaryAction, StyleDot
+from .keys import BLUR_KEY_CODE, SHIFT_KEY_CODES, TOOL_KEY_CODES, TOOL_KEYS
 from .placer import RailPlacer
-
-# The slots in order: a tool, or a family that shows its last used sibling.
-_SLOTS = (
-    "select", "pen", "highlighter", "shapes", "step", "stamp", "text", "redact", "eraser",
-)
-# The slots whose click opens a menu as well as arming their tool.
-MENU_SLOTS = ("shapes", "stamp", "redact", "eraser")
-_ICONS = {"select": "move", "spotlight": "eye"}
+from .tools import FAMILY_ORDER, MENU_SLOTS, SLOTS, icon_of, name_of
 
 
-def icon_of(tool: str) -> str:
-    return _ICONS.get(tool, tool)
+class Extras:
+    """What the "…" menu shows as switched on, or greyed with the reason."""
 
-
-def name_of(tool: str) -> str:
-    named = {"select": tr("Select and move"), "highlighter": tr("Marker"), "step": tr("Number")}
-    return named.get(tool) or design.tokens.TOOL_NAMES[tool]
+    hide_sensitive = False
+    hide_sensitive_unavailable = ""
+    watermark = False
+    watermark_unavailable = ""
 
 
 class AnnotateRail(DraggableChrome):
@@ -45,16 +38,14 @@ class AnnotateRail(DraggableChrome):
     toolSelected = Signal(str)
     # A tool clicked on the rail, ahead of the `toolSelected` it causes.
     toolPicked = Signal(str)
-    # "finish", "style" or one of `MENU_SLOTS`: a button with a menu was
-    # pressed.
+    # "finish", "style", "more" or one of `MENU_SLOTS`: a button with a menu
+    # was pressed.
     menuRequested = Signal(str)
     watermarkToggled = Signal()
     watermarkMenuRequested = Signal()
     dropperRequested = Signal()
     hideSensitiveToggled = Signal(bool)
     undoRequested = Signal()
-    recordRequested = Signal()
-    discardRequested = Signal()
     copyRequested = Signal()
     saveRequested = Signal()
     openRequested = Signal()
@@ -64,30 +55,25 @@ class AnnotateRail(DraggableChrome):
         super().__init__(parent)
         self._placer = RailPlacer()
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
-        self.tip_side = "above"
+        self.tip_side = "below"
         self.redo_enabled = False
+        self.extras = Extras()
         self._active: str | None = None
-        self._shown = {family: tools[0] for family, tools in design.tokens.FAMILIES.items()}
+        self._shown = {slot: tools[0] for slot, tools in FAMILY_ORDER.items()}
+        self._stamp_kind = design.tokens.STAMP_DEFAULT
         self._row = QHBoxLayout(self)
         pad = style.Metric.BAR_PAD
         self._row.setContentsMargins(pad, pad, pad, pad)
         self._row.setSpacing(style.Metric.GAP)
-        self._build_finish()
         self._build_tools()
         self._build_actions()
+        shadow.cast(self, style.Metric.BAR_RADIUS)
 
     # -- construction ------------------------------------------------------
 
-    def _build_finish(self) -> None:
-        self._action = PrimaryAction(self)
-        self._action.activated.connect(self._on_destination_activated)
-        self._action.menuRequested.connect(lambda: self.menuRequested.emit("finish"))
-        self._row.addWidget(self._action)
-        self._row.addWidget(Separator(self))
-
     def _build_tools(self) -> None:
         self._tool_buttons: dict[str, RailButton] = {}
-        for slot in _SLOTS:
+        for slot in SLOTS:
             button = RailButton(menu=slot in MENU_SLOTS, parent=self)
             self._tool_buttons[slot] = button
             self._row.addWidget(button)
@@ -97,40 +83,36 @@ class AnnotateRail(DraggableChrome):
                 button.rightClicked.connect(lambda s=slot: self.menuRequested.emit(s))
             else:
                 button.clicked.connect(lambda _=False, s=slot: self.pick_slot(s))
+
+    def _build_actions(self) -> None:
+        self._row.addSpacing(style.Metric.GROUP_GAP)
         self._style_dot = StyleDot(self)
         self._style_dot.clicked.connect(lambda: self.menuRequested.emit("style"))
         self._row.addWidget(self._style_dot)
-        self._row.addWidget(Separator(self))
-
-    def _build_actions(self) -> None:
-        self.hide_button = RailButton("hide", parent=self)
-        self.hide_button.clicked.connect(
-            lambda: self.hideSensitiveToggled.emit(not self.hide_button.is_on)
-        )
-        self.watermark_button = WatermarkButton(self)
-        self.watermark_button.clicked.connect(self.watermarkToggled)
-        self.watermark_button.menuRequested.connect(self.watermarkMenuRequested)
+        self._row.addSpacing(style.Metric.GROUP_GAP)
         self.undo_button = RailButton("undo", tr("Undo"), "Ctrl Z", parent=self)
         self.undo_button.clicked.connect(self.undoRequested)
         self.undo_button.setEnabled(False)
-        self.record_button = RailButton("video", tr("Record this area instead"), "Tab", parent=self)
-        self.record_button.clicked.connect(self.recordRequested)
-        self.discard_button = RailButton("trash", tr("Discard"), "Esc", parent=self)
-        self.discard_button.clicked.connect(self.discardRequested)
-        for button in (
-            self.hide_button, self.watermark_button, self.undo_button, self.record_button,
-            self.discard_button,
-        ):
-            self._row.addWidget(button)
-        self.set_hide_sensitive(False)
+        self._row.addWidget(self.undo_button)
+        self.more_button = RailButton("more", tr("More"), parent=self)
+        self.more_button.clicked.connect(lambda: self.menuRequested.emit("more"))
+        self._row.addWidget(self.more_button)
+        self._row.addSpacing(style.Metric.GROUP_GAP + 2)
+        self._action = PrimaryAction(self)
+        self._action.activated.connect(self._on_destination_activated)
+        self._action.menuRequested.connect(lambda: self.menuRequested.emit("finish"))
+        self._row.addWidget(self._action)
 
     def button(self, name: str) -> RailButton:
         """The button the menu called `name` opens from."""
-        if name == "finish":
-            return self._action.arrow
-        if name == "style":
-            return self._style_dot
-        return self._tool_buttons[name]
+        named = {
+            "finish": self._action.arrow,
+            "style": self._style_dot,
+            "more": self.more_button,
+        }
+        if name in named:
+            return named[name]
+        return self._tool_buttons["markers" if name == "stamp" else name]
 
     # -- tools -------------------------------------------------------------
 
@@ -153,26 +135,31 @@ class AnnotateRail(DraggableChrome):
         if tool == "eyedropper":
             self.dropperRequested.emit()
             return
-        for family, siblings in design.tokens.FAMILIES.items():
-            if tool in siblings:
-                self._shown[family] = tool
-                self._show_slot(family)
+        for slot, tools in FAMILY_ORDER.items():
+            if tool in tools:
+                self._shown[slot] = tool
+                self._show_slot(slot)
         self._active = tool
         for slot, button in self._tool_buttons.items():
             button.set_on(self.slot_tool(slot) == tool)
         self.toolSelected.emit(tool)
 
+    def set_stamp_kind(self, kind: str) -> None:
+        """The stamp the stamp tool puts down, which the Markers button shows."""
+        self._stamp_kind = kind
+        self._show_slot("markers")
+
     def _show_slot(self, slot: str) -> None:
         tool = self.slot_tool(slot)
         button = self._tool_buttons[slot]
-        button.set_icon(icon_of(tool))
+        button.set_icon(icon_of(tool, self._stamp_kind))
         button.set_tip(name_of(tool), TOOL_KEYS.get(tool, ""))
 
-    def handle_tool_key(self, key: int) -> bool:
+    def handle_tool_key(self, key: int, shift: bool = False) -> bool:
         if key == BLUR_KEY_CODE:
             self.select_tool(self._next_blur())
             return True
-        tool = TOOL_KEY_CODES.get(key)
+        tool = (SHIFT_KEY_CODES.get(key) if shift else None) or TOOL_KEY_CODES.get(key)
         if tool is None:
             return False
         self.select_tool(tool)
@@ -210,17 +197,14 @@ class AnnotateRail(DraggableChrome):
 
     def set_hide_sensitive(self, on: bool, unavailable: str = "") -> None:
         """`unavailable` is why this computer cannot read the picture."""
-        on = on and not unavailable
-        self.hide_button.set_on(on)
-        self.hide_button.setEnabled(not unavailable)
-        tip = tr("Sensitive info hidden") if on else tr("Hide sensitive info")
-        self.hide_button.set_tip(unavailable or tip)
+        self.extras.hide_sensitive = on and not unavailable
+        self.extras.hide_sensitive_unavailable = unavailable
 
     def set_watermark_on(self, on: bool) -> None:
-        self.watermark_button.set_on(on)
+        self.extras.watermark = on
 
     def set_watermark_unavailable(self, reason: str) -> None:
-        self.watermark_button.set_unavailable_reason(reason)
+        self.extras.watermark_unavailable = reason
 
     def set_undo_enabled(self, enabled: bool) -> None:
         self.undo_button.setEnabled(enabled)

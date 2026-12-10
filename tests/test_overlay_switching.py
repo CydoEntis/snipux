@@ -33,7 +33,7 @@ class _App:
         self.armed = True
         self.requests.append(rect)
         self.rail = RecordRail(self.overlay)
-        self.rail.stillsClicked.connect(self.overlay.switching.to_stills)
+        self.rail.stillsRequested.connect(self.overlay.switching.to_stills)
         self.overlay.recording.rail = self.rail
         return True
 
@@ -73,7 +73,7 @@ class TestFromAScreenshot:
         selected = QRect(overlay.selection.rect)
 
         if press == "button":
-            overlay.bar.record_button.click()
+            overlay.chooser.row.record.click()
         else:
             QTest.keyClick(overlay, Qt.Key.Key_Tab)
 
@@ -97,7 +97,7 @@ class TestFromAScreenshot:
         overlay, app = _overlay(_App(refuses=True))
         _drag(overlay, *REGION)
 
-        overlay.bar.record_button.click()
+        overlay.chooser.row.record.click()
 
         assert not overlay.recording.armed
         assert overlay.chooser.kind == "stills"
@@ -105,16 +105,16 @@ class TestFromAScreenshot:
 
 
 class TestFromARecording:
-    @pytest.mark.parametrize("press", ["button", "key"])
+    @pytest.mark.parametrize("press", ["button", "key", "s"])
     def test_the_same_region_gets_the_annotate_rail(self, press):
         overlay, app = _overlay(kind="record")
         _drag(overlay, *REGION)
         selected = QRect(overlay.selection.rect)
 
         if press == "button":
-            app.rail.stills.click()
+            overlay.chooser.row.stills.click()
         else:
-            QTest.keyClick(overlay, Qt.Key.Key_Tab)
+            QTest.keyClick(overlay, Qt.Key.Key_Tab if press == "key" else Qt.Key.Key_S)
 
         assert not overlay.recording.armed and not app.armed
         assert overlay.chooser.kind == "stills"
@@ -153,7 +153,7 @@ class TestFromARecording:
         _drag(overlay, QPoint(500, 400), QPoint(800, 600))
 
         assert overlay.recording.armed and app.armed
-        assert overlay.chooser.row.isHidden()
+        assert not overlay.chooser.row.isHidden()
 
     def test_a_click_off_an_armed_region_goes_back_to_the_top_bar(self):
         overlay, app = _overlay(kind="record")
@@ -168,9 +168,23 @@ class TestFromARecording:
         overlay, app = _overlay(kind="record")
         _drag(overlay, *REGION)
         app.rail.set_counting(3)
+        overlay.choosing.sync()
 
         QTest.keyClick(overlay, Qt.Key.Key_Tab)
         QTest.keyClick(overlay, Qt.Key.Key_Space)
+        QTest.keyClick(overlay, Qt.Key.Key_S)
 
         assert overlay.recording.armed and app.armed
-        assert app.rail.stills.isHidden()
+        assert app.rail.isHidden() and overlay.chooser.row.isHidden()
+
+    def test_escape_during_the_count_goes_back_to_the_rail(self):
+        overlay, app = _overlay(kind="record")
+        _drag(overlay, *REGION)
+        stopped = []
+        app.rail.countStopped.connect(lambda: stopped.append(True))
+        app.rail.set_counting(3)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+
+        assert stopped == [True]
+        assert overlay.isVisible() and overlay.recording.armed

@@ -37,9 +37,9 @@ class ReadyControls:
     def dress(self, rail: RecordRail) -> None:
         """A rail that has just been built: fill it in and answer it."""
         self.audio.drop_if_unavailable()
-        rail.micClicked.connect(self.toggle_mic)
+        rail.micToggled.connect(self.toggle_mic)
         rail.systemClicked.connect(self.toggle_system)
-        rail.cameraClicked.connect(self.toggle_camera)
+        rail.cameraToggled.connect(self.toggle_camera)
         rail.cursorClicked.connect(self.toggle_cursor)
         self.sync()
 
@@ -71,6 +71,10 @@ class ReadyControls:
         self.audio.choose_microphone(device_id)
         self.sync()
 
+    def drop_microphone(self) -> None:
+        if self.audio.has(AUDIO_MIC):
+            self.toggle_mic()
+
     def toggle_camera(self) -> None:
         self.camera.toggle()
         self._show_bubble()
@@ -96,9 +100,8 @@ class ReadyControls:
         mic_on = self.audio.has(AUDIO_MIC)
         rail.set_mic(
             mic_on,
-            self._microphone_name() if mic_on else tr("Mic off"),
+            tr("Microphone: {name}", name=self._microphone_name()) if mic_on else tr("Mic off"),
             platform.current.audio_source_unavailable_reason(AUDIO_MIC),
-            microphones.unavailable_reason(),
         )
         rail.set_system(
             self.audio.has(AUDIO_SYSTEM),
@@ -111,4 +114,4 @@ class ReadyControls:
             for each in microphones.list_microphones():
                 if each.id == chosen:
                     return each.name
-        return tr("Mic on")
+        return tr("System default")

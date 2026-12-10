@@ -3,9 +3,14 @@ hint HUD and the close button."""
 
 from __future__ import annotations
 
+from typing import Callable
+
+from PySide6.QtCore import QRectF
+
 from snipux import design
 from snipux.overlay.part import OverlayPart
-from snipux.overlaychrome import HintHUD, Toast, CloseButton
+from snipux.overlay.toast import OverlayToast
+from snipux.overlaychrome import HintHUD, CloseButton
 
 # How far the close button is from its monitor's corner.
 CLOSE_BUTTON_MARGIN = 16
@@ -16,7 +21,10 @@ HUD_GAP = 8
 class Notices(OverlayPart):
     def __init__(self, window, hints_enabled: bool):
         super().__init__(window)
-        self.toast = Toast(window)
+        self.toast = OverlayToast(window)
+        self.toast.actionClicked.connect(self._on_toast_action)
+        # What the toast's action does; None while it has none.
+        self._undo: Callable[[], None] | None = None
         self.hints_enabled = hints_enabled
         self.hud = HintHUD(window)
         self.hud.hide()
@@ -34,7 +42,10 @@ class Notices(OverlayPart):
     def place_hud(self) -> None:
         """Along the top, or under the top bar while that is up."""
         row = self.window.chooser.row
-        top = 0 if row.isHidden() else row.geometry().bottom() + HUD_GAP
+        # Only a bar along the top: it moves to the bottom out of a
+        # selection's way.
+        along_top = not row.isHidden() and row.y() < self.window.placement.bounds().center().y()
+        top = row.geometry().bottom() + HUD_GAP if along_top else 0
         self.hud.setGeometry(0, top, self.window.width(), design.tokens.Metric.HUD_H)
 
     def show(self) -> None:
@@ -73,14 +84,28 @@ class Notices(OverlayPart):
             and not window.recording.armed
         )
 
-    def say(self, icon_name: str, text: str) -> None:
+    def say(
+        self, icon_name: str, text: str,
+        *, action: str = "", on_action: Callable[[], None] | None = None,
+    ) -> None:
         """A toast, held back while the window is not on screen.
 
         A child's own `show()` is enough to paint it into a `grab()` of a window
         that was never shown, which every gate on `isVisible()` here is for.
         """
-        if self.window.isVisible():
-            self.toast.show_message(icon_name, text, self.window.placement.bounds())
+        window = self.window
+        if not window.isVisible():
+            return
+        self._undo = on_action
+        selected = window.selection.rect
+        self.toast.show_message(
+            icon_name, text, window.placement.bounds(),
+            selection=None if selected is None else QRectF(selected), action=action,
+        )
+
+    def _on_toast_action(self) -> None:
+        if self._undo is not None:
+            self._undo()
 
     def set_hints_enabled(self, enabled: bool) -> None:
         self.hints_enabled = enabled

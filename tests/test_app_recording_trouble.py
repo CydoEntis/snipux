@@ -25,6 +25,7 @@ from app_support import (
     qapp,
 )
 from snipux import output, platform, setup_desktop
+from snipux.flowbars import RecordingBar
 from snipux.app.recorder import takes
 from snipux.capture import BackendRegistry
 from snipux.overlay import OverlayWindow
@@ -237,19 +238,31 @@ class TestAppControllerDiscardRecording:
 
         assert copied == []
 
-    def test_discard_reports_a_distinct_message_from_a_normal_stop(
-        self, make_controller, monkeypatch
-    ):
+    def test_discard_says_so_on_the_bar(self, make_controller, monkeypatch):
         controller, backend = self._start_a_recording(make_controller, monkeypatch)
         calls = []
         monkeypatch.setattr(
             controller.tray.qt, "showMessage", lambda *args, **kwargs: calls.append(args)
         )
+        bar = controller.recording.bar.widget
 
         controller.recording.discard()
 
-        assert len(calls) == 1
-        assert "discard" in calls[0][1].lower()
+        assert bar.state() == RecordingBar.DISCARDED
+        assert bar.summary.text() == "Recording discarded"
+        assert calls == []
+
+    def test_with_no_bar_discard_says_so_in_a_notification(
+        self, make_controller, monkeypatch
+    ):
+        controller, backend = self._start_a_recording(make_controller, monkeypatch)
+        said = []
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
+        controller.recording.bar.close()
+
+        controller.recording.discard()
+
+        assert said == ["Recording discarded."]
 
     def test_discarding_with_nothing_recording_is_a_noop(self, make_controller):
         controller = make_controller(

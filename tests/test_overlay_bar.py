@@ -976,7 +976,7 @@ class TestFloatingBarIntegration:
 
         assert overlay.ink.marks == (mark,)
 
-    def test_clear_all_marks_in_the_erasers_menu_empties_the_ink_layer(self):
+    def test_clear_all_marks_in_the_more_menu_empties_the_ink_layer(self):
         overlay = self._overlay()
         overlay.show()
         overlay.set_selection(QRect(0, 0, 1600, 1000))
@@ -985,20 +985,64 @@ class TestFloatingBarIntegration:
                 colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
             )
         )
-        overlay.bar.button("eraser").click()
+        overlay.bar.more_button.click()
 
-        overlay.menus.eraser.clear_row.click()
+        overlay.menus.more.clear_row.click()
 
         assert overlay.ink.marks == ()
 
-    def test_discard_closes_without_copying(self, monkeypatch):
+    def test_ctrl_backspace_clears_them_too(self):
+        overlay = self._overlay()
+        overlay.show()
+        overlay.set_selection(QRect(0, 0, 1600, 1000))
+        overlay.ink.add(
+            Rectangle(
+                colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
+            )
+        )
+
+        QTest.keyClick(overlay, Qt.Key.Key_Backspace, Qt.KeyboardModifier.ControlModifier)
+
+        assert overlay.ink.marks == ()
+
+    def test_hidden_marks_are_off_the_screen_and_still_in_what_is_copied(self):
+        overlay = self._overlay()
+        overlay.show()
+        overlay.set_selection(QRect(0, 0, 400, 300))
+        overlay.ink.add(
+            Rectangle(
+                colour=self.RED, stroke_width=8, start=QPointF(50, 50), end=QPointF(200, 200)
+            )
+        )
+        QApplication.processEvents()
+
+        QTest.keyClick(overlay, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
+
+        assert overlay.ink.hidden
+        assert pixel(overlay.grab().toImage(), 50, 120) != self.RED
+        assert overlay.delivery.rendered_image().pixelColor(50, 120) == self.RED
+        QTest.keyClick(overlay, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
+        assert pixel(overlay.grab().toImage(), 50, 120) == self.RED
+
+    def test_drawing_brings_hidden_marks_back(self):
+        overlay = self._overlay()
+        overlay.show()
+        overlay.set_selection(QRect(0, 0, 400, 300))
+        overlay.ink.set_hidden(True)
+
+        overlay.bar.select_tool("pen")
+        overlay.ink.start_stroke(QPointF(20, 20))
+
+        assert not overlay.ink.hidden
+
+    def test_the_top_bars_close_leaves_without_copying(self, monkeypatch):
         copied = []
         monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
         overlay = self._overlay()
         overlay.show()
         overlay.set_selection(QRect(0, 0, 400, 300))
 
-        overlay.bar.discard_button.click()
+        overlay.chooser.row.close_button.click()
 
         assert not overlay.isVisible()
         assert copied == []

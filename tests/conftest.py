@@ -210,6 +210,23 @@ def _no_cameras():
 
 
 @pytest.fixture(autouse=True)
+def _no_microphone():
+    """No test opens this machine's microphone for the recording bar's level
+    meter. A test of it puts its own `_open` in.
+
+    Restored by hand for the reason `_isolated_config` gives.
+    """
+    from snipux.app.recorder import level
+
+    real = level._open
+    level._open = lambda device_id: None
+    try:
+        yield
+    finally:
+        level._open = real
+
+
+@pytest.fixture(autouse=True)
 def _no_system_tesseract():
     """Every test starts on a machine with no system tesseract.
 

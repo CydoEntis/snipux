@@ -56,7 +56,7 @@ class TestToast:
     def test_dismiss_timer_interval_matches_tokens_toast_ms(self):
         toast = Toast()
 
-        toast.show_message("trash", "Ink cleared", QRectF(0, 0, 400, 300))
+        toast.show_message("trash", "Cleared all marks ·", QRectF(0, 0, 400, 300))
 
         assert toast._timer.interval() == tokens.Metric.TOAST_MS
         assert toast._timer.isSingleShot()
@@ -150,7 +150,7 @@ class TestOverlayWindowToasts:
         assert overlay.notices.toast.isVisible()
         assert overlay.notices.toast._text_label.text() == "Copied #3b82f6"
 
-    def test_clear_shows_the_ink_cleared_toast(self):
+    def test_clear_shows_a_toast_that_undoes_it(self):
         overlay = self._overlay()
         overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
@@ -160,7 +160,10 @@ class TestOverlayWindowToasts:
 
         assert overlay.ink.marks == ()
         assert overlay.notices.toast.isVisible()
-        assert overlay.notices.toast._text_label.text() == "Ink cleared"
+        assert overlay.notices.toast._text_label.text() == "Cleared all marks ·"
+        overlay.notices.toast.action.click()
+        assert len(overlay.ink.marks) == 1
+        assert not overlay.notices.toast.isVisible()
 
     def test_discard_shows_the_ink_discarded_toast_and_empties_the_ink_layer(self):
         overlay = self._overlay()
@@ -183,7 +186,7 @@ class TestOverlayWindowToasts:
         )
 
         overlay.ink.clear()
-        assert overlay.notices.toast._text_label.text() == "Ink cleared"
+        assert overlay.notices.toast._text_label.text() == "Cleared all marks ·"
         overlay.ink.discard()
 
         # Still the one `notices.toast` instance -- its message overwritten, not a
@@ -234,8 +237,8 @@ class TestToastExcludedFromExport:
 class TestHintHUDComposition:
     """SNX-46: the standalone `HintHUD` widget's content -- the exact hint
     line from docs/design/overlay-redesign.md's "Top hint HUD" section, with
-    key names (`Esc`, `Enter`, the tool shortcuts -- Callout's `C` among
-    them since it joined the shapes family) set apart from the surrounding
+    key names (`Esc`, `Enter`, the tool shortcuts -- the colour's `C` and
+    Edit's `E` among them) set apart from the surrounding
     prose by family and colour, per "Key names are mono in pure white."
     """
 
@@ -246,7 +249,7 @@ class TestHintHUDComposition:
 
         assert text == (
             "Esc close · Enter finish · "
-            "V P H R O L A C N K T B X E I pick a tool · drag an edge to move or resize · "
+            "V P H R O A L N K T B X I C E pick a tool · drag an edge to move or resize · "
             "arrows nudge · Alt+arrows resize"
             " — the ink stays where you put it"
         )
@@ -259,7 +262,7 @@ class TestHintHUDComposition:
         assert key_texts == [
             "Esc",
             "Enter",
-            "V P H R O L A C N K T B X E I",
+            "V P H R O A L N K T B X I C E",
             "arrows",
             "Alt+arrows",
         ]

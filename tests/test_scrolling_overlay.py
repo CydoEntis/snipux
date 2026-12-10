@@ -108,7 +108,7 @@ class TestHandingOver:
 
     def test_the_key_chooses_it(self, overlay):
         window = overlay()
-        window.chooser.handle_key(ord("S"), "S")
+        window.chooser.handle_key(ord("S"), "S", Qt.KeyboardModifier.ShiftModifier)
         drag(window)
         assert len(window.asked) == 1
 

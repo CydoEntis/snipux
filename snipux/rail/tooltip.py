@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QWidget
 
 from . import style
 
-_PAD_H, _PAD_V, _KEY_GAP = 7, 4, 6
+_PAD_H, _PAD_V, _KEY_GAP = 8, 4, 8
 _NAME = "snipux-rail-tip"
 
 
@@ -39,7 +39,7 @@ class Tip(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setBrush(style.colour("tip"))
-        painter.setPen(QPen(style.colour("ring"), 1))
+        painter.setPen(QPen(style.colour("menu_ring"), 1))
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 6, 6)
         centred = Qt.AlignmentFlag.AlignVCenter
         inner = self.rect().adjusted(_PAD_H, 0, -_PAD_H, 0)

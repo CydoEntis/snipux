@@ -55,6 +55,18 @@ class Ink(OverlayPart):
         # is still among the marks. One that is not was taken off by the
         # user, and is never put back.
         self.auto_boxes: list[Shape] = []
+        # "Hide marks": off the screen to look under them, never out of what
+        # is copied or saved.
+        self.hidden = False
+
+    def set_hidden(self, hidden: bool) -> None:
+        if hidden == self.hidden:
+            return
+        if hidden:
+            self.text_editor.commit()
+            self.window.markpick.deselect()
+        self.hidden = hidden
+        self.window.update()
 
     def reset(self) -> None:
         """A new frame: nothing drawn on the old one is kept, nor any label or
@@ -64,6 +76,7 @@ class Ink(OverlayPart):
         self.retyped = None
         self.erasing = False
         self.auto_boxes = []
+        self.hidden = False
         # A fresh set, not only new marks: the base layer is keyed on the
         # frame's id, which a freed frame can hand on to its successor.
         self.layers = InkLayers()
@@ -106,8 +119,9 @@ class Ink(OverlayPart):
 
     def _on_changed(self) -> None:
         """The one place anything reacts to the ink changing, however the
-        change arrived.
+        change arrived. A change is something to see.
         """
+        self.hidden = False
         self.layers.marks_changed()
         self.window.bar_host.sync_history()
         self.window.update()
@@ -131,7 +145,9 @@ class Ink(OverlayPart):
         on the bar, and it sits next to redo.
         """
         if self.store.clear():
-            self.window.notices.say("trash", tr("Ink cleared"))
+            self.window.notices.say(
+                "trash", tr("Cleared all marks"), action=tr("Undo"), on_action=self.undo
+            )
 
     def discard(self) -> None:
         """Escape's first stage. Unlike `clear` there is no undoing it: Escape is
@@ -158,11 +174,14 @@ class Ink(OverlayPart):
         """Remove and return the topmost mark under `point` (window-local), or
         None: not every click lands on ink.
         """
+        if self.hidden:
+            return None
         return self.store.erase(point)
 
     def start_stroke(self, pos: QPointF) -> None:
         """Begin a mark for the tool in hand at `pos` (window-local): a drag
         for most, a whole mark on the press for a step, a label for text."""
+        self.set_hidden(False)
         window = self.window
         # A label still open is finished first, and drawing lets go of
         # whatever was selected, that label included.

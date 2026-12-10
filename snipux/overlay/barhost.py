@@ -21,6 +21,7 @@ class BarHost(OverlayPart):
         bar.dropperRequested.connect(window.eyedropper.toggle)
         bar.hideSensitiveToggled.connect(self.switch_hide_sensitive)
         window.chooser.hideSensitiveChanged.connect(self.sync_hide_sensitive)
+        window.chooser.hand_kind_picks_to(window.switching.pick)
         bar.set_remembered_position(setup_desktop.load_bar_position())
         bar.dragStarted.connect(window.menus.on_bar_drag_started)
         bar.positionRemembered.connect(self._remember_position)
@@ -28,15 +29,13 @@ class BarHost(OverlayPart):
     def _connect_endings(self) -> None:
         window, bar = self.window, self.window.bar
         bar.undoRequested.connect(window.ink.undo)
-        bar.recordRequested.connect(window.switching.to_record)
-        bar.discardRequested.connect(window.cancel)
         bar.copyRequested.connect(window.delivery.copy_and_close)
         bar.saveRequested.connect(window.delivery.save_and_close)
         bar.openRequested.connect(window.delivery.open_and_close)
         bar.pinRequested.connect(window.delivery.pin_and_close)
 
     def switch_hide_sensitive(self, on: bool) -> None:
-        """The rail's toggle: the same switch the top bar has, saved."""
+        """The "…" menu's switch: the same one the top bar has, saved."""
         window = self.window
         window.menus.close()
         window.chooser.set_hide_sensitive(on)

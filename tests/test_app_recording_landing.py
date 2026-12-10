@@ -713,7 +713,7 @@ class TestTheBarStaysUpAfterARecordingLands:
 
         assert controller.recording.bar.widget is not None
         assert controller.recording.bar.widget.state() == RecordingBar.DONE
-        summary = controller.recording.bar.widget._summary.text()
+        summary = controller.recording.bar.widget.summary.text()
         # "copied", not a container: the file is in the temp dir and the
         # clipboard holds a reference, so naming a folder the user could go
         # and look in would be a lie.
@@ -820,7 +820,7 @@ class TestTheBarStaysUpAfterARecordingLands:
 
         assert controller.recording.bar.widget is not None
         assert controller.recording.bar.widget.state() == RecordingBar.DONE
-        summary = controller.recording.bar.widget._summary.text()
+        summary = controller.recording.bar.widget.summary.text()
         # Duration, size and container -- the three things you would
         # otherwise open a file manager to find out.
         assert "00:00" in summary

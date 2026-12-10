@@ -453,13 +453,13 @@ class TestHideSensitiveText:
         setup_desktop.save_hide_sensitive(True)
         overlay = self._shown(self._overlay())
         overlay.set_selection(self.SELECTION)
-        assert overlay.bar.hide_button.is_on
+        assert self._switch(overlay).key == "On"
 
-        overlay.bar.hide_button.click()
+        self._switch(overlay).click()
 
         assert setup_desktop.load_hide_sensitive() is False
         assert overlay.chooser.hide_sensitive is False
-        assert not overlay.bar.hide_button.is_on
+        assert self._switch(overlay).key == ""
         overlay.close()
 
     def test_the_toggle_is_greyed_when_the_platform_cannot_read_text(self, monkeypatch):
@@ -470,9 +470,17 @@ class TestHideSensitiveText:
         overlay = self._shown(self._overlay())
         overlay.set_selection(self.SELECTION)
 
-        assert not overlay.bar.hide_button.isEnabled()
-        assert overlay.bar.hide_button.tip_text == "Windows only for now"
+        row = self._switch(overlay)
+        assert not row.isEnabled()
+        assert row.toolTip() == "Windows only for now"
         overlay.close()
+
+    @staticmethod
+    def _switch(overlay):
+        """Hide sensitive's row in the "…" menu, opened if it is not."""
+        if overlay.popups.current is not overlay.menus.more:
+            overlay.bar.more_button.click()
+        return overlay.menus.more.sensitive_row
 
     # -- the read happens off the UI thread ---------------------------------
 
