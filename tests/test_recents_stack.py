@@ -5,12 +5,12 @@ from __future__ import annotations
 import datetime
 
 import pytest
-from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtCore import QMargins, QPoint, QRect, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
-from snipux import output, setup_desktop
+from snipux import output, platform, setup_desktop
 from snipux.history import Action, RecentsOverlay
 from snipux.history.line import Line
 from snipux.history.metrics import STACK_EDGE, STACK_PAD, STACK_W
@@ -195,3 +195,83 @@ class TestChoosingIt:
 
         assert isinstance(overlay.rail, Stack)
         overlay.close()
+
+
+class TestOverTheDesktop:
+    """Reported on Hyprland: the whole screen dimmed and blurred beside the
+    strip, and its title and search under the desktop's bar."""
+
+    @pytest.fixture
+    def shown(self, monkeypatch):
+        """Put up for real, with a 30px bar along the top of the screen."""
+        monkeypatch.setattr(
+            platform.current, "reserved_margins", lambda screen: QMargins(0, 30, 0, 0)
+        )
+        blurred = []
+        monkeypatch.setattr(
+            platform.current, "set_blur_behind",
+            lambda widget, on: blurred.append(on), raising=False,
+        )
+        overlays = []
+
+        def make(style):
+            overlay = RecentsOverlay(copies(2), [], style)
+            overlay.show_over_active_screen()
+            overlays.append(overlay)
+            return overlay, blurred
+
+        yield make
+        for overlay in overlays:
+            if not overlay.is_gone():
+                overlay.close()
+
+    def test_the_strip_starts_below_the_desktops_bar(self, shown):
+        overlay, _blurred = shown("stack")
+
+        strip = overlay.rail.strip
+        assert strip.mapTo(overlay, QPoint(0, 0)).y() == 30 + STACK_EDGE
+        assert strip.height() == overlay.height() - 30 - 2 * STACK_EDGE
+
+    @pytest.mark.parametrize("style", ["clothesline", "grid"])
+    def test_the_top_bar_is_below_it_too(self, shown, style):
+        overlay, _blurred = shown(style)
+
+        assert overlay.topbar.y() >= 30
+        assert overlay.rail.y() == 30
+        assert overlay.chrome.hint.geometry().bottom() < overlay.height()
+
+    def test_the_desktop_beside_the_stack_is_left_alone(self, shown):
+        overlay, blurred = shown("stack")
+
+        picture = QImage(overlay.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        picture.fill(0)
+        overlay.render(picture, QPoint(), QRect(), QWidget.RenderFlag(0))
+
+        assert picture.pixelColor(40, 200).alpha() <= 1
+        assert blurred == [False]
+
+    @pytest.mark.parametrize("style", ["clothesline", "grid"])
+    def test_the_others_keep_their_backdrop(self, shown, style):
+        overlay, blurred = shown(style)
+
+        picture = QImage(overlay.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        picture.fill(0)
+        overlay.render(picture, QPoint(), QRect(), QWidget.RenderFlag(0))
+
+        assert picture.pixelColor(2, 200).alpha() > 100
+        assert blurred == [True]
+
+    def test_switching_views_switches_the_blur(self, shown):
+        overlay, blurred = shown("stack")
+
+        overlay.show_view("grid")
+        overlay.show_view("stack")
+
+        assert blurred == [False, True, False]
+
+    def test_a_click_beside_the_strip_closes_it(self, shown):
+        overlay, _blurred = shown("stack")
+
+        QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=QPoint(40, 200))
+
+        assert not overlay.isVisible()

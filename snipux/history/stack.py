@@ -28,6 +28,7 @@ class Stack(Rail):
 
     SCRIM_ALPHA = STACK_SCRIM_ALPHA
     HAS_TOP_BAR = False
+    BLURS_BEHIND = False
 
     def __init__(self, context: Context, parent: QWidget):
         super().__init__(context, parent)
@@ -41,9 +42,9 @@ class Stack(Rail):
         # What the cards are cut off at.
         self._window = QWidget(self.strip)
 
-    def keep_to(self, area: QRect, *, on_left: bool) -> None:
-        """Stay inside `area`, in this widget's own logical pixels, against one
-        side of it."""
+    def keep_to(self, area: QRect | None, *, on_left: bool) -> None:
+        """Stay inside `area`, in this widget's own logical pixels, or all of
+        this widget for None, against one side of it."""
         self._area = area
         self._on_left = on_left
         self._place_strip()

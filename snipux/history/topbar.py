@@ -51,7 +51,8 @@ class TopBar(QWidget):
         """In the middle, at the top of whatever holds it."""
         self._row.activate()
         self.adjustSize()
-        self.move((self.parentWidget().width() - self.width()) // 2, BAR_TOP)
+        room = self.parentWidget().contentsRect()
+        self.move(room.x() + (room.width() - self.width()) // 2, room.y() + BAR_TOP)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         event.accept()

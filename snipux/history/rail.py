@@ -25,6 +25,8 @@ class Rail(QWidget):
     SCRIM_ALPHA = 0.0
     # Whether the bar over the top of the screen goes with it.
     HAS_TOP_BAR = True
+    # Whether the desktop showing through it is blurred.
+    BLURS_BEHIND = True
 
     def __init__(self, context: Context, parent: QWidget):
         super().__init__(parent)

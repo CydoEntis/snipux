@@ -80,8 +80,9 @@ STACK_HINT = "    ".join((tr("Type to search"), tr("Ctrl+click to join"), tr("Es
 SCRIM = "#060709"
 SCRIM_ALPHA = 0.55
 PREVIEW_ALPHA = 0.8
-# Only there to be clicked on: the desktop beside the stack stays easy to see.
-STACK_SCRIM_ALPHA = 0.25
+# The desktop beside the stack stays as it is. One step off clear, because
+# Windows lets a click through a pixel that is wholly see-through.
+STACK_SCRIM_ALPHA = 1 / 255
 
 PANEL = "#1c1e22"
 WELL = "#111316"            # the search field, the view switch, the hint

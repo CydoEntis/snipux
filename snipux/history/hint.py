@@ -38,8 +38,11 @@ class Hint(QWidget):
             for key, said in self.parts
         )
         self.resize(wide + 2 * _PAD + _BETWEEN * (len(self.parts) - 1), _H)
-        parent = self.parentWidget()
-        self.move((parent.width() - self.width()) // 2, parent.height() - HINT_BOTTOM - _H)
+        room = self.parentWidget().contentsRect()
+        self.move(
+            room.x() + (room.width() - self.width()) // 2,
+            room.y() + room.height() - HINT_BOTTOM - _H,
+        )
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)

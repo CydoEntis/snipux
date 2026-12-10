@@ -158,6 +158,10 @@ class WindowOperations:
         """
         return False
 
+    def set_blur_behind(self, widget, blurred: bool) -> None:
+        """Say whether what shows through `widget`, one `place_capture_overlay`
+        placed, is to be blurred, where a compositor blurs it unasked."""
+
     def exclude_from_capture(self, widget) -> bool:
         """Ask the OS to leave `widget` out of screen captures while
         leaving it visible on screen. True if it took.

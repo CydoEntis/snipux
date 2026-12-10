@@ -56,10 +56,12 @@ class Chrome:
         window = self._window
         self.topbar.place()
         self.hint.place()
-        middle, bottom = window.width() // 2, window.height()
+        # What the desktop's own bars leave of the window.
+        room = window.contentsRect()
+        middle, bottom = room.center().x() + 1, room.y() + room.height()
         stack = self._rail if isinstance(self._rail, Stack) else None
         if stack is not None:
-            strip = stack.strip.geometry()
+            strip = stack.strip.geometry().translated(room.topLeft())
             middle, bottom = strip.center().x(), strip.bottom()
         picking = self.bar.count > 0
         self.bar.keep_to(middle, bottom - (STACK_FOOT_H if stack else TOAST_BOTTOM))

@@ -11,6 +11,8 @@ use it; the commit history has the detail.
   on the row under your selection, or `Tab`, turns a screenshot into a
   recording of the same area and back. Your marks are kept for the way back.
   `Space` goes back to the top bar, from a recording too.
+- **The Stack view of Recents leaves your screen as it is**, with no dimming or
+  blur beside it.
 
 - **Recents has been redesigned.** Bigger cards that say which window each was
   taken of, with a search box, a count and a view switch at the top. A click
@@ -144,10 +146,12 @@ use it; the commit history has the detail.
 ### Fixed
 
 - On Omarchy, a maximised window no longer shrinks and slides back after a
-  capture.
+  capture, or when Recents opens.
 - The small card that confirms a capture no longer flashes before it slides in.
 - Dragging a new area while a recording is ready to start now moves the
   recording there, instead of saying one is already running.
+- Recents no longer hides its title, search box or top bar under your
+  desktop's panel.
 - Opening Snipux while it is already running shows Settings instead of taking a
   screenshot.
 - On Windows, a silent install (winget, scripts) now starts Snipux, so it is in

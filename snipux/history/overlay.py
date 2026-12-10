@@ -26,7 +26,7 @@ from .making import Making
 from .metrics import PREVIEW_ALPHA, SCRIM
 from .rail import Rail
 from .search import WordIndex
-from .showing import is_left_of, room_on, screen_in_use, show_over
+from .showing import is_left_of, screen_in_use, show_over
 from .stack import Stack
 from .viewer import Viewer
 from .views import VIEWS, other_view
@@ -70,8 +70,8 @@ class RecentsOverlay(QWidget):
         self._was_active = False
         self._is_aside = False
         self.view = self._opened_as = style
-        # Where a stack goes, once that is known: logical, in this window.
-        self._stack_area: tuple[QRect, bool] | None = None
+        # Which side a stack goes against.
+        self._stack_on_left = False
         self.browsing = Browsing(words or WordIndex(None, self), self)
         self.browsing.changed.connect(self._on_searched)
         self._build()
@@ -132,7 +132,8 @@ class RecentsOverlay(QWidget):
         self.rail.selected = selected
         self._pages.insertWidget(0, self.rail)
         self._pages.setCurrentIndex(0)
-        self.rail.setGeometry(self.rect())
+        self.rail.setGeometry(self.contentsRect())
+        platform.current.set_blur_behind(self, self.rail.BLURS_BEHIND)
         # Before the old one goes: a stack holds the search box.
         self.chrome.attach(self.rail, view)
         self._pages.removeWidget(old)
@@ -147,9 +148,8 @@ class RecentsOverlay(QWidget):
         self.update()
 
     def _place_stack(self) -> None:
-        if isinstance(self.rail, Stack) and self._stack_area is not None:
-            area, on_left = self._stack_area
-            self.rail.keep_to(area, on_left=on_left)
+        if isinstance(self.rail, Stack):
+            self.rail.keep_to(None, on_left=self._stack_on_left)
 
     # -- what there is -----------------------------------------------------
 
@@ -255,7 +255,7 @@ class RecentsOverlay(QWidget):
         shown = self.rail.entries
         place = shown.index(entry)
         self.rail.select(entry)
-        self.viewer.setGeometry(self.rect())
+        self.viewer.setGeometry(self.contentsRect())
         self.viewer.look_at(
             entry, self.browsing.catalog,
             before=place > 0, after=place < len(shown) - 1,
@@ -361,10 +361,13 @@ class RecentsOverlay(QWidget):
         virtual-desktop coordinates."""
         screen = screen_in_use()
         if screen is not None:
-            self._stack_area = (room_on(screen), is_left_of(tray, screen.geometry()))
+            # The window covers the screen, and the desktop's own bar is
+            # drawn over it: everything keeps clear of that.
+            self.setContentsMargins(platform.current.reserved_margins(screen))
+            self._stack_on_left = is_left_of(tray, screen.geometry())
         self._place_stack()
         self.rail.drop_in()
-        show_over(self, screen)
+        show_over(self, screen, blurred=self.rail.BLURS_BEHIND)
         self.setFocus()
         self.rail.reveal_selected()
 
@@ -399,8 +402,8 @@ class RecentsOverlay(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        self._pages.setGeometry(self.rect())
-        self.viewer.setGeometry(self.rect())
+        self._pages.setGeometry(self.contentsRect())
+        self.viewer.setGeometry(self.contentsRect())
         self.chrome.place()
         self._show_count()
 

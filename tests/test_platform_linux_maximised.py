@@ -316,3 +316,18 @@ class TestWhoAsks:
         edge.close()
 
         assert titles == [bar.windowTitle(), edge.windowTitle()]
+
+
+class TestRecents:
+    def test_putting_them_up_keeps_what_is_under_them_maximised(self, monkeypatch):
+        from snipux.history import showing
+
+        asked = []
+        monkeypatch.setattr(showing, "detect_session_type", lambda: "wayland")
+        monkeypatch.setattr(platform.current, "keep_others_maximised", asked.append)
+        widget = QWidget()
+
+        showing.show_over(widget, QGuiApplication.primaryScreen())
+        widget.close()
+
+        assert asked == [widget]

@@ -16,11 +16,6 @@ def screen_in_use() -> QScreen | None:
     return QGuiApplication.screenAt(point) or QGuiApplication.primaryScreen()
 
 
-def room_on(screen: QScreen) -> QRect:
-    """What panels and taskbars leave of it, in its own logical pixels."""
-    return screen.availableGeometry().translated(-screen.geometry().topLeft())
-
-
 def is_left_of(tray: QRect, screen: QRect) -> bool:
     """Whether the tray is on the left half of `screen`. One that is not on it,
     or not known, is on the right, where it mostly is."""
@@ -29,7 +24,7 @@ def is_left_of(tray: QRect, screen: QRect) -> bool:
     return tray.center().x() < screen.center().x()
 
 
-def show_over(widget: QWidget, screen: QScreen | None) -> None:
+def show_over(widget: QWidget, screen: QScreen | None, *, blurred: bool = True) -> None:
     """Over the whole of `screen`. Elsewhere than on Wayland a window goes
     where it asks to; there only the compositor can say, and a fullscreen
     window is the one it says it of."""
@@ -37,7 +32,7 @@ def show_over(widget: QWidget, screen: QScreen | None) -> None:
         # Logical, virtual-desktop coordinates, both of them.
         widget.setGeometry(screen.geometry())
     if screen is not None and detect_session_type() == "wayland":
-        _fill(widget, screen)
+        _fill(widget, screen, blurred)
     else:
         widget.show()
     widget.raise_()
@@ -45,8 +40,12 @@ def show_over(widget: QWidget, screen: QScreen | None) -> None:
     platform.current.take_keyboard_focus(widget)
 
 
-def _fill(widget: QWidget, screen: QScreen) -> None:
+def _fill(widget: QWidget, screen: QScreen, blurred: bool) -> None:
     placed = platform.current.place_capture_overlay(widget, screen)
+    # Before it is on screen, so no frame of it is blurred that should not be.
+    platform.current.set_blur_behind(widget, blurred)
+    # Or a maximised window under it drops to its own size.
+    platform.current.keep_others_maximised(widget)
     # The native window has to exist for its screen to be set.
     widget.winId()
     handle = widget.windowHandle()

@@ -352,6 +352,10 @@ class LinuxPlatform(OverOtherPrograms, Platform):
     def place_capture_overlay(self, widget, screen) -> bool:
         return self._overlays.place(widget, screen)
 
+    def set_blur_behind(self, widget, blurred: bool) -> None:
+        if session.on_hyprland_wayland():
+            self._overlays.set_blur_behind(widget, blurred)
+
     def prefetch_snip_state(self, screen_names: list[str], geometry_provider) -> None:
         """Hyprland: have the four answers the overlay needs ready before
         the screenshot is back. Each is a ~4ms `hyprctl` spawn, and asked in
