@@ -301,10 +301,10 @@ class TestStylePopoverComposition:
 
         lefts = [button.geometry().left() for button in row]
 
-        assert list(popover._swatch_buttons) == [hex for _name, hex in tokens.INK_SWATCHES]
+        assert list(popover._swatch_buttons) == [hex for _name, hex in tokens.SETTINGS_SWATCHES]
         assert lefts == sorted(set(lefts))
 
-    def test_the_eight_share_the_row_and_fit_inside_it(self):
+    def test_they_share_the_row_and_fit_inside_it(self):
         popover = self._laid_out()
         row = [*popover._swatch_buttons.values(), popover._custom_button]
         widths = [button.width() for button in row]
@@ -320,7 +320,8 @@ class TestStylePopoverComposition:
         tooltips = [button.toolTip() for button in popover._swatch_buttons.values()]
 
         assert tooltips == [
-            f"{name} — {index}" for index, (name, _hex) in enumerate(tokens.INK_SWATCHES, 1)
+            f"{name} — {index}"
+            for index, (name, _hex) in enumerate(tokens.SETTINGS_SWATCHES, 1)
         ]
 
     def test_the_sliders_cover_the_handoffs_ranges(self):
@@ -404,7 +405,7 @@ class TestStylePopoverSwatches:
         popover.set_tool("rect")
 
         ringed = [hex for hex, button in popover._swatch_buttons.items() if button.is_selected]
-        assert ringed == []
+        assert ringed == [tokens.DEFAULT_INK]
 
         styles.update("rect", colour=tokens.INK_SWATCHES[1][1])
         popover.set_tool("rect")
@@ -413,8 +414,9 @@ class TestStylePopoverSwatches:
         assert ringed == [tokens.INK_SWATCHES[1][1]]
 
     def test_a_colour_no_swatch_holds_rings_none(self):
-        # The highlighter's seed amber is not one of the seven.
-        popover = StylePopover(ToolStyles())
+        styles = ToolStyles()
+        styles.update("highlighter", colour="#123456")
+        popover = StylePopover(styles)
 
         popover.set_tool("highlighter")
 

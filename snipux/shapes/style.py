@@ -10,9 +10,6 @@ from snipux import design
 from .base import Shape
 
 
-# The tint under an outline, over the handoff's 22%.
-_TINT_OPACITY = {"both": 0.28}
-
 # Line style name -> (on, off) in pixels, () for solid -- see `line_pen`.
 _DASH_PATTERNS = {name: pattern for name, pattern, _label in design.tokens.DASH_CYCLE}
 
@@ -33,7 +30,7 @@ def check_style(shape: Shape) -> None:
 
 def fill_opacity(fill: str) -> float:
     """How much of the stroke colour fills a shape drawn with `fill`."""
-    return _TINT_OPACITY.get(fill, design.tokens.FILL_OPACITY[fill])
+    return design.tokens.FILL_OPACITY[fill]
 
 
 def line_pen(shape: Shape) -> QPen:

@@ -10,9 +10,8 @@ from ....design import tokens
 from ....i18n import tr
 from ... import kit
 
-# "Each tool's own" is not one colour, so it is drawn as a pie of the colours
-# the tools ship with.
-EACH_TOOLS_OWN = ("#e3ff4f", "#ef4444", "#38bdf8", "#facc15")
+# "Each tool's own" is drawn as the colour the tools ship with.
+EACH_TOOLS_OWN = (tokens.DEFAULT_INK,)
 # The dropdown entry that opens the colour dialog instead of being a colour.
 _CUSTOM = "custom"
 
