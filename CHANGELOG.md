@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- **The toolbar waits for your region.** It stays out of the way while you drag
+  one out, and shows up when you let go.
+
 ## 1.9.0 — 2026-12-02
 
 ### Added
