@@ -242,7 +242,7 @@ class Keyboard(OverlayPart):
             if not window.picking.take_hovered_window():
                 window.commit_selection(window.selection.rect)
         else:
-            window.delivery.copy_from_key()
+            window.delivery.finish_from_enter()
         return True
 
     def _copy(self, event: QKeyEvent) -> bool:

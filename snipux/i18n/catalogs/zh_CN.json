@@ -1083,7 +1083,6 @@
  "Screenshots": "截图",
  "What happens once you've dragged a region, and where snips are saved.": "选好区域后做什么，以及截图保存在哪里。",
  "After you select a region": "选好区域后",
- "Finish with copy or save": "以复制或保存结束",
  "Screenshot folder": "截图文件夹",
  "Screenshot filename": "截图文件名",
  "Finish with": "完成方式",
@@ -1140,5 +1139,10 @@
  "Search settings": "搜索设置",
  "Changes save as you go": "更改会自动保存",
  "Could not save. Check your settings folder is writable.": "无法保存。请检查设置文件夹是否可写。",
- "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows 截图工具(可在 Windows 设置的“辅助功能”→“键盘”中关闭)"
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows 截图工具(可在 Windows 设置的“辅助功能”→“键盘”中关闭)",
+ "Finish with copy, save or both": "以复制、保存或两者结束",
+ "Both": "两者",
+ "Enter or Save copies the snip and saves it too.": "按 Enter 或点“保存”会复制截图，同时保存。",
+ "Snipux could not check this snip for sensitive text: {reason}.\n\nNothing in it has been hidden. Copy and save it anyway?": "Snipux 无法检查此截图中的敏感文字：{reason}。\n\n其中的内容都没有被隐藏。仍要复制并保存吗？",
+ "Copied and saved to {file}": "已复制并保存到 {file}"
 }

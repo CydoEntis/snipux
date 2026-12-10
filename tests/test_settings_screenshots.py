@@ -59,6 +59,18 @@ class TestWhatIsShown:
 
         assert _shown(_page(tmp_path)) == shown
 
+    @pytest.mark.parametrize("after, saves, shown", [
+        ("instant", True, ("finish", "both")),
+        # Copying already, so there is nothing to add.
+        ("instant", False, ("finish", "copy")),
+        ("edit", False, ("annotate", "copy")),
+        ("save", False, ("annotate", "both")),
+    ])
+    def test_a_save_that_also_copies_is_both(self, tmp_path, after, saves, shown):
+        _store(tmp_path, after_capture=after, instant_saves=saves, copy_on_save=True)
+
+        assert _shown(_page(tmp_path)) == shown
+
     def test_the_dead_always_copy_key_is_not_read(self, tmp_path):
         _store(tmp_path, after_capture="instant", always_copy=True)
 
@@ -88,6 +100,40 @@ class TestChoosing:
 
         assert setup_desktop.load_after_capture(tmp_path) == after
         assert setup_desktop.load_instant_saves(tmp_path) is saves
+
+    @pytest.mark.parametrize("step, after, saves", [
+        ("finish", "instant", True),
+        ("annotate", "save", False),
+    ])
+    def test_both(self, tmp_path, step, after, saves):
+        _store(tmp_path, after_capture="review")
+        page = _page(tmp_path)
+
+        page.step.buttons[step].click()
+        page.finish.buttons["both"].click()
+
+        assert setup_desktop.load_after_capture(tmp_path) == after
+        assert setup_desktop.load_instant_saves(tmp_path) is saves
+        assert setup_desktop.load_copy_on_save(tmp_path) is True
+        assert _shown(_page(tmp_path)) == (step, "both")
+
+    @pytest.mark.parametrize("finish", ["copy", "save"])
+    def test_leaving_both_stops_the_extra_copy(self, tmp_path, finish):
+        _store(tmp_path, after_capture="save", copy_on_save=True)
+        page = _page(tmp_path)
+
+        page.finish.buttons[finish].click()
+
+        assert setup_desktop.load_copy_on_save(tmp_path) is False
+
+    def test_the_note_says_what_enter_does_with_both(self, tmp_path):
+        page = _page(tmp_path)
+
+        page.finish.buttons["both"].click()
+
+        assert page.finish_row.description.text() == (
+            "Enter or Save copies the snip and saves it too."
+        )
 
     def test_save_is_carried_to_finishing_right_away(self, tmp_path):
         _store(tmp_path, after_capture="save")

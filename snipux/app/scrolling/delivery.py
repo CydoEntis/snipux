@@ -64,6 +64,8 @@ class ScrollDelivery:
             self._save(image, request.outcome)
 
     def _save(self, image: QImage, outcome: str) -> None:
+        copies = outcome != "review" and setup_desktop.load_copy_on_save()
+
         def report(path: Path | None, error: OSError | None) -> None:
             if error is not None:
                 output.copy_image_to_clipboard(image)
@@ -72,14 +74,18 @@ class ScrollDelivery:
                 None if error is not None else path,
                 outcome=outcome,
                 save_error=None if error is None else str(error),
+                **({"copied": True} if copies and error is None else {}),
             )
 
         try:
-            output.save_image_later(
+            path = output.save_image_later(
                 image, setup_desktop.load_save_folder(), on_written=report
             )
         except OSError as exc:
             report(None, exc)
+        else:
+            if copies:
+                output.copy_image_to_clipboard(image, saved_as=path)
 
 
 def _ratio(picture: QImage, request: ScrollRequest) -> float:

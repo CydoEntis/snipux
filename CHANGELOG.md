@@ -31,6 +31,10 @@ use it; the commit history has the detail.
   Shift or Super. If your desktop already uses it (Omarchy and GNOME both do),
   Snipux says so; free it there first. On Hyprland it has to be freed before
   Settings can even hear the key.
+- **Copy and save at once.** Set **Finish with** to **Both** (Settings →
+  Screenshots) and a snip is saved to your folder and put on the clipboard,
+  with one notification for the two. Copy on the bar and Ctrl+C still only
+  copy.
 - **Pin works on Hyprland.** A snip can now be kept on top of everything else
   there too.
 - **Clicks are seen on Hyprland**, so Zoom in on clicks and Record steps work

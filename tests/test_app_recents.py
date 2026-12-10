@@ -1,3 +1,4 @@
+import datetime
 import sys
 from pathlib import Path
 
@@ -27,7 +28,7 @@ from app_support import (
 from snipux import history, output, platform, setup_desktop
 from snipux.capture import BackendRegistry
 from snipux.design import tokens
-from snipux.history import Action
+from snipux.history import Action, entries
 from snipux.history.poster import Posters
 from snipux.recording import RecorderRegistry
 
@@ -597,3 +598,15 @@ class TestAppControllerRecentCaptures:
         fresh = self._make(make_controller)
 
         assert self._recent_texts(fresh) == [path.name]
+
+
+def test_a_snip_both_copied_and_saved_is_listed_once(tmp_path):
+    saved = tmp_path / "snip.png"
+    saved.write_bytes(b"")
+    both = output.CopiedItem("image", QImage(), datetime.datetime.now(), saved_as=saved)
+    only_copied = output.CopiedItem("text", "words", datetime.datetime.now())
+
+    listed = entries.newest_first([both, only_copied], [saved])
+
+    assert both not in listed
+    assert saved in listed and only_copied in listed

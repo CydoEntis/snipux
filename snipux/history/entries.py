@@ -19,7 +19,10 @@ Entry = Union[output.CopiedItem, Path]
 def newest_first(copied: list[output.CopiedItem], saved: list[Path]) -> list[Entry]:
     """Both lists as one, newest first. A saved file that was also copied is
     there once, as the file."""
-    copies = [item for item in copied if item.kind != "file" or item.value not in saved]
+    copies = [
+        item for item in copied
+        if item.saved_as not in saved and (item.kind != "file" or item.value not in saved)
+    ]
     return sorted([*copies, *saved], key=taken_at, reverse=True)
 
 

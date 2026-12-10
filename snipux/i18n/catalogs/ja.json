@@ -1083,7 +1083,6 @@
  "Screenshots": "スクリーンショット",
  "What happens once you've dragged a region, and where snips are saved.": "範囲を選んだあとの動作と、保存先。",
  "After you select a region": "範囲を選んだあと",
- "Finish with copy or save": "コピーか保存で完了",
  "Screenshot folder": "スクリーンショットのフォルダー",
  "Screenshot filename": "スクリーンショットのファイル名",
  "Finish with": "完了時の操作",
@@ -1140,5 +1139,10 @@
  "Search settings": "設定を検索",
  "Changes save as you go": "変更は自動で保存されます",
  "Could not save. Check your settings folder is writable.": "保存できませんでした。設定フォルダーに書き込めるか確認してください。",
- "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows の Snipping Tool(Windows の設定の「アクセシビリティ」→「キーボード」でオフにできます)"
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows の Snipping Tool(Windows の設定の「アクセシビリティ」→「キーボード」でオフにできます)",
+ "Finish with copy, save or both": "コピー、保存、またはその両方で完了",
+ "Both": "両方",
+ "Enter or Save copies the snip and saves it too.": "Enter か「保存」で、切り取り画像をコピーして保存もします。",
+ "Snipux could not check this snip for sensitive text: {reason}.\n\nNothing in it has been hidden. Copy and save it anyway?": "Snipux はこの切り取り画像の機密情報を確認できませんでした: {reason}。\n\n何も隠されていません。このままコピーして保存しますか?",
+ "Copied and saved to {file}": "コピーして {file} に保存しました"
 }

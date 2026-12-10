@@ -1098,7 +1098,6 @@
  "Screenshots": "Capturas",
  "What happens once you've dragged a region, and where snips are saved.": "Qué pasa tras seleccionar una zona y dónde se guardan los recortes.",
  "After you select a region": "Tras seleccionar una zona",
- "Finish with copy or save": "Terminar copiando o guardando",
  "Screenshot folder": "Carpeta de capturas",
  "Screenshot filename": "Nombre de las capturas",
  "Finish with": "Terminar con",
@@ -1156,5 +1155,10 @@
  "Search settings": "Buscar en la configuración",
  "Changes save as you go": "Los cambios se guardan solos",
  "Could not save. Check your settings folder is writable.": "No se pudo guardar. Revisa los permisos de la carpeta de configuración.",
- "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "la Herramienta Recortes de Windows (desactívalo en Configuración de Windows, en Accesibilidad, Teclado)"
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "la Herramienta Recortes de Windows (desactívalo en Configuración de Windows, en Accesibilidad, Teclado)",
+ "Finish with copy, save or both": "Terminar copiando, guardando o ambos",
+ "Both": "Ambos",
+ "Enter or Save copies the snip and saves it too.": "Intro o Guardar copian el recorte y además lo guardan.",
+ "Snipux could not check this snip for sensitive text: {reason}.\n\nNothing in it has been hidden. Copy and save it anyway?": "Snipux no pudo buscar texto sensible en este recorte: {reason}.\n\nNo se ocultó nada. ¿Copiarlo y guardarlo de todos modos?",
+ "Copied and saved to {file}": "Copiado y guardado en {file}"
 }

@@ -35,7 +35,7 @@ def _png_bytes(image: QImage) -> bytes:
     return buffer.data().data()
 
 
-def copy_image_to_clipboard(image: QImage) -> None:
+def copy_image_to_clipboard(image: QImage, *, saved_as: Path | None = None) -> None:
     """Place `image` on the clipboard: the in-process Qt clipboard always,
     and (best-effort) `wl-copy` as well when it's on PATH.
 
@@ -49,6 +49,9 @@ def copy_image_to_clipboard(image: QImage) -> None:
     between the check and the call, or runs but exits non-zero — either way
     this must not raise. Encoding and `wl-copy` run after this has returned;
     see `keep_after_quit`.
+
+    `saved_as` is the file the same picture is going to, so that Recents can
+    list the two as one.
     """
     QGuiApplication.clipboard().setImage(image)
     _settle_clipboard()
@@ -56,7 +59,7 @@ def copy_image_to_clipboard(image: QImage) -> None:
     # are about to free (the overlay's `rendered_image()`, for one). Nothing
     # writes to this one, so the worker may read it too.
     kept = image.copy()
-    remember("image", kept)
+    remember("image", kept, saved_as)
     keep_after_quit("image/png", partial(_png_bytes, kept))
 
 

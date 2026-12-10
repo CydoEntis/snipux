@@ -16,7 +16,7 @@ class ScreenshotsPage(Page):
     icon = "brackets"
     search = (
         tr("After you select a region"),
-        tr("Finish with copy or save"),
+        tr("Finish with copy, save or both"),
         tr("Shutter sound"),
         tr("Screenshot folder"),
         tr("Screenshot filename"),
@@ -26,6 +26,7 @@ class ScreenshotsPage(Page):
         step, finish = choices.read(
             setup_desktop.load_after_capture(self.config_dir),
             setup_desktop.load_instant_saves(self.config_dir),
+            setup_desktop.load_copy_on_save(self.config_dir),
         )
         self.section(tr("After you select a region"), self._build_steps(step),
                      self._build_finishing(finish))
@@ -50,7 +51,11 @@ class ScreenshotsPage(Page):
 
     def _build_finishing(self, finish: str) -> kit.Card:
         self.finish = kit.Segmented(
-            [(choices.COPY, tr("Copy")), (choices.SAVE, tr("Save"))],
+            [
+                (choices.COPY, tr("Copy")),
+                (choices.SAVE, tr("Save")),
+                (choices.BOTH, tr("Both")),
+            ],
             finish,
             tr("Finish with"),
         )
@@ -79,26 +84,34 @@ class ScreenshotsPage(Page):
         self.finish_row.setEnabled(step != choices.REVIEW)
         self.finish_row.set_description({
             choices.FINISH: tr("Where the snip goes the moment you let go."),
-            # Enter copies whichever button the bar shows.
-            choices.ANNOTATE: tr(
-                "The button waiting under your cursor when you're done. "
-                "Enter always copies."
-            ),
+            choices.ANNOTATE: self._annotate_note(),
             choices.REVIEW: tr("The review window has its own Copy and Save buttons."),
         }[step])
+
+    def _annotate_note(self) -> str:
+        if self.finish.value() == choices.BOTH:
+            return tr("Enter or Save copies the snip and saves it too.")
+        # Enter copies whichever button the bar shows.
+        return tr("The button waiting under your cursor when you're done. Enter always copies.")
 
     def _choice_changed(self, _value: str) -> None:
         self._show_finish_row()
         step, finish = self.step.value(), self.finish.value()
-        # Before `after_capture`, so an instant snip taken between the two
+        # Before `after_capture`, so an instant snip taken between the
         # writes cannot end the old way.
-        if step == choices.FINISH and not self._save_instant_saves(finish == choices.SAVE):
+        if step == choices.FINISH and not self._save_changed(
+            "instant_saves", finish != choices.COPY
+        ):
             return
-        after = choices.after_capture(step, finish)
-        if after != setup_desktop.load_after_capture(self.config_dir):
-            self.save("after_capture", after)
+        if step != choices.REVIEW and not self._save_changed(
+            "copy_on_save", finish == choices.BOTH
+        ):
+            return
+        self._save_changed("after_capture", choices.after_capture(step, finish))
 
-    def _save_instant_saves(self, saves: bool) -> bool:
-        if saves == setup_desktop.load_instant_saves(self.config_dir):
+    def _save_changed(self, name: str, value) -> bool:
+        """Write `name` if it differs from what is stored. False only when
+        the write failed."""
+        if value == getattr(setup_desktop, f"load_{name}")(self.config_dir):
             return True
-        return self.save("instant_saves", saves)
+        return self.save(name, value)

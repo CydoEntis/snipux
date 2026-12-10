@@ -602,14 +602,9 @@ class TestASaveThatCannotBeWritten:
         assert not captured[0][0].isNull()
 
 
-class TestASaveDoesNotHoldTheOverlayOpen:
-    """Save, Open and an instant save close the overlay and write the file
-    afterwards: encoding a 4K PNG takes 130-190 ms, and the frozen frame
-    used to sit on screen for all of it after the user had let go.
-
-    The write is held open here by a stand-in for `output.write_image`
-    that waits to be released, so "while the file is being written" is a
-    state the test stands in, not a race."""
+class _HeldWrite:
+    """An overlay with a selection, saving into a folder where the write waits
+    to be released."""
 
     SELECTION = QRect(100, 100, 300, 250)
 
@@ -654,6 +649,15 @@ class TestASaveDoesNotHoldTheOverlayOpen:
         writing.go.set()
         _wait_until(lambda: len(events) == 2)
         return events[1]
+
+class TestASaveDoesNotHoldTheOverlayOpen(_HeldWrite):
+    """Save, Open and an instant save close the overlay and write the file
+    afterwards: encoding a 4K PNG takes 130-190 ms, and the frozen frame
+    used to sit on screen for all of it after the user had let go.
+
+    The write is held open here by a stand-in for `output.write_image`
+    that waits to be released, so "while the file is being written" is a
+    state the test stands in, not a race."""
 
     def test_the_overlay_closes_before_the_file_is_written(self, writing):
         overlay, events = self._overlay()
@@ -756,6 +760,84 @@ class TestASaveDoesNotHoldTheOverlayOpen:
         assert path.is_file()
         assert overlay.isVisible()
         assert events[0][2] == path
+
+
+class TestFinishingWithBoth(_HeldWrite):
+    """"Both": every ending that saves copies as well."""
+
+    @pytest.fixture(autouse=True)
+    def both(self, monkeypatch):
+        monkeypatch.setattr(setup_desktop, "load_copy_on_save", lambda *a, **k: True)
+        monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda *a, **k: True)
+        self.copied = []
+        monkeypatch.setattr(
+            output_module,
+            "copy_image_to_clipboard",
+            lambda image, **kw: self.copied.append((image.size(), kw.get("saved_as"))),
+        )
+
+    def _assert_both(self, writing, events):
+        # Copied before the file is there: the window has to still be up.
+        assert [size for size, _path in self.copied] == [QSize(300, 250)]
+        _kind, _image, path, facts = self._finish(writing, events)
+        assert path.is_file()
+        assert self.copied == [(QSize(300, 250), path)]
+        assert facts["copied"] is True
+
+    @pytest.mark.parametrize("after", ["edit", "save"])
+    def test_the_bars_save(self, writing, after):
+        overlay, events = self._overlay(after=after)
+
+        overlay.bar.saveRequested.emit()
+
+        self._assert_both(writing, events)
+
+    def test_an_instant_snip(self, writing):
+        overlay, events = self._overlay(after="instant")
+
+        overlay.commit_selection(self.SELECTION)
+
+        self._assert_both(writing, events)
+
+    def test_enter(self, writing):
+        overlay, events = self._overlay(after="save")
+
+        QTest.keyClick(overlay, Qt.Key.Key_Return)
+
+        self._assert_both(writing, events)
+
+    @pytest.mark.parametrize("key, held, after", [
+        # Asked for by name, so only that.
+        (Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier, "save"),
+        # Copy was picked for this snip.
+        (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier, "edit"),
+    ])
+    def test_a_copy_alone_saves_nothing(self, writing, key, held, after):
+        overlay, events = self._overlay(after=after)
+
+        QTest.keyClick(overlay, key, held)
+
+        assert not overlay.isVisible()
+        assert [path for _size, path in self.copied] == [None]
+        assert not writing.folder.exists()
+
+    def test_opening_the_editor_copies_nothing(self, writing):
+        overlay, events = self._overlay()
+
+        overlay.bar.openRequested.emit()
+
+        _kind, _image, path, facts = self._finish(writing, events)
+        assert path.is_file()
+        assert self.copied == [] and "copied" not in facts
+
+    def test_a_write_that_fails_does_not_claim_both(self, writing):
+        writing.error = OSError("no space left on device")
+        overlay, events = self._overlay(after="save")
+        overlay.bar.saveRequested.emit()
+
+        _kind, _image, path, facts = self._finish(writing, events)
+
+        assert path is None and "copied" not in facts
 
 
 class TestAnInstantSnipShowsNoToolbar:

@@ -101,7 +101,12 @@ steps_shortcut              recording_clicks            recording_keys
 click_ring_colour           click_ring_size             shutter_sound
 last_stamp                  draw_shortcut               recording_camera
 camera_bubble_size          camera_mirror               language
+copy_on_save
 ```
+
+`copy_on_save` is Settings' "Finish with: Both": `true` means a snip that is
+saved is copied to the clipboard as well. It sits beside `after_capture` and
+`instant_saves`, which keep their meaning; missing is `false`.
 
 `language` is the language snipux speaks: `system` (the default) to follow
 the system's, or one of `en`, `es`, `pt_BR`, `de`, `fr`, `ja`, `zh_CN`. It is

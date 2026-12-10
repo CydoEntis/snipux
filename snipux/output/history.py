@@ -27,11 +27,13 @@ COPY_HISTORY_MAX_BYTES = 256 * 1024 * 1024
 class CopiedItem:
     """One copy, as it went to the clipboard. `kind` says which of the
     three copy functions made it, and so what `value` is: a QImage
-    for "image", a str for "text", a Path for "file"."""
+    for "image", a str for "text", a Path for "file". `saved_as` is the
+    file a picture was written to as it was copied."""
 
     kind: str
     value: QImage | str | Path
     copied_at: datetime.datetime
+    saved_as: Path | None = None
 
 
 _copy_history: list[CopiedItem] = []
@@ -63,7 +65,7 @@ def set_copy_history_listener(listener: Callable[[], None] | None) -> None:
     _copy_history_listener = listener
 
 
-def remember(kind: str, value: QImage | str | Path) -> None:
+def remember(kind: str, value: QImage | str | Path, saved_as: Path | None = None) -> None:
     # The same thing copied twice is one entry, moved to the top, not two:
     # otherwise copying a snip again from the history would push a second
     # copy of it in and the oldest real entry out.
@@ -71,7 +73,7 @@ def remember(kind: str, value: QImage | str | Path) -> None:
         if existing.kind == kind and existing.value == value:
             _copy_history.remove(existing)
             break
-    _copy_history.insert(0, CopiedItem(kind, value, datetime.datetime.now()))
+    _copy_history.insert(0, CopiedItem(kind, value, datetime.datetime.now(), saved_as))
     del _copy_history[COPY_HISTORY_MAX:]
     # The newest is kept whatever its size: it is what was just copied, and
     # a history that cannot give back the last copy is not one.

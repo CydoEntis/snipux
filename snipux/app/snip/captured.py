@@ -30,7 +30,8 @@ class CapturedSnips:
         self._shutter = Shutter()
 
     def on_captured(
-        self, image, path, *, outcome: str | None = None, save_error: str | None = None
+        self, image, path, *, outcome: str | None = None, save_error: str | None = None,
+        copied: bool = False,
     ) -> None:
         """Open the review window for a finished snip, when it is turned on.
 
@@ -38,6 +39,8 @@ class CapturedSnips:
         window after every capture is a change to the core flow rather than
         a default to inherit. A snip that could not be saved opens it
         whatever was asked for.
+
+        `copied` says a saved snip went to the clipboard as well.
 
         `outcome` and `save_error` come with a save that was written after
         its overlay closed (`OverlayWindow._save_after_closing`): that
@@ -75,7 +78,7 @@ class CapturedSnips:
         if opening_review:
             self._review(image, path, unsaved=save_error is not None)
         else:
-            self._confirm(path, image)
+            self._confirm(path, image, copied)
 
     def open_unsaved(self, image) -> None:
         """Open a picture that is nowhere else, so closing it asks first."""
@@ -92,7 +95,7 @@ class CapturedSnips:
             page.mark_unsaved()
         self._editors.show_page(page)
 
-    def _confirm(self, path: Path | None, image) -> None:
+    def _confirm(self, path: Path | None, image, copied: bool) -> None:
         """Say, through the tray, that a snip actually happened.
 
         The overlay has a toast of its own and the user never sees it:
@@ -107,8 +110,13 @@ class CapturedSnips:
         """
         if path is None:
             self._notices.say(tr("Copied to clipboard"), image)
-        else:
-            self._notices.say(tr("Saved to {file}", file=f"{path.parent.name}/{path.name}"), image)
+            return
+        file = f"{path.parent.name}/{path.name}"
+        said = (
+            tr("Copied and saved to {file}", file=file) if copied
+            else tr("Saved to {file}", file=file)
+        )
+        self._notices.say(said, image)
 
 
 def _wants_review(outcome: str | None) -> bool:
