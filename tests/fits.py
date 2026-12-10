@@ -47,12 +47,19 @@ def _problems(top, where: str) -> Iterator[str]:
 
 
 def _settings(folder: Path) -> Iterator[str]:
+    from PySide6.QtWidgets import QApplication
+
     from snipux.settings import SettingsWindow
 
     window = SettingsWindow(config_dir=folder)
+    # Shown, and its events run: a wrapped row takes its height, and drops
+    # its control under the words, only once it has been given its width.
+    window.show()
     for identifier in window.pages:
         window.show_page(identifier)
+        QApplication.processEvents()
         yield from _problems(window, f"settings page {identifier}")
+    window.close()
 
 
 def _tour(folder: Path) -> Iterator[str]:

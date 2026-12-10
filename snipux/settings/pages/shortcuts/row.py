@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFontMetrics
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
 from ....i18n import tr
@@ -13,7 +14,8 @@ from . import clashes
 from .capturebox import WIDTH, CaptureBox
 
 _KEYS_W = 170
-_ACTIONS_W = 124
+_CHANGE_MIN_W = 84
+_CHANGE_PAD = 40     # both sides of the word
 _CANCEL_W = 80
 _GAP = 4
 _CONTROL_W = WIDTH + _GAP + _CANCEL_W
@@ -63,6 +65,15 @@ class _Control(QWidget):
 
     def minimumSizeHint(self) -> QSize:
         return self.sizeHint()
+
+
+def _change_width(button: kit.Button) -> int:
+    """Room for either of its two words, the same on every row. Measured
+    from the font: the window's stylesheet, and so its padding, is not on
+    the button yet."""
+    metrics = QFontMetrics(button.font())
+    words = (tr("Change"), tr("Set"))
+    return max(_CHANGE_MIN_W, *(metrics.horizontalAdvance(w) + _CHANGE_PAD for w in words))
 
 
 class ShortcutRow(kit.SettingRow):
@@ -119,7 +130,6 @@ class ShortcutRow(kit.SettingRow):
 
     def _build_actions(self) -> QWidget:
         actions = QWidget()
-        actions.setFixedWidth(_ACTIONS_W)
         row = QHBoxLayout(actions)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(_GAP)
@@ -134,6 +144,7 @@ class ShortcutRow(kit.SettingRow):
         policy.setRetainSizeWhenHidden(True)
         self.clear.setSizePolicy(policy)
         row.addWidget(self.clear)
+        actions.setFixedWidth(_change_width(self.change) + _GAP + self.clear.width())
         return actions
 
     def _build_listening(self) -> QWidget:
