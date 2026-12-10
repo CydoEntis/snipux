@@ -29,7 +29,7 @@ from snipux.i18n import tr
 from . import accent, certificates, dragged_files, notifications, session, x11
 from .. import linux_appimage, packages, tesseract_ocr
 from ..base import Platform
-from .hyprland import own_windows, recording_windows
+from .hyprland import binds, own_windows, recording_windows
 from .hyprland.keep_maximised import MaximisedWindows
 from .hyprland.monitors import Monitors
 from .hyprland.overlay_focus import OverlayFocus
@@ -126,6 +126,11 @@ class LinuxPlatform(OverOtherPrograms, Platform):
 
     def unbind_shortcut(self) -> str:
         return setup_desktop.unbind_linux_shortcut()
+
+    def live_shortcuts(self) -> list[tuple[str, str]] | None:
+        if not setup_desktop.is_hyprland_session():
+            return None
+        return binds.live()
 
     def bind_record_shortcut(self, shortcut: str | None = None) -> str:
         return _bind_optional(setup_desktop.RECORD, shortcut)

@@ -146,6 +146,12 @@ class DesktopOperations(ABC):
         nothing written to disk. Nothing where that cannot be done: what is
         dragged is then only a picture."""
 
+    def live_shortcuts(self) -> list[tuple[str, str]] | None:
+        """Every combination the window system has bound right now, as
+        (shortcut, what it does), Snipux's own left out. None where that
+        cannot be asked."""
+        return None
+
     def desktop_accent(self) -> str | None:
         """The desktop's own accent colour, `#rrggbb`, where it has one."""
         return None
