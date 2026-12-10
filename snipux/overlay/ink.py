@@ -19,8 +19,10 @@ from snipux.overlay.part import OverlayPart
 from snipux.shapes import (
     Callout,
     Highlighter,
+    Pen,
     Shape,
     StepMarker,
+    Text,
     finalize_mark,
     next_step_number,
 )
@@ -44,6 +46,9 @@ class Ink(OverlayPart):
         # mark until the label editor commits words into it, and painted by
         # the editor until then.
         self.pending_callout: Callout | None = None
+        # A label whose words are being typed again: the field stands in for
+        # it until they are committed.
+        self.retyped: Text | None = None
         # For the whole of an eraser press, so it can be swept.
         self.erasing = False
         # Every box Hide sensitive has put on this frame, whether or not it
@@ -56,6 +61,7 @@ class Ink(OverlayPart):
         callout still being typed."""
         self.text_editor.abandon()
         self.in_progress = None
+        self.retyped = None
         self.erasing = False
         self.auto_boxes = []
         # A fresh set, not only new marks: the base layer is keyed on the
@@ -142,6 +148,12 @@ class Ink(OverlayPart):
         """Everything, with no toast: the snip is closing."""
         self.store.reset()
 
+    def keep_automatic(self, old: Shape, new: Shape) -> None:
+        """A box Hide sensitive put down stays one of its own once moved or
+        restyled, so that Escape's discard does not uncover anything."""
+        if any(box is old for box in self.auto_boxes):
+            self.auto_boxes.append(new)
+
     def erase_at(self, point: QPointF) -> Shape | None:
         """Remove and return the topmost mark under `point` (window-local), or
         None: not every click lands on ink.
@@ -152,11 +164,15 @@ class Ink(OverlayPart):
         """Begin a mark for the tool in hand at `pos` (window-local): a drag
         for most, a whole mark on the press for a step, a label for text."""
         window = self.window
+        # A label still open is finished first, and drawing lets go of
+        # whatever was selected, that label included.
+        self.text_editor.commit()
+        window.markpick.deselect()
         tool = window.bar.active_tool
         style = window.tools.styles.of(tool)
         colour = QColor(style.colour)
         if tool == "step":
-            self.add(
+            self._add_selected(
                 StepMarker(
                     colour=colour,
                     stroke_width=style.size,
@@ -185,12 +201,64 @@ class Ink(OverlayPart):
         extend_stroke(self.in_progress, pos, constrain=constrain)
         self.window.update()
 
+    def _add_selected(self, shape: Shape) -> None:
+        """Add a mark just made and leave it selected, to be adjusted without
+        a trip to Move."""
+        self.add(shape)
+        self.window.markpick.select(shape)
+
     def _start_text_entry(self, pos: QPointF, colour: QColor) -> None:
-        """Open the label editor at `pos`. It commits whatever label was open
-        first, against the position and style that one was typed at: a click
-        away from the field never blurs it, so nothing else would.
-        """
-        self.text_editor.begin(pos, colour, self.window.tools.styles.of("text").size)
+        """Open the label editor at `pos`."""
+        style = self.window.tools.styles.of("text")
+        look = Text(
+            colour=colour,
+            stroke_width=style.size,
+            font=style.font,
+            text_size=style.text_size,
+            bold=style.bold,
+            box=style.box,
+        )
+        self.text_editor.begin(
+            pos, colour, style.size, look=look, on_commit=self._commit_label
+        )
+
+    def _commit_label(self, text: str) -> None:
+        if text:
+            self._add_selected(replace(self.text_editor.draft, text=text))
+
+    def retype(self, mark: Text) -> None:
+        """Type a label's words again."""
+        self.text_editor.begin(
+            mark.point,
+            mark.colour,
+            mark.stroke_width,
+            look=mark,
+            text=mark.text,
+            on_commit=self._commit_retyped,
+            on_abandon=self._stop_retyping,
+        )
+        # After `begin`, which commits whatever label was open before it.
+        self.retyped = mark
+        self.window.update()
+
+    def _commit_retyped(self, text: str) -> None:
+        """One step of undo for the words and the style together. No words
+        left is the label deleted."""
+        mark, self.retyped = self.retyped, None
+        if mark is None or self.store.index_of(mark) < 0:
+            return
+        if not text:
+            self.window.markpick.deselect()
+            self.store.remove(mark)
+            return
+        new = replace(self.text_editor.draft, text=text)
+        if new != mark:
+            self.store.replace(mark, new)
+        self.window.markpick.select(new if new != mark else mark)
+
+    def _stop_retyping(self) -> None:
+        self.retyped = None
+        self.window.update()
 
     def start_callout_text_entry(self, shape: Callout) -> None:
         """Type into a just-dragged callout's body.
@@ -214,7 +282,7 @@ class Ink(OverlayPart):
         """Words make it a mark. None, as with a Text label, leave nothing."""
         shape, self.pending_callout = self.pending_callout, None
         if shape is not None and text:
-            self.add(replace(shape, text=text))
+            self._add_selected(replace(shape, text=text))
         else:
             self.window.update()
 
@@ -237,8 +305,10 @@ class Ink(OverlayPart):
             )
         if isinstance(committed, Callout):
             self.start_callout_text_entry(committed)
-        elif committed is not None:
+        elif isinstance(committed, (Pen, Highlighter)):
             self.add(committed)
+        elif committed is not None:
+            self._add_selected(committed)
         else:
             # The live preview was showing up to the instant it ended.
             window.update()

@@ -10,6 +10,9 @@ from snipux import design
 from .base import Shape
 
 
+# The tint under an outline, over the handoff's 22%.
+_TINT_OPACITY = {"both": 0.28}
+
 # Line style name -> (on, off) in pixels, () for solid -- see `line_pen`.
 _DASH_PATTERNS = {name: pattern for name, pattern, _label in design.tokens.DASH_CYCLE}
 
@@ -26,6 +29,11 @@ def check_style(shape: Shape) -> None:
         raise ValueError(f"unknown fill {fill!r}")
     if shape.dash not in _DASH_PATTERNS:
         raise ValueError(f"unknown line style {shape.dash!r}")
+
+
+def fill_opacity(fill: str) -> float:
+    """How much of the stroke colour fills a shape drawn with `fill`."""
+    return _TINT_OPACITY.get(fill, design.tokens.FILL_OPACITY[fill])
 
 
 def line_pen(shape: Shape) -> QPen:
@@ -68,12 +76,12 @@ def set_fill_and_outline(painter: QPainter, shape: Shape) -> None:
     call that paints both. QPainter fills before it strokes, which is what
     puts `both`'s tint under its outline rather than over it.
 
-    The tint is the stroke colour at `FILL_OPACITY`, never a colour of its
+    The tint is the stroke colour at `fill_opacity`, never a colour of its
     own: the handoff's rule that a shape has no second colour to reconcile.
     `filled` has no outline at all, as in the handoff -- the tint is the
     whole mark.
     """
-    opacity = design.tokens.FILL_OPACITY[shape.fill]
+    opacity = fill_opacity(shape.fill)
     if opacity:
         tint = QColor(shape.colour)
         tint.setAlphaF(tint.alphaF() * opacity)
