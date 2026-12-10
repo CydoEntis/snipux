@@ -79,9 +79,9 @@ class BarHost(OverlayPart):
     def _belongs(self) -> bool:
         """Whether this is a stage with a bar, whatever is selected.
 
-        Asked of the *kind*, not of a recording being armed: a selection
-        exists from the first pixel of a drag, so that showed the whole
-        screenshot toolbar for the length of every recording drag. A window
+        A selection exists from the first pixel of a drag, but the bar waits
+        for the release: until then there is no region to act on. Asked of the
+        *kind*, not of a recording being armed, which comes later. A window
         hovered in Window mode is a preview, not a selection. And Instant
         finishes on the release that ends the drag, so a toolbar shown until
         then would only offer a pen for a snip on its way to the clipboard --
@@ -91,6 +91,7 @@ class BarHost(OverlayPart):
         window = self.window
         return (
             window.session.active
+            and not window.region_drag.is_active
             and not window.recording.armed
             and not window.picking.window_armed
             and window.chooser.kind != "record"

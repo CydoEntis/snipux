@@ -915,6 +915,30 @@ class TestFloatingBarIntegration:
         expected_top = QRectF(selection).bottom() + tokens.BarMetric.BAR_OFFSET_Y
         assert overlay.bar.geometry().top() == expected_top
 
+    def test_bar_waits_for_the_release_that_creates_the_region(self):
+        overlay = self._overlay()
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+
+        overlay.region_drag.start(QPointF(400, 200))
+        overlay.region_drag.extend(QPointF(600, 350))
+
+        assert not overlay.bar.isVisible()
+
+        overlay.region_drag.confirm(QPointF(600, 350))
+
+        assert overlay.bar.isVisible()
+
+    def test_bar_hides_while_a_new_region_is_dragged_over_an_old_one(self):
+        overlay = self._overlay()
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        overlay.set_selection(QRect(400, 200, 200, 150))
+
+        overlay.region_drag.start(QPointF(900, 500))
+
+        assert not overlay.bar.isVisible()
+
     def test_bar_hides_again_once_the_selection_is_cleared(self):
         overlay = self._overlay()
         overlay.show()
