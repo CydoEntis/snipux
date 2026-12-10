@@ -17,12 +17,22 @@ from .strokes import (
     extend_stroke,
     snap_to_text,
 )
-from .styles import ToolStyle, ToolStyles, session_styles
+from .styles import (
+    TEXT_FONTS,
+    TEXT_SIZE_DEFAULT,
+    TEXT_SIZE_RANGE,
+    ToolStyle,
+    ToolStyles,
+    session_styles,
+)
 
 __all__ = [
     "FREEHAND_TOOLS",
     "MarkStore",
     "REDACTION_TOOLS",
+    "TEXT_FONTS",
+    "TEXT_SIZE_DEFAULT",
+    "TEXT_SIZE_RANGE",
     "TWO_POINT_TOOLS",
     "ToolStyle",
     "ToolStyles",

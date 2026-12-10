@@ -84,6 +84,7 @@ class Keyboard(OverlayPart):
         if not self.window.session.accepts(replace_selection=True):
             return True
         if any(step(event) for step in (
+            self._close_popup,
             self._cancel_unread,
             self._leave_pick,
             self._row_key,
@@ -94,6 +95,8 @@ class Keyboard(OverlayPart):
             return True
         if self.suppressed():
             return False
+        if self.window.markpick.key(event) or self.window.recording.key(event):
+            return True
         if any(step(event) for step in (self._nudge, self._enter, self._copy)):
             return True
         # The tool and style letters are bare keys. A chord that happens to
@@ -109,6 +112,10 @@ class Keyboard(OverlayPart):
             or window.tools.style_popover.handle_key(event.key())
             or self._toggle_hints(event)
         )
+
+    def _close_popup(self, event: QKeyEvent) -> bool:
+        """Esc closes an open menu before it does anything else."""
+        return event.key() == Qt.Key.Key_Escape and self.window.popups.close()
 
     def _cancel_unread(self, event: QKeyEvent) -> bool:
         """Esc while Hide sensitive is still reading cancels the snip
@@ -189,7 +196,7 @@ class Keyboard(OverlayPart):
             self.window.ink.text_editor.abandon()
         # A menu that is open is what Esc closes first, and closing it costs
         # nothing else.
-        elif not self.window.menus.close():
+        elif not self.window.menus.close() and not self.window.markpick.deselect():
             self._step_back()
         return True
 

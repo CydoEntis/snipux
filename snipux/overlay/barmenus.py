@@ -35,6 +35,7 @@ class BarMenus(OverlayPart):
     def hide_all(self) -> None:
         """The bar and everything off it."""
         window = self.window
+        window.popups.close(animate=False)
         window.bar.hide()
         window.tools.style_popover.hide()
         window.tool_hint.strip.hide()

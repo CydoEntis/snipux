@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import QElapsedTimer, QEventLoop, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import QWidget
 
 from snipux.overlay.part import OverlayPart
@@ -67,6 +68,10 @@ class ArmedRecording(OverlayPart):
     def start(self) -> None:
         if self.on_start is not None:
             self.on_start()
+
+    def key(self, event: QKeyEvent) -> bool:
+        """The record rail's own keys, while a recording is armed. None yet."""
+        return False
 
     def prepare_handoff(self) -> None:
         """Fade the overlay's chrome before recording removes the surface.

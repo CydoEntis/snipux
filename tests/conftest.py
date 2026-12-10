@@ -106,6 +106,17 @@ def _fresh_tool_styles():
 
 
 @pytest.fixture(autouse=True)
+def _no_motion():
+    """The overlay's chrome is where it belongs the moment it is shown. A
+    test of the motion itself turns it back on."""
+    from snipux.rail import motion
+
+    motion.ENABLED = False
+    yield
+    motion.ENABLED = False
+
+
+@pytest.fixture(autouse=True)
 def _fresh_design_caches():
     """Icons and resolved fonts are cached for the life of the application,
     which is the life of the whole run here; a test that swaps the font

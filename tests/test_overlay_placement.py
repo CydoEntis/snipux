@@ -408,7 +408,7 @@ class TestControlsLandOnTheCapturesMonitor:
         overlay.menus.toggle_capture()
         overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"FloatingBar", "StylePopover", "Toast", "CloseButton"} <= set(names), names
+        assert {"AnnotateRail", "StylePopover", "Toast", "CloseButton"} <= set(names), names
         assert self._off(overlay, monitor, bar_on) == []
         # A family menu is placed by a path of its own too, and closes the
         # style popover as it opens -- one menu at a time -- so it is
