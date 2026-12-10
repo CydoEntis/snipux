@@ -54,7 +54,7 @@ class EditorWindows(QObject):
 
     def open_path(self, path: Path) -> None:
         """`snipux PATH`, here or forwarded over the socket: a recording
-        opens in the player, anything else in the review window.
+        opens in the player, anything else in Edit.
 
         Routed in the resident rather than only in the launching process,
         because a forwarded request carries nothing but the path.

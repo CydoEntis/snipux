@@ -6,6 +6,7 @@ import ctypes
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtMultimedia import QMediaDevices
 
 from snipux import capture, recording, setup_desktop
@@ -323,6 +324,10 @@ class WindowsPlatform(Platform):
 
     def places_windows(self) -> bool:
         return True
+
+    def shows_result_card(self) -> bool:
+        # Asked of Qt as well: an offscreen run has no desktop to put it on.
+        return QGuiApplication.platformName() == "windows"
 
     def pin_unavailable_reason(self) -> str:
         return ""

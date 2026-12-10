@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 from snipux.platform import linux, packages
 from snipux.platform.base.inputwatch import Button, Clicked, Pressed
 from snipux.platform.linux import over_others, session
-from snipux.platform.linux.hyprland import input_watch, pins
+from snipux.platform.linux.hyprland import cards, input_watch, pins
 
 
 @pytest.fixture(scope="module")
@@ -65,6 +65,38 @@ class TestPinning:
         pins.strip_title_bar(QWidget())
 
         assert "tag = '+pip'" in asked[0] and "address:0x1" in asked[0]
+
+
+class TestTheResultCard:
+    def test_it_is_offered(self, on_hyprland):
+        assert linux.LinuxPlatform().shows_result_card()
+
+    def test_a_wayland_that_cannot_place_it_keeps_the_notification(self, monkeypatch):
+        monkeypatch.setattr(session, "on_hyprland_wayland", lambda: False)
+        monkeypatch.setattr(session, "on_x11", lambda: False)
+
+        assert not linux.LinuxPlatform().shows_result_card()
+
+    def test_it_opens_where_asked_without_the_keyboard(self, monkeypatch, qapp):
+        asked = []
+        monkeypatch.setattr(cards, "evaluates", lambda code: asked.append(code) or True)
+        monkeypatch.setattr(cards.QGuiApplication, "screenAt", lambda _at: FakeScreen())
+        widget = QWidget(None, Qt.WindowType.Tool)
+
+        assert cards.prepare(widget, QRect(1600, 1000, 300, 56), lambda _title: None)
+
+        assert "move = { 1600, 1000 }" in asked[0]
+        assert "no_initial_focus = true" in asked[0]
+        assert widget.windowType() == Qt.WindowType.Window
+
+    def test_a_hyprland_that_will_not_answer_shows_none(
+        self, on_hyprland, monkeypatch, qapp
+    ):
+        monkeypatch.setattr(cards, "evaluates", lambda _code: False)
+        widget = QWidget()
+
+        assert not linux.LinuxPlatform().show_result_card(widget, QRect(0, 0, 10, 10))
+        assert not widget.isVisible()
 
 
 class FakeScreen:

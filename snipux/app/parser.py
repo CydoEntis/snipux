@@ -102,7 +102,7 @@ _ACTIONS = (
 
 _PATH_HELP = (
     "open this file in its editor -- a recording (.mp4, .webm, "
-    ".mkv, .mov) in the player, an image in the review window with the "
+    ".mkv, .mov) in the player, an image in Edit with the "
     "full toolbar -- forwarded to an already-running Snipux instance the way --snip "
     "already is, starting one first if none is running yet"
 )

@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import TYPE_CHECKING
+
+from PySide6.QtCore import QRectF
 
 from snipux import history, setup_desktop
 from snipux.app.editors import EditorWindows
@@ -12,6 +15,10 @@ from snipux.app.snip.announcement import SnipAnnouncement
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.shutter import Shutter
 from snipux.i18n import tr
+from snipux.resultcard import ResultCards
+
+if TYPE_CHECKING:
+    from snipux.overlay import OverlayWindow
 
 
 class CapturedSnips:
@@ -23,24 +30,40 @@ class CapturedSnips:
         saves: RecentSaves,
         editors: EditorWindows,
         notices: Notices,
+        cards: ResultCards | None = None,
     ):
         self._overlay = overlay
         self._saves = saves
         self._editors = editors
         self._notices = notices
+        self._cards = cards
         self._shutter = Shutter()
-        self._announcement = SnipAnnouncement(saves, editors, notices)
+        self._announcement = SnipAnnouncement(saves, editors, notices, cards)
+        # Where the last snip was taken from (logical, virtual-desktop), for
+        # its card to go on that monitor.
+        self._taken_from: QRectF | None = None
+
+    def note_where(self, overlay: OverlayWindow | None) -> None:
+        """Asked while `overlay` can still say what was selected: a save is
+        reported after it has closed."""
+        if overlay is None or overlay.selection.rect is None:
+            return
+        self._taken_from = overlay.desk.to_absolute_rect(QRectF(overlay.selection.rect))
+
+    def make_way(self) -> None:
+        """Something is about to read the screen: no card may be in it."""
+        if self._cards is not None:
+            self._cards.close()
 
     def on_captured(
         self, image, path, *, outcome: str | None = None, save_error: str | None = None,
         copied: bool = False,
     ) -> None:
-        """Open the review window for a finished snip, when it is turned on.
+        """Confirm a finished snip, or open it in Edit where that is turned on.
 
         Off unless asked for: the overlay already annotates in place, so a
-        window after every capture is a change to the core flow rather than
-        a default to inherit. A snip that could not be saved opens it
-        whatever was asked for.
+        window after every capture is not a default to inherit. A snip that
+        could not be saved opens it whatever was asked for.
 
         `copied` says a saved snip went to the clipboard as well.
 
@@ -60,6 +83,7 @@ class CapturedSnips:
             self._saves.add(path)
 
         if outcome is None and self._overlay.window is not None:
+            self.note_where(self._overlay.window)
             outcome, save_error = (
                 self._overlay.window.outcome, self._overlay.window.save_error
             )
@@ -72,15 +96,21 @@ class CapturedSnips:
             # the one place it certainly is. It does not say that its save
             # failed, so the notice does.
             self._notices.say(tr(
-                "Could not save: {problem}. The snip is open in the editor.",
+                "Could not save: {problem}. The snip is open in Edit.",
                 problem=save_error,
             ))
             opening_review = True
 
         if opening_review:
-            self._review(image, path, unsaved=save_error is not None)
+            self._open_in_edit(image, path, failed=save_error is not None)
         else:
-            self._announcement.show(image, path, copied)
+            self._announcement.show(image, path, copied, self._taken_from)
+
+    def _open_in_edit(self, image, path: Path | None, *, failed: bool) -> None:
+        self._review(image, path, unsaved=failed)
+        # A save that failed has had its notice.
+        if not failed:
+            self._announcement.show_opened(image, self._taken_from)
 
     def open_unsaved(self, image) -> None:
         """Open a picture that is nowhere else, so closing it asks first."""

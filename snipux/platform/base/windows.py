@@ -180,6 +180,22 @@ class WindowOperations:
         """
         return False
 
+    def shows_result_card(self) -> bool:
+        """Whether the card that confirms a capture can be put in a corner of
+        the screen without taking the keyboard. Where it cannot, a desktop
+        notification says the same.
+
+        Defaults to False.
+        """
+        return False
+
+    def show_result_card(self, widget, rect: QRect) -> bool:
+        """Show the result card at `rect` (logical, virtual-desktop), and say
+        whether it could be."""
+        widget.setGeometry(rect)
+        widget.show()
+        return True
+
     def places_windows(self) -> bool:
         """Whether a window of snipux's own lands where snipux puts it.
 

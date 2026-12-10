@@ -19,7 +19,7 @@ def read(after_capture: str, instant_saves: bool, copy_on_save: bool) -> tuple[s
         return ANNOTATE, COPY
     if after_capture == "save":
         return ANNOTATE, saving
-    # The review window has none of these, so it shows what finishing right
+    # Edit has none of these, so it shows what finishing right
     # away would do.
     step = REVIEW if after_capture == "review" else FINISH
     return step, (saving if instant_saves else COPY)

@@ -1,24 +1,25 @@
-"""The notification that says a snip was copied or saved, and what its
-buttons do.
+"""What says a snip was copied or saved, and what its buttons do.
 
-The overlay has a toast of its own and the user never sees it: it closes as
-the toast goes up. A snip headed for the review window gets no notification,
-since the window opening says it.
+The result card where one can be put on screen, and otherwise a desktop
+notification. The overlay has a toast of its own and the user never sees it:
+it closes as the toast goes up.
 """
 
 from __future__ import annotations
 
 from functools import partial
 from pathlib import Path
+from typing import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QRectF, Qt, QTimer
 from PySide6.QtGui import QImage
 
 from snipux import history, output, platform, setup_desktop
 from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
-from snipux.app.recents.saves import RecentSaves
+from snipux.app.recents.saves import RecentSaves, gone
 from snipux.i18n import tr
+from snipux.resultcard import CardAction, CardContent, ResultCard, ResultCards
 
 _OPEN = "open"
 _EDIT = "edit"
@@ -29,21 +30,101 @@ _PICTURE_PX = 256
 
 
 class SnipAnnouncement:
-    def __init__(self, saves: RecentSaves, editors: EditorWindows, notices: Notices):
+    def __init__(
+        self,
+        saves: RecentSaves,
+        editors: EditorWindows,
+        notices: Notices,
+        cards: ResultCards | None = None,
+    ):
         self._saves = saves
         self._editors = editors
         self._notices = notices
+        self._cards = cards
 
-    def show(self, image: QImage, path: Path | None, copied: bool) -> None:
+    def show(
+        self, image: QImage, path: Path | None, copied: bool, near: QRectF | None = None
+    ) -> None:
         """`path` is None for a snip that only went to the clipboard, and
-        `copied` says a saved one went there as well."""
-        notification = platform.ActionNotification(
-            _title(path, copied), _detail(image, path), _thumbnail(image), _buttons(path)
-        )
+        `copied` says a saved one went there as well. `near` is where on the
+        desktop it was taken from."""
         # A saved snip is read back from its file. One that is only copied is
         # held here for as long as its buttons work, in a copy of its own:
         # the overlay's image is backed by buffers that go when it does.
         kept = image.copy() if path is None else None
+        notify = partial(self._notify, self._notification(image, path, copied), kept, path, copied)
+        if self._cards is None or not self._cards.available():
+            notify()
+            return
+        self._show_card(self._card(_thumbnail(image), kept, path), near, notify)
+
+    def show_opened(self, image: QImage, near: QRectF | None = None) -> None:
+        """A snip that went straight to Edit. The window says so too, which is
+        why there is no notification for it."""
+        if self._cards is not None and self._cards.available():
+            content = CardContent(tr("Opened in Edit"), _thumbnail(image))
+            self._show_card(content, near, lambda: None)
+
+    def _show_card(
+        self, content: CardContent, near: QRectF | None, otherwise: Callable[[], None]
+    ) -> None:
+        """On the next turn of the event loop: the overlay is still up, and
+        must not wait for a compositor to place a card before it closes."""
+
+        def show() -> None:
+            if self._cards.show(content, near) is None:
+                otherwise()
+
+        QTimer.singleShot(0, show)
+
+    def _card(self, picture: QImage, kept: QImage | None, path: Path | None) -> CardContent:
+        edit = CardAction("edit", tr("Edit"), partial(self._edit_from_card, kept, path))
+        if path is None:
+            first = CardAction("save", tr("Save a copy"), partial(self._save_from_card, kept))
+            title, on_open = tr("Copied"), partial(self._editors.open_picture, kept)
+        else:
+            first = CardAction("copy", tr("Copy"), partial(self._copy_from_card, path))
+            title, on_open = tr("Saved"), partial(self._saves.open, path)
+        return CardContent(title, picture, actions=(first, edit), on_open=on_open)
+
+    def _edit_from_card(
+        self, image: QImage | None, path: Path | None, card: ResultCard
+    ) -> None:
+        self._edit(image, path)
+        card.done(tr("Opened in Edit"))
+
+    def _save_from_card(self, image: QImage, card: ResultCard) -> None:
+        def saved(path: Path | None) -> None:
+            if path is None:
+                card.close()
+            else:
+                card.done(tr("Saved"))
+
+        self._save(image, saved)
+
+    def _copy_from_card(self, path: Path, card: ResultCard) -> None:
+        image = QImage(str(path))
+        if image.isNull():
+            self._notices.say(gone(path))
+            card.close()
+            return
+        output.copy_image_to_clipboard(image, saved_as=path)
+        card.done(tr("Copied"))
+
+    def _notification(
+        self, image: QImage, path: Path | None, copied: bool
+    ) -> platform.ActionNotification:
+        return platform.ActionNotification(
+            _title(path, copied), _detail(image, path), _thumbnail(image), _buttons(path)
+        )
+
+    def _notify(
+        self,
+        notification: platform.ActionNotification,
+        kept: QImage | None,
+        path: Path | None,
+        copied: bool,
+    ) -> None:
         self._notices.confirm_with_actions(
             notification, _plainly(path, copied), partial(self._act, kept, path)
         )
@@ -52,20 +133,32 @@ class SnipAnnouncement:
         if key == _OPEN:
             self._saves.open(path)
         elif key == _SAVE:
-            self._save(image)
-        elif path is not None:
+            self._save(image, self._say_saved)
+        else:
+            self._edit(image, path)
+
+    def _edit(self, image: QImage | None, path: Path | None) -> None:
+        if path is not None:
             self._editors.open_path(path)
         else:
             self._editors.open_picture(image)
 
-    def _save(self, image: QImage) -> None:
+    def _say_saved(self, path: Path | None) -> None:
+        if path is not None:
+            self._notices.confirm(tr("Saved to {file}", file=_short(path)))
+
+    def _save(self, image: QImage, then: Callable[[Path | None], None]) -> None:
+        """Write `image` into the save folder, and tell `then` where, or None
+        once the user has been told why not."""
+
         def written(path: Path | None, error: OSError | None) -> None:
             if error is not None:
                 self._notices.warn(tr("Could not save: {problem}", problem=error))
+                then(None)
                 return
             history.remember_thumbnail(path, image)
             self._saves.add(path)
-            self._notices.confirm(tr("Saved to {file}", file=_short(path)))
+            then(path)
 
         try:
             output.save_image_later(

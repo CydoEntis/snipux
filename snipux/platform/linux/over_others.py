@@ -1,5 +1,5 @@
 """What reaches past Snipux's own windows: seeing input in other programs, and
-keeping a pin on top of them. X11 allows both to anyone; on Wayland it takes
+keeping a pin or the result card on top of them. X11 allows both to anyone; on Wayland it takes
 the compositor, and only Hyprland's can be asked."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from snipux.i18n import tr
 
 from . import input_watch, session
 from ..base.inputwatch import InputWatch
-from .hyprland import ctl, pins
+from .hyprland import cards, ctl, pins
 from .hyprland.input_watch import HyprlandInputWatch
 
 
@@ -61,3 +61,16 @@ class OverOtherPrograms:
             pins.strip_title_bar(widget)
         else:
             log.note("Note: Hyprland could not be asked to place the pin")
+
+    def shows_result_card(self) -> bool:
+        return session.on_x11() or session.on_hyprland_wayland()
+
+    def show_result_card(self, widget, rect: QRect) -> bool:
+        if not session.on_hyprland_wayland():
+            return super().show_result_card(widget, rect)
+        if not cards.prepare(widget, rect, self._maximised.keep):
+            log.note("Note: Hyprland could not be asked to place the result card")
+            return False
+        widget.show()
+        pins.strip_title_bar(widget)
+        return True

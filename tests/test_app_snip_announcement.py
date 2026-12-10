@@ -3,13 +3,14 @@
 import time
 
 import pytest
-from PySide6.QtCore import QCoreApplication
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import QCoreApplication, QRectF
+from PySide6.QtGui import QColor, QGuiApplication, QImage
 
 from snipux import output, platform, setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.snip.announcement import SnipAnnouncement
 from snipux.app.tray.icon import TrayIcon
+from snipux.resultcard import ResultCards
 from app_support import qapp  # noqa: F401
 
 
@@ -224,3 +225,115 @@ def test_a_click_belongs_to_the_balloon_that_is_up(qapp):
     tray.qt.messageClicked.emit()
 
     assert clicked == [True]
+
+
+@pytest.fixture
+def carded(qapp, monkeypatch):
+    """The same, where a card can be shown."""
+    monkeypatch.setattr(platform.current, "shows_result_card", lambda: True, raising=False)
+    editors, saves, tray = Record(), Record(), Tray()
+    cards = ResultCards(lambda near: QRectF(0, 0, 800, 600))
+    announcement = SnipAnnouncement(saves, editors, Notices(tray), cards)
+    yield announcement, cards, editors, saves, tray
+    cards.close()
+
+
+def offered(card):
+    return [button.tip_text for button in card.buttons]
+
+
+def test_a_copy_is_confirmed_by_a_card_and_no_notification(carded, monkeypatch):
+    announcement, cards, _, _, tray = carded
+    desktop = Desktop(monkeypatch)
+
+    announcement.show(picture(), None, False)
+    until(lambda: cards.card)
+
+    assert cards.card.title.text == "Copied"
+    assert offered(cards.card) == ["Save a copy", "Edit"]
+    assert desktop.shown == [] and tray.messages == []
+
+
+@pytest.mark.parametrize("copied", [False, True])
+def test_a_save_has_a_card_that_says_saved(carded, tmp_path, copied):
+    announcement, cards, _, _, _ = carded
+
+    announcement.show(picture(), saved(tmp_path), copied)
+    until(lambda: cards.card)
+
+    assert cards.card.title.text == "Saved"
+    assert offered(cards.card) == ["Copy", "Edit"]
+
+
+def test_save_a_copy_from_the_card(carded, tmp_path):
+    announcement, cards, _, saves, tray = carded
+    setup_desktop.save_save_folder(tmp_path / "snips")
+    announcement.show(picture(), None, False)
+    until(lambda: cards.card)
+    card = cards.card
+
+    card.buttons[0].click()
+    until(lambda: card.title.text == "Saved")
+
+    (path,) = (tmp_path / "snips").iterdir()
+    assert saves.did == [("add", path)]
+    assert tray.messages == []
+
+
+def test_copy_from_the_card_of_a_saved_snip(carded, tmp_path):
+    announcement, cards, _, _, _ = carded
+    path = tmp_path / "snip.png"
+    picture().save(str(path))
+    QGuiApplication.clipboard().clear()
+    announcement.show(picture(), path, False)
+    until(lambda: cards.card)
+
+    cards.card.buttons[0].click()
+
+    assert QGuiApplication.clipboard().image().size() == picture().size()
+    assert cards.card.title.text == "Copied"
+
+
+@pytest.mark.parametrize("file, did", [(False, "edit picture"), (True, "edit file")])
+def test_edit_from_the_card(carded, tmp_path, file, did):
+    announcement, cards, editors, _, _ = carded
+    announcement.show(picture(), saved(tmp_path) if file else None, False)
+    until(lambda: cards.card)
+
+    cards.card.buttons[1].click()
+
+    assert [what for what, _ in editors.did] == [did]
+    assert cards.card.title.text == "Opened in Edit"
+
+
+def test_the_thumbnail_of_a_saved_snip_opens_the_file(carded, tmp_path):
+    announcement, cards, _, saves, _ = carded
+    path = saved(tmp_path)
+    announcement.show(picture(), path, False)
+    until(lambda: cards.card)
+
+    cards.card.thumbnail.click()
+
+    assert saves.did == [("open", path)]
+
+
+def test_a_snip_opened_in_edit_has_a_card_with_nothing_to_press(carded):
+    announcement, cards, _, _, tray = carded
+
+    announcement.show_opened(picture())
+    until(lambda: cards.card)
+
+    assert cards.card.title.text == "Opened in Edit"
+    assert offered(cards.card) == []
+    assert tray.messages == []
+
+
+def test_a_card_that_cannot_be_placed_becomes_the_notification(carded, monkeypatch):
+    announcement, _, _, _, _ = carded
+    desktop = Desktop(monkeypatch)
+    monkeypatch.setattr(
+        platform.current, "show_result_card", lambda widget, rect: False, raising=False
+    )
+
+    announcement.show(picture(), None, False)
+    until(lambda: desktop.shown)

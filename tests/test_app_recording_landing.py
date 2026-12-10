@@ -30,6 +30,7 @@ from snipux.app.recorder.landing import finish_recording
 from snipux.app.recorder.placement import usable_area_for
 from snipux.capture import BackendRegistry
 from snipux.flowbars import RecordingBar
+from snipux.history.poster import Posters
 from snipux.recording import RecorderRegistry
 
 
@@ -970,3 +971,102 @@ class TestTheBarStaysUpAfterARecordingLands:
         # toast naming a file nobody wrote, one screen further on.
         assert controller.recording.bar.widget is None
         assert controller.recording.finished.landed is None
+
+
+class TestTheResultCardAfterARecording:
+    """Where a card can be shown it stands in for both the finished bar and
+    the "saved to" notice."""
+
+    @pytest.fixture(autouse=True)
+    def _cards_can_be_shown(self, monkeypatch):
+        monkeypatch.setattr(
+            platform.current, "shows_result_card", lambda: True, raising=False
+        )
+        # No decoding of the fake recording for its first frame.
+        monkeypatch.setattr(Posters, "make", lambda self, paths: None)
+
+    def _stopped(self, make_controller, monkeypatch, after="save"):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: None)
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([FakeRecordingBackend()]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+        said = []
+        monkeypatch.setattr(
+            controller.notices, "say", lambda text, picture=None: said.append(text)
+        )
+        monkeypatch.setattr(controller.editors, "open_player", lambda path: None)
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", after)
+        _backend, path, _after = controller.recording.state.active
+        Path(path).write_bytes(b"video")
+        said.clear()
+        controller.recording.stop()
+        return controller, said
+
+    def _offered(self, card):
+        return [button.tip_text for button in card.buttons]
+
+    def test_it_replaces_the_bar_and_the_notice(self, make_controller, monkeypatch):
+        controller, said = self._stopped(make_controller, monkeypatch)
+
+        card = controller.cards.card
+        assert card.title.text == "Saved"
+        assert card.thumbnail.duration == "00:00"
+        assert self._offered(card) == ["Trim", "Copy", "Show in folder", "Discard"]
+        assert controller.recording.bar.widget is None
+        assert said == []
+
+    def test_a_copied_one_has_no_folder_to_show(self, make_controller, monkeypatch):
+        controller, said = self._stopped(make_controller, monkeypatch, "instant")
+
+        card = controller.cards.card
+        assert card.title.text == "Copied"
+        assert self._offered(card) == ["Trim", "Copy", "Discard"]
+        assert said == []
+
+    def test_opened_in_edit_offers_nothing(self, make_controller, monkeypatch):
+        controller, said = self._stopped(make_controller, monkeypatch, "open")
+
+        assert controller.cards.card.title.text == "Opened in Edit"
+        assert self._offered(controller.cards.card) == []
+        assert said == []
+
+    def test_discard_removes_the_file(self, make_controller, monkeypatch, tmp_path):
+        controller, _said = self._stopped(make_controller, monkeypatch)
+        (landed,) = tmp_path.glob("*.mp4")
+        card = controller.cards.card
+
+        card.buttons[-1].click()
+
+        assert not landed.exists()
+        assert card.title.text == "Discarded"
+
+    def test_the_next_snip_takes_it_down_before_the_grab(
+        self, make_controller, monkeypatch
+    ):
+        controller, _said = self._stopped(make_controller, monkeypatch)
+        seen = []
+        capture = controller.snips._registry.capture
+        monkeypatch.setattr(
+            controller.snips._registry, "capture",
+            lambda: seen.append(controller.cards.card) or capture(),
+        )
+
+        controller.start_capture()
+
+        assert seen == [None]
+        controller.overlay.window.close()
+
+    def test_none_is_shown_over_a_recording(self, make_controller, monkeypatch):
+        controller, _said = self._stopped(make_controller, monkeypatch)
+        controller.cards.close()
+
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
+
+        assert not controller.cards.available()
+        controller.recording.discard()

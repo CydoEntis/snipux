@@ -43,7 +43,7 @@ class ScreenshotsPage(Page):
                  tr("No overlay, no toolbar. The snip goes straight out.")),
                 (choices.ANNOTATE, tr("Annotate first"),
                  tr("The frozen frame stays up with the drawing tools on it.")),
-                (choices.REVIEW, tr("Open the review window"),
+                (choices.REVIEW, tr("Open in Edit"),
                  tr("A separate window to look it over. It annotates too.")),
             ],
             step,
@@ -89,7 +89,7 @@ class ScreenshotsPage(Page):
         self.finish_row.set_description({
             choices.FINISH: tr("Where the snip goes the moment you let go."),
             choices.ANNOTATE: self._annotate_note(),
-            choices.REVIEW: tr("The review window has its own Copy and Save buttons."),
+            choices.REVIEW: tr("Edit has its own Copy and Save buttons."),
         }[step])
 
     def _annotate_note(self) -> str:
