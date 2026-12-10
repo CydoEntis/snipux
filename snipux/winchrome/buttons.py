@@ -31,7 +31,7 @@ class SecondaryButton(QPushButton):
 
 
 class AccentButton(QPushButton):
-    """The one primary action per window -- Save in Settings and the editor."""
+    """The one primary action per window -- Save in the editor."""
 
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)

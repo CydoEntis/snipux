@@ -582,7 +582,6 @@ FILENAME_DEFAULT = "Screenshot from %Y-%m-%d %H-%M-%S"
 FORMATS = ["PNG", "JPEG", "WebP"]      # quality slider shows for the lossy two
 QUALITY_DEFAULT = 88
 
-# Tray & startup toggles: (id, label, note, default)
 # How many of each the tray's own menus list.
 TRAY_SAVES = 5
 TRAY_COPIES = 10
@@ -876,7 +875,7 @@ RECORD_DESTINATIONS = [
 # full of actual screenshots.
 RECORDING_FILENAME_DEFAULT = "Recording from %Y-%m-%d %H-%M-%S"
 
-# Settings' Saving pane (recording.md ticket 9): what a GNOME recording asks
+# recording.md ticket 9: what a GNOME recording asks
 # `org.gnome.Shell.Screencast` for absent any stored preference. 30 is a
 # plain, ordinary default frame rate -- not a measurement of anything, unlike
 # WindowsRecorderBackend's own rate (SNX-125), which is real inter-arrival

@@ -12,10 +12,7 @@ from ..design import tokens
 class Switch(QAbstractButton):
     """The 34 x 19 toggle used throughout Settings.
 
-    A checkbox with a stylesheet cannot reach this shape, and the design
-    uses it in enough places -- After capture, Saving, Annotation, all four
-    Tray & startup rows -- that painting it once is cheaper than fighting
-    QCheckBox eight times.
+    A checkbox with a stylesheet cannot reach this shape, so it is painted.
     """
 
     def __init__(self, parent: QWidget | None = None):

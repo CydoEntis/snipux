@@ -104,7 +104,7 @@ class DesktopOperations(ABC):
     @abstractmethod
     def holds_record_shortcut(self) -> bool:
         """Whether a record shortcut is bound now, whichever key it is on.
-        What tells a Save in Settings that an install from before there was
+        What tells a shortcut change in Settings that an install from before there was
         one still has it to bind.
         """
 

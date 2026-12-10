@@ -28,7 +28,7 @@ class CaptureShortcut:
             RecordShortcut(), HistoryShortcut(),
             *[ToolShortcut(tool) for tool in setup_desktop.TOOLS],
         )
-        # What a Save in Settings is compared with. None when nothing has
+        # What a change in Settings is compared with. None when nothing has
         # been seen to take.
         self.bound: str | None = None
         self._bind_failed = False

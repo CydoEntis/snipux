@@ -94,7 +94,7 @@ class PlayerMenus(QObject):
         taps = self._close_ups.taps
         clicked = "" if any(tap.place for tap in taps) else tr("Nothing was clicked")
         pressed = "" if any(tap.keys for tap in taps) else (
-            tr("None were remembered. Settings → Saving has the switch.")
+            tr("None were remembered. Settings → Recording has the switch.")
         )
         return [
             ("close-up", tr("Zoom in on clicks"), tr("Closer wherever you clicked"), "", clicked),
