@@ -10,6 +10,8 @@ from PySide6.QtWidgets import QApplication, QLabel, QPushButton, QToolTip, QWidg
 
 from pathlib import Path
 import snipux.output as output_module
+from snipux.annotaterail import AnnotateRail
+from snipux.rail.style import Metric
 from snipux.design import color as design_color
 from snipux.design import tokens
 from snipux.shapes import Rectangle
@@ -165,7 +167,7 @@ class TestFloatingBarComposition:
         frame = make_frame()
         overlay = OverlayWindow(frame)
 
-        assert isinstance(overlay.bar, FloatingBar)
+        assert isinstance(overlay.bar, AnnotateRail)
         assert overlay.bar.parent() is overlay
 
 
@@ -551,8 +553,8 @@ class TestFloatingBarPositioning:
         overlay.set_selection(QRect(5, 300, 60, 200))
 
         bar = QRectF(overlay.bar.geometry())
-        assert bar.left() == self.MARGIN
-        assert bar.top() == 500 + self.OFFSET
+        assert bar.left() == Metric.EDGE_MARGIN
+        assert bar.top() == 500 + Metric.RAIL_GAP
         assert QRectF(0, 0, 1920, 1080).contains(bar)
 
 
@@ -833,9 +835,8 @@ class TestFloatingBarTooltips:
 
 
 class TestOneDescriptionAtATime:
-    """The strip under the bar describes what the pointer is on. Qt's own
-    tooltip came up as well wherever it works -- Windows -- so every hover
-    showed two."""
+    """The rail draws its own tip. Qt's came up as well wherever it works --
+    Windows -- so every hover showed two."""
 
     @pytest.fixture(autouse=True)
     def _clean_slate(self):
@@ -862,31 +863,14 @@ class TestOneDescriptionAtATime:
             QApplication.sendEvent(child, QHelpEvent(QEvent.Type.ToolTip, QPoint(2, 2), point))
             assert not QToolTip.isVisible(), type(child).__name__
 
-    def test_a_hovered_tool_is_named_with_its_key(self):
+    def test_every_button_says_its_name_and_key(self):
         overlay = self._overlay()
 
-        self._enter(overlay.bar._tool_buttons["shapes"])
+        pen = overlay.bar.button("pen")
+        undo = overlay.bar.undo_button
 
-        strip = overlay.tool_hint.strip
-        assert strip._pill._text_label.text() == "Rect"
-        assert strip._hint.text().endswith("click again for more shapes")
-        assert strip._key.text() == "R"
-
-    def test_a_control_that_is_not_a_tool_is_described_there(self):
-        overlay = self._overlay()
-        undo = overlay.bar._undo_button
-
-        self._enter(undo)
-
-        strip = overlay.tool_hint.strip
-        assert strip._hint.text() == undo.toolTip()
-        assert strip._pill.isHidden() and strip._key.isHidden()
-
-        QApplication.sendEvent(undo, QEvent(QEvent.Type.Leave))
-
-        assert strip._pill.isVisible()
-        assert strip._hint.text() == tokens.TOOL_HINTS["pen"]
-
+        assert (pen.tip_text, pen.tip_key) == ("Pen", "P")
+        assert undo.tip_key == "Ctrl Z"
 
 class TestFloatingBarIntegration:
     """SNX-40: the bar wired into `OverlayWindow` -- a real child widget
@@ -909,10 +893,8 @@ class TestFloatingBarIntegration:
         overlay.set_selection(selection)
 
         assert overlay.bar.isVisible()
-        # QRectF, not selection.bottom(): QRect.bottom() is inclusive
-        # (top + height - 1), same one-pixel trap `selection.bracket_path` already
-        # documents elsewhere in overlay.
-        expected_top = QRectF(selection).bottom() + tokens.BarMetric.BAR_OFFSET_Y
+        # QRectF, not selection.bottom(): QRect.bottom() is inclusive.
+        expected_top = QRectF(selection).bottom() + Metric.RAIL_GAP
         assert overlay.bar.geometry().top() == expected_top
 
     def test_bar_waits_for_the_release_that_creates_the_region(self):
@@ -969,14 +951,14 @@ class TestFloatingBarIntegration:
                 colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
             )
         )
-        assert overlay.bar._undo_button.isEnabled()
+        assert overlay.bar.undo_button.isEnabled()
 
-        QTest.mouseClick(overlay.bar._undo_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.undo_button, Qt.MouseButton.LeftButton)
 
         assert overlay.ink.marks == ()
-        assert not overlay.bar._undo_button.isEnabled()
+        assert not overlay.bar.undo_button.isEnabled()
 
-    def test_redo_button_click_restores_the_undone_mark(self):
+    def test_ctrl_shift_z_restores_the_undone_mark(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(0, 0, 1600, 1000))
         mark = Rectangle(
@@ -984,24 +966,42 @@ class TestFloatingBarIntegration:
         )
         overlay.ink.add(mark)
         overlay.ink.undo()
-        assert overlay.bar._redo_button.isEnabled()
+        assert overlay.bar.redo_enabled
 
-        QTest.mouseClick(overlay.bar._redo_button, Qt.MouseButton.LeftButton)
+        QTest.keyClick(
+            overlay,
+            Qt.Key.Key_Z,
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        )
 
         assert overlay.ink.marks == (mark,)
 
-    def test_clear_button_click_empties_the_ink_layer(self):
+    def test_clear_all_marks_in_the_erasers_menu_empties_the_ink_layer(self):
         overlay = self._overlay()
+        overlay.show()
         overlay.set_selection(QRect(0, 0, 1600, 1000))
         overlay.ink.add(
             Rectangle(
                 colour=self.RED, stroke_width=4, start=QPointF(10, 10), end=QPointF(30, 30)
             )
         )
+        overlay.bar.button("eraser").click()
 
-        QTest.mouseClick(overlay.bar._clear_button, Qt.MouseButton.LeftButton)
+        overlay.menus.eraser.clear_row.click()
 
         assert overlay.ink.marks == ()
+
+    def test_discard_closes_without_copying(self, monkeypatch):
+        copied = []
+        monkeypatch.setattr(output_module, "copy_image_to_clipboard", copied.append)
+        overlay = self._overlay()
+        overlay.show()
+        overlay.set_selection(QRect(0, 0, 400, 300))
+
+        overlay.bar.discard_button.click()
+
+        assert not overlay.isVisible()
+        assert copied == []
 
     def test_clicking_the_eraser_tool_button_arms_the_eraser(self):
         overlay = self._overlay()

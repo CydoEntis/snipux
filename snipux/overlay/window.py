@@ -44,7 +44,6 @@ from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.session import Session
 from snipux.overlay.showing import Showing
-from snipux.overlay.toolhint import ToolHint
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
 from snipux.rail import MenuHost
@@ -151,7 +150,6 @@ class OverlayWindow(QWidget):
         self.bar.hide()
         self.bar_host = BarHost(self)
         self.tools = Tools(self)
-        self.tool_hint = ToolHint(self)
         self.chooser = Chooser(self)
         self.choosing = Choosing(self, kind)
         self.menus = BarMenus(self)
@@ -371,6 +369,8 @@ class OverlayWindow(QWidget):
             super().keyPressEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.menus.take_press(event.position()):
+            return
         self.pointer.press(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:

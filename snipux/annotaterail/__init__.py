@@ -1,14 +1,20 @@
-"""The overlay's annotate rail.
+"""The overlay's annotate rail, its menus and its style popup.
 
-Still the editor windows' `FloatingBar` underneath. The redesigned rail
-replaces this class, keeping the signals and methods the overlay calls.
+Views only: `overlay.barhost`, `overlay.barmenus` and `overlay.tools` wire
+them to the snip.
 """
 
-from snipux.toolbar import FloatingBar
+from .menus import EraserMenu, FamilyStrip, FinishMenu
+from .rail import MENU_SLOTS, AnnotateRail
+from .rows import rows_for
+from .stylepopup import StylePopup
 
-
-class AnnotateRail(FloatingBar):
-    """What the overlay puts beside a selection to mark it up."""
-
-
-__all__ = ["AnnotateRail"]
+__all__ = [
+    "AnnotateRail",
+    "EraserMenu",
+    "FamilyStrip",
+    "FinishMenu",
+    "MENU_SLOTS",
+    "StylePopup",
+    "rows_for",
+]

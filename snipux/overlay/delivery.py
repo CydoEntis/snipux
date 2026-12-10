@@ -7,6 +7,7 @@ Everything that ends the snip waits on Hide sensitive first
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -40,19 +41,15 @@ class Delivery(OverlayPart):
             self.copy_and_close()
 
     def finish_from_enter(self) -> None:
-        """Enter copies, whichever button the bar shows -- unless the snip
-        finishes with both, which is what Enter then does."""
-        outcome = self.window.outcome
-        saves = outcome == "save" or (
-            outcome == "instant" and setup_desktop.load_instant_saves()
-        )
-        if saves and setup_desktop.load_copy_on_save():
-            self._finish_from_key(self.save_and_close)
-        else:
-            self.copy_from_key()
+        """Enter does what the green button does."""
+        self.finish_as(self.window.destinations.primary())
+
+    def finish_as(self, destination: str) -> None:
+        """A key's ending: "Copy", "Save" or "Open" (Edit)."""
+        self._finish_from_key(partial(self.window.destinations.run, destination))
 
     def copy_from_key(self) -> None:
-        """Ctrl+C, and what Enter does unless it finishes with both."""
+        """Ctrl+C, whatever the green button does."""
         self._finish_from_key(self.copy_and_close)
 
     def _finish_from_key(self, finish: Callable[[], None]) -> None:

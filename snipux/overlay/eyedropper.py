@@ -1,8 +1,8 @@
-"""The eyedropper: reading a colour out of the frozen frame, and the loupe
-that shows which pixel it would be.
+"""The eyedropper: the next click takes a colour out of the frozen frame,
+with the loupe showing which pixel it would be.
 
-It makes no mark, so there is nothing for undo to take back or an export to
-include.
+It borrows that one click: the tool in hand stays the tool in hand. The
+colour becomes the ink, and its value is copied as well.
 """
 
 from __future__ import annotations
@@ -27,6 +27,29 @@ class Eyedropper(OverlayPart):
         self.active = active
         self.window.fade.sync()
 
+    def toggle(self) -> None:
+        if not self.cancel():
+            self.start()
+
+    def start(self) -> None:
+        window = self.window
+        window.menus.close()
+        # The eraser would take the click first.
+        window.tools.set_eraser_active(False)
+        self.set_active(True)
+        window.update()
+
+    def cancel(self) -> bool:
+        """Hand the pointer back to the tool in hand. False if the eyedropper
+        did not have it."""
+        if not self.active:
+            return False
+        window = self.window
+        window.tools.set_eraser_active(window.bar.active_tool == "eraser")
+        self.set_active(False)
+        window.update()
+        return True
+
     def is_over(self, cursor: QPointF | None) -> bool:
         """Whether a press at `cursor` would pick a colour. Outside the
         selection it would start a new one instead, so a loupe there would
@@ -44,11 +67,16 @@ class Eyedropper(OverlayPart):
         return image.pixelColor(x, y)
 
     def pick_at(self, point: QPointF) -> None:
-        """Hex, or `rgb(...)` with Shift held."""
+        """Take the colour under `point` as the ink, and copy it: hex, or
+        `rgb(...)` with Shift held."""
         shift = QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
-        value = (rgb_of if shift else hex_of)(self.color_at(point))
+        colour = self.color_at(point)
+        value = (rgb_of if shift else hex_of)(colour)
         output.copy_text_to_clipboard(value)
         self.window.notices.say("eyedropper", tr("Copied {value}", value=value))
+        self.cancel()
+        self.window.tools.set_colour(colour.name())
+        self.window.menus.open("style")
 
     def sizing(self) -> bool:
         """Whether an edge of the selection is being dragged, which the loupe

@@ -3,7 +3,7 @@ of by the loupe."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSizeF
+from PySide6.QtCore import QEvent, QRectF
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
 from snipux import design
@@ -18,31 +18,20 @@ class ChromeFade(OverlayPart):
             widget.installEventFilter(self)
 
     def rects_to_keep_clear(self) -> list[QRectF]:
-        """Every piece of this window's chrome that is showing, window-local --
-        the destination menu too, a top-level popup mapped in from global
-        coordinates.
-        """
+        """Every piece of this window's chrome that is showing, window-local."""
         window = self.window
         widgets = [
             window.bar,
-            window.tool_hint.strip,
             window.notices.toast,
-            window.tools.style_popover,
-            window.menus.capture,
             window.notices.hud,
-            window.watermark.menu,
-            *window.menus.families.values(),
+            window.menus.capture,
+            window.popups.current,
         ]
-        rects = [QRectF(widget.geometry()) for widget in widgets if widget.isVisible()]
-        menu = window.destinations.menu
-        try:
-            if menu is not None and menu.isVisible():
-                top_left = window.mapFromGlobal(menu.geometry().topLeft())
-                rects.append(QRectF(QPointF(top_left), QSizeF(menu.size())))
-        except RuntimeError:
-            # Its C++ side is already gone once it has closed.
-            pass
-        return rects
+        return [
+            QRectF(widget.geometry())
+            for widget in widgets
+            if widget is not None and widget.isVisible()
+        ]
 
     def _working_rects(self) -> list[QRectF]:
         """What the tool in hand is working on right now, window-local: the spot,
@@ -66,10 +55,10 @@ class ChromeFade(OverlayPart):
         return []
 
     def _fading(self) -> tuple[QWidget, ...]:
-        return (self.window.bar, self.window.tool_hint.strip)
+        return (self.window.bar,)
 
     def sync(self) -> None:
-        """Fade the bar and the tool hint while a tool works under them.
+        """Fade the rail while a tool works under it.
 
         Faded, not hidden: they stay where the hand expects them, and the
         pointer reaching one brings it straight back, so it is never faded while
@@ -99,7 +88,8 @@ class ChromeFade(OverlayPart):
                 effect = QGraphicsOpacityEffect(widget)
                 widget.setGraphicsEffect(effect)
             effect.setOpacity(design.tokens.BarMetric.WORKING_OPACITY)
-        elif effect is not None:
+        elif isinstance(effect, QGraphicsOpacityEffect):
+            # Only its own: the rail's entrance is an effect too.
             widget.setGraphicsEffect(None)
 
     def is_faded(self, widget: QWidget) -> bool:
@@ -107,7 +97,7 @@ class ChromeFade(OverlayPart):
 
     def eventFilter(self, watched, event) -> bool:
         # The overlay gets no moves while the pointer is over a child, so
-        # reaching the bar or the hint is where their fade has to end.
+        # reaching the rail is where its fade has to end.
         if event.type() == QEvent.Type.Enter and watched in self._fading():
             self._set_faded(watched, False)
         return super().eventFilter(watched, event)

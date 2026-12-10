@@ -262,18 +262,19 @@ class TestWatermarkOverlayIntegration:
 
     @staticmethod
     def _notch(overlay):
-        QTest.mouseClick(overlay.bar._watermark.notch, Qt.MouseButton.LeftButton)
+        """A right click on the toggle, which opens its menu or closes it."""
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.RightButton)
         return overlay.watermark.menu
 
     def test_with_nothing_in_settings_the_slot_is_greyed_with_why(self):
         overlay = self._overlay()
-        slot = overlay.bar._watermark
+        slot = overlay.bar.watermark_button
 
         QTest.mouseClick(slot, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(slot.notch, Qt.MouseButton.LeftButton)
+        self._notch(overlay)
 
-        assert slot.isVisible()
-        assert slot.toolTip() == tokens.WATERMARK_UNSET
+        assert slot.isVisible() and not slot.isEnabled()
+        assert slot.tip_text == tokens.WATERMARK_UNSET
         assert not watermarking.watermark_session.enabled
         assert not overlay.watermark.menu.isVisible()
         assert overlay.watermark.mark() is None
@@ -284,7 +285,7 @@ class TestWatermarkOverlayIntegration:
 
         overlay = self._overlay()
 
-        assert overlay.bar._watermark.toolTip() == tokens.WATERMARK_UNSET
+        assert overlay.bar.watermark_button.tip_text == tokens.WATERMARK_UNSET
 
     def test_a_kept_image_that_went_missing_greys_it_with_that_reason(self, tmp_path):
         _keep_watermark_image(tmp_path)
@@ -292,14 +293,14 @@ class TestWatermarkOverlayIntegration:
 
         overlay = self._overlay()
 
-        assert overlay.bar._watermark.toolTip() == tokens.WATERMARK_IMAGE_MISSING
+        assert overlay.bar.watermark_button.tip_text == tokens.WATERMARK_IMAGE_MISSING
 
     def test_a_kept_image_that_cannot_be_read_greys_it_with_that_reason(self, tmp_path):
         _keep_watermark_image(tmp_path, data=b"not a picture at all")
 
         overlay = self._overlay()
 
-        assert overlay.bar._watermark.toolTip() == tokens.WATERMARK_IMAGE_UNREADABLE
+        assert overlay.bar.watermark_button.tip_text == tokens.WATERMARK_IMAGE_UNREADABLE
 
     def test_a_greyed_slot_never_stops_the_capture(self, tmp_path):
         _keep_watermark_image(tmp_path, data=b"not a picture at all")
@@ -314,20 +315,20 @@ class TestWatermarkOverlayIntegration:
         setup_desktop.save_watermark_text("acme · internal")
         overlay = self._overlay()
 
-        QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.LeftButton)
 
-        assert overlay.bar._watermark.is_on
-        assert overlay.bar._watermark.toolTip() == tokens.WATERMARK_TOOLTIP_ON
+        assert overlay.bar.watermark_button.is_on
+        assert overlay.bar.watermark_button.tip_text == tokens.WATERMARK_TOOLTIP_ON
         assert overlay.watermark.mark().text == "acme · internal"
 
     def test_pressing_it_again_switches_it_off(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.LeftButton)
 
-        QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.LeftButton)
 
-        assert not overlay.bar._watermark.is_on
+        assert not overlay.bar.watermark_button.is_on
         assert overlay.watermark.mark() is None
 
     def test_the_notch_opens_its_menu_and_again_closes_it(self):
@@ -337,29 +338,37 @@ class TestWatermarkOverlayIntegration:
         assert self._notch(overlay).isVisible()
         assert not self._notch(overlay).isVisible()
 
-    def test_it_opens_above_the_bar_against_its_slots_right_edge(self):
+    def test_it_opens_above_the_rail(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
 
         menu = self._notch(overlay)
 
-        bar = QRectF(overlay.bar.geometry())
-        slot = QRectF(overlay.bar.watermark_rect(overlay))
-        geometry = QRectF(menu.geometry())
-        assert geometry.bottom() == bar.top() - tokens.BarMetric.MENU_OFFSET
-        assert geometry.right() == pytest.approx(
-            slot.right() + tokens.WatermarkMetric.MENU_OVERHANG, abs=1
-        )
+        assert menu.geometry().bottom() < overlay.bar.geometry().top()
+        assert overlay.placement.bounds().contains(QRectF(menu.geometry()))
 
-    def test_it_opens_below_the_bar_when_there_is_no_room_above(self):
+    def test_it_opens_below_a_rail_that_sits_above_the_selection(self):
         setup_desktop.save_watermark_text("acme")
-        overlay = self._overlay(selection=QRect(400, 10, 400, 40))
+        overlay = self._overlay(selection=QRect(400, 100, 400, 890))
+        assert overlay.bar.side == "above"
 
         menu = self._notch(overlay)
 
-        bar = QRectF(overlay.bar.geometry())
-        assert QRectF(menu.geometry()).top() == bar.bottom() + tokens.BarMetric.MENU_OFFSET
+        assert menu.geometry().top() > overlay.bar.geometry().bottom()
         assert overlay.placement.bounds().contains(QRectF(menu.geometry()))
+
+    def test_a_press_on_the_toggles_corner_opens_the_menu_without_switching_it(self):
+        setup_desktop.save_watermark_text("acme")
+        overlay = self._overlay()
+        button = overlay.bar.watermark_button
+
+        QTest.mouseClick(
+            button, Qt.MouseButton.LeftButton,
+            pos=QPoint(button.width() - 4, button.height() - 4),
+        )
+
+        assert overlay.watermark.menu.isVisible()
+        assert not button.is_on
 
     def test_one_menu_is_open_at_a_time(self):
         setup_desktop.save_watermark_text("acme")
@@ -367,7 +376,7 @@ class TestWatermarkOverlayIntegration:
         overlay.bar.select_tool("rect")
         menu = self._notch(overlay)
 
-        QTest.mouseClick(overlay.bar._tool_buttons["shapes"].notch, Qt.MouseButton.LeftButton)
+        overlay.bar.button("shapes").click()
         assert overlay.menus.families["shapes"].isVisible()
         assert not menu.isVisible()
 
@@ -380,12 +389,12 @@ class TestWatermarkOverlayIntegration:
         overlay = self._overlay()
         QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
-        assert overlay.tools.style_popover.isVisible()
+        assert overlay.tools.popup.isVisible()
 
         menu = self._notch(overlay)
 
         assert menu.isVisible()
-        assert not overlay.tools.style_popover.isVisible()
+        assert not overlay.tools.popup.isVisible()
 
     def test_opening_the_style_popover_closes_it(self):
         setup_desktop.save_watermark_text("acme")
@@ -395,17 +404,17 @@ class TestWatermarkOverlayIntegration:
 
         QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
 
-        assert overlay.tools.style_popover.isVisible()
+        assert overlay.tools.popup.isVisible()
         assert not menu.isVisible()
 
     def test_switching_it_closes_an_open_menu(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
         overlay.bar.select_tool("blur")
-        QTest.mouseClick(overlay.bar._tool_buttons["redact"].notch, Qt.MouseButton.LeftButton)
+        overlay.bar.button("redact").click()
         assert overlay.menus.families["redact"].isVisible()
 
-        QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.LeftButton)
 
         assert not overlay.menus.families["redact"].isVisible()
 
@@ -449,7 +458,7 @@ class TestWatermarkOverlayIntegration:
     def test_its_corner_and_opacity_move_the_mark(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.LeftButton)
         menu = self._notch(overlay)
 
         QTest.mouseClick(menu._corner_buttons["tl"], Qt.MouseButton.LeftButton)
@@ -667,12 +676,12 @@ class TestWatermarkIsNotAMark:
         QTest.qWaitForWindowExposed(overlay)
         overlay.set_selection(QRect(400, 200, 400, 300))
 
-        QTest.mouseClick(overlay.bar._watermark, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.bar.watermark_button, Qt.MouseButton.LeftButton)
 
-        assert overlay.bar._watermark.is_on
+        assert overlay.bar.watermark_button.is_on
         assert overlay.ink.marks == ()
         assert not overlay.ink.can_undo
-        assert not overlay.bar._undo_button.isEnabled()
+        assert not overlay.bar.undo_button.isEnabled()
 
     def test_undo_and_clear_leave_it_on_the_export(self, tmp_path):
         overlay = self._overlay(tmp_path)
@@ -735,15 +744,15 @@ class TestWatermarkCarriesAcrossSnips:
     def test_on_corner_and_opacity_carry_to_the_next_snip(self):
         setup_desktop.save_watermark_text("acme")
         first = self._overlay()
-        QTest.mouseClick(first.bar._watermark, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(first.bar._watermark.notch, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(first.bar.watermark_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(first.bar.watermark_button, Qt.MouseButton.RightButton)
         QTest.mouseClick(first.watermark.menu._corner_buttons["tl"], Qt.MouseButton.LeftButton)
         first.watermark.menu._slider.setValue(40)
         first.close()
 
         second = self._overlay()
 
-        assert second.bar._watermark.is_on
+        assert second.bar.watermark_button.is_on
         mark = second.watermark.mark()
         assert (mark.corner, mark.opacity) == ("tl", 40)
         assert (second.watermark.menu.corner, second.watermark.menu.opacity) == ("tl", 40)
@@ -766,6 +775,6 @@ class TestWatermarkCarriesAcrossSnips:
 
         overlay = self._overlay()
 
-        assert overlay.bar._watermark.toolTip() == tokens.WATERMARK_UNSET
-        assert not overlay.bar._watermark.is_on
+        assert overlay.bar.watermark_button.tip_text == tokens.WATERMARK_UNSET
+        assert not overlay.bar.watermark_button.is_on
         assert watermarking.watermark_session.enabled

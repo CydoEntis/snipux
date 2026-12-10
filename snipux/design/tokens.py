@@ -553,7 +553,7 @@ AFTER_CAPTURE = [
      tr("The same frozen frame and tools as above, with Save as the button "
         "already under the cursor instead of Copy.")),
     ("review", tr("Capture and review"),
-     tr("Opens the review window afterwards, which annotates too.")),
+     tr("Opens Edit afterwards, which annotates too.")),
 ]
 
 # `save` is the odd one, and it is here because the split action assumed it
@@ -659,7 +659,7 @@ CHOOSER_AFTER_NOTE = {
     "instant": tr("Straight to the clipboard, no overlay."),
     "edit": tr("Annotate in place, then copy or save."),
     "save": tr("Annotate in place, then save the file."),
-    "review": tr("Opens the review window to edit."),
+    "review": tr("Opens Edit to work on it."),
 }
 
 
@@ -930,7 +930,7 @@ DASH_CYCLE = [
 ]
 
 # Of the STROKE colour, so a filled shape has no second colour to reconcile.
-FILL_OPACITY = {"outline": 0.0, "filled": 0.90, "both": 0.22}
+FILL_OPACITY = {"outline": 0.0, "filled": 0.90, "both": 0.28}
 
 # The highlighter's own click-through: fit the sweep to the lines of text
 # under it, or leave it as drawn. Not in the handoff -- bars/divergences.md 24.
@@ -1765,23 +1765,23 @@ UNSTYLED_TOOLS = [tool for tool, sections in STYLE_SECTIONS.items() if not secti
 
 # Style is per tool and remembered for the session, so a dashed red box never
 # turns the pen red. The handoff's first-run seed, as it wrote it.
+# The overlay's yellow, until Settings or the user says otherwise.
+DEFAULT_INK = "#facc15"
 DEFAULT_STYLE = {
-    "pen":         {"color": "#e3ff4f", "size": 5, "dash": "solid", "fill": "outline"},
-    # Yellow, not the handoff's amber: a highlighter is expected to be yellow,
-    # and amber at HIGHLIGHT_ALPHA read as orange (bars/divergences.md 24).
-    "highlighter": {"color": "#facc15", "size": 5, "dash": "solid", "fill": "outline",
+    "pen":         {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline"},
+    "highlighter": {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline",
                     "snap": "text"},
-    "rect":        {"color": "#ef4444", "size": 3, "dash": "dashed", "fill": "both"},
-    "ellipse":     {"color": "#38bdf8", "size": 3, "dash": "solid", "fill": "outline"},
-    "line":        {"color": "#e3ff4f", "size": 3, "dash": "solid", "fill": "outline"},
-    "arrow":       {"color": "#ef4444", "size": 3, "dash": "solid", "fill": "outline"},
-    "step":        {"color": "#ef4444", "size": 5, "dash": "solid", "fill": "filled"},
-    "stamp":       {"color": "#22c55e", "size": 5, "dash": "solid", "fill": "filled"},
-    "text":        {"color": "#ffffff", "size": 5, "dash": "solid", "fill": "outline"},
-    "callout":     {"color": "#ef4444", "size": 3, "dash": "solid", "fill": "outline"},
+    "rect":        {"color": DEFAULT_INK, "size": 3, "dash": "dashed", "fill": "both"},
+    "ellipse":     {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
+    "line":        {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
+    "arrow":       {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
+    "step":        {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "filled"},
+    "stamp":       {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "filled"},
+    "text":        {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline"},
+    "callout":     {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
 }
 # What the spec seeds every tool DEFAULT_STYLE leaves out with.
-DEFAULT_STYLE_OTHER = {"color": "#e3ff4f", "size": 5, "dash": "solid", "fill": "outline"}
+DEFAULT_STYLE_OTHER = {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline"}
 
 STROKE_RANGE   = (1, 26)
 STRENGTH_RANGE = (2, 20)

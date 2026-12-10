@@ -100,15 +100,15 @@ class TestOnTheOverlay:
 
         assert overlay.ink.marks == ()
 
-    def test_a_second_click_on_its_slot_opens_the_menu(self, overlay):
+    def test_its_button_arms_it_and_opens_the_menu(self, overlay):
         slot = overlay.bar._tool_buttons["stamp"]
 
         slot.click()
-        assert overlay.menus.stamps.isHidden()
-        slot.click()
 
-        assert not overlay.menus.stamps.isHidden()
-        assert overlay.menus.is_open()
+        assert overlay.bar.active_tool == "stamp"
+        assert overlay.popups.current is overlay.menus.stamps
+        slot.click()
+        assert not overlay.menus.is_open()
 
     def test_a_pick_is_put_down_from_then_on_and_remembered(self, overlay):
         overlay.menus.toggle_family("stamp")

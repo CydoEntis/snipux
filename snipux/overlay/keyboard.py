@@ -1,7 +1,7 @@
 """The overlay's keys, in the order they are considered.
 
-docs/design/overlay-redesign.md's "Keyboard" table is the authority. While a
-text label or a slider has the keyboard everything is suppressed except what
+Escape backs out one level at a time: a menu, the eyedropper, the selected
+mark, and then the overlay. While a text label or a slider has the keyboard everything is suppressed except what
 must not be: a focused child may never leave the user with no way out of
 this full-screen window, nor with a broken undo stack, so Escape and
 undo/redo are asked first.
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import QLineEdit, QSlider, QWidget
 
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.reframing import NUDGE_KEY_DELTAS
-from snipux.popovers import STEP_KEY_CODES
+from snipux.overlay.tools import STEP_KEYS
 
 _CONTROL = Qt.KeyboardModifier.ControlModifier
 _SHIFT = Qt.KeyboardModifier.ShiftModifier
@@ -28,7 +28,7 @@ _META = Qt.KeyboardModifier.MetaModifier
 class Keyboard(OverlayPart):
     def suppressed(self) -> bool:
         """True while the keyboard is on a widget these shortcuts must leave alone:
-        a slider, or a text field such as the text tool's. The style popover's
+        a slider, or a text field such as the text tool's. The style popup's
         own sliders never take focus, so that its keys work while it is open.
 
         The window's `focusWidget()`, not the application's: every such widget is
@@ -50,41 +50,28 @@ class Keyboard(OverlayPart):
         return focus if focus is not None and not focus.isHidden() else None
 
     def _step_back(self) -> None:
-        """Esc with nothing else to close: one stage back, and out only when
-        there is no stage left."""
+        """Esc with nothing left to close: out of the overlay, bar two stages
+        that are a level of their own."""
         window = self.window
-        going_back = window.selection.rect is not None and not window.recording.armed
-        if (
-            going_back
-            and not window.picking.window_armed
-            and window.chooser.phase == "choosing"
-        ):
-            # The row reopened over a selection: folding it away comes
-            # before anything is discarded.
-            window.chooser.collapse()
-        elif window.ink.drawn_in_selection():
-            # Only ink that is showing, and that somebody drew. Marks a
-            # redrawn selection left behind are kept on purpose, and
-            # stopping to "discard" what nobody can see cost a press that
-            # appeared to do nothing.
-            window.ink.discard()
-        elif going_back:
-            # The bar carries no mode control, so Esc is the way back to the
-            # mode: cancelling the whole snip instead would mean a
-            # mis-picked mode cost the selection too. Not with a recording
-            # armed, which app holds state for and cancels itself.
+        selected = window.selection.rect is not None and not window.recording.armed
+        if selected and window.picking.window_armed:
+            # Out of Window mode, back to choosing.
             window.set_selection(None)
             window.chooser.reopen()
             window.choosing.sync()
             window.apply_idle_cursor()
+        elif selected and window.chooser.phase == "choosing":
+            # The top bar reopened over a selection folds away first.
+            window.chooser.collapse()
         else:
-            window.close()
+            window.cancel()
 
     def press(self, event: QKeyEvent) -> bool:
         if not self.window.session.accepts(replace_selection=True):
             return True
         if any(step(event) for step in (
             self._close_popup,
+            self._cancel_dropper,
             self._cancel_unread,
             self._leave_pick,
             self._row_key,
@@ -97,7 +84,7 @@ class Keyboard(OverlayPart):
             return False
         if self.window.markpick.key(event) or self.window.recording.key(event):
             return True
-        if any(step(event) for step in (self._nudge, self._enter, self._copy)):
+        if any(step(event) for step in (self._nudge, self._enter, self._copy, self._finish)):
             return True
         # The tool and style letters are bare keys. A chord that happens to
         # end in one (Ctrl+X, Alt+R) is somebody else's shortcut, not a
@@ -107,9 +94,9 @@ class Keyboard(OverlayPart):
         window = self.window
         return (
             window.bar.handle_tool_key(event.key())
-            # 1-7, [ ] and D style the active tool, whether the popover is
-            # open or not, and never close it.
-            or window.tools.style_popover.handle_key(event.key())
+            # 1-6, [ ] and D style the selected mark or the tool in hand,
+            # whether the popup is open or not, and never close it.
+            or window.tools.handle_key(event.key())
             or self._toggle_hints(event)
         )
 
@@ -117,20 +104,21 @@ class Keyboard(OverlayPart):
         """Esc closes an open menu before it does anything else."""
         return event.key() == Qt.Key.Key_Escape and self.window.popups.close()
 
+    def _cancel_dropper(self, event: QKeyEvent) -> bool:
+        return event.key() == Qt.Key.Key_Escape and self.window.eyedropper.cancel()
+
     def _cancel_unread(self, event: QKeyEvent) -> bool:
         """Esc while Hide sensitive is still reading cancels the snip
         outright. Stepping back a stage, as Esc does otherwise, would leave
         a way to carry on with a selection nothing had checked.
 
-        Not over ink or a label being typed, though: a selection reframed
-        after it was marked up is read again, and Esc in that moment is
-        about the ink, not a reason to lose the whole snip.
+        A selected mark or a label being typed is let go first, as ever.
         """
         window = self.window
         if (
             event.key() != Qt.Key.Key_Escape
             or not window.hiding.awaiting()
-            or window.ink.drawn_in_selection()
+            or window.markpick.selected is not None
             or window.ink.text_editor.is_active()
         ):
             return False
@@ -192,11 +180,10 @@ class Keyboard(OverlayPart):
         if event.key() != Qt.Key.Key_Escape:
             return False
         if isinstance(self._focused_child(), QLineEdit):
-            # A label being typed is dropped, not committed as a mark.
+            # Only a callout's words get this far, and they are dropped: a
+            # Text label finishes in its own field (`MarkPick`).
             self.window.ink.text_editor.abandon()
-        # A menu that is open is what Esc closes first, and closing it costs
-        # nothing else.
-        elif not self.window.menus.close() and not self.window.markpick.deselect():
+        elif not self.window.markpick.deselect():
             self._step_back()
         return True
 
@@ -262,15 +249,27 @@ class Keyboard(OverlayPart):
         """
         if event.key() != Qt.Key.Key_C or event.modifiers() != _CONTROL:
             return False
+        if self._has_still():
+            self.window.delivery.copy_from_key()
+        return True
+
+    def _finish(self, event: QKeyEvent) -> bool:
+        """Ctrl+S saves and Ctrl+E opens Edit."""
+        destination = {Qt.Key.Key_S: "Save", Qt.Key.Key_E: "Open"}.get(event.key())
+        if destination is None or event.modifiers() != _CONTROL:
+            return False
+        if self._has_still():
+            self.window.delivery.finish_as(destination)
+        return True
+
+    def _has_still(self) -> bool:
         window = self.window
-        if (
+        return (
             window.selection.rect is not None
             and not window.region_drag.is_active
             and not window.recording.armed
             and window.chooser.kind != "record"
-        ):
-            window.delivery.copy_from_key()
-        return True
+        )
 
     def _alt_gr_step(self, event: QKeyEvent) -> bool:
         """AltGr, which Windows reports as Ctrl+Alt, is how [ and ] are typed
@@ -284,8 +283,8 @@ class Keyboard(OverlayPart):
         )
         return bool(
             alt_gr
-            and event.key() in STEP_KEY_CODES
-            and self.window.tools.style_popover.handle_key(event.key())
+            and event.key() in STEP_KEYS
+            and self.window.tools.handle_key(event.key())
         )
 
     def _toggle_hints(self, event: QKeyEvent) -> bool:

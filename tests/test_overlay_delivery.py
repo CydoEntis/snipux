@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from PySide6.QtWidgets import QLabel
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
@@ -275,11 +276,9 @@ class TestInstantCapture:
         assert not overlay.isVisible()
 
 
-class TestTheDestinationIsRemembered:
-    """Last used wins. The handoff made the chooser and the split action's
-    caret one-snip overrides that never wrote back, and that read as the
-    control being ignored -- pick Copy, take the snip, and the next one is
-    back on Open.
+class TestTheDestinationComesFromSettings:
+    """The green button does what Settings says. A pick from its menu runs
+    once and never changes what the next snip's button does.
     """
 
     @pytest.fixture(autouse=True)
@@ -294,29 +293,26 @@ class TestTheDestinationIsRemembered:
         QTest.qWaitForWindowExposed(overlay)
         return overlay
 
-    def test_choosing_a_destination_stores_it(self):
+    @pytest.mark.parametrize(
+        "after,face", [("edit", "Copy"), ("save", "Save"), ("review", "Open")]
+    )
+    def test_the_button_opens_on_it(self, after, face):
+        setup_desktop.save_after_capture(after)
         overlay = self._overlay()
 
-        overlay.chooser.set_after("save")
-
-        assert setup_desktop.load_after_capture() == "save"
-
-    def test_the_next_overlay_opens_on_it(self):
-        first = self._overlay()
-        first.chooser.set_after("save")
-
-        assert self._overlay().outcome == "save"
-
-    def test_the_carets_choice_is_stored_too(self, monkeypatch):
-        # The control actually reached for in the report.
-        monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
-        overlay = self._overlay()
-        overlay.chooser.set_after("review")
         overlay.set_selection(QRect(100, 100, 300, 250))
 
-        overlay.destinations._choose("Copy")
+        assert overlay.bar.destination() == face
 
-        assert setup_desktop.load_after_capture() == "edit"
+    def test_a_pick_from_the_menu_is_not_stored(self, monkeypatch):
+        monkeypatch.setattr(output_module, "copy_image_to_clipboard", lambda image: None)
+        setup_desktop.save_after_capture("review")
+        overlay = self._overlay()
+        overlay.set_selection(QRect(100, 100, 300, 250))
+
+        overlay.destinations.run("Copy")
+
+        assert setup_desktop.load_after_capture() == "review"
 
     def test_seeding_from_settings_is_not_mistaken_for_a_choice(self):
         # Adopting what is already stored must not write it straight back,
@@ -330,19 +326,6 @@ class TestTheDestinationIsRemembered:
             setup_desktop.save_after_capture = original
 
         assert written == []
-
-    def test_the_record_side_keeps_its_own_answer(self):
-        # `after` on the record side is a different vocabulary with its own
-        # stored key -- writing one into the other would seed the stills
-        # chooser from a value its own menu cannot show.
-        overlay = self._overlay()
-        overlay.chooser.set_kind("record")
-
-        overlay.chooser.set_after("open")
-
-        assert setup_desktop.load_recording_after() == "open"
-        assert setup_desktop.load_after_capture() == tokens.AFTER_DEFAULT
-
 
 class TestTheDestinationMenuChangesTheDestination:
     """Picking a destination from the split action's caret has to change
@@ -387,7 +370,7 @@ class TestTheDestinationMenuChangesTheDestination:
         seen = []
         overlay.delivery.on_captured = lambda image, path: seen.append(overlay.outcome)
 
-        overlay.destinations._choose("Copy")
+        overlay.destinations.run("Copy")
 
         assert seen == ["edit"], "the snip finished still claiming review"
 
@@ -398,7 +381,7 @@ class TestTheDestinationMenuChangesTheDestination:
         # closed, and says itself what the snip was headed for.
         overlay.delivery.on_captured = lambda image, path, outcome, save_error: seen.append(outcome)
 
-        overlay.destinations._choose("Save")
+        overlay.destinations.run("Save")
         _wait_until(lambda: seen)
 
         assert seen == ["save"]
@@ -409,51 +392,32 @@ class TestTheDestinationMenuChangesTheDestination:
         seen = []
         overlay.delivery.on_captured = lambda image, path, outcome, save_error: seen.append(outcome)
 
-        overlay.destinations._choose("Open")
+        overlay.destinations.run("Open")
         _wait_until(lambda: seen)
 
         assert seen == ["review"]
 
-    def test_the_face_follows_the_choice(self, monkeypatch, tmp_path):
-        overlay = self._overlay(monkeypatch, tmp_path, "review")
+    def test_the_menu_names_enter_on_what_the_button_does(self, monkeypatch, tmp_path):
+        overlay = self._overlay(monkeypatch, tmp_path, "save")
 
-        overlay.destinations._choose("Save")
+        overlay.destinations.open_menu()
 
-        assert overlay.bar.destination() == "Save"
+        keys = {name: row.key for name, row in overlay.destinations.menu.rows.items()}
+        assert keys == {"Copy": "Ctrl C", "Save": "Enter", "Open": "Ctrl E", "Pin": ""}
 
     def test_the_caret_opens_the_menu(self, monkeypatch, tmp_path):
-        # The other half of "cannot change the option": if the caret never
-        # opened a menu there would be nothing to pick from in the first
-        # place.
         overlay = self._overlay(monkeypatch, tmp_path, "review")
-        action = overlay.bar._action
 
-        QTest.mouseClick(
-            action,
-            Qt.MouseButton.LeftButton,
-            Qt.KeyboardModifier.NoModifier,
-            QPoint(action.width() - 8, action.height() // 2),
-        )
+        overlay.bar._action.arrow.click()
 
-        menu = overlay.destinations.menu
-        assert menu is not None and menu.isVisible()
-        menu.close()
+        assert overlay.popups.current is overlay.destinations.menu
 
     def test_pressing_the_face_is_not_the_caret(self, monkeypatch, tmp_path):
-        # The seam has to actually separate the two halves, or every
-        # attempt to open the menu fires the destination instead -- which
-        # would read as "it just always opens it in the editor" too.
         overlay = self._overlay(monkeypatch, tmp_path, "review")
-        action = overlay.bar._action
         fired = []
         overlay.bar.openRequested.connect(lambda: fired.append("open"))
 
-        QTest.mouseClick(
-            action,
-            Qt.MouseButton.LeftButton,
-            Qt.KeyboardModifier.NoModifier,
-            QPoint(8, action.height() // 2),
-        )
+        overlay.bar._action.button.click()
 
         assert fired == ["open"]
 
@@ -523,34 +487,32 @@ class TestPinDestination:
     def test_the_menus_pin_row_is_live_when_the_platform_can_pin(self, monkeypatch):
         monkeypatch.setattr(platform.current, "can_pin", lambda: True)
         overlay = self._overlay()
+        overlay.show()
 
         overlay.destinations.open_menu()
 
-        rows = {value: reason for value, _label, _note, _key, reason in overlay.destinations.menu._rows}
-        assert rows["Pin"] == ""
-        overlay.destinations.menu.close()
+        assert overlay.destinations.menu.rows["Pin"].isEnabled()
 
     def test_the_menus_pin_row_is_greyed_with_its_reason_when_the_platform_cannot(
         self, monkeypatch
     ):
         monkeypatch.setattr(platform.current, "can_pin", lambda: False)
-        monkeypatch.setattr(
-            platform.current, "pin_unavailable_reason", lambda: "no Wayland"
-        )
+        monkeypatch.setattr(platform.current, "pin_unavailable_reason", lambda: "no Wayland")
         overlay = self._overlay()
+        overlay.show()
 
         overlay.destinations.open_menu()
 
-        rows = {value: reason for value, _label, _note, _key, reason in overlay.destinations.menu._rows}
-        assert rows["Pin"] == "no Wayland"
-        overlay.destinations.menu.close()
+        menu = overlay.destinations.menu
+        assert not menu.rows["Pin"].isEnabled()
+        assert "no Wayland" in [label.text() for label in menu.findChildren(QLabel)]
 
     def test_choosing_pin_from_the_menu_fires_it(self):
         overlay = self._overlay()
         seen = []
         overlay.delivery.on_pin_requested = lambda image, rect: seen.append(rect)
 
-        overlay.destinations._choose("Pin")
+        overlay.destinations.run("Pin")
 
         assert seen == [QRect(100, 100, 300, 250)]
         # Unlike Copy/Save/Open, Pin has no outcome to write back.
