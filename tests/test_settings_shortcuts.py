@@ -167,6 +167,42 @@ class TestCapturing:
         assert row.listening
         assert _stored(tmp_path) == {}
 
+    @pytest.mark.parametrize(
+        "key,held,stored",
+        [
+            (Qt.Key.Key_Print, _NONE, "Print"),
+            (Qt.Key.Key_Print, _SHIFT, "Shift+Print"),
+            # What X11 calls the same key while Alt is down.
+            (Qt.Key.Key_SysReq, _ALT, "Alt+Print"),
+        ],
+    )
+    def test_print_screen_is_taken_alone_or_with_modifiers(
+        self, make_page, tmp_path, key, held, stored
+    ):
+        row = make_page().rows[setup_desktop.SNIP]
+
+        _capture(row, key, held)
+
+        assert _stored(tmp_path)["shortcut"] == stored
+        assert not row.listening
+
+    def test_print_screen_is_taken_from_a_release_with_no_press(self, make_page, tmp_path):
+        # All Windows sends for it.
+        row = make_page().rows[setup_desktop.SNIP]
+        row.change.click()
+
+        _release(row.box, Qt.Key.Key_Print)
+
+        assert _stored(tmp_path)["shortcut"] == "Print"
+
+    def test_a_print_screen_something_else_holds_says_so(self, make_page, gnome_holds):
+        gnome_holds["Print"] = "GNOME's screenshot"
+        page = make_page()
+
+        _capture(page.rows[setup_desktop.SNIP], Qt.Key.Key_Print)
+
+        assert _says(page, setup_desktop.SNIP) == "Clashes with GNOME: GNOME's screenshot"
+
     def test_a_key_that_cannot_be_stored_is_said_to_be_one(self, make_page, tmp_path):
         row = make_page().rows[setup_desktop.SNIP]
 

@@ -35,8 +35,13 @@ IGNORED_KEYS = frozenset(
     }
 )
 
+# Print Screen's key codes. X11 calls it SysReq while Alt is held.
+PRINT_KEYS = frozenset({Qt.Key.Key_Print, Qt.Key.Key_SysReq})
+
 # Qt's short names, which neither Windows' key table nor Hyprland knows.
-_LONG_NAMES = {"Del": "Delete", "Ins": "Insert", "Esc": "Escape", "Backtab": "Tab"}
+_LONG_NAMES = {
+    "Del": "Delete", "Ins": "Insert", "Esc": "Escape", "Backtab": "Tab", "SysReq": "Print",
+}
 
 
 def modifiers_held(modifiers: Qt.KeyboardModifier, pressed: str = "", released: str = "") -> list[str]:

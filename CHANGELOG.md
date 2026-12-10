@@ -27,6 +27,10 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Print Screen can be a shortcut on its own**, as well as with Ctrl, Alt,
+  Shift or Super. If your desktop already uses it (Omarchy and GNOME both do),
+  Snipux says so; free it there first. On Hyprland it has to be freed before
+  Settings can even hear the key.
 - **Pin works on Hyprland.** A snip can now be kept on top of everything else
   there too.
 - **Clicks are seen on Hyprland**, so Zoom in on clicks and Record steps work

@@ -379,3 +379,58 @@ class TestHyprlandRecordShortcut:
 
         assert "already bound" in message
         assert config.read_text() == original
+
+
+class TestHyprlandPrintScreen:
+    """Print Screen with nothing held, in both of Hyprland's languages."""
+
+    APPIMAGE = Path("/home/me/Applications/Snipux.AppImage")
+
+    @pytest.fixture(autouse=True)
+    def _a_config(self, tmp_path, monkeypatch, never_touch_the_real_desktop):
+        monkeypatch.setattr(shutil, "which", lambda name: None)
+        monkeypatch.setattr(omarchy, "DEFAULT_BINDINGS_DIR", tmp_path / "defaults")
+        self.hypr = tmp_path / "hypr"
+        self.hypr.mkdir()
+
+    def _bind(self, shortcut="Print"):
+        return setup_desktop.bind_hyprland_shortcut(
+            self.APPIMAGE, shortcut, config_dir=self.hypr, run=Mock()
+        )
+
+    def test_a_lua_config_binds_the_key_alone(self):
+        (self.hypr / "hyprland.lua").write_text("")
+
+        self._bind()
+
+        assert 'o.bind("PRINT", "Snipux snip", ' in (self.hypr / "bindings.lua").read_text()
+
+    def test_a_conf_binds_it_with_an_empty_modifier_field(self):
+        (self.hypr / "hyprland.conf").write_text("")
+
+        self._bind()
+
+        assert "\nbind = , PRINT, exec, " in (self.hypr / "hyprland.conf").read_text()
+
+    def test_a_conf_that_already_binds_it_is_left_alone(self):
+        mine = "bind = , Print, exec, grimblast copy area\n"
+        (self.hypr / "hyprland.conf").write_text(mine)
+
+        message = self._bind()
+
+        assert "Print is already bound in" in message
+        assert (self.hypr / "hyprland.conf").read_text() == mine
+
+    def test_omarchys_own_print_screen_is_named(self, tmp_path):
+        (self.hypr / "hyprland.lua").write_text("")
+        (tmp_path / "defaults").mkdir()
+        (tmp_path / "defaults" / "utilities.lua").write_text(
+            'o.bind("PRINT", "Screenshot", "omarchy-capture-screenshot")\n'
+        )
+
+        assert setup_desktop.find_hyprland_conflict("Print", config_dir=self.hypr) == (
+            "one of Omarchy's own bindings"
+        )
+        assert "Print is already one of Omarchy's own bindings" in self._bind()
+        # With a modifier it is another combination.
+        assert setup_desktop.find_hyprland_conflict("Shift+Print", config_dir=self.hypr) is None

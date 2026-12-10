@@ -1155,5 +1155,6 @@
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "Nada encontrado. Tente “pasta”, “bandeja” ou “GIF”.",
  "Search settings": "Buscar configurações",
  "Changes save as you go": "As mudanças são salvas na hora",
- "Could not save. Check your settings folder is writable.": "Não foi possível salvar. Verifique se a pasta de configurações permite gravação."
+ "Could not save. Check your settings folder is writable.": "Não foi possível salvar. Verifique se a pasta de configurações permite gravação.",
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "a Ferramenta de Captura do Windows (desative isso nas Configurações do Windows, em Acessibilidade, Teclado)"
 }

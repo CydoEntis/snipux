@@ -1155,5 +1155,6 @@
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "Nada coincide. Prueba «carpeta», «bandeja» o «GIF».",
  "Search settings": "Buscar en la configuración",
  "Changes save as you go": "Los cambios se guardan solos",
- "Could not save. Check your settings folder is writable.": "No se pudo guardar. Revisa los permisos de la carpeta de configuración."
+ "Could not save. Check your settings folder is writable.": "No se pudo guardar. Revisa los permisos de la carpeta de configuración.",
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "la Herramienta Recortes de Windows (desactívalo en Configuración de Windows, en Accesibilidad, Teclado)"
 }

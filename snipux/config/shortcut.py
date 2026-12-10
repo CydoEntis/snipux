@@ -19,6 +19,9 @@ from . import store
 # real clash.
 DEFAULT_SHORTCUT = tokens.SHORTCUT_DEFAULT
 _MODIFIER_ORDER = ("Control", "Alt", "Shift", "Super")
+# The one key that may be a shortcut with nothing held: nobody types with it,
+# so taking it desktop-wide takes nothing away.
+_BARE_KEYS = ("Print",)
 
 
 def normalise_shortcut(shortcut: str) -> str | None:
@@ -55,6 +58,9 @@ def normalise_shortcut(shortcut: str) -> str | None:
             seen.append(canonical)
 
     key = remainder.upper() if len(remainder) == 1 else remainder
+    # Hyprland says PRINT, and GNOME takes no other capitals than these.
+    if key.lower() == "print":
+        key = "Print"
     ordered = [m for m in _MODIFIER_ORDER if m in seen]
     return "+".join(ordered + [key])
 
@@ -76,7 +82,7 @@ def validate_shortcut(shortcut: str) -> str | None:
             "e.g. 'Control+Alt+S' or 'Super+Shift+X'",
             shortcut=shortcut,
         )
-    if "+" not in normalised:
+    if "+" not in normalised and normalised not in _BARE_KEYS:
         # A bare key would swallow that key desktop-wide.
         return tr(
             "'{shortcut}' needs at least one modifier, e.g. 'Control+Alt+S'", shortcut=shortcut

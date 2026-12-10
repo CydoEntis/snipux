@@ -1155,5 +1155,6 @@
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "Nichts gefunden. Versuchen Sie „Ordner“, „Tray“ oder „GIF“.",
  "Search settings": "Einstellungen suchen",
  "Changes save as you go": "Änderungen werden sofort gespeichert",
- "Could not save. Check your settings folder is writable.": "Speichern fehlgeschlagen. Prüfen Sie, ob der Einstellungsordner beschreibbar ist."
+ "Could not save. Check your settings folder is writable.": "Speichern fehlgeschlagen. Prüfen Sie, ob der Einstellungsordner beschreibbar ist.",
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "das Windows Snipping Tool (in den Windows-Einstellungen unter Barrierefreiheit, Tastatur abschalten)"
 }

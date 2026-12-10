@@ -1139,5 +1139,6 @@
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "一致する設定はありません。「フォルダー」「トレイ」「GIF」などで検索してください。",
  "Search settings": "設定を検索",
  "Changes save as you go": "変更は自動で保存されます",
- "Could not save. Check your settings folder is writable.": "保存できませんでした。設定フォルダーに書き込めるか確認してください。"
+ "Could not save. Check your settings folder is writable.": "保存できませんでした。設定フォルダーに書き込めるか確認してください。",
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows の Snipping Tool(Windows の設定の「アクセシビリティ」→「キーボード」でオフにできます)"
 }

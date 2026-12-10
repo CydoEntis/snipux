@@ -106,6 +106,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 
 - [x] `done` Tray app, start at login, one-command setup and removal
 - [x] `done` Global shortcut (Ctrl+Alt+S), rebindable in Settings
+- [x] `dev` Print Screen on its own as a shortcut, the one key that needs
+      nothing held; the clash check says what already has it
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
 - [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring, recording steps and drawing on the screen (none by default)

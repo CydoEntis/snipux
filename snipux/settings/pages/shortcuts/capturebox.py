@@ -73,6 +73,11 @@ class CaptureBox(QWidget):
 
     def keyReleaseEvent(self, event: QKeyEvent) -> None:
         event.accept()
+        # Windows sends no press for Print Screen, only the release. Where
+        # there is a press, the box has stopped listening before this.
+        if event.key() in keys.PRINT_KEYS:
+            self.keyPressEvent(event)
+            return
         released = keys.MODIFIER_KEYS.get(event.key())
         if released is not None:
             self._show_partial(keys.modifiers_held(event.modifiers(), released=released))
@@ -82,6 +87,8 @@ class CaptureBox(QWidget):
             self.cancelled.emit()
         elif key in (Qt.Key.Key_Backspace, Qt.Key.Key_Delete) and self.clearable:
             self.cleared.emit()
+        elif key in keys.PRINT_KEYS:
+            self.captured.emit(keys.accelerator(key, []))
         else:
             self._say(tr("Hold Ctrl, Alt, Shift or Super too"))
 

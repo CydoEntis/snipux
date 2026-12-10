@@ -1155,5 +1155,6 @@
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "Aucun résultat. Essayez « dossier », « notification » ou « GIF ».",
  "Search settings": "Rechercher un paramètre",
  "Changes save as you go": "Enregistrement automatique",
- "Could not save. Check your settings folder is writable.": "Échec de l'enregistrement. Vérifiez que le dossier des paramètres est accessible en écriture."
+ "Could not save. Check your settings folder is writable.": "Échec de l'enregistrement. Vérifiez que le dossier des paramètres est accessible en écriture.",
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "l’Outil Capture d’écran de Windows (à désactiver dans les Paramètres Windows, sous Accessibilité, Clavier)"
 }

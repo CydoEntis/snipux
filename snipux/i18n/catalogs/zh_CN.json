@@ -1139,5 +1139,6 @@
  "Nothing matches. Try “folder”, “tray” or “GIF”.": "没有匹配项。试试“文件夹”“托盘”或“GIF”。",
  "Search settings": "搜索设置",
  "Changes save as you go": "更改会自动保存",
- "Could not save. Check your settings folder is writable.": "无法保存。请检查设置文件夹是否可写。"
+ "Could not save. Check your settings folder is writable.": "无法保存。请检查设置文件夹是否可写。",
+ "the Windows Snipping Tool (turn that off in Windows Settings, under Accessibility, Keyboard)": "Windows 截图工具(可在 Windows 设置的“辅助功能”→“键盘”中关闭)"
 }
