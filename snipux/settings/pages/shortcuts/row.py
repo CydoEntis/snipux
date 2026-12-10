@@ -103,7 +103,19 @@ class ShortcutRow(kit.SettingRow):
         row.addWidget(self.keys)
         row.addSpacing(palette.ROW_GAP - _GAP)
         row.addWidget(self._build_actions())
+        row.addStretch()
+        self._place_keys(under_the_words=False)
         return self._idle
+
+    def _place_keys(self, *, under_the_words: bool) -> None:
+        """Against the right edge beside the words, the left one under them."""
+        row = self._idle.layout()
+        row.setStretch(0, 0 if under_the_words else 1)
+        row.setStretch(row.count() - 1, 1 if under_the_words else 0)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._place_keys(under_the_words=self.is_stacked())
 
     def _build_actions(self) -> QWidget:
         actions = QWidget()

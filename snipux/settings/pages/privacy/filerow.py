@@ -47,6 +47,11 @@ def _path_label(path: str) -> QLabel:
     label.setFont(mono_font(12))
     label.setToolTip(path)
     label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-    # A path has nowhere to wrap, and must not widen the page.
-    label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    # Wraps at its slashes rather than being cut off, and one long folder
+    # name must still not widen the page.
+    label.setWordWrap(True)
+    policy = QSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+    policy.setHeightForWidth(True)
+    label.setSizePolicy(policy)
     return label

@@ -69,6 +69,10 @@ class SettingRow(QWidget):
         if self.control is not None:
             self.control.setAccessibleDescription(note)
 
+    def is_stacked(self) -> bool:
+        """Whether the control has dropped under the words."""
+        return self._line.direction() == QBoxLayout.Direction.TopToBottom
+
     def sizeHint(self) -> QSize:
         # A wrapped label suggests a narrow, tall shape; the row is as tall
         # as it is at the width the column gives it.
