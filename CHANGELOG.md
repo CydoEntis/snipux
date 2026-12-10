@@ -7,6 +7,33 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **The screen you snip on has been redesigned.** A small bar at the top picks
+  screenshot or video and what to capture; delay, **After selecting** and Hide
+  sensitive are in its dropdown. A choice of what happens after selecting is
+  for that snip only.
+- **One row of icons under your selection** replaces the old toolbar. The
+  green button follows **Finish with**, the arrow beside it holds the other
+  ways to finish, and Ctrl+S saves and Ctrl+E opens Edit. Numbered steps are
+  on `N` and Spotlight on `X`.
+- **Move, resize or delete a mark with any tool** except the eraser. Click a
+  label to restyle it from the bar above it (typeface, size, bold, background,
+  colour), or double-click it to change the words.
+- **Drag the edge of a selection to move it.**
+- New marks start out yellow, and the style popup keeps the custom colours you
+  picked last.
+- **Esc closes the snip at once**, even with marks on it. While you are typing
+  a label it ends the label and keeps it.
+- **A new bar for recording.** Turn the microphone, computer sound, webcam and
+  pointer on and off right there (`M` and `C` for microphone and camera),
+  choose which microphone, and the start delay is remembered. The webcam
+  bubble sizes itself to what you record, and the screen is no longer dimmed
+  while it records.
+- **Record your voice and the computer's sound together** with GPU Screen
+  Recorder, as used on Hyprland.
+- **A card in the corner replaces the notification** after a screenshot or
+  recording: a thumbnail with Copy, Save and Edit, gone after a few seconds.
+  GNOME on Wayland keeps the notification.
+- The review window is now called **Edit** everywhere.
 - **Settings has been redesigned.** Six sections (General, Shortcuts,
   Screenshots, Recording, Markup, Privacy), a search box that finds any
   setting, and no Save button: a change applies as you make it. Each shortcut
@@ -19,12 +46,12 @@ use it; the commit history has the detail.
   go, and type. The box opens where you let go, looks like a Text label, wraps
   its words and grows as you type, and its tail can point any way, any length.
   A click places a box with no tail, and a callout with no words is not kept.
-- The "Copied" and "Saved" notifications show a thumbnail of the snip instead
-  of a blue information icon, and other messages show the Snipux logo.
-- **The notification after a screenshot has buttons** on Linux: **Open** and
-  **Edit** once it is saved, **Edit** and **Save** when it was only copied. It
-  shows the snip's size, and for a saved one how big the file is and where it
-  went. Clicking it opens the editor, as does clicking the balloon on Windows.
+- Where there is still a notification, it shows a thumbnail of the snip
+  instead of a blue information icon, and other messages show the Snipux logo.
+- **The notification after a screenshot has buttons** on GNOME and other
+  Wayland desktops: **Open** and **Edit** once it is saved, **Edit** and
+  **Save a copy** when it was only copied. It shows the snip's size, and for a
+  saved one how big the file is and where it went. Clicking it opens Edit.
 - Snipux now runs on PySide6, Qt's own Python bindings. Nothing changes in
   use. The downloads carry `THIRD-PARTY-NOTICES.md`, with the licences of Qt,
   PySide6 and FFmpeg, and "Report a problem" names the PySide6 version.

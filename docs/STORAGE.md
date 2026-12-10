@@ -102,7 +102,8 @@ click_ring_colour           click_ring_size             shutter_sound
 last_stamp                  draw_shortcut               recording_camera
 camera_bubble_size          camera_mirror               language
 copy_on_save                check_updates               confirmations
-screenshot_format           jpeg_quality
+screenshot_format           jpeg_quality                recording_delay
+recording_microphone        recording_camera_last       recent_colours
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -125,6 +126,17 @@ read once, at start, so a change applies the next time snipux starts.
 `recording_camera` is the id Qt gives the camera shown in recordings (on Linux
 usually its `/dev/video` path), or empty for none. A camera that is not
 plugged in is kept, and the first one there is is used meanwhile.
+`recording_camera_last` is the one used last, which the record bar's webcam
+button turns back on. `camera_bubble_size` is `small`, `medium`, `large` or
+`auto` (the default), which sizes the bubble to what is being recorded.
+
+`recording_microphone` is the id of the microphone a recording listens to
+(on Linux the PulseAudio source name), or empty for the system's default.
+`recording_delay` is the countdown last chosen on the record bar: `No delay`,
+`3s`, `5s` or `10s`.
+
+`recent_colours` is up to three custom inks picked in the overlay's style
+popup, newest first, each as `#rrggbb`.
 
 `updating_to` is the version an update is about to start, written just before
 snipux restarts into it and emptied by whichever version comes up next: if it is
