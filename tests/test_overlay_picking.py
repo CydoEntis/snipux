@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 import snipux.output as output_module
 from snipux.capture import win32_structs
 from snipux.capture.geometry import win32_window
-from snipux import setup_desktop
+from snipux import platform, setup_desktop
 from snipux.capture import (
     BackendRegistry,
     WindowsWindowGeometryProvider,
@@ -313,6 +313,9 @@ class TestCaptureModeWindowIntegration:
         # an equally callable function pointer everywhere, which is all the
         # enum callback needs in a test that never reaches real Win32.
         monkeypatch.setattr("ctypes.WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
+        # Asked as the overlay opens, and the Linux answer searches `PATH`,
+        # which `sys.platform` saying Windows breaks on Linux.
+        monkeypatch.setattr(platform.current, "follows_scrolling", lambda: False)
         overlay = self._overlay(WindowsWindowGeometryProvider())
         self._pick_window_mode(overlay)
 

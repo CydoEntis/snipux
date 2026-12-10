@@ -43,7 +43,7 @@ use it; the commit history has the detail.
 - Shift+click with the eyedropper copies the colour as `rgb(…)`.
 - `snipux --grab shot.png` writes the whole desktop to a file, or to standard
   output with no file name.
-- Choose the colour and size of click rings in Settings → Recording.
+- Choose the colour and size of click rings in Settings → Recordings.
 - **Shutter sound.** Turn it on in Settings → Screenshots to hear a camera click when
   a snip is copied or saved. Off to begin with.
 - **Play part of a recording faster.** In the video editor, Shorten… (or `F`,
@@ -56,7 +56,7 @@ use it; the commit history has the detail.
   takes back a cut made with `X`, and Reset, too.
 - **Camera bubble.** Show yourself in a round bubble in the corner of a
   recording: pick a camera from the camera button on the recording bar, or in
-  Settings → Recording. Drag it where you want it, right-click it for its size.
+  Settings → Recordings. Drag it where you want it, right-click it for its size.
   Off to begin with.
 - **Draw on screen.** Pick it from the tray to draw over everything on the
   screen with a pen, highlighter, arrow, box or ellipse, to point something out

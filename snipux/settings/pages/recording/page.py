@@ -14,7 +14,7 @@ from .finish import FinishGroup
 
 class RecordingPage(Page):
     identifier = "recording"
-    name = tr("Recording")
+    name = tr("Recordings")
     summary = tr("What gets captured, and what happens when you stop.")
     icon = "record"
     search = (
