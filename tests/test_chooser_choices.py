@@ -54,10 +54,13 @@ def test_flipping_there_and_back_keeps_each_sides_destination():
     assert choices.after == "gif"
 
 
-def test_the_delay_wraps_back_to_none():
+def test_the_record_side_has_no_delay_and_the_stills_one_comes_back():
     choices = Choices()
+    choices.set_delay("5s")
 
-    for _ in tokens.DELAYS:
-        choices.delay = choices.next_delay()
-
+    choices.flip_to("record")
     assert choices.delay == tokens.DELAY_DEFAULT
+    assert not choices.set_delay("3s")
+
+    choices.flip_to("stills")
+    assert choices.delay == "5s"

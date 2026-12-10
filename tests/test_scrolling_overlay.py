@@ -9,6 +9,7 @@ from platform_fakes import linux_platform
 from snipux import capture, platform, setup_desktop
 from snipux.capture import BackendRegistry, builders
 from snipux.chooser import Chooser
+from snipux.chooser.modes import mode_rows
 from snipux.design import tokens
 from snipux.overlay import OverlayWindow
 from snipux.platform import windows
@@ -55,16 +56,19 @@ def drag(window, start=(100, 100), end=(400, 350)):
 
 
 class TestTheChooser:
+    @staticmethod
+    def _scroll_row(chooser):
+        return next(row for row in mode_rows(chooser._choices) if row.value == SCROLL)
+
     def test_it_is_greyed_until_the_platform_has_answered(self):
         chooser = Chooser(parent=None)
-        rows = {row.value: row for row in chooser._mode_rows()[0]}
-        assert rows[SCROLL].disabled and rows[SCROLL].subtitle
+        row = self._scroll_row(chooser)
+        assert row.disabled and row.aside
 
     def test_greyed_it_says_why(self):
         chooser = Chooser(parent=None)
         chooser.set_scroll_available(False, "Not here")
-        rows = {row.value: row for row in chooser._mode_rows()[0]}
-        assert rows[SCROLL].subtitle == "Not here"
+        assert self._scroll_row(chooser).aside == "Not here"
         chooser.handle_key(ord("S"), "S")
         assert chooser.mode != SCROLL
 
@@ -74,8 +78,7 @@ class TestTheChooser:
         chooser.set_mode(SCROLL, announce=False)
         chooser.set_kind("record")
         assert chooser.mode != SCROLL
-        rows = {row.value: row for row in chooser._mode_rows()[0]}
-        assert rows[SCROLL].disabled
+        assert self._scroll_row(chooser).disabled
 
     def test_the_overlay_seeds_it(self, overlay, monkeypatch):
         assert overlay().chooser._choices.scroll_reason is None

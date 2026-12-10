@@ -574,21 +574,25 @@ class TestCloseButton:
         QTest.qWaitForWindowExposed(overlay)
         return overlay
 
-    def test_visible_before_any_selection_has_been_made(self):
-        # `bar` and the chips above the selection both only exist once a
-        # selection does -- this is the one control a user has to back out
-        # with before they've dragged anything at all.
+    def test_away_while_the_top_bar_offers_the_same(self):
         overlay = self._overlay(with_selection=False)
 
-        assert overlay.notices.close_button.isVisible()
-        assert not overlay.bar.isVisible()
+        assert overlay.chooser.row.isVisible()
+        assert not overlay.notices.close_button.isVisible()
 
-    def test_stays_visible_regardless_of_active_tool_and_ink_present(self):
+    def test_away_while_the_rail_offers_the_same(self):
         overlay = self._overlay()
-        overlay.bar.select_tool("pen")
-        overlay.ink.add(
-            Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
-        )
+
+        assert overlay.bar.isVisible()
+        assert not overlay.notices.close_button.isVisible()
+
+    def test_there_where_neither_is_on_screen(self):
+        # Mid-drag: a selection, so no top bar, and no rail until the
+        # release.
+        overlay = self._overlay(with_selection=False)
+
+        overlay.region_drag.start(QPointF(20, 20))
+        overlay.region_drag.extend(QPointF(120, 120))
 
         assert overlay.notices.close_button.isVisible()
 
@@ -615,6 +619,8 @@ class TestCloseButton:
         overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
+        overlay.bar.hide()
+        overlay.notices.place_close_button()
 
         QTest.mouseClick(overlay.notices.close_button, Qt.MouseButton.LeftButton)
 
@@ -622,10 +628,10 @@ class TestCloseButton:
         assert not overlay.isVisible()
         assert calls == []  # never captured
 
-    def test_click_before_any_selection_still_closes(self):
+    def test_the_top_bars_close_leaves_before_any_selection(self):
         overlay = self._overlay(with_selection=False)
 
-        QTest.mouseClick(overlay.notices.close_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.chooser.row.close_button, Qt.MouseButton.LeftButton)
 
         assert not overlay.isVisible()
 
@@ -639,6 +645,8 @@ class TestCloseButton:
         overlay.set_selection(QRect(0, 0, *size))
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
+        overlay.bar.hide()
+        overlay.notices.place_close_button()
 
         rendered = overlay.delivery.rendered_image()
 

@@ -19,8 +19,8 @@ class Notices(OverlayPart):
         self.hud = HintHUD(window)
         self.hud.hide()
         # Escape's visible counterpart: it discards any ink and closes in
-        # one click, and is up for as long as the window is, whatever is
-        # selected or armed.
+        # one click. Only where neither the top bar nor a rail is up to
+        # offer the same.
         self.close_button = CloseButton(window)
         self.close_button.clicked.connect(window.cancel)
         self.close_button.hide()
@@ -32,7 +32,6 @@ class Notices(OverlayPart):
     def show(self) -> None:
         self.sync_hud()
         self.place_close_button()
-        self.close_button.show()
 
     def hide(self) -> None:
         self.toast.hide()
@@ -40,9 +39,10 @@ class Notices(OverlayPart):
         self.close_button.hide()
 
     def place_close_button(self) -> None:
-        """In the top-right corner of the monitor the capture is on. The corner of
-        the window is the corner of the whole virtual desktop, which with a
-        rightmost monitor mounted lower is in a gap nothing shows.
+        """In the top-right corner of the monitor the capture is on, or
+        away. The corner of the window is the corner of the whole virtual
+        desktop, which with a rightmost monitor mounted lower is in a gap
+        nothing shows.
         """
         # `placement.bounds` already stops short of whatever the desktop
         # reserves along the monitor's top and right edges.
@@ -50,6 +50,18 @@ class Notices(OverlayPart):
         self.close_button.move(
             round(bounds.right() - CLOSE_BUTTON_MARGIN - CloseButton._SIZE),
             round(bounds.top() + CLOSE_BUTTON_MARGIN),
+        )
+        self.close_button.setVisible(self._is_the_only_way_out())
+
+    def _is_the_only_way_out(self) -> bool:
+        window = self.window
+        return (
+            window.isVisible()
+            and window.session.active
+            and window.chooser.row.isHidden()
+            and window.bar.isHidden()
+            # The record rail has its own.
+            and not window.recording.armed
         )
 
     def say(self, icon_name: str, text: str) -> None:

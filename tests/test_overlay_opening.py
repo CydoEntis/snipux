@@ -281,8 +281,9 @@ class TestOpenOverlay:
         assert activated == [other]
         assert result.selection.rect is None
         assert other.selection.rect == QRect(10, 10, 0, 0)
-        assert other.chooser.tab.isVisible()
-        assert not result.chooser.tab.isVisible()
+        assert other.chooser.phase == "collapsed"
+        assert not other.chooser.row.isVisible()
+        assert not result.chooser.row.isVisible()
 
     def test_an_armed_recording_can_be_redrawn_on_another_output(self):
         requested = []
