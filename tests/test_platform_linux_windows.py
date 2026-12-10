@@ -348,7 +348,7 @@ class TestSkipMapAnimation:
         assert platform_impl.place_capture_overlay(widget, screen) is True
         assert widget.windowTitle() == "snipux-capture-overlay-HDMI_A_2"
         code = calls[0][0][2]
-        assert "_G.snipux_capture_overlay_rule_v3_HDMI_A_2" in code
+        assert "_G.snipux_capture_overlay_rule_v4_HDMI_A_2" in code
         assert "decorate = false" in code
         assert "monitor = \"HDMI-A-2 silent\"" in code
         assert "float = true" in code
@@ -399,10 +399,10 @@ class TestSkipMapAnimation:
         # Every per-output rule but this build's own. The trailing
         # underscore is what spares `skip_map_animation`'s rule.
         assert "k:find('^snipux_capture_overlay_rule_')" in retire
-        assert "not k:find('^snipux_capture_overlay_rule_v3_')" in retire
+        assert "not k:find('^snipux_capture_overlay_rule_v4_')" in retire
         # A name of its own: Hyprland keys rules by name, and the older
         # build's is the one just switched off.
-        assert 'name = "snipux-capture-overlay-v3-DP-1"' in rule
+        assert 'name = "snipux-capture-overlay-v4-DP-1"' in rule
         assert "enabled = true" in rule
 
     def test_hyprland_installs_every_screens_rule_in_one_call_per_snip(
@@ -430,7 +430,7 @@ class TestSkipMapAnimation:
         # Three overlays, one `hyprctl eval`, a rule for each output...
         assert len(calls) == 1
         for name in ("HDMI_A_2", "DP_2", "DP_1"):
-            assert f"_G.snipux_capture_overlay_rule_v3_{name}" in calls[0][2]
+            assert f"_G.snipux_capture_overlay_rule_v4_{name}" in calls[0][2]
         # ...and every window still carries its own output's title.
         assert [w.windowTitle() for w in widgets] == [
             "snipux-capture-overlay-HDMI_A_2",
@@ -807,3 +807,22 @@ class TestHyprlandTreatsSnipuxWindowsAsItsOwn:
 
         assert platform_impl.minimise(widget) is True
         assert calls[-1] == ["omarchy-hyprland-window-minimize", "0xabc"]
+
+
+def test_hyprland_leaves_what_is_behind_a_clear_overlay_sharp():
+    from snipux.platform.linux.hyprland.overlay_rules import OverlayRules
+
+    title = ["snipux-capture-overlay-DP_1"]
+    widget = SimpleNamespace(
+        windowTitle=lambda: title[0], setWindowTitle=lambda new: title.__setitem__(0, new)
+    )
+    rules = OverlayRules()
+
+    rules.set_blur_behind(widget, False)
+    rules.set_blur_behind(widget, False)
+    assert title == ["snipux-capture-overlay-DP_1-clear"]
+    # Still the window the placement rule is for.
+    assert "(-clear)?$" in overlay_rule_code("DP-1")
+
+    rules.set_blur_behind(widget, True)
+    assert title == ["snipux-capture-overlay-DP_1"]

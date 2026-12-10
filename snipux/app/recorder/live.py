@@ -14,6 +14,7 @@ from snipux.app.recorder.bar import BarHost
 from snipux.app.recorder.chrome import RecordingChrome
 from snipux.app.recorder.clock import RecordingClock
 from snipux.app.recorder.countdown import Countdown
+from snipux.app.recorder.level import MicLevel
 from snipux.app.recorder.state import RecordingState
 from snipux.app.recorder.taps import TapWatch
 from snipux.app.recorder.termination import TerminationWatch
@@ -52,6 +53,8 @@ class LiveRecording:
         self._stop = stop
         self.clock = RecordingClock()
         self.taps = TapWatch(self.clock, screens)
+        self.level = MicLevel()
+        self.level.changed.connect(self._show_level)
         # Parentless: this attribute's own strong reference keeps it alive.
         self.timer: QTimer | None = None
 
@@ -62,6 +65,7 @@ class LiveRecording:
         self.clock.start()
         self.taps.start(rect)
         self._enable_pause()
+        self._listen()
 
         self.timer = QTimer()
         self.timer.setInterval(1000)
@@ -89,6 +93,7 @@ class LiveRecording:
         # still running must not leave that timer to fire into a
         # torn-down recording.
         self._countdown.take_down()
+        self.level.stop()
         self.taps.stop()
         self._chrome.take_down(keep_bar=keep_bar)
         self.clock.reset()
@@ -143,10 +148,21 @@ class LiveRecording:
         if self._bar.widget is None or self._state.active is None:
             return
         backend = self._state.active.backend
-        self._bar.widget.set_pause_enabled(backend.can_pause)
-        self._bar.widget.pause_control().setToolTip(
-            "" if backend.can_pause else (backend.pause_unavailable_reason() or "")
+        self._bar.widget.set_pause_enabled(
+            backend.can_pause,
+            "" if backend.can_pause else (backend.pause_unavailable_reason() or ""),
         )
+
+    def _listen(self) -> None:
+        """For the bar's meter, where there is a bar and the microphone is
+        being recorded."""
+        device = self._bar.recorded_microphone()
+        if self._bar.widget is not None and device is not None:
+            self.level.start(device)
+
+    def _show_level(self, levels: list[float] | None) -> None:
+        if self._bar.widget is not None and self._bar.rail is None:
+            self._bar.widget.set_levels(levels)
 
     def _show_on_bar(self, text: str) -> None:
         if self.clock.is_paused:

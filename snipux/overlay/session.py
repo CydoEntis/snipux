@@ -119,7 +119,6 @@ class Session(OverlayPart):
         window = self.window
         window.picking.mode = other.picking.mode
         window.delayed.delay = other.delayed.delay
-        window.delayed.waited = other.delayed.waited
         chooser = window.chooser
         chooser.set_kind(other.chooser.kind)
         chooser.set_after(other.chooser.after)
@@ -130,6 +129,8 @@ class Session(OverlayPart):
         chooser.set_record_cursor(other.chooser.record_cursor)
         window.bar.set_capture_mode(other.picking.mode)
         window.menus.capture.set_delay(other.delayed.delay)
+        # Last: a delay arriving on the chooser clears it.
+        window.delayed.waited = other.delayed.waited
 
     def _adopt_picking(self, other: OverlayWindow) -> None:
         picking = self.window.picking

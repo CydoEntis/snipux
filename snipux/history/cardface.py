@@ -1,112 +1,106 @@
-"""What a card shows: its picture, its words, or its name."""
+"""The picture on a card: the capture, scaled to cover; or its words."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize, QSizeF, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPixmap, QPolygonF
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QPixmap, QPolygonF
 
 from ..design import tokens
-from ..winchrome import ui_font
-from .entries import Entry, is_recording, name_of, text_of, thumbnail_of
-from .metrics import CARD_MIN_W, CARD_PAD, FACE_MIN_H
+from ..winchrome import mono_font, ui_font
+from .entries import Entry, name_of, text_of
+from .metrics import PICTURE_BG, TEXT_MUTED, TEXT_SOFT, THUMB_RADIUS
+from .paint import faded, rounded
 
 _WRAPPED = (
     int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
     | int(Qt.TextFlag.TextWrapAnywhere)
 )
+_INSET = 12
 _PLAY_R = 22
 
 
 class CardFace:
-    """The inside of one card, no bigger than `most`, logical."""
+    """Keeps the scaled copy of one picture, as large as it was last painted."""
 
-    def __init__(self, entry: Entry, most: QSizeF):
+    def __init__(self, entry: Entry):
         self._entry = entry
-        self._image = thumbnail_of(entry)
         self._pixmap: QPixmap | None = None
-        self.size = self._size(most)
+        self._of: tuple | None = None
 
-    def _size(self, most: QSizeF) -> QSize:
-        if self._image is None:
-            return self._size_without_picture(most)
-        shown = QSizeF(self._image.size())
-        if shown.width() > most.width() or shown.height() > most.height():
-            shown = shown.scaled(most, Qt.AspectRatioMode.KeepAspectRatio)
-        return QSize(max(CARD_MIN_W, round(shown.width())), max(FACE_MIN_H, round(shown.height())))
-
-    def _size_without_picture(self, most: QSizeF) -> QSize:
-        size = QSizeF(most.height() * 1.2, most.height() * 0.75).toSize()
+    def paint(self, painter: QPainter, rect: QRectF, image: QImage | None) -> None:
+        painter.save()
+        clip = QPainterPath()
+        clip.addRoundedRect(rect, THUMB_RADIUS, THUMB_RADIUS)
+        painter.setClipPath(clip, Qt.ClipOperation.IntersectClip)
+        painter.fillRect(rect, QColor(PICTURE_BG))
         words = text_of(self._entry)
-        if words is None:
-            return size
-        # No taller than its words are.
-        room = QRect(0, 0, size.width() - 2 * CARD_PAD, size.height())
-        tall = QFontMetrics(_words_font()).boundingRect(room, _WRAPPED, words).height()
-        tall = max(FACE_MIN_H, min(size.height(), tall + 2 * CARD_PAD))
-        return QSize(size.width(), tall)
-
-    def paint(self, painter: QPainter, rect: QRectF) -> None:
-        painter.fillRect(rect, QColor(tokens.Win.WINDOW_BG))
-        words = text_of(self._entry)
-        if self._image is not None:
-            self._paint_picture(painter, rect)
-        elif words is not None:
+        if words is not None:
             self._paint_words(painter, rect, words)
+        elif image is not None:
+            self._paint_picture(painter, rect, image)
         else:
             self._paint_name(painter, rect)
-        if is_recording(self._entry):
-            paint_play(painter, rect.center())
+        painter.restore()
 
-    def _paint_picture(self, painter: QPainter, rect: QRectF) -> None:
-        if self._pixmap is None:
-            # Here rather than when the card is built: a card off the end of
-            # the line is never painted, and scaling a 4K copy takes a while.
-            self._pixmap = _fitted(self._image, rect.size(), painter.device().devicePixelRatioF())
+    def _paint_picture(self, painter: QPainter, rect: QRectF, image: QImage) -> None:
+        ratio = painter.device().devicePixelRatioF()
+        wanted = (image.cacheKey(), round(rect.width()), round(rect.height()), ratio)
+        if self._of != wanted:
+            self._pixmap, self._of = _covering(image, rect.size(), ratio), wanted
         shown = self._pixmap.deviceIndependentSize()
         painter.drawPixmap(rect.center() - QPointF(shown.width(), shown.height()) / 2, self._pixmap)
 
     def _paint_words(self, painter: QPainter, rect: QRectF, words: str) -> None:
-        painter.setFont(_words_font())
-        painter.setPen(QColor(tokens.Win.TEXT_BODY))
-        painter.drawText(
-            rect.adjusted(CARD_PAD, CARD_PAD, -CARD_PAD, -CARD_PAD),
-            _WRAPPED, words,
-        )
+        painter.setFont(ui_font(13.0, 400))
+        painter.setPen(QColor(TEXT_SOFT))
+        painter.drawText(rect.adjusted(_INSET, _INSET, -_INSET, -_INSET), _WRAPPED, words[:1000])
 
     def _paint_name(self, painter: QPainter, rect: QRectF) -> None:
         painter.setFont(ui_font(12.5, 500))
-        painter.setPen(QColor(tokens.Win.TEXT_MUTED))
-        room = rect.adjusted(CARD_PAD, CARD_PAD, -CARD_PAD, -CARD_PAD)
+        painter.setPen(QColor(TEXT_MUTED))
+        room = rect.adjusted(_INSET, _INSET, -_INSET, -_INSET)
         name = painter.fontMetrics().elidedText(
             name_of(self._entry), Qt.TextElideMode.ElideMiddle, int(room.width())
         )
-        painter.drawText(room, Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom, name)
+        painter.drawText(room, Qt.AlignmentFlag.AlignCenter, name)
 
 
-def _words_font() -> QFont:
-    return ui_font(13.0, 400)
-
-
-def _fitted(image: QImage, size: QSizeF, ratio: float) -> QPixmap:
-    """`image` inside `size`, logical, sharp at `ratio`; never blown up."""
+def _covering(image: QImage, size: QSizeF, ratio: float) -> QPixmap:
+    """`image` filling all of `size`, logical, cut off where its shape differs."""
     box = (size * ratio).toSize()
-    if image.width() > box.width() or image.height() > box.height():
-        image = image.scaled(
-            box, Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        )
-    pixmap = QPixmap.fromImage(image)
+    filled = image.scaled(
+        box, Qt.AspectRatioMode.KeepAspectRatioByExpanding,
+        Qt.TransformationMode.SmoothTransformation,
+    )
+    filled = filled.copy(
+        (filled.width() - box.width()) // 2, (filled.height() - box.height()) // 2,
+        box.width(), box.height(),
+    )
+    pixmap = QPixmap.fromImage(filled)
     pixmap.setDevicePixelRatio(ratio)
     return pixmap
 
 
+def paint_duration(painter: QPainter, thumb: QRectF, duration: str) -> None:
+    """Bottom left of a recording's picture: that it plays, and how long."""
+    painter.setFont(mono_font(11.0, 500))
+    wide = painter.fontMetrics().horizontalAdvance(duration) if duration else -4
+    badge = QRectF(thumb.left() + 8, thumb.bottom() - 28, wide + 25, 20)
+    rounded(painter, badge, 5, faded("#000000", 0.7))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor("#ffffff"))
+    at = QPointF(badge.left() + 7, badge.center().y())
+    painter.drawPolygon(QPolygonF([at + QPointF(0, -4.5), at + QPointF(7, 0), at + QPointF(0, 4.5)]))
+    painter.setPen(QColor("#ffffff"))
+    painter.drawText(badge.adjusted(18, 0, 0, 0), Qt.AlignmentFlag.AlignVCenter, duration)
+
+
 def paint_play(painter: QPainter, at: QPointF, radius: float = _PLAY_R) -> None:
     """What says that this one moves."""
-    painter.setPen(Qt.PenStyle.NoPen)
-    ground = QColor(tokens.Surface.SCRIM)
-    ground.setAlphaF(0.72)
-    painter.setBrush(ground)
-    painter.drawEllipse(at, radius, radius)
+    rounded(
+        painter, QRectF(at.x() - radius, at.y() - radius, 2 * radius, 2 * radius),
+        radius, faded("#000000", 0.7),
+    )
     painter.setBrush(QColor(tokens.Win.ICON_ACTIVE))
     painter.drawPolygon(QPolygonF([
         at + QPointF(-0.28, -0.4) * radius,

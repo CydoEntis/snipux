@@ -17,7 +17,7 @@ from snipux.i18n import tr
 
 from .backend import RecordingBackend
 from .mp4 import mp4_is_finalised
-from .options import AUDIO_MIC, AUDIO_SYSTEM
+from .options import AUDIO_BOTH, AUDIO_MIC, AUDIO_SYSTEM
 
 
 def _linux_install_hint(package: str) -> str:
@@ -54,6 +54,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
     # than a still frame held across it. Measured on Omarchy: 2s recorded,
     # 2s paused, 2s recorded came back as a 3.6s video.
     can_pause = True
+    mixes_sound = True
 
     def __init__(
         self,
@@ -166,10 +167,21 @@ class GpuScreenRecorderBackend(RecordingBackend):
             "-fallback-cpu-encoding", "yes",
             "-cursor", "yes" if self.options.draw_cursor else "no",
         ]
-        if self.audio_source in (AUDIO_SYSTEM, AUDIO_MIC):
-            device = "default_output" if self.audio_source == AUDIO_SYSTEM else "default_input"
-            command += ["-a", device, "-ac", "aac"]
+        devices = self._audio_devices()
+        if devices:
+            command += ["-a", devices, "-ac", "aac"]
         return [*command, "-o", path]
+
+    def _audio_devices(self) -> str:
+        """What `-a` takes, or "" for silence. Devices joined by "|" are
+        mixed into one track."""
+        system = "default_output"
+        microphone = self.options.microphone or "default_input"
+        return {
+            AUDIO_SYSTEM: system,
+            AUDIO_MIC: microphone,
+            AUDIO_BOTH: f"{system}|{microphone}",
+        }.get(self.audio_source, "")
 
     def _wait_for_file(self, process, path: str, stderr) -> bool:
         """Whether the recorder's file appeared within five seconds; raises

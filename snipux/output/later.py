@@ -9,7 +9,7 @@ from typing import Callable
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QImage
 
-from .. import log
+from .. import log, setup_desktop
 from ..i18n import tr
 from ..worker import start_thread
 from . import files
@@ -48,7 +48,7 @@ def save_image_later(
     on_written: Callable[[Path, OSError | None], None],
     pattern: str | None = None,
 ) -> Path:
-    """`save_image`, with the PNG encoded on a worker thread: returns the
+    """`save_image`, with the picture encoded on a worker thread: returns the
     path at once and calls `on_written(path, error)` on the UI thread when
     the file is there, or with the `OSError` when it could not be written.
 
@@ -66,7 +66,7 @@ def save_image_later(
     progress instead of abandoning the picture; `on_written` is not called
     for one that finishes that late.
     """
-    path = files._unused_path(directory, pattern)
+    path = files._unused_path(directory, pattern, setup_desktop.load_screenshot_format())
     files._promised_paths.add(path)
     job = _SaveJob()
     _save_jobs.add(job)

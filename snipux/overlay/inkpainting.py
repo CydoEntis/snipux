@@ -21,8 +21,9 @@ class InkPainter(OverlayPart):
         over the pixels it was drawn on across a re-frame.
         """
         window = self.window
+        marks = () if window.ink.hidden else window.ink.marks
         return window.ink.layers.base_layer_image(
-            window.desk.frame, window.ink.marks, window.desk.frame_scale(window.rect())
+            window.desk.frame, marks, window.desk.frame_scale(window.rect())
         )
 
     def paint(self, painter: QPainter) -> None:
@@ -34,6 +35,8 @@ class InkPainter(OverlayPart):
         into the marks, and the export came out renumbered.
         """
         ink = self.window.ink
+        if ink.hidden:
+            return
         if not ink.marks and ink.in_progress is None and ink.pending_callout is None:
             return
         painter.save()
@@ -49,17 +52,19 @@ class InkPainter(OverlayPart):
 
     def _paint_committed(self, painter: QPainter) -> None:
         window, ink = self.window, self.window.ink
-        covered = covered_mark_count(ink.marks)
+        # Not the label being typed again: its field is where it is.
+        marks = tuple(mark for mark in ink.marks if mark is not ink.retyped)
+        covered = covered_mark_count(marks)
         if covered:
             # Ink an obscuring mark was drawn over, already flattened in
             # order with it.
             painter.drawImage(
                 QRectF(window.rect()),
-                ink.layers.covered_ink_image(window.desk.frame, ink.marks, covered),
+                ink.layers.covered_ink_image(window.desk.frame, marks, covered),
             )
         # Obscuring marks are not in this layer: they are in `base_layer`.
         drawn = ink.layers.ink_layer_image(
-            ink.marks, covered, window.width(), window.height(), window.devicePixelRatioF()
+            marks, covered, window.width(), window.height(), window.devicePixelRatioF()
         )
         if drawn is not None:
             painter.drawImage(QPointF(0, 0), drawn)

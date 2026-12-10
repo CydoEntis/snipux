@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime
 import threading
 import time
 
@@ -11,7 +12,8 @@ from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from snipux.history import RecentsOverlay, WordIndex
+from snipux import output
+from snipux.history import Catalog, RecentsOverlay, WordIndex
 from snipux.history.search import matching
 from snipux.sensitive import RecognitionFailed, RecognizedWord
 from test_clothesline import copied, make_image, saved
@@ -62,7 +64,9 @@ class TestMatching:
         said = {picture: "total INVOICE 12"}
 
         def found(wanted):
-            return matching([text, path, picture], wanted, lambda entry: said.get(entry, ""))
+            return matching(
+                [text, path, picture], wanted, lambda entry: said.get(entry, ""), Catalog()
+            )
 
         assert found("invoice") == [text, path, picture]
         assert found("tuesday invoice") == [text]
@@ -70,6 +74,23 @@ class TestMatching:
         assert found("12") == [picture]
         assert found("  ") == [text, path, picture]
         assert found("nowhere") == []
+
+    def test_by_the_window_it_was_of_and_its_type(self, tmp_path):
+        snip = saved(tmp_path / "a.png")
+        clip = tmp_path / "b.webm"
+        copy = output.CopiedItem(
+            "image", make_image(), datetime.datetime(2026, 1, 2, 12, 0), window="Firefox"
+        )
+        catalog = Catalog()
+        catalog.fill([], {snip: ("Slack", ""), clip: ("firefox docs", "0:12")})
+
+        def found(wanted):
+            return matching([snip, clip, copy], wanted, lambda _entry: "", catalog)
+
+        assert found("slack") == [snip]
+        assert found("firefox") == [clip, copy]
+        assert found("recording") == [clip]
+        assert found("screenshot firefox") == [copy]
 
 
 class TestReading:
@@ -135,15 +156,25 @@ class TestReading:
         assert not index.is_reading and not index.can_read
 
 
-@pytest.mark.parametrize("style", ["clothesline", "stack"])
+@pytest.mark.parametrize("style", ["clothesline", "stack", "grid"])
 class TestOnTheOverlay:
     def test_typing_shows_only_what_has_it(self, put_up, style):
         apple, pear = copied("text", "apple", 1), copied("text", "pear")
         overlay = put_up([apple, pear], style=style)
 
-        QTest.keyClicks(overlay, "pea")
+        QTest.keyClick(overlay, "/")
+        QTest.keyClicks(overlay.search, "pea")
 
         assert overlay.search.text() == "pea"
+        assert [card.entry for card in overlay.rail.cards] == [pear]
+
+    def test_a_letter_that_means_nothing_else_starts_a_search(self, put_up, style):
+        apple, pear = copied("text", "apple", 1), copied("text", "zebra")
+        overlay = put_up([apple, pear], style=style)
+
+        QTest.keyClick(overlay, "z")
+
+        assert overlay.search.text() == "z"
         assert [card.entry for card in overlay.rail.cards] == [pear]
 
     def test_what_is_read_in_the_meantime_is_shown(self, put_up, style):

@@ -7,6 +7,8 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QWidget
 
 from snipux import platform
+from snipux.rail.shadow import Shadow
+from snipux.rail.style import Metric
 from snipux import setup_desktop
 from snipux.design import tokens
 from snipux.overlay import OverlayWindow
@@ -97,7 +99,7 @@ class TestChromeStaysOnTheSelectionsMonitor:
         bar = overlay.bar.geometry()
 
         assert QRectF(STAGGERED_CENTRE).contains(QRectF(bar))
-        expected_top = QRectF(QRect(2600, 500, 700, 400)).bottom() + tokens.BarMetric.BAR_OFFSET_Y
+        expected_top = QRectF(QRect(2600, 500, 700, 400)).bottom() + Metric.RAIL_GAP
         assert bar.top() == expected_top
 
     def test_chrome_bounds_picks_the_monitor_holding_most_of_the_selection(self):
@@ -115,23 +117,15 @@ class TestChromeStaysOnTheSelectionsMonitor:
 
         assert overlay.placement.bounds() == STAGGERED_UNION
 
-    def test_the_style_popover_stays_on_the_selections_monitor(self):
+    def test_the_style_popup_stays_on_the_selections_monitor(self):
         overlay = self._overlay(QRect(300, 950, 600, 250))
         overlay.bar.select_tool("arrow")
         overlay.tools.toggle_style()
 
-        popover = overlay.tools.style_popover.geometry()
+        popup = overlay.tools.popup.geometry()
 
-        assert overlay.tools.style_popover.isVisible()
-        assert self._on_a_monitor(popover), f"popover at {popover} is on no monitor"
-
-    def test_capture_popover_stays_on_the_selections_monitor(self):
-        overlay = self._overlay(QRect(300, 1000, 600, 250))
-
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        popover = overlay.menus.capture.geometry()
-
-        assert self._on_a_monitor(popover), f"popover at {popover} is on no monitor"
+        assert overlay.tools.popup.isVisible()
+        assert self._on_a_monitor(popup), f"popup at {popup} is on no monitor"
 
     def _drag(self, overlay, start: QPoint, end: QPoint) -> None:
         QTest.mousePress(
@@ -210,23 +204,6 @@ class TestChromeStaysOnTheSelectionsMonitor:
 
         assert overlay.selection.anchor is None
 
-    def test_cancel_button_is_visible_with_no_selection_yet(self):
-        # The regression the user actually hit: a fresh overlay, nothing
-        # selected. SNX-80's close button went to the top-right corner of
-        # the *window* -- (6350, 16) here, which is 172px above the
-        # rightmost monitor's top edge and therefore on no screen at all.
-        # The overlay came up dimmed with no visible control anywhere.
-        frame = make_frame(image_size=(6400, 1440), logical_size=(6400, 1440))
-        overlay = OverlayWindow(frame, monitor_geometries=list(STAGGERED))
-        overlay.setGeometry(0, 0, 6400, 1440)
-        overlay.show()
-        QTest.qWaitForWindowExposed(overlay)
-
-        button = overlay.notices.close_button.geometry()
-
-        assert overlay.notices.close_button.isVisible()
-        assert self._on_a_monitor(button), f"cancel button at {button} is on no monitor"
-
     def test_cancel_button_follows_the_selection_to_its_monitor(self):
         overlay = self._overlay(QRect(300, 700, 600, 250))
 
@@ -247,21 +224,6 @@ class TestChromeStaysOnTheSelectionsMonitor:
 
         assert self._on_a_monitor(toast), f"toast at {toast} is on no monitor"
         assert QRectF(STAGGERED_LEFT).contains(QRectF(toast))
-
-    def test_popover_flip_threshold_is_measured_from_its_own_monitor(self):
-        # The spec's "bar top > 300px" is a distance from the top of the
-        # screen the user is looking at. Read as an absolute window
-        # coordinate it also counted the 201px this monitor is mounted
-        # down the virtual desktop, flipping the popover upward far too
-        # early -- off the top of the monitor.
-        overlay = self._overlay(QRect(300, 250, 600, 120))
-
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        popover = overlay.menus.capture.geometry()
-
-        assert self._on_a_monitor(popover), f"popover at {popover} is on no monitor"
-        assert popover.top() >= STAGGERED_LEFT.top()
-
 
 class TestChromeClearsTheDesktopsOwnDock:
     """A dock or taskbar paints over this window, so every piece of floating
@@ -298,16 +260,6 @@ class TestChromeClearsTheDesktopsOwnDock:
 
         assert overlay.bar.isVisible()
         assert overlay.bar.geometry().bottom() <= overlay.rect().bottom() - self.DOCK.bottom()
-
-    def test_the_tool_hint_stays_above_it_too(self, monkeypatch):
-        overlay = self._overlay(monkeypatch)
-        overlay.set_selection(overlay.rect())
-
-        overlay.tool_hint.preview_tool("pen")
-
-        assert overlay.tool_hint.strip.isVisible()
-        hint = overlay.tool_hint.strip.geometry()
-        assert hint.bottom() <= overlay.rect().bottom() - self.DOCK.bottom()
 
     def test_every_edge_the_desktop_reserves_is_left_out(self, monkeypatch):
         overlay = self._overlay(monkeypatch, QMargins(64, 32, 0, 71))
@@ -376,13 +328,14 @@ class TestControlsLandOnTheCapturesMonitor:
                 QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly
             )
             if child.isVisible() and not child.isWindow() and child is not overlay.chooser
+            # A shadow reaches past what casts it, monitor edge or not.
+            and not isinstance(child, Shadow)
         ]
 
     # What belongs to the capture rather than to the bar, and so stays on
-    # the capture's monitor wherever the bar goes (#50). The tab is the
-    # chooser row folded once there is a selection (#66): it names the
-    # capture's mode and destination and reopens the row over the capture.
-    _THE_CAPTURES_OWN = {"Toast", "CloseButton", "_Tab"}
+    # the capture's monitor wherever the bar goes (#50). The chooser's row is
+    # the top bar of the monitor the capture is on.
+    _THE_CAPTURES_OWN = {"OverlayToast", "CloseButton", "ChooserRow"}
 
     def _off(self, overlay, monitor: QRectF, bar_on: QRectF | None = None) -> list[str]:
         """Every visible piece of chrome that is not where it belongs: the
@@ -405,17 +358,16 @@ class TestControlsLandOnTheCapturesMonitor:
         # Each of these is placed by its own code path.
         overlay.bar.select_tool("pen")
         overlay.tools.toggle_style()
-        overlay.menus.toggle_capture()
         overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"FloatingBar", "StylePopover", "Toast", "CloseButton"} <= set(names), names
+        assert {"AnnotateRail", "StylePopup", "OverlayToast", "ChooserRow"} <= set(names), names
         assert self._off(overlay, monitor, bar_on) == []
-        # A family menu is placed by a path of its own too, and closes the
-        # style popover as it opens -- one menu at a time -- so it is
+        # A family strip is placed by a path of its own too, and closes the
+        # style popup as it opens -- one menu at a time -- so it is
         # checked apart.
         overlay.menus.toggle_family("shapes")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert "FamilyMenu" in names, names
+        assert "FamilyStrip" in names, names
         assert self._off(overlay, monitor, bar_on) == []
 
     def _take_full_screen(self, overlay, monitor: QRectF) -> None:
@@ -508,7 +460,7 @@ class TestControlsLandOnTheCapturesMonitor:
         overlay = self._overlay(monkeypatch, monitor)
 
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"ChooserRow", "_HintPill", "CloseButton"} <= set(names), names
+        assert "ChooserRow" in names, names
         assert self._off(overlay, monitor) == []
 
     @ON_EACH_MONITOR

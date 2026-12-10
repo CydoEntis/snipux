@@ -6,6 +6,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 import snipux.output as output_module
+from snipux.config.colour import load_recent_colours
 from snipux.capture import Frame
 from snipux.design import tokens
 from snipux.overlay import OverlayWindow, loupe, monitors
@@ -86,14 +87,28 @@ class TestEyedropperTool:
 
         assert calls == []
 
-    def test_the_tool_stays_active_after_a_click(self, monkeypatch):
+    def test_it_takes_one_click_and_hands_back(self, monkeypatch):
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
         overlay = self._overlay()
-        overlay.eyedropper.set_active(True)
+        overlay.bar.select_tool("pen")
+        overlay.eyedropper.start()
 
         QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
 
-        assert overlay.eyedropper.active is True
+        assert overlay.eyedropper.active is False
+        assert overlay.bar.active_tool == "pen"
+
+    def test_the_colour_it_takes_becomes_the_ink_and_is_offered_again(self, monkeypatch):
+        monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
+        overlay = self._overlay()
+        overlay.bar.select_tool("pen")
+        overlay.eyedropper.start()
+        picked = overlay.eyedropper.color_at(QPointF(50, 50)).name()
+
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(50, 50))
+
+        assert overlay.tools.styles.of("pen").colour == picked
+        assert load_recent_colours() == [picked]
 
     def test_a_click_adds_nothing_to_the_undo_stack_or_marks(self, monkeypatch):
         monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
@@ -126,6 +141,39 @@ class TestEyedropperTool:
         QTest.mouseMove(overlay, QPoint(100, 90))  # deep inside the selection
 
         assert overlay.cursor().shape() == Qt.CursorShape.PointingHandCursor
+
+
+class TestTheColourPickerIsATool:
+    def _overlay(self):
+        _close_stray_toplevel_windows()
+        frame = make_frame(image_size=(800, 800), logical_size=(800, 800))
+        overlay = OverlayWindow(frame, monitor_geometries=[QRectF(0, 0, 800, 800)])
+        overlay.setGeometry(0, 0, 800, 800)
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        return overlay
+
+    def test_dragging_an_area_shows_no_magnifier(self, monkeypatch):
+        overlay = self._overlay()
+        magnified = []
+        monkeypatch.setattr(loupe, "magnified", lambda *args: magnified.append(args))
+
+        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(100, 100))
+        QTest.mouseMove(overlay, QPoint(400, 300))
+        overlay.grab()
+        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(400, 300))
+
+        assert magnified == []
+
+    def test_its_button_arms_it_and_a_second_press_puts_it_down(self):
+        overlay = self._overlay()
+        overlay.set_selection(QRect(100, 100, 400, 300))
+
+        overlay.bar.dropper_button.click()
+        assert overlay.eyedropper.active
+
+        overlay.bar.dropper_button.click()
+        assert not overlay.eyedropper.active
 
 
 class TestEyedropperLoupeClearsTheChrome:
@@ -217,21 +265,22 @@ class TestEyedropperLoupeClearsTheChrome:
         assert self.MONITOR.contains(box)
         assert box.topLeft() == QPointF(0, 0)
 
-    def test_an_open_style_popover_is_kept_clear_too(self):
+    def test_an_open_style_popup_is_kept_clear_too(self):
         overlay = self._overlay()
+        overlay.bar.select_tool("pen")
         overlay.tools.toggle_style()
-        popover = QRectF(overlay.tools.style_popover.geometry())
-        assert overlay.tools.style_popover.isVisible()
-        cursor = QPointF(popover.left() + 10, popover.top() - 30)
+        popup = QRectF(overlay.tools.popup.geometry())
+        assert overlay.tools.popup.isVisible()
+        cursor = QPointF(popup.left() + 10, popup.top() - 30)
 
         box, readout = self._rects(overlay, cursor)
 
-        assert not box.intersects(popover)
-        assert not readout.intersects(popover)
+        assert not box.intersects(popup)
+        assert not readout.intersects(popup)
 
 
 class TestChromeFadesWhileAToolWorksUnderIt:
-    """The bar and the tool hint fade to `WORKING_OPACITY` while a tool is
+    """The rail fades to `WORKING_OPACITY` while a tool is
     working under them, come back when it stops or the pointer reaches
     them, and never reach an export either way.
     """
@@ -325,20 +374,6 @@ class TestChromeFadesWhileAToolWorksUnderIt:
 
         assert not overlay.fade.is_faded(overlay.bar)
         assert len(overlay.ink.marks) == 1
-
-    def test_the_tool_hint_fades_too(self):
-        overlay = self._overlay()
-        overlay.bar.select_tool("pen")
-        hint = overlay.tool_hint.strip
-        assert hint.isVisible()
-        start = QPoint(hint.geometry().center().x(), hint.geometry().top() - 150)
-
-        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=start)
-        _send_move(overlay, hint.geometry().center(), Qt.MouseButton.LeftButton)
-
-        assert overlay.fade.is_faded(hint)
-        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=hint.geometry().center())
-        assert not overlay.fade.is_faded(hint)
 
     def test_a_pick_under_the_bar_reads_the_frame_not_the_bar(self, monkeypatch):
         overlay = self._overlay()

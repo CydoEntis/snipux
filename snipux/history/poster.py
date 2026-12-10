@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QSize, QTimer, QUrl, Signal
 
 from .thumbnails import remember_thumbnail, saved_thumbnail
 
@@ -17,6 +17,10 @@ class Posters(QObject):
 
     # One has landed in the thumbnail cache.
     made = Signal()
+    # A recording's path, and the size of its picture in its own pixels.
+    sized = Signal(object, QSize)
+    # A recording's path, and how long it runs in milliseconds.
+    timed = Signal(object, int)
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -64,6 +68,8 @@ class Posters(QObject):
     def _on_status(self, status) -> None:
         # A paused player delivers the frame it is at, and only that.
         if status == self._loaded:
+            if self._path is not None and self._player.duration() > 0:
+                self.timed.emit(self._path, self._player.duration())
             self._player.pause()
 
     def _on_error(self, *_why) -> None:
@@ -72,7 +78,9 @@ class Posters(QObject):
     def _on_frame(self, frame) -> None:
         if self._path is None or not frame.isValid():
             return
-        remember_thumbnail(self._path, frame.toImage())
+        image = frame.toImage()
+        remember_thumbnail(self._path, image)
+        self.sized.emit(self._path, image.size())
         self.made.emit()
         self._go_on()
 

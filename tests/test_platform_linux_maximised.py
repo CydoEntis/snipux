@@ -56,12 +56,13 @@ def rig(monkeypatch):
     threads are queued instead of started."""
     impl = linux_platform(monkeypatch, session="wayland", qt_platform="wayland")
     monkeypatch.setattr(setup_desktop, "is_hyprland_session", lambda: True)
-    desk, evals, threads = [], [], []
+    desk, evals, handlers, threads = [], [], [], []
 
     def run(argv, **kwargs):
         if argv[:2] == ["hyprctl", "clients"]:
             return SimpleNamespace(returncode=0, stdout=json.dumps(desk), stderr="")
-        evals.append(argv[2])
+        # The handler left in Hyprland, apart from the dispatches made here.
+        (handlers if "hl.on(" in argv[2] else evals).append(argv[2])
         return SimpleNamespace(returncode=0, stdout="ok", stderr="")
 
     monkeypatch.setattr(subprocess, "run", run)
@@ -86,7 +87,8 @@ def rig(monkeypatch):
     )
     monkeypatch.setattr(MaximisedWindows, "_SETTLE_S", 0.0)
     return SimpleNamespace(
-        impl=impl, kept=impl._maximised, desk=desk, evals=evals, threads=threads
+        impl=impl, kept=impl._maximised, desk=desk, evals=evals, handlers=handlers,
+        threads=threads,
     )
 
 
@@ -141,6 +143,39 @@ class TestPuttingThemBack:
 
         assert rig.threads == []
         assert restore({"0xaaa": 11}, {OVERLAY}) is False
+
+
+class TestInsideHyprland:
+    """Restored by a handler on `window.open`, before a frame is drawn: asked
+    for from here afterwards, the window was seen to shrink and slide back
+    under the result card."""
+
+    def test_the_handler_is_in_place_before_the_surface_maps(self, rig):
+        rig.desk[:] = [_client("0xaaa", fullscreen=1), _client("0xbbb")]
+
+        rig.impl.keep_others_maximised(_surface())
+
+        # Before any thread has run.
+        (code,) = rig.handlers
+        assert 'hl.on("window.open"' in code
+        assert f'_G.snipux_maximised_before["{OVERLAY}"] = {{ ["0xaaa"] = 11 }}' in code
+        assert "0xbbb" not in code
+
+    def test_every_surface_of_a_snip_is_filed(self, rig):
+        rig.desk[:] = [_client("0xaaa", fullscreen=1)]
+
+        rig.impl.keep_others_maximised(_surface("snipux-capture-overlay-DP_1"))
+        rig.impl.keep_others_maximised(_surface())
+
+        assert [OVERLAY in code for code in rig.handlers] == [False, True]
+        assert all('["0xaaa"] = 11' in code for code in rig.handlers)
+
+    def test_nothing_is_left_there_when_nothing_is_maximised(self, rig):
+        rig.desk[:] = [_client("0xaaa")]
+
+        rig.impl.keep_others_maximised(_surface())
+
+        assert rig.handlers == []
 
 
 class TestWatching:
@@ -281,3 +316,18 @@ class TestWhoAsks:
         edge.close()
 
         assert titles == [bar.windowTitle(), edge.windowTitle()]
+
+
+class TestRecents:
+    def test_putting_them_up_keeps_what_is_under_them_maximised(self, monkeypatch):
+        from snipux.history import showing
+
+        asked = []
+        monkeypatch.setattr(showing, "detect_session_type", lambda: "wayland")
+        monkeypatch.setattr(platform.current, "keep_others_maximised", asked.append)
+        widget = QWidget()
+
+        showing.show_over(widget, QGuiApplication.primaryScreen())
+        widget.close()
+
+        assert asked == [widget]

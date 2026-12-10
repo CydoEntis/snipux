@@ -48,7 +48,7 @@ free, on Linux too — and a slightly better one back on Windows.
   you have open and saved lately beside it. Open it from the app menu, or pick
   Snipux under "Open with" for a picture or a recording.
 - **Zoom in on clicks** — a recording zooms in wherever you clicked, in one
-  press *(clicks are seen on Windows and X11; anywhere by hand)*.
+  press *(clicks are seen on Windows, X11 and Hyprland; anywhere by hand)*.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.
@@ -62,8 +62,7 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Two shortcuts** — Ctrl+Alt+S to snip and Ctrl+Alt+R to record, on both
   platforms. Change either, or turn the second one off.
 - **Speaks your language** — English, Español, Português (Brasil), Deutsch,
-  Français, 日本語 and 简体中文: the system's, or pick one in Settings → Tray &
-  startup.
+  Français, 日本語 and 简体中文: the system's, or pick one in Settings → General.
 
 MIT licensed. Install it with the Windows installer, a `.deb`, an
 AppImage, or `pip install snipux` — see [Install](#install). What changed in
@@ -389,7 +388,9 @@ on put back if the new one does not start; on Linux it is the AppImage,
 replaced where it is, with the version you were on kept beside it as `Snipux.AppImage.<version>.bak`.
 
 Nothing installs itself. The check can only put a sentence in the tray; every
-update is a click.
+update is a click. To stop the daily check altogether, turn off **Check for
+updates automatically** in Settings → General; **Check for updates** in the
+tray still works.
 
 Where that one click is not possible, it tells you what is: `snipux --update`
 for a pip install, `pipx upgrade snipux` for a pipx one, and the file to
@@ -453,11 +454,11 @@ runs — including the one `packaging/install.sh` performs on every install —
 keep it instead of reverting to the default. `snipux --remove` deletes it along
 with everything else `--setup` wrote.
 
-Or set it from **tray → Settings…**, which records the combination you press
-rather than making you spell out any syntax, and warns you if GNOME already uses
-it. That warning only sees GNOME's own shortcuts — an application that grabs a
-key directly owns it just as effectively and can't be detected, so "No GNOME
-shortcut uses this" is not a promise the key is free.
+Or set it from **tray → Settings… → Shortcuts**, which records the combination
+you press rather than making you spell out any syntax, and warns you if GNOME or
+Hyprland already uses it. That warning only sees the desktop's own shortcuts — an
+application that grabs a key directly owns it just as effectively and can't be
+detected, so "No clash" is not a promise the key is free.
 
 #### The record shortcut
 
@@ -477,7 +478,7 @@ running, this or the snip shortcut stops it.
 | Record steps | none | `snipux --steps` |
 | Draw on screen | none | `snipux --draw` |
 
-Change it under **Record shortcut** in Settings, or turn it off with **Clear**
+Change it in **Settings → Shortcuts**, or turn it off with the **×** beside it
 — recording is still one click away on the overlay. From a terminal:
 
 ```sh
@@ -494,7 +495,7 @@ Omarchy's default bindings, or another GNOME shortcut. It says so and leaves
 that binding alone.
 
 **Upgrading from a version without it:** an update does not bind a new key on
-its own. Open Settings and press Save, or run `snipux --setup`, and the record
+its own. Run `snipux --setup`, or change a shortcut in Settings, and the record
 shortcut is bound from then on. On Windows it is registered the next time
 Snipux starts.
 
@@ -502,10 +503,11 @@ Snipux starts.
 
 A third shortcut, **Ctrl+Alt+H** by default, runs `snipux --history`: what you
 copied and saved lately, over the monitor you are on. Press it again to put it
-away. **Tray & startup** in Settings says whether it is the clothesline or the
-stack, a strip the height of the screen. Copies are only ever in memory: quitting
-Snipux forgets them. It works like the record shortcut in every way above: it is under
-**Recents shortcut** in Settings, **Clear** turns it off, it is never bound
+away. **Settings → General** says whether it opens as the clothesline, the
+stack (a strip the height of the screen) or the grid; `G` switches to the grid
+and back. Copies are only ever in memory, so quitting Snipux forgets them,
+except the ones you pin. It works like the record shortcut in every way above: it is in
+**Settings → Shortcuts**, the **×** turns it off, it is never bound
 over a key something else holds, and an update does not bind it on its own.
 
 ```sh
@@ -562,7 +564,9 @@ again any time with **Show the tour** in the tray menu or in Settings.
 
 ### What happens after a snip
 
-Set per-capture from the chooser row, or as a default in Settings:
+Set per-capture from the chooser row, or as a default in **Settings →
+Screenshots**, where it is two choices: what happens after you select a region,
+and whether to finish with Copy or Save:
 
 | Destination | What it does |
 |-------------|--------------|
@@ -573,7 +577,7 @@ Set per-capture from the chooser row, or as a default in Settings:
 
 <p align="center">
   <img src="docs/screenshots/settings.png" width="640"
-       alt="The Settings window on its Capture page: the shortcut recorder set to Control+Alt+S, and the after-capture choices">
+       alt="The Settings window on its General page: a search box and six sections down the side, the startup switches, how recents are shown and the accent colour">
 </p>
 
 ### The review window
@@ -619,12 +623,11 @@ selection you'd have screenshotted becomes the thing that gets filmed. Region,
 Window and Full screen all record.
 
 Committing a selection **arms** a recording rather than starting one, so you can
-still reframe it with the handles. One pill carries the whole thing and its
-button always names what a click does — **Record**, then "Starting in 3"
-during a delay, then the running clock and **Stop** — sitting top-centre of the
-monitor being recorded, moving out of the way only when the recording covers
-that strip. An optional 3s / 5s / 10s delay shows as a countdown numeral inside
-the region.
+still reframe it with the handles. A row under it switches the microphone (`M`),
+the computer's sound (`A`), the webcam (`W`), the pointer and a 3s / 5s / 10s
+delay, and ends in **Record** (`Enter`). A delay counts down inside the region;
+`Esc` goes back. While it records, a small bar shows the time and the
+microphone's level, with Pause, Stop and Discard.
 
 <p align="center">
   <img src="docs/screenshots/record.png" width="900"
@@ -745,36 +748,38 @@ Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
 | Key | Tool | What it does |
 |-----|------|--------------|
+| `V` | Select | Click a mark to move, resize, restyle or delete it |
 | `P` | Pen | Drag to draw freehand |
 | `H` | Highlighter | Sweep over the text that matters and it snaps to the lines, one band per line. Its style button switches it to freehand |
+| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Arrow (`A`), Straight line (`L`) and Callout |
 | `A` | Arrow | Drag from tail to head. Shift keeps any line or arrow to 45° steps, and a box square |
-| `R` | Rectangle | Drag to box something in. Its button also holds Ellipse (`O`), Straight line (`L`), Arrow and Callout: click it again once it is picked to open that menu |
-| `S` | Step | Click to drop the next numbered marker |
-| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it. Click its button again to choose which |
+| `Shift+C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
+| `N` | Numbers | Click to drop the next numbered marker |
+| `K` | Stamp | Click to drop a check, cross, star, warning, question, info, heart, thumbs up or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge; drag to size it |
 | `T` | Text | Click, then type into the label |
-| `C` | Callout | Drag from the thing it points to, to where the words go, then type. A click puts the words there with no tail |
-| `B` | Blur | Drag over anything private to obscure it. Press again for the next of its button's four |
-| | Pixelate | The same, in blocks |
-| | Blackout | Covers it completely: nothing underneath is left to recover |
-| | Spotlight | Dims everything except what you drag over |
+| `B` | Blur | Drag over anything private to obscure it. Press again for Pixelate, Blackout (nothing underneath is left to recover) and Spotlight (dims everything else) |
+| `X` | Eraser | Click a mark to remove it |
+| `C` | — | Colour and width |
 | `I` | Eyedropper | Click a pixel to copy its colour as hex, or Shift+click for `rgb(…)` |
-| `E` | Eraser | Click a mark to remove it |
-| `V` | Select | In the editor: click a mark to move, resize, restyle or delete it |
 | `Ctrl+Z` / `Ctrl+Shift+Z` | — | Undo / redo |
-| `Enter` | — | Copy the annotated snip to the clipboard and close the overlay |
-| `Esc` | — | First press discards all ink and leaves the overlay open; press again (once there's nothing left to discard) to close without capturing |
+| `Ctrl+H` / `Ctrl+Backspace` | — | Hide the marks / clear them all |
+| `Ctrl+C` / `Ctrl+S` / `E` | — | Copy / save / open in the editor |
+| `Enter` | — | Finish the way the green button says |
+| `Tab` | — | Switch the selection between screenshot and video |
+| `Space` | — | Open the capture-mode menu |
+| `Esc` | — | Close the open menu, or let go of a selected mark; otherwise close without capturing |
 | `?` | — | Toggle the on-screen shortcut hint bar |
 
-Colour and stroke width are chosen from the tray that appears once a drawing
-tool is selected — the eraser has none. Tool shortcuts and `Enter` are
-suppressed while a text label or a slider has keyboard focus; `Esc` and
-undo/redo always work regardless.
+Tool shortcuts and `Enter` are suppressed while a text label or a slider has
+keyboard focus; `Esc` and undo/redo always work regardless. The image and video
+editors keep their own keys, where `E` is the eraser, `S` numbered steps and `C`
+the callout.
 
 ## Where files go
 
 | | Folder | Default filename |
 |---|---|---|
-| Snips | `~/Pictures/snipux` | `Screenshot from YYYY-MM-DD HH-MM-SS.png` |
+| Snips | `~/Pictures/snipux` | `Screenshot from YYYY-MM-DD HH-MM-SS.png` (or `.jpg`) |
 | Recordings | `~/Videos/snipux` | `Recording from YYYY-MM-DD HH-MM-SS.webm` |
 
 Both directories are created if they don't exist yet, and a toast confirms the
@@ -797,7 +802,7 @@ before adding the log.
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --record` | The same, with the overlay already switched to Record. This is what the record shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
-| `snipux --history` | Show what you recently copied and saved, as the clothesline or the stack, or put it away. This is what the recents shortcut runs |
+| `snipux --history` | Show what you recently copied and saved, as the clothesline, the stack or the grid, or put it away. This is what the recents shortcut runs |
 | `snipux --copy-text` | Copy text, or a QR code, from anywhere on the screen |
 | `snipux --measure` | Measure something on the screen |
 | `snipux --steps` | Start recording steps, or take one while they are being recorded |

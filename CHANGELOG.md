@@ -7,21 +7,124 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **The confirmation card has no shadow around it.**
+- **Settings shows the Snipux icon**, with room above it, and a tick when a
+  change is saved instead of a standing line of text.
+- **A new snip no longer starts on your last region** just because you picked
+  it once. There is a switch for that now, in Settings → Screenshots.
+- **Per-tool colours read "Default"** where a tool follows your default colour,
+  and no longer cut the words off.
+- **The magnifier only shows when you pick a colour.** It no longer pops up
+  while you drag an area. The colour picker now has its own button on the
+  toolbar, next to the colour (`I`).
+- **Switch between screenshot and video without starting over.** The bar at
+  the top stays while an area is selected: pick screenshot or video there, or
+  press `Tab`, and the same area is kept, marks and all.
+- **The Stack view of Recents leaves your screen as it is**, with no dimming or
+  blur beside it.
+
+- **Recents has been redesigned.** Bigger cards that say which window each was
+  taken of, with a search box, a count and a view switch at the top. A click
+  selects a card and a double-click or `Space` previews it. `Enter` copies,
+  `Ctrl+S` saves, `E` edits, `P` pins, `Delete` deletes and `G` switches views.
+  Copying leaves Recents open. Ctrl+click picks cards to join or compare.
+- **Recents has a new Grid view**: everything at once, under Today, Yesterday
+  and earlier, with filters for screenshots, recordings and pinned.
+- **Recents keeps the last 100 captures** instead of 20. Copies that were never
+  saved are still held in memory only, up to 256 MB of pictures.
+- **Pin now keeps a capture in Recents** until you unpin it, even after a
+  restart; pinning something you only copied saves a private copy of it for
+  that. Keeping a snip on top of your screen is now **Float on screen**.
+- **Deleting in Recents can be undone** for a few seconds, and nothing is
+  removed until they are up.
+- **The screen you snip on has been redesigned.** A small bar at the top picks
+  screenshot or video (`S`, `R`) and what to capture; delay, **After
+  selecting** and Hide sensitive are in its dropdown, which `Space` opens. It
+  moves to the bottom when your selection is in its way. A choice of what
+  happens after selecting is for that snip only.
+- **One row of icons under your selection** replaces the old toolbar, ending in
+  a green button that follows **Finish with**. The arrow beside it holds Copy,
+  Save, Edit and Pin, and the one you pick becomes the button from then on.
+  Hide marks (`Ctrl+H`), Clear all marks (`Ctrl+Backspace`, with Undo), Hide
+  sensitive and the watermark are under **…**.
+- **Some keys on that row have moved.** `X` is the eraser, `E` opens Edit, `C`
+  opens colour and width, numbered steps are on `N` and the callout on
+  `Shift+C`. Press `B` again for Spotlight and the other ways of covering
+  something up. `Ctrl+S` saves.
+- **Move, resize or delete a mark with any tool** except the eraser. Click a
+  label to restyle it from the bar above it (typeface, size, bold, background,
+  colour), or double-click it to change the words.
+- **Drag the edge of a selection to move it.**
+- New marks start out yellow, and the style popup keeps the custom colours you
+  picked last.
+- **Esc closes the snip at once**, even with marks on it. While you are typing
+  a label it ends the label and keeps it.
+- **A new bar for recording.** Turn the microphone, computer sound, webcam and
+  pointer on and off right there (`M`, `A` and `W` for microphone, sound and
+  webcam), choose which microphone, and the start delay is remembered. `Esc`
+  during the countdown goes back instead of closing. The webcam bubble sizes
+  itself to what you record, and the screen is no longer dimmed while it
+  records.
+- **While recording**, a small bar shows the time and how loud your microphone
+  is, with Pause, Stop and Discard.
+- **Record your voice and the computer's sound together** with GPU Screen
+  Recorder, as used on Hyprland.
+- **A card in the corner replaces the notification** after a screenshot or
+  recording. It says what happened and what was captured, over a thumbnail you
+  can click to edit or drag into another app. **Save** and **Edit** sit under a
+  screenshot, **Copy file** and **Open folder** under a recording. It stays five
+  seconds, longer while the pointer is on it, and up to three stack up.
+  GNOME on Wayland keeps the notification.
+- **Choose where that card shows**, in Settings → General: any corner, or the
+  middle of the top or bottom.
+- The review window is now called **Edit** everywhere.
+- **Settings has been redesigned.** Six sections (General, Shortcuts,
+  Screenshots, Recording, Markup, Privacy), a search box that finds any
+  setting, and no Save button: a change applies as you make it. Each shortcut
+  says whether its keys are already taken, **After capture** is now two
+  choices (what happens, then Copy or Save), GIF is a **Format** of its own,
+  per-tool defaults are one table, and the Hide sensitive list is edited as
+  tags, with **Open file** for editing it as text. Under GNOME's own recorder
+  the Recording page now says WebM, which is what it writes.
 - **Callout.** Press on the thing to point at, drag to where the words should
   go, and type. The box opens where you let go, looks like a Text label, wraps
   its words and grows as you type, and its tail can point any way, any length.
   A click places a box with no tail, and a callout with no words is not kept.
-- The "Copied" and "Saved" notifications show a thumbnail of the snip instead
-  of a blue information icon, and other messages show the Snipux logo.
+- Where there is still a notification, it shows a thumbnail of the snip
+  instead of a blue information icon, and other messages show the Snipux logo.
+- **The notification after a screenshot has buttons** on GNOME and other
+  Wayland desktops: **Open** and **Edit** once it is saved, **Edit** and
+  **Save a copy** when it was only copied. It shows the snip's size, and for a
+  saved one how big the file is and where it went. Clicking it opens Edit.
 - Snipux now runs on PySide6, Qt's own Python bindings. Nothing changes in
   use. The downloads carry `THIRD-PARTY-NOTICES.md`, with the licences of Qt,
   PySide6 and FFmpeg, and "Report a problem" names the PySide6 version.
 
 ### Added
 
+- **Print Screen can be a shortcut on its own**, as well as with Ctrl, Alt,
+  Shift or Super. If your desktop already uses it (Omarchy and GNOME both do),
+  Snipux says so; free it there first. On Hyprland it has to be freed before
+  Settings can even hear the key.
+- **Copy and save at once.** Set **Finish with** to **Both** (Settings →
+  Screenshots) and a snip is saved to your folder and put on the clipboard,
+  with one notification for the two. Copy on the bar and Ctrl+C still only
+  copy.
+- **Two switches in Settings → General**, both on: turn off the "Copied" and
+  "Saved" notifications (errors and warnings still show), or turn off the
+  daily check for updates. **Check for updates** in the tray still works.
+- **Save screenshots as JPEG.** Pick PNG or JPEG under Settings →
+  Screenshots → Saving, with a quality slider for JPEG. Anything transparent
+  comes out white in a JPEG. The clipboard is unchanged.
+- **Pin works on Hyprland.** A snip can now be kept on top of everything else
+  there too.
+- **Clicks are seen on Hyprland**, so Zoom in on clicks and Record steps work
+  there as they do on X11, shortcut captions included.
+- Where ffmpeg is missing, Snipux now says which command installs it, and the
+  `.deb` installs ffmpeg and tesseract along with itself.
 - **Snipux speaks your language.** Spanish, Brazilian Portuguese, German,
   French, Japanese and Simplified Chinese, as well as English. It follows the
-  system's language, or pick one in Settings → Tray & startup → Language; the
+  system's language, or pick one in Settings → General → Language; the
   change shows the next time Snipux starts.
 - Hold Shift while drawing for a straight line or arrow at 45° steps, or a
   square or circle.
@@ -29,8 +132,8 @@ use it; the commit history has the detail.
 - Shift+click with the eyedropper copies the colour as `rgb(…)`.
 - `snipux --grab shot.png` writes the whole desktop to a file, or to standard
   output with no file name.
-- Choose the colour and size of click rings in Settings → Saving.
-- **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
+- Choose the colour and size of click rings in Settings → Recordings.
+- **Shutter sound.** Turn it on in Settings → Screenshots to hear a camera click when
   a snip is copied or saved. Off to begin with.
 - **Play part of a recording faster.** In the video editor, Shorten… (or `F`,
   once where it starts and once where it ends) plays that stretch 2× faster;
@@ -42,12 +145,12 @@ use it; the commit history has the detail.
   takes back a cut made with `X`, and Reset, too.
 - **Camera bubble.** Show yourself in a round bubble in the corner of a
   recording: pick a camera from the camera button on the recording bar, or in
-  Settings → Saving. Drag it where you want it, right-click it for its size.
+  Settings → Recordings. Drag it where you want it, right-click it for its size.
   Off to begin with.
 - **Draw on screen.** Pick it from the tray to draw over everything on the
   screen with a pen, highlighter, arrow, box or ellipse, to point something out
   on a call or in a recording. Marks fade after a few seconds unless you turn
-  Fade off. Esc or Done when finished. Give it a shortcut in Settings → Capture.
+  Fade off. Esc or Done when finished. Give it a shortcut in Settings → Shortcuts.
 - **Hide sensitive in recordings.** The video editor's Hide sensitive button
   blacks out passwords, keys and card numbers for as long as they are on
   screen. Each box can be moved, retimed or deleted, and one Ctrl+Z takes them
@@ -65,6 +168,13 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- On Omarchy, a maximised window no longer shrinks and slides back after a
+  capture, or when Recents opens.
+- The small card that confirms a capture no longer flashes before it slides in.
+- Dragging a new area while a recording is ready to start now moves the
+  recording there, instead of saying one is already running.
+- Recents no longer hides its title, search box or top bar under your
+  desktop's panel.
 - Opening Snipux while it is already running shows Settings instead of taking a
   screenshot.
 - On Windows, a silent install (winget, scripts) now starts Snipux, so it is in

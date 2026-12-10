@@ -249,136 +249,25 @@ class TestTheCropIsTheFrameUnderTheWidget:
         assert radius == tokens.BarMetric.BACKDROP_BLUR * 2
 
 
-class TestTheOverlayIsTheHost:
-    """The real window, on a desk with a monitor left of and above the
-    primary. Every surface over it -- children of the window and windows of
-    their own -- is cropped from where it is, not from the selection's
-    monitor or from the desktop's origin."""
+class TestTheOverlaysChrome:
+    """The overlay's rail and menus are solid, and never reach the export."""
 
-    # 700 wide, not the 600 an earlier version of this fixture used: Copy
-    # text (#82) and the eyedropper (#84) each widened the stills bar, and
-    # 600 left the destination menu's left edge -- which overhangs the bar's
-    # own left end, centred as it is on the split action near it -- clamped
-    # just past this monitor's edge instead of on it, in
-    # `test_the_destination_menu_a_window_with_no_parent` below.
-    LEFT = QRectF(-600, -200, 700, 400)
-    PRIMARY = QRectF(100, 0, 800, 500)
-
-    @pytest.fixture(autouse=True)
-    def _desk(self, monkeypatch, blurs):
-        monkeypatch.setattr(
-            platform.current, "reserved_margins", lambda screen: QMargins()
-        )
-        # The pointer is on the left monitor as far as the OS knows, so the
-        # row opens there.
-        monkeypatch.setattr(overlay_module, "QCursor", SimpleNamespace(pos=lambda: QPoint(-300, 0)))
-        self.frame = coded_frame((1500, 700), origin=(-600, -200))
-        self.overlay = OverlayWindow(self.frame, monitor_geometries=[self.LEFT, self.PRIMARY])
-        self.overlay.show()
-        QTest.qWaitForWindowExposed(self.overlay)
-        yield
-        self.overlay.close()
-
-    def _assert_cropped_from(self, surface: QWidget, absolute: QRectF) -> None:
-        assert surface.isVisible()
-        assert QRectF(self.frame.logical_origin, self.frame.logical_size).contains(absolute)
-        surface.grab()
-        assert _same_pixels(surface.glass.backdrop(), self.frame.crop(absolute).image)
-
-    def _select_on_the_left_monitor(self) -> QRect:
-        # Window-local; absolute (-300, -100) to (-50, 50). Far enough from
-        # the desk's left edge that the menus opening off the bar's left end
-        # stay on the frame.
+    def test_exports_are_the_frame_under_the_selection_whatever_is_over_it(self):
+        frame = coded_frame((900, 700), origin=(-600, -200))
+        overlay = OverlayWindow(frame)
+        overlay.show()
+        QTest.qWaitForWindowExposed(overlay)
+        before = frame.image.copy()
         selection = QRect(300, 100, 250, 150)
-        self.overlay.set_selection(selection)
-        return selection
-
-    def test_the_row_and_its_hint(self):
-        chooser = self.overlay.chooser
-        for surface in (chooser.row, chooser.hint):
-            absolute = _absolute(surface, self.frame)
-            assert self.LEFT.contains(absolute.center())
-            self._assert_cropped_from(surface, absolute)
-
-    def test_the_mode_menu_a_window_of_its_own(self):
-        chooser = self.overlay.chooser
-        chooser._toggle_menu()
-        menu = chooser._menu
-        assert menu.isWindow()
-
-        # A window's geometry is global, which for this overlay is the
-        # absolute logical space the frame is in.
-        self._assert_cropped_from(menu, QRectF(menu.geometry()))
-
-    def test_the_bar_the_tab_and_the_tool_hint(self):
-        self._select_on_the_left_monitor()
-        overlay = self.overlay
-
-        for surface in (overlay.bar, overlay.chooser.tab, overlay.tool_hint.strip):
-            absolute = _absolute(surface, self.frame)
-            assert self.LEFT.contains(absolute.center())
-            self._assert_cropped_from(surface, absolute)
-
-    def test_the_menus_off_the_bar(self):
-        self._select_on_the_left_monitor()
-        overlay = self.overlay
-
-        overlay.menus.toggle_family("shapes")
-        menu = overlay.menus.families["shapes"]
-        self._assert_cropped_from(menu, _absolute(menu, self.frame))
-
+        overlay.set_selection(selection)
         overlay.tools.toggle_style()
-        popover = overlay.tools.style_popover
-        self._assert_cropped_from(popover, _absolute(popover, self.frame))
-
-        # Opened straight from the notch's handler: with nothing in Settings
-        # the slot is greyed, but the menu is still the bar's menu.
-        overlay.watermark.toggle_menu()
-        watermark = overlay.watermark.menu
-        self._assert_cropped_from(watermark, _absolute(watermark, self.frame))
-
-    def test_the_destination_menu_a_window_with_no_parent(self):
-        self._select_on_the_left_monitor()
-
-        self.overlay.destinations.open_menu()
-        menu = self.overlay.destinations.menu
-
-        assert menu.parentWidget() is None
-        self._assert_cropped_from(menu, QRectF(menu.geometry()))
-
-    def test_no_surface_is_made_translucent_as_a_whole(self):
-        # Alpha is not opacity. The collapsed tab's 70% is the one real
-        # opacity among the surfaces; the dimmed style dot is not a surface.
-        self._select_on_the_left_monitor()
-        overlay = self.overlay
-        overlay.tools.toggle_style()
-        chooser = overlay.chooser
-        surfaces = [
-            overlay.bar, overlay.tool_hint.strip, overlay.tools.style_popover, overlay.menus.capture,
-            overlay.watermark.menu, *overlay.menus.families.values(), chooser.row, chooser.hint,
-        ]
-
-        for surface in surfaces:
-            assert surface.windowOpacity() == 1.0
-            assert not isinstance(surface.graphicsEffect(), QGraphicsOpacityEffect)
-        assert chooser.tab.windowOpacity() == 1.0
-        assert chooser.tab.opacity() == pytest.approx(tokens.BarMetric.TAB_OPACITY)
-
-    def test_exports_are_the_frame_under_the_selection_whatever_glass_is_over_it(self):
-        before = self.frame.image.copy()
-        selection = self._select_on_the_left_monitor()
-        overlay = self.overlay
-        overlay.tools.toggle_style()
-        for surface in (overlay.bar, overlay.tools.style_popover):
-            surface.grab()
-        assert overlay.bar.glass.backdrop() is not None
 
         exported = overlay.delivery.rendered_image()
 
-        expected = self.frame.crop(QRectF(selection).translated(self.frame.logical_origin)).image
+        expected = frame.crop(QRectF(selection).translated(frame.logical_origin)).image
         assert _same_pixels(exported, expected)
-        # Cropping and blurring never write back into the frame.
-        assert self.frame.image == before
+        assert frame.image == before
+        overlay.close()
 
 
 class TestTheCropIsCached:
@@ -508,13 +397,9 @@ class TestTheGround:
         # fill over it -- and opaque, where the fallback is not.
         host = _Host(flat_frame((800, 500), self.GROUND))
         bar = _bar(host)
-        row = ChooserRow(host)
-        # Its shadow would darken the ground under a translucent fill.
-        row.graphicsEffect().setEnabled(False)
-        row.move(300, 0)
         watermark = _watermark_menu(host, at=(500, 200))
 
-        for surface, fill in ((bar, "BAR_BG"), (row, "BAR_BG"), (watermark, "MENU_BG")):
+        for surface, fill in ((bar, "BAR_BG"), (watermark, "MENU_BG")):
             expected = _over(bar_color(fill), self.GROUND)
             sampled = _pixel(surface.grab().toImage(), surface.width() / 2, 2)
             assert sampled.alpha() == 255

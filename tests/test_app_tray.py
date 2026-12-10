@@ -277,7 +277,7 @@ class TestAppControllerTrayMenu:
         controller.open_settings()
 
         try:
-            controller.settings.dialog.nav.report_button.click()
+            controller.settings.dialog.sidebar.report_button.click()
         finally:
             controller.settings.dialog.close()
 

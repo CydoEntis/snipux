@@ -158,6 +158,10 @@ class WindowOperations:
         """
         return False
 
+    def set_blur_behind(self, widget, blurred: bool) -> None:
+        """Say whether what shows through `widget`, one `place_capture_overlay`
+        placed, is to be blurred, where a compositor blurs it unasked."""
+
     def exclude_from_capture(self, widget) -> bool:
         """Ask the OS to leave `widget` out of screen captures while
         leaving it visible on screen. True if it took.
@@ -179,6 +183,22 @@ class WindowOperations:
         out of the recording.
         """
         return False
+
+    def shows_result_card(self) -> bool:
+        """Whether the card that confirms a capture can be put in a corner of
+        the screen without taking the keyboard. Where it cannot, a desktop
+        notification says the same.
+
+        Defaults to False.
+        """
+        return False
+
+    def show_result_card(self, widget, rect: QRect) -> bool:
+        """Show the result card at `rect` (logical, virtual-desktop), and say
+        whether it could be."""
+        widget.setGeometry(rect)
+        widget.show()
+        return True
 
     def places_windows(self) -> bool:
         """Whether a window of snipux's own lands where snipux puts it.

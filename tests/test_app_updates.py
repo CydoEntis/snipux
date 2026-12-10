@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QCoreApplication, QEventLoop
 from PySide6.QtNetwork import QLocalServer
-from PySide6.QtWidgets import QMessageBox
 
 from app_support import (
     FakeCaptureBackend,
@@ -556,6 +555,29 @@ class TestTheDailyCheck:
 
         assert self.tidied == [None]
 
+    def test_switched_off_it_asks_nobody(self, make_controller, monkeypatch):
+        controller, _said = self._controller(make_controller, monkeypatch)
+        self._checked_on(monkeypatch, "2020-01-01")
+        started = self._never_reaches_the_network(monkeypatch)
+        monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
+
+        assert controller.update_checker.check_daily() is False
+
+        assert started == []
+        # Tidying up is not a request.
+        assert self.tidied == [None]
+
+    def test_switched_off_asking_from_the_tray_still_works(
+        self, make_controller, monkeypatch
+    ):
+        controller, _said = self._controller(make_controller, monkeypatch)
+        started = self._never_reaches_the_network(monkeypatch)
+        monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
+
+        controller.update_checker.check()
+
+        assert started
+
     def test_a_second_launch_the_same_day_does_not(self, make_controller, monkeypatch):
         controller, _said = self._controller(make_controller, monkeypatch)
         self._checked_on(monkeypatch, datetime.date.today().isoformat())
@@ -908,25 +930,6 @@ class TestRestartingIntoTheUpdate:
             ("said", "Updated to Snipux 99.0.0, restarting…"),
             ("quit",),
         ]
-
-    def test_unsaved_settings_kept_open_leave_this_one_listening(
-        self, make_controller, monkeypatch, tmp_path
-    ):
-        # A window that will not close cancels the quit, and the socket is
-        # gone by then: nothing could reach this process again.
-        controller, events = self._installed(make_controller, monkeypatch, relaunched=True)
-        monkeypatch.setattr(
-            QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Cancel
-        )
-        controller.open_settings()
-        controller.settings.dialog._mark_dirty()
-
-        controller.update_installer.on_downloaded(str(tmp_path / "Snipux.AppImage"))
-
-        assert [event[0] for event in events] == ["said"]
-        assert "Quit Snipux" in events[0][1]
-        controller.settings.dialog.changes.dirty = False
-        controller.settings.dialog.close()
 
     def test_an_editor_kept_open_leaves_this_one_listening(
         self, make_controller, monkeypatch, tmp_path

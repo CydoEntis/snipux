@@ -6,6 +6,12 @@ from dataclasses import dataclass, replace
 
 from snipux.design import tokens
 
+# A label's typefaces (`snipux.shapes.fonts`) and the sizes it comes in, in
+# logical pixels.
+TEXT_FONTS = ("sans", "serif", "mono", "hand")
+TEXT_SIZE_RANGE = (10, 96)
+TEXT_SIZE_DEFAULT = 22
+
 
 @dataclass(frozen=True)
 class ToolStyle:
@@ -28,6 +34,11 @@ class ToolStyle:
     snap: str = "text"
     # A `STAMP_KINDS` name: which stamp the stamp tool puts down next.
     stamp: str = tokens.STAMP_DEFAULT
+    # A label's, and only a label's. `size` stays the stroke width.
+    font: str = TEXT_FONTS[0]
+    text_size: int = TEXT_SIZE_DEFAULT
+    bold: bool = True
+    box: bool = True
 
 
 def _clamped(value: int, bounds: tuple[int, int]) -> int:
@@ -113,6 +124,7 @@ class ToolStyles:
             style,
             size=_clamped(style.size, tokens.STROKE_RANGE),
             strength=_clamped(style.strength, tokens.STRENGTH_RANGE),
+            text_size=_clamped(style.text_size, TEXT_SIZE_RANGE),
         )
         self._styles[tool] = style
         return style

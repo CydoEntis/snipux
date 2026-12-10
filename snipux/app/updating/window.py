@@ -91,9 +91,13 @@ class UpdateWindow(WinWindow):
         margins = self.body.layout().contentsMargins()
         width = _WIDTH - margins.left() - margins.right()
         chrome = tokens.WinMetric.TITLEBAR_H + tokens.WinMetric.FOOTER_H
-        text = sum(
-            label.heightForWidth(width) for label in (self.heading, self.detail)
-        )
+        text = 0
+        for label in (self.heading, self.detail):
+            # Held to it: some fonts need a pixel or two more than the
+            # layout gives a wrapped label of its own accord.
+            height = max(0, label.heightForWidth(width))
+            label.setMinimumHeight(height)
+            text += height
         spacing = 2 * self.body.layout().spacing() + self.bar.height()
         needed = chrome + text + spacing + margins.top() + margins.bottom()
         self.setFixedSize(_WIDTH, min(max(_HEIGHT, needed), _MAX_HEIGHT))

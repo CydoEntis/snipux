@@ -85,7 +85,8 @@ i18n.set_language(i18n.ENGLISH)
 from snipux import ffmpeg
 from snipux.config import store as config_store
 from snipux.marks import session_styles
-from snipux.platform import Platform, linux, tesseract_ocr
+from snipux import platform as snipux_platform
+from snipux.platform import Platform, linux, packages, tesseract_ocr
 
 
 @pytest.fixture(autouse=True)
@@ -102,6 +103,17 @@ def _fresh_tool_styles():
         yield
     finally:
         session_styles.reset()
+
+
+@pytest.fixture(autouse=True)
+def _no_motion():
+    """The overlay's chrome is where it belongs the moment it is shown. A
+    test of the motion itself turns it back on."""
+    from snipux.rail import motion
+
+    motion.ENABLED = False
+    yield
+    motion.ENABLED = False
 
 
 @pytest.fixture(autouse=True)
@@ -137,6 +149,24 @@ def _no_desktop_programs():
         yield
     finally:
         shutil.which = real_which
+
+
+@pytest.fixture(autouse=True)
+def _no_recorder_probe():
+    """Settings asks which recorder would run, to name the file it writes,
+    which on Linux means asking GNOME Shell over D-Bus. Restored by hand for
+    the reason `_no_desktop_programs` gives.
+    """
+    kind = type(snipux_platform.current)
+    real = kind.__dict__.get("recording_extension")
+    kind.recording_extension = lambda self: "mp4"
+    try:
+        yield
+    finally:
+        if real is None:
+            del kind.recording_extension
+        else:
+            kind.recording_extension = real
 
 
 @pytest.fixture(autouse=True)
@@ -180,6 +210,23 @@ def _no_cameras():
 
 
 @pytest.fixture(autouse=True)
+def _no_microphone():
+    """No test opens this machine's microphone for the recording bar's level
+    meter. A test of it puts its own `_open` in.
+
+    Restored by hand for the reason `_isolated_config` gives.
+    """
+    from snipux.app.recorder import level
+
+    real = level._open
+    level._open = lambda device_id: None
+    try:
+        yield
+    finally:
+        level._open = real
+
+
+@pytest.fixture(autouse=True)
 def _no_system_tesseract():
     """Every test starts on a machine with no system tesseract.
 
@@ -197,7 +244,7 @@ def _no_system_tesseract():
     """
     real = tesseract_ocr.find_binary
     tesseract_ocr.find_binary = lambda: None
-    tesseract_ocr._manager = None
+    packages._manager = None
     try:
         yield
     finally:
@@ -206,6 +253,7 @@ def _no_system_tesseract():
 
 
 REAL_LINUX_NOTIFY = linux.LinuxPlatform.notify
+REAL_LINUX_NOTIFY_WITH_ACTIONS = linux.LinuxPlatform.notify_with_actions
 
 
 @pytest.fixture(autouse=True)
@@ -216,10 +264,12 @@ def _no_desktop_notifications():
     Restored by hand for the reason `_isolated_config` gives.
     """
     linux.LinuxPlatform.notify = Platform.notify
+    linux.LinuxPlatform.notify_with_actions = Platform.notify_with_actions
     try:
         yield
     finally:
         linux.LinuxPlatform.notify = REAL_LINUX_NOTIFY
+        linux.LinuxPlatform.notify_with_actions = REAL_LINUX_NOTIFY_WITH_ACTIONS
 
 
 @pytest.fixture(autouse=True)

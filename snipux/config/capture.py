@@ -73,6 +73,20 @@ def save_instant_saves(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("instant_saves", bool(enabled), config_dir)
 
 
+def load_copy_on_save(config_dir: Path | None = None) -> bool:
+    """Whether saving a snip also copies it -- Settings' "Both".
+
+    A key of its own beside `after_capture` and `instant_saves`, which go on
+    meaning what they did: this only adds the copy to whichever of them
+    saves. Opening the review window is not a save in this sense.
+    """
+    return store.read(config_dir).get("copy_on_save") is True
+
+
+def save_copy_on_save(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("copy_on_save", bool(enabled), config_dir)
+
+
 def load_shutter_sound(config_dir: Path | None = None) -> bool:
     """Whether a finished snip makes a camera sound. Off until asked for."""
     return store.read(config_dir).get("shutter_sound") is True

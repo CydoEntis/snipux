@@ -22,6 +22,13 @@ from snipux.i18n import tr
 
 from .painting import paint_bubble
 
+# Sized to what is being recorded: this share of its short side, within these
+# logical pixels.
+AUTO_SIZE = "auto"
+_AUTO_SHARE = 0.24
+_AUTO_SMALLEST, _AUTO_LARGEST = 72, 140
+_AUTO_UNKNOWN = 100
+
 
 class CameraBubble(QWidget):
     """Says what the user asked of it; the caller decides what that means
@@ -52,6 +59,8 @@ class CameraBubble(QWidget):
         self._image: QImage | None = None
         self._mirrored = mirrored
         self._size = size
+        # The short side of what is being recorded, which "auto" is sized to.
+        self._short_side: float | None = None
         # Where a drag grabbed it, relative to its top-left, while one is
         # done by hand (see `mousePressEvent`).
         self._drag_from: QPoint | None = None
@@ -76,9 +85,20 @@ class CameraBubble(QWidget):
     def set_size(self, size: str) -> None:
         """Grow or shrink about its centre, so it stays over what the user
         put it over."""
-        centre = QRectF(self.geometry()).center()
-        diameter = diameter_of(size)
         self._size = size
+        self._resize_about_centre()
+
+    def fit_to(self, recorded: QRectF) -> None:
+        """What is being recorded is now `recorded`. Only "auto" changes
+        with it."""
+        self._short_side = min(recorded.width(), recorded.height())
+        self._resize_about_centre()
+
+    def _resize_about_centre(self) -> None:
+        diameter = diameter_of(self._size, self._short_side)
+        if diameter == self.width():
+            return
+        centre = QRectF(self.geometry()).center()
         self.setFixedSize(diameter, diameter)
         self.move(QPoint(round(centre.x() - diameter / 2), round(centre.y() - diameter / 2)))
         self.update()
@@ -119,7 +139,8 @@ class CameraBubble(QWidget):
         """Split from `contextMenuEvent` so a test can choose from it without
         `QMenu.exec`, which waits for a click no offscreen test makes."""
         menu = QMenu(self)
-        for identifier, label, _diameter in tokens.CAMERA_BUBBLE_SIZES:
+        sizes = [(AUTO_SIZE, tr("Auto"), 0), *tokens.CAMERA_BUBBLE_SIZES]
+        for identifier, label, _diameter in sizes:
             action = menu.addAction(label)
             action.setCheckable(True)
             action.setChecked(identifier == self._size)
@@ -136,8 +157,12 @@ class CameraBubble(QWidget):
         return menu
 
 
-def diameter_of(size: str) -> int:
-    """A size's diameter in logical pixels; the default's for one nobody
-    knows."""
+def diameter_of(size: str, short_side: float | None = None) -> int:
+    """A size's diameter in logical pixels. "auto", and a size nobody knows,
+    goes by `short_side` of what is being recorded."""
     diameters = {identifier: d for identifier, _label, d in tokens.CAMERA_BUBBLE_SIZES}
-    return diameters.get(size, diameters[tokens.CAMERA_BUBBLE_SIZE_DEFAULT])
+    if size in diameters:
+        return diameters[size]
+    if short_side is None:
+        return _AUTO_UNKNOWN
+    return max(_AUTO_SMALLEST, min(_AUTO_LARGEST, round(short_side * _AUTO_SHARE)))

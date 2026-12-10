@@ -45,8 +45,8 @@ each other, and is deleted shortly after the new version starts. A
 folder with `unins000.exe` in it is the installer's, and the portable exe
 writes nothing to it.
 
-A snip is written as `<name>.png.part` beside where it is going and renamed
-once it is complete (`output.write_image`), so the real name never holds
+A snip is written as `<name>.png.part` (or `<name>.jpg.part`) beside where it
+is going and renamed once it is complete (`output.write_image`), so the real name never holds
 half a picture. A `.part` file left in the save folder is a write that was
 cut off -- by a crash or a power loss -- and is safe to delete.
 
@@ -70,10 +70,10 @@ once they pass 256 KB, both can contain paths with the user's name in them,
 and "Report a problem" offers the end of each. Nothing else is logged, and
 neither file ever leaves the machine unless the user posts that report.
 
-**Not stored anywhere:** the copy history -- the last 30 things snipux
+**Not stored anywhere:** the copy history -- the last 100 things snipux
 copied, and no more than 256 MB of pictures among them, oldest dropped
 first -- lives in memory only (`output.copy_history()`) and is gone when
-snipux quits. Where was clicked and which shortcuts were pressed during a
+snipux quits. The one exception is what the user pins (see Recents, below). Where was clicked and which shortcuts were pressed during a
 recording (`recording.taps.session_taps`) is kept the same way. That is deliberate: a copied snip can show a password or a
 private message, and saving every copy to disk without asking would keep it
 after the user thought it was gone.
@@ -101,7 +101,30 @@ steps_shortcut              recording_clicks            recording_keys
 click_ring_colour           click_ring_size             shutter_sound
 last_stamp                  draw_shortcut               recording_camera
 camera_bubble_size          camera_mirror               language
+copy_on_save                check_updates               confirmations
+screenshot_format           jpeg_quality                recording_delay
+recording_microphone        recording_camera_last       recent_colours
+card_corner
 ```
+
+`screenshot_format` is what a screenshot is saved as: `png` (the default) or
+`jpg`. `jpeg_quality` is a whole number from 50 to 100, 88 when missing or out
+of range. Neither touches the clipboard, which is always PNG.
+
+`check_updates` and `confirmations` are both on unless stored `false`. The
+first is the daily update check only; asking from the tray is unaffected. The
+second is the "Copied" and "Saved" notifications; errors and warnings are
+shown either way.
+
+`card_corner` is where the card that confirms a capture shows: `bottom_right`
+(the default, and what anything unknown reads as), `bottom_left`, `top_right`,
+`top_left`, `bottom_centre` or `top_centre`.
+
+`copy_on_save` is Settings' "Finish with: Both": `true` means a snip that is
+saved is copied to the clipboard as well. It sits beside `after_capture` and
+`instant_saves`, which keep their meaning; missing is `false`. A pick in the
+menu beside the overlay's green button writes `after_capture` (or, where that
+is `instant`, `instant_saves`) as Settings would; Pin is never stored.
 
 `language` is the language snipux speaks: `system` (the default) to follow
 the system's, or one of `en`, `es`, `pt_BR`, `de`, `fr`, `ja`, `zh_CN`. It is
@@ -110,6 +133,17 @@ read once, at start, so a change applies the next time snipux starts.
 `recording_camera` is the id Qt gives the camera shown in recordings (on Linux
 usually its `/dev/video` path), or empty for none. A camera that is not
 plugged in is kept, and the first one there is is used meanwhile.
+`recording_camera_last` is the one used last, which the record bar's webcam
+button turns back on. `camera_bubble_size` is `small`, `medium`, `large` or
+`auto` (the default), which sizes the bubble to what is being recorded.
+
+`recording_microphone` is the id of the microphone a recording listens to
+(on Linux the PulseAudio source name), or empty for the system's default.
+`recording_delay` is the countdown last chosen on the record bar: `No delay`,
+`3s`, `5s` or `10s`.
+
+`recent_colours` is up to three custom inks picked in the overlay's style
+popup, newest first, each as `#rrggbb`.
 
 `updating_to` is the version an update is about to start, written just before
 snipux restarts into it and emptied by whichever version comes up next: if it is
@@ -124,9 +158,10 @@ written rather than removed so that it stays off. `load_record_shortcut()`
 returns `None` for off. `history_shortcut` is the same for the recents:
 `Control+Alt+H`, unless either of the others holds it.
 
-`snipux --remove` deletes `config.json`, the watermark copy and both logs,
-then the folder if nothing else is in it. `hide-list.txt` stays: the user wrote
-it. Snips and recordings are never touched.
+`snipux --remove` deletes `config.json`, `recents.json`, the watermark copy and
+both logs, then the folder if nothing else is in it. `hide-list.txt` stays (the
+user wrote it), and so do `pinned.json` and `pinned/` (the user asked for what
+is in them to be kept). Snips and recordings are never touched.
 
 ### Rules
 
@@ -164,14 +199,52 @@ it. Snips and recordings are never touched.
 4. Tests with `tmp_path` as `config_dir`: default, round trip, and a
    corrupt or wrong-typed value.
 
+## Recents
+
+Two files and a folder beside `config.json`. Each file is one JSON object,
+read and written with `config.json`'s rules: reading never raises, a write
+replaces the file whole, one that cannot be parsed is set aside. Both files are
+readable by the user alone.
+
+`recents.json` holds what a saved capture's file does not say, keyed by path:
+
+```json
+{"captures": {"/home/me/Pictures/a.png": {"window": "Firefox - Docs", "duration": ""}}}
+```
+
+`window` is the title of the window it was taken of, cut to 200 characters,
+and `duration` how long a recording runs (`0:42`). It only holds files that are
+on `recent_captures` or pinned; the rest are dropped at the next write. For
+something only copied, both are kept in memory with the copy and nowhere else.
+Window titles can be private, which is why no others are written.
+
+`pinned.json` is what the user pinned, which stays until unpinned:
+
+```json
+{"pins": [{"id": "9f...", "kind": "image", "at": "2026-01-02T12:00:00",
+           "file": "9f....png", "text": "", "window": "", "duration": "",
+           "width": 800, "height": 600}]}
+```
+
+`kind` is `path` (`file` is the user's own file, left where it is), `text`
+(the words are in `text`), `image` or `video`. For the last two `file` is a
+name inside `pinned/`, never a path: the picture or recording was only ever
+copied, so pinning it writes it there, the folder and the file readable by the
+user alone. Unpinning deletes that file and puts the capture back in memory.
+A pinned picture that is then saved becomes a `path` pin.
+
+Pressing Delete in Recents touches nothing for four seconds, while Undo is
+offered. Quitting inside them keeps the capture.
+
 ## Captures
 
 - Snips and recordings are the user's files. snipux creates the folder if it
   is missing and never deletes or rewrites a capture it did not just make,
   except "Open an image" saving back to the file the user opened.
 - Filenames come from the user's `strftime` pattern.
-- `recent_captures` stores paths only, newest first, capped. A path that no
-  longer exists is dropped when the tray menu is rebuilt.
+- `recent_captures` stores paths only, newest first, capped at 100, pinned
+  ones not counted. A path that no longer exists is dropped when the tray menu
+  is rebuilt.
 - Temporary files (OCR input, export intermediates) go in the system temp
   directory and are removed in a `finally`.
 - A downloaded update goes in a folder of its own there, `snipux-update-*`

@@ -7,6 +7,7 @@ Everything that ends the snip waits on Hide sensitive first
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 from typing import Callable
 
@@ -39,14 +40,25 @@ class Delivery(OverlayPart):
         else:
             self.copy_and_close()
 
+    def finish_from_enter(self) -> None:
+        """Enter does what the green button does."""
+        self.finish_as(self.window.destinations.primary())
+
+    def finish_as(self, destination: str) -> None:
+        """A key's ending: "Copy", "Save" or "Open" (Edit)."""
+        self._finish_from_key(partial(self.window.destinations.run, destination))
+
     def copy_from_key(self) -> None:
-        """Enter or Ctrl+C, which take a window being hovered first. Instant
-        finishes the snip in that commit, and must not be followed by a second
-        copy.
+        """Ctrl+C, whatever the green button does."""
+        self._finish_from_key(self.copy_and_close)
+
+    def _finish_from_key(self, finish: Callable[[], None]) -> None:
+        """A window being hovered is taken first. Instant finishes the snip in
+        that commit, and must not be followed by a second ending.
         """
         if self.window.picking.take_hovered_window() and self.window.outcome == "instant":
             return
-        self.copy_and_close()
+        finish()
 
     def rendered_image(self) -> QImage:
         """The exported image: the marks flattened onto the selection's crop of the
@@ -134,14 +146,21 @@ class Delivery(OverlayPart):
         # A copy this window has no part in: the worker thread encodes it
         # and the report carries it, both after this window has closed.
         image = self.rendered_image().copy()
-        report = _report_written(image, self.on_captured, window.outcome)
+        # Opening the editor is not finishing, so it copies nothing.
+        copies = window.outcome != "review" and setup_desktop.load_copy_on_save()
+        report = _report_written(image, self.on_captured, window.outcome, copies)
         window.last_region.remember()
         try:
-            output.save_image_later(image, directory, on_written=report)
+            path = output.save_image_later(image, directory, on_written=report)
         except OSError as exc:
             # The folder itself could not be made, so nothing was started.
             self.save_error = str(exc)
             report(None, exc)
+        else:
+            # Before the window closes: Wayland takes a copy only from the
+            # window that has the keyboard.
+            if copies:
+                output.copy_image_to_clipboard(image, saved_as=path)
         window.close()
 
     def open_and_close(self) -> None:
@@ -171,7 +190,7 @@ class Delivery(OverlayPart):
 
 
 def _report_written(
-    image: QImage, on_captured: Callable | None, outcome: str
+    image: QImage, on_captured: Callable | None, outcome: str, copied: bool
 ) -> Callable[[Path | None, OSError | None], None]:
     """What a later write calls. It holds nothing of the window, which has
     closed by then."""
@@ -185,6 +204,7 @@ def _report_written(
                 None if error is not None else path,
                 outcome=outcome,
                 save_error=None if error is None else str(error),
+                **({"copied": True} if copied and error is None else {}),
             )
 
     return report

@@ -73,6 +73,16 @@ def save_integration_revision(revision: int, config_dir: Path | None = None) -> 
     return store.write("integration_revision", revision, config_dir)
 
 
+def load_check_updates(config_dir: Path | None = None) -> bool:
+    """Whether Snipux asks about updates by itself. On unless switched off;
+    asking from the tray is not affected."""
+    return store.read(config_dir).get("check_updates") is not False
+
+
+def save_check_updates(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("check_updates", bool(enabled), config_dir)
+
+
 def load_update_checked_on(config_dir: Path | None = None) -> str:
     """The date of the last update check, as `YYYY-MM-DD`, or empty.
 

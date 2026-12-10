@@ -1,132 +1,155 @@
-"""One thing to click on, however it is shown."""
+"""One of the recents, however it is shown: the card all three views are made
+of."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, QSize, QSizeF, Qt, Signal
-from PySide6.QtGui import QColor, QKeyEvent, QMouseEvent, QPainter, QPen
+from typing import NamedTuple
+
+from PySide6.QtCore import QMargins, QPoint, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QTransform
 from PySide6.QtWidgets import QApplication, QWidget
 
 from ..design import tokens
-from ..i18n import tr
-from ..winchrome import mono_font
-from .actions import Action
-from .cardbuttons import CardButton, put_in_middle
-from .cardface import CardFace
-from .combining.picked import can_be_picked
-from .combining.pickmark import PickMark
-from .entries import Entry, caption_of, name_of, text_of
-from .metrics import CAPTION_H, CARD_PAD, CARD_RADIUS, HELD_DIM, SCRIM
+from ..winchrome import ui_font
+from .actions import actions_for
+from .cardface import CardFace, paint_duration
+from .cardfooter import paint_footer
+from .catalog import Catalog
+from .describing import RECORDING, how_long_ago, kind_name, kind_of
+from .entries import Entry, taken_at, text_of
+from .loading import Thumbnails
+from .metrics import (
+    CARD_PAD, CARD_RADIUS, FOOTER_H, MULTI, PANEL, PICK_MARK, PILL_IN, THUMB_RATIO,
+)
+from .paint import faded, ring, rounded, shadow
+from .pill import Pill
 
-_OPENING_KEYS = (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space)
+
+class Context(NamedTuple):
+    """What every card is made with."""
+
+    catalog: Catalog
+    thumbnails: Thumbnails
+    can_float: bool
+
+
+def card_height(width: int) -> int:
+    return CARD_PAD + round((width - 2 * CARD_PAD) / THUMB_RATIO) + FOOTER_H
 
 
 class Card(QWidget):
-    """Opens when clicked, with Copy, View and Delete on it while it is pointed
-    at."""
+    """A click selects it, two open the preview, a pull drags it out. `margins`
+    is the room round the card itself inside this widget, for its shadow."""
 
+    clicked = Signal()
     opened = Signal()
     acted = Signal(object)      # an Action
     dragged = Signal()
     picked = Signal()
 
-    def __init__(self, entry: Entry, most: QSizeF, parent: QWidget):
-        """`most` is the room there is for its picture."""
+    def __init__(
+        self, entry: Entry, context: Context, width: int, margins: QMargins, parent: QWidget
+    ):
         super().__init__(parent)
         self.entry = entry
-        self.face = CardFace(entry, most)
+        self.context = context
+        self.margins = margins
+        self.is_selected = False
+        self.number: int | None = None      # which of the picked ones it is
         self._is_pointed_at = False
         self._pressed_at: QPoint | None = None
-        self._buttons: list[CardButton] = []
-        self._mark: PickMark | None = None
-        self._is_among_picked = False
-        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self._pill: Pill | None = None
+        self.face = CardFace(entry)
+        self.set_card_width(width)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.setAccessibleName(". ".join((text_of(entry) or name_of(entry), caption_of(entry))))
-        self.setAccessibleDescription(tr("Opens it"))
+        self.setAccessibleName(self._said())
 
-    def _card_size(self) -> QSize:
-        face = self.face.size
-        return QSize(face.width() + 2 * CARD_PAD, face.height() + CARD_PAD + CAPTION_H)
+    def _said(self) -> str:
+        title = text_of(self.entry) or self.context.catalog.title_of(self.entry)
+        return ", ".join(
+            (title, kind_name(kind_of(self.entry)), how_long_ago(taken_at(self.entry)))
+        )
 
-    def _card_rect(self) -> QRectF:
-        """Where the card is in this widget, logical."""
-        return QRectF(self.rect())
+    def set_card_width(self, width: int) -> None:
+        self._card = QSize(width, card_height(width))
+        self.resize(self._card.grownBy(self.margins))
+        if self._pill is not None:
+            self._place_pill()
 
-    def _face_rect(self) -> QRectF:
-        return self._card_rect().adjusted(CARD_PAD, CARD_PAD, -CARD_PAD, -CAPTION_H)
+    # -- where its parts are, in this widget's logical pixels ---------------
 
-    # -- its buttons -------------------------------------------------------
+    def card_rect(self) -> QRectF:
+        return QRectF(
+            self.margins.left(), self.margins.top(), self._card.width(), self._card.height()
+        )
 
-    def _add_buttons(self) -> None:
-        """Once it has its size."""
-        self.copy_button = CardButton("copy", Action.COPY.label, self)
-        self.view_button = CardButton("eye", tr("View"), self)
-        self.delete_button = CardButton("trash", Action.DELETE.label, self)
-        self.delete_button.warn()
-        self.copy_button.clicked.connect(self._on_copy)
-        self.view_button.clicked.connect(self._on_view)
-        self.delete_button.clicked.connect(self._on_delete)
-        self._buttons = [self.copy_button, self.view_button, self.delete_button]
-        put_in_middle(self._buttons, self._face_rect())
-        if can_be_picked(self.entry):
-            self._mark = PickMark(self)
-            self._mark.clicked.connect(self.picked)
-            self._mark.put_in_corner(self._face_rect())
+    def thumb_rect(self) -> QRectF:
+        return self.card_rect().adjusted(CARD_PAD, CARD_PAD, -CARD_PAD, -FOOTER_H)
 
-    def _on_copy(self) -> None:
-        self.acted.emit(Action.COPY)
+    def _tilt(self) -> QTransform:
+        """How the card is turned in its widget; one that hangs says how."""
+        return QTransform()
 
-    def _on_view(self) -> None:
-        self.opened.emit()
+    # -- the actions on it -------------------------------------------------
 
-    def _on_delete(self) -> None:
-        self.acted.emit(Action.DELETE)
+    @property
+    def pill(self) -> Pill:
+        """Made when first wanted: most of a hundred cards are never pointed at."""
+        if self._pill is None:
+            actions = actions_for(self.entry, can_float=self.context.can_float)
+            pinned = self.context.catalog.is_pinned(self.entry)
+            self._pill = Pill(actions, pinned, self)
+            self._pill.asked.connect(self.acted)
+            self._pill.hide()
+            self._place_pill()
+        return self._pill
 
-    def _is_held(self) -> bool:
-        return self._is_pointed_at or self.hasFocus() or self._is_picked()
+    @property
+    def buttons(self):
+        return self.pill.buttons
 
-    def _is_picked(self) -> bool:
-        return self._mark is not None and self._mark.number is not None
+    @property
+    def has_actions_showing(self) -> bool:
+        return self._pill is not None and not self._pill.isHidden()
 
-    def show_picked(self, number: int | None, *, among: bool) -> None:
-        """Which of them it is, if it is one; `among`, whether any are."""
-        self._is_among_picked = among
-        if self._mark is not None:
-            self._mark.show_number(number)
-            self._show_mark()
+    def _place_pill(self) -> None:
+        thumb = self.thumb_rect()
+        size = self._pill.size()
+        centre = self._tilt().map(thumb.topRight())
+        self._pill.move(
+            round(centre.x() - PILL_IN - size.width()), round(centre.y() + PILL_IN)
+        )
+
+    def _show_pill(self) -> None:
+        wanted = self.is_selected or self._is_pointed_at
+        if wanted:
+            self.pill.show()
+            self._place_pill()
+        elif self._pill is not None:
+            self._pill.hide()
         self.update()
 
-    def _show_mark(self) -> None:
-        self._mark.setVisible(self._is_pointed_at or self._is_among_picked)
+    def set_selected(self, selected: bool) -> None:
+        self.is_selected = selected
+        self._show_pill()
 
-    def _point(self, at: bool) -> None:
-        # Not for the keyboard: whatever has it would be covered all along.
-        self._is_pointed_at = at
-        for button in self._buttons:
-            button.setVisible(at)
-        if self._mark is not None:
-            self._show_mark()
+    def show_picked(self, number: int | None) -> None:
+        self.number = number
         self.update()
 
     # -- events ------------------------------------------------------------
 
     def enterEvent(self, event) -> None:
-        self._point(True)
+        self._is_pointed_at = True
+        self._show_pill()
 
     def leaveEvent(self, event) -> None:
-        self._point(False)
+        self._is_pointed_at = False
+        self._show_pill()
 
     def hideEvent(self, event) -> None:
         super().hideEvent(event)
-        self._point(False)
-
-    def focusInEvent(self, event) -> None:
-        super().focusInEvent(event)
-        self.update()
-
-    def focusOutEvent(self, event) -> None:
-        super().focusOutEvent(event)
-        self.update()
+        self._is_pointed_at = False
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         # Taken, or it would count as a click beside it all, which closes it.
@@ -149,23 +172,17 @@ class Card(QWidget):
         if event.button() != Qt.MouseButton.LeftButton or self._pressed_at is None:
             return
         self._pressed_at = None
-        if self.rect().contains(event.position().toPoint()):
-            self._click(event.modifiers())
-
-    def _click(self, held: Qt.KeyboardModifier) -> None:
-        # With one picked already, the next is too: View still looks at one.
-        wanted = self._is_among_picked or held & Qt.KeyboardModifier.ControlModifier
-        if wanted and self._mark is not None:
+        if not self.rect().contains(event.position().toPoint()):
+            return
+        if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.picked.emit()
         else:
-            self.opened.emit()
+            self.clicked.emit()
 
-    def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() in _OPENING_KEYS:
-            event.accept()
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        event.accept()
+        if not event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             self.opened.emit()
-            return
-        super().keyPressEvent(event)
 
     # -- paint -------------------------------------------------------------
 
@@ -178,23 +195,32 @@ class Card(QWidget):
         painter.end()
 
     def _paint(self, painter: QPainter) -> None:
-        win = tokens.Win
-        # In by the pen, which is half outside what it draws.
-        card = self._card_rect().adjusted(1, 1, -1, -1)
-        edge = tokens.Color.ACCENT if self._is_held() else win.CONTROL_BORDER_HOVER
-        painter.setPen(QPen(QColor(edge), 1.5))
-        painter.setBrush(QColor(win.CONTROL_BG))
-        painter.drawRoundedRect(card, CARD_RADIUS, CARD_RADIUS)
-        face = self._face_rect()
-        self.face.paint(painter, face)
-        if self._is_pointed_at:
-            dim = QColor(SCRIM)
-            dim.setAlphaF(HELD_DIM)
-            painter.fillRect(face, dim)
-        painter.setFont(mono_font(11.0))
-        painter.setPen(QColor(win.TEXT_MUTED))
-        painter.drawText(
-            QRectF(face.left(), face.bottom(), face.width(), CAPTION_H),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            caption_of(self.entry),
-        )
+        painter.setTransform(self._tilt(), True)
+        card = self.card_rect()
+        shadow(painter, card, CARD_RADIUS, min(10, self.margins.left()), 6)
+        rounded(painter, card, CARD_RADIUS, PANEL)
+        self._paint_ring(painter, card)
+        thumb = self.thumb_rect()
+        self.face.paint(painter, thumb, self.context.thumbnails.of(self.entry))
+        if kind_of(self.entry) == RECORDING:
+            paint_duration(painter, thumb, self.context.catalog.duration_of(self.entry))
+        footer = QRectF(thumb.left(), thumb.bottom(), thumb.width(), FOOTER_H)
+        paint_footer(painter, footer, self.entry, self.context.catalog)
+        if self.number is not None:
+            self._paint_number(painter, thumb)
+
+    def _paint_ring(self, painter: QPainter, card: QRectF) -> None:
+        if self.number is not None:
+            ring(painter, card, CARD_RADIUS, MULTI, 2)
+        elif self.is_selected:
+            ring(painter, card, CARD_RADIUS, tokens.Color.ACCENT, 2)
+        else:
+            ring(painter, card, CARD_RADIUS, faded("#ffffff", 0.08))
+
+    def _paint_number(self, painter: QPainter, thumb: QRectF) -> None:
+        """Which of the picked ones it is: the order they are joined in."""
+        mark = QRectF(thumb.left() + 6, thumb.top() + 6, PICK_MARK, PICK_MARK)
+        rounded(painter, mark, PICK_MARK / 2, MULTI)
+        painter.setPen(QColor("#111316"))
+        painter.setFont(ui_font(12.0, 700))
+        painter.drawText(mark, Qt.AlignmentFlag.AlignCenter, str(self.number))

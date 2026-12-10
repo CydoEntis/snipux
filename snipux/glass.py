@@ -45,8 +45,9 @@ the host-local logical rect it paints that image across; or None, where the
 host paints a ground of its own and its chrome keeps the fill it was designed
 with, with no blur and no fallback.
 
-A module of its own because `overlay` and `chooser` both paint glass,
-and `chooser` cannot import `overlay`.
+A module of its own because `toolbar` and `flowbars` both paint it, and
+neither may import `overlay`. The overlay's rails and menus (`snipux.rail`)
+are solid and do not use it.
 """
 
 from __future__ import annotations

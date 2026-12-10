@@ -8,7 +8,7 @@ from PySide6.QtCore import QRectF
 
 from snipux.i18n import tr
 
-from .options import AUDIO_OFF, RecordingOptions
+from .options import AUDIO_BOTH, AUDIO_MIC, AUDIO_OFF, RecordingOptions
 
 
 class RecordingBackend(ABC):
@@ -30,7 +30,18 @@ class RecordingBackend(ABC):
     # two-argument `start()` it already has and simply never reads this.
     audio_source: str = AUDIO_OFF
 
+    # The kind of file this one writes, for Settings to say before there is
+    # a recording to look at.
+    extension: str = "mp4"
+
+    # Whether it can record the microphone and the computer's sound at once.
+    mixes_sound: bool = False
+
     def set_audio_source(self, source: str) -> None:
+        # A recorder that takes one source gets the microphone: a voice
+        # left out cannot be added afterwards.
+        if source == AUDIO_BOTH and not self.mixes_sound:
+            source = AUDIO_MIC
         self.audio_source = source
 
     @abstractmethod

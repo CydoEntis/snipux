@@ -307,8 +307,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         file's own format -- what an opened image's `Save` does, as
         opposed to `Save As…`'s "pick somewhere new".
 
-        Falls through to `save_as()` -- which always writes PNG -- when
-        there is nowhere to write back to yet, or when the format at that
+        Falls through to `save_as()` when there is nowhere to write back to yet, or when the format at that
         path is one Qt can only read.
         """
         path = self._saved_path

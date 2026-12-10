@@ -132,7 +132,7 @@ class TestOpenedWhenAsked:
 
     def test_settings_opens_it(self, controller):
         controller.open_settings()
-        button = controller.settings.dialog.nav.tour_button
+        button = controller.settings.dialog.sidebar.tour_button
         assert not button.isHidden()
 
         button.click()

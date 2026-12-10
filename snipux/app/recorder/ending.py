@@ -72,6 +72,8 @@ class Ending:
             # it reports its own toast and finished bar.
             if stopped and after != "gif":
                 landed = self._land(active.path, after, reason)
+                if landed is not None:
+                    self._lander.describe(landed, elapsed)
             self._live.report_warning()
         finally:
             # Only now: nothing this same call graph could still reach may
@@ -86,18 +88,23 @@ class Ending:
         if self._state.stop_request_refused("discard"):
             return
         self._state.stopping = True
-        self._live.take_down()
+        self._live.take_down(keep_bar=True)
         active = self._state.active
+        failed = False
         try:
             # Not `stop()`: a recording made of pieces deletes them all
             # rather than joining them for the result to be deleted.
             active.backend.discard()
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             self._notices.say(tr("Stopping the recording failed: {error}", error=exc))
+            failed = True
         finally:
             self._state.ended()
             self._termination.stop()
-        self._delete_discarded(active.path)
+        if self._delete_discarded(active.path) and not failed:
+            self._finished.show_discarded()
+        else:
+            self._finished.close()
 
     def save_before_quitting(self) -> None:
         """Stop and save whatever is being recorded, because snipux is about
@@ -178,7 +185,8 @@ class Ending:
         else:
             self._finished.show(landed, elapsed, copied=after == "instant")
 
-    def _delete_discarded(self, path: str) -> None:
+    def _delete_discarded(self, path: str) -> bool:
+        """Whether the file is gone; one that is not is reported here."""
         try:
             Path(path).unlink(missing_ok=True)
         except OSError as exc:
@@ -194,5 +202,5 @@ class Ending:
                 "Snipux removes it the next time it starts.",
                 error=exc,
             ))
-            return
-        self._notices.say(tr("Recording discarded."))
+            return False
+        return True

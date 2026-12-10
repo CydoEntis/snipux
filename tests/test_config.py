@@ -277,7 +277,12 @@ class TestShortcutValidation:
     def test_accepts_every_spelling_that_names_a_real_combination(self, accelerator):
         assert setup_desktop.validate_shortcut(accelerator) is None
 
-    @pytest.mark.parametrize("bare", ["Print", "F9", "S"])
+    @pytest.mark.parametrize("print_screen", ["Print", "PRINT", "print"])
+    def test_print_screen_needs_no_modifier(self, print_screen):
+        assert setup_desktop.validate_shortcut(print_screen) is None
+        assert setup_desktop.normalise_shortcut(print_screen) == "Print"
+
+    @pytest.mark.parametrize("bare", ["F9", "S", "Home"])
     def test_rejects_a_key_with_no_modifier(self, bare):
         # It would swallow that key desktop-wide.
         problem = setup_desktop.validate_shortcut(bare)

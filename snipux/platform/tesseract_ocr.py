@@ -56,6 +56,8 @@ from snipux import hostenv
 from snipux.i18n import tr
 from snipux.sensitive import RecognitionFailed, RecognizedWord
 
+from . import packages
+
 BINARY = "tesseract"
 
 # The same give-up as Windows (`windows_ocr.TIMEOUT_SECONDS`), for the
@@ -122,29 +124,9 @@ def available() -> bool:
     return find_binary() is not None
 
 
-_UNPROBED = object()
-_manager: "str | None | object" = _UNPROBED
-
-
-def _package_manager() -> str | None:
-    """Which of the package managers we can name a command for is here.
-
-    Looked up once per process: the greyed switch asks for its reason every
-    time the overlay opens, and a distribution does not change under a
-    running snipux the way an installed tesseract can.
-    """
-    global _manager
-    if _manager is _UNPROBED:
-        _manager = next(
-            (name for name in ("pacman", "apt", "dnf") if shutil.which(name)), None
-        )
-    return _manager
-
-
 def reset() -> None:
     """Forget which package manager was found. For tests."""
-    global _manager
-    _manager = _UNPROBED
+    packages.reset()
 
 
 def install_hint() -> str:
@@ -155,7 +137,7 @@ def install_hint() -> str:
         "pacman": "sudo pacman -S tesseract tesseract-data-eng",
         "apt": "sudo apt install tesseract-ocr",
         "dnf": "sudo dnf install tesseract",
-    }.get(_package_manager())
+    }.get(packages.manager())
     if command is None:
         return tr("Needs tesseract (with its English data) installed")
     return tr("Needs tesseract: {command}", command=command)
@@ -166,7 +148,7 @@ def _language_hint() -> str:
         "pacman": " (sudo pacman -S tesseract-data-eng)",
         "apt": " (sudo apt install tesseract-ocr-eng)",
         "dnf": " (sudo dnf install tesseract-langpack-eng)",
-    }.get(_package_manager(), "")
+    }.get(packages.manager(), "")
 
 
 # Page, block, paragraph and line; and a word's order in it, box and text.

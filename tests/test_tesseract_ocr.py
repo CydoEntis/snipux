@@ -15,7 +15,7 @@ from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
 from snipux import sensitive
-from snipux.platform import tesseract_ocr
+from snipux.platform import packages, tesseract_ocr
 from snipux.sensitive import RecognitionFailed
 
 BINARY = "/usr/bin/tesseract"
@@ -37,7 +37,7 @@ def qapp():
 def installed(monkeypatch):
     """A machine with tesseract, and with no package manager to name."""
     monkeypatch.setattr(tesseract_ocr, "find_binary", lambda: BINARY)
-    monkeypatch.setattr(tesseract_ocr, "_manager", None)
+    monkeypatch.setattr(packages, "_manager", None)
     monkeypatch.setenv("LANG", "en_US.UTF-8")
     monkeypatch.delenv("LC_ALL", raising=False)
     monkeypatch.delenv("LC_MESSAGES", raising=False)
@@ -410,7 +410,7 @@ class TestAFailureIsNotAnEmptyPage:
             tesseract_ocr.recognize(image(), runner=runner, processors=1)
 
     def test_no_language_data_names_the_package_to_install(self, monkeypatch):
-        monkeypatch.setattr(tesseract_ocr, "_manager", "pacman")
+        monkeypatch.setattr(packages, "_manager", "pacman")
         runner = FakeRunner(langs=b"List of available languages (1):\nosd\n")
 
         with pytest.raises(RecognitionFailed) as failure:

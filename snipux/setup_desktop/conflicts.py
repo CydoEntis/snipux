@@ -35,6 +35,9 @@ _SETTING_LINE_RE = re.compile(r"^(\S+)\s+(\S+)\s+(.*)$")
 # key instead of a sentence, which is worse copy but never a missed clash.
 _CONFLICT_NAMES = {
     "screenshot": tr("GNOME's \u201cTake a screenshot\u201d"),
+    # GNOME 42 and later keep Print Screen under these.
+    "show-screenshot-ui": tr("GNOME's \u201cTake a screenshot\u201d"),
+    "screenshot-window": tr("GNOME's \u201cScreenshot of a window\u201d"),
     "area-screenshot": tr("GNOME's \u201cScreenshot of an area\u201d"),
     "window-screenshot": tr("GNOME's \u201cScreenshot of a window\u201d"),
     "terminal": tr("GNOME's \u201cLaunch terminal\u201d"),

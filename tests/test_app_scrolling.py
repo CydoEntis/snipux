@@ -322,6 +322,29 @@ class TestWhereItGoes:
         until(lambda: controller.said)
         assert list(tmp_path.glob("*.png")) and controller.copied == []
 
+    @pytest.mark.parametrize("outcome", ["save", "instant"])
+    def test_both_saves_copies_and_says_so_once(
+        self, controller, tmp_path, monkeypatch, outcome
+    ):
+        monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda cd=None: True)
+        monkeypatch.setattr(setup_desktop, "load_copy_on_save", lambda cd=None: True)
+        monkeypatch.setattr(
+            output, "copy_image_to_clipboard",
+            lambda image, **kw: controller.copied.append(image),
+        )
+        self.deliver(controller, outcome)
+        until(lambda: controller.said)
+        (saved,) = tmp_path.glob("*.png")
+        assert controller.said == [f"Copied and saved to {tmp_path.name}/{saved.name}"]
+        assert len(controller.copied) == 1
+
+    def test_with_confirmations_off_nothing_is_said(self, controller, tmp_path, monkeypatch):
+        monkeypatch.setattr(setup_desktop, "load_confirmations", lambda cd=None: False)
+        monkeypatch.setattr(setup_desktop, "load_instant_saves", lambda cd=None: False)
+        self.deliver(controller, "instant")
+        until(lambda: controller.copied)
+        assert controller.said == []
+
     def test_review_saves_and_opens_it(self, controller, tmp_path):
         self.deliver(controller, "review")
         until(lambda: controller.editors.window is not None)

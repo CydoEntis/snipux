@@ -78,8 +78,7 @@ class TestTheSetting:
         assert setup_desktop.load_accent(tmp_path) == "green"
         window = SettingsWindow(config_dir=tmp_path)
 
-        window.tray_pane.accent._choose("violet")
-        window._save()
+        window.pages["general"].save("accent", "violet")
 
         assert setup_desktop.load_accent(tmp_path) == "violet"
 

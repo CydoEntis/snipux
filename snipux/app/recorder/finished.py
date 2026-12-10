@@ -1,17 +1,140 @@
-"""The bar once its recording is over: saving, then what was produced."""
+"""A recording once it is over: saving, then what was produced -- on the
+result card where there can be one, and otherwise on the bar."""
 
 from __future__ import annotations
 
+from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QTimer
+from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, QTimer, QUrl
+from PySide6.QtGui import QDesktopServices, QImageReader
 
-from snipux import design
+from snipux import design, history, output
+from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
+from snipux.app.openable import editor_for
+from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder.bar import BarHost
 from snipux.app.recorder.placement import screen_for, usable_area_for
 from snipux.app.screens import Screens
+from snipux.history.poster import Posters
 from snipux.i18n import tr
+from snipux.resultcard import CardAction, CardContent, ResultCard, ResultCards
+
+
+_DISCARDED_MS = 1700
+
+
+class TakeCard:
+    """The result card for a recording."""
+
+    def __init__(
+        self,
+        cards: ResultCards,
+        editors: EditorWindows,
+        saves: RecentSaves,
+        notices: Notices,
+    ):
+        self._cards = cards
+        self._editors = editors
+        self._saves = saves
+        self._notices = notices
+        self._posters: Posters | None = None
+
+    def available(self) -> bool:
+        return self._cards.available()
+
+    def show(
+        self, landed: Path, elapsed: str, *, copied: bool, near: QRectF | None
+    ) -> bool:
+        """`copied` says the file is a temporary one that the clipboard
+        points at, so there is no folder worth showing."""
+        title = tr("Recording copied") if copied else tr("Recording saved")
+        picture = history.saved_thumbnail(landed)
+        size = _picture_size(landed)
+        content = CardContent(
+            title,
+            picture,
+            detail=_take_detail(landed, elapsed, size),
+            duration=elapsed,
+            actions=self._actions(landed, copied),
+            on_open=partial(self._open, landed),
+            drag=partial(history.drag_out, landed),
+            spoken=f"{title}, {elapsed}",
+        )
+        card = self._cards.show(content, near)
+        if card is None:
+            return False
+        if picture is None:
+            self._find_a_picture(landed, elapsed, card)
+        return True
+
+    def show_opened(self, landed: Path) -> bool:
+        """It went straight to the trim editor."""
+        content = CardContent(
+            tr("Opened in Edit"), history.saved_thumbnail(landed),
+            detail=landed.name, duration="",
+        )
+        return self._cards.show(content) is not None
+
+    def _actions(self, landed: Path, copied: bool) -> tuple[CardAction, ...]:
+        actions = [CardAction("copy", tr("Copy file"), partial(self._copy, landed))]
+        if not copied:
+            actions.append(CardAction(
+                "folder", tr("Open folder"), partial(self._show_folder, landed)
+            ))
+        actions.append(CardAction(
+            "trash", tr("Discard"), partial(self._discard, landed), icon_only=True
+        ))
+        return tuple(actions)
+
+    def _open(self, landed: Path) -> None:
+        """To be trimmed. A GIF has no editor here, so it goes to whatever
+        shows one."""
+        if editor_for(landed) == "video":
+            self._editors.open_path(landed)
+        else:
+            self._saves.open(landed)
+
+    def _copy(self, landed: Path, card: ResultCard) -> None:
+        output.copy_file_to_clipboard(landed)
+        card.close()
+
+    def _show_folder(self, landed: Path, card: ResultCard) -> None:
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(landed.parent)))
+        card.close()
+
+    def _discard(self, landed: Path, card: ResultCard) -> None:
+        # Windows will not delete a file the poster's player has open.
+        if self._posters is not None:
+            self._posters.stop()
+        try:
+            landed.unlink(missing_ok=True)
+        except OSError as exc:
+            self._notices.say(tr("Could not discard the recording: {error}", error=exc))
+            card.close()
+            return
+        card.done(tr("Discarded"))
+
+    def _find_a_picture(self, landed: Path, elapsed: str, card: ResultCard) -> None:
+        """A recording's first frame takes a moment to decode, and its size
+        is only known then."""
+        if self._posters is not None:
+            self._posters.stop()
+        self._posters = Posters()
+
+        def sized(_path: Path, size: QSize) -> None:
+            if card in self._cards.cards:
+                card.set_detail(_take_detail(landed, elapsed, size))
+
+        def made() -> None:
+            picture = history.saved_thumbnail(landed)
+            if picture is not None and card in self._cards.cards:
+                card.set_picture(picture)
+
+        self._posters.sized.connect(sized)
+        self._posters.made.connect(made)
+        self._posters.make([landed])
 
 
 class FinishedBar:
@@ -32,6 +155,8 @@ class FinishedBar:
         # once there is no recording left to stop.
         self.landed: Path | None = None
         self._linger: QTimer | None = None
+        # Given once the app has somewhere to show cards.
+        self.card: TakeCard | None = None
 
     @property
     def is_showing(self) -> bool:
@@ -67,7 +192,12 @@ class FinishedBar:
         clipboard, so the summary says "copied" rather than naming a
         container the user cannot go and find. Discard still means what it
         says there: the clipboard entry it leaves behind pastes nothing.
+
+        Where the result card can be shown it says all this instead, and the
+        bar goes.
         """
+        if self._show_card(landed, elapsed, copied):
+            return
         bar = self._bar.widget
         if bar is None:
             return
@@ -87,11 +217,33 @@ class FinishedBar:
                 usable.top() + 12 + bar.height() / 2,
             )
         self._bar.reposition()
+        self._close_after(design.tokens.FlowMetric.DONE_LINGER_MS)
 
+    def _close_after(self, ms: int) -> None:
         self._linger = QTimer()
         self._linger.setSingleShot(True)
         self._linger.timeout.connect(self.close)
-        self._linger.start(design.tokens.FlowMetric.DONE_LINGER_MS)
+        self._linger.start(ms)
+
+    def _show_card(self, landed: Path, elapsed: str, copied: bool) -> bool:
+        if self.card is None or not self.card.available():
+            return False
+        anchor = self._bar.anchor
+        near = None if anchor is None else QRectF(anchor, QSizeF(1, 1))
+        if not self.card.show(landed, elapsed, copied=copied, near=near):
+            return False
+        self.close()
+        return True
+
+    def show_discarded(self) -> None:
+        """Say so on the bar that was recording, briefly, or as a notice
+        where there is no bar."""
+        if self._bar.widget is None or self._bar.rail is not None:
+            self._notices.say(tr("Recording discarded."))
+            return
+        self._bar.widget.set_discarded(tr("Recording discarded"))
+        self._bar.reposition()
+        self._close_after(_DISCARDED_MS)
 
     def discard(self) -> None:
         """Delete the file itself, rather than leave the user to find it."""
@@ -113,6 +265,19 @@ class FinishedBar:
             self._linger = None
         self._bar.close()
         self.landed = None
+
+
+def _picture_size(landed: Path) -> QSize | None:
+    """Read from the file's header, which Qt can do for a GIF and not for a
+    video."""
+    size = QImageReader(str(landed)).size()
+    return size if size.isValid() else None
+
+
+def _take_detail(landed: Path, elapsed: str, size: QSize | None) -> str:
+    pixels = "" if size is None else f"{size.width()} × {size.height()}"
+    kind = landed.suffix.lstrip(".").upper()
+    return " · ".join(filter(None, (elapsed, pixels, kind)))
 
 
 def _size_text(path: Path) -> str:

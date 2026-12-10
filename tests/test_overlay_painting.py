@@ -7,7 +7,6 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux.capture import Frame
-from snipux.design import color as design_color
 from snipux.design import tokens
 from snipux.shapes import (
     Blackout,
@@ -20,7 +19,7 @@ from snipux.shapes import (
     Spotlight,
     StepMarker,
 )
-from snipux.overlay import OverlayWindow
+from snipux.overlay import OverlayWindow, selectionpainting
 
 from overlay_support import (
     _blend,
@@ -94,7 +93,7 @@ class TestOverlayWindow:
         overlay.set_selection(QRect(50, 50, 50, 50))
 
         rendered = overlay.grab().toImage()
-        expected = _blend(QColor(10, 20, 30), design_color("DIM"))
+        expected = _blend(QColor(10, 20, 30), selectionpainting.DIM)
         sampled = pixel(rendered, 10, 10)
 
         # Small tolerance for Qt's own (premultiplied-alpha) rounding vs.
@@ -127,7 +126,8 @@ class TestOverlayWindow:
 
         rendered = overlay.grab().toImage()
 
-        assert pixel(rendered, 10, 10) == QColor(10, 20, 30)
+        # Below the chips, which a selection this near the top holds inside.
+        assert pixel(rendered, 30, 40) == QColor(10, 20, 30)
 
     def test_scrim_is_painted_by_the_widget_itself_not_a_child_widget(self):
         # Per the spec: a translucent child stacked over the *whole window*
@@ -918,7 +918,7 @@ class TestInkOutsideTheSelectionIsNotCounted:
 
         overlay.set_selection(QRect(500, 350, 200, 150))
 
-        assert overlay.chips.dimension_texts()[1] == "0 marks"
+        assert overlay.chips.dimension_texts()[1] == ""
 
     def test_ink_only_partly_inside_still_counts(self):
         overlay = self._overlay_with_ink_at_the_top_left()
@@ -927,28 +927,11 @@ class TestInkOutsideTheSelectionIsNotCounted:
 
         assert overlay.chips.dimension_texts()[1] == "1 mark"
 
-    def test_escape_steps_back_without_stopping_for_ink_nobody_can_see(self):
-        overlay = self._overlay_with_ink_at_the_top_left()
-        overlay.set_selection(QRect(500, 350, 200, 150))
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.selection.rect is None
-        assert not overlay.notices.toast.isVisible()
-
     def test_the_ink_left_behind_comes_back_with_its_area(self):
         overlay = self._overlay_with_ink_at_the_top_left()
         overlay.set_selection(QRect(500, 350, 200, 150))
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+        overlay.set_selection(None)
 
         overlay.set_selection(QRect(0, 100, 300, 200))
 
         assert overlay.chips.dimension_texts()[1] == "1 mark"
-
-    def test_escape_still_discards_ink_that_is_showing(self):
-        overlay = self._overlay_with_ink_at_the_top_left()
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.ink.marks == ()
-        assert overlay.selection.rect == QRect(0, 100, 300, 200)

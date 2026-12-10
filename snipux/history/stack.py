@@ -3,23 +3,17 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRect, QRectF, Qt
-from PySide6.QtGui import QColor, QMouseEvent, QPainter
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
 from ..design import tokens
 from ..i18n import tr
 from ..winchrome import ui_font
+from .card import Context
 from .entries import Entry
 from .metrics import (
-    SEARCH_H,
-    STACK_EDGE,
-    STACK_FOOT_H,
-    STACK_GAP,
-    STACK_HEAD_H,
-    STACK_HINT,
-    STACK_PAD,
-    STACK_SCRIM_ALPHA,
-    STACK_W,
+    SEARCH_H, STACK_EDGE, STACK_FOOT_H, STACK_GAP, STACK_HEAD_H, STACK_HINT, STACK_PAD,
+    STACK_SCRIM_ALPHA, STACK_W,
 )
 from .rail import Rail
 from .stackcard import StackCard
@@ -33,21 +27,43 @@ class Stack(Rail):
     and left for whoever holds it."""
 
     SCRIM_ALPHA = STACK_SCRIM_ALPHA
+    HAS_TOP_BAR = False
+    BLURS_BEHIND = False
 
-    def __init__(self, parent: QWidget):
-        super().__init__(parent)
+    def __init__(self, context: Context, parent: QWidget):
+        super().__init__(context, parent)
         self._area: QRect | None = None
         self._on_left = False
+        self._offset = 0
+        self._search: QWidget | None = None
+        # How much of the bottom of it something else is over.
+        self.covered = 0
         self.strip = _Strip(self)
         # What the cards are cut off at.
         self._window = QWidget(self.strip)
 
-    def keep_to(self, area: QRect, *, on_left: bool) -> None:
-        """Stay inside `area`, in this widget's own logical pixels, against one
-        side of it."""
+    def keep_to(self, area: QRect | None, *, on_left: bool) -> None:
+        """Stay inside `area`, in this widget's own logical pixels, or all of
+        this widget for None, against one side of it."""
         self._area = area
         self._on_left = on_left
         self._place_strip()
+
+    def take_search(self, search: QWidget) -> None:
+        self._search = search
+        search.setParent(self.strip)
+        search.show()
+        self._place_search()
+
+    def _place_search(self) -> None:
+        if self._search is None:
+            return
+        left = STACK_W // 3
+        self._search.setGeometry(
+            left, (STACK_HEAD_H - SEARCH_H) // 2,
+            self.strip.width() - left - STACK_PAD, SEARCH_H,
+        )
+        self._search.raise_()
 
     def _place_strip(self) -> None:
         area = self.rect() if self._area is None else self.rect() & self._area
@@ -61,23 +77,14 @@ class Stack(Rail):
             0, STACK_HEAD_H, strip.width(), max(0, strip.height() - STACK_HEAD_H - STACK_FOOT_H)
         )
         self._arrange()
-        self.place_carried()
-
-    def _carrier(self) -> QWidget:
-        return self.strip
-
-    def _search_rect(self) -> QRect:
-        left = STACK_W // 3
-        return QRect(
-            left, (STACK_HEAD_H - SEARCH_H) // 2,
-            self.strip.width() - left - STACK_PAD, SEARCH_H,
-        )
-
-    def _bar_bottom(self) -> int:
-        return self.strip.height() - STACK_FOOT_H
+        self._place_search()
 
     def _make_card(self, entry: Entry, place: int) -> StackCard:
-        return StackCard(entry, self._window.width() - 2 * STACK_PAD, self._window)
+        return StackCard(entry, self.context, STACK_W - 2 * STACK_PAD, self._window)
+
+    def hang(self, entries: list[Entry], *, falls: bool = True) -> None:
+        super().hang(entries, falls=falls)
+        self.pull(0)
 
     # -- down the strip ----------------------------------------------------
 
@@ -92,30 +99,36 @@ class Stack(Rail):
         self.strip.update()
 
     def _furthest(self) -> int:
-        return max(0, self._length() + self._covered() - self._window.height())
+        return max(0, self._length() + self.covered - self._window.height())
 
-    def _covered(self) -> int:
-        """How much of the end of it what is over it hides."""
-        return 0 if self._bar is None or self._bar.isHidden() else self._bar.height()
+    def pull(self, by: int) -> None:
+        self._offset = max(0, min(self._offset + by, self._furthest()))
+        self._arrange()
 
-    def _out_of_view(self, card: StackCard) -> int:
-        top, bottom = card.y(), card.y() + card.height() + STACK_GAP
-        return min(top, 0) or max(bottom - self._window.height(), 0)
+    def _reveal(self, card: StackCard) -> None:
+        top, bottom = card.y(), card.y() + card.height() + STACK_GAP + self.covered
+        self.pull(min(top, 0) or max(bottom - self._window.height(), 0))
 
     def thumb_rect(self) -> QRectF | None:
         """The scroll bar's, in the strip, or None where everything fits."""
         furthest, room = self._furthest(), self._window.height()
         if not furthest:
             return None
-        tall = room * room / (self._length() + self._covered())
+        tall = room * room / (self._length() + self.covered)
         top = STACK_HEAD_H + (room - tall) * self._offset / furthest
         return QRectF(self.strip.width() - _THUMB_W - 3, top, _THUMB_W, tall)
 
     # -- events ------------------------------------------------------------
 
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        turned = event.angleDelta()
+        self.pull(-(turned.y() or turned.x()))
+        event.accept()
+
     def resizeEvent(self, event) -> None:
-        self._place_strip()
         super().resizeEvent(event)
+        self._place_strip()
+        self.reveal_selected()
 
 
 class _Strip(QWidget):

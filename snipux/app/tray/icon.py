@@ -3,6 +3,8 @@ wanted there."""
 
 from __future__ import annotations
 
+from typing import Callable
+
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -47,6 +49,8 @@ class TrayIcon:
         self._idle_artwork = icon
         self._recording_artwork = build_recording_icon(icon)
         self.qt = QSystemTrayIcon(icon)
+        self._on_balloon_click: Callable[[], None] | None = None
+        self.qt.messageClicked.connect(self._balloon_clicked)
 
     @property
     def shown(self) -> bool:
@@ -86,10 +90,16 @@ class TrayIcon:
             self._show_or_hide()
 
     def show_message(self, title: str, message: str, icon=None) -> None:
+        # Qt says a balloon was clicked, not which one.
+        self._on_balloon_click = None
         if icon is None:
             self.qt.showMessage(title, message)
         else:
             self.qt.showMessage(title, message, icon)
+
+    def on_balloon_click(self, then: Callable[[], None]) -> None:
+        """What a click on the balloon now up does."""
+        self._on_balloon_click = then
 
     def show_for_one_balloon(self, title: str, message: str) -> None:
         """Windows, with the icon turned off: a balloon can only hang from
@@ -107,6 +117,11 @@ class TrayIcon:
 
     def set_tooltip(self, text: str) -> None:
         self.qt.setToolTip(text)
+
+    def _balloon_clicked(self) -> None:
+        then, self._on_balloon_click = self._on_balloon_click, None
+        if then is not None:
+            then()
 
     def _look_for_the_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():

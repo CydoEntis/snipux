@@ -174,6 +174,19 @@ class TestSave:
 
         assert saving.suggested_path(window.document_path) == tmp_path / "snip.png"
 
+    def test_with_jpeg_chosen_save_as_starts_on_jpeg(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(setup_desktop, "load_screenshot_format", lambda cd=None: "jpg")
+        monkeypatch.setattr(setup_desktop, "load_save_folder", lambda: tmp_path)
+
+        assert saving.suggested_path(None) == tmp_path / "snip.jpg"
+        assert saving.save_filters().startswith("JPEG image")
+        assert saving.writable_path(tmp_path / "shot") == tmp_path / "shot.jpg"
+
+    def test_save_as_suggests_the_original_path_for_a_jpeg(self, tmp_path):
+        target = tmp_path / "shot.jpg"
+
+        assert saving.suggested_path(target) == target
+
     def test_save_as_suggests_the_original_path_for_a_png(self, tmp_path):
         target = tmp_path / "shot.png"
         window = ReviewWindow(make_image(), saved_path=target)

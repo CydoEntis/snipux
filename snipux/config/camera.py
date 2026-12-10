@@ -23,11 +23,21 @@ def save_recording_camera(camera_id: str, config_dir: Path | None = None) -> boo
     return store.write("recording_camera", camera_id, config_dir)
 
 
+def load_last_camera(config_dir: Path | None = None) -> str:
+    """The camera that was last on, which turning it back on brings back."""
+    stored = store.read(config_dir).get("recording_camera_last")
+    return stored if isinstance(stored, str) else ""
+
+
+def save_last_camera(camera_id: str, config_dir: Path | None = None) -> bool:
+    return store.write("recording_camera_last", camera_id, config_dir)
+
+
 def load_camera_bubble_size(config_dir: Path | None = None) -> str:
+    """One of `tokens.CAMERA_BUBBLE_SIZES`, or "auto": sized to what is
+    being recorded."""
     valid = {identifier for identifier, _label, _diameter in tokens.CAMERA_BUBBLE_SIZES}
-    return store.read_choice(
-        "camera_bubble_size", valid, tokens.CAMERA_BUBBLE_SIZE_DEFAULT, config_dir
-    )
+    return store.read_choice("camera_bubble_size", valid | {"auto"}, "auto", config_dir)
 
 
 def save_camera_bubble_size(size: str, config_dir: Path | None = None) -> bool:

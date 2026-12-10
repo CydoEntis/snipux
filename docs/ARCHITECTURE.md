@@ -45,6 +45,7 @@ entry        handoff.py  ->  app/ (CLI, tray, controllers)
                |
 views        editor/  (holds review/ and player/, both on annotate/)
              overlay/  chooser/  toolbar/  popovers/  flowbars/
+             rail/  annotaterail/  recordrail/  textbar/  resultcard/
              settings/  history/  pin.py  winchrome/  glass.py  tour/
              overlaychrome.py  watermark.py  labeleditor.py
                |
@@ -77,7 +78,7 @@ model may not know about views; nothing below `app` should import it.
 
 ### Views report, the controller decides
 
-`flowbars` and `chooser` emit what was clicked; `app` decides whether
+`flowbars`, `chooser` and the rails emit what was clicked; `app` decides whether
 that is Copy, Save, Open, Pin or Record, and what happens afterwards. Keep it
 that way: a destination decided inside a view is a destination that cannot be
 changed from Settings.

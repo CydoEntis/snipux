@@ -10,7 +10,7 @@ from typing import Callable
 from PySide6.QtCore import QRectF, QTimer
 from PySide6.QtWidgets import QApplication, QWidget
 
-from snipux import output
+from snipux import output, platform
 from snipux.app import first_launch
 from snipux.app.editors import EditorWindows
 from snipux.app.looks import apply_accent
@@ -21,7 +21,9 @@ from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.recents.shown import ShownRecents
+from snipux.app.recorder.finished import TakeCard
 from snipux.app.recorder.flow import RecordingFlow
+from snipux.app.recorder.placement import screen_for, usable_area_for
 from snipux.app.recorder.recovery import LeftoverTakes
 from snipux.app.recorder.takes import sweep_recording_temp_dir
 from snipux.app.registries import build_default_geometry_provider
@@ -48,6 +50,7 @@ from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry, GeometryProvider
 from snipux.i18n import tr
 from snipux.recording import RecorderRegistry
+from snipux.resultcard import ResultCards
 
 # How long a compositor may take to fade a window out.
 _TOOL_GONE_MS = 300
@@ -137,8 +140,9 @@ class AppController:
             self.notices, self.saves, self.editors,
             disk_usage=disk_usage, quit=self.quit,
         )
+        self._build_result_cards(screens)
         self.captured = CapturedSnips(
-            self.overlay, self.saves, self.editors, self.notices
+            self.overlay, self.saves, self.editors, self.notices, self.cards
         )
         self.scrolling = ScrollFlow(registry, screens, self.captured, self.notices)
         if geometry_provider is None:
@@ -148,6 +152,13 @@ class AppController:
             self.scrolling, self.captured, self.pins, self.notices,
         )
         self._build_tools(registry, screens)
+
+    def _build_result_cards(self, screens: Screens) -> None:
+        self._screens = screens
+        self.cards = ResultCards(self._card_area, blocked=self._is_filming)
+        take = TakeCard(self.cards, self.editors, self.saves, self.notices)
+        self.recording.finished.card = take
+        self.recording.lander.card = take
 
     def _build_tools(self, registry: BackendRegistry, screens: Screens) -> None:
         self.tool_screen = ToolScreen(registry, screens, self.notices)
@@ -246,6 +257,7 @@ class AppController:
         if self._is_snipping():
             return
         self.history.close()
+        self.cards.close()
         self.tool_screen.close()
         if tool != "draw":
             # Its own request again is what puts it away.
@@ -333,11 +345,17 @@ class AppController:
 
     # -- what one piece needs to know of the others --
 
-    def _on_settings_saved(self) -> None:
-        apply_accent()
-        self.tray.apply_settings()
-        self.saves_menu.rebuild()
-        self.shortcut.bind_if_changed()
+    def _on_settings_saved(self, name: str | None = None) -> None:
+        """Settings wrote `name`; None is anything at all."""
+        if name in (None, "accent"):
+            apply_accent()
+        if name in (None, "tray_toggles"):
+            self.tray.apply_settings()
+            self.saves_menu.rebuild()
+        # Only for a shortcut: one that failed to bind is tried again, and
+        # says so, which must not happen for every unrelated change.
+        if name is None or name.endswith("shortcut"):
+            self.shortcut.bind_if_changed()
 
     def _on_exported(self, written: str) -> None:
         """An export is a capture like any other: it goes in Recent, where
@@ -348,6 +366,26 @@ class AppController:
     def _on_copies_changed(self) -> None:
         self.copies_menu.rebuild()
         self.history.refresh()
+
+    def _card_area(self, near: QRectF | None) -> QRectF | None:
+        """Where a result card may go: on the monitor `near` is on, or the one
+        in use."""
+        if near is None:
+            active = platform.current.active_screen_geometry()
+            near = None if active is None else QRectF(active)
+        screen = screen_for(near, self._screens.geometries())
+        return None if screen is None else usable_area_for(screen)
+
+    def _is_filming(self) -> bool:
+        """Whether a card would end up in a recording or a scrolling
+        screenshot, or has nobody to show it to because snipux is quitting.
+        One being stopped is over: that is when its card goes up."""
+        state = self.recording.state
+        filming = state.active is not None and not state.stopping
+        return (
+            filming or state.starting or state.armed is not None
+            or state.save_before_quitting or self.scrolling.is_running
+        )
 
     def _busy_with_a_recording(self) -> str | None:
         """Why snipux cannot be replaced by a new version just now."""

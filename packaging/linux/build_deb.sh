@@ -99,6 +99,8 @@ done
 # Ubuntu pulls in for nothing else (packaging/install.sh preflights for the
 # same library for the same reason). Naming them here turns "installs, then
 # aborts on launch" into "apt tells you what it is fetching".
+# Recommends: apt installs these too unless told not to, and snipux runs
+# without them -- text recognition and some recording features are greyed.
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: snipux
 Version: $SNIPUX_VERSION
@@ -108,6 +110,7 @@ Architecture: $DEB_ARCH
 Maintainer: Cody <cydoentis@gmail.com>
 Homepage: https://github.com/CydoEntis/snipux
 Depends: libc6, libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0, libdbus-1-3, libpulse0, libgstreamer1.0-0, libgstreamer-plugins-base1.0-0, libva2, libva-drm2
+Recommends: ffmpeg, tesseract-ocr, tesseract-ocr-eng
 Description: Snip, annotate and record your screen
  A Windows Snipping Tool workalike: snip an area, a window or the whole
  screen, annotate it, then copy or save it -- or record the same selection

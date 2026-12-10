@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRectF
+from PySide6.QtCore import QPoint, QRectF, Qt
+from PySide6.QtTest import QTest
 
 from app_support import (
     FakeCaptureBackend,
@@ -21,10 +22,8 @@ from app_support import (
 )
 from camera_fakes import FRONT, USB, plug_in, solid
 from snipux import platform, setup_desktop
-from snipux.app.recorder import menus
 from snipux.camera.placement import MARGIN
 from snipux.capture import BackendRegistry
-from snipux.flowbars import FlowMenu
 from snipux.recording import RecorderRegistry
 
 REGION = QRectF(100, 100, 600, 400)
@@ -47,22 +46,11 @@ def _hear(monkeypatch, controller):
     return said
 
 
-def _menus_opened(monkeypatch):
-    """Each camera menu built, never shown."""
-    opened = []
-
-    class KeptFlowMenu(FlowMenu):
-        def __init__(self, rows, *args, **kwargs):
-            super().__init__(rows, *args, **kwargs)
-            self.rows = rows
-            self.footnote = kwargs.get("footnote", "")
-            opened.append(self)
-
-        def open_clear_of(self, *args, **kwargs):
-            pass
-
-    monkeypatch.setattr(menus, "FlowMenu", KeptFlowMenu)
-    return opened
+def _armed(controller):
+    """Armed over an open overlay, which is where the rail lives."""
+    controller.start_capture()
+    controller.recording.request(REGION, "No delay")
+    return controller.recording.bar.rail
 
 
 class TestOffByDefault:
@@ -75,84 +63,89 @@ class TestOffByDefault:
         assert controller.recording.camera.bubble is None
         assert opened == []
 
-    def test_the_bar_offers_it_and_says_it_is_off(self, make_controller):
-        controller = _controller(make_controller)
+    def test_the_rail_offers_it_and_says_it_is_off(self, make_controller):
+        rail = _armed(_controller(make_controller))
 
-        controller.recording.request(REGION, "No delay")
-
-        control = controller.recording.bar.widget.camera_control()
-        assert not control.isHidden()
-        assert control.toolTip() == "Camera: Off"
+        assert rail.camera.isVisible() and not rail.camera.is_on
+        assert rail.camera.tip_text == "Webcam off"
 
 
 class TestChoosing:
-    def test_the_menu_lists_off_and_every_camera(self, make_controller, monkeypatch):
+    def test_its_button_lists_every_camera(self, make_controller, monkeypatch):
         plug_in(monkeypatch, FRONT, USB)
-        opened = _menus_opened(monkeypatch)
         controller = _controller(make_controller)
-        controller.recording.request(REGION, "No delay")
 
-        controller.recording.menus.open_camera()
+        _armed(controller).camera.click()
 
-        assert [row[:2] for row in opened[0].rows] == [
-            ("", "Off"), (FRONT.id, FRONT.name), (USB.id, USB.name),
+        rows = controller.recording.menus.menu.rows
+        assert [(key, row.label) for key, row in rows.items()] == [
+            ("off", "No camera"), (FRONT.id, FRONT.name), (USB.id, USB.name),
         ]
 
-    def test_with_no_camera_the_menu_says_so(self, make_controller, monkeypatch):
-        opened = _menus_opened(monkeypatch)
+    def test_with_no_camera_the_menu_says_so(self, make_controller):
         controller = _controller(make_controller)
-        controller.recording.request(REGION, "No delay")
 
-        controller.recording.menus.open_camera()
+        _armed(controller).camera.click()
 
-        labels = {row[1]: row[4] for row in opened[0].rows}
-        assert labels["No camera found"]
+        row = controller.recording.menus.menu.rows["none"]
+        assert row.label == "No camera found" and not row.isEnabled()
 
     def test_choosing_one_shows_the_bubble_at_once_and_remembers_it(
         self, make_controller, monkeypatch
     ):
         sessions = plug_in(monkeypatch, FRONT, USB)
-        opened = _menus_opened(monkeypatch)
         controller = _controller(make_controller)
-        controller.recording.request(REGION, "No delay")
-        controller.recording.menus.open_camera()
+        rail = _armed(controller)
+        rail.camera.click()
 
-        opened[0].chosen.emit(USB.id)
+        controller.recording.menus.menu.rows[USB.id].click()
 
         camera = controller.recording.camera
         assert camera.bubble is not None and camera.bubble.isVisible()
         assert [session.camera_id for session in sessions] == [USB.id]
         assert setup_desktop.load_recording_camera() == USB.id
-        assert controller.recording.bar.widget.camera_control().toolTip() == (
-            f"Camera: {USB.name}"
-        )
+        assert rail.camera.is_on and rail.camera.tip_text == f"Camera: {USB.name}"
         assert _controller(make_controller).recording.camera.chosen() == USB.id
 
-    def test_choosing_off_takes_it_down(self, make_controller, monkeypatch):
-        sessions = plug_in(monkeypatch, FRONT)
-        setup_desktop.save_recording_camera(FRONT.id)
-        opened = _menus_opened(monkeypatch)
+    def test_w_turns_it_off_and_back_on_with_the_same_camera(
+        self, make_controller, monkeypatch
+    ):
+        sessions = plug_in(monkeypatch, FRONT, USB)
         controller = _controller(make_controller)
-        controller.recording.request(REGION, "No delay")
-        controller.recording.menus.open_camera()
+        controller.recording.camera.choose(USB.id)
+        controller.start_capture()
+        controller.overlay.window.chooser.set_kind("record")
+        controller.overlay.window.commit_selection(REGION.toRect())
+        rail = controller.recording.bar.rail
 
-        opened[0].chosen.emit("")
+        QTest.keyClick(controller.overlay.window, Qt.Key.Key_W)
 
         assert controller.recording.camera.bubble is None
-        assert sessions[0].stopped
+        assert sessions[0].stopped and not rail.camera.is_on
+
+        QTest.keyClick(controller.overlay.window, Qt.Key.Key_W)
+
+        assert setup_desktop.load_recording_camera() == USB.id
+        assert controller.recording.camera.bubble.isVisible()
+
+    def test_turning_it_on_with_no_camera_says_so(self, make_controller, monkeypatch):
+        controller = _controller(make_controller)
+        said = _hear(monkeypatch, controller)
+
+        _armed(controller).key(Qt.Key.Key_W)
+
+        assert said == ["No camera was found."]
         assert setup_desktop.load_recording_camera() == ""
 
     def test_where_windows_cannot_be_placed_the_menu_says_so(
         self, make_controller, monkeypatch
     ):
         monkeypatch.setattr(platform.current, "places_windows", lambda: False)
-        opened = _menus_opened(monkeypatch)
         controller = _controller(make_controller)
-        controller.recording.request(REGION, "No delay")
 
-        controller.recording.menus.open_camera()
+        _armed(controller).camera.click()
 
-        assert "cover" in opened[0].footnote
+        assert "cover" in controller.recording.menus.menu.footnote
 
 
 class TestDuringARecording:
@@ -254,13 +247,13 @@ class TestDuringARecording:
 
     def test_turning_it_off_from_the_bubble_turns_it_off(self, make_controller, monkeypatch):
         controller, _sessions = self._with_camera(make_controller, monkeypatch)
-        controller.recording.request(REGION, "No delay")
+        rail = _armed(controller)
 
         controller.recording.camera.bubble.turned_off.emit()
 
         assert controller.recording.camera.bubble is None
         assert setup_desktop.load_recording_camera() == ""
-        assert controller.recording.bar.widget.camera_control().toolTip() == "Camera: Off"
+        assert not rail.camera.is_on
 
 
 class TestWhenTheCameraFails:

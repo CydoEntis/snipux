@@ -29,11 +29,22 @@ class Pointer(OverlayPart):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         pos = event.position()
+        window.popups.close()
         if self._dismisses_a_menu(pos):
             return
         self._step_the_row_aside()
         if not self._picks(pos):
             self._press_frame(pos)
+
+    def double_click(self, event: QMouseEvent) -> None:
+        """A second press, unless a mark has a use for it as a double."""
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and self.window.session.accepts(replace_selection=True)
+            and self.window.markpick.double_click(event.position())
+        ):
+            return
+        self.press(event)
 
     def _dismisses_a_menu(self, pos: QPointF) -> bool:
         """A press outside an open menu closes it and does nothing more. A
@@ -78,9 +89,14 @@ class Pointer(OverlayPart):
 
     def _press_frame(self, pos: QPointF) -> None:
         window = self.window
+        if window.markpick.press(pos):
+            window.selection.recalled = False
+            return
         handle = window.selection.handle_at(pos)
         if handle is not None:
             window.reframing.start(handle)
+        elif window.edgemove.press(pos):
+            return
         elif self._works_on_selection(pos):
             # Using a tool on a recalled rectangle is adopting it.
             window.selection.recalled = False
@@ -146,7 +162,9 @@ class Pointer(OverlayPart):
         window.placement.follow_pointer()
         self._repaint_loupe(previous)
         if not self._hovers_a_pick(pos):
-            self._work(pos, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier))
+            constrain = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            if not self._drags_a_part(pos, constrain):
+                self._work(pos, constrain)
             window.fade.sync()
         return True
 
@@ -174,6 +192,17 @@ class Pointer(OverlayPart):
             return False
         return True
 
+    def _drags_a_part(self, pos: QPointF, constrain: bool) -> bool:
+        """Whether a mark or the selection's edge is being dragged."""
+        window = self.window
+        if window.markpick.is_dragging:
+            window.markpick.drag(pos, constrain)
+        elif window.edgemove.is_dragging:
+            window.edgemove.drag(pos)
+        else:
+            return False
+        return True
+
     def _work(self, pos: QPointF, constrain: bool) -> None:
         window = self.window
         if window.ink.in_progress is not None:
@@ -188,7 +217,12 @@ class Pointer(OverlayPart):
     def _show_cursor(self, pos: QPointF, handle: Handle | None) -> None:
         window = self.window
         selected = window.selection.rect
-        if handle is not None:
+        shape = window.markpick.cursor(pos)
+        if shape is None and handle is None:
+            shape = window.edgemove.cursor(pos)
+        if shape is not None:
+            window.setCursor(shape)
+        elif handle is not None:
             window.setCursor(HANDLE_CURSORS[handle])
         elif selected is not None and QRectF(selected).contains(pos):
             # A crosshair for drawing; a pointer for the two tools that are
@@ -216,6 +250,8 @@ class Pointer(OverlayPart):
             or window.ink.erasing
             or window.reframing.handle is not None
             or window.region_drag.is_active
+            or window.markpick.is_dragging
+            or window.edgemove.is_dragging
             or window.bar.is_dragging
         )
 
@@ -249,7 +285,10 @@ class Pointer(OverlayPart):
         window = self.window
         window.bar.end_drag()
         window.ink.erasing = False
-        if window.reframing.stop() and window.selection.rect is not None:
+        window.markpick.release()
+        moved = window.edgemove.is_dragging
+        window.edgemove.release()
+        if (window.reframing.stop() or moved) and window.selection.rect is not None:
             window.hiding.read_reframed()
         if window.region_drag.is_active:
             # Commits or discards, and never falls through to the stroke.

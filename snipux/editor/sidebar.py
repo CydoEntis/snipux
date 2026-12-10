@@ -19,6 +19,9 @@ from .tile import FileTile
 from ..i18n import tr
 
 
+# Recents keeps a hundred; a column of them is for the last few.
+_RECENT_TILES = 20
+
 class Sidebar(QWidget):
     pagePicked = Signal(object)
     pageCloseRequested = Signal(object)
@@ -81,7 +84,7 @@ class Sidebar(QWidget):
     def _add_recent(self, column: QVBoxLayout, pages: list[Page]) -> None:
         self.recent_tiles = {}
         recent = [
-            path for path in self._recent()
+            path for path in self._recent()[:_RECENT_TILES]
             if not any(same_file(page.document_path, path) for page in pages)
         ]
         if not recent:

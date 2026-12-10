@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QRect
 from PySide6.QtGui import QImage
 
+from snipux import platform
 from snipux.app.windows import forget_when_closed, release_closed
 from snipux.pin import PinWindow
 
@@ -26,7 +27,7 @@ class Pins:
         pin = PinWindow(image.copy(), rect)
         self.windows.append(pin)
         forget_when_closed(pin, self._forget)
-        pin.show()
+        platform.current.show_pin(pin, rect)
 
     def _forget(self, window) -> None:
         if window in self.windows:

@@ -141,7 +141,8 @@ def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
     whatever already holds it.
 
     Two things can hold a combination here. The Windows Snipping Tool's
-    own Win+Shift+S is invisible to any RegisterHotKey probe -- it is a
+    own Win+Shift+S, and Print Screen where Windows is set to open it with
+    that, are invisible to any RegisterHotKey probe -- it is a
     shell feature, not a process registration -- so it is named by a
     direct comparison first. Everything else is only visible by
     actually trying to register it, since Win32 has no query for "who
@@ -160,6 +161,11 @@ def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
         return None
     if normalised == _SNIPPING_TOOL_SHORTCUT:
         return tr("the Windows Snipping Tool")
+    if normalised == "Print" and print_screen_opens_snipping_tool():
+        return tr(
+            "the Windows Snipping Tool (turn that off in Windows Settings, under "
+            "Accessibility, Keyboard)"
+        )
     if any(setup_desktop.same_shortcut(shortcut, ours) for ours in held):
         return None
 
@@ -172,6 +178,20 @@ def find_conflict(shortcut: str, held: Iterable[str | None]) -> str | None:
     if ctypes.GetLastError() == _ERROR_HOTKEY_ALREADY_REGISTERED:
         return tr("another application")
     return None
+
+
+def print_screen_opens_snipping_tool() -> bool:
+    """Whether Windows' "use the Print screen key to open screen capture" is
+    switched on. Only an explicit yes counts: a refusal on a guess would keep
+    Print Screen from somebody whose Windows leaves it free."""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Control Panel\Keyboard") as key:
+            value, _kind = winreg.QueryValueEx(key, "PrintScreenKeyForSnippingEnabled")
+    except (ImportError, OSError):
+        return False
+    return value == 1
 
 
 _TOOL_OF_ID = {

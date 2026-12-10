@@ -58,6 +58,8 @@ class UpdateChecker:
         twenty-four hours would go off mid-session or never. The first
         launch after the day turns over is the moment that actually exists.
 
+        Not at all where Settings has switched it off.
+
         Quiet, so it says nothing unless there is something to say. A
         notification every morning reading "you are up to date" is how a
         useful notice becomes one people learn to dismiss unread.
@@ -65,13 +67,15 @@ class UpdateChecker:
         today = datetime.date.today().isoformat()
         if setup_desktop.load_update_checked_on() == today:
             return False
+        # Here because it is once a day at most, and by the launch after an
+        # update the installer is done with the file it was run from.
+        updates.remove_old_downloads()
+        if not setup_desktop.load_check_updates():
+            return False
         # The date is written when an answer comes back (`on_checked`), not
         # here: stamped before asking, a launch with no network used up the
         # day's check without making it.
         self.check(opener, quiet=True)
-        # Here because it is once a day at most, and by the launch after an
-        # update the installer is done with the file it was run from.
-        updates.remove_old_downloads()
         return True
 
     def on_checked(self, release, *, quiet: bool = False) -> None:

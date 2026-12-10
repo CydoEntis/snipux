@@ -127,7 +127,12 @@ def resized(shape: Shape, handle: str, to: QPointF) -> Shape:
 
 def style_of(shape: Shape) -> ToolStyle:
     """What `shape` was drawn with, as its tool's popover shows it."""
+    label = (
+        dict(font=shape.font, text_size=shape.font_size(), bold=shape.bold, box=shape.box)
+        if isinstance(shape, shapes.Text) else {}
+    )
     return ToolStyle(
+        **label,
         colour=shape.colour.name(),
         size=round(shape.stroke_width),
         dash=getattr(shape, "dash", "solid"),
@@ -146,6 +151,20 @@ def styled(shape: Shape, style: ToolStyle) -> Shape:
         name: getattr(style, name)
         for name in ("dash", "fill", "strength") if name in has
     }
+    if isinstance(shape, shapes.Text):
+        extra = _label_fields(shape, style)
     return replace(
         shape, colour=QColor(style.colour), stroke_width=style.size, **extra
     )
+
+
+def _label_fields(label: shapes.Text, style: ToolStyle) -> dict:
+    """A label's own fields from `style`. Its type size is whichever of the
+    two was changed: the label's own, or the stroke width the editor window's
+    size control sets."""
+    size = label.text_size
+    if style.text_size != label.font_size():
+        size = style.text_size
+    elif style.size != round(label.stroke_width):
+        size = None
+    return dict(font=style.font, text_size=size, bold=style.bold, box=style.box)

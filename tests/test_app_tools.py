@@ -149,7 +149,7 @@ class TestCopyingText:
 
         assert clipboard == ["hello there\nyou"]
         assert not screen.is_open
-        notices.say.assert_called_once_with("Copied: hello there you")
+        notices.confirm.assert_called_once_with("Copied: hello there you")
 
     def test_small_print_is_enlarged_to_be_read(self, screen, notices, clipboard, words):
         start(TextCopy(screen, notices))
@@ -232,7 +232,7 @@ class TestCopyingText:
         wait_for(lambda: clipboard)
 
         assert len(clipboard[0]) == 200
-        assert len(notices.say.call_args.args[0]) < 80
+        assert len(notices.confirm.call_args.args[0]) < 80
 
     def test_the_box_is_lit_and_the_rest_is_not(self, screen, notices):
         start(TextCopy(screen, notices))

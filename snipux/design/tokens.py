@@ -95,18 +95,11 @@ class Color:
     ACCENT_SOFT     = "#c3e399"
 
     # Selection frame
-    SEL_STROKE      = "#ffffff"   # at 92% alpha
     SEL_STROKE_ALPHA = 0.92
-    SEL_ANTS        = "#16181c"   # dark dashes over the white stroke
-    HANDLE          = "#ffffff"
     DIM             = Surface.SCRIM   # scrim outside the selection, 62% alpha
     DIM_ALPHA       = 0.62
 
     # Chips floating above the selection
-    CHIP_LIGHT_BG   = "#e9ecf2"
-    CHIP_LIGHT_FG   = "#12141a"
-    CHIP_LIGHT_MUTE = "#4b5563"
-    CHIP_DOT        = "#9ca3af"   # the middot between size and mark count
     CHIP_DARK_BG    = Surface.DEEP
     CHIP_DARK_BG_ALPHA = 0.78
     CHIP_DARK_FG    = "#d9dee7"
@@ -202,9 +195,6 @@ class Font:
     TRAY_LABEL    = (12.0, 500)   # "Pen" in the settings tray
     TRAY_HINT     = (11.5, 400)   # "Drag to draw freehand"
     READOUT       = (11.0, 500)   # "5px", mono
-    DIM_CHIP      = (12.0, 600)   # "1040 × 560", mono
-    DIM_CHIP_MUTE = (12.0, 400)   # "2 marks", mono
-    FROZEN        = (12.0, 400)   # "Frozen" pill label, sans
     HUD           = (12.0, 400)   # top hint bar
     MENU_LABEL    = (12.5, 500)
     MENU_NOTE     = (11.0, 400)
@@ -260,7 +250,6 @@ class Metric:
     # still be snipped.
     SEL_MIN_W        = 16
     SEL_MIN_H        = 16
-    SEL_STROKE_W     = 1
     ANTS_DASH        = (7, 7)     # on, off
     ANTS_PERIOD_MS   = 700        # one 14px dash cycle
     CORNER_LEN       = 26         # L-bracket arm length
@@ -446,13 +435,11 @@ class Win:
     CONTROL_BG_HOVER = "#252931"
     CONTROL_BORDER  = "#2f333b"
     CONTROL_BORDER_HOVER = "#3a3f49"
-    FIELD_BG        = Surface.CHROME   # text input, inset well
     FIELD_BORDER    = "#656c79"   # 3:1 on every ground a field is on
     SEGMENT_BORDER  = "#262a31"   # segmented-control well
     SELECTED_BG     = "#2c313c"   # active nav row, active segment
     ROW_HOVER       = "#20242b"
     TOGGLE_OFF      = "#626874"   # switch track, off -- 3:1 on the pane
-    RADIO_RING      = "#6b7280"   # radio ring, not picked -- 3:1 as well
     FOCUS_RING      = "#d3d8e1"   # what has the keyboard, on any ground here
     SCROLL_THUMB    = "#2f333b"   # scrollbar handle, idle -- same weight as a control border
     SCROLL_THUMB_HOVER = "#3a3f49"
@@ -491,21 +478,10 @@ class Win:
     # what separates them is weight and alpha, which is what the values
     # below now say. A status that needed its own hue would be a warning or
     # an error, and both of those have one.
-    OK_FG           = Color.ACCENT_SOFT   # accent as text, on a dark ground
     OK_BG           = Color.ACCENT        # at 10% alpha
     OK_BG_ALPHA     = 0.10
-    OK_BORDER       = Color.ACCENT        # at 24% alpha
-    OK_BORDER_ALPHA = 0.24
     OK_STRONG       = Color.ACCENT        # "Saved" tick
     WARN_FG         = "#c8a54a"   # "Unsaved changes", "Edited — not saved"
-    ERR_FG          = "#e8a5a5"
-    ERR_BG          = "#c85050"   # at 12% alpha
-    ERR_BG_ALPHA    = 0.12
-    ERR_BORDER      = "#c85050"   # at 28% alpha
-    ERR_BORDER_ALPHA = 0.28
-    # The filename preview under the Saving fields: an accent-coloured
-    # readout, so it is the accent rather than a fourth near-miss green.
-    PATH_FG         = Color.ACCENT_SOFT   # filename preview, mono
 
 
 class Gradient:
@@ -515,9 +491,7 @@ class Gradient:
 
 
 class WinMetric:
-    """Settings + review window geometry. Logical pixels."""
-    SETTINGS_W       = 780
-    SETTINGS_H       = 580
+    """Geometry of the ordinary windows. Logical pixels."""
     REVIEW_W         = 1020
     REVIEW_H         = 700
 
@@ -527,22 +501,9 @@ class WinMetric:
     TITLEBAR_BTN_R   = 6
     TITLEBAR_ICON    = 14
 
-    NAV_W            = 182
-
-
-# Settings nav rail
-    NAV_PAD          = (12, 10)   # v, h
-    NAV_ROW_PAD      = (9, 10)
-    NAV_ROW_RADIUS   = 8
-    NAV_ROW_GAP      = 2
-    NAV_ICON         = 16
-
-    PANE_PAD         = (20, 22)   # content pane padding, v/h
     GROUP_GAP        = 22         # between labelled groups
-    FIELD_GAP        = 11         # within a group
 
     CONTROL_H        = 36         # text field, secondary button
-    RECORDER_H       = 38         # the shortcut field is one step taller
     CONTROL_RADIUS   = 9
     FOOTER_H         = 56
     FOOTER_BTN_H     = 34
@@ -551,26 +512,7 @@ class WinMetric:
     SWITCH_H         = 19
     SWITCH_KNOB      = 15
     SWITCH_PAD       = 2
-    RADIO_D          = 15         # radio-card ring
-    RADIO_DOT        = 7
     CARD_PAD         = (11, 12)
-    SETTINGS_SWATCH  = 30         # larger than the overlay's 22px tray swatch
-
-    # EntryList, the Settings list control: an entry per row, an add field
-    # beneath. A row is the design's 8px inset row and a step shorter than a
-    # field, so a list of them reads as contents rather than as more inputs.
-    ENTRY_ROW_H      = 32
-    ENTRY_ROW_RADIUS = 8
-    ENTRY_ROW_GAP    = 6          # between rows, and above the add field
-    ENTRY_TEXT_INSET = 11         # lines an entry up with a field's own text
-    ENTRY_GAP        = 8          # a field and the button beside it
-    ENTRY_REMOVE     = 24         # the remove control, square
-    ENTRY_REMOVE_ICON = 12
-    ENTRY_REMOVE_RADIUS = 6
-    ENTRY_REMOVE_INSET = 4        # keeps it off the row's right edge
-    ENTRY_REASON_GAP = 4          # a row and the reason beneath it
-    HIDE_TOGGLE_H    = 26         # Edit as text: small enough to sit beside a heading
-    HIDE_TEXT_H      = 96         # its box: a handful of lines before it scrolls
 
     # Review window
     REVIEW_BADGE_INSET = (16, 20) # h, v from the canvas corner
@@ -579,47 +521,6 @@ class WinMetric:
     REVIEW_FOOTER_PAD = (13, 16)
     ZOOM_STEPS        = (60, 160, 20)  # min, max, step
 
-
-# Settings nav rail, in order: (id, icon, label)
-SETTINGS_NAV = [
-    ("capture", "camera", tr("Capture")),
-    ("saving",  "save",   tr("Saving")),
-    ("ink",     "pen",    tr("Annotation")),
-    ("watermark", "layers", tr("Watermark")),
-    ("hide",    "blur",   tr("Hide sensitive")),
-    ("tray",    "panel",  tr("Tray & startup")),
-]
-
-# The three kinds of entry in the user's own hide list, as the Settings page
-# presents them: (section, title, what it does). The note is the whole
-# explanation a user gets, so it says what the entry *does* rather than what
-# it is called.
-HIDE_LIST_FIELDS = (
-    (
-        "words",
-        tr("Words to hide"),
-        tr(
-            "Hidden wherever they appear -- your address, your employer, a "
-            "project codename. One per line."
-        ),
-    ),
-    (
-        "labels",
-        tr("Field names"),
-        tr(
-            "The value next to one of these is hidden, the way Password already "
-            "is: on the same line, or in the box beside or beneath it."
-        ),
-    ),
-    (
-        "patterns",
-        tr("Patterns"),
-        tr(
-            "Regular expressions, if you want them: ACME-\\d{6} hides any "
-            "ACME- badge number."
-        ),
-    ),
-)
 
 # "After capture" — mutually exclusive, radio cards. (id, label, note)
 # What happens once the selection is made. One axis, three answers, in
@@ -640,8 +541,8 @@ AFTER_CAPTURE = [
     ("save", tr("Capture and save"),
      tr("The same frozen frame and tools as above, with Save as the button "
         "already under the cursor instead of Copy.")),
-    ("review", tr("Capture and review"),
-     tr("Opens the review window afterwards, which annotates too.")),
+    ("review", tr("Open in Edit"),
+     tr("Opens Edit afterwards, which annotates too.")),
 ]
 
 # `save` is the odd one, and it is here because the split action assumed it
@@ -667,10 +568,12 @@ FILENAME_TOKENS = [
 ]
 FILENAME_DEFAULT = "Screenshot from %Y-%m-%d %H-%M-%S"
 
-FORMATS = ["PNG", "JPEG", "WebP"]      # quality slider shows for the lossy two
+# What a screenshot can be saved as, `(extension, name)`; the first is the
+# default. Quality is JPEG's alone.
+FORMATS = [("png", "PNG"), ("jpg", "JPEG")]
 QUALITY_DEFAULT = 88
+QUALITY_RANGE = (50, 100)   # under 50, the words in a screenshot smear
 
-# Tray & startup toggles: (id, label, note, default)
 # How many of each the tray's own menus list.
 TRAY_SAVES = 5
 TRAY_COPIES = 10
@@ -694,6 +597,8 @@ RECENTS_STYLES = [
      tr("Hung on a line across the monitor you are on.")),
     ("stack", tr("Stack"),
      tr("In a strip the height of the screen, down the side your tray is on.")),
+    ("grid", tr("Grid"),
+     tr("All of them at once, by day.")),
 ]
 
 TRAY_TOGGLES = [
@@ -745,7 +650,7 @@ CHOOSER_AFTER_NOTE = {
     "instant": tr("Straight to the clipboard, no overlay."),
     "edit": tr("Annotate in place, then copy or save."),
     "save": tr("Annotate in place, then save the file."),
-    "review": tr("Opens the review window to edit."),
+    "review": tr("Opens Edit to work on it."),
 }
 
 
@@ -783,19 +688,14 @@ RECORD_MODE_NEXT_STEP = {
     "Active window": tr("Frames the window you are in -- moving it later will not follow"),
 }
 
-# The next-step hint on a desk with more than one monitor, for the
-# MONITOR_MODES that arm there instead of firing.
-MULTI_MONITOR_NEXT_STEP = {
-    "Full screen": tr("Hover a monitor, click to take it"),
-}
-
+# S and R are the top bar's Screenshot/Record switch, L is Last region and
+# Shift S is Scroll (`chooser.modes`). Region needs no key: it is a drag.
 MODE_KEYS = {
-    "R": "Region", "W": "Window", "F": "Full screen", "B": "Browser",
-    "S": SCROLL_MODE,
+    "W": "Window", "F": "Full screen", "B": "Browser",
     # A is also Arrow on the stills bar, and the two are never live at the
     # same moment: the chooser takes keys only while nothing is selected,
     # and the bar exists only once something is. That split already lets R
-    # be Region here and Rectangle there.
+    # be Record here and Rectangle there.
     "A": "Active window",
 }
 
@@ -905,26 +805,8 @@ RECORD_DISABLED_MODES = {
     SCROLL_MODE: tr("Screenshots only"),
 }
 
-# The record side's "then" vocabulary: Copy, Save and Open -- never Edit or
-# Review, because there is no annotate-in-place for a video. "open" is the
-# third destination this file long said would land "once editing exists":
-# it exists now, as `player.PlayerWindow`, and it is where a recording goes
-# to be trimmed and exported. "save" and "open" are destination ids that
-# exist only here, not in `AFTER_CAPTURE` (stills-only).
-#
-# These two are genuine alternatives, and the wording says which is which.
-# They were not always: landing a recording used to move the file into the
-# save folder *unconditionally* and only then consider `after`, so "instant"
-# both copied to the clipboard and left a file behind, while "save" was a
-# no-op that took credit for the move. A user who chose the clipboard got a
-# file anyway, in a folder they were never shown, and nothing in either
-# label said so.
-CHOOSER_RECORD_AFTER_NOTE = {
-    "instant": tr("Copy to the clipboard. No file is kept."),
-    "save": tr("Save to your recordings folder."),
-    "open": tr("Save, then open it to trim and export."),
-    "gif": tr("Convert and save as a GIF. Silent, loops -- big above ~10 seconds."),
-}
+# What Stop does where the user has not said. "save" and "open" are ids that
+# exist only on the record side, not in `AFTER_CAPTURE`.
 RECORD_AFTER_DEFAULT = "instant"
 
 # The same two, for Settings' own Recording pane to read down -- the
@@ -964,7 +846,7 @@ RECORD_DESTINATIONS = [
 # full of actual screenshots.
 RECORDING_FILENAME_DEFAULT = "Recording from %Y-%m-%d %H-%M-%S"
 
-# Settings' Saving pane (recording.md ticket 9): what a GNOME recording asks
+# recording.md ticket 9: what a GNOME recording asks
 # `org.gnome.Shell.Screencast` for absent any stored preference. 30 is a
 # plain, ordinary default frame rate -- not a measurement of anything, unlike
 # WindowsRecorderBackend's own rate (SNX-125), which is real inter-arrival
@@ -1016,7 +898,7 @@ DASH_CYCLE = [
 ]
 
 # Of the STROKE colour, so a filled shape has no second colour to reconcile.
-FILL_OPACITY = {"outline": 0.0, "filled": 0.90, "both": 0.22}
+FILL_OPACITY = {"outline": 0.0, "filled": 0.90, "both": 0.28}
 
 # The highlighter's own click-through: fit the sweep to the lines of text
 # under it, or leave it as drawn. Not in the handoff -- bars/divergences.md 24.
@@ -1083,9 +965,6 @@ class FlowMetric:
     MENU_ROW_PAD     = (7, 8)
     MENU_ROW_RADIUS  = 7
     MENU_W_MODE      = 228
-    MENU_W_DEST      = 284
-    MENU_W_AUDIO     = 250
-    MENU_W_DELAY     = 146
 
     # Chips above the selection
     CHIP_OFFSET_Y    = 34
@@ -1110,10 +989,6 @@ class FlowMetric:
     # user to confirm a destination, and this build lands the file first --
     # see docs/design/flow/divergences.md.
     DONE_LINGER_MS   = 6000
-
-    # Countdown, centred IN the region -- where the user is already looking.
-    COUNT_D          = 118
-    COUNT_FONT       = 54
 
     # A drag smaller than this is discarded rather than captured. Note this
     # is the handoff's figure; TODO.md records a 16x16 minimum as an earlier
@@ -1514,12 +1389,6 @@ class BarMetric:
     # An outline-only shape's dot is a ring this wide, inside its diameter.
     STYLE_DOT_OUTLINE = 2
 
-    # The chooser row (#66).
-    WELL_PAD         = 2           # recessed group: the kind pair, the flag pair
-    WELL_GAP         = 2           # spec markup
-    WELL_RADIUS      = 9
-    WELL_BTN_RADIUS  = 7
-
     # The handoff's measurement of the chooser with Region chosen, in IBM
     # Plex Sans. Nothing is sized to it: the row is the metrics below plus
     # its label, which the spec's own markup sums to 246 + label -- about
@@ -1529,21 +1398,8 @@ class BarMetric:
     CHIP_PAD_L       = 9           # spec markup: the mode chip, the row's one label
     CHIP_PAD_R       = 7
     CHIP_GAP         = 6
-    CHIP_ICON        = 14
-    FLAG_PAD_H       = 8           # spec markup: Delay's horizontal padding
-    FLAG_GAP         = 5           # spec markup: Delay's glyph to its value
-    MENU_RULE_MARGIN = 4           # spec markup: the rule above Last region
     MENU_W_MODE      = 240
 
-    # The chooser's tab, once a selection exists.
-    TAB_H            = 22
-    TAB_PAD_H        = 11
-    TAB_GAP          = 8           # spec markup
-    TAB_ICON         = 12          # spec markup
-    TAB_ICON_GAP     = 6           # spec markup
-    TAB_SEP_H        = 11          # spec markup
-    TAB_RADIUS       = (0, 0, 10, 10)
-    TAB_OPACITY      = 0.70        # 1.0 on hover
     # The bar and the tool hint while a tool works under them: the
     # eyedropper's loupe or read spot, or a stroke's pointer, within
     # WORKING_REACH of them. 1.0 again the moment the pointer is on them.
@@ -1556,13 +1412,6 @@ class BarMetric:
     HINT_PAD         = (4, 10)     # v, h
     HINT_RADIUS      = 7
     HINT_ICON        = 12
-    HINT_ICON_GAP    = 6           # spec markup
-
-    # The spec's box-shadow is 0 18px 40px -14px. Qt's drop shadow has no
-    # spread, so the offset gives up the 14px the spread would have pulled
-    # it in by, or the shadow would sit well below the row.
-    SHADOW_BLUR      = 40
-    SHADOW_DY        = 4
 
     # The glass under every bar and menu: the frame behind it blurred by
     # this radius (snipux/glass.py). The bars handoff names its
@@ -1587,10 +1436,7 @@ class BarFont:
     READOUT          = (11.0, 500)  # mono: "5px", "8"
     # The chooser row.
     CHIP             = (12.0, 500)
-    DELAY            = (11.0, 500)  # mono
     HINT             = (11.0, 400)
-    TAB_MODE         = (11.0, 500)
-    TAB_TAIL         = (11.0, 400)
 
 
 class BarColor:
@@ -1679,37 +1525,19 @@ class BarColor:
     READOUT_FG           = "#b8bfca"
 
     # The chooser row (#66) -- spec markup where tokens_bars.py is silent.
-    WELL_BG              = "#000000"
     WELL_BG_ALPHA        = 0.34
-    MENU_RULE            = "#ffffff"
     MENU_RULE_ALPHA      = 0.10
-    FLAG_OFF_FG          = "#898e97"   # an unlit flag inside a well
-    CONTROL_HOVER_BG     = "#ffffff"   # the destination and the flags
     CONTROL_HOVER_BG_ALPHA = 0.07
-    CONTROL_HOVER_FG     = "#dfe4ec"
-    CHIP_FG              = "#e9edf3"
-    CHIP_BORDER_OPEN     = "#ffffff"
     CHIP_BORDER_OPEN_ALPHA = 0.20
     # The kind pair. Record lights red -- the one place red means "this
     # films" -- and stills lights neutral.
-    KIND_ON_BG           = "#ffffff"
     KIND_ON_BG_ALPHA     = 0.14
-    KIND_ON_FG           = "#e9edf3"
-    KIND_HOVER_BG        = "#ffffff"
     KIND_HOVER_BG_ALPHA  = 0.08
-    REC_ON_BG            = "#ff5a52"
     REC_ON_BG_ALPHA      = 0.20
-    REC_ON_FG            = "#ff8d86"
-    HINT_BG              = "#101112"
     HINT_BG_ALPHA        = 0.78
-    HINT_BORDER          = "#ffffff"
     HINT_BORDER_ALPHA    = 0.07
-    HINT_FG              = "#787c84"
-    TAB_BG               = Surface.CHROME
     TAB_BG_ALPHA         = 0.88
-    TAB_SEP              = "#ffffff"
     TAB_SEP_ALPHA        = 0.16
-    SHADOW               = "#000000"   # the row's drop shadow
     SHADOW_ALPHA         = 0.90
     # Where no blur can be had under the glass, a fill thinner than this
     # rises to it and nothing else changes (README, "Qt notes").
@@ -1851,23 +1679,23 @@ UNSTYLED_TOOLS = [tool for tool, sections in STYLE_SECTIONS.items() if not secti
 
 # Style is per tool and remembered for the session, so a dashed red box never
 # turns the pen red. The handoff's first-run seed, as it wrote it.
+# The overlay's yellow, until Settings or the user says otherwise.
+DEFAULT_INK = "#facc15"
 DEFAULT_STYLE = {
-    "pen":         {"color": "#e3ff4f", "size": 5, "dash": "solid", "fill": "outline"},
-    # Yellow, not the handoff's amber: a highlighter is expected to be yellow,
-    # and amber at HIGHLIGHT_ALPHA read as orange (bars/divergences.md 24).
-    "highlighter": {"color": "#facc15", "size": 5, "dash": "solid", "fill": "outline",
+    "pen":         {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline"},
+    "highlighter": {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline",
                     "snap": "text"},
-    "rect":        {"color": "#ef4444", "size": 3, "dash": "dashed", "fill": "both"},
-    "ellipse":     {"color": "#38bdf8", "size": 3, "dash": "solid", "fill": "outline"},
-    "line":        {"color": "#e3ff4f", "size": 3, "dash": "solid", "fill": "outline"},
-    "arrow":       {"color": "#ef4444", "size": 3, "dash": "solid", "fill": "outline"},
-    "step":        {"color": "#ef4444", "size": 5, "dash": "solid", "fill": "filled"},
-    "stamp":       {"color": "#22c55e", "size": 5, "dash": "solid", "fill": "filled"},
-    "text":        {"color": "#ffffff", "size": 5, "dash": "solid", "fill": "outline"},
-    "callout":     {"color": "#ef4444", "size": 3, "dash": "solid", "fill": "outline"},
+    "rect":        {"color": DEFAULT_INK, "size": 3, "dash": "dashed", "fill": "both"},
+    "ellipse":     {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
+    "line":        {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
+    "arrow":       {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
+    "step":        {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "filled"},
+    "stamp":       {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "filled"},
+    "text":        {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline"},
+    "callout":     {"color": DEFAULT_INK, "size": 3, "dash": "solid", "fill": "outline"},
 }
 # What the spec seeds every tool DEFAULT_STYLE leaves out with.
-DEFAULT_STYLE_OTHER = {"color": "#e3ff4f", "size": 5, "dash": "solid", "fill": "outline"}
+DEFAULT_STYLE_OTHER = {"color": DEFAULT_INK, "size": 5, "dash": "solid", "fill": "outline"}
 
 STROKE_RANGE   = (1, 26)
 STRENGTH_RANGE = (2, 20)
@@ -1880,36 +1708,11 @@ STRENGTH_RANGE = (2, 20)
 # icon makes no sense, i had to hover to tell what is was doing"; a menu row
 # carrying its name and its dimensions answers that without a label on the row.
 LAST_REGION_MODE = "Last region"
-LAST_REGION_GLYPH = "undo"
-LAST_REGION_SHORTCUT = "Shift+R"
 LAST_REGION_NOTE = tr("The rectangle your last capture came from")
 # Why the row is greyed. Two, because a capture remembered on a monitor that
 # is not here now is not "nothing captured".
 LAST_REGION_NONE = tr("Nothing captured yet")
 LAST_REGION_OFF_DESK = tr("Not on these monitors")
-
-HIDE_SENSITIVE_GLYPH = "eyeOff"
-
-# The record side's own flag: whether the pointer is filmed. `select` is the
-# cursor glyph -- the same artwork the app icon draws inside its marquee --
-# rather than a hand or a mouse, because what the toggle governs is the
-# pointer as it appears in the recording.
-RECORD_CURSOR_GLYPH = "select"
-# On/off wording, in the shape HIDE_SENSITIVE_HINT uses: keyed by the state
-# the flag is *in*, not the state clicking it would produce.
-RECORD_CURSOR_HINT = {
-    True: tr("The mouse pointer is in the recording -- click to leave it out"),
-    False: tr("Leave the mouse pointer out of the recording"),
-}
-
-# What the row's controls say. The hint pill shows these while one is hovered,
-# in place of Qt's tooltip (`chooser._Surface.explained_by_pill`).
-MODE_CHIP_TOOLTIP = tr("What to capture")
-KIND_TOOLTIP = {"stills": tr("Still image"), "record": tr("Screen recording")}
-DESTINATION_TOOLTIP = tr("After capture: {label} -- {note}")
-DELAY_TOOLTIP_OFF = tr("No delay -- click to add one")
-DELAY_TOOLTIP_ON = tr("{delay} countdown before the grab -- click for the next")
-TAB_TOOLTIP = tr("Reopen the chooser -- Space")
 
 
 # ---------------------------------------------------------------------------
@@ -1987,19 +1790,10 @@ class WatermarkMetric:
     HALO_SHARE       = 0.11
 
     # The Settings page.
-    THUMB_W          = 132
-    THUMB_H          = 72
-    THUMB_PAD        = 8
     TEXT_MAX_CHARS   = 120
-    SWATCH           = 26          # between the overlay's 22 and Settings' 30
     SWATCH_GAP       = 6
     SWATCH_RADIUS    = 7
     SWATCH_RING      = 2           # the picked swatch's ring
-    FONT_COMBO_W     = 220
-    FONT_COMBO_ARROW_W = 22
-    FONT_COMBO_CHEVRON = 14
-    PREVIEW_H        = 64          # the mark on light and on dark, side by side
-    STYLE_LABEL_W    = 56          # "Colour" and "Font", so their controls line up
 
 
 class WatermarkFont:
@@ -2111,4 +1905,3 @@ CLICK_RING_SIZES = [
 CAMERA_BUBBLE_SIZES = [
     ("small", tr("Small"), 128), ("medium", tr("Medium"), 184), ("large", tr("Large"), 256),
 ]
-CAMERA_BUBBLE_SIZE_DEFAULT = "medium"

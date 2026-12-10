@@ -83,7 +83,12 @@ class Hiding(OverlayPart):
         """Ask whether an instant snip should still be copied or saved when its
         text could not be read.
         """
-        if setup_desktop.load_instant_saves():
+        if setup_desktop.load_instant_saves() and setup_desktop.load_copy_on_save():
+            question = tr(
+                "Snipux could not check this snip for sensitive text: {reason}.\n\n"
+                "Nothing in it has been hidden. Copy and save it anyway?", reason=reason,
+            )
+        elif setup_desktop.load_instant_saves():
             question = tr(
                 "Snipux could not check this snip for sensitive text: {reason}.\n\n"
                 "Nothing in it has been hidden. Save it anyway?", reason=reason,

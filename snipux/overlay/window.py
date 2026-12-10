@@ -10,6 +10,7 @@ from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent, QPainter, QScreen
 from PySide6.QtWidgets import QWidget
 
 from snipux import design, platform
+from snipux.annotaterail import AnnotateRail
 from snipux.capture import BackendRegistry, Frame
 from snipux.chooser import Chooser
 from snipux.overlay.armedrecording import ArmedRecording
@@ -22,12 +23,14 @@ from snipux.overlay.delayedcapture import DelayedCapture
 from snipux.overlay.delivery import Delivery
 from snipux.overlay.desk import Desk
 from snipux.overlay.destinations import Destinations
+from snipux.overlay.edgemove import EdgeMove
 from snipux.overlay.eyedropper import Eyedropper
 from snipux.overlay.hiding import Hiding
 from snipux.overlay.ink import Ink
 from snipux.overlay.inkpainting import InkPainter
 from snipux.overlay.keyboard import Keyboard
 from snipux.overlay.lastregion import LastRegion
+from snipux.overlay.markpick import MarkPick
 from snipux.overlay.notices import Notices
 from snipux.overlay.picking import Picking
 from snipux.overlay.pickpainting import PickPainter
@@ -41,11 +44,11 @@ from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.session import Session
 from snipux.overlay.showing import Showing
-from snipux.overlay.toolhint import ToolHint
+from snipux.overlay.switching import Switching
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
+from snipux.rail import MenuHost
 from snipux.scrolling import ScrollRequest
-from snipux.toolbar import FloatingBar
 
 
 class OverlayWindow(QWidget):
@@ -81,6 +84,7 @@ class OverlayWindow(QWidget):
         on_recording_start: Callable[[], None] | None = None,
         on_scrolling_requested: Callable[[ScrollRequest], str | None] | None = None,
         on_recording_reframed: Callable[[QRectF], None] | None = None,
+        on_recording_reselect: Callable[[], None] | None = None,
         interaction_gate: Callable[[OverlayWindow, bool], bool] | None = None,
         session_key_target: Callable[[], OverlayWindow] | None = None,
         on_session_hide: Callable[[OverlayWindow], None] | None = None,
@@ -101,8 +105,10 @@ class OverlayWindow(QWidget):
         self.picking = Picking(self, geometry_provider)
         self.delayed = DelayedCapture(self, registry)
         self.recording = ArmedRecording(
-            self, on_recording_requested, on_recording_start, on_recording_reframed
+            self, on_recording_requested, on_recording_start, on_recording_reframed,
+            on_recording_reselect,
         )
+        self.switching = Switching(self)
         self.delivery = Delivery(self, on_captured, on_pin_requested)
         self.scrolling = Scrolling(self, on_scrolling_requested)
         self._add_parts()
@@ -119,6 +125,8 @@ class OverlayWindow(QWidget):
         self.ink = Ink(self)
         self.eyedropper = Eyedropper(self)
         self.reframing = Reframing(self)
+        self.edgemove = EdgeMove(self)
+        self.markpick = MarkPick(self)
         self.region_drag = RegionDrag(self)
         self.pointer = Pointer(self)
         self.keyboard = Keyboard(self)
@@ -138,13 +146,14 @@ class OverlayWindow(QWidget):
         # the middle of the press that places the next label.
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.showing = Showing(self)
-        self.bar = FloatingBar(self)
+        # The one menu open over this window, whichever chrome it is off.
+        self.popups = MenuHost(self)
+        self.bar = AnnotateRail(self)
         # Until the window is shown, so that one never shown has no bar
         # painted over it.
         self.bar.hide()
         self.bar_host = BarHost(self)
         self.tools = Tools(self)
-        self.tool_hint = ToolHint(self)
         self.chooser = Chooser(self)
         self.choosing = Choosing(self, kind)
         self.menus = BarMenus(self)
@@ -364,6 +373,8 @@ class OverlayWindow(QWidget):
             super().keyPressEvent(event)
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() == Qt.MouseButton.LeftButton and self.menus.take_press(event.position()):
+            return
         self.pointer.press(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
@@ -372,6 +383,9 @@ class OverlayWindow(QWidget):
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self.pointer.release(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        self.pointer.double_click(event)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
@@ -394,5 +408,6 @@ class OverlayWindow(QWidget):
         self.watermark.paint(painter)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         self.selection_painter.paint_frame(painter)
+        self.markpick.paint(painter)
         self.chips.paint(painter)
         self.eyedropper.paint(painter)

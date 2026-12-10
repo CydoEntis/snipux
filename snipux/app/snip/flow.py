@@ -65,6 +65,7 @@ class SnipFlow:
         if self._scrolling.takes_snip_request():
             return
         self._recording.make_way_for_a_snip()
+        self._captured.make_way()
         if self._surface_the_open_overlay(kind):
             return
 
@@ -161,7 +162,7 @@ class SnipFlow:
             # Fires only for a real capture, never for a cancelled snip.
             on_captured=self._captured.on_captured,
             on_pin_requested=self._pins.show,
-            on_recording_requested=self._recording.request,
+            on_recording_requested=self._on_recording_requested,
             # Enter fires the stage's primary action, and while a recording
             # is armed that is Record. Without it Enter fell through to the
             # stills path and copied a *screenshot* of the region.
@@ -179,6 +180,12 @@ class SnipFlow:
             kind=kind,
         )
 
+    def _on_recording_requested(self, *request) -> bool:
+        # One may have come up over this overlay since it opened.
+        self._captured.make_way()
+        self._captured.note_recording(self._overlay.window)
+        return self._recording.request(*request)
+
     def _on_activated(self, overlay: OverlayWindow) -> None:
         self._overlay.window = overlay
 
@@ -189,5 +196,6 @@ class SnipFlow:
         re-derived "is it still open" from `isVisible()` refused every later
         snip for the rest of the session once a dismissal left it stale.
         """
+        self._captured.note_where(self._overlay.window)
         self._overlay.window = None
         self._recording.on_overlay_gone()

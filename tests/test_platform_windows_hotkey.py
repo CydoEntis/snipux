@@ -9,6 +9,8 @@ import ctypes
 import sys
 from types import SimpleNamespace
 
+import pytest
+
 from snipux import recording, setup_desktop
 from snipux.platform import windows
 from snipux.platform.windows import accelerators, hotkey
@@ -212,6 +214,24 @@ class TestFindShortcutConflict:
 
         assert result == "the Windows Snipping Tool"
         assert user32.registered == []
+
+    def test_print_screen_registers_with_nothing_held(self, monkeypatch):
+        user32 = FakeUser32Hotkey()
+        patch_windows_hotkey_dll(monkeypatch, user32)
+
+        message = windows.WindowsPlatform().bind_shortcut("Print")
+
+        assert message.startswith("Bound Print")
+        assert [entry[-2:] for entry in user32.registered] == [(self._MOD_NOREPEAT, 0x2C)]
+
+    @pytest.mark.parametrize("opens_it", [True, False])
+    def test_print_screen_given_to_the_snipping_tool_is_said(self, monkeypatch, opens_it):
+        patch_windows_hotkey_dll(monkeypatch, FakeUser32Hotkey())
+        monkeypatch.setattr(hotkey, "print_screen_opens_snipping_tool", lambda: opens_it)
+
+        result = windows.WindowsPlatform().find_shortcut_conflict("Print")
+
+        assert (result is not None and "Snipping Tool" in result) is opens_it
 
     def test_a_shortcut_another_application_holds_is_reported_by_name(self, monkeypatch):
         modifiers = self._MOD_CONTROL | self._MOD_ALT | self._MOD_NOREPEAT

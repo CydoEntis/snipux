@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import Callable
 
+import shiboken6
 from PySide6.QtCore import QRectF, QTimer
 
 from snipux import platform
+from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.flowbars import CountdownNumeral
 
 
@@ -14,10 +16,16 @@ class Countdown:
     """The seconds left, and the numeral showing them *inside* the region.
 
     Inside is where the user is already looking: they are watching the thing
-    about to be filmed, not the chrome beside it.
+    about to be filmed. The rail and the top bar are away while it counts.
     """
 
-    def __init__(self, on_second: Callable[[int], None], on_done: Callable[[], None]):
+    def __init__(
+        self,
+        overlay: OpenOverlay,
+        on_second: Callable[[int], None],
+        on_done: Callable[[], None],
+    ):
+        self._overlay = overlay
         self._on_second = on_second
         self._on_done = on_done
         self._remaining = 0
@@ -39,6 +47,11 @@ class Countdown:
         self._timer.timeout.connect(self._tick)
         self._timer.start()
 
+    def follow(self, rect: QRectF) -> None:
+        """The region was reframed mid-count: stay inside it."""
+        if self._has_numeral():
+            self._centre_on(rect)
+
     def stop(self) -> None:
         if self._timer is not None:
             self._timer.stop()
@@ -47,9 +60,9 @@ class Countdown:
 
     def take_down(self) -> None:
         self.stop()
-        if self._numeral is not None:
+        if self._has_numeral():
             self._numeral.close()
-            self._numeral = None
+        self._numeral = None
 
     def _tick(self) -> None:
         self._remaining -= 1
@@ -59,17 +72,39 @@ class Countdown:
             self._on_done()
             return
         self._on_second(self._remaining)
-        if self._numeral is not None:
+        if self._has_numeral():
             self._numeral.set_seconds(self._remaining)
 
     def _show_numeral(self, rect: QRectF | None) -> None:
-        # A full-screen recording has no region to sit inside that is not
-        # also the whole screen, and a numeral centred on the desktop would
-        # be filmed. The bar's own count carries it in that case -- and
-        # where a window cannot be placed at all, since the numeral is one.
-        if rect is None or not platform.current.places_windows():
+        overlay = self._overlay.window
+        if overlay is not None and not overlay.isVisible():
+            overlay = None
+        if rect is None:
+            # A full-screen recording has no region to sit inside: the middle
+            # of the monitor being filmed.
+            if overlay is None:
+                return
+            bounds = overlay.placement.bounds()
+            if not self._has_numeral():
+                self._numeral = CountdownNumeral(overlay)
+            self._numeral.set_seconds(self._remaining)
+            self._numeral.show_centered_on(bounds)
             return
-        if self._numeral is None:
-            self._numeral = CountdownNumeral()
+        # Without the overlay the numeral is a window, which only goes where
+        # it is put on a platform that places windows.
+        if overlay is None and not platform.current.places_windows():
+            return
+        if not self._has_numeral():
+            self._numeral = CountdownNumeral(overlay)
         self._numeral.set_seconds(self._remaining)
+        self._centre_on(rect)
+
+    def _has_numeral(self) -> bool:
+        # It goes with its overlay, which can be destroyed first.
+        return self._numeral is not None and shiboken6.isValid(self._numeral)
+
+    def _centre_on(self, rect: QRectF) -> None:
+        overlay = self._numeral.parentWidget()
+        if overlay is not None:
+            rect = QRectF(overlay.to_local_point(rect.topLeft()), rect.size())
         self._numeral.show_centered_on(rect)

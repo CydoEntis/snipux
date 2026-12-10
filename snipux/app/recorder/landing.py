@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from snipux import design, output, setup_desktop
 from snipux.app.editors import EditorWindows
@@ -12,6 +13,9 @@ from snipux.app.recents.saves import RecentSaves
 from snipux.app.recorder import takes
 from snipux.app.recorder.taps import TapWatch
 from snipux.i18n import tr
+
+if TYPE_CHECKING:
+    from snipux.app.recorder.finished import TakeCard
 
 
 def finish_recording(path: Path, after: str) -> None:
@@ -49,6 +53,8 @@ class RecordingLander:
         self._saves = saves
         self._editors = editors
         self._taps = taps
+        # Given once the app has somewhere to show cards.
+        self.card: TakeCard | None = None
 
     def land(self, path: str, after: str, *, reason: str | None = None) -> Path:
         """Carry out whichever destination `after` names for the recording at
@@ -86,14 +92,27 @@ class RecordingLander:
         self._taps.keep(destination)
         if after == "open":
             self._editors.open_player(destination)
+            if reason is None and self.card is not None and self.card.show_opened(destination):
+                return destination
         self.say_saved(destination, reason)
         return destination
 
+    def describe(self, landed: Path, elapsed: str) -> None:
+        """What Recents shows of it besides its file."""
+        self._saves.describe(
+            landed, window=self._saves.recording_window, duration=elapsed
+        )
+
     def say_saved(self, destination: Path, reason: str | None) -> None:
+        """Unless the result card is about to say so. Why it ended is said
+        either way."""
         if reason is not None:
             self._notices.say(f"{reason} " + tr("Saved to {file}", file=destination))
-        else:
-            self._notices.say(tr("Recording saved to {file}", file=destination))
+        elif not self._card_will_say():
+            self._notices.confirm(tr("Recording saved to {file}", file=destination))
+
+    def _card_will_say(self) -> bool:
+        return self.card is not None and self.card.available()
 
     def report_failed(self, what: str, exc: object, path: Path) -> None:
         """Say a recording went wrong and where what there is of it is now.
@@ -136,5 +155,8 @@ class RecordingLander:
         # which of those will work -- it is what produced "looks like its
         # in my clip board but its hard to know that".
         copied = design.tokens.DESTINATION_WORDING["instant"]["record"][2]
-        self._notices.say(f"{copied}." if reason is None else f"{reason} {copied}.")
+        if reason is not None:
+            self._notices.say(f"{reason} {copied}.")
+        elif not self._card_will_say():
+            self._notices.confirm(f"{copied}.")
         return path

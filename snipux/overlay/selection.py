@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRect, QRectF
-from PySide6.QtGui import QPainterPath
 
 from snipux.overlay import selectionframe
 from snipux.overlay.selectionframe import Handle
@@ -48,8 +47,8 @@ class Selection:
     def contains(self, pos: QPointF) -> bool:
         return self.rect is not None and QRectF(self.rect).contains(pos)
 
-    def bracket_path(self, handle: Handle) -> QPainterPath:
-        return selectionframe.bracket_path(QRectF(self.rect), handle)
+    def corner_handle_rect(self, handle: Handle) -> QRectF:
+        return selectionframe.corner_handle_rect(QRectF(self.rect), handle)
 
     def edge_handle_rect(self, handle: Handle) -> QRectF:
         return selectionframe.edge_handle_rect(QRectF(self.rect), handle)

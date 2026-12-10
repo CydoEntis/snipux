@@ -6,17 +6,19 @@ which had no test module of its own -- and which is where a failed write
 used to be reported to the user as a success.
 """
 
+import json
 import os
 import threading
 import time
 from pathlib import Path
 
 import pytest
-from PySide6.QtGui import QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QImageReader
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from snipux import output
+from snipux import output, setup_desktop
 
 
 def make_image(width: int = 20, height: int = 12) -> QImage:
@@ -576,3 +578,65 @@ class TestKeepingACopyPastQuit:
         _copy_kept()
 
         assert [data for _mime, data, _thread in self.calls] == [b"after"]
+
+
+class TestTheScreenshotFormat:
+    @pytest.fixture
+    def jpeg(self, monkeypatch):
+        monkeypatch.setattr(setup_desktop, "load_screenshot_format", lambda cd=None: "jpg")
+
+    @staticmethod
+    def format_of(path: Path) -> bytes:
+        return bytes(QImageReader(str(path)).format())
+
+    def test_png_until_asked_otherwise(self, qapp, tmp_path):
+        path = output.save_image(make_image(), tmp_path)
+
+        assert path.suffix == ".png" and self.format_of(path) == b"png"
+
+    def test_jpeg(self, qapp, tmp_path, jpeg):
+        path = output.save_image(make_image(), tmp_path)
+
+        assert path.suffix == ".jpg" and self.format_of(path) == b"jpeg"
+
+    def test_jpeg_written_later(self, qapp, tmp_path, jpeg):
+        landed = []
+        path = output.save_image_later(
+            make_image(), tmp_path, on_written=lambda *result: landed.append(result)
+        )
+        wait_until(lambda: landed)
+
+        assert landed == [(path, None)]
+        assert path.suffix == ".jpg" and self.format_of(path) == b"jpeg"
+
+    def test_what_is_transparent_comes_out_white(self, qapp, tmp_path, jpeg):
+        image = QImage(16, 16, QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.transparent)
+
+        saved = QImage(str(output.save_image(image, tmp_path)))
+
+        assert saved.pixelColor(8, 8).lightness() > 250
+
+    def test_the_quality_setting_reaches_the_file(self, qapp, tmp_path, jpeg, monkeypatch):
+        # Noise, which is what quality has something to throw away from.
+        image = QImage(128, 128, QImage.Format.Format_RGB32)
+        for x in range(128):
+            for y in range(128):
+                image.setPixel(x, y, 0xFF000000 | (x * 7919 + y * 104729) % 0xFFFFFF)
+        sizes = []
+        for quality in (50, 100):
+            monkeypatch.setattr(setup_desktop, "load_jpeg_quality", lambda cd=None: quality)
+            sizes.append(output.save_image(image, tmp_path).stat().st_size)
+
+        assert sizes[0] < sizes[1]
+
+    @pytest.mark.parametrize("stored", ["high", 10, 101, True, 80.5, None])
+    def test_a_quality_that_makes_no_sense_is_the_default(self, tmp_path, stored):
+        setup_desktop.config_path(tmp_path).write_text(json.dumps({"jpeg_quality": stored}))
+
+        assert setup_desktop.load_jpeg_quality(tmp_path) == 88
+
+    def test_an_unknown_format_is_png(self, tmp_path):
+        setup_desktop.config_path(tmp_path).write_text('{"screenshot_format": "tiff"}')
+
+        assert setup_desktop.load_screenshot_format(tmp_path) == "png"

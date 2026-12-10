@@ -28,7 +28,7 @@ class SettingsWindow:
     def __init__(
         self,
         shortcut: CaptureShortcut,
-        on_saved: Callable[[], None],
+        on_saved: Callable[[str], None],
         on_show_tour: Callable[[], None] | None = None,
     ):
         self._shortcut = shortcut

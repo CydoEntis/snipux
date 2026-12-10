@@ -88,7 +88,8 @@ class StylePopover(BarChrome):
         colours.setContentsMargins(0, 0, 0, 0)
         colours.setSpacing(design.tokens.BarMetric.SWATCH_GAP)
         self._swatch_buttons: dict[str, _SwatchButton] = {}
-        for index, (name, hex_colour) in enumerate(design.tokens.INK_SWATCHES):
+        # SETTINGS_SWATCHES, so the yellow tools start with has one to ring.
+        for index, (name, hex_colour) in enumerate(design.tokens.SETTINGS_SWATCHES):
             button = _SwatchButton(name, hex_colour, str(index + 1), self._colour_row)
             button.clicked.connect(lambda checked=False, c=hex_colour: self._apply(colour=c))
             self._swatch_buttons[hex_colour] = button
@@ -234,7 +235,7 @@ class StylePopover(BarChrome):
     def handle_key(self, key: int) -> bool:
         """Apply a style key to the tool, and say whether it did anything.
 
-        1-7 pick a swatch, [ and ] step the stroke -- or a redaction's
+        1-8 pick a swatch, [ and ] step the stroke -- or a redaction's
         strength, the one slider it has -- and D cycles the line style. A
         key the tool has no section for does nothing, and is left for
         whatever else wants it.
@@ -243,7 +244,7 @@ class StylePopover(BarChrome):
         if key in SWATCH_KEY_CODES:
             if "color" not in sections:
                 return False
-            _name, hex_colour = design.tokens.INK_SWATCHES[SWATCH_KEY_CODES[key]]
+            _name, hex_colour = design.tokens.SETTINGS_SWATCHES[SWATCH_KEY_CODES[key]]
             self._apply(colour=hex_colour)
             return True
         if key in STEP_KEY_CODES:

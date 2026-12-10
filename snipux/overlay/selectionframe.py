@@ -1,5 +1,5 @@
 """The geometry of the selection's frame: its eight handles, the corner
-brackets and edge bars drawn for them, the hit targets under them, and
+squares and edge pills drawn for them, the hit targets under them, and
 where the two chips above the selection go.
 
 Everything here is a function of a selection rectangle -- a `QRectF` in
@@ -18,19 +18,14 @@ from __future__ import annotations
 from enum import Enum
 
 from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
-from PySide6.QtGui import QPainterPath, QTransform
 
 from snipux import design
 
 
 class Handle(Enum):
-    """The eight drag handles around an `OverlayWindow` selection.
-
-    Corners double as their own visible chrome -- the corner brackets *are*
-    the handle, per docs/design/overlay-redesign.md's "Selection frame"
-    section -- while edges get a small rounded bar. Cursor shapes and paint
-    geometry are both keyed off these same names so the two can never drift
-    apart from each other.
+    """The eight drag handles around an `OverlayWindow` selection. Cursor
+    shapes and paint geometry are both keyed off these same names so the two
+    can never drift apart from each other.
     """
 
     TOP_LEFT = "top_left"
@@ -75,107 +70,56 @@ HANDLE_CURSORS = {
 }
 
 
-def _l_bracket_local_path(length: float, thickness: float, radius: float) -> QPainterPath:
-    """A top-left-oriented L bracket: top and left arms meeting in a box
-    `(0, 0, length, length)`, with only the outer corner -- (0, 0), the tip
-    that points away from the selection -- rounded.
-
-    Canonical shape that `OverlayWindow.selection.bracket_path` mirrors via
-    `QTransform` for the other three corners, rather than re-deriving the
-    same outline four times: the design is symmetric across both axes (see
-    the reference's four corner `<div>`s, which differ only in which two
-    CSS edges/border-radius corner they set).
-    """
-    path = QPainterPath()
-    path.moveTo(radius, 0)
-    path.lineTo(length, 0)
-    path.lineTo(length, thickness)
-    path.lineTo(thickness, thickness)
-    path.lineTo(thickness, length)
-    path.lineTo(0, length)
-    path.lineTo(0, radius)
-    # Quarter circle from the left-mid point (0, radius) to the top-mid
-    # point (radius, 0): QPainterPath.arcTo's angles run counterclockwise
-    # from 0 deg at 3 o'clock, so 180 deg is this rect's left-mid point and
-    # a -90 deg sweep is the short way round to the top-mid point, tracing
-    # exactly the rounded tip -- not the long way round through the bottom.
-    path.arcTo(QRectF(0, 0, 2 * radius, 2 * radius), 180, -90)
-    path.closeSubpath()
-    return path
-
-
-# Straddle offsets and corner radii the design specifies by pixel value
-# in the README's prose (and the HTML reference) rather than as a named
-# `tokens.Metric` constant -- unlike arm length/thickness and handle
-# dimensions, which *are* tokenized and read from there below.
-CORNER_BRACKET_OFFSET = 2
-CORNER_BRACKET_RADIUS = 3
-EDGE_HANDLE_OFFSET = 5
-EDGE_HANDLE_RADIUS = 5
-CORNER_HIT_OFFSET = 7
+# What is drawn, logical pixels.
+HANDLE_LONG = 18          # an edge pill, along its edge
+HANDLE_SHORT = 4          # and across it
+CORNER_SIZE = 6
+# What takes a press is larger than what is drawn.
+CORNER_HIT_OFFSET = 7     # how far a corner's target reaches outside it
+EDGE_HIT_MARGIN_ALONG = 7     # past each end of an edge pill
+EDGE_HIT_MARGIN_ACROSS = 4    # and to each side of it
+# From the selection's top edge up to a chip's, and the chips' inset when
+# they have to go inside it.
+CHIP_ABOVE = 30
+CHIP_INSET = 6
 # The least space between the two chips, and what separates them once
-# the pill has to sit beside the size chip instead of at the far corner.
+# the Frozen one has to sit beside the size chip instead of at the far corner.
 CHIP_GAP = 6
 
 
-def bracket_path(selection: QRectF, handle: Handle) -> QPainterPath:
-    """The filled L-bracket for one corner of `selection`, in the
-    selection's own coordinates.
-
-    Built by mirroring the canonical top-left bracket from
-    `_l_bracket_local_path` with a `QTransform`, rather than re-deriving
-    each corner's outline by hand -- the four corners are the same
-    shape reflected across one or both axes and anchored to that
-    corner's point on the selection rect, offset outward by
-    `CORNER_BRACKET_OFFSET` so the bracket straddles the 1px stroke.
-    """
-    sel = selection
-    metric = design.tokens.Metric
-    local = _l_bracket_local_path(
-        metric.CORNER_LEN, metric.CORNER_W, CORNER_BRACKET_RADIUS
-    )
-
-    flip_x = handle in (Handle.TOP_RIGHT, Handle.BOTTOM_RIGHT)
-    flip_y = handle in (Handle.BOTTOM_LEFT, Handle.BOTTOM_RIGHT)
-    off = CORNER_BRACKET_OFFSET
-    anchor_x = sel.right() + off if flip_x else sel.left() - off
-    anchor_y = sel.bottom() + off if flip_y else sel.top() - off
-
-    transform = QTransform()
-    transform.translate(anchor_x, anchor_y)
-    transform.scale(-1 if flip_x else 1, -1 if flip_y else 1)
-    return transform.map(local)
+def corner_handle_rect(selection: QRectF, handle: Handle) -> QRectF:
+    """The square drawn on one corner of `selection`, in the selection's own
+    coordinates."""
+    if handle not in CORNER_HANDLES:
+        raise ValueError(f"not a corner handle: {handle!r}")
+    x = selection.right() if handle in RIGHT_HANDLES else selection.left()
+    y = selection.bottom() if handle in BOTTOM_HANDLES else selection.top()
+    half = CORNER_SIZE / 2
+    return QRectF(x - half, y - half, CORNER_SIZE, CORNER_SIZE)
 
 
 def edge_handle_rect(selection: QRectF, handle: Handle) -> QRectF:
-    """The rounded bar for one edge handle of `selection`, in the
-    selection's own coordinates: `HANDLE_LONG x HANDLE_SHORT` (or
-    transposed for a vertical edge), centred on the edge and offset
-    outward by `EDGE_HANDLE_OFFSET` so it overhangs the stroke.
-    """
+    """The pill drawn on the middle of one edge of `selection`, in the
+    selection's own coordinates."""
     sel = selection
-    metric = design.tokens.Metric
-    long_, short = metric.HANDLE_LONG, metric.HANDLE_SHORT
-    off = EDGE_HANDLE_OFFSET
     center = sel.center()
-
-    if handle is Handle.TOP:
-        return QRectF(center.x() - long_ / 2, sel.top() - off, long_, short)
-    if handle is Handle.BOTTOM:
-        return QRectF(center.x() - long_ / 2, sel.bottom() - (short - off), long_, short)
-    if handle is Handle.LEFT:
-        return QRectF(sel.left() - off, center.y() - long_ / 2, short, long_)
-    if handle is Handle.RIGHT:
-        return QRectF(sel.right() - (short - off), center.y() - long_ / 2, short, long_)
+    if handle in (Handle.TOP, Handle.BOTTOM):
+        y = sel.top() if handle is Handle.TOP else sel.bottom()
+        return QRectF(
+            center.x() - HANDLE_LONG / 2, y - HANDLE_SHORT / 2, HANDLE_LONG, HANDLE_SHORT
+        )
+    if handle in (Handle.LEFT, Handle.RIGHT):
+        x = sel.left() if handle is Handle.LEFT else sel.right()
+        return QRectF(
+            x - HANDLE_SHORT / 2, center.y() - HANDLE_LONG / 2, HANDLE_SHORT, HANDLE_LONG
+        )
     raise ValueError(f"not an edge handle: {handle!r}")
 
 
 def corner_hit_rect(selection: QRectF, handle: Handle) -> QRectF:
     """The invisible `HANDLE_HIT`-square hit target for one corner of
-    `selection`, in the selection's own coordinates -- offset outward by
-    `CORNER_HIT_OFFSET` and centred on the corner point, same as the
-    bracket it sits under. No chrome of its own: the bracket is the
-    visible handle, per the README.
+    `selection`, in the selection's own coordinates, reaching
+    `CORNER_HIT_OFFSET` outside it.
     """
     sel = selection
     size = design.tokens.Metric.HANDLE_HIT
@@ -196,54 +140,46 @@ def handle_at(selection: QRectF, pos: QPointF) -> Handle | None:
     """Which handle of `selection` (if any) a point in the selection's own
     coordinates falls in.
 
-    Corners checked first: a very small selection could bring a corner
-    hit target and an edge handle's rect into overlap, and the corner
-    bracket is the more specific, visually on-top target of the two.
+    Corners checked first: a very small selection could bring a corner's
+    target and an edge's into overlap, and the corner is the more specific
+    of the two.
     """
     for handle in CORNER_HANDLES:
         if corner_hit_rect(selection, handle).contains(pos):
             return handle
+    along, across = EDGE_HIT_MARGIN_ALONG, EDGE_HIT_MARGIN_ACROSS
     for handle in EDGE_HANDLES:
-        if edge_handle_rect(selection, handle).contains(pos):
+        flat = handle in (Handle.TOP, Handle.BOTTOM)
+        x, y = (along, across) if flat else (across, along)
+        target = edge_handle_rect(selection, handle).adjusted(-x, -y, x, y)
+        if target.contains(pos):
             return handle
     return None
 
 
 def chip_rects(
-    selection: QRectF, bounds: QRectF, chip_size: QSizeF, pill_size: QSizeF
+    selection: QRectF, bounds: QRectF, chip_size: QSizeF, pill_size: QSizeF,
+    *, inside: bool = False,
 ) -> tuple[QRectF, QRectF]:
-    """Where the dimension chip and the Frozen pill go, in the selection's
-    own coordinates (logical): above the selection's two top corners, as the
-    handoff has them, for as long as that is on the selection's own
-    monitor and leaves the two apart.
+    """Where the size chip and the Frozen chip go, in the selection's own
+    coordinates (logical): above the selection's two top corners, or just
+    inside them when it touches the top of its monitor, or when `inside`
+    says the room above is taken.
 
-    They used to go there regardless. A selection touching the top of
-    its monitor -- Full screen always does -- put them on the monitor
-    above, in the gap beside it, or off the desk altogether; and on a
-    selection narrower than the pair they were drawn over each other.
-
-    With no room above, both move inside the selection's top-left
-    corner, inset by the gap they keep from its edge when above. The
-    pill goes beside the chip there rather than to the far corner,
-    which on a selection the size of its monitor is where the close
-    button is. It goes beside the chip too whenever the selection is
-    too narrow to hold them apart. Either way the pair is then held
-    inside `bounds`, the usable area of the selection's monitor.
+    On a selection too narrow to hold them apart, Frozen goes beside the
+    size chip. Either way the pair is held inside `bounds`, the usable area
+    of the selection's monitor.
     """
     sel = selection
-
-    top = sel.top() - design.tokens.Metric.CHIP_OFFSET_Y
-    left = sel.left()
-    above = top >= bounds.top()
-    if not above:
-        inset = design.tokens.Metric.CHIP_OFFSET_Y - chip_size.height()
-        top = max(sel.top(), bounds.top()) + inset
-        left += inset
+    top, left, right = sel.top() - CHIP_ABOVE, sel.left(), sel.right()
+    if inside or top < bounds.top():
+        top = max(sel.top(), bounds.top()) + CHIP_INSET
+        left, right = left + CHIP_INSET, right - CHIP_INSET
     left = max(bounds.left(), min(left, bounds.right() - chip_size.width()))
     chip = QRectF(QPointF(left, top), chip_size)
-    pill = QRectF(QPointF(sel.right() - pill_size.width(), top), pill_size)
-    if above and pill.left() >= chip.right() + CHIP_GAP:
-        pill.moveRight(min(pill.right(), bounds.right()))
+    pill = QRectF(QPointF(right - pill_size.width(), top), pill_size)
+    pill.moveRight(min(pill.right(), bounds.right()))
+    if pill.left() >= chip.right() + CHIP_GAP:
         return chip, pill
 
     pill.moveLeft(chip.right() + CHIP_GAP)

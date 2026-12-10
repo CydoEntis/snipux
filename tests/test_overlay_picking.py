@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QApplication
 import snipux.output as output_module
 from snipux.capture import win32_structs
 from snipux.capture.geometry import win32_window
-from snipux import setup_desktop
+from snipux import platform, setup_desktop
 from snipux.capture import (
     BackendRegistry,
     WindowsWindowGeometryProvider,
@@ -151,12 +151,8 @@ class TestCaptureModeWindowIntegration:
     def _overlay(self, provider=None, size=(600, 600)):
         frame = make_frame(image_size=size, logical_size=size)
         overlay = OverlayWindow(frame, geometry_provider=provider)
-        # The popover is only reachable through the bar's own chip, and
-        # the bar is only shown once a selection already exists -- so
-        # every scenario below starts from an ordinary prior selection,
-        # the same way a real capture would already have one (a default
-        # Region selection, or an earlier drag) before the user ever
-        # opens the mode chip.
+        # Every scenario below starts from an ordinary prior selection, so
+        # that picking a mode has something to clear.
         overlay.set_selection(QRect(400, 200, 100, 100))
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
@@ -169,10 +165,7 @@ class TestCaptureModeWindowIntegration:
         return overlay
 
     def _pick_window_mode(self, overlay):
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(
-            overlay.menus.capture._rows[self.WINDOW_LABEL], Qt.MouseButton.LeftButton
-        )
+        overlay.choosing.on_mode(self.WINDOW_LABEL)
 
     def test_picking_window_arms_picking_and_clears_the_prior_selection(self):
         overlay = self._overlay(_FakeWindowProvider(self.WINDOW_RECT))
@@ -257,11 +250,8 @@ class TestCaptureModeWindowIntegration:
 
         assert not overlay.picking.window_armed
         assert overlay.picking.mode == self.REGION_LABEL
-        assert overlay.bar._chip._text_label.text() == self.REGION_LABEL
-        assert overlay.menus.capture.mode == self.REGION_LABEL
-        # The chooser is the third surface showing this value: leaving it
-        # on "Window" would have its tab naming a mode that was just
-        # refused while the chip below it read "Region".
+        # Leaving the chooser on "Window" would have it naming a mode that
+        # was just refused.
         assert overlay.chooser.mode == self.REGION_LABEL
         assert overlay.notices.toast.isVisible()
         assert "window" in overlay.notices.toast._text_label.text().lower()
@@ -313,6 +303,9 @@ class TestCaptureModeWindowIntegration:
         # an equally callable function pointer everywhere, which is all the
         # enum callback needs in a test that never reaches real Win32.
         monkeypatch.setattr("ctypes.WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)
+        # Asked as the overlay opens, and the Linux answer searches `PATH`,
+        # which `sys.platform` saying Windows breaks on Linux.
+        monkeypatch.setattr(platform.current, "follows_scrolling", lambda: False)
         overlay = self._overlay(WindowsWindowGeometryProvider())
         self._pick_window_mode(overlay)
 
@@ -344,10 +337,7 @@ class TestCaptureModeFullScreenIntegration:
         return overlay
 
     def _pick_full_screen(self, overlay):
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(
-            overlay.menus.capture._rows[self.FULL_SCREEN_LABEL], Qt.MouseButton.LeftButton
-        )
+        overlay.choosing.on_mode(self.FULL_SCREEN_LABEL)
 
     def test_selects_the_whole_window_on_a_single_monitor(self):
         overlay = self._overlay()
@@ -1039,7 +1029,6 @@ class TestWindowModeShowsNoToolbarWhilePicking:
 
         assert overlay.selection.rect == self.WINDOW_RECT.toRect()
         assert not overlay.bar.isVisible()
-        assert not overlay.tool_hint.strip.isVisible()
         assert overlay.bar.active_tool is None
 
     def test_clicking_the_window_brings_the_toolbar_up(self):

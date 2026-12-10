@@ -4,9 +4,16 @@ from .capabilities import Capabilities
 from .desktop import DesktopOperations
 from .errors import UnimplementedPlatformError, UpdateError
 from .install import InstallOperations
+from .notification import CLICKED, ActionNotification
 from .windows import WindowOperations
 
-__all__ = ["Platform", "UnimplementedPlatformError", "UpdateError"]
+__all__ = [
+    "CLICKED",
+    "ActionNotification",
+    "Platform",
+    "UnimplementedPlatformError",
+    "UpdateError",
+]
 
 
 class Platform(DesktopOperations, InstallOperations, WindowOperations, Capabilities):

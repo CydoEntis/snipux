@@ -7,8 +7,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from typing import Callable
+
     from PySide6.QtCore import QMimeData
 
+    from snipux.platform.base.notification import ActionNotification
     from snipux.setup_desktop import ShortcutAction
 
 
@@ -104,7 +107,7 @@ class DesktopOperations(ABC):
     @abstractmethod
     def holds_record_shortcut(self) -> bool:
         """Whether a record shortcut is bound now, whichever key it is on.
-        What tells a Save in Settings that an install from before there was
+        What tells a shortcut change in Settings that an install from before there was
         one still has it to bind.
         """
 
@@ -146,6 +149,12 @@ class DesktopOperations(ABC):
         nothing written to disk. Nothing where that cannot be done: what is
         dragged is then only a picture."""
 
+    def live_shortcuts(self) -> list[tuple[str, str]] | None:
+        """Every combination the window system has bound right now, as
+        (shortcut, what it does), Snipux's own left out. None where that
+        cannot be asked."""
+        return None
+
     def desktop_accent(self) -> str | None:
         """The desktop's own accent colour, `#rrggbb`, where it has one."""
         return None
@@ -168,5 +177,20 @@ class DesktopOperations(ABC):
         False by default -- no way to, so the caller logs it instead. Never
         raises and never blocks: it is called from the handlers of other
         failures, on the UI thread.
+        """
+        return False
+
+    def notify_with_actions(
+        self,
+        notification: ActionNotification,
+        on_action: Callable[[str], None],
+        on_failed: Callable[[], None],
+    ) -> bool:
+        """Put a notification with a picture and buttons on the desktop.
+
+        False by default -- no way to, so the caller says it some plainer
+        way. Never raises and never blocks. `on_action` gets the key of
+        what was clicked, and `on_failed` is called if the notification
+        turns out not to be shown after all; both on the UI thread.
         """
         return False
