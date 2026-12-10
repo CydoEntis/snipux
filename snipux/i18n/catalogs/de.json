@@ -1237,5 +1237,8 @@
  "{n} item": [
   "{n} Element",
   "{n} Elemente"
- ]
+ ],
+  "Record this area instead": "Stattdessen diesen Bereich aufnehmen",
+  "Take a screenshot instead": "Stattdessen ein Bildschirmfoto machen",
+  "Marks are not recorded. Tab brings them back.": "Markierungen werden nicht aufgenommen. Tab holt sie zurück."
 }

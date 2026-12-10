@@ -82,6 +82,8 @@ class Keyboard(OverlayPart):
             return True
         if self.suppressed():
             return False
+        if self.window.switching.key(event):
+            return True
         if self.window.markpick.key(event) or self.window.recording.key(event):
             return True
         if any(step(event) for step in (self._nudge, self._enter, self._copy, self._finish)):

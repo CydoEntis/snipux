@@ -62,6 +62,8 @@ class RegionDrag(OverlayPart):
             return
         metric = design.tokens.Metric
         if rect.width() < metric.SEL_MIN_W or rect.height() < metric.SEL_MIN_H:
+            # A click off an armed region: nothing left to record.
+            window.recording.stand_down()
             window.set_selection(None)
         elif self._waits_for_delay():
             window.delayed.start(

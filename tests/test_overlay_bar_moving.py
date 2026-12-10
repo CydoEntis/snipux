@@ -568,7 +568,7 @@ class TestTheBarWithNoRoomAnywhere:
         assert not overlay.menus.families["redact"].isHidden()
 
     def test_a_bar_dragged_over_the_selection_is_not_in_the_export(self, monkeypatch):
-        overlay = self._whole(self._overlay(monkeypatch, size=(600, 600)))
+        overlay = self._whole(self._overlay(monkeypatch, size=(660, 600)))
         _drag_bar(overlay.bar, QPointF(0, -250))
         bar = overlay.bar.geometry()
         assert overlay.bar.isVisible()

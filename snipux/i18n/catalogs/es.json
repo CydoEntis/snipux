@@ -1237,5 +1237,8 @@
  "{n} item": [
   "{n} elemento",
   "{n} elementos"
- ]
+ ],
+  "Record this area instead": "Grabar esta zona",
+  "Take a screenshot instead": "Hacer una captura",
+  "Marks are not recorded. Tab brings them back.": "Las marcas no se graban. Tab las recupera."
 }

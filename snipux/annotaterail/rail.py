@@ -53,6 +53,7 @@ class AnnotateRail(DraggableChrome):
     dropperRequested = Signal()
     hideSensitiveToggled = Signal(bool)
     undoRequested = Signal()
+    recordRequested = Signal()
     discardRequested = Signal()
     copyRequested = Signal()
     saveRequested = Signal()
@@ -112,10 +113,13 @@ class AnnotateRail(DraggableChrome):
         self.undo_button = RailButton("undo", tr("Undo"), "Ctrl Z", parent=self)
         self.undo_button.clicked.connect(self.undoRequested)
         self.undo_button.setEnabled(False)
+        self.record_button = RailButton("video", tr("Record this area instead"), "Tab", parent=self)
+        self.record_button.clicked.connect(self.recordRequested)
         self.discard_button = RailButton("trash", tr("Discard"), "Esc", parent=self)
         self.discard_button.clicked.connect(self.discardRequested)
         for button in (
-            self.hide_button, self.watermark_button, self.undo_button, self.discard_button,
+            self.hide_button, self.watermark_button, self.undo_button, self.record_button,
+            self.discard_button,
         ):
             self._row.addWidget(button)
         self.set_hide_sensitive(False)

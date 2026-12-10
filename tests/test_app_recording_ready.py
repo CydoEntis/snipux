@@ -832,3 +832,31 @@ class TestRecordingWhereWindowsCannotBePlaced:
 
         numeral = controller.recording.countdown._numeral
         assert numeral.parentWidget() is controller.overlay.window
+
+
+class TestSwitchingToAScreenshot:
+    def test_the_recording_is_dropped_and_the_overlay_stays(
+        self, make_controller, monkeypatch
+    ):
+        controller, backend = _controller(make_controller, monkeypatch)
+        rail = _committed(controller)
+        window = controller.overlay.window
+        reserved = controller.recording.state.armed.path
+
+        rail.stills.click()
+
+        assert controller.recording.state.armed is None
+        assert controller.recording.bar.widget is None
+        assert not Path(reserved).exists()
+        assert controller.overlay.window is window and window.isVisible()
+        assert not window.bar.isHidden()
+        assert backend.start_calls == []
+
+    def test_and_back_to_a_recording(self, make_controller, monkeypatch):
+        controller, _backend = _controller(make_controller, monkeypatch)
+        _committed(controller).stills.click()
+
+        controller.overlay.window.bar.record_button.click()
+
+        assert controller.recording.state.armed is not None
+        assert controller.recording.bar.rail is not None

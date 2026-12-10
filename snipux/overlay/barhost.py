@@ -28,6 +28,7 @@ class BarHost(OverlayPart):
     def _connect_endings(self) -> None:
         window, bar = self.window, self.window.bar
         bar.undoRequested.connect(window.ink.undo)
+        bar.recordRequested.connect(window.switching.to_record)
         bar.discardRequested.connect(window.cancel)
         bar.copyRequested.connect(window.delivery.copy_and_close)
         bar.saveRequested.connect(window.delivery.save_and_close)

@@ -44,6 +44,7 @@ from snipux.overlay.selection import Selection
 from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.session import Session
 from snipux.overlay.showing import Showing
+from snipux.overlay.switching import Switching
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
 from snipux.rail import MenuHost
@@ -83,6 +84,7 @@ class OverlayWindow(QWidget):
         on_recording_start: Callable[[], None] | None = None,
         on_scrolling_requested: Callable[[ScrollRequest], str | None] | None = None,
         on_recording_reframed: Callable[[QRectF], None] | None = None,
+        on_recording_reselect: Callable[[], None] | None = None,
         interaction_gate: Callable[[OverlayWindow, bool], bool] | None = None,
         session_key_target: Callable[[], OverlayWindow] | None = None,
         on_session_hide: Callable[[OverlayWindow], None] | None = None,
@@ -103,8 +105,10 @@ class OverlayWindow(QWidget):
         self.picking = Picking(self, geometry_provider)
         self.delayed = DelayedCapture(self, registry)
         self.recording = ArmedRecording(
-            self, on_recording_requested, on_recording_start, on_recording_reframed
+            self, on_recording_requested, on_recording_start, on_recording_reframed,
+            on_recording_reselect,
         )
+        self.switching = Switching(self)
         self.delivery = Delivery(self, on_captured, on_pin_requested)
         self.scrolling = Scrolling(self, on_scrolling_requested)
         self._add_parts()

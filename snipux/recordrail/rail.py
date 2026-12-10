@@ -13,8 +13,8 @@ from .recbutton import RecButton
 
 
 class RecordRail(Surface):
-    """Mic, system audio, webcam, cursor, start delay, then Record and the
-    way out. It reports clicks and shows what it is told.
+    """Mic, system audio, webcam, cursor, start delay, Record, then over to a
+    screenshot and the way out. It reports clicks and shows what it is told.
 
     `side` is where it sits against the region, as `rail_position` says,
     which is what its menus and tooltips open away from.
@@ -30,6 +30,7 @@ class RecordRail(Surface):
     cursorClicked = Signal()
     delayClicked = Signal()
     destinationClicked = Signal()
+    stillsClicked = Signal()
 
     READY = "ready"
     COUNTING = "counting"
@@ -64,6 +65,7 @@ class RecordRail(Surface):
             tone="stop", chevron="up", width=style.Metric.COPY_ARROW_W, corners="right"
         )
         self.add(_pair(self.record, self.destination_arrow, gap=1))
+        self.stills = self.add(RailButton("shot", tr("Take a screenshot instead"), "Tab"))
         self.close_button = self.add(RailButton("close", tr("Close"), "Esc"))
 
     def _connect(self) -> None:
@@ -76,6 +78,7 @@ class RecordRail(Surface):
             (self.cursor_button, self.cursorClicked),
             (self.delay, self.delayClicked),
             (self.destination_arrow, self.destinationClicked),
+            (self.stills, self.stillsClicked),
             (self.close_button, self.cancelClicked),
         ):
             button.clicked.connect(signal)
@@ -127,7 +130,7 @@ class RecordRail(Surface):
         self._state = self.COUNTING
         for widget in (
             self._mic_pair, self.system, self._camera_pair, self.cursor_button,
-            self.delay, self.separator, self.destination_arrow,
+            self.delay, self.separator, self.destination_arrow, self.stills,
         ):
             widget.hide()
         self.record.set_label(tr("Starting in {seconds}", seconds=seconds))

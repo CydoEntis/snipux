@@ -18,10 +18,10 @@ def open_overlay(
     *,
     wayland: bool,
     on_dismissed: Callable[[], None] | None = None,
-    # For a multi-window group, which is the only case where the interactive
-    # window can change: a recording armed on one window given up for a
-    # press on another, and the window now in charge.
+    # A recording armed and then given up with the overlay still up.
     on_recording_reselect: Callable[[], None] | None = None,
+    # For a multi-window group, which is the only case where the interactive
+    # window can change.
     on_active_changed: Callable[[OverlayWindow], None] | None = None,
     # The rest are `OverlayWindow`'s own.
     **arguments,
@@ -36,6 +36,7 @@ def open_overlay(
     it is one window per screen (`OverlayGroup`), never moved or remapped.
     """
     arguments["monitor_geometries"] = monitor_geometries
+    arguments["on_recording_reselect"] = on_recording_reselect
     primary = primary_geometry(frame, monitor_geometries)
     if not wants_a_window_per_screen(frame, monitor_geometries, wayland):
         overlay = OverlayWindow(frame, on_dismissed=on_dismissed, **arguments)

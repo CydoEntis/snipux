@@ -1220,5 +1220,8 @@
  ],
  "{n} item": [
   "{n} 项"
- ]
+ ],
+  "Record this area instead": "改为录制此区域",
+  "Take a screenshot instead": "改为截图",
+  "Marks are not recorded. Tab brings them back.": "标注不会被录制。按 Tab 可返回。"
 }

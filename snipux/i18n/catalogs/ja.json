@@ -1220,5 +1220,8 @@
  ],
  "{n} item": [
   "{n} 件"
- ]
+ ],
+  "Record this area instead": "代わりにこの範囲を録画",
+  "Take a screenshot instead": "代わりにスクリーンショットを撮る",
+  "Marks are not recorded. Tab brings them back.": "書き込みは録画されません。Tab で戻れます。"
 }

@@ -70,6 +70,7 @@ class BarHost(QObject):
         rail = RecordRail(overlay)
         rail.startClicked.connect(self.startClicked)
         rail.cancelClicked.connect(self.cancelClicked)
+        rail.stillsClicked.connect(overlay.switching.to_stills)
         self._widget = rail
         self._region = armed.rect
         # The overlay's M and C are the rail's.
