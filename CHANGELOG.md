@@ -7,6 +7,7 @@ use it; the commit history has the detail.
 
 ### Changed
 
+
 - **Recents has been redesigned.** Bigger cards that say which window each was
   taken of, with a search box, a count and a view switch at the top. A click
   selects a card and a double-click or `Space` previews it. `Enter` copies,
@@ -138,6 +139,9 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- On Omarchy, a maximised window no longer shrinks and slides back after a
+  capture.
+- The small card that confirms a capture no longer flashes before it slides in.
 - Opening Snipux while it is already running shows Settings instead of taking a
   screenshot.
 - On Windows, a silent install (winget, scripts) now starts Snipux, so it is in

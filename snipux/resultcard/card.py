@@ -49,6 +49,7 @@ class ResultCard(QWidget):
         self.timer.timeout.connect(self.close)
         self._build(content)
         self.resize(self.surface.width() + _SLIDE, self.surface.height())
+        motion.hold(self.surface, motion.SLIDE)
 
     def _build(self, content: CardContent) -> None:
         self.surface = Surface(

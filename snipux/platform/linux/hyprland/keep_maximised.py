@@ -7,8 +7,13 @@ for an application and wrong for the overlay, which is a picture of the
 desktop rather than a window on it: every snip shrank whatever was maximised
 on a floating workspace, on every monitor, and left it shrunk. The script asks
 no question a window rule could answer -- it leaves out neither pinned nor
-floating windows -- so the windows are put back instead, behind the overlay,
-before anyone can see they moved.
+floating windows -- so the windows are put back instead.
+
+Put back from inside Hyprland, by a handler of our own on the same event: it
+runs after Omarchy's, before a frame is drawn, so nothing is seen to move.
+Putting them back from here, once the surface is listed, is visible wherever
+Snipux's surface does not cover the window: the result card is a small one, and
+the maximised window under it shrank and slid back after every capture.
 """
 
 from __future__ import annotations
@@ -22,6 +27,25 @@ from dataclasses import dataclass
 from snipux import log
 
 from .ctl import clients, evaluate
+
+# Registered once for as long as the Lua state lasts; a config reload drops it
+# and the next surface puts it back. What to restore is filed under the title
+# of the surface that is about to open, and used once.
+_ON_OPEN = """
+_G.snipux_maximised_before = _G.snipux_maximised_before or {}
+_G.snipux_remaximise_v1 = _G.snipux_remaximise_v1 or hl.on("window.open", function(opened)
+  local before = _G.snipux_maximised_before[opened.title]
+  if not before then return end
+  _G.snipux_maximised_before[opened.title] = nil
+  for _, window in ipairs(hl.get_windows()) do
+    local workspace = before[window.address]
+    if workspace and window.fullscreen == 0 and window.workspace
+        and window.workspace.id == workspace then
+      hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = window }))
+    end
+  end
+end)
+"""
 
 # Hyprland's fullscreen mode for a maximised window. One in true fullscreen is
 # left alone by Omarchy.
@@ -64,23 +88,30 @@ class MaximisedWindows:
     def keep(self, title: str) -> None:
         """The surface titled `title` is about to map.
 
-        Asking and waiting happen on a thread: each question is a ~4ms
+        The handler is in place before this returns. Checking that it worked,
+        for a Hyprland without `hl.on`, happens on a thread: each question is a ~4ms
         `hyprctl` spawn, and there are several. Nothing is started when
         nothing is maximised, which is most snips.
         """
         if not title:
             return
+        before = self._watch_for(title)
+        if before:
+            evaluate(on_open_code(title, before))
+
+    def _watch_for(self, title: str) -> dict[str, int | None] | None:
+        """Start or join the watch for `title`; what was maximised before."""
         with self._lock:
             if self._watch is not None:
                 # The overlays of one snip are shown back to back: they share
                 # the list read before the first of them mapped.
                 self._watch.titles.add(title)
-                return
+                return self._watch.before
             before = self._take_noted()
             if before is None:
                 before = _maximised_windows()
             if not before:
-                return
+                return None
             self._watch = watch = _Watch(before, {title})
         threading.Thread(
             target=self._restore_when_mapped,
@@ -88,6 +119,7 @@ class MaximisedWindows:
             name="snipux-keep-maximised",
             daemon=True,
         ).start()
+        return before
 
     def _take_noted(self) -> dict[str, int | None] | None:
         noted, self._noted = self._noted, None
@@ -123,6 +155,17 @@ class MaximisedWindows:
                     self._watch = None
                     return
             time.sleep(self._POLL_S)
+
+
+def on_open_code(title: str, before: dict[str, int | None]) -> str:
+    """Lua that maximises the windows of `before` again as the surface titled
+    `title` opens."""
+    listed = ", ".join(
+        f"[{json.dumps(address)}] = {workspace}"
+        for address, workspace in before.items()
+        if workspace is not None
+    )
+    return f"{_ON_OPEN}_G.snipux_maximised_before[{json.dumps(title)}] = {{ {listed} }}"
 
 
 def restore(before: dict[str, int | None], titles: set[str]) -> bool:

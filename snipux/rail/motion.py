@@ -56,12 +56,22 @@ def run(animation: QVariantAnimation, start: float, end: float) -> None:
     animation.start()
 
 
+def hold(widget: QWidget, motion: Motion) -> None:
+    """Have `widget`, whose window is not on screen yet, painted as `appear`
+    will start it. Otherwise that window's first frames show it in place, and
+    it then vanishes to come in."""
+    if ENABLED:
+        widget.setGraphicsEffect(_Entrance(motion, widget))
+
+
 def appear(widget: QWidget, motion: Motion) -> None:
     """Fade `widget`, just shown, into place."""
     if not ENABLED or not widget.isVisible() or widget.isWindow():
         return
-    effect = _Entrance(motion, widget)
-    widget.setGraphicsEffect(effect)
+    effect = widget.graphicsEffect()
+    if not isinstance(effect, _Entrance):
+        effect = _Entrance(motion, widget)
+        widget.setGraphicsEffect(effect)
     animation = _eased(effect, motion.ms)
     animation.valueChanged.connect(effect.set_progress)
     animation.finished.connect(effect.remove)
