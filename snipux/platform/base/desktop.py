@@ -7,8 +7,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from typing import Callable
+
     from PySide6.QtCore import QMimeData
 
+    from snipux.platform.base.notification import ActionNotification
     from snipux.setup_desktop import ShortcutAction
 
 
@@ -174,5 +177,20 @@ class DesktopOperations(ABC):
         False by default -- no way to, so the caller logs it instead. Never
         raises and never blocks: it is called from the handlers of other
         failures, on the UI thread.
+        """
+        return False
+
+    def notify_with_actions(
+        self,
+        notification: ActionNotification,
+        on_action: Callable[[str], None],
+        on_failed: Callable[[], None],
+    ) -> bool:
+        """Put a notification with a picture and buttons on the desktop.
+
+        False by default -- no way to, so the caller says it some plainer
+        way. Never raises and never blocks. `on_action` gets the key of
+        what was clicked, and `on_failed` is called if the notification
+        turns out not to be shown after all; both on the UI thread.
         """
         return False

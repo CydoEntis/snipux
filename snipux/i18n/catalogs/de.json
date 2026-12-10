@@ -1170,5 +1170,9 @@
  "JPEG quality": "JPEG-Qualität",
  "Higher looks better and makes bigger files.": "Höher sieht besser aus, die Dateien werden größer.",
  "Smaller files. Fine detail softens, and transparent areas turn white.": "Kleinere Dateien. Feine Details werden weicher, Transparentes wird weiß.",
- "Every pixel kept exactly. The clipboard is always PNG.": "Jeder Pixel bleibt exakt. Die Zwischenablage ist immer PNG."
+ "Every pixel kept exactly. The clipboard is always PNG.": "Jeder Pixel bleibt exakt. Die Zwischenablage ist immer PNG.",
+ "Screenshot copied": "Screenshot kopiert",
+ "Screenshot saved": "Screenshot gespeichert",
+ "Screenshot saved and copied": "Screenshot gespeichert und kopiert",
+ "{size} kB": "{size} kB"
 }

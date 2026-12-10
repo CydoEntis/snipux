@@ -1170,5 +1170,9 @@
  "JPEG quality": "Qualité JPEG",
  "Higher looks better and makes bigger files.": "Plus haut, l’image est meilleure et le fichier plus gros.",
  "Smaller files. Fine detail softens, and transparent areas turn white.": "Fichiers plus petits. Les détails fins s’adoucissent et la transparence devient blanche.",
- "Every pixel kept exactly. The clipboard is always PNG.": "Chaque pixel est conservé tel quel. Le presse-papiers est toujours en PNG."
+ "Every pixel kept exactly. The clipboard is always PNG.": "Chaque pixel est conservé tel quel. Le presse-papiers est toujours en PNG.",
+ "Screenshot copied": "Capture copiée",
+ "Screenshot saved": "Capture enregistrée",
+ "Screenshot saved and copied": "Capture enregistrée et copiée",
+ "{size} kB": "{size} ko"
 }

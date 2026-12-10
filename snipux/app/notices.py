@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from functools import partial
+from typing import Callable
+
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QImage, QPixmap
 from PySide6.QtWidgets import QSystemTrayIcon
@@ -16,7 +19,7 @@ _THUMBNAIL_PX = 256
 
 class Notices:
     """The tray's balloon, or a desktop notification of our own where there
-    is no icon to hang one from."""
+    is no icon to hang one from, or where it is to have buttons."""
 
     def __init__(self, tray: TrayIcon):
         self._tray = tray
@@ -31,6 +34,25 @@ class Notices:
         off. Anything that went wrong is `say` or `warn`."""
         if setup_desktop.load_confirmations():
             self.say(message, picture)
+
+    def confirm_with_actions(
+        self,
+        notification: platform.ActionNotification,
+        plainly: str,
+        on_action: Callable[[str], None],
+    ) -> None:
+        """`confirm`, with buttons where the desktop can show them, icon or
+        no icon. Elsewhere it says `plainly`, and clicking that does what
+        clicking the notification would."""
+        if not setup_desktop.load_confirmations():
+            return
+
+        def balloon() -> None:
+            self.say(plainly, notification.picture)
+            self._tray.on_balloon_click(partial(on_action, platform.CLICKED))
+
+        if not platform.current.notify_with_actions(notification, on_action, balloon):
+            balloon()
 
     def warn(self, message: str) -> None:
         self.notify(message, warning=True)

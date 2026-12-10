@@ -21,6 +21,10 @@ use it; the commit history has the detail.
   A click places a box with no tail, and a callout with no words is not kept.
 - The "Copied" and "Saved" notifications show a thumbnail of the snip instead
   of a blue information icon, and other messages show the Snipux logo.
+- **The notification after a screenshot has buttons** on Linux: **Open** and
+  **Edit** once it is saved, **Edit** and **Save** when it was only copied. It
+  shows the snip's size, and for a saved one how big the file is and where it
+  went. Clicking it opens the editor, as does clicking the balloon on Windows.
 - Snipux now runs on PySide6, Qt's own Python bindings. Nothing changes in
   use. The downloads carry `THIRD-PARTY-NOTICES.md`, with the licences of Qt,
   PySide6 and FFmpeg, and "Report a problem" names the PySide6 version.

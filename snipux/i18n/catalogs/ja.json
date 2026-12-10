@@ -1154,5 +1154,9 @@
  "JPEG quality": "JPEG の画質",
  "Higher looks better and makes bigger files.": "高いほどきれいになり、ファイルは大きくなります。",
  "Smaller files. Fine detail softens, and transparent areas turn white.": "ファイルは小さくなります。細部はややぼやけ、透明部分は白になります。",
- "Every pixel kept exactly. The clipboard is always PNG.": "すべてのピクセルをそのまま保持します。クリップボードは常に PNG です。"
+ "Every pixel kept exactly. The clipboard is always PNG.": "すべてのピクセルをそのまま保持します。クリップボードは常に PNG です。",
+ "Screenshot copied": "スクリーンショットをコピーしました",
+ "Screenshot saved": "スクリーンショットを保存しました",
+ "Screenshot saved and copied": "スクリーンショットを保存してコピーしました",
+ "{size} kB": "{size} kB"
 }

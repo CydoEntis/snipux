@@ -1154,5 +1154,9 @@
  "JPEG quality": "JPEG 质量",
  "Higher looks better and makes bigger files.": "越高画质越好，文件越大。",
  "Smaller files. Fine detail softens, and transparent areas turn white.": "文件更小。细节会略微模糊，透明区域变为白色。",
- "Every pixel kept exactly. The clipboard is always PNG.": "完整保留每个像素。剪贴板始终为 PNG。"
+ "Every pixel kept exactly. The clipboard is always PNG.": "完整保留每个像素。剪贴板始终为 PNG。",
+ "Screenshot copied": "截图已复制",
+ "Screenshot saved": "截图已保存",
+ "Screenshot saved and copied": "截图已保存并复制",
+ "{size} kB": "{size} kB"
 }

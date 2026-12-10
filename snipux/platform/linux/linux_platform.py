@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from PySide6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
@@ -26,9 +26,17 @@ from PySide6.QtGui import QGuiApplication
 from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
 from snipux.i18n import tr
 
-from . import accent, certificates, dragged_files, notifications, session, x11
+from . import (
+    accent,
+    action_notifications,
+    certificates,
+    dragged_files,
+    notifications,
+    session,
+    x11,
+)
 from .. import linux_appimage, packages, tesseract_ocr
-from ..base import Platform
+from ..base import ActionNotification, Platform
 from .hyprland import binds, own_windows, recording_windows
 from .hyprland.keep_maximised import MaximisedWindows
 from .hyprland.monitors import Monitors
@@ -163,6 +171,14 @@ class LinuxPlatform(OverOtherPrograms, Platform):
 
     def notify(self, title: str, message: str) -> bool:
         return notifications.notify(title, message)
+
+    def notify_with_actions(
+        self,
+        notification: ActionNotification,
+        on_action: Callable[[str], None],
+        on_failed: Callable[[], None],
+    ) -> bool:
+        return action_notifications.show(notification, on_action, on_failed)
 
     def desktop_accent(self) -> str | None:
         return accent.desktop_accent()

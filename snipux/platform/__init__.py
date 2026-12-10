@@ -47,9 +47,17 @@ from __future__ import annotations
 
 import sys
 
-from .base import Platform, UnimplementedPlatformError, UpdateError
+from .base import (
+    CLICKED,
+    ActionNotification,
+    Platform,
+    UnimplementedPlatformError,
+    UpdateError,
+)
 
 __all__ = [
+    "CLICKED",
+    "ActionNotification",
     "Platform",
     "UnimplementedPlatformError",
     "UpdateError",

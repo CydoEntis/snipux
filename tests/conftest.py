@@ -225,6 +225,7 @@ def _no_system_tesseract():
 
 
 REAL_LINUX_NOTIFY = linux.LinuxPlatform.notify
+REAL_LINUX_NOTIFY_WITH_ACTIONS = linux.LinuxPlatform.notify_with_actions
 
 
 @pytest.fixture(autouse=True)
@@ -235,10 +236,12 @@ def _no_desktop_notifications():
     Restored by hand for the reason `_isolated_config` gives.
     """
     linux.LinuxPlatform.notify = Platform.notify
+    linux.LinuxPlatform.notify_with_actions = Platform.notify_with_actions
     try:
         yield
     finally:
         linux.LinuxPlatform.notify = REAL_LINUX_NOTIFY
+        linux.LinuxPlatform.notify_with_actions = REAL_LINUX_NOTIFY_WITH_ACTIONS
 
 
 @pytest.fixture(autouse=True)
