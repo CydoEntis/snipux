@@ -3,7 +3,7 @@
 Snipux speaks English, Spanish (`es`), Portuguese as spoken in Brazil
 (`pt_BR`), German (`de`), French (`fr`), Japanese (`ja`) and Simplified
 Chinese (`zh_CN`). It follows the system's language unless one is picked in
-Settings → Tray & startup → Language, and a change applies the next time it
+Settings → General → Language, and a change applies the next time it
 starts.
 
 **None of the translations has been read by a native speaker yet.** They were

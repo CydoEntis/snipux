@@ -127,7 +127,8 @@ snipux/
                 them, viewer.py one of them big, search/ finds one and
                 combining/ picks several. Views only;
                 app/recents/actions.py does it
-  settings/     the Settings window: a file per page
+  settings/     the Settings window, which saves each change as it is made:
+                kit/ is what its pages are built from, pages/ a package each
   config/       config.json: store.py is the one place that knows the folder,
                 and a file of accessors per area
   setup_desktop/  Linux desktop entries, icons, autostart and shortcuts; its

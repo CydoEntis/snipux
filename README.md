@@ -62,8 +62,7 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Two shortcuts** — Ctrl+Alt+S to snip and Ctrl+Alt+R to record, on both
   platforms. Change either, or turn the second one off.
 - **Speaks your language** — English, Español, Português (Brasil), Deutsch,
-  Français, 日本語 and 简体中文: the system's, or pick one in Settings → Tray &
-  startup.
+  Français, 日本語 and 简体中文: the system's, or pick one in Settings → General.
 
 MIT licensed. Install it with the Windows installer, a `.deb`, an
 AppImage, or `pip install snipux` — see [Install](#install). What changed in
@@ -453,11 +452,11 @@ runs — including the one `packaging/install.sh` performs on every install —
 keep it instead of reverting to the default. `snipux --remove` deletes it along
 with everything else `--setup` wrote.
 
-Or set it from **tray → Settings…**, which records the combination you press
-rather than making you spell out any syntax, and warns you if GNOME already uses
-it. That warning only sees GNOME's own shortcuts — an application that grabs a
-key directly owns it just as effectively and can't be detected, so "No GNOME
-shortcut uses this" is not a promise the key is free.
+Or set it from **tray → Settings… → Shortcuts**, which records the combination
+you press rather than making you spell out any syntax, and warns you if GNOME or
+Hyprland already uses it. That warning only sees the desktop's own shortcuts — an
+application that grabs a key directly owns it just as effectively and can't be
+detected, so "No clash" is not a promise the key is free.
 
 #### The record shortcut
 
@@ -477,7 +476,7 @@ running, this or the snip shortcut stops it.
 | Record steps | none | `snipux --steps` |
 | Draw on screen | none | `snipux --draw` |
 
-Change it under **Record shortcut** in Settings, or turn it off with **Clear**
+Change it in **Settings → Shortcuts**, or turn it off with the **×** beside it
 — recording is still one click away on the overlay. From a terminal:
 
 ```sh
@@ -494,7 +493,7 @@ Omarchy's default bindings, or another GNOME shortcut. It says so and leaves
 that binding alone.
 
 **Upgrading from a version without it:** an update does not bind a new key on
-its own. Open Settings and press Save, or run `snipux --setup`, and the record
+its own. Run `snipux --setup`, or change a shortcut in Settings, and the record
 shortcut is bound from then on. On Windows it is registered the next time
 Snipux starts.
 
@@ -502,10 +501,10 @@ Snipux starts.
 
 A third shortcut, **Ctrl+Alt+H** by default, runs `snipux --history`: what you
 copied and saved lately, over the monitor you are on. Press it again to put it
-away. **Tray & startup** in Settings says whether it is the clothesline or the
+away. **Settings → General** says whether it is the clothesline or the
 stack, a strip the height of the screen. Copies are only ever in memory: quitting
-Snipux forgets them. It works like the record shortcut in every way above: it is under
-**Recents shortcut** in Settings, **Clear** turns it off, it is never bound
+Snipux forgets them. It works like the record shortcut in every way above: it is in
+**Settings → Shortcuts**, the **×** turns it off, it is never bound
 over a key something else holds, and an update does not bind it on its own.
 
 ```sh
@@ -562,7 +561,9 @@ again any time with **Show the tour** in the tray menu or in Settings.
 
 ### What happens after a snip
 
-Set per-capture from the chooser row, or as a default in Settings:
+Set per-capture from the chooser row, or as a default in **Settings →
+Screenshots**, where it is two choices: what happens after you select a region,
+and whether to finish with Copy or Save:
 
 | Destination | What it does |
 |-------------|--------------|
@@ -573,7 +574,7 @@ Set per-capture from the chooser row, or as a default in Settings:
 
 <p align="center">
   <img src="docs/screenshots/settings.png" width="640"
-       alt="The Settings window on its Capture page: the shortcut recorder set to Control+Alt+S, and the after-capture choices">
+       alt="The Settings window on its General page: a search box and six sections down the side, the startup switches, how recents are shown and the accent colour">
 </p>
 
 ### The review window

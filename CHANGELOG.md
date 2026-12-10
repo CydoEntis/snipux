@@ -9,7 +9,12 @@ use it; the commit history has the detail.
 
 - **Settings has been redesigned.** Six sections (General, Shortcuts,
   Screenshots, Recording, Markup, Privacy), a search box that finds any
-  setting, and no Save button: a change applies as you make it.
+  setting, and no Save button: a change applies as you make it. Each shortcut
+  says whether its keys are already taken, **After capture** is now two
+  choices (what happens, then Copy or Save), GIF is a **Format** of its own,
+  per-tool defaults are one table, and the Hide sensitive list is edited as
+  tags, with **Open file** for editing it as text. Under GNOME's own recorder
+  the Recording page now says WebM, which is what it writes.
 - **Callout.** Press on the thing to point at, drag to where the words should
   go, and type. The box opens where you let go, looks like a Text label, wraps
   its words and grows as you type, and its tail can point any way, any length.
@@ -30,7 +35,7 @@ use it; the commit history has the detail.
   `.deb` installs ffmpeg and tesseract along with itself.
 - **Snipux speaks your language.** Spanish, Brazilian Portuguese, German,
   French, Japanese and Simplified Chinese, as well as English. It follows the
-  system's language, or pick one in Settings → Tray & startup → Language; the
+  system's language, or pick one in Settings → General → Language; the
   change shows the next time Snipux starts.
 - Hold Shift while drawing for a straight line or arrow at 45° steps, or a
   square or circle.
@@ -38,8 +43,8 @@ use it; the commit history has the detail.
 - Shift+click with the eyedropper copies the colour as `rgb(…)`.
 - `snipux --grab shot.png` writes the whole desktop to a file, or to standard
   output with no file name.
-- Choose the colour and size of click rings in Settings → Saving.
-- **Shutter sound.** Turn it on in Settings → Capture to hear a camera click when
+- Choose the colour and size of click rings in Settings → Recording.
+- **Shutter sound.** Turn it on in Settings → Screenshots to hear a camera click when
   a snip is copied or saved. Off to begin with.
 - **Play part of a recording faster.** In the video editor, Shorten… (or `F`,
   once where it starts and once where it ends) plays that stretch 2× faster;
@@ -51,12 +56,12 @@ use it; the commit history has the detail.
   takes back a cut made with `X`, and Reset, too.
 - **Camera bubble.** Show yourself in a round bubble in the corner of a
   recording: pick a camera from the camera button on the recording bar, or in
-  Settings → Saving. Drag it where you want it, right-click it for its size.
+  Settings → Recording. Drag it where you want it, right-click it for its size.
   Off to begin with.
 - **Draw on screen.** Pick it from the tray to draw over everything on the
   screen with a pen, highlighter, arrow, box or ellipse, to point something out
   on a call or in a recording. Marks fade after a few seconds unless you turn
-  Fade off. Esc or Done when finished. Give it a shortcut in Settings → Capture.
+  Fade off. Esc or Done when finished. Give it a shortcut in Settings → Shortcuts.
 - **Hide sensitive in recordings.** The video editor's Hide sensitive button
   blacks out passwords, keys and card numbers for as long as they are on
   screen. Each box can be moved, retimed or deleted, and one Ctrl+Z takes them
