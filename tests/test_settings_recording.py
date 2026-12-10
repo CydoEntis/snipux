@@ -57,7 +57,7 @@ def test_the_defaults(page):
     assert built.capture.clicks.value() is True
     assert built.capture.keys.value() is False
     assert built.camera.camera.value() == ""
-    assert built.camera.size.value() == "medium"
+    assert built.camera.size.value() == "auto"
     assert built.camera.mirror.value() is True
 
 

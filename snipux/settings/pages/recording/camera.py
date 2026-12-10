@@ -17,7 +17,8 @@ class CameraGroup:
         chosen = setup_desktop.load_recording_camera(page.config_dir)
         self.camera = kit.Dropdown(_cameras(chosen), chosen, tr("Camera in recordings"))
         self.size = kit.Segmented(
-            [(size, label) for size, label, _diameter in tokens.CAMERA_BUBBLE_SIZES],
+            [("auto", tr("Auto"))]
+            + [(size, label) for size, label, _diameter in tokens.CAMERA_BUBBLE_SIZES],
             setup_desktop.load_camera_bubble_size(page.config_dir),
             tr("Camera size"),
         )
