@@ -28,3 +28,12 @@ TOOL_KEYS = {
     "pixelate": "X",
     tokens.SELECT_TOOL: tokens.SELECT_KEY,
 }
+
+# Every tool's letter, in the order the rail's buttons run, for the `?` hints.
+RAIL_KEYS = [
+    TOOL_KEYS[tool]
+    for tool in (
+        tokens.SELECT_TOOL, "pen", "highlighter", *tokens.FAMILIES["shapes"], "step",
+        "stamp", "text", "blur", "pixelate", "eraser",
+    )
+] + ["I"]

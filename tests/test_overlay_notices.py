@@ -245,8 +245,8 @@ class TestHintHUDComposition:
         text = "".join(label.text() for label in hud.findChildren(QLabel))
 
         assert text == (
-            "Esc discard ink · Enter copy & dismiss · "
-            "P H R O L A C S K T B E I pick a tool · drag any edge to re-frame · "
+            "Esc close · Enter finish · "
+            "V P H R O L A C N K T B X E I pick a tool · drag an edge to move or resize · "
             "arrows nudge · Alt+arrows resize"
             " — the ink stays where you put it"
         )
@@ -259,7 +259,7 @@ class TestHintHUDComposition:
         assert key_texts == [
             "Esc",
             "Enter",
-            "P H R O L A C S K T B E I",
+            "V P H R O L A C N K T B X E I",
             "arrows",
             "Alt+arrows",
         ]

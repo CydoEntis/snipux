@@ -9,6 +9,8 @@ from snipux.overlaychrome import HintHUD, Toast, CloseButton
 
 # How far the close button is from its monitor's corner.
 CLOSE_BUTTON_MARGIN = 16
+# Between the top bar and the hints under it.
+HUD_GAP = 8
 
 
 class Notices(OverlayPart):
@@ -26,8 +28,14 @@ class Notices(OverlayPart):
         self.close_button.hide()
 
     def place(self) -> None:
-        self.hud.setGeometry(0, 0, self.window.width(), design.tokens.Metric.HUD_H)
+        self.place_hud()
         self.place_close_button()
+
+    def place_hud(self) -> None:
+        """Along the top, or under the top bar while that is up."""
+        row = self.window.chooser.row
+        top = 0 if row.isHidden() else row.geometry().bottom() + HUD_GAP
+        self.hud.setGeometry(0, top, self.window.width(), design.tokens.Metric.HUD_H)
 
     def show(self) -> None:
         self.sync_hud()
@@ -44,6 +52,7 @@ class Notices(OverlayPart):
         desktop, which with a rightmost monitor mounted lower is in a gap
         nothing shows.
         """
+        self.place_hud()
         # `placement.bounds` already stops short of whatever the desktop
         # reserves along the monitor's top and right edges.
         bounds = self.window.placement.bounds()
@@ -79,6 +88,7 @@ class Notices(OverlayPart):
 
     def sync_hud(self) -> None:
         if self.hints_enabled and self.window.isVisible():
+            self.place_hud()
             self.hud.show()
             self.hud.raise_()
         else:
