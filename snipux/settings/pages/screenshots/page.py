@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from .... import setup_desktop
 from ....i18n import tr
+from ... import kit
 from ...page import Page
+from . import choices
 
 
 class ScreenshotsPage(Page):
@@ -20,4 +23,82 @@ class ScreenshotsPage(Page):
     )
 
     def build(self) -> None:
-        pass
+        step, finish = choices.read(
+            setup_desktop.load_after_capture(self.config_dir),
+            setup_desktop.load_instant_saves(self.config_dir),
+        )
+        self.section(tr("After you select a region"), self._build_steps(step),
+                     self._build_finishing(finish))
+        self.section(tr("Saving"), self._build_saving())
+        self._show_finish_row()
+
+    def _build_steps(self, step: str) -> kit.OptionList:
+        self.step = kit.OptionList(
+            [
+                (choices.FINISH, tr("Finish right away"),
+                 tr("No overlay, no toolbar. The snip goes straight out.")),
+                (choices.ANNOTATE, tr("Annotate first"),
+                 tr("The frozen frame stays up with the drawing tools on it.")),
+                (choices.REVIEW, tr("Open the review window"),
+                 tr("A separate window to look it over. It annotates too.")),
+            ],
+            step,
+            tr("After you select a region"),
+        )
+        self.step.changed.connect(self._choice_changed)
+        return self.step
+
+    def _build_finishing(self, finish: str) -> kit.Card:
+        self.finish = kit.Segmented(
+            [(choices.COPY, tr("Copy")), (choices.SAVE, tr("Save"))],
+            finish,
+            tr("Finish with"),
+        )
+        self.finish.changed.connect(self._choice_changed)
+        self.finish_row = kit.SettingRow(tr("Finish with"), "", self.finish)
+        self.shutter_sound = kit.ToggleRow(
+            tr("Shutter sound"),
+            tr("A camera click when a snip is copied or saved."),
+            setup_desktop.load_shutter_sound(self.config_dir),
+        )
+        self.bind(self.shutter_sound, "shutter_sound")
+        return kit.Card(self.finish_row, self.shutter_sound)
+
+    def _build_saving(self) -> kit.SavingBlock:
+        self.saving = kit.SavingBlock(
+            setup_desktop.load_save_folder(self.config_dir),
+            setup_desktop.load_filename_pattern(self.config_dir),
+            "png",
+            dialog_title=tr("Save snips to"),
+        )
+        self.bind_saving(self.saving, "save_folder", "filename_pattern")
+        return self.saving
+
+    def _show_finish_row(self) -> None:
+        step = self.step.value()
+        self.finish_row.setEnabled(step != choices.REVIEW)
+        self.finish_row.set_description({
+            choices.FINISH: tr("Where the snip goes the moment you let go."),
+            # Enter copies whichever button the bar shows.
+            choices.ANNOTATE: tr(
+                "The button waiting under your cursor when you're done. "
+                "Enter always copies."
+            ),
+            choices.REVIEW: tr("The review window has its own Copy and Save buttons."),
+        }[step])
+
+    def _choice_changed(self, _value: str) -> None:
+        self._show_finish_row()
+        step, finish = self.step.value(), self.finish.value()
+        # Before `after_capture`, so an instant snip taken between the two
+        # writes cannot end the old way.
+        if step == choices.FINISH and not self._save_instant_saves(finish == choices.SAVE):
+            return
+        after = choices.after_capture(step, finish)
+        if after != setup_desktop.load_after_capture(self.config_dir):
+            self.save("after_capture", after)
+
+    def _save_instant_saves(self, saves: bool) -> bool:
+        if saves == setup_desktop.load_instant_saves(self.config_dir):
+            return True
+        return self.save("instant_saves", saves)
