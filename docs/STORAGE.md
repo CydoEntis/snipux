@@ -70,10 +70,10 @@ once they pass 256 KB, both can contain paths with the user's name in them,
 and "Report a problem" offers the end of each. Nothing else is logged, and
 neither file ever leaves the machine unless the user posts that report.
 
-**Not stored anywhere:** the copy history -- the last 30 things snipux
+**Not stored anywhere:** the copy history -- the last 100 things snipux
 copied, and no more than 256 MB of pictures among them, oldest dropped
 first -- lives in memory only (`output.copy_history()`) and is gone when
-snipux quits. Where was clicked and which shortcuts were pressed during a
+snipux quits. The one exception is what the user pins (see Recents, below). Where was clicked and which shortcuts were pressed during a
 recording (`recording.taps.session_taps`) is kept the same way. That is deliberate: a copied snip can show a password or a
 private message, and saving every copy to disk without asking would keep it
 after the user thought it was gone.
@@ -151,9 +151,10 @@ written rather than removed so that it stays off. `load_record_shortcut()`
 returns `None` for off. `history_shortcut` is the same for the recents:
 `Control+Alt+H`, unless either of the others holds it.
 
-`snipux --remove` deletes `config.json`, the watermark copy and both logs,
-then the folder if nothing else is in it. `hide-list.txt` stays: the user wrote
-it. Snips and recordings are never touched.
+`snipux --remove` deletes `config.json`, `recents.json`, the watermark copy and
+both logs, then the folder if nothing else is in it. `hide-list.txt` stays (the
+user wrote it), and so do `pinned.json` and `pinned/` (the user asked for what
+is in them to be kept). Snips and recordings are never touched.
 
 ### Rules
 
@@ -191,14 +192,52 @@ it. Snips and recordings are never touched.
 4. Tests with `tmp_path` as `config_dir`: default, round trip, and a
    corrupt or wrong-typed value.
 
+## Recents
+
+Two files and a folder beside `config.json`. Each file is one JSON object,
+read and written with `config.json`'s rules: reading never raises, a write
+replaces the file whole, one that cannot be parsed is set aside. Both files are
+readable by the user alone.
+
+`recents.json` holds what a saved capture's file does not say, keyed by path:
+
+```json
+{"captures": {"/home/me/Pictures/a.png": {"window": "Firefox - Docs", "duration": ""}}}
+```
+
+`window` is the title of the window it was taken of, cut to 200 characters,
+and `duration` how long a recording runs (`0:42`). It only holds files that are
+on `recent_captures` or pinned; the rest are dropped at the next write. For
+something only copied, both are kept in memory with the copy and nowhere else.
+Window titles can be private, which is why no others are written.
+
+`pinned.json` is what the user pinned, which stays until unpinned:
+
+```json
+{"pins": [{"id": "9f...", "kind": "image", "at": "2026-01-02T12:00:00",
+           "file": "9f....png", "text": "", "window": "", "duration": "",
+           "width": 800, "height": 600}]}
+```
+
+`kind` is `path` (`file` is the user's own file, left where it is), `text`
+(the words are in `text`), `image` or `video`. For the last two `file` is a
+name inside `pinned/`, never a path: the picture or recording was only ever
+copied, so pinning it writes it there, the folder and the file readable by the
+user alone. Unpinning deletes that file and puts the capture back in memory.
+A pinned picture that is then saved becomes a `path` pin.
+
+Pressing Delete in Recents touches nothing for four seconds, while Undo is
+offered. Quitting inside them keeps the capture.
+
 ## Captures
 
 - Snips and recordings are the user's files. snipux creates the folder if it
   is missing and never deletes or rewrites a capture it did not just make,
   except "Open an image" saving back to the file the user opened.
 - Filenames come from the user's `strftime` pattern.
-- `recent_captures` stores paths only, newest first, capped. A path that no
-  longer exists is dropped when the tray menu is rebuilt.
+- `recent_captures` stores paths only, newest first, capped at 100, pinned
+  ones not counted. A path that no longer exists is dropped when the tray menu
+  is rebuilt.
 - Temporary files (OCR input, export intermediates) go in the system temp
   directory and are removed in a `finally`.
 - A downloaded update goes in a folder of its own there, `snipux-update-*`

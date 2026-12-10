@@ -25,7 +25,8 @@ def remove_own_files(config_dir: Path | None = None) -> None:
     By name, not the folder whole: a file somebody else put there is not
     ours to delete, and a snip or a recording never lives in it. Nor is the
     hide list: it is the one file in there the user wrote, at length, and an
-    uninstall is as often a reinstall. The two
+    uninstall is as often a reinstall. Nor what was
+    pinned in Recents, which may be the only copy of it. The two
     logs go last, since a note about anything failing before them is written
     to one.
     """
@@ -37,6 +38,8 @@ def remove_own_files(config_dir: Path | None = None) -> None:
         paths.append(kept / name)
     if forget_shortcut(config_dir):
         print(f"Removed {config_path(config_dir)}.")
+    # Not the pins: what the user pinned is kept, as their hide list is.
+    paths.append(folder / "recents.json")
     for path in [*paths, folder / "crash.log", folder / "snipux.log"]:
         try:
             path.unlink()

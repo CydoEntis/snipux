@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, QSizeF, Qt, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter
-from PySide6.QtWidgets import QSizePolicy, QWidget
+from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPainterPath
+from PySide6.QtWidgets import QWidget
 
-from ..design import tokens
 from ..winchrome import ui_font
-from .cardface import paint_play
+from .cardface import paint_duration, paint_play
 from .entries import Entry, is_recording, name_of, picture_of, thumbnail_of
+from .metrics import CARD_RADIUS, PICTURE_BG, TEXT_MUTED
 
 _PLAY_R = 40
 _NO_PICTURE = QSizeF(640, 360)
@@ -21,24 +21,28 @@ class BigPicture(QWidget):
 
     play_clicked = Signal()
 
-    def __init__(self, entry: Entry):
-        super().__init__()
+    def __init__(self, entry: Entry, duration: str = "", parent: QWidget | None = None):
+        super().__init__(parent)
         self._pressed = False
+        self._duration = duration
         self._plays = is_recording(entry)
         self._name = name_of(entry)
         self._image = thumbnail_of(entry) if self._plays else picture_of(entry)
-        policy = QSizePolicy.Policy.Expanding
-        self.setSizePolicy(policy, policy)
         if self._plays:
             self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def fitted(self, room: QSizeF) -> QSizeF:
+        """The size it is shown at in `room`. A recording fills it, as its
+        poster is smaller than it."""
+        size = self._natural_size()
+        if self._plays or size.width() > room.width() or size.height() > room.height():
+            size = size.scaled(room, Qt.AspectRatioMode.KeepAspectRatio)
+        return size
 
     def picture_rect(self) -> QRectF:
         """Where the picture is, in this widget's logical pixels."""
         room = QRectF(self.rect())
-        size = self._natural_size()
-        if self._plays or size.width() > room.width() or size.height() > room.height():
-            size = size.scaled(room.size(), Qt.AspectRatioMode.KeepAspectRatio)
-        rect = QRectF(room.topLeft(), size)
+        rect = QRectF(room.topLeft(), self.fitted(room.size()))
         rect.moveCenter(room.center())
         return rect
 
@@ -64,17 +68,18 @@ class BigPicture(QWidget):
             QPainter.RenderHint.Antialiasing | QPainter.RenderHint.SmoothPixmapTransform
         )
         rect = self.picture_rect()
-        painter.fillRect(rect, QColor(tokens.Win.WINDOW_BG))
+        corners = QPainterPath()
+        corners.addRoundedRect(rect, CARD_RADIUS, CARD_RADIUS)
+        painter.setClipPath(corners)
+        painter.fillRect(rect, QColor(PICTURE_BG))
         if self._image is not None:
             painter.drawImage(rect, self._image)
         else:
             painter.setFont(ui_font(13.0, 500))
-            painter.setPen(QColor(tokens.Win.TEXT_MUTED))
+            painter.setPen(QColor(TEXT_MUTED))
             below = rect.adjusted(0, rect.height() * 0.6, 0, 0)
             painter.drawText(below, Qt.AlignmentFlag.AlignCenter, self._name)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QColor(tokens.Win.IMAGE_BORDER))
-        painter.drawRect(rect)
         if self._plays:
             paint_play(painter, rect.center(), _PLAY_R)
+            paint_duration(painter, rect, self._duration)
         painter.end()

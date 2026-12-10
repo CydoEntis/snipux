@@ -64,7 +64,9 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Recent copies in the tray: the last copies, in memory only
 - [x] `done` Recents as the clothesline or as a stack the height of the screen
 - [x] `done` Clothesline: copies and saves hung over the monitor in use, to look
-      at, copy again, edit, pin, save or delete (click the tray icon)
+      at, copy again, edit, float on screen, save or delete (click the tray icon)
+- [x] `dev` Recents grid view with filters, the last 100 captures, pinning one to
+      keep it, and undo after deleting
 - [x] `done` Edit an image or a recording from the tray
 - [x] `done` One editor window over every open screenshot and recording, with
       open and recent files as thumbnails beside it (#107): `snipux FILE` by

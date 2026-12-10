@@ -1,4 +1,4 @@
-"""The two ways to show recents, each with a small drawing of itself."""
+"""The ways to show recents, each with a small drawing of itself."""
 
 from __future__ import annotations
 
@@ -22,6 +22,7 @@ _HUNG = (
 )
 _LINE_W = 284
 _HOT = 2
+_GRID_GAP, _GRID_H = 9, 31
 
 
 def recents_cards(chosen: str) -> kit.PictureCards:
@@ -31,6 +32,8 @@ def recents_cards(chosen: str) -> kit.PictureCards:
              tr("Hung on a line across the monitor you're on."), draw_clothesline),
             ("stack", tr("Stack"),
              tr("A full-height strip down the side your tray is on."), draw_stack),
+            ("grid", tr("Grid"),
+             tr("Everything at once, by day, with filters."), draw_grid),
         ],
         chosen,
         tr("Show recents as"),
@@ -56,6 +59,15 @@ def draw_stack(painter: QPainter, rect: QRectF) -> None:
     painter.fillRect(QRectF(strip.left(), strip.top(), 1, strip.height()), QColor(_STRIP_EDGE))
     for index in range(3):
         _shot(painter, QRectF(strip.left() + 9, 9 + index * 29, _STRIP_W - 18, 22), index == 0)
+
+
+def draw_grid(painter: QPainter, rect: QRectF) -> None:
+    wide = (rect.width() - 4 * _GRID_GAP) / 3
+    for index in range(6):
+        row, column = divmod(index, 3)
+        left = rect.left() + _GRID_GAP + column * (wide + _GRID_GAP)
+        top = rect.top() + 16 + row * (_GRID_H + _GRID_GAP)
+        _shot(painter, QRectF(left, top, wide, _GRID_H), index == 0)
 
 
 def _shot(painter: QPainter, box: QRectF, hot: bool) -> None:

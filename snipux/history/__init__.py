@@ -1,5 +1,6 @@
 """What snipux recently copied and saved, put up over the monitor in use to look
-at, copy again, edit, pin or throw away: on the clothesline, or in the stack.
+at, copy again, edit, pin or throw away: on the clothesline, in the grid, or in
+the stack.
 
 Opened by clicking the tray icon (and from the tray menu, since GNOME's
 indicator passes no clicks on). Views only: what is asked of something
@@ -11,7 +12,8 @@ a list of its own.
 """
 
 from .actions import Action
-from .entries import Entry, is_recording, picture_of, when
+from .entries import Entry, file_of, is_recording, picture_of, taken_at, when
+from .catalog import Catalog
 from .overlay import RecentsOverlay
 from .search import WordIndex
 from .thumbnails import (
@@ -25,6 +27,7 @@ __all__ = [
     "VIDEO_SUFFIXES",
     "Action",
     "Entry",
+    "Catalog",
     "RecentsOverlay",
     "ThumbnailWarmup",
     "WordIndex",
@@ -32,5 +35,7 @@ __all__ = [
     "picture_of",
     "remember_thumbnail",
     "saved_thumbnail",
+    "taken_at",
+    "file_of",
     "when",
 ]

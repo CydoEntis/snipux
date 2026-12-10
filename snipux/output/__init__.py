@@ -23,8 +23,12 @@ from .files import (
     display_path,
     on_white,
     save_image,
+    write_image,
 )
 from .history import (
+    PinnedCopy,
+    describe_copy,
+    restore_copy,
     CopiedItem,
     _copy_history,
     clear_copy_history,

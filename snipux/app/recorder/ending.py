@@ -72,6 +72,8 @@ class Ending:
             # it reports its own toast and finished bar.
             if stopped and after != "gif":
                 landed = self._land(active.path, after, reason)
+                if landed is not None:
+                    self._lander.describe(landed, elapsed)
             self._live.report_warning()
         finally:
             # Only now: nothing this same call graph could still reach may

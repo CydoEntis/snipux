@@ -6,6 +6,8 @@ is the one to replace in a test.
 """
 
 from ..config import (
+    load_capture_details,
+    save_capture_detail,
     BAR_ON_OTHER_MONITOR,
     BAR_ON_OWN_MONITOR,
     BarPosition,

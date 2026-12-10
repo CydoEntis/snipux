@@ -14,6 +14,7 @@ from .camera import (
     save_camera_mirror,
     save_recording_camera,
 )
+from .captures import CaptureDetail, load_capture_details, save_capture_detail
 from .capture import (
     load_after_capture,
     load_copy_on_save,

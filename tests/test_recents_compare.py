@@ -41,7 +41,7 @@ def put_up():
 
 def picking(overlay, *entries) -> None:
     for entry in entries:
-        overlay._pick(entry)
+        overlay.toggle_pick(entry)
 
 
 class TestTheButton:
@@ -61,9 +61,9 @@ class TestTheButton:
         words = copied("text", "words")
         overlay = put_up([copied("image", make_image()), words], [clip])
 
-        picking(overlay, *overlay._entries)
+        picking(overlay, *overlay.browsing.all)
 
-        assert len(overlay._picked.entries) == 1
+        assert len(overlay.making.picked.entries) == 1
         assert not overlay.bar.compare_button.isVisible()
 
 
@@ -83,7 +83,7 @@ class TestComparing:
         page = comparing.comparing
         found = page.found
 
-        assert comparing.is_comparing
+        assert comparing.making.is_comparing
         assert found.older is BEFORE and found.newer is AFTER
         assert found.differences.boxes == [padded(50, 40, 30, 20), padded(300, 200, 30, 20)]
         assert page.said.text() == "2 changes"
@@ -115,18 +115,18 @@ class TestComparing:
         for key in (Qt.Key.Key_Delete, Qt.Key.Key_Right, Qt.Key.Key_Insert, Qt.Key.Key_A):
             QTest.keyClick(comparing, key)
 
-        assert asked == [] and comparing.is_comparing
+        assert asked == [] and comparing.making.is_comparing
 
     def test_escape_goes_back_to_picking(self, comparing):
         QTest.keyClick(comparing, Qt.Key.Key_Escape)
 
-        assert comparing.isVisible() and not comparing.is_comparing
-        assert len(comparing._picked.entries) == 2
+        assert comparing.isVisible() and not comparing.making.is_comparing
+        assert len(comparing.making.picked.entries) == 2
 
     def test_one_that_goes_meanwhile_ends_it(self, comparing):
-        comparing.refresh([comparing._entries[0]], [])
+        comparing.refresh([comparing.browsing.all[0]], [])
 
-        assert not comparing.is_comparing
+        assert not comparing.making.is_comparing
 
     def test_identical_ones(self, put_up):
         entries = [copied("image", BEFORE, 1), copied("image", BEFORE.copy(), 2)]
@@ -164,19 +164,19 @@ class TestComparing:
     def test_a_file_that_is_gone_goes_back(self, put_up, tmp_path):
         path = saved(tmp_path / "a.png")
         overlay = put_up([copied("image", make_image())], [path])
-        picking(overlay, *overlay._entries)
+        picking(overlay, *overlay.browsing.all)
         path.unlink()
 
         overlay.bar.compare_button.click()
 
-        until(lambda: not overlay.is_comparing)
+        until(lambda: not overlay.making.is_comparing)
         assert overlay.comparing.found is None
 
     def test_a_saved_one_is_read_from_its_file(self, put_up, tmp_path):
         path = saved(tmp_path / "a.png", minutes=1)
         newer = with_rects(make_image(), (10, 10, 40, 40), colour="#ffffff")
         overlay = put_up([copied("image", newer, 2)], [path])
-        picking(overlay, *overlay._entries)
+        picking(overlay, *overlay.browsing.all)
 
         overlay.bar.compare_button.click()
         until(lambda: overlay.comparing.found is not None)

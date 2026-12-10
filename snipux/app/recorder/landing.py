@@ -97,6 +97,12 @@ class RecordingLander:
         self.say_saved(destination, reason)
         return destination
 
+    def describe(self, landed: Path, elapsed: str) -> None:
+        """What Recents shows of it besides its file."""
+        self._saves.describe(
+            landed, window=self._saves.recording_window, duration=elapsed
+        )
+
     def say_saved(self, destination: Path, reason: str | None) -> None:
         """Unless the result card is about to say so. Why it ended is said
         either way."""

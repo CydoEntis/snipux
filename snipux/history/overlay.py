@@ -1,44 +1,48 @@
-"""The recents' window: all of them, or one looked at."""
+"""The recents' window: it holds one view of them, the preview over it, and
+what floats on both."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Mapping
 
 import shiboken6
 from PySide6.QtCore import QRect, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QKeySequence, QMouseEvent, QPainter, QRegion
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QRegion
 from PySide6.QtWidgets import QStackedLayout, QWidget
 
 from .. import output, platform
 from ..i18n import tr
-from .actions import Action
-from .combining import CombinePage, Picked, PickedBar
-from .comparing import ComparePage
+from . import keys
+from .actions import Action, actions_for
+from .browsing import Browsing
+from .card import Context
+from .chrome import Chrome
 from .dragging import drag_out
-from .entries import Entry, file_of, is_recording, newest_first
-from .line import Line
-from .metrics import EMPTY, READING, SCRIM, SCRIM_ALPHA
-from .poster import Posters
+from .entries import Entry, is_recording
+from .grid import Grid
+from .loading import Thumbnails
+from .making import Making
+from .metrics import PREVIEW_ALPHA, SCRIM
 from .rail import Rail
-from .search import SearchBox, WordIndex, matching
+from .search import WordIndex
 from .showing import is_left_of, room_on, screen_in_use, show_over
 from .stack import Stack
 from .viewer import Viewer
+from .views import VIEWS, other_view
 
-_STEPS = {
-    Qt.Key.Key_Left: -1, Qt.Key.Key_Up: -1, Qt.Key.Key_Right: 1, Qt.Key.Key_Down: 1,
-}
-_RAILS: dict[str, type[Rail]] = {"clothesline": Line, "stack": Stack}
-_DELETING_KEYS = (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)
+_UNDO_MS = 4000
 
 
 class RecentsOverlay(QWidget):
-    """Closes on Escape, on a click beside the cards, or when another window
-    takes the keyboard. `style` is one of `tokens.RECENTS_STYLES`."""
+    """Closes on Escape, its x, a click beside the cards, or when another
+    window takes the keyboard. `style` is one of `tokens.RECENTS_STYLES`: the
+    view it opens in."""
 
     acted = Signal(object, object)      # an Action, an Entry
     joined = Signal(object, QImage)     # Action.COPY or Action.EDIT
     compared = Signal(object, QImage)   # Action.COPY or Action.EDIT
+    undo_asked = Signal()
 
     def __init__(
         self,
@@ -46,232 +50,283 @@ class RecentsOverlay(QWidget):
         saved: list[Path],
         style: str = "clothesline",
         words: WordIndex | None = None,
+        *,
+        pinned: list[Entry] | None = None,
+        details: Mapping[Path, tuple[str, str]] | None = None,
     ):
         super().__init__(None, Qt.WindowType.Tool
                          | Qt.WindowType.FramelessWindowHint
                          | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setWindowTitle(tr("Snipux history"))
         # Before the native window exists. Only where a desktop would
         # otherwise grow it into place over what it covers.
         platform.current.skip_map_animation(self)
-        # All there are, and those of them that are shown.
-        self._all: list[Entry] = []
-        self._entries: list[Entry] = []
-        self._picked = Picked()
         # Only close on losing the keyboard once it has actually been here:
         # the deactivation before the first activation is the tray's own, not
         # the user leaving.
         self._was_active = False
         self._is_aside = False
-        self._words = words or WordIndex(None, self)
-        self._words.changed.connect(self._on_words)
-        self._build(_RAILS[style](self))
-        self.refresh(copied, saved)
+        self.view = self._opened_as = style
+        # Where a stack goes, once that is known: logical, in this window.
+        self._stack_area: tuple[QRect, bool] | None = None
+        self.browsing = Browsing(words or WordIndex(None, self), self)
+        self.browsing.changed.connect(self._on_searched)
+        self._build()
+        self.refresh(copied, saved, pinned, details)
 
-    def _build(self, rail: Rail) -> None:
-        self.rail = rail
-        self.rail.opened.connect(self.look_at)
-        self.rail.acted.connect(self.acted)
-        self.rail.dragged.connect(self._drag_out)
-        self.rail.picked.connect(self._pick)
-        self.search = SearchBox(self)
-        self.search.wanted.connect(self._on_search)
+    def _build(self) -> None:
+        self.thumbnails = Thumbnails(self)
+        self.thumbnails.ready.connect(self._on_thumbnail)
+        self.thumbnails.timed.connect(self._on_timed)
+        self.chrome = Chrome(self)
+        self.search, self.bar = self.chrome.search, self.chrome.bar
+        self.topbar, self.toast = self.chrome.topbar, self.chrome.toast
+        self.search.wanted.connect(self.browsing.search)
         self.search.left.connect(self._to_the_cards)
-        self.bar = PickedBar(self)
-        self.bar.joining.connect(self._join)
-        self.bar.comparing.connect(self._compare)
-        self.bar.cleared.connect(self._clear_picked)
-        self.rail.carry(self.search, self.bar)
+        self.topbar.view_chosen.connect(self.show_view)
+        self.topbar.close_asked.connect(self.close)
+        self.toast.undo_asked.connect(self.undo_asked)
+        self._pages = QStackedLayout(self)
+        self.rail = self._make_view(self.view)
+        self._pages.addWidget(self.rail)
+        self.making = Making(self._pages, self.bar, self)
+        self.making.changed.connect(self._show_picked)
+        self.making.switched.connect(self._on_page)
+        self.combining, self.comparing = self.making.combining, self.making.comparing
+        self.combining.acted.connect(self.joined)
+        self.comparing.acted.connect(self.compared)
         self.viewer = Viewer(self)
         self.viewer.acted.connect(self.acted)
-        self.viewer.stepped.connect(self._step)
-        self.combining = CombinePage(self)
-        self.combining.acted.connect(self.joined)
-        self.combining.left.connect(self.back)
-        self.comparing = ComparePage(self)
-        self.comparing.acted.connect(self.compared)
-        self.comparing.left.connect(self.back)
-        self._stack = QStackedLayout(self)
-        self._stack.addWidget(self.rail)
-        self._stack.addWidget(self.viewer)
-        self._stack.addWidget(self.combining)
-        self._stack.addWidget(self.comparing)
-        self._posters = Posters(self)
-        self._posters.made.connect(self._show_poster)
+        self.viewer.stepped.connect(self.step)
+        self.viewer.closed.connect(self.back)
+        self.chrome.attach(self.rail, self.view)
 
-    # -- what there is -----------------------------------------------------
+    # -- the view ----------------------------------------------------------
 
-    def refresh(self, copied: list[output.CopiedItem], saved: list[Path]) -> None:
-        place = self._place()
-        self._all = newest_first(copied, saved)
-        self._picked.keep_only(self._all)
-        self._show_matching(falls=True)
-        self._show_picked()
-        if place is not None:
-            self._after_looking_at(place)
-        if self.isVisible():
-            self._want_posters()
+    def _make_view(self, view: str) -> Rail:
+        context = Context(self.browsing.catalog, self.thumbnails, platform.current.can_pin())
+        rail = VIEWS[view](context, self)
+        rail.opened.connect(self.look_at)
+        rail.clicked.connect(self._on_card_clicked)
+        rail.acted.connect(self.acted)
+        rail.dragged.connect(self._drag_out)
+        rail.picked.connect(self.toggle_pick)
+        rail.scrolled.connect(self._show_count)
+        if isinstance(rail, Grid):
+            rail.filtered.connect(self._on_searched)
+        return rail
 
-    def _after_looking_at(self, place: int) -> None:
-        """What was being looked at may be gone: then it is the next one along."""
-        if not self._entries:
-            self.back()
-        elif self.viewer.entry not in self._entries:
-            self.look_at(self._entries[min(place, len(self._entries) - 1)])
-        else:
-            self.look_at(self.viewer.entry)
+    def switch_view(self) -> None:
+        self.show_view(other_view(self.view, self._opened_as))
 
-    # -- searching ---------------------------------------------------------
-
-    def _show_matching(self, *, falls: bool) -> None:
-        wanted = self.search.text()
-        self._entries = matching(self._all, wanted, self._words.words_of)
-        self.rail.empty = self._said_of_nothing(wanted)
-        self.rail.hang(self._entries, falls=falls)
-
-    def _said_of_nothing(self, wanted: str) -> str:
-        if not wanted.strip():
-            return EMPTY
-        if self._words.is_reading:
-            return READING
-        return tr("Nothing has “{wanted}” in it.", wanted=wanted.strip())
-
-    def _on_search(self, wanted: str) -> None:
-        if wanted.strip():
-            self._words.read(self._all)
-        self._show_matching(falls=False)
-
-    def _on_words(self) -> None:
-        if self.search.text().strip():
-            self._show_matching(falls=False)
-
-    def _to_the_cards(self) -> None:
-        self.setFocus()
-        self.rail.step(0)
-
-    # -- joining some ------------------------------------------------------
-
-    def _pick(self, entry: Entry) -> None:
-        self._picked.toggle(entry)
-        self._show_picked()
-
-    def _clear_picked(self) -> None:
-        self._picked.clear()
-        self._show_picked()
-
-    def _show_picked(self) -> None:
-        picks = self._picked.entries
-        self.rail.show_picked(picks)
-        self.bar.show_count(len(picks))
-        self.rail.place_carried()
-        if (self.is_combining and len(picks) < 2) or (self.is_comparing and len(picks) != 2):
-            self.back()
-
-    def _join(self) -> None:
-        if self.combining.show_joined(self._picked.entries):
-            self._stack.setCurrentWidget(self.combining)
-            self.setFocus()
-            self.update()
-
-    @property
-    def is_combining(self) -> bool:
-        return self._stack.currentWidget() is self.combining
-
-    # -- comparing two -----------------------------------------------------
-
-    def _compare(self) -> None:
-        if len(self._picked.entries) != 2:
+    def show_view(self, view: str) -> None:
+        """In place: the same search, the same one selected."""
+        if view == self.view:
             return
-        self.comparing.compare(self._picked.entries)
-        self._stack.setCurrentWidget(self.comparing)
+        old, selected = self.rail, self.rail.selected
+        self.view = view
+        self.rail = self._make_view(view)
+        self.rail.selected = selected
+        self._pages.insertWidget(0, self.rail)
+        self._pages.setCurrentIndex(0)
+        self.rail.setGeometry(self.rect())
+        # Before the old one goes: a stack holds the search box.
+        self.chrome.attach(self.rail, view)
+        self._pages.removeWidget(old)
+        old.hide()
+        old.deleteLater()
+        self._place_stack()
+        self._show_matching(falls=False)
+        self.chrome.place()
+        self.viewer.raise_()
+        self.rail.reveal_selected()
         self.setFocus()
         self.update()
 
-    @property
-    def is_comparing(self) -> bool:
-        return self._stack.currentWidget() is self.comparing
+    def _place_stack(self) -> None:
+        if isinstance(self.rail, Stack) and self._stack_area is not None:
+            area, on_left = self._stack_area
+            self.rail.keep_to(area, on_left=on_left)
 
-    @property
-    def _is_making(self) -> bool:
-        """Showing what several of them make, where keys for one mean nothing."""
-        return self.is_combining or self.is_comparing
+    # -- what there is -----------------------------------------------------
 
-    # -- posters -----------------------------------------------------------
+    def refresh(
+        self,
+        copied: list[output.CopiedItem],
+        saved: list[Path],
+        pinned: list[Entry] | None = None,
+        details: Mapping[Path, tuple[str, str]] | None = None,
+    ) -> None:
+        place = self._place()
+        self.browsing.fill(copied, saved, pinned or [], details or {})
+        self.making.keep_only(self.browsing.all)
+        self._show_matching(falls=True)
+        if place is not None:
+            self._after_looking_at(place)
 
-    def _want_posters(self) -> None:
-        self._posters.make([file_of(entry) for entry in self._entries if is_recording(entry)])
-
-    def _show_poster(self) -> None:
-        self.rail.hang(self._entries, falls=False)
-        if self.is_looking:
+    def _after_looking_at(self, place: int) -> None:
+        """What was being looked at may be gone: then it is the next one along."""
+        shown = self.rail.entries
+        if not shown:
+            self.back()
+        elif self.viewer.entry not in shown:
+            self.look_at(shown[min(place, len(shown) - 1)])
+        else:
             self.look_at(self.viewer.entry)
+
+    def _show_matching(self, *, falls: bool) -> None:
+        found = self.browsing.found()
+        if isinstance(self.rail, Grid):
+            self.rail.chips.show_counts(self.browsing.counts(found))
+            found = self.browsing.filtered(found, self.rail.chips.filter)
+        self.rail.empty = self.browsing.said_of_nothing()
+        self.rail.hang(found, falls=falls)
+        self.rail.update()
+        self._show_count()
+
+    def _on_searched(self) -> None:
+        self._show_matching(falls=False)
+
+    def _show_count(self) -> None:
+        if hasattr(self, "rail"):
+            self.topbar.show_count(self.rail.count_text())
+
+    def _to_the_cards(self) -> None:
+        """Done typing: the first of what was found has the keys."""
+        self.setFocus()
+        if self.rail.cards:
+            self.rail.select(self.rail.cards[0].entry)
+
+    def select(self, entry: Entry) -> None:
+        self.rail.select(entry)
+
+    def say(self, text: str, *, undo: bool = False) -> None:
+        self.toast.say(text, undo_ms=_UNDO_MS if undo else 0)
+
+    def _on_thumbnail(self) -> None:
+        self.rail.repaint_cards()
+        if self.is_looking and is_recording(self.viewer.entry):
+            self.look_at(self.viewer.entry)
+
+    def _on_timed(self, path: Path, milliseconds: int) -> None:
+        self.browsing.catalog.note_duration(path, milliseconds)
+        self.rail.repaint_cards()
+
+    # -- picking some ------------------------------------------------------
+
+    def toggle_pick(self, entry: Entry) -> None:
+        self.making.toggle(entry)
+
+    def pick_current(self) -> None:
+        entry = self._current()
+        if entry is not None and self.is_browsing:
+            self.making.toggle(entry)
+
+    def _show_picked(self) -> None:
+        picks = self.making.picked.entries
+        self.rail.show_picked(picks)
+        self.chrome.show_picked(len(picks))
+
+    def _on_card_clicked(self, _entry: Entry) -> None:
+        self.setFocus()
+        if self.making.picked.entries:
+            self.making.clear()
+
+    def _on_page(self) -> None:
+        self.chrome.show(not self.making.is_up)
+        self.setFocus()
+        self.update()
 
     # -- looking at one ----------------------------------------------------
 
     @property
     def is_looking(self) -> bool:
-        return self._stack.currentWidget() is self.viewer
+        return not self.viewer.isHidden()
+
+    @property
+    def is_browsing(self) -> bool:
+        """The cards are what is in front."""
+        return not self.is_looking and not self.making.is_up
 
     def look_at(self, entry: Entry) -> None:
-        place = self._entries.index(entry)
+        shown = self.rail.entries
+        place = shown.index(entry)
+        self.rail.select(entry)
+        self.viewer.setGeometry(self.rect())
         self.viewer.look_at(
-            entry,
-            before=place > 0,
-            after=place < len(self._entries) - 1,
-            can_pin=platform.current.can_pin(),
+            entry, self.browsing.catalog,
+            before=place > 0, after=place < len(shown) - 1,
+            can_float=platform.current.can_pin(),
         )
-        self._stack.setCurrentWidget(self.viewer)
+        self.setFocus()
+
+    def toggle_preview(self) -> None:
+        if self.is_looking:
+            self.back()
+        elif self._current() is not None:
+            self.look_at(self._current())
+
+    def back(self) -> None:
+        if self.is_looking:
+            self.viewer.hide()
+        elif self.making.is_up:
+            self.making.back()
         self.setFocus()
         self.update()
 
-    def back(self) -> None:
-        self.comparing.stop()
-        self._stack.setCurrentWidget(self.rail)
-        self.update()
-        if self.viewer.entry is not None:
-            self.rail.hold(self.viewer.entry)
-
     def _place(self) -> int | None:
-        if not self.is_looking or self.viewer.entry not in self._entries:
+        if not self.is_looking or self.viewer.entry not in self.rail.entries:
             return None
-        return self._entries.index(self.viewer.entry)
+        return self.rail.entries.index(self.viewer.entry)
 
-    def _step(self, by: int) -> None:
-        place = self._place()
-        if self._is_making:
+    # -- the keys' doings --------------------------------------------------
+
+    def step(self, by: int) -> None:
+        if self.making.is_up:
             return
+        place = self._place()
         if place is None:
             self.rail.step(by)
-        elif 0 <= place + by < len(self._entries):
-            self.look_at(self._entries[place + by])
+        elif 0 <= place + by < len(self.rail.entries):
+            self.look_at(self.rail.entries[place + by])
+
+    def step_row(self, by: int) -> None:
+        if self.is_browsing:
+            self.rail.step_row(by)
+        else:
+            self.step(by)
 
     def _current(self) -> Entry | None:
-        if self._is_making:
+        if self.making.is_up:
             return None
         return self.viewer.entry if self.is_looking else self.rail.current()
 
-    def _is_on_rail(self) -> bool:
-        return self._stack.currentWidget() is self.rail
-
-    def _pick_current(self) -> None:
+    def act(self, action: Action) -> None:
+        """Ask for `action` on the one selected, if it can be done with it."""
         entry = self._current()
-        if entry is not None and self._is_on_rail():
-            self._pick(entry)
-
-    def _copy(self) -> None:
-        if self.is_combining:
-            self.combining.copy()
-        elif self.is_comparing:
-            self.comparing.copy()
-        else:
-            self._act(Action.COPY)
-
-    def _act(self, action: Action) -> None:
-        entry = self._current()
-        if entry is not None:
+        if entry is not None and action in actions_for(entry, can_float=platform.current.can_pin()):
             self.acted.emit(action, entry)
+
+    def copy(self) -> None:
+        if self.making.is_up:
+            self.making.copy()
+        else:
+            self.act(Action.COPY)
+
+    def leave(self) -> None:
+        """One step back: the preview, the picks, the search, then all of it."""
+        if self.is_looking or self.making.is_up:
+            self.back()
+        elif self.making.picked.entries:
+            self.making.clear()
+        elif self.search.text():
+            self.search.clear()
+            self.setFocus()
+        else:
+            self.close()
 
     # -- dragging one out --------------------------------------------------
 
@@ -292,6 +347,7 @@ class RecentsOverlay(QWidget):
         # mouse on all of them, and it cannot be empty.
         self._is_aside = aside
         self.rail.setVisible(not aside)
+        self.chrome.show(not aside)
         if aside:
             self.setMask(QRegion(0, 0, 1, 1))
         else:
@@ -304,12 +360,13 @@ class RecentsOverlay(QWidget):
         """`tray` is where the tray icon is, where that is known. Logical,
         virtual-desktop coordinates."""
         screen = screen_in_use()
-        if isinstance(self.rail, Stack) and screen is not None:
-            self.rail.keep_to(room_on(screen), on_left=is_left_of(tray, screen.geometry()))
+        if screen is not None:
+            self._stack_area = (room_on(screen), is_left_of(tray, screen.geometry()))
+        self._place_stack()
         self.rail.drop_in()
         show_over(self, screen)
-        self.rail.step(0)
-        self._want_posters()
+        self.setFocus()
+        self.rail.reveal_selected()
 
     def is_gone(self) -> bool:
         """Whether Qt has deleted it. For whoever keeps it to ask when
@@ -321,31 +378,15 @@ class RecentsOverlay(QWidget):
         """
         return not shiboken6.isValid(self)
 
-    def _leave(self) -> None:
-        if self.is_looking or self._is_making:
-            self.back()
-        elif self._picked.entries:
-            self._clear_picked()
-        else:
-            self.close()
-
     # -- events ------------------------------------------------------------
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
-        if event.key() == Qt.Key.Key_Escape:
-            self._leave()
-        elif event.key() in _STEPS:
-            self._step(_STEPS[event.key()])
-        elif event.key() in _DELETING_KEYS:
-            self._act(Action.DELETE)
-        elif event.key() == Qt.Key.Key_Insert:
-            self._pick_current()
-        elif event.matches(QKeySequence.StandardKey.Copy):
-            self._copy()
-        elif self._is_on_rail() and _is_typing(event):
-            self.search.begin(event.text())
-        else:
+        if not keys.pressed(self, event):
             super().keyPressEvent(event)
+
+    def focusNextPrevChild(self, forward: bool) -> bool:
+        self.step(1 if forward else -1)
+        return True
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         event.accept()
@@ -354,7 +395,14 @@ class RecentsOverlay(QWidget):
         # On the release: a press that closed this would leave its release to
         # whatever is underneath.
         event.accept()
-        self._leave()
+        self.leave()
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._pages.setGeometry(self.rect())
+        self.viewer.setGeometry(self.rect())
+        self.chrome.place()
+        self._show_count()
 
     def changeEvent(self, event) -> None:
         if event.type() == event.Type.ActivationChange:
@@ -369,8 +417,8 @@ class RecentsOverlay(QWidget):
             # The drag is from this window, and would be left with none.
             event.ignore()
             return
-        self._posters.stop()
-        self._words.stop()
+        self.thumbnails.stop()
+        self.browsing.stop()
         self.comparing.stop()
         super().closeEvent(event)
 
@@ -385,11 +433,4 @@ class RecentsOverlay(QWidget):
     def _darkness(self) -> float:
         if self._is_aside:
             return 0.0
-        return SCRIM_ALPHA if not self._is_on_rail() else self.rail.SCRIM_ALPHA
-
-
-def _is_typing(event: QKeyEvent) -> bool:
-    held = event.modifiers() & ~(
-        Qt.KeyboardModifier.ShiftModifier | Qt.KeyboardModifier.KeypadModifier
-    )
-    return not held and event.text().isprintable() and bool(event.text().strip())
+        return PREVIEW_ALPHA if self.making.is_up else self.rail.SCRIM_ALPHA

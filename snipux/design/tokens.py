@@ -597,6 +597,8 @@ RECENTS_STYLES = [
      tr("Hung on a line across the monitor you are on.")),
     ("stack", tr("Stack"),
      tr("In a strip the height of the screen, down the side your tray is on.")),
+    ("grid", tr("Grid"),
+     tr("All of them at once, by day.")),
 ]
 
 TRAY_TOGGLES = [

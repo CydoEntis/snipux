@@ -25,6 +25,7 @@ from app_support import (
     make_transport_state,
     qapp,
 )
+from snipux.app.recents import deleting
 from snipux import history, output, platform, setup_desktop
 from snipux.capture import BackendRegistry
 from snipux.design import tokens
@@ -234,7 +235,9 @@ class TestAppControllerClothesline:
         overlay.acted.emit(Action.COPY, path)
 
         assert qapp.clipboard().image().pixel(0, 0) == 0xFF00FF00
-        assert not overlay.isVisible()
+        assert overlay.isVisible() and overlay.toast.text == "Copied again"
+        # The file and the copy of it are one capture.
+        assert len(overlay.rail.cards) == 1
 
     def test_copying_a_saved_recording_copies_the_file(self, controller, monkeypatch, tmp_path):
         path = tmp_path / "clip.mp4"
@@ -257,8 +260,9 @@ class TestAppControllerClothesline:
         output.copy_text_to_clipboard("later")
         card = self._open(controller).rail.cards[1]
 
-        card.copy_button.show()
-        QTest.mouseClick(card.copy_button, Qt.MouseButton.LeftButton)
+        button = card.buttons[Action.COPY]
+        card.pill.show()
+        QTest.mouseClick(button, Qt.MouseButton.LeftButton)
         qapp.processEvents()
 
         assert qapp.clipboard().text() == "wanted"
@@ -300,8 +304,8 @@ class TestAppControllerClothesline:
         assert page.document_path is None
         controller.editors.window.close()
 
-    def test_pinning_keeps_it_on_the_screen(self, controller, tmp_path):
-        self._open(controller).acted.emit(Action.PIN, self._saved(tmp_path))
+    def test_floating_keeps_it_on_the_screen(self, controller, tmp_path):
+        self._open(controller).acted.emit(Action.FLOAT, self._saved(tmp_path))
 
         (pin,) = controller.pins.windows
         pin.close()
@@ -316,34 +320,99 @@ class TestAppControllerClothesline:
             QApplication.processEvents()
 
         assert controller.saves.existing()[0] in self._hung(overlay)
-        assert overlay.isVisible() and said[-1].startswith("Saved to")
+        assert overlay.isVisible() and overlay.toast.text.startswith("Saved to")
+        assert len(overlay.rail.cards) == 1
 
-    def test_deleting_a_copy_takes_it_off(self, controller):
+    @pytest.fixture
+    def trashed(self, monkeypatch):
+        trashed = []
+        monkeypatch.setattr(
+            QFile, "moveToTrash", lambda name: (trashed.append(name) or True, "")
+        )
+        return trashed
+
+    def _time_is_up(self, qapp, monkeypatch):
+        QTest.qWait(80)
+        qapp.processEvents()
+
+    @pytest.fixture
+    def short_undo(self, monkeypatch):
+        monkeypatch.setattr(deleting, "UNDO_MS", 20)
+
+    def test_deleting_a_copy_takes_it_off_and_then_forgets_it(
+        self, controller, qapp, monkeypatch, short_undo
+    ):
         output.copy_text_to_clipboard("kept")
         output.copy_text_to_clipboard("gone")
         overlay = self._open(controller)
 
         overlay.acted.emit(Action.DELETE, output.copy_history()[0])
 
-        assert [item.value for item in output.copy_history()] == ["kept"]
         assert len(overlay.rail.cards) == 1 and overlay.isVisible()
+        assert overlay.toast.text == "Deleted"
+        assert len(output.copy_history()) == 2
+        self._time_is_up(qapp, monkeypatch)
+        assert [item.value for item in output.copy_history()] == ["kept"]
 
-    def test_deleting_a_saved_file_puts_it_in_the_trash(self, controller, monkeypatch, tmp_path):
+    def test_a_deleted_file_is_not_touched_while_it_can_be_had_back(
+        self, controller, trashed, tmp_path
+    ):
         path = self._saved(tmp_path)
         controller.saves.add(path)
-        trashed = []
-        monkeypatch.setattr(
-            QFile, "moveToTrash", lambda name: (trashed.append(name) or True, "")
-        )
         overlay = self._open(controller)
 
         overlay.acted.emit(Action.DELETE, path)
+        assert overlay.rail.cards == []
+        overlay.close()
+
+        assert trashed == [] and path.exists()
+        assert controller.saves.existing() == [path]
+
+    def test_undo_brings_it_back_and_nothing_is_ever_trashed(
+        self, controller, qapp, monkeypatch, short_undo, trashed, tmp_path
+    ):
+        path = self._saved(tmp_path)
+        controller.saves.add(path)
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.DELETE, path)
+        overlay.toast.undo_button.click()
+        self._time_is_up(qapp, monkeypatch)
+
+        assert trashed == [] and self._hung(overlay) == [path]
+        assert overlay.toast.text == "Restored" and overlay.rail.selected == path
+
+    def test_deleting_a_saved_file_puts_it_in_the_trash(
+        self, controller, qapp, monkeypatch, short_undo, trashed, tmp_path
+    ):
+        path = self._saved(tmp_path)
+        controller.saves.add(path)
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.DELETE, path)
+        # Closing does not cut the time short, or drop what was asked.
+        overlay.close()
+        self._time_is_up(qapp, monkeypatch)
 
         assert trashed == [str(path)]
-        assert controller.saves.existing() == [] and overlay.rail.cards == []
+        assert controller.saves.existing() == []
+
+    def test_the_copy_of_a_deleted_file_goes_with_it(
+        self, controller, qapp, monkeypatch, short_undo, trashed, tmp_path
+    ):
+        path = self._saved(tmp_path)
+        controller.saves.add(path)
+        output.copy_image_to_clipboard(make_image(), saved_as=path)
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.DELETE, path)
+        assert overlay.rail.cards == []
+        self._time_is_up(qapp, monkeypatch)
+
+        assert overlay.rail.cards == [] and output.copy_history() == []
 
     def test_a_file_the_trash_will_not_have_is_left_where_it_is(
-        self, controller, said, monkeypatch, tmp_path
+        self, controller, said, qapp, monkeypatch, short_undo, tmp_path
     ):
         path = self._saved(tmp_path)
         controller.saves.add(path)
@@ -351,9 +420,40 @@ class TestAppControllerClothesline:
         overlay = self._open(controller)
 
         overlay.acted.emit(Action.DELETE, path)
+        self._time_is_up(qapp, monkeypatch)
 
         assert path.exists() and self._hung(overlay) == [path]
         assert said == ["Could not move snip.png to the trash."]
+
+    def test_pinning_a_copy_keeps_it_there_once(self, controller):
+        output.copy_text_to_clipboard("kept")
+        overlay = self._open(controller)
+
+        overlay.acted.emit(Action.PIN, output.copy_history()[0])
+
+        (entry,) = self._hung(overlay)
+        assert entry.value == "kept" and entry.pin_id
+        assert overlay.toast.text.startswith("Pinned")
+        overlay.acted.emit(Action.COPY, entry)
+        assert self._hung(overlay) == [entry]
+        overlay.acted.emit(Action.PIN, entry)
+        assert overlay.toast.text == "Unpinned"
+        (back,) = self._hung(overlay)
+        assert back.value == "kept" and not back.pin_id
+
+    def test_saving_a_pinned_picture_keeps_the_file_pinned(self, controller, tmp_path):
+        setup_desktop.save_save_folder(tmp_path)
+        output.copy_image_to_clipboard(make_image())
+        overlay = self._open(controller)
+        overlay.acted.emit(Action.PIN, output.copy_history()[0])
+
+        overlay.acted.emit(Action.SAVE, self._hung(overlay)[0])
+        while output.saves_in_flight():
+            QApplication.processEvents()
+
+        (path,) = controller.saves.existing()
+        assert self._hung(overlay) == [path]
+        assert controller.history.overlay.browsing.catalog.is_pinned(path)
 
     def test_show_in_folder_opens_the_folder(self, controller, monkeypatch, tmp_path):
         opened = []

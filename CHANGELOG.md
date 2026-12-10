@@ -7,6 +7,20 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Recents has been redesigned.** Bigger cards that say which window each was
+  taken of, with a search box, a count and a view switch at the top. A click
+  selects a card and a double-click or `Space` previews it. `Enter` copies,
+  `Ctrl+S` saves, `E` edits, `P` pins, `Delete` deletes and `G` switches views.
+  Copying leaves Recents open. Ctrl+click picks cards to join or compare.
+- **Recents has a new Grid view**: everything at once, under Today, Yesterday
+  and earlier, with filters for screenshots, recordings and pinned.
+- **Recents keeps the last 100 captures** instead of 20. Copies that were never
+  saved are still held in memory only, up to 256 MB of pictures.
+- **Pin now keeps a capture in Recents** until you unpin it, even after a
+  restart; pinning something you only copied saves a private copy of it for
+  that. Keeping a snip on top of your screen is now **Float on screen**.
+- **Deleting in Recents can be undone** for a few seconds, and nothing is
+  removed until they are up.
 - **The screen you snip on has been redesigned.** A small bar at the top picks
   screenshot or video and what to capture; delay, **After selecting** and Hide
   sensitive are in its dropdown. A choice of what happens after selecting is

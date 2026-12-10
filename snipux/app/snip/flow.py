@@ -183,6 +183,7 @@ class SnipFlow:
     def _on_recording_requested(self, *request) -> bool:
         # One may have come up over this overlay since it opened.
         self._captured.make_way()
+        self._captured.note_recording(self._overlay.window)
         return self._recording.request(*request)
 
     def _on_activated(self, overlay: OverlayWindow) -> None:

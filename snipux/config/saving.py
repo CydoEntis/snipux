@@ -7,6 +7,7 @@ from pathlib import Path
 
 from ..design import tokens
 from . import store
+from .pins import pinned_paths
 
 
 def default_save_folder() -> Path:
@@ -103,7 +104,21 @@ def save_recording_filename_pattern(
 
 # How many saved files are kept on record. The tray menu lists fewer
 # (`tokens.TRAY_SAVES`), so that it does not turn into a file manager.
-RECENT_CAPTURES_MAX = 20
+RECENT_CAPTURES_MAX = 100
+
+
+def _capped(paths: list[Path], config_dir: Path | None) -> list[Path]:
+    """The newest `RECENT_CAPTURES_MAX`, not counting pinned ones, which are
+    kept whatever their age."""
+    pinned = pinned_paths(config_dir)
+    kept, room = [], RECENT_CAPTURES_MAX
+    for path in paths:
+        if path in pinned:
+            kept.append(path)
+        elif room:
+            kept.append(path)
+            room -= 1
+    return kept
 
 
 def load_recent_captures(config_dir: Path | None = None) -> list[Path]:
@@ -128,15 +143,14 @@ def load_recent_captures(config_dir: Path | None = None) -> list[Path]:
     if not isinstance(stored, list):
         return []
     paths = [Path(entry) for entry in stored if isinstance(entry, str) and entry]
-    return paths[:RECENT_CAPTURES_MAX]
+    return _capped(paths, config_dir)
 
 
 def save_recent_captures(paths: list[Path], config_dir: Path | None = None) -> bool:
-    """Replace the whole Recent list with `paths`, newest first, capped at
-    `RECENT_CAPTURES_MAX` -- what `AppController._rebuild_recent_menu`
-    writes back once it has dropped any entry whose file is gone.
+    """Replace the whole Recent list with `paths`, newest first, capped --
+    what is written back once any entry whose file is gone has been dropped.
     """
-    stored = [str(path) for path in paths[:RECENT_CAPTURES_MAX]]
+    stored = [str(path) for path in _capped(paths, config_dir)]
     return store.write("recent_captures", stored, config_dir)
 
 

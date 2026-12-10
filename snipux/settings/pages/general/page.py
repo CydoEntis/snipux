@@ -22,7 +22,7 @@ class GeneralPage(Page):
         tr("Recent saves in the tray menu"),
         tr("Copied and Saved notifications"),
         tr("Check for updates automatically"),
-        tr("Recents: clothesline or stack"),
+        tr("Recents: clothesline, stack or grid"),
         tr("Accent colour"),
         tr("Language"),
     )

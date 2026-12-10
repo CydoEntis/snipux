@@ -18,6 +18,7 @@ from snipux.design import tokens
 from snipux.i18n import tr
 
 _THUMBNAIL = 48
+_WARMED = 12
 
 
 def _menu_thumbnail(image: QImage) -> QIcon:
@@ -101,7 +102,9 @@ class RecentSavesMenu(QObject):
         rows. Called once by the process that becomes resident, after the
         tray icon is up. The rebuild that follows is not left to the menu's
         `aboutToShow`, which GNOME's indicator may never send."""
-        warmup = history.ThumbnailWarmup(self._saves.existing())
+        # The menu's rows and the newest few of Recents; the rest are read as
+        # Recents shows them.
+        warmup = history.ThumbnailWarmup(self._saves.existing()[:_WARMED])
         warmup.finished.connect(self.rebuild)
         # Held: the signal is delivered through this object.
         self._thumbnail_warmup = warmup

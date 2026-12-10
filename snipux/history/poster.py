@@ -17,6 +17,8 @@ class Posters(QObject):
 
     # One has landed in the thumbnail cache.
     made = Signal()
+    # A recording's path, and how long it runs in milliseconds.
+    timed = Signal(object, int)
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -64,6 +66,8 @@ class Posters(QObject):
     def _on_status(self, status) -> None:
         # A paused player delivers the frame it is at, and only that.
         if status == self._loaded:
+            if self._path is not None and self._player.duration() > 0:
+                self.timed.emit(self._path, self._player.duration())
             self._player.pause()
 
     def _on_error(self, *_why) -> None:

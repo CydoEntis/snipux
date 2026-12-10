@@ -97,7 +97,7 @@ class TestTheCards:
         overlay, _asked = put_up([*copies(1, 3000, 40), *copies(1, 40, 3000)])
 
         for card in overlay.rail.cards:
-            assert card.face.size.width() <= card.width()
+            assert card.thumb_rect().width() <= card.width()
             assert card.height() < 300
         assert not overlay.grab().isNull()
 
@@ -136,8 +136,8 @@ class TestTheCards:
         items = copies(2)
         overlay, asked = put_up(items)
 
-        overlay.rail.cards[1].copy_button.click()
-        overlay.rail.cards[0].delete_button.click()
+        overlay.rail.cards[1].buttons[Action.COPY].click()
+        overlay.rail.cards[0].buttons[Action.DELETE].click()
 
         assert asked == [(Action.COPY, items[1]), (Action.DELETE, items[0])]
 
@@ -148,11 +148,15 @@ class TestTheCards:
 
 
 class TestClicks:
-    def test_one_on_a_card_looks_at_it(self, put_up):
+    def test_one_on_a_card_selects_it_and_two_look_at_it(self, put_up):
         items = copies(2)
         overlay, _asked = put_up(items)
+        card = overlay.rail.cards[1]
+        at = card.card_rect().center().toPoint()
 
-        QTest.mouseClick(overlay.rail.cards[1], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=at)
+        assert overlay.rail.selected is items[1] and not overlay.is_looking
+        QTest.mouseDClick(card, Qt.MouseButton.LeftButton, pos=at)
 
         assert overlay.is_looking and overlay.viewer.entry is items[1]
 

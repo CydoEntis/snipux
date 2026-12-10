@@ -503,9 +503,10 @@ Snipux starts.
 
 A third shortcut, **Ctrl+Alt+H** by default, runs `snipux --history`: what you
 copied and saved lately, over the monitor you are on. Press it again to put it
-away. **Settings → General** says whether it is the clothesline or the
-stack, a strip the height of the screen. Copies are only ever in memory: quitting
-Snipux forgets them. It works like the record shortcut in every way above: it is in
+away. **Settings → General** says whether it opens as the clothesline, the
+stack (a strip the height of the screen) or the grid; `G` switches to the grid
+and back. Copies are only ever in memory, so quitting Snipux forgets them,
+except the ones you pin. It works like the record shortcut in every way above: it is in
 **Settings → Shortcuts**, the **×** turns it off, it is never bound
 over a key something else holds, and an update does not bind it on its own.
 
@@ -800,7 +801,7 @@ before adding the log.
 | `snipux --snip` | Ask the running instance to start a capture, starting one first if needed. This is what the shortcut runs |
 | `snipux --record` | The same, with the overlay already switched to Record. This is what the record shortcut runs |
 | `snipux --settings` | Open Settings — the way in on a machine with no tray icon |
-| `snipux --history` | Show what you recently copied and saved, as the clothesline or the stack, or put it away. This is what the recents shortcut runs |
+| `snipux --history` | Show what you recently copied and saved, as the clothesline, the stack or the grid, or put it away. This is what the recents shortcut runs |
 | `snipux --copy-text` | Copy text, or a QR code, from anywhere on the screen |
 | `snipux --measure` | Measure something on the screen |
 | `snipux --steps` | Start recording steps, or take one while they are being recorded |

@@ -37,6 +37,22 @@ class Picking(OverlayPart):
         # is the focused window, and asking could only ever find that.
         self.active_window = self.provider.active_window()
 
+    def window_name(self) -> str:
+        """The title of the window the selection is of: the one under its
+        middle, or the one the user was in where it takes in a whole monitor.
+        Empty where this desktop cannot say."""
+        rect = self.window.selection.rect
+        if rect is None:
+            return ""
+        desk = self.window.desk
+        taken = desk.to_absolute_rect(QRectF(rect))
+        monitor = desk.monitor_containing(taken.center())
+        if monitor is not None and taken.contains(monitor.adjusted(1, 1, -1, -1)):
+            found = self.active_window
+        else:
+            found = self.provider.window_named_at(taken.center())
+        return found[0] if found else ""
+
     def armed(self) -> bool:
         return self.window_armed or self.monitor_armed
 

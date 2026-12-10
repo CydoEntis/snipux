@@ -19,10 +19,10 @@ VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 # Path -> (the file's mtime when the thumbnail was made, the thumbnail),
 # least recently used first. Bounded: a session runs for days, and one entry
-# per save ever made is ~1 MB each that nothing would ever ask for again. The
-# Recent list is twenty long (`setup_desktop.RECENT_CAPTURES_MAX`); the slack
-# is for files edited in place and copied ones.
-_THUMBNAIL_CACHE_MAX = 32
+# per save ever made is ~1 MB each that nothing would ever ask for again.
+# Fewer than the Recent list is long: Recents asks only for what it paints,
+# and reads one again if it has been dropped.
+_THUMBNAIL_CACHE_MAX = 64
 _thumbnails: OrderedDict[Path, tuple[int, QImage | None]] = OrderedDict()
 # `ThumbnailWarmup` fills the cache from its own thread.
 _thumbnails_lock = threading.Lock()
@@ -45,6 +45,17 @@ def saved_thumbnail(path: Path) -> QImage | None:
     thumbnail = _read_thumbnail(path)
     _cache_thumbnail(path, stamp, thumbnail)
     return thumbnail
+
+
+def cached_thumbnail(path: Path) -> QImage | None:
+    """`saved_thumbnail`'s answer if it already has one, without reading."""
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    with _thumbnails_lock:
+        cached = _thumbnails.get(path)
+    return cached[1] if cached is not None and cached[0] == stamp else None
 
 
 def remember_thumbnail(path: Path, image: QImage) -> None:

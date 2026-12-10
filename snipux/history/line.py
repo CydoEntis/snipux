@@ -2,54 +2,57 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, Qt
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import QPointF, Qt
+from PySide6.QtGui import QColor, QPainter, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
-from ..design import tokens
+from ..i18n import tr
 from ..winchrome import ui_font
+from .buttons import round_button
+from .card import Context, card_height
 from .dropping import Dropping
 from .entries import Entry
 from .falling import Falling
+from .glide import Glide
 from .hungcard import HungCard
+from .linemetrics import metrics_for
 from .metrics import (
-    EDGE,
-    GAP,
-    HINT,
-    PEG_H,
-    PICTURE_FRACTION,
-    PICTURE_MAX_H,
-    PICTURE_MIN_H,
-    SCRIM_ALPHA,
-    SEARCH_H,
-    SEARCH_TOP,
-    SEARCH_W,
+    ARROW, ARROW_EDGE, CARD_BELOW_ROPE, PEG_ABOVE, PEG_DROP, PEG_DROPS, SCRIM_ALPHA,
+    TEXT_QUIET,
 )
 from .rail import Rail
-from .rope import Rope
+from .rope import paint_rope
 from .sway import Sway
 
-_NOTE_H = 40
 # Degrees. Much more and a wide card's corners swing out of its widget.
-_PUT_UP, _PULLED = 1.8, 1.3
+_PUT_UP, _PULLED = 1.2, 0.8
+_NOTCH = 120        # one click of a wheel, in eighths of a degree
 
 
 class Line(Rail):
-    """Cards along a rope, which stays put while they are pulled along it."""
+    """Cards along a rope, moved along a whole card at a time."""
 
     SCRIM_ALPHA = SCRIM_ALPHA
 
-    def __init__(self, parent: QWidget):
-        super().__init__(parent)
+    def __init__(self, context: Context, parent: QWidget):
+        super().__init__(context, parent)
+        # Which card is at the left.
+        self.first = 0
+        self._turned = 0
         self._sway = Sway(self)
         self._sway.swung.connect(self._swing)
         self._dropping = Dropping(self)
         self._dropping.moved.connect(self._arrange)
+        self._glide = Glide(self)
+        self._glide.moved.connect(self._arrange)
         self._falling = Falling(self)
+        self.left_arrow = round_button("left", tr("Earlier"), self)
+        self.left_arrow.clicked.connect(self._on_left)
+        self.right_arrow = round_button("right", tr("More"), self)
+        self.right_arrow.clicked.connect(self._on_right)
 
     def _make_card(self, entry: Entry, place: int) -> HungCard:
-        tall = round(self.height() * PICTURE_FRACTION)
-        return HungCard(entry, place, min(PICTURE_MAX_H, max(PICTURE_MIN_H, tall)), self)
+        return HungCard(entry, self.context, place, metrics_for(self.size()).card, self)
 
     def hang(self, entries: list[Entry], *, falls: bool = True) -> None:
         if falls and self.isVisible() and not self._dropping.is_running():
@@ -57,46 +60,94 @@ class Line(Rail):
                 if card.entry not in entries:
                     self._falling.let_go(card)
         super().hang(entries, falls=falls)
+        self.scroll_to(self.first, glide=False)
         self._falling.raise_()
-        self.place_carried()
 
-    def _search_rect(self) -> QRect:
-        wide = min(SEARCH_W, self.width() - 2 * EDGE)
-        return QRect((self.width() - wide) // 2, SEARCH_TOP, wide, SEARCH_H)
-
-    def _bar_bottom(self) -> int:
-        return self.height() - 2 * _NOTE_H - _NOTE_H // 2
+    def count_text(self) -> str:
+        if not self.cards:
+            return super().count_text()
+        last = min(len(self.cards), self.first + self._in_view())
+        return tr(
+            "{first}–{last} of {total}",
+            first=self.first + 1, last=last, total=len(self.cards),
+        )
 
     # -- along the rope ----------------------------------------------------
 
-    def _length(self) -> int:
-        return sum(card.width() + GAP for card in self.cards) - GAP
+    def _in_view(self) -> int:
+        return metrics_for(self.size()).in_view(self.width())
+
+    def _last_first(self) -> int:
+        return max(0, len(self.cards) - self._in_view())
+
+    def scroll_to(self, first: int, *, glide: bool = True) -> None:
+        """So that card `first` is at the left, or as near as the end allows."""
+        was = self.first
+        self.first = max(0, min(first, self._last_first()))
+        there = self.first * metrics_for(self.size()).step
+        if glide and self.isVisible():
+            self._glide.to(there)
+        else:
+            self._glide.jump(there)
+        if self.first != was and self.isVisible():
+            self._sway.start(-_PULLED if self.first > was else _PULLED)
+        self._place_arrows()
+        self.scrolled.emit()
+
+    def _reveal(self, card: HungCard) -> None:
+        place = self.cards.index(card)
+        if place < self.first:
+            self.scroll_to(place)
+        elif place >= self.first + self._in_view():
+            self.scroll_to(place - self._in_view() + 1)
+
+    def _pegs(self) -> list[QPointF]:
+        """Where each peg meets the rope, in this widget."""
+        at = metrics_for(self.size())
+        left = at.lead + at.card / 2 - self._glide.at
+        return [
+            QPointF(left + n * at.step, at.top + PEG_DROP + PEG_DROPS[n % len(PEG_DROPS)])
+            for n in range(len(self.cards))
+        ]
 
     def _arrange(self) -> None:
-        rope = Rope(self.size())
-        x = max(EDGE, (self.width() - self._length()) // 2) - self._offset
-        for place, card in enumerate(self.cards):
-            # The rope runs through the top third of the peg.
-            y = rope.y_at(x + card.pegged_at) - PEG_H / 3
-            card.move(x, round(y - (y + card.height()) * self._dropping.up(place)))
-            x += card.width() + GAP
+        for place, (card, peg) in enumerate(zip(self.cards, self._pegs())):
+            y = peg.y() + CARD_BELOW_ROPE - PEG_ABOVE
+            y -= (y + card.height()) * self._dropping.up(place)
+            card.move(round(peg.x() - card.width() / 2), round(y))
         self.update()
 
-    def _furthest(self) -> int:
-        return max(0, self._length() + 2 * EDGE - self.width())
+    def _place_arrows(self) -> None:
+        at = metrics_for(self.size())
+        middle = at.top + PEG_DROP + CARD_BELOW_ROPE + card_height(at.card) // 2
+        self.left_arrow.move(ARROW_EDGE, middle - ARROW // 2)
+        self.right_arrow.move(self.width() - ARROW_EDGE - ARROW, middle - ARROW // 2)
+        self.left_arrow.setVisible(self.first > 0)
+        self.right_arrow.setVisible(self.first < self._last_first())
+        self.left_arrow.raise_()
+        self.right_arrow.raise_()
 
-    def _out_of_view(self, card: HungCard) -> int:
-        left, right = card.x() - EDGE, card.x() + card.width() + EDGE
-        return min(left, 0) or max(right - self.width(), 0)
+    def _on_left(self) -> None:
+        self.scroll_to(self.first - self._in_view())
 
-    def _on_pulled(self, by: int) -> None:
-        self._sway.start(-_PULLED if by > 0 else _PULLED)
+    def _on_right(self) -> None:
+        self.scroll_to(self.first + self._in_view())
 
     def _swing(self, degrees: float) -> None:
         for card in self.cards:
             card.set_swing(degrees)
 
     # -- events ------------------------------------------------------------
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        turned = event.angleDelta()
+        # Added up, so that a touchpad's small steps move it a card per notch.
+        self._turned += turned.y() or turned.x()
+        cards = int(self._turned / _NOTCH)
+        if cards:
+            self._turned -= cards * _NOTCH
+            self.scroll_to(self.first - cards)
+        event.accept()
 
     def showEvent(self, event) -> None:
         super().showEvent(event)
@@ -106,26 +157,28 @@ class Line(Rail):
         self._dropping.start()
 
     def resizeEvent(self, event) -> None:
-        self._falling.resize(self.size())
         super().resizeEvent(event)
+        self._falling.resize(self.size())
+        # Their size follows this one's.
+        self.hang(self.entries, falls=False)
+        self.reveal_selected()
 
     def hideEvent(self, event) -> None:
         super().hideEvent(event)
         self._sway.stop()
         self._dropping.stop()
         self._falling.stop()
-        self._arrange()
+        self.scroll_to(self.first, glide=False)
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        rope = Rope(self.size())
-        rope.paint(painter)
-        painter.setPen(QColor(tokens.Win.TEXT_SECONDARY))
-        painter.setFont(ui_font(13.0, 500))
-        middle = Qt.AlignmentFlag.AlignCenter
+        at = metrics_for(self.size())
+        paint_rope(painter, self._pegs(), self.width(), at.top)
         if not self.cards:
-            below = round(rope.lowest) + _NOTE_H
-            painter.drawText(0, below, self.width(), _NOTE_H, middle, self.empty)
-        painter.drawText(0, self.height() - 2 * _NOTE_H, self.width(), _NOTE_H, middle, HINT)
+            painter.setPen(QColor(TEXT_QUIET))
+            painter.setFont(ui_font(14.0, 500))
+            below = at.top + 90
+            painter.drawText(0, below, self.width(), 40, Qt.AlignmentFlag.AlignCenter, self.empty)
         painter.end()
+
