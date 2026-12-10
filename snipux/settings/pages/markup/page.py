@@ -19,3 +19,4 @@ class MarkupPage(Page):
         self.annotation = annotation.AnnotationGroup(self)
         self.tool_defaults = tooldefaults.ToolDefaultsGroup(self)
         self.watermark = watermark.WatermarkGroup(self)
+        self.annotation.ink_changed.connect(self.tool_defaults.follow_ink)
