@@ -30,6 +30,10 @@ class RecordingBackend(ABC):
     # two-argument `start()` it already has and simply never reads this.
     audio_source: str = AUDIO_OFF
 
+    # The kind of file this one writes, for Settings to say before there is
+    # a recording to look at.
+    extension: str = "mp4"
+
     def set_audio_source(self, source: str) -> None:
         self.audio_source = source
 

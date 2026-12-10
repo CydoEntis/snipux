@@ -232,6 +232,11 @@ class LinuxPlatform(OverOtherPrograms, Platform):
         `GnomeScreencastBackend` passes straight through."""
         return True
 
+    def recording_extension(self) -> str:
+        """GNOME Shell writes WebM, so which recorder will run decides it."""
+        available = self.build_recording_registry().available()
+        return available[0].extension if available else "mp4"
+
     def build_capture_registry(self) -> BackendRegistry:
         return capture.build_linux_registry()
 

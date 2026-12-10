@@ -51,7 +51,7 @@ def test_the_defaults(page):
     built = page()
 
     assert built.finish.after.value() == "instant"
-    assert built.finish.format.value() == "mp4"
+    assert built.finish.format.value() == "video"
     assert built.capture.frame_rate.value() == 30
     assert built.capture.cursor.value() is True
     assert built.capture.clicks.value() is True
@@ -84,11 +84,19 @@ class TestWhenARecordingFinishes:
         built = page()
 
         built.finish.format.buttons["gif"].click()
-        built.finish.format.buttons["mp4"].click()
+        built.finish.format.buttons["video"].click()
 
         assert setup_desktop.load_recording_after(tmp_path) == "open"
         assert built.finish.after.value() == "open"
         assert built.saving.preview.text().endswith(".mp4")
+
+    def test_a_recorder_that_writes_webm_is_said_to(self, page, monkeypatch):
+        monkeypatch.setattr(platform.current, "recording_extension", lambda: "webm")
+
+        built = page()
+
+        assert built.finish.format.buttons["video"].text() == "WebM"
+        assert built.saving.preview.text().endswith(".webm")
 
     def test_another_destination_leaves_gif(self, page, tmp_path):
         setup_desktop.save_recording_after("gif", tmp_path)
@@ -99,7 +107,7 @@ class TestWhenARecordingFinishes:
         built.finish.after.buttons["instant"].click()
 
         assert setup_desktop.load_recording_after(tmp_path) == "instant"
-        assert built.finish.format.value() == "mp4"
+        assert built.finish.format.value() == "video"
         assert built.saving.preview.text().endswith(".mp4")
 
     def test_clicking_save_while_gif_keeps_gif(self, page, tmp_path):

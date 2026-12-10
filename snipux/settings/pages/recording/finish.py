@@ -9,30 +9,34 @@ from __future__ import annotations
 
 from typing import Callable
 
-from .... import setup_desktop
+from .... import platform, setup_desktop
 from ....i18n import tr
 from ... import kit
 
 _NAME = "recording_after"
+_VIDEO_NAMES = {"mp4": "MP4", "webm": "WebM"}
 
 
 class FinishGroup:
-    """`on_extension` is told "mp4" or "gif" when the format changes."""
+    """`on_extension` is told the new kind of file when the format changes."""
 
     def __init__(self, page, on_extension: Callable[[str], None]):
         self._page = page
         self._on_extension = on_extension
         stored = setup_desktop.load_recording_after(page.config_dir)
         gif = stored == "gif"
-        # What MP4 goes back to after a visit to GIF.
+        self._video = platform.current.recording_extension()
+        # What video goes back to after a visit to GIF.
         self._video_after = "save" if gif else stored
         self.after = kit.OptionList(
             _destinations(), self._video_after, tr("When a recording finishes")
         )
         self.format = kit.Segmented(
-            [("mp4", "MP4"), ("gif", "GIF")], "gif" if gif else "mp4", tr("Format")
+            [("video", _VIDEO_NAMES.get(self._video, self._video)), ("gif", "GIF")],
+            "gif" if gif else "video",
+            tr("Format"),
         )
-        self.format_row = kit.SettingRow(tr("Format"), _format_note(gif), self.format)
+        self.format_row = kit.SettingRow(tr("Format"), self._format_note(), self.format)
         self.after.changed.connect(self._after_chosen)
         self.format.changed.connect(self._format_chosen)
         page.section(
@@ -41,11 +45,11 @@ class FinishGroup:
 
     @property
     def extension(self) -> str:
-        return self.format.value()
+        return "gif" if self.format.value() == "gif" else self._video
 
     def _after_chosen(self, after: str) -> None:
         self._video_after = after
-        self.format.set_value("mp4")
+        self.format.set_value("video")
         self._show_format()
         self._page.save(_NAME, after)
 
@@ -56,8 +60,17 @@ class FinishGroup:
         self._page.save(_NAME, "gif" if gif else self._video_after)
 
     def _show_format(self) -> None:
-        self.format_row.set_description(_format_note(self.extension == "gif"))
+        self.format_row.set_description(self._format_note())
         self._on_extension(self.extension)
+
+    def _format_note(self) -> str:
+        if self.extension == "gif":
+            return tr(
+                "Silent and loops. Gets big past about 10 seconds. Always saved to the folder."
+            )
+        if self.extension == "webm":
+            return tr("Small files with sound. Plays in any browser.")
+        return tr("Small files with sound. Plays anywhere.")
 
 
 def _destinations() -> list[tuple[str, str, str]]:
@@ -70,8 +83,3 @@ def _destinations() -> list[tuple[str, str, str]]:
          tr("Play it back, cut the dead air off either end, export.")),
     ]
 
-
-def _format_note(gif: bool) -> str:
-    if gif:
-        return tr("Silent and loops. Gets big past about 10 seconds. Always saved to the folder.")
-    return tr("Small files with sound. Plays anywhere.")

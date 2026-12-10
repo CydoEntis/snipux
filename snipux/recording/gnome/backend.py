@@ -77,6 +77,9 @@ class GnomeScreencastBackend(RecordingBackend):
     # subprocess reasoning holds: nothing in it belongs to a thread.
     stops_off_thread = True
 
+    # Shell picks the container whatever the path asks for.
+    extension = "webm"
+
     def name(self) -> str:
         return "gnome-screencast"
 

@@ -85,6 +85,7 @@ i18n.set_language(i18n.ENGLISH)
 from snipux import ffmpeg
 from snipux.config import store as config_store
 from snipux.marks import session_styles
+from snipux import platform as snipux_platform
 from snipux.platform import Platform, linux, packages, tesseract_ocr
 
 
@@ -137,6 +138,24 @@ def _no_desktop_programs():
         yield
     finally:
         shutil.which = real_which
+
+
+@pytest.fixture(autouse=True)
+def _no_recorder_probe():
+    """Settings asks which recorder would run, to name the file it writes,
+    which on Linux means asking GNOME Shell over D-Bus. Restored by hand for
+    the reason `_no_desktop_programs` gives.
+    """
+    kind = type(snipux_platform.current)
+    real = kind.__dict__.get("recording_extension")
+    kind.recording_extension = lambda self: "mp4"
+    try:
+        yield
+    finally:
+        if real is None:
+            del kind.recording_extension
+        else:
+            kind.recording_extension = real
 
 
 @pytest.fixture(autouse=True)

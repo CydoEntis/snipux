@@ -20,7 +20,7 @@ class RecordingPage(Page):
     search = (
         tr("When a recording finishes"),
         tr("Trim editor"),
-        tr("Format: MP4 or GIF"),
+        tr("Format: video or GIF"),
         tr("Frame rate"),
         tr("Show the cursor"),
         tr("Record clicks"),

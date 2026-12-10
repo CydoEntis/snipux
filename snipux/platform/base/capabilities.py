@@ -169,6 +169,10 @@ class Capabilities(ABC):
         """
         return False
 
+    def recording_extension(self) -> str:
+        """The kind of file a recording is saved as here, without the dot."""
+        return "mp4"
+
     def cursor_toggle_unavailable_reason(self) -> str:
         """Why `records_cursor()` is False, for the greyed control to carry
         -- the same rule as `pin_unavailable_reason()`: an option that
