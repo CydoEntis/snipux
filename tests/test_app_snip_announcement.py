@@ -1,6 +1,7 @@
 """The notification after a snip, and what its buttons do."""
 
 import time
+from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QRectF
@@ -306,7 +307,8 @@ def test_open_folder_from_the_card(carded, tmp_path, monkeypatch):
 
     cards.card.buttons[0].click()
 
-    assert opened == [str(path.parent)] and cards.card is None
+    # Compared as paths: Qt writes them with forward slashes on Windows too.
+    assert [Path(folder) for folder in opened] == [path.parent] and cards.card is None
 
 
 def test_copy_from_the_card_of_a_saved_snip(carded, tmp_path):

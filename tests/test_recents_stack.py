@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import output, platform, setup_desktop
-from snipux.history import Action, RecentsOverlay
+from snipux.history import Action, RecentsOverlay, showing
 from snipux.history.line import Line
 from snipux.history.metrics import STACK_EDGE, STACK_PAD, STACK_W
 from snipux.history.showing import is_left_of
@@ -203,10 +203,14 @@ class TestOverTheDesktop:
 
     @pytest.fixture
     def shown(self, monkeypatch):
-        """Put up for real, with a 30px bar along the top of the screen."""
+        """Put up as on Wayland, which is where the compositor is asked about
+        blur, with a 30px bar along the top of the screen."""
+        monkeypatch.setattr(showing, "detect_session_type", lambda: "wayland")
         monkeypatch.setattr(
             platform.current, "reserved_margins", lambda screen: QMargins(0, 30, 0, 0)
         )
+        for name in ("place_capture_overlay", "keep_others_maximised", "take_keyboard_focus"):
+            monkeypatch.setattr(platform.current, name, lambda *args: False, raising=False)
         blurred = []
         monkeypatch.setattr(
             platform.current, "set_blur_behind",
