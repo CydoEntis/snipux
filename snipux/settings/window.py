@@ -15,7 +15,9 @@ from typing import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QPainter
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QStackedWidget, QWidget
+from PySide6.QtWidgets import (
+    QFrame, QHBoxLayout, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
+)
 
 from ..i18n import tr
 from ..winchrome import WinWindow
@@ -25,6 +27,7 @@ from .page import Page
 from .pages import PAGES
 from .results import SearchResults, index_of
 from .sidebar import Sidebar
+from .status import SaveStatus
 from .writer import Writer
 
 _SIZE = (1040, 760)
@@ -83,10 +86,17 @@ class SettingsWindow(WinWindow):
         self.results.chosen.connect(self.show_page)
         self._results_scroll = _scrolling(self.results)
         self._stack.addWidget(self._results_scroll)
-        row.addWidget(self._stack, 1)
+        # The save tick sits under the page it is about, not in the sidebar.
+        pane = QVBoxLayout()
+        pane.setContentsMargins(0, 0, 0, 0)
+        pane.setSpacing(0)
+        pane.addWidget(self._stack, 1)
+        self.status = SaveStatus()
+        self.writer.failed.connect(self.status.show_failed)
+        pane.addWidget(self.status)
+        row.addLayout(pane, 1)
 
     def _connect_sidebar(self, on_report_problem, on_show_tour) -> None:
-        self.writer.failed.connect(self.sidebar.status.show_failed)
         self.sidebar.page_chosen.connect(self.show_page)
         self.sidebar.search_changed.connect(self._search)
         self.sidebar.search_submitted.connect(self.results.open_first)
@@ -120,7 +130,7 @@ class SettingsWindow(WinWindow):
             self._on_saved(name)
         if name == "accent":
             self.restyle()
-        self.sidebar.status.show_saved()
+        self.status.show_saved()
 
     def restyle(self) -> None:
         """Draw everything in the accent as it is now."""

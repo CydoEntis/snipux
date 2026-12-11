@@ -15,7 +15,6 @@ from ..winchrome import ui_font
 from ..winchrome.titlebar import title_bar_mark_pixmap
 from . import kit
 from .kit import palette
-from .status import SaveStatus
 
 _NAV_ICON = 18
 _PAD_H = 14
@@ -78,7 +77,6 @@ class Sidebar(QWidget):
         self.search = SearchBox()
         self.search.textChanged.connect(self.search_changed)
         self.search.returnPressed.connect(self.search_submitted)
-        self.status = SaveStatus()
         column = QVBoxLayout(self)
         column.setContentsMargins(_PAD_H, _PAD_TOP, _PAD_H, 16)
         column.setSpacing(2)
@@ -88,8 +86,6 @@ class Sidebar(QWidget):
         column.addSpacing(14)
         self._add_pages(column, pages)
         column.addStretch()
-        # Above the rule, so appearing moves nothing under it.
-        column.addWidget(self.status)
         column.addSpacing(8)
         column.addWidget(_rule())
         column.addSpacing(10)
