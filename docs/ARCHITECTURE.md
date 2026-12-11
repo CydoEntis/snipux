@@ -42,6 +42,7 @@ over and over while the user scrolls it, until Done. What keeps it contained:
 
 ```text
 entry        handoff.py  ->  app/ (CLI, tray, controllers)
+                             mcp/ (`snipux mcp`: AI tools over stdio)
                |
 views        editor/  (holds review/ and player/, both on annotate/)
              overlay/  chooser/  toolbar/  popovers/  flowbars/
@@ -75,6 +76,16 @@ model may not know about views; nothing below `app` should import it.
 | model     | annotation data, undo/redo, text finding, flattening to an image   | import a view or `app`                              |
 | backends  | turning "give me a frame / start recording" into pixels or a file  | assume one frame per session; stop at the first failing backend |
 | seam      | every question whose answer depends on the OS                      | be bypassed                                         |
+
+### `snipux mcp`
+
+`mcp/` is a second way in, beside `app/`: an MCP server an AI tool starts and
+talks to over stdin and stdout (docs/MCP.md). `app.entry` hands it the launch
+before anything else touches the console, and it is a process of its own --
+never the resident, never forwarded to it. Its JSON-RPC (`protocol.py`,
+`toolbox.py`) knows no Qt; its tools (`tools/`) use the backends, `backdrop`,
+`shapes` and the OCR behind `platform.current`, as the app does. It still grabs
+the desktop once per screenshot and cuts the answer from that frame.
 
 ### Views report, the controller decides
 
@@ -159,7 +170,8 @@ not import it: a recorder is handed what it needs as
   and the release file itself only after the user clicks Update, or runs
   `snipux --update` from an AppImage. Nothing is installed without a
   click.
-- Pixels leave memory only when the user chooses Copy, Save, Pin or Record.
+- Pixels leave memory only when the user chooses Copy, Save, Pin or Record,
+  or when an AI tool the user added `snipux mcp` to asks for a screenshot.
 - OCR (Hide sensitive) runs on the device. On Windows the image goes to a
   temp file that PowerShell reads through `Windows.Media.Ocr`; on Linux to
   temp files a system `tesseract` reads. Both are deleted afterwards.

@@ -29,8 +29,8 @@ are very welcome, and are the easiest change there is to make.
   menu of a text field -- come from Qt's `qtbase_<language>.qm`, which ships
   with Qt.
 - Not translated, on purpose: the log, the crash log, `snipux --help`, the
-  stamps' badge words (NEW, FIXED, BUG, TODO, OK, NO), and anything the user
-  typed.
+  stamps' badge words (NEW, FIXED, BUG, TODO, OK, NO), anything the user
+  typed, and what `snipux mcp` tells an AI tool (docs/MCP.md).
 
 ## Correcting a translation
 

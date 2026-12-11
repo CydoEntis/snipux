@@ -59,6 +59,9 @@ free, on Linux too — and a slightly better one back on Windows.
   you pick the region on *(Linux; Windows' recorder has no cursor option)*.
 - **Two shortcuts** — Ctrl+Alt+S to snip and Ctrl+Alt+R to record, on both
   platforms. Change either, or turn the second one off.
+- **For AI tools** — `snipux mcp` lets Claude Code, Claude Desktop, Cursor and
+  other MCP clients take screenshots, record, read text and annotate pictures
+  through Snipux, once you add it to them. See [AI tools](#ai-tools-mcp).
 - **Speaks your language** — English, Español, Português (Brasil), Deutsch,
   Français, 日本語 and 简体中文: the system's, or pick one in Settings → General.
 
@@ -554,6 +557,21 @@ keyboard focus; `Esc` and undo/redo always work regardless. The image and video
 editors keep their own keys, where `E` is the eraser, `S` numbered steps and `C`
 the callout.
 
+## AI tools (MCP)
+
+`snipux mcp` is an MCP server. Add it to an AI tool and that tool can take
+screenshots (and beautify them), record the screen, read the text on it, and
+draw arrows, boxes, steps and the rest on a picture with the editor's own
+renderer. In Claude Code:
+
+```sh
+claude mcp add snipux -- snipux mcp
+```
+
+Claude Desktop, Cursor and others take the same command in their `mcpServers`
+settings. [docs/MCP.md](docs/MCP.md) has the paths for each way of installing,
+the full list of tools, and what the AI can and cannot see.
+
 ## Where files go
 
 | | Folder | Default filename |
@@ -595,6 +613,7 @@ before adding the log.
 | `snipux --setup --history-shortcut '…'` | Same, for the recents shortcut. `off` leaves it without one |
 | `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, watermark image and logs. Snips, recordings and your Hide sensitive word list are kept |
 | `snipux --update` | Update an AppImage to the newest release, or say how to update this copy |
+| `snipux mcp` | Serve the Model Context Protocol on standard input and output, for an AI tool to start ([docs/MCP.md](docs/MCP.md)) |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |
 
 ## Uninstall

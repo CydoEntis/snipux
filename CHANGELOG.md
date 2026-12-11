@@ -5,6 +5,13 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **AI tools can use Snipux.** Add `snipux mcp` to Claude Code, Claude Desktop,
+  Cursor or another tool that speaks MCP, and it can take screenshots, record
+  the screen, read the text on it, and annotate and beautify pictures. Nothing
+  changes until you add it. See [docs/MCP.md](docs/MCP.md).
+
 ## 1.13.1 — 2026-12-11
 
 ### Changed
