@@ -5,6 +5,12 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Fixed
+
+- The "Discard changes?" box that comes up when you quit with unsaved edits
+  was black on black on some dark setups, so it looked frozen. Its words and
+  buttons are readable now.
+
 ## 1.13.0 — 2026-12-11
 
 ### Changed
