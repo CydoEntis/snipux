@@ -212,6 +212,12 @@ class TestOneResidentPerUser:
 
         assert Path(name).parent == tmp_path
 
+    def test_a_tmpdir_that_is_just_tmp_does_not_split_it_off(self, monkeypatch, tmp_path):
+        with tempfile.TemporaryDirectory(prefix="sx", dir="/tmp") as runtime:
+            name = self._name(monkeypatch, tmp_path, tmpdir="/tmp/", runtime=runtime)
+
+            assert name == f"{runtime}/snipux-resident"
+
     @pytest.fixture
     def addressed(self, monkeypatch, tmp_path):
         """The default name and the old one, both in this test's folder --
