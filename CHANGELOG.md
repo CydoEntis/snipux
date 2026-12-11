@@ -23,6 +23,13 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- Snipux started from a terminal and from a keyboard shortcut no longer end up
+  as two copies running at once, which happened where the terminal sets
+  `TMPDIR` to `/tmp`.
+- Keyboard shortcuts on Hyprland answer faster where `nc` is not installed,
+  as on Omarchy: they use `socat` instead. Run `snipux --setup` once to update
+  shortcuts you already have.
+- Fixed an error written to the crash log when a bar or menu closed.
 - The eyedropper's magnifier is a round lens with a ring around it. It had no
   edge, so over a plain background it looked like a glitch on the screen.
 - Snipux installed with pip or pipx now updates itself from the tray, like the
