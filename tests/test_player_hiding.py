@@ -362,7 +362,8 @@ class TestInThePlayer:
         _check(window)
 
         assert len(_hidden(window)) == 1
-        assert "hidden already" in window.status.label.text()
+        # The label elides to the room it has, which depends on the font.
+        assert "hidden already" in window.status._message
 
     def test_nothing_sensitive(self, window):
         _FakeFrames.frames = [(i / 10, _frame()) for i in range(20)]
