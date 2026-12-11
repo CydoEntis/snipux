@@ -198,8 +198,7 @@ class LinuxPlatform(OverOtherPrograms, Platform):
         """The AppImage for `version`, for a snipux running from an
         AppImage it is able to replace.
 
-        Nothing for the rest: pip and pipx have a command of their own, the
-        `.deb` needs root, and an AppImage in a folder this user cannot
+        Nothing for the rest: the `.deb` needs root, and an AppImage in a folder this user cannot
         write to was put there by something else, which is what updates it
         (`manual_update_hint` says which).
         """

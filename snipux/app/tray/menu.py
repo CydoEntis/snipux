@@ -85,8 +85,5 @@ class TrayMenu:
     def show_downloading(self, version: str) -> None:
         self.update_action.setText(tr("Downloading {version}…", version=version))
 
-    def show_upgrading(self, version: str) -> None:
-        self.update_action.setText(tr("Updating to {version}…", version=version))
-
     def offer_update_check(self) -> None:
         self.update_action.setText(tr("Check for updates"))

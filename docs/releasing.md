@@ -1,7 +1,13 @@
 # Releasing Snipux
 
-Snipux is MIT-licensed and published from its own GitHub repository. There
-are three channels:
+Snipux is MIT-licensed and published from its own GitHub repository.
+
+> **PyPI is being retired.** The release that tells pip installs to switch is
+> the last one that should reach PyPI. After it, delete the `pypi` job from
+> `.github/workflows/release.yml`. Both install scripts and the app itself
+> already use the GitHub Release only.
+
+There are four channels:
 
 1. **PyPI.** `pip install snipux` / `pipx install snipux`, and what both
    installers (`packaging/install.sh`, `packaging/install.ps1`) and

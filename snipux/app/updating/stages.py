@@ -7,6 +7,7 @@ import enum
 
 from snipux import __version__, updates
 from snipux.i18n import tr
+from snipux.platform import package
 
 
 class Offer(enum.Enum):
@@ -81,6 +82,12 @@ def available_by_hand(version: str, how: str) -> Stage:
     return Stage(heading, how, Offer.PAGE, notice=f"{heading}. {how}")
 
 
+def pip_retired() -> Stage:
+    said = package.retired_hint()
+    heading = tr("Snipux has a new installer")
+    return Stage(heading, said, Offer.PAGE, notice=f"{heading}. {said}")
+
+
 def unverifiable(version: str) -> Stage:
     said = tr(
         "Snipux {version} cannot be verified from here, so it was not "
@@ -94,26 +101,6 @@ def downloading(version: str) -> Stage:
     heading = tr("Downloading Snipux {version}…", version=version)
     return Stage(heading, tr("Starting the download…"),
                  Offer.CANCEL, working=True, notice=heading)
-
-
-def upgrading(version: str) -> Stage:
-    heading = tr("Updating to Snipux {version}…", version=version)
-    return Stage(heading, tr("This can take a minute. Snipux opens again by "
-                             "itself when it is done."), working=True, notice=heading)
-
-
-def upgrade_failed(why: str, command: str) -> Stage:
-    """`why` is what pip said; `command` what to run in a terminal instead."""
-    said = tr("Nothing was changed. {why}", why=why)
-    by_hand = tr("To update by hand, run: {command}", command=command)
-    return Stage(tr("Could not update"), f"{said}\n\n{by_hand}", Offer.RETRY,
-                 notice=f"{said} {by_hand}")
-
-
-def nothing_newer(version: str) -> Stage:
-    said = tr("Snipux {version} is not ready to install yet. Try again in a few "
-              "minutes.", version=version)
-    return Stage(tr("Could not update"), said, Offer.RETRY, notice=said)
 
 
 def download_failed(why: str = "") -> Stage:
