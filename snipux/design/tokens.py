@@ -323,7 +323,15 @@ CAPTURE_MODES = [
     ("Active window", "windowActive", tr("The window you are in")),
     ("Browser",       "panel",        tr("Your browser page, no toolbars")),
     ("Scroll",        "scroll",       tr("A region longer than the screen")),
+    ("Freeform",      "lasso",        tr("Any shape you draw round")),
+    ("Webcam",        "camera",       tr("Your camera, one still picture")),
 ]
+
+# The mode that captures whatever shape is drawn round, not a rectangle.
+FREEFORM_MODE = "Freeform"
+
+# The mode that takes one still picture from the camera and no screen at all.
+WEBCAM_MODE = "Webcam"
 
 # The mode that captures a browser's page area. Named because three modules
 # read it -- the chooser greys the row, the overlay dispatches on it, and
@@ -387,6 +395,8 @@ _MODE_LABELS = {
     "Active window": tr("Active window"),
     "Browser": tr("Browser"),
     "Scroll": tr("Scroll"),
+    "Freeform": tr("Freeform"),
+    "Webcam": tr("Webcam"),
     "Last region": tr("Last region"),
 }
 _DELAY_LABELS = {"No delay": tr("No delay")}
@@ -697,12 +707,14 @@ MODE_KEYS = {
     # and the bar exists only once something is. That split already lets R
     # be Record here and Rectangle there.
     "A": "Active window",
+    "O": "Freeform",
+    "C": "Webcam",
 }
 
 # Modes with nothing left to aim at, so choosing one fires the grab
 # immediately (after any delay). Region and Window arm and wait.
 # On the record side nothing fires immediately -- see RECORD_DISABLED_MODES.
-IMMEDIATE_MODES = ["Full screen", BROWSER_MODE, ACTIVE_WINDOW_MODE]
+IMMEDIATE_MODES = ["Full screen", BROWSER_MODE, ACTIVE_WINDOW_MODE, WEBCAM_MODE]
 
 # The immediate modes that aim at a monitor. "Nothing left to aim at" holds
 # for them only on a desk with one: with more, which monitor is still a
@@ -791,6 +803,7 @@ KIND_DEFAULT = "stills"
 # record side there is equally nothing *downstream* wired up yet, so it must
 # not fire immediately there -- it arms and waits like Region does.
 RECORD_DISABLED_MODES = {
+    WEBCAM_MODE: tr("Screenshots only"),
     # Recording a browser page is a perfectly sensible thing to want, and
     # the rect is the same one. It is off here only because nothing has
     # driven it end to end on the record side yet -- offering it untested
@@ -1636,6 +1649,7 @@ OPENING_TOOL_DEFAULT = "pen"
 # open to change, where a snip on the overlay is on its way out. Not one of
 # `TOOLS` -- it draws nothing, so it has no style and nothing opens on it.
 SELECT_TOOL = "select"
+TEXT_TOOL = "text"
 SELECT_KEY = "V"
 TOOL_NAMES[SELECT_TOOL] = tr("Select")
 TOOL_HINTS[SELECT_TOOL] = tr("Click a mark to move, resize or restyle it")
@@ -1904,4 +1918,8 @@ CLICK_RING_SIZES = [
 # height of a 1080p screen, past which it hides what is being recorded.
 CAMERA_BUBBLE_SIZES = [
     ("small", tr("Small"), 128), ("medium", tr("Medium"), 184), ("large", tr("Large"), 256),
+]
+# The bubble's outline: a circle, a rounded square, or a square.
+CAMERA_BUBBLE_SHAPES = [
+    ("circle", tr("Round")), ("oval", tr("Oval")), ("square", tr("Square")),
 ]

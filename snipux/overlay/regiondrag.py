@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 
+from PySide6.QtGui import QPainterPath
+
 from snipux import design
 from snipux.overlay.part import OverlayPart
 
@@ -15,6 +17,8 @@ class RegionDrag(OverlayPart):
         super().__init__(window)
         # Where the drag in progress began, window-local. None outside one.
         self.anchor: QPointF | None = None
+        # Where a freeform drag has been, window-local. None for a rectangle.
+        self.points: list[QPointF] | None = None
 
     @property
     def is_active(self) -> bool:
@@ -34,10 +38,19 @@ class RegionDrag(OverlayPart):
         selection.opened_on_region = False
         self.anchor = pos
         selection.anchor = pos
+        self.points = [pos] if self._freeform_armed() else None
         self.window.set_selection(QRect(pos.toPoint(), QSize(0, 0)))
 
+    def _freeform_armed(self) -> bool:
+        return self.window.chooser.mode == design.tokens.FREEFORM_MODE
+
     def extend(self, pos: QPointF) -> None:
-        self.window.set_selection(self._rect_to(pos))
+        if self.points is not None:
+            self.points.append(pos)
+            path = _outline(self.points)
+            self.window.set_selection(_bounds(path), path)
+        else:
+            self.window.set_selection(self._rect_to(pos))
         self.window.setCursor(Qt.CursorShape.CrossCursor)
 
     def _rect_to(self, pos: QPointF) -> QRect:
@@ -53,11 +66,17 @@ class RegionDrag(OverlayPart):
         """
         window = self.window
         selected = window.selection.rect
-        if pos is not None:
+        outline = None
+        if pos is not None and self.points is not None:
+            self.points.append(pos)
+            outline = _outline(self.points)
+            rect = _bounds(outline)
+        elif pos is not None:
             rect = self._rect_to(pos)
         else:
             rect = None if selected is None else QRect(selected)
         self.anchor = None
+        self.points = None
         if rect is None:
             return
         metric = design.tokens.Metric
@@ -71,7 +90,7 @@ class RegionDrag(OverlayPart):
                 window.desk.to_absolute_rect(QRectF(rect)),
             )
         else:
-            window.commit_selection(rect)
+            window.commit_selection(rect, outline)
 
     def _waits_for_delay(self) -> bool:
         """Dragging without picking a mode first is picking Region, and the
@@ -90,5 +109,19 @@ class RegionDrag(OverlayPart):
         left the drag armed, and the next move drew it again.
         """
         self.anchor = None
+        self.points = None
         self.window.set_selection(None)
         self.window.apply_idle_cursor()
+
+
+def _outline(points: list[QPointF]) -> QPainterPath:
+    """The closed shape a freeform drag went round."""
+    path = QPainterPath(points[0])
+    for point in points[1:]:
+        path.lineTo(point)
+    path.closeSubpath()
+    return path
+
+
+def _bounds(path: QPainterPath) -> QRect:
+    return QRectF(path.boundingRect()).toRect()

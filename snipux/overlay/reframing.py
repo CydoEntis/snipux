@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from PySide6.QtCore import QPointF, QRect, QRectF, Qt
 
 from snipux import design
+from snipux.overlay.outline import follow
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionframe import (
     BOTTOM_HANDLES,
@@ -122,14 +123,14 @@ class Reframing(OverlayPart):
         edges = _Edges.of(QRectF(self.anchor))
         self._move_to_pointer(edges, pos)
         self._keep_inside(edges)
-        self.window.set_selection(
-            QRect(
-                round(edges.left),
-                round(edges.top),
-                round(edges.right - edges.left),
-                round(edges.bottom - edges.top),
-            )
+        selection = self.window.selection
+        frame = QRect(
+            round(edges.left),
+            round(edges.top),
+            round(edges.right - edges.left),
+            round(edges.bottom - edges.top),
         )
+        self.window.set_selection(frame, follow(selection.outline, selection.rect, frame))
 
     def _move_to_pointer(self, edges: _Edges, pos: QPointF) -> None:
         """The dragged edge stops a minimum size short of the one across

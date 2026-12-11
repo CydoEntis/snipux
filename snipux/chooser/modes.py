@@ -32,6 +32,8 @@ MODE_GLYPHS = {
     tokens.ACTIVE_WINDOW_MODE: "windowActive",
     tokens.BROWSER_MODE: "panel",
     tokens.SCROLL_MODE: "scroll",
+    tokens.FREEFORM_MODE: "lasso",
+    tokens.WEBCAM_MODE: "camera",
 }
 LAST_REGION_KEY = "L"
 SCROLL_KEY = "Shift S"

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRect, QRectF
+from PySide6.QtGui import QPainterPath
 
 from snipux.overlay import selectionframe
 from snipux.overlay.selectionframe import Handle
@@ -25,6 +26,8 @@ class Selection:
         # monitor`). None when it came from no drag, where the rect's own
         # monitor is the better answer.
         self.anchor: QPointF | None = None
+        # A freeform selection's outline, window-local; `rect` is its bounds.
+        self.outline: QPainterPath | None = None
         # The rectangle is one the window recalled by itself and the user
         # has not adopted -- by drawing in it, resizing it or picking a
         # tool. Until then flipping to record does not arm it, and a press
@@ -35,7 +38,10 @@ class Selection:
         # finish it and the bar has to stay up.
         self.opened_on_region = False
 
-    def place(self, rect: QRect | QRectF | None, pictured: QRect) -> None:
+    def place(
+        self, rect: QRect | QRectF | None, pictured: QRect,
+        outline: QPainterPath | None = None,
+    ) -> None:
         if rect is None:
             self.anchor = None
             self.opened_on_region = False
@@ -43,6 +49,7 @@ class Selection:
         # for; the recall sets this again afterwards.
         self.recalled = False
         self.rect = None if rect is None else _clamped(rect, pictured)
+        self.outline = None if rect is None else outline
 
     def contains(self, pos: QPointF) -> bool:
         return self.rect is not None and QRectF(self.rect).contains(pos)

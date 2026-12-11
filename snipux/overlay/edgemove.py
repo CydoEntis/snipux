@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 
+from snipux.overlay.outline import follow
 from snipux.overlay.part import OverlayPart
 
 # How far either side of the edge takes hold of it.
@@ -48,7 +49,8 @@ class EdgeMove(OverlayPart):
             max(0, min(corner.x(), desk.width() - rect.width())),
             max(0, min(corner.y(), desk.height() - rect.height())),
         )
-        window.set_selection(rect)
+        selection = window.selection
+        window.set_selection(rect, follow(selection.outline, selection.rect, rect))
 
     def release(self) -> None:
         """The drag ended, however it ended."""
