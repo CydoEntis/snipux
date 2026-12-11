@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.13.1 — 2026-12-11
+
 ### Changed
 
 - The recording editor's export menu is just the formats now: no sentence under
