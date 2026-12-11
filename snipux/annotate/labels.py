@@ -59,7 +59,10 @@ class LabelEntry:
     def begin(self, at: QPointF, style: ToolStyle) -> None:
         """A label at `at`, in the canvas's own coordinates: the editor
         converts them for the mark itself."""
-        self.editor.begin(at, QColor(style.colour), style.size)
+        self.editor.begin(
+            at, QColor(style.colour), style.size,
+            look=self._canvas.styles.label_look(style),
+        )
 
     def begin_callout(self, shape: shapes.Callout) -> None:
         """As on the overlay: type into the just-dragged callout's body, and

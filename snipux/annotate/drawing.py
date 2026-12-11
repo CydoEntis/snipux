@@ -71,19 +71,18 @@ class Drawing:
         # Click only, no drag -- the same rule the overlay applies.
         style = self._canvas.styles.of("step")
         store = self._canvas.store
-        store.add(
-            shapes.StepMarker(
-                colour=QColor(style.colour),
-                stroke_width=style.size,
-                point=position,
-                number=shapes.next_step_number(list(store.marks)),
-            )
+        step = shapes.StepMarker(
+            colour=QColor(style.colour),
+            stroke_width=style.size,
+            point=position,
+            number=shapes.next_step_number(list(store.marks)),
         )
+        store.add(self._canvas.styles.dress(step))
         self._canvas.marksChanged.emit()
 
     def _begin(self, tool: str, position: QPointF) -> None:
         style = self._canvas.styles.of(tool)
-        self.stroke = begin_stroke(
+        stroke = begin_stroke(
             tool,
             position,
             colour=QColor(style.colour),
@@ -93,6 +92,7 @@ class Drawing:
             dash=style.dash,
             stamp=style.stamp,
         )
+        self.stroke = self._canvas.styles.dress(stroke)
         self._canvas.update()
 
     # -- move ------------------------------------------------------------

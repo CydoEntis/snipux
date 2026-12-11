@@ -39,6 +39,11 @@ class ToolStyle:
     text_size: int = TEXT_SIZE_DEFAULT
     bold: bool = True
     box: bool = True
+    # The image editor's own: an arrow with two heads, a step badge's
+    # diameter, and how dark a spotlight leaves the rest, in percent.
+    both_heads: bool = False
+    step_size: int = tokens.Metric.STEP_D
+    dim: int = 55
 
 
 def _clamped(value: int, bounds: tuple[int, int]) -> int:
@@ -128,6 +133,16 @@ class ToolStyles:
         )
         self._styles[tool] = style
         return style
+
+    def dress(self, mark):
+        """`mark`, just begun, with whatever of this style `begin_stroke` does
+        not carry. None here: the overlay and the player draw all they have."""
+        return mark
+
+    def label_look(self, style: ToolStyle):
+        """The label a new one takes its typeface, size and box from, or None
+        for the plain one sized by the stroke."""
+        return None
 
 
 # One for the whole process. The handoff has per-tool style persist across
