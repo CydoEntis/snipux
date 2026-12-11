@@ -12,6 +12,9 @@ from .canvas import VideoCanvas
 from .times import frame_at, mid_frame_ms
 from .trim import TrimState
 
+# What the speed chip goes through, one press at a time.
+_SPEEDS = ("1", "1.5", "2", "0.5")
+
 
 class Playback(QObject):
     """Owns the one `QMediaPlayer` the user actually watches (the probes and
@@ -195,6 +198,10 @@ class Playback(QObject):
         self.looping = not self.looping
         self.stateChanged.emit()
 
+    def cycle_speed(self) -> None:
+        at = _SPEEDS.index(self.speed) if self.speed in _SPEEDS else -1
+        self.set_speed(_SPEEDS[(at + 1) % len(_SPEEDS)])
+
     def set_speed(self, speed: str) -> None:
         self.speed = speed
         self._pace()
@@ -232,10 +239,19 @@ class Playback(QObject):
         frames at a time, which makes frame-accurate trimming impossible on
         exactly the recordings someone would bother trimming precisely.
         """
+        frame = frame_at(self._trim.position, self._trim.fps) + direction
+        self._go_to(frame / self._trim.fps, direction)
+
+    def nudge(self, seconds: float) -> None:
+        """That much earlier or later."""
+        self._go_to(self._trim.position + seconds, 1 if seconds > 0 else -1)
+
+    def _go_to(self, seconds: float, direction: int) -> None:
+        """The frame at `seconds`, or the nearest one on in `direction` that
+        is not cut out."""
         self.player.pause()
         trim, fps = self._trim, self._trim.fps
-        frame = frame_at(trim.position, fps) + direction
-        target = max(trim.start, min(frame / fps, trim.end))
+        target = max(trim.start, min(seconds, trim.end))
         for first, last in trim.gaps:
             # Over what is cut out, to the frame after it or before.
             if first <= target + 0.4 / fps < last:

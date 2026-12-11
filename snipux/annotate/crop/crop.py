@@ -6,6 +6,7 @@ from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, S
 
 from ... import markedit
 from ...design import tokens
+from .aspect import held_to, largest_within
 
 _M = tokens.PlayerMetric
 
@@ -33,6 +34,8 @@ class Crop(QObject):
         # set, while one is.
         self.kept: QRect | None = None
         self.box: QRectF | None = None
+        # Width over height that a drag is held to, or None for any.
+        self.aspect: float | None = None
         # A drag of that: by which handle ("" for all of it, "new" for
         # another), from where, and what it was.
         self._grip: tuple[str, QPointF, QRectF] | None = None
@@ -84,7 +87,15 @@ class Crop(QObject):
         self.changed.emit()
 
     def reset(self) -> None:
+        self.aspect = None
         self._set_box(QRectF(self.whole))
+
+    def set_aspect(self, aspect: float | None) -> None:
+        """Hold the crop to `aspect` (width over height) from here on,
+        starting with the largest such box in the middle of the one there is."""
+        self.aspect = aspect
+        if aspect is not None and self.box is not None:
+            self._set_box(largest_within(self.box, aspect))
 
     def _set_box(self, box: QRectF) -> None:
         self.box = box
@@ -138,6 +149,8 @@ class Crop(QObject):
             box = markedit.box_resized(before, grip, inside)
         else:
             box = _moved_within(before, position - pressed, whole)
+        if grip and self.aspect is not None:
+            box = held_to(box, self.aspect, grip, pressed if grip == "new" else None, before, whole)
         least = min(_M.MIN_CROP_PX, whole.width(), whole.height())
         if box.width() >= least and box.height() >= least:
             self._set_box(box)

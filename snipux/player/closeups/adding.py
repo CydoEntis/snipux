@@ -38,6 +38,15 @@ class AddingCloseUps(QObject):
         duration = self._edit.trim.duration
         return [tap for tap in session_taps.of(self._edit.path) if tap.at < duration]
 
+    def kept_rect(self) -> QRect:
+        """What the crop keeps of the picture, in the video's own pixels."""
+        return self._kept()
+
+    def close_up_over(self, span: tuple[float, float]) -> Shape:
+        """A zoom for `span`, round what was just clicked or the middle."""
+        kept = self._kept()
+        return fromtaps.close_up_at(self._here(kept), kept, span)
+
     def _kept(self) -> QRect:
         crop = self._canvas.crop
         return crop.whole if crop.kept is None else crop.kept

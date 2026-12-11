@@ -46,6 +46,10 @@ class Spotlight(ObscuringShape):
     docstring for why that one hole's trick does not extend to several.
     """
 
+    # How dark the rest goes, 0 to 1, where that is set outright (the image
+    # editor's Dim slider) rather than read off `strength`.
+    dim: float | None = None
+
     def _alpha(self) -> float:
         """This mark's own dim level, `strength` read against the
         redaction family's shared 2-20 slider (`tokens.STRENGTH_RANGE`)
@@ -59,6 +63,8 @@ class Spotlight(ObscuringShape):
         invented for this mark alone. Clamped to 1.0 so the top of the
         slider is a strong dim, not literally opaque.
         """
+        if self.dim is not None:
+            return self.dim
         ratio = self.strength / design.tokens.Metric.BLUR_DEFAULT
         return min(1.0, design.tokens.Color.DIM_ALPHA * ratio)
 

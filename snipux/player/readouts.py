@@ -4,37 +4,10 @@ footer."""
 from __future__ import annotations
 
 from PySide6.QtCore import QSize
-from PySide6.QtWidgets import QLabel
 
-from ..design import tokens
-from ..winchrome import ui_font
 from .edit import Edit
-from .times import format_clock
+from .times import format_tenths
 from ..i18n import tr
-
-_C = tokens.PlayerColor
-
-
-class PendingLabel(QLabel):
-    """The dot-and-label pending indicator, after the mono detail line.
-
-    Its whole job is to answer "is what I am looking at what is on disk"
-    without the user having to look at the footer, so it lives in the title
-    bar where a document's dirty mark belongs.
-    """
-
-    def __init__(self):
-        super().__init__()
-        self.setFont(ui_font(11, 400))
-
-    def show_edit(self, edit: Edit) -> None:
-        pending = (
-            tr("No pending edits") if edit.saved
-            else tr("Unsaved edits") if edit.is_drawn_on else tr("Unsaved trim")
-        )
-        colour = tokens.Win.TEXT_FAINT if edit.saved else _C.DIRTY_FG
-        self.setText(f"●  {pending}")
-        self.setStyleSheet(f"color: {colour};")
 
 
 def title_detail(edit: Edit, size: QSize) -> str:
@@ -45,7 +18,7 @@ def title_detail(edit: Edit, size: QSize) -> str:
     # records at: a 60 fps recording labelled "30 fps" contradicts the
     # exporter, which already honours the real one.
     detail.append(f"{edit.trim.fps:g} fps")
-    detail.append(format_clock(edit.trim.duration))
+    detail.append(format_tenths(edit.trim.duration))
     return " · ".join(detail)
 
 

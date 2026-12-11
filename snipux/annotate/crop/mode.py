@@ -24,11 +24,15 @@ class CropMode(QObject):
         bar.done_button.clicked.connect(self.apply)
         bar.whole_button.clicked.connect(crop.reset)
         bar.cancel_button.clicked.connect(self.cancel)
+        bar.aspectPicked.connect(crop.set_aspect)
+        bar.whole_button.clicked.connect(self._free_shape)
 
     def begin(self) -> None:
         if self._crop.is_active() or self._crop.size.isEmpty():
             return
         self.starting.emit()
+        self._crop.aspect = None
+        self._free_shape()
         self._crop.begin()
         self._say_size()
         self.switched.emit()
@@ -47,6 +51,9 @@ class CropMode(QObject):
         if self._crop.kept != before:
             self.changed.emit()
         self.switched.emit()
+
+    def _free_shape(self) -> None:
+        self._bar.show_aspect(None)
 
     def _say_size(self) -> None:
         self._bar.show_size(self._crop.pending.size(), self._crop.size)

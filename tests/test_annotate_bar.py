@@ -9,6 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
 from review_support import (
+    BarWindow,
     _move,
     _press,
     _release,
@@ -18,7 +19,6 @@ from review_support import (
 
 from snipux.design import tokens
 from snipux.marks import session_styles
-from snipux.review import ReviewWindow
 
 
 class TestTheStylePopoverIsReachable:
@@ -29,15 +29,15 @@ class TestTheStylePopoverIsReachable:
     over the same per-tool style.
     """
 
-    def _editing(self) -> ReviewWindow:
-        window = ReviewWindow(make_image(600, 400))
+    def _editing(self) -> BarWindow:
+        window = BarWindow(make_image(600, 400))
         window.resize(1020, 700)
         window._set_annotating(True)
         window._canvas.resize(1020, 600)
         return window
 
     @staticmethod
-    def _drag(window: ReviewWindow, tool: str):
+    def _drag(window: BarWindow, tool: str):
         window._bar.select_tool(tool)
         canvas = window._canvas
         canvas.mousePressEvent(_press(canvas, 400, 300))
@@ -45,7 +45,7 @@ class TestTheStylePopoverIsReachable:
         canvas.mouseReleaseEvent(_release(canvas, 500, 380))
         return window._store.marks[-1]
 
-    def _opened(self, tool: str) -> ReviewWindow:
+    def _opened(self, tool: str) -> BarWindow:
         window = self._editing()
         window._bar.select_tool(tool)
         QTest.mouseClick(window._bar._style_dot, Qt.MouseButton.LeftButton)
@@ -76,7 +76,7 @@ class TestTheStylePopoverIsReachable:
         assert not window.styling.popover.isVisibleTo(window._canvas)
 
     def test_it_opens_under_the_bar(self):
-        window = ReviewWindow(make_image(900, 600))
+        window = BarWindow(make_image(900, 600))
         window.resize(1020, 700)
         window.show()
         window._set_annotating(True)
@@ -152,7 +152,7 @@ class TestTheStylePopoverIsReachable:
         )
 
     def test_the_style_keys_do_nothing_while_not_editing(self):
-        window = ReviewWindow()
+        window = BarWindow()
         window._bar.select_tool("pen")
         before = window.styling.styles.of("pen")
 
@@ -180,7 +180,7 @@ class TestTheStylePopoverIsReachable:
 class TestThePopoverFollowsTheTool:
     def test_it_styles_whichever_tool_is_armed(self):
         # Left untold it would style whichever tool it last showed.
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
         window.resize(1020, 700)
         window._set_annotating(True)
         window._bar.select_tool("pen")
@@ -200,8 +200,8 @@ class TestEveryToolIsNamedOnScreen:
     with nothing to configure was the one tool you could not identify.
     """
 
-    def _editing(self) -> ReviewWindow:
-        window = ReviewWindow(make_image())
+    def _editing(self) -> BarWindow:
+        window = BarWindow(make_image())
         window.resize(1020, 700)
         window._set_annotating(True)
         return window
@@ -253,20 +253,20 @@ class TestEveryToolIsNamedOnScreen:
 
 class TestToolButtonsCarryTooltips:
     def test_every_tool_button_has_one(self):
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
 
         for tool, button in window._bar._tool_buttons.items():
             assert button.toolTip(), f"{tool} has no tooltip"
 
     def test_the_tooltip_names_the_tool_and_its_key(self):
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
 
         assert window._bar._tool_buttons["eraser"].toolTip() == "Eraser — E"
 
     def test_buttons_track_the_mouse_so_the_tooltip_timer_fires(self):
         # Qt's wake-up timer is driven by moves over the widget, not by the
         # enter event alone.
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
 
         assert window._bar._tool_buttons["eraser"].hasMouseTracking()
 
@@ -277,8 +277,8 @@ class TestFamilySlots:
     armed slot opens or closes its menu, and neither ever cycles.
     """
 
-    def _editing(self) -> ReviewWindow:
-        window = ReviewWindow(make_image())
+    def _editing(self) -> BarWindow:
+        window = BarWindow(make_image())
         window.resize(1020, 700)
         window._set_annotating(True)
         return window
@@ -337,7 +337,7 @@ class TestFamilySlots:
         assert not menu.isVisibleTo(window._canvas)
 
     def test_choosing_from_the_menu_also_moves_the_glyph(self):
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
 
         window._bar.select_tool("line")
 
@@ -383,7 +383,7 @@ class TestFamilySlots:
         assert seen == ["blur", "pixelate", "blackout", "spotlight", "blur"]
 
     def test_the_keys_do_nothing_while_not_editing(self):
-        window = ReviewWindow()
+        window = BarWindow()
 
         QTest.keyClick(window, Qt.Key.Key_R)
 
@@ -392,7 +392,7 @@ class TestFamilySlots:
 
 class TestHoverNamesTheTool:
     def test_hovering_names_the_tool_without_arming_it(self):
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
         window.resize(1020, 700)
         window._set_annotating(True)
         window._bar.select_tool("pen")
@@ -405,7 +405,7 @@ class TestHoverNamesTheTool:
 
     def test_hovering_leaves_an_open_style_popover_alone(self):
         # The strip would land on the popover, which is what is being used.
-        window = ReviewWindow(make_image())
+        window = BarWindow(make_image())
         window.resize(1020, 700)
         window._set_annotating(True)
         window._bar.select_tool("pen")

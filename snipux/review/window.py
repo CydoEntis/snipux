@@ -4,14 +4,11 @@
 same `Win` chrome as Settings, and a canvas that answers the two questions
 the flow could not: **what did I capture**, and **where did it go**.
 
-Over the image is *the overlay's own floating bar* -- the same widget, the
-same tools, the same `MarkStore` (`annotate`, which the player has it from
-too). It is not a second editor and must not become one; the only differences
-are that there is no capture-mode chip (nothing left to capture) and that Crop
-is where the overlay has its destination (the footer owns the exports). The
-watermark slot goes with that: the snip this window opens was exported by the
-overlay, stamped already if the watermark was on, so its exports stamp nothing
-more.
+At the foot of the image is the tool rail (`toolrail`,
+docs/design/editor-v2.md), over the same `MarkStore` and canvas the overlay
+and the player draw with. The snip this window opens was exported by the
+overlay, stamped already if the watermark was on, so its exports stamp
+nothing more.
 
 The one real divergence from the overlay is coordinates: marks live in
 **image** space here, not screen space, because the image is the document.
@@ -24,7 +21,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QKeyCombination, Qt, QUrl, Signal
 from PySide6.QtGui import (
     QDesktopServices,
     QDragEnterEvent,
@@ -42,17 +39,22 @@ from PySide6.QtWidgets import (
 )
 
 from .. import output, setup_desktop
-from ..annotate import AnnotationTools
 from ..design import tokens
 from ..marks import MarkStore
 from ..winchrome import EmptyState, WinWindow, ZoomBadge, open_filter
 from . import saving
-from .backing import Backing
+from .backdropping import Backdropping
 from .canvas import ImageCanvas
 from .footer import ReviewFooter
+from .toolrail import EditorTools, editor_styles
 from ..i18n import tr
 
 IMAGE_FILTER = open_filter(tr("Images"), tokens.EDITOR_IMAGE_SUFFIXES)
+# The zoom control's distance from the canvas's left and bottom edges.
+_ZOOM_INSET = (14, 12)
+_SAVE_AS = QKeyCombination(
+    Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier, Qt.Key.Key_S
+)
 
 
 def _no_image() -> QImage:
@@ -63,7 +65,7 @@ def _no_image() -> QImage:
     return image
 
 
-class ReviewWindow(AnnotationTools, WinWindow):
+class ReviewWindow(Backdropping, EditorTools, WinWindow):
     """The window a finished snip opens in.
 
     `saved_path` is where it already went, when it was saved rather than
@@ -139,7 +141,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._empty.openRequested.connect(self.choose_file)
         self._pages.addWidget(self._empty)
 
-        self._canvas = ImageCanvas(self._image, self._store)
+        self._canvas = ImageCanvas(self._image, self._store, styles=editor_styles)
         self._canvas.marksChanged.connect(self._on_edited)
         self._pages.addWidget(self._canvas)
 
@@ -153,16 +155,11 @@ class ReviewWindow(AnnotationTools, WinWindow):
         footer.status.pathClicked.connect(self.show_in_folder)
         footer.status.expired.connect(self._refresh_status)
         footer.open_button.clicked.connect(self.choose_file)
-        footer.folder_button.clicked.connect(self.show_in_folder)
+        footer.folder_action.triggered.connect(self.show_in_folder)
+        footer.copy_path_action.triggered.connect(self.copy_path)
         footer.save_button.clicked.connect(self._save_document)
-        footer.save_as_button.clicked.connect(self._choose_save_path)
+        footer.save_as_action.triggered.connect(self._choose_save_path)
         footer.copy_button.clicked.connect(self.copy)
-
-    def _build_backing(self) -> None:
-        self.backing = Backing(self._canvas, self)
-        self.backing.changed.connect(self._on_edited)
-        self.backing.panelMoved.connect(self._place_overlays)
-        self.footer_bar.backdrop_button.clicked.connect(self._toggle_backing)
 
     # -- what it holds ---------------------------------------------------
 
@@ -192,6 +189,12 @@ class ReviewWindow(AnnotationTools, WinWindow):
     def document_thumbnail(self) -> QImage | None:
         return self._image if self._has_image else None
 
+    def follow_rename(self, path: Path) -> None:
+        """The file this window holds is at `path` now."""
+        self._saved_path = path
+        self.set_title(path.name)
+        self._refresh_status()
+
     def embed(self, parent: QWidget) -> None:
         super().embed(parent)
         # The host has the one Open….
@@ -220,7 +223,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         if not self._has_image:
             status.say_plainly(tr("No image open"))
         elif self._dirty:
-            status.say(tr("Edited — not saved"), ok=False)
+            status.say(tr("Unsaved changes"), ok=False)
         elif self._saved_path is not None:
             status.say(tr("Saved"), ok=True)
         else:
@@ -233,6 +236,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         footer says so, and Copy or Save is what clears it again.
         """
         self._dirty = True
+        self._show_backdrop()
         self._show_size()
         self._refresh_status()
 
@@ -247,27 +251,15 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._place_overlays()
 
     def _place_overlays(self) -> None:
-        inset_h, inset_v = tokens.WinMetric.REVIEW_BADGE_INSET
         self._zoom_badge.adjustSize()
+        left, foot = _ZOOM_INSET
         self._zoom_badge.move(
-            self._canvas.width() - inset_h - self._zoom_badge.width(), inset_v
+            left, self._canvas.height() - foot - self._zoom_badge.height()
         )
         # A resize can arrive before what is placed has been built.
         if hasattr(self, "backing"):
             self.backing.place()
             self._place_bar()
-            self.hint.sync()
-
-    def _tools_floor(self) -> float:
-        return self.backing.top
-
-    def _make_way_for_crop(self) -> None:
-        super()._make_way_for_crop()
-        self.backing.close()
-
-    def _toggle_backing(self) -> None:
-        self._settle()
-        self.backing.toggle()
 
     # -- actions ---------------------------------------------------------
 
@@ -295,7 +287,17 @@ class ReviewWindow(AnnotationTools, WinWindow):
         output.copy_image_to_clipboard(self._canvas.finished_image())
         self._dirty = False
         self._refresh_status()
-        self._show_toast("copy", tr("Copied to clipboard"))
+        self._show_toast(
+            "copy",
+            tr("Copied picture and backdrop") if self.backing.is_on
+            else tr("Copied to clipboard"),
+        )
+
+    def copy_path(self) -> None:
+        if self._saved_path is None:
+            return
+        output.copy_text_to_clipboard(str(self._saved_path))
+        self._show_toast("copy", tr("Copied the file's path"))
 
     def _settle(self) -> None:
         """Whatever is half done to the picture is part of it."""
@@ -388,6 +390,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
             return
         self._put_tools_away()
         self.backing.forget()
+        self._show_backdrop()
         self._image = image
         self._saved_path = path
         self._dirty = False
@@ -442,6 +445,8 @@ class ReviewWindow(AnnotationTools, WinWindow):
         typing = self._canvas.labels.is_active()
         if event.matches(QKeySequence.StandardKey.Open) and not typing:
             self.choose_file()
+        elif event.keyCombination() == _SAVE_AS:
+            self._choose_save_path()
         elif event.key() == Qt.Key.Key_Escape and not typing and self.backing.close():
             event.accept()
         elif not self._handle_tool_key(event):

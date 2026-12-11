@@ -1,20 +1,25 @@
-"""The strip: Open…, what is open, and what was saved lately and is not."""
+"""The strip: what is open, and what was saved lately and is not."""
 
 from __future__ import annotations
 
-import datetime
 from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
+)
 
-from .. import history
+from .. import history, setup_desktop
 from ..design import tokens
 from ..player import PlayerWindow
-from ..winchrome import SecondaryButton, SectionHeading, ui_font
+from ..winchrome import ui_font
+from . import describing
 from .files import Page, is_recording, same_file
-from .metrics import SIDEBAR_PAD, SIDEBAR_W, TILE_W
+from .header import ALL, VIDEOS, StripHeader
+from .metrics import (
+    GRID_GAP, GRID_TILE_W, SIDEBAR_GRID_W, SIDEBAR_PAD, SIDEBAR_W, TILE_W,
+)
 from .tile import FileTile
 from ..i18n import tr
 
@@ -22,29 +27,33 @@ from ..i18n import tr
 # Recents keeps a hundred; a column of them is for the last few.
 _RECENT_TILES = 20
 
+
 class Sidebar(QWidget):
     pagePicked = Signal(object)
     pageCloseRequested = Signal(object)
     recentPicked = Signal(object)
+    # The grid is wider than the list.
+    widthChanged = Signal()
 
     def __init__(self, recent: Callable[[], list[Path]]):
         super().__init__()
         self._recent = recent
+        self._pages: list[Page] = []
         self.page_tiles: dict[Page, FileTile] = {}
         self.recent_tiles: dict[Path, FileTile] = {}
-        self.setFixedWidth(SIDEBAR_W)
+        self.filtered = ALL
+        self.view = "grid" if setup_desktop.load_editor_grid() else "list"
         self.setStyleSheet("background: transparent;")
         column = QVBoxLayout(self)
-        column.setContentsMargins(0, SIDEBAR_PAD, 0, 0)
-        column.setSpacing(SIDEBAR_PAD)
-        self.open_button = SecondaryButton(tr("Open…"))
-        self.open_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.open_button.setToolTip(tr("Open a screenshot or a recording (Ctrl+O)"))
-        padded = QHBoxLayout()
-        padded.setContentsMargins(SIDEBAR_PAD, 0, SIDEBAR_PAD, 0)
-        padded.addWidget(self.open_button)
-        column.addLayout(padded)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        self.header = StripHeader()
+        self.header.filterPicked.connect(self.set_filter)
+        self.header.viewPicked.connect(self.set_view)
+        self.open_button = self.header.open_button
+        column.addWidget(self.header)
         column.addWidget(self._build_scroll(), 1)
+        self._show_view()
 
     def _build_scroll(self) -> QScrollArea:
         self._scroll = QScrollArea()
@@ -56,16 +65,42 @@ class Sidebar(QWidget):
         self._scroll.viewport().setStyleSheet("background: transparent;")
         return self._scroll
 
+    # -- how it is shown ----------------------------------------------------
+
+    def set_filter(self, filtered: str) -> None:
+        self.filtered = filtered
+        self.header.show_choices(self.filtered, self.view)
+        self.rebuild(self._pages)
+
+    def set_view(self, view: str) -> None:
+        if view == self.view:
+            return
+        self.view = view
+        setup_desktop.save_editor_grid(view == "grid")
+        self._show_view()
+        for tile in self.page_tiles.values():
+            tile.set_grid(view == "grid")
+        self.rebuild(self._pages)
+        self.widthChanged.emit()
+
+    def _show_view(self) -> None:
+        self.setFixedWidth(SIDEBAR_GRID_W if self.view == "grid" else SIDEBAR_W)
+        self.header.show_choices(self.filtered, self.view)
+
+    def _wanted(self, recording: bool) -> bool:
+        return self.filtered == ALL or recording == (self.filtered == VIDEOS)
+
     # -- building it -----------------------------------------------------
 
     def rebuild(self, pages: list[Page]) -> None:
         """Build the strip over again. A page's tile is kept, its picture
         with it."""
+        self._pages = list(pages)
         body = QWidget()
         body.setStyleSheet("background: transparent;")
         column = QVBoxLayout(body)
         column.setContentsMargins(SIDEBAR_PAD, 0, 0, SIDEBAR_PAD)
-        column.setSpacing(6)
+        column.setSpacing(2)
         self._add_pages(column, pages)
         self._add_recent(column, pages)
         if not self.recent_tiles and not pages:
@@ -74,33 +109,55 @@ class Sidebar(QWidget):
         self._put_in(body)
 
     def _add_pages(self, column: QVBoxLayout, pages: list[Page]) -> None:
-        if pages:
-            column.addWidget(SectionHeading(tr("Open")))
+        shown = []
         for page in pages:
             if page not in self.page_tiles:
                 self.page_tiles[page] = self._tile_for_page(page)
-            column.addWidget(self.page_tiles[page])
+            tile = self.page_tiles[page]
+            if self._wanted(tile.recording):
+                shown.append(tile)
+        self._add_section(column, tr("Open"), shown)
+        # One filtered out stays a tile, just not on show.
+        for tile in self.page_tiles.values():
+            tile.setVisible(tile in shown)
 
     def _add_recent(self, column: QVBoxLayout, pages: list[Page]) -> None:
         self.recent_tiles = {}
         recent = [
-            path for path in self._recent()[:_RECENT_TILES]
-            if not any(same_file(page.document_path, path) for page in pages)
+            path for path in self._recent()
+            if self._wanted(is_recording(path))
+            and not any(same_file(page.document_path, path) for page in pages)
         ]
-        if not recent:
+        for path in recent[:_RECENT_TILES]:
+            self.recent_tiles[path] = self._tile_for_recent(path)
+        self._add_section(column, tr("Recent"), list(self.recent_tiles.values()))
+
+    def _add_section(self, column: QVBoxLayout, title: str, tiles: list[FileTile]) -> None:
+        if not tiles:
             return
-        if pages:
-            column.addSpacing(8)
-        column.addWidget(SectionHeading(tr("Recent")))
-        for path in recent:
-            self.recent_tiles[path] = tile = self._tile_for_recent(path)
-            column.addWidget(tile)
+        width = 2 * GRID_TILE_W + GRID_GAP if self.view == "grid" else TILE_W
+        column.addWidget(_heading(title, len(tiles), width))
+        if self.view == "list":
+            for tile in tiles:
+                column.addWidget(tile)
+            return
+        grid = QGridLayout()
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setSpacing(GRID_GAP)
+        for at, tile in enumerate(tiles):
+            grid.addWidget(tile, at // 2, at % 2, Qt.AlignmentFlag.AlignLeft)
+        grid.setColumnStretch(2, 1)
+        column.addLayout(grid)
 
     def _put_in(self, body: QWidget) -> None:
         scroll_at = self._scroll.verticalScrollBar().value()
+        # A kept tile that was not laid out again must not go with the old
+        # body.
+        for tile in self.page_tiles.values():
+            if not body.isAncestorOf(tile):
+                tile.setParent(body)
+                tile.hide()
         old = self._scroll.takeWidget()
-        # The kept tiles are in `body` by now, so the old one takes only
-        # itself and last time's Recent with it.
         self._scroll.setWidget(body)
         self._scroll.verticalScrollBar().setValue(scroll_at)
         if old is not None:
@@ -110,28 +167,28 @@ class Sidebar(QWidget):
         recording = isinstance(page, PlayerWindow)
         tile = FileTile(
             page.windowTitle(),
-            tr("Recording") if recording else page.title_detail.text(),
+            "",
             image=page.document_thumbnail(),
             recording=recording,
             closable=True,
+            grid=self.view == "grid",
         )
-        if page.document_path is not None:
-            tile.setToolTip(str(page.document_path))
+        self._describe(page, tile)
         tile.picked.connect(self._on_tile_picked)
         tile.closeRequested.connect(self._on_tile_close)
         return tile
 
     def _tile_for_recent(self, path: Path) -> FileTile:
-        try:
-            when = history.when(datetime.datetime.fromtimestamp(path.stat().st_mtime))
-        except OSError:
-            when = ""
+        recording = is_recording(path)
+        duration = describing.written_down(path) if recording else ""
         tile = FileTile(
             path.name,
-            when,
+            describing.note(describing.when_saved(path), duration),
             path=path,
             image=history.saved_thumbnail(path),
-            recording=is_recording(path),
+            recording=recording,
+            duration=duration,
+            grid=self.view == "grid",
         )
         tile.setCheckable(False)
         tile.setToolTip(str(path))
@@ -159,7 +216,9 @@ class Sidebar(QWidget):
     # -- keeping up ------------------------------------------------------
 
     def forget(self, page: Page) -> None:
-        self.page_tiles.pop(page, None)
+        tile = self.page_tiles.pop(page, None)
+        if tile is not None:
+            tile.hide()
 
     def check(self, page: Page | None) -> None:
         for owner, tile in self.page_tiles.items():
@@ -171,12 +230,23 @@ class Sidebar(QWidget):
             self._scroll.ensureWidgetVisible(tile, 0, SIDEBAR_PAD)
 
     def sync(self) -> None:
-        """Names, unsaved dots and paths."""
+        """Names, unsaved dots, what is said of each and its path."""
         for page, tile in self.page_tiles.items():
             tile.set_name(page.windowTitle())
             tile.set_unsaved(page.has_unsaved_work)
-            if page.document_path is not None:
-                tile.setToolTip(str(page.document_path))
+            self._describe(page, tile)
+
+    def _describe(self, page: Page, tile: FileTile) -> None:
+        path = page.document_path
+        when = describing.when_saved(path) if path is not None else ""
+        duration = ""
+        if isinstance(page, PlayerWindow):
+            duration = describing.clock(page.edit.trim.duration)
+        elif not when:
+            when = page.title_detail.text()
+        tile.set_note(describing.note(when, duration), duration)
+        if path is not None:
+            tile.setToolTip(str(path))
 
     def show_picture(self, page: PlayerWindow) -> None:
         """A recording's first frame has been decoded."""
@@ -188,6 +258,20 @@ class Sidebar(QWidget):
         if page.document_path is not None:
             # So the recording has a face in Recent once it is closed.
             history.remember_thumbnail(page.document_path, frame)
+
+
+def _heading(title: str, count: int, width: int) -> QWidget:
+    heading = QWidget()
+    row = QHBoxLayout(heading)
+    row.setContentsMargins(6, 10, 8, 4)
+    for text, colour in ((title, "#8b9099"), (str(count), "#6f747c")):
+        label = QLabel(text)
+        label.setFont(ui_font(12, 500))
+        label.setStyleSheet(f"color: {colour}; background: transparent;")
+        row.addWidget(label)
+    row.insertStretch(1)
+    heading.setFixedWidth(width)
+    return heading
 
 
 def _empty_note() -> QLabel:

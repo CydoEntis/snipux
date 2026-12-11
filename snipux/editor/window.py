@@ -10,7 +10,6 @@ from PySide6.QtGui import QColor, QKeySequence, QPainter
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
-    QLabel,
     QMessageBox,
     QStackedWidget,
     QWidget,
@@ -20,10 +19,14 @@ from .. import setup_desktop
 from ..design import tokens
 from ..player import PlayerWindow
 from ..winchrome import EmptyState, WinWindow, TitleBarButton, ui_font
+from . import renaming
 from .files import FILE_FILTER, Page, Unopenable, open_page, same_file, saved_captures
 from .metrics import PAGE_MIN_W, SIDEBAR_W, WINDOW_MIN_H
 from .sidebar import Sidebar
+from .titlename import NameEdit, TypeMark
 from ..i18n import ntr, tr
+
+_SIDE = "#131417"
 
 
 class EditorWindow(WinWindow):
@@ -75,12 +78,26 @@ class EditorWindow(WinWindow):
         self.sidebar_button = TitleBarButton("panel")
         self.sidebar_button.clicked.connect(self._toggle_sidebar)
         row.insertWidget(0, self.sidebar_button)
+        # In place of the app's mark and the plain title.
+        self.type_mark = TypeMark()
+        self.name_edit = NameEdit()
+        self.name_edit.renamed.connect(self._rename_current)
+        at = row.indexOf(self.title_mark)
+        row.insertWidget(at, self.type_mark)
+        row.insertWidget(at + 1, self.name_edit)
+        self.title_mark.hide()
+        self.title_label.hide()
+        self.title_detail.setFont(ui_font(12, 400))
 
-        self.unsaved_label = QLabel()
-        self.unsaved_label.setFont(ui_font(11, 400))
-        self.unsaved_label.setStyleSheet(f"color: {tokens.Win.WARN_FG};")
-        # Before the stretch and the three window buttons.
-        row.insertWidget(row.count() - 4, self.unsaved_label)
+    def _rename_current(self, typed: str) -> None:
+        page = self.current_page
+        try:
+            renaming.rename(page, typed)
+        except renaming.CannotRename as reason:
+            QMessageBox.warning(self, tr("Could not rename the file"), str(reason))
+        self.name_edit.clearFocus()
+        self._rebuild_tiles()
+        self._sync_title()
 
     def _build_body(self, recent: Callable[[], list[Path]]) -> None:
         row = QHBoxLayout(self.body)
@@ -91,6 +108,7 @@ class EditorWindow(WinWindow):
         self.sidebar.pagePicked.connect(self._show)
         self.sidebar.pageCloseRequested.connect(self.close_page)
         self.sidebar.recentPicked.connect(self.open_path)
+        self.sidebar.widthChanged.connect(self._fit_sidebar)
         row.addWidget(self.sidebar)
 
         self._stack = QStackedWidget()
@@ -257,13 +275,13 @@ class EditorWindow(WinWindow):
 
     def _sync_title(self) -> None:
         page = self.current_page
-        self.set_title(page.windowTitle() if page is not None else "Snipux")
+        title = page.windowTitle() if page is not None else "Snipux"
+        self.set_title(title)
         self.set_detail(page.title_detail.text() if page is not None else "")
-        unsaved = page is not None and page.has_unsaved_work
-        self.unsaved_label.setText(
-            "" if not unsaved
-            else "●  " + tr("Not exported") if isinstance(page, PlayerWindow)
-            else "●  " + tr("Not saved")
+        self.type_mark.setVisible(page is not None)
+        self.type_mark.show_kind(isinstance(page, PlayerWindow))
+        self.name_edit.show_name(
+            title, renamable=page is not None and renaming.can_rename(page)
         )
 
     def _toggle_sidebar(self) -> None:
@@ -276,25 +294,28 @@ class EditorWindow(WinWindow):
         self.sidebar_button.setToolTip(
             tr("Hide the file list") if open_ else tr("Show the file list")
         )
-        self.setMinimumWidth(PAGE_MIN_W + (SIDEBAR_W if open_ else 0))
+        self._fit_sidebar()
+
+    def _fit_sidebar(self) -> None:
+        shown = 0 if self.sidebar.isHidden() else self.sidebar.width()
+        self.setMinimumWidth(PAGE_MIN_W + shown)
         self.update()
 
     # -- painting -------------------------------------------------------------
 
     def _paint_bands(self, painter: QPainter) -> None:
         metric, win = tokens.WinMetric, tokens.Win
-        left = 0 if self.sidebar.isHidden() else SIDEBAR_W
+        left = 0 if self.sidebar.isHidden() else self.sidebar.width()
         if left:
             painter.fillRect(
                 0, metric.TITLEBAR_H, left, self.height() - metric.TITLEBAR_H,
-                QColor(win.CHROME_BG),
+                QColor(_SIDE),
             )
         page = self.current_page
         if page is not None and page.footer is not None:
-            top = self.height() - metric.FOOTER_H
-            painter.fillRect(
-                left, top, self.width() - left, metric.FOOTER_H, QColor(win.CHROME_BG)
-            )
+            height = page.footer.maximumHeight()
+            top = self.height() - height
+            painter.fillRect(left, top, self.width() - left, height, QColor(win.CHROME_BG))
             painter.setPen(QColor(win.SEPARATOR))
             painter.drawLine(left, top, self.width(), top)
         if left:

@@ -269,3 +269,21 @@ class TestGpuScreenRecorderBackend:
         # would otherwise do nothing.
         backend.start(QRectF(0, 0, 20, 10), str(tmp_path / "next.mp4"))
         assert backend.pause() is True
+
+
+class TestBothSoundsAreSeparateTracks:
+    def test_the_mix_is_first_then_each_sound_alone(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+        commands = []
+        backend = TestGpuScreenRecorderBackend._backend(commands)
+        backend.set_options(RecordingOptions(microphone="alsa_input.usb"))
+        backend.set_audio_source("both")
+
+        backend.start(None, str(tmp_path / "recording.mp4"))
+
+        command = commands[0]
+        tracks = [command[i + 1] for i, word in enumerate(command) if word == "-a"]
+        assert tracks == [
+            "default_output|alsa_input.usb", "default_output", "alsa_input.usb",
+        ]
+        assert command.count("-ac") == 1

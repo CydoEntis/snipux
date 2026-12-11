@@ -85,6 +85,7 @@ i18n.set_language(i18n.ENGLISH)
 from snipux import ffmpeg
 from snipux.config import store as config_store
 from snipux.marks import session_styles
+from snipux.review.toolrail import editor_styles
 from snipux import platform as snipux_platform
 from snipux.platform import Platform, linux, packages, tesseract_ocr
 
@@ -99,10 +100,12 @@ def _fresh_tool_styles():
     one's.
     """
     session_styles.reset()
+    editor_styles.reset()
     try:
         yield
     finally:
         session_styles.reset()
+        editor_styles.reset()
 
 
 @pytest.fixture(autouse=True)

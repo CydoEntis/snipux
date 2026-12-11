@@ -29,7 +29,11 @@ class ToolHint:
         # `isVisible()` is false for a window that has not been shown yet,
         # which would leave the strip down in every test and on the first
         # paint of a window opened programmatically.
-        return self._canvas.is_annotating() and self._popover.isHidden()
+        # `isHidden`, so a bar its window has put away takes the strip too.
+        return (
+            self._canvas.is_annotating() and not self._bar.isHidden()
+            and self._popover.isHidden()
+        )
 
     def preview_tool(self, tool: str) -> None:
         """Name the tool under the cursor, without arming it.

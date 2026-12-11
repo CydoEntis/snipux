@@ -37,16 +37,16 @@ class TestPuttingItOn:
             assert result.pixelColor(room + x, room + y).name() == "#336699"
 
     def test_its_corners_are_rounded(self):
-        backdrop = Backdrop(ground="white", rounding=100, shadow=False)
+        backdrop = Backdrop(ground="paper", rounding=32, shadow=False)
         room = margin(QSize(400, 300), backdrop)
 
         result = put_on(picture(), backdrop)
 
-        assert corner(QSize(400, 300), backdrop) > 10
-        assert result.pixelColor(room, room).name() == "#ffffff"
+        assert corner(QSize(400, 300), backdrop) == 32
+        assert result.pixelColor(room, room).name() == "#eceef1"
 
     def test_they_need_not_be(self):
-        backdrop = Backdrop(ground="white", padding=0, rounding=0)
+        backdrop = Backdrop(ground="paper", padding=0, rounding=0)
 
         assert put_on(picture(), backdrop).convertToFormat(
             QImage.Format.Format_RGB32
@@ -59,12 +59,12 @@ class TestPuttingItOn:
 
     @pytest.mark.parametrize("shadow", [True, False])
     def test_the_shadow_is_under_it(self, shadow):
-        backdrop = Backdrop(ground="white", shadow=shadow)
+        backdrop = Backdrop(ground="paper", shadow=shadow)
         room = margin(QSize(400, 300), backdrop)
 
         below = put_on(picture(), backdrop).pixelColor(room + 200, room + 302)
 
-        assert (below.lightness() < 250) is shadow
+        assert (below.lightness() < 236) is shadow
 
     def test_the_picture_itself_blurred(self):
         result = put_on(picture(colour="#ff0000"), Backdrop(ground="picture", shadow=False))
@@ -72,31 +72,31 @@ class TestPuttingItOn:
         edge = result.pixelColor(1, 1)
         assert edge.red() > 100 and edge.green() < 20
 
-    def test_a_strip_is_given_neither_too_much_nor_too_little(self):
-        backdrop = Backdrop()
+    def test_a_strips_corners_are_never_more_than_half_of_it(self):
+        assert corner(QSize(2000, 20), Backdrop(rounding=32)) == 10
 
-        assert 0 < margin(QSize(2000, 20), backdrop) < margin(QSize(2000, 2000), backdrop)
-        assert corner(QSize(2000, 20), Backdrop(rounding=100)) <= 10
+    def test_the_room_is_in_the_pictures_pixels(self):
+        assert margin(QSize(2000, 20), Backdrop(padding=70)) == 70
 
     def test_a_screens_scale_does_not_change_it(self):
         scaled = picture()
         scaled.setDevicePixelRatio(2)
-        backdrop = Backdrop(ground="white", rounding=0, shadow=False)
+        backdrop = Backdrop(ground="paper", rounding=0, shadow=False)
 
         assert put_on(scaled, backdrop) == put_on(picture(), backdrop)
 
 
 class TestRemembering:
     def test_it_comes_back(self, tmp_path):
-        backdrop = Backdrop("ocean", 70, 0, False)
+        backdrop = Backdrop("sea", 70, 0, False)
 
         setup_desktop.save_backdrop(backdrop, tmp_path)
 
         assert setup_desktop.load_backdrop(tmp_path) == backdrop
 
     @pytest.mark.parametrize("stored", [
-        None, [], "ocean", {"ground": "lava", "padding": 900, "rounding": True, "shadow": 1},
-        {"ground": ["ocean"], "padding": "4"},
+        None, [], "sea", {"ground": "lava", "padding": 900, "rounding": True, "shadow": 1},
+        {"ground": ["sea"], "padding": "4"},
     ])
     def test_what_makes_no_sense_is_the_default(self, stored):
         assert Backdrop.from_dict(stored) == Backdrop()
@@ -121,38 +121,50 @@ class TestInTheEditor:
         window.footer_bar.backdrop_button.click()
 
         image = window._canvas.finished_image()
-        assert image.width() > 400
+        assert image.width() == 400 + 2 * 48
         assert window.has_unsaved_work
-        assert window.backing.is_open()
-
-    def test_another_puts_the_panel_away_and_leaves_it_on(self, window):
-        window.footer_bar.backdrop_button.click()
-        window.footer_bar.backdrop_button.click()
-
         assert not window.backing.is_open()
-        assert window._canvas.backdrop is not None
+        assert window.footer_bar.save_button.text() == "Save with backdrop"
 
-    def test_choosing(self, window):
+    def test_another_takes_it_off(self, window):
         window.footer_bar.backdrop_button.click()
+        window.footer_bar.backdrop_button.click()
+
+        assert window._canvas.finished_image().size() == QSize(400, 300)
+        assert window.footer_bar.save_button.text() == "Save"
+
+    def test_the_caret_opens_and_closes_the_panel(self, window):
+        window.footer_bar.backdrop_caret.click()
+        assert window.backing.is_open() and not window.backing.is_on
+
+        window.footer_bar.backdrop_caret.click()
+        assert not window.backing.is_open()
+
+    def test_choosing_turns_it_on(self, window):
+        window.footer_bar.backdrop_caret.click()
         panel = window.backing.panel
 
-        panel.swatches["black"].click()
+        panel.swatches["charcoal"].click()
         panel.padding.setValue(0)
         panel.shadow.click()
 
-        assert window._canvas.backdrop == Backdrop("black", 0, 35, False)
-        assert panel.swatches["black"].is_selected
+        assert window._canvas.backdrop == Backdrop("charcoal", 0, 10, False)
+        assert panel.swatches["charcoal"].is_selected
         assert not panel.swatches["dusk"].is_selected
+        assert panel.switch.isChecked()
 
-    def test_taking_it_off(self, window):
+    def test_the_switch_takes_it_off(self, window):
         window.footer_bar.backdrop_button.click()
-        window.backing.panel.remove_button.clicked.emit()
+        window.footer_bar.backdrop_caret.click()
+
+        window.backing.panel.switch.click()
 
         assert window._canvas.finished_image().size() == QSize(400, 300)
-        assert not window.backing.is_open()
+        assert window.backing.is_open()
 
     def test_escape_puts_the_panel_away(self, window):
         window.footer_bar.backdrop_button.click()
+        window.footer_bar.backdrop_caret.click()
 
         window.keyPressEvent(QKeyEvent(
             QEvent.Type.KeyPress, Qt.Key.Key_Escape, Qt.KeyboardModifier.NoModifier
@@ -161,19 +173,10 @@ class TestInTheEditor:
         assert not window.backing.is_open()
         assert window._canvas.backdrop is not None
 
-    def test_the_panel_covers_none_of_the_picture(self, window):
-        window.resize(1020, 700)
-        window.grab()
-        window.footer_bar.backdrop_button.click()
-        window.grab()
-
-        room = window._canvas.room_around() * window._canvas.scale()
-        bottom = window._canvas.picture_rect().bottom() + room
-        assert bottom <= window.backing.panel.geometry().top()
-
     def test_it_is_painted_as_it_will_be(self, window):
         window.footer_bar.backdrop_button.click()
-        window.backing.panel.swatches["black"].click()
+        window.backing.panel.swatches["charcoal"].click()
+        window.backing.panel.shadow.click()
         window.grab()
 
         shown = window._canvas.grab().toImage()
@@ -181,7 +184,7 @@ class TestInTheEditor:
         ratio = shown.devicePixelRatio()
         at = lambda x, y: shown.pixelColor(int(x * ratio), int(y * ratio)).name()
         assert at(rect.center().x(), rect.center().y()) == "#336699"
-        assert at(rect.left() - 8, rect.center().y()) == "#101114"
+        assert at(rect.left() - 8, rect.center().y()) == "#26282d"
 
     def test_only_the_part_that_is_kept_is_put_on_it(self, window):
         window._canvas.crop.kept = QRect(0, 0, 100, 80)
@@ -192,20 +195,18 @@ class TestInTheEditor:
         assert window._canvas.finished_size == window._canvas.finished_image().size()
 
     def test_all_of_the_picture_is_shown_to_crop(self, window):
-        window.footer_bar.backdrop_button.click()
+        window.footer_bar.backdrop_caret.click()
         window.crop_mode.begin()
 
         assert not window.backing.is_open()
         assert window._canvas.room_around() == 0
 
-    def test_what_was_kept_is_where_the_next_begins(self, window):
-        window.footer_bar.backdrop_button.click()
-        window.backing.panel.swatches["sky"].click()
-        assert window.kept["backdrop"] == Backdrop()
+    def test_what_was_chosen_is_where_the_next_begins(self, window):
+        window.footer_bar.backdrop_caret.click()
 
-        window.copy()
+        window.backing.panel.swatches["slate"].click()
 
-        assert window.kept["backdrop"].ground == "sky"
+        assert window.kept["backdrop"].ground == "slate"
 
     def test_another_picture_is_not_on_one(self, window, tmp_path):
         path = tmp_path / "other.png"
@@ -220,6 +221,29 @@ class TestInTheEditor:
 
     def test_there_is_nothing_to_put_on_one(self):
         assert not ReviewWindow().footer_bar.backdrop_button.isEnabled()
+
+
+class TestEveryNewCapture:
+    def test_ticking_the_box_is_kept(self, window):
+        window.footer_bar.backdrop_caret.click()
+
+        window.backing.panel.always.click()
+
+        assert setup_desktop.load_backdrop_always()
+
+    def test_a_capture_starts_on_it_with_nothing_to_save(self, window):
+        setup_desktop.save_backdrop_always(True)
+
+        window.start_as_capture()
+
+        assert window.backing.is_on
+        assert not window.has_unsaved_work
+        assert window.footer_bar.save_button.text() == "Save with backdrop"
+
+    def test_unless_it_was_not_asked_for(self, window):
+        window.start_as_capture()
+
+        assert not window.backing.is_on
 
 
 class TestWriting:

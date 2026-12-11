@@ -95,6 +95,7 @@ integration_revision        remember_tool               watermark_font
 integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
 editor_sidebar              updating_to                 watermark_text
+editor_grid                 backdrop_always
 history_shortcut            recents_style               accent
 backdrop                    text_shortcut               measure_shortcut
 steps_shortcut              recording_clicks            recording_keys

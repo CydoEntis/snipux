@@ -44,7 +44,7 @@ def _drag(window, start, end):
 
 
 def _crop(window, start=(101, 61), end=(300, 180)):
-    window._bar._crop_button.click()
+    window._bar.cropRequested.emit()
     _drag(window, start, end)
 
 
@@ -93,7 +93,7 @@ class TestCroppingAScreenshot:
         _crop(window)
         QTest.keyClick(window, Qt.Key.Key_Return)
 
-        window._bar._crop_button.click()
+        window._bar.cropRequested.emit()
         window.crop_bar.whole_button.clicked.emit()
         window.crop_bar.done_button.clicked.emit()
 
@@ -115,9 +115,40 @@ class TestCroppingAScreenshot:
     def test_the_tools_and_the_crop_bar_cover_none_of_the_picture(self, window):
         picture = window._canvas.picture_rect().toAlignedRect()
         assert not picture.intersects(window._bar.geometry())
-        assert not picture.intersects(window.hint.strip.geometry())
 
-        window._bar._crop_button.click()
+        window._bar.cropRequested.emit()
         assert not window._canvas.picture_rect().toAlignedRect().intersects(
             window.crop_bar.geometry()
         )
+
+
+class TestHoldingAShape:
+    def test_picking_one_fits_the_largest_such_box(self, window):
+        window.crop_mode.begin()
+        crop = window._canvas.crop
+
+        window.crop_bar.shape_buttons[1.0].click()
+
+        box = crop.pending
+        assert box.width() == box.height() == min(crop.size.width(), crop.size.height())
+
+    def test_a_drag_keeps_to_it(self, window):
+        window.crop_mode.begin()
+        crop = window._canvas.crop
+        window.crop_bar.shape_buttons[1.0].click()
+        box = crop.box
+
+        crop.grab(box.bottomRight(), 5)
+        crop.drag_to(box.center())
+
+        assert abs(crop.box.width() - crop.box.height()) < 0.01
+        assert crop.box.topLeft() == box.topLeft()
+
+    def test_reset_and_the_next_crop_are_free_again(self, window):
+        window.crop_mode.begin()
+        window.crop_bar.shape_buttons[1.0].click()
+
+        window.crop_bar.whole_button.click()
+
+        assert window._canvas.crop.aspect is None
+        assert window._canvas.crop.pending == window._canvas.crop.whole

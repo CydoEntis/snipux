@@ -10,6 +10,7 @@ from ..annotate.crop import Crop
 from ..design import tokens
 from ..marks import MarkStore
 from .export.formats import SUFFIXES
+from .tracks import SoundTracks
 from .trim import TrimState
 
 
@@ -32,6 +33,9 @@ class Edit(QObject):
         self.store = store
         self.crop = crop
         self.muted = False
+        # The microphone and the computer's sound, when the recording
+        # holds them apart and there is an ffmpeg to mix them with.
+        self.tracks = SoundTracks(0, 0.0)
         self.saved = True
         # The file the last export wrote, while it still is the clip on
         # screen: Copy and the footer mean that file, not the recording it
@@ -46,6 +50,7 @@ class Edit(QObject):
         self.trim.cuts = []
         self.trim.stretches = []
         self.muted = False
+        self.tracks = SoundTracks(0, 0.0)
 
     def start_over(self) -> None:
         """Nothing has been done to it yet."""
@@ -75,7 +80,8 @@ class Edit(QObject):
         """What an export of this recording would be, now."""
         return (
             self.trim.start, self.trim.end, tuple(self.trim.cuts),
-            tuple(self.trim.stretches), self.muted, self.store.marks, self.crop.kept,
+            tuple(self.trim.stretches), self.muted, self.tracks.now(), self.store.marks,
+            self.crop.kept,
         )
 
     @property
@@ -91,13 +97,18 @@ class Edit(QObject):
             and self.path.suffix.lower() == f".{format_id}"
             and not self.trim.trimmed
             and not self.muted
+            and not self.tracks.edited
             and not self.store
             and self.crop.kept is None
         )
 
-    def destination(self, format_id: str) -> Path:
+    def destination(self, format_id: str, label: str = "") -> Path:
+        """Where `format_id` goes; `label` says which part of the sound it
+        is, for one track written alone."""
         suffix = SUFFIXES.get(format_id, ".mp4")
         stem = self._export_stem(format_id)
+        if label:
+            stem = f"{stem} ({label})"
         candidate = self.path.with_name(stem + suffix)
         index = 2
         # Never the recording itself. An untrimmed MP4 export of an MP4

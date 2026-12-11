@@ -1,13 +1,14 @@
-"""What sits over the canvas: the zoom and the transport."""
+"""What sits over the canvas: the zoom and the shelf of effects."""
 
 from __future__ import annotations
 
 from ..design import tokens
 from ..winchrome import ZoomBadge
 from .canvas import VideoCanvas
-from .transport import TransportBar
+from .effects.shelf import EffectsShelf
 
 _M = tokens.PlayerMetric
+_INSET = 14
 
 
 class Overlays:
@@ -19,17 +20,21 @@ class Overlays:
         self._canvas = canvas
         self.zoom_badge = ZoomBadge(canvas)
         self.zoom_badge.zoomChanged.connect(canvas.set_zoom)
-        self.transport = TransportBar(canvas)
+        self.shelf = EffectsShelf(canvas)
+
+    @property
+    def floor(self) -> float:
+        """Where what is at the bottom of the canvas begins."""
+        return self._canvas.height() if self.shelf.isHidden() else self.shelf.y()
 
     def place(self) -> None:
-        inset_x, inset_y = _M.BADGE_INSET
+        canvas = self._canvas
+        height = self.shelf.sizeHint().height()
+        width = self.shelf.width_in(canvas.width() - 2 * _INSET)
+        self.shelf.setGeometry(
+            round((canvas.width() - width) / 2), canvas.height() - height - 10, width, height
+        )
         self.zoom_badge.adjustSize()
-        self.zoom_badge.move(
-            self._canvas.width() - self.zoom_badge.width() - inset_x, inset_y
-        )
-        self.transport.move(
-            round((self._canvas.width() - self.transport.width()) / 2),
-            self._canvas.height() - self.transport.height() - _M.BAR_BOTTOM,
-        )
-        for widget in (self.zoom_badge, self.transport):
+        self.zoom_badge.move(_INSET, int(self.floor) - self.zoom_badge.height() - _INSET)
+        for widget in (self.zoom_badge, self.shelf):
             widget.raise_()

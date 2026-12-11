@@ -7,12 +7,12 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton
 
 from ...backdrop import GROUNDS, gist, paint_ground, rounded
-from ...design import tokens
+from ..toolrail.panel import ACCENT
 
-_SIZE = 32
-_RADIUS = 8
-_RING = 2
-_CHECK = 5                  # of the chequers see-through is shown as
+_SIZE = 24
+_RADIUS = 7
+_RING = 1.5
+_CHECK = 6                  # of the chequers see-through is shown as
 
 
 class GroundSwatch(QAbstractButton):
@@ -46,21 +46,29 @@ class GroundSwatch(QAbstractButton):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         rect = QRectF(self.rect())
-        inset = 2 * _RING if self._selected else _RING
-        box = rect.adjusted(inset, inset, -inset, -inset)
-        painter.save()
-        painter.setClipPath(rounded(box, _RADIUS - inset / 2))
-        if self._name == "none":
-            _paint_chequers(painter, box)
-        else:
-            paint_ground(painter, box, self._name, _stand_in())
-        painter.restore()
+        inset = 2 * _RING if self._selected else 0.5
+        paint_chip(painter, rect.adjusted(inset, inset, -inset, -inset), self._name)
         if self._selected:
-            painter.setPen(QPen(QColor(tokens.Color.ACCENT), _RING))
+            painter.setPen(QPen(QColor(ACCENT), _RING))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             edge = _RING / 2
             painter.drawRoundedRect(rect.adjusted(edge, edge, -edge, -edge), _RADIUS, _RADIUS)
         painter.end()
+
+
+def paint_chip(painter: QPainter, box: QRectF, name: str) -> None:
+    """A ground in miniature, over `box`."""
+    radius = box.width() / 4
+    painter.save()
+    painter.setClipPath(rounded(box, radius))
+    if name == "none":
+        _paint_chequers(painter, box)
+    else:
+        paint_ground(painter, box, name, _stand_in())
+    painter.restore()
+    painter.setPen(QPen(QColor(255, 255, 255, 36), 1))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.drawRoundedRect(box, radius, radius)
 
 
 def _stand_in() -> QImage:
@@ -72,10 +80,10 @@ def _stand_in() -> QImage:
 
 
 def _paint_chequers(painter: QPainter, box: QRectF) -> None:
-    painter.fillRect(box, QColor("#f2f2f2"))
-    dark = QColor("#bdbdbd")
+    painter.fillRect(box, QColor("#1d1e22"))
+    light = QColor("#3a3c42")
     for row in range(int(box.height() // _CHECK) + 1):
         for column in range(row % 2, int(box.width() // _CHECK) + 1, 2):
             painter.fillRect(
-                QRectF(box.x() + column * _CHECK, box.y() + row * _CHECK, _CHECK, _CHECK), dark
+                QRectF(box.x() + column * _CHECK, box.y() + row * _CHECK, _CHECK, _CHECK), light
             )

@@ -25,12 +25,13 @@ from player_support import (
 
 from snipux.design import tokens
 from snipux.marks import MarkStore
+from snipux.player.rail import metrics
 from snipux.player import TrimState
 from snipux.player.canvas import VideoCanvas
 from snipux.player.filmstrip import thumbnail
 from snipux.player.playback import Playback
 from snipux.player.timeline import TimelinePanel
-from snipux.player.timeline.readout import TrimReadout
+from snipux.player.transport.readout import FinalReadout
 from snipux.player.times import format_clock, format_timecode
 from snipux.player.transport import TransportBar
 from snipux.player.trimming import Trimming
@@ -123,7 +124,7 @@ class TestTheRailPaints:
         """
         pixmap = rail.grab()
         image = pixmap.toImage()
-        flag = QColor(tokens.PlayerColor.PLAYHEAD)
+        flag = QColor(metrics.PLAYHEAD)
         # `grab()` returns PHYSICAL pixels, so at fractional scaling the
         # image is wider than the widget's logical width and the two spaces
         # must not be compared. Everything here stays in the image's own
@@ -153,17 +154,23 @@ class TestTheRailPaints:
         assert right <= width - 1
         assert left > width // 2
 
-    def test_no_waveform_band_without_an_audio_track(self, rail):
+    def test_no_waveform_row_without_an_audio_track(self, rail):
         # A flat line looks like silence; silence is not the same fact as
-        # no audio at all, so the band is hidden and the filmstrip grows.
-        assert rail.geo.has_audio is False
-        assert rail.geo.film_height == rail.height() - tokens.PlayerMetric.RULER_H
+        # no audio at all, so there is no row.
+        assert rail.geo.audio_rows == 0
 
-    def test_peaks_bring_the_band_back_and_shrink_the_filmstrip(self, rail):
+    def test_peaks_make_the_row_and_the_timeline_taller(self, rail):
+        silent = rail.height()
+
         rail.set_peaks([abs(math.sin(i * 0.7)) for i in range(120)])
 
-        assert rail.geo.has_audio is True
-        assert rail.geo.film_height == tokens.PlayerMetric.FILMSTRIP_H
+        assert rail.geo.audio_rows == 1
+        assert rail.height() > silent
+
+    def test_the_row_is_there_before_the_waveform_is(self, rail):
+        rail.expect_audio()
+
+        assert rail.geo.audio_rows == 1
 
     def test_muting_greys_the_whole_waveform(self, rail):
         # "This export has no audio" has to be visible without reading a
@@ -175,120 +182,35 @@ class TestTheRailPaints:
 
         assert loud != muted
 
-    def test_cells_outside_the_range_are_dimmed_not_hidden(self, rail):
-        # Dimmed rather than gone: what was cut still has to be findable to
-        # be dragged back in.
-        assert tokens.PlayerColor.OUTSIDE_OPACITY > 0
 
 
 class TestTheTransportSaysWhatWillBeExported:
-    def test_the_bar_builds_every_control_the_handoff_lists(self):
-        bar = TransportBar()
-        for control in (
-            bar.play_button,
-            bar.back_button,
-            bar.forward_button,
-            bar.time_label,
-            bar.mute_button,
-            bar.loop_button,
-            bar.speed_button,
-        ):
-            assert control is not None
-
-    def test_play_is_the_only_pre_lit_control(self):
-        # A bar of uniformly idle buttons gives the eye nowhere to land.
-        bar = TransportBar()
-        assert bar.play_button._tone == "on"
-        assert bar.back_button._tone == "idle"
-        assert bar.mute_button._tone == "idle"
-
     def test_loop_starts_engaged(self):
         # You are judging a short clip, and a clip that stops dead after
         # two seconds cannot be judged.
         assert TransportBar().loop_button._tone == "accent"
 
+    def test_the_time_is_in_tenths(self):
+        bar = TransportBar()
 
-class TestTheReadoutIsNeverClippedShortOfItsLastFigure:
-    """The trim readout answers "what am I about to export", and its last
-    clause is the cut figure -- the one number that only appears when
-    something was actually removed.
+        bar.show_time(0.0, 10.0)
 
-    `QLabel.sizeHint()` under-reports rich text by tens of pixels, and a
-    label given that much rendered a sentence that read as complete while
-    silently dropping its point. So what fits is measured here as well, off
-    the plain text.
-    """
+        assert bar.time_label.text() == "0:00.0 / 0:10.0"
 
-    @staticmethod
-    def _readout(state, width=2000):
-        label = TrimReadout()
-        label.resize(width, 26)
-        label.set_state(state)
-        return label
+    def test_the_effects_button_counts_them(self):
+        bar = TransportBar()
 
-    TRIMMED = TrimState(duration=27.4, start=2.6, end=22.8)
-    WHOLE = "in 00:02.18 · out 00:22.24 · keeping 00:20 of 00:27 · −00:07 cut"
+        bar.show_effects(3, True)
 
-    def test_all_of_it_where_there_is_room(self):
-        label = self._readout(self.TRIMMED)
-        needed = QFontMetrics(label.font()).horizontalAdvance(self.WHOLE)
+        assert "3" in bar.effects_button._text
+        assert bar.effects_button._tone == "lit"
 
-        text = self._readout(self.TRIMMED, needed + 10).text()
+    def test_the_readout_gives_the_length_kept_and_the_whole(self):
+        label = FinalReadout()
 
-        assert "in <" in text and "keeping" in text and "cut" in text
+        label.set_state(TrimState(duration=27.4, start=2.6, end=22.8))
 
-    def test_what_is_shown_fits_at_any_width(self):
-        # One that held back nothing would fail this, and one that trusted
-        # the rich text's own hint.
-        label = self._readout(self.TRIMMED)
-        metrics = QFontMetrics(label.font())
-        least = metrics.horizontalAdvance("−00:07 cut") + 6
-
-        for width in range(least, metrics.horizontalAdvance(self.WHOLE) + 40, 23):
-            shown = self._readout(self.TRIMMED, width).text()
-            plain = re.sub("<[^>]*>", "", shown)
-            assert metrics.horizontalAdvance(plain) <= width
-            assert plain.endswith("cut")
-
-    def test_the_clauses_come_back_with_the_room(self):
-        label = self._readout(self.TRIMMED, 50)
-        label.resize(2000, 26)
-        label.grab()
-
-        assert "in <" in label.text()
-
-    def test_no_cut_clause_when_nothing_was_cut(self):
-        untrimmed = self._readout(TrimState(duration=27.4, start=0.0, end=27.4))
-
-        assert "cut" not in untrimmed.text()
-        assert "cut" in self._readout(self.TRIMMED).text()
-
-    def test_the_kept_and_cut_figures_carry_their_own_colours(self):
-        label = self._readout(TrimState(duration=27.4, start=2.6, end=22.8))
-
-        assert tokens.PlayerColor.KEPT_FG in label.text()
-        assert tokens.PlayerColor.CUT_FG in label.text()
-
-
-class TestTheCutClauseOnlyAppearsWhenItHasAFigure:
-    def test_a_sub_second_cut_is_not_reported(self):
-        # It renders as "−00:00 cut": a clause that announces a cut and then
-        # reports nothing, which reads as a bug.
-        state = TrimState(duration=2.4, start=0.11, end=2.05)
-        assert state.trimmed is True
-        assert state.cut_is_reportable is False
-
-    def test_a_cut_of_a_second_or_more_is_reported(self):
-        state = TrimState(duration=27.4, start=2.6, end=22.8)
-        assert state.cut_is_reportable is True
-
-    def test_an_untrimmed_range_reports_nothing(self):
-        assert TrimState(duration=27.4, start=0.0, end=27.4).cut_is_reportable is False
-
-    def test_the_readout_follows(self):
-        label = TrimReadout()
-        label.set_state(TrimState(duration=2.4, start=0.11, end=2.05))
-        assert "cut" not in label.text()
+        assert re.sub("<[^>]*>", "", label.text()) == "Final 0:20.2 of 0:27.4"
 
 
 class TestTheFileSOwnFrameRate:

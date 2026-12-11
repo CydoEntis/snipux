@@ -1,4 +1,4 @@
-"""The trim grips on the rail."""
+"""The trim's grab tabs."""
 
 from __future__ import annotations
 
@@ -8,22 +8,19 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QMouseEvent, QPainter
 from PySide6.QtWidgets import QWidget
 
-from ...design import tokens
 from ...annotate.colours import rgba
+from . import metrics as m
 
 if TYPE_CHECKING:
     from .rail import TimelineRail
-
-_M = tokens.PlayerMetric
-_C = tokens.PlayerColor
 
 
 class RailHandle(QWidget):
     """One of the two trim grips.
 
     A child widget rather than something the rail paints and hit-tests
-    itself, so it can carry its own `ew-resize` cursor and its own 14px hit
-    area -- 8px of visible bar is not enough to grab.
+    itself, so it can carry its own `ew-resize` cursor and a hit area wider
+    than the 8px tab.
 
     Every one of its mouse handlers hands the *global* position back to the
     rail. Deriving the fraction from a position local to this widget is the
@@ -36,25 +33,25 @@ class RailHandle(QWidget):
         super().__init__(rail)
         self._kind = kind
         self._rail = rail
-        self.setFixedWidth(_M.HANDLE_HIT_W)
+        self.setFixedWidth(m.TAB_HIT)
         self.setCursor(Qt.CursorShape.SizeHorCursor)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+
+    def tab_rect(self) -> QRectF:
+        """In its own pixels: inside the range, against the edge it moves."""
+        centre = self.width() / 2
+        left = centre if self._kind == "in" else centre - m.TAB_W
+        return QRectF(left, 0, m.TAB_W, self.height())
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        bar = QRectF(
-            (self.width() - _M.HANDLE_W) / 2,
-            (self.height() - _M.HANDLE_H) / 2,
-            _M.HANDLE_W,
-            _M.HANDLE_H,
-        )
+        tab = self.tab_rect()
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(_C.TRIM))
-        painter.drawRoundedRect(bar, _M.HANDLE_RADIUS, _M.HANDLE_RADIUS)
-        grip = QRectF(bar.center().x() - 1, bar.center().y() - 7, 2, 14)
-        painter.setBrush(rgba(_C.HANDLE_GRIP, 0.5))
-        painter.drawRect(grip)
+        painter.setBrush(QColor(m.LIME))
+        painter.drawRoundedRect(tab, 3, 3)
+        painter.setBrush(rgba(m.TAB_GRIP, 0.65))
+        painter.drawRect(QRectF(tab.center().x() - 1, tab.center().y() - 8, 2, 16))
         painter.end()
 
     def mousePressEvent(self, event: QMouseEvent) -> None:

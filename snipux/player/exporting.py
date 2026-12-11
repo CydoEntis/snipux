@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -24,6 +25,7 @@ from .export import (
 )
 from .export.base import Export
 from .playback import Playback
+from .tracks import Track
 from ..i18n import tr
 
 _CHECKING = tr("Wait for the check for sensitive text to finish, or stop it")
@@ -59,20 +61,33 @@ class Exporting(QObject):
         self.format = tokens.EXPORT_DEFAULT
         self.busy = False
         self.exporter: Export | None = None
+        # What the export running writes.
+        self._writing = ""
         # The edit the export running is of.
         self._exported_edit: tuple = ()
         # Copy pressed over an unexported edit: the export runs first and
         # its result is what gets copied.
         self._copy_when_exported = False
+        # The one sound being written alone, while one is.
+        self._solo: Track | None = None
 
     # -- what can be written ------------------------------------------------
 
     def unavailable(self) -> dict[str, str]:
         """`export_availability` for the recording that is open."""
-        return export_availability(
+        reasons = export_availability(
             self._edit.trim.trimmed,
             webm_needs_encoding=not self._edit.is_the_recording_already("webm"),
         )
+        sound = self._why_no_sound_alone()
+        return {**reasons, "m4a": sound} if sound else reasons
+
+    def _why_no_sound_alone(self) -> str:
+        if system_ffmpeg() is None:
+            return tr("Needs ffmpeg")
+        if not self._playback.has_sound():
+            return tr("This recording has no sound")
+        return tr("The sound is muted") if self._edit.muted else ""
 
     def _refusal(self) -> str:
         if self._hiding.busy:
@@ -85,6 +100,22 @@ class Exporting(QObject):
         return reason
 
     # -- one export ----------------------------------------------------------
+
+    def export_as(self, format_id: str) -> None:
+        """Once, as something other than what the button writes."""
+        usual, self.format = self.format, format_id
+        try:
+            self.run()
+        finally:
+            self.format = usual
+
+    def export_track(self, track: Track) -> None:
+        """One of the sounds on its own, as it is in the edit."""
+        self._solo = replace(track, muted=False, deleted=False)
+        try:
+            self.export_as("m4a")
+        finally:
+            self._solo = None
 
     def run(self) -> None:
         self.starting.emit()
@@ -130,11 +161,13 @@ class Exporting(QObject):
 
     def _start(self) -> None:
         self._say_progress(0)
-        self.exporter = self._make_exporter(self._edit.destination(self.format))
+        label = self._solo.kind if self._solo is not None else ""
+        self.exporter = self._make_exporter(self._edit.destination(self.format, label))
         self.exporter.progressed.connect(self._on_progress)
         self.exporter.finished.connect(self.finish)
         self.exporter.failed.connect(self.fail)
         self.busy = True
+        self._writing = self.format
         self._exported_edit = self._edit.now()
         self.exporter.start()
 
@@ -145,6 +178,9 @@ class Exporting(QObject):
             "views": self._close_ups.path(), "parent": self,
         }
         binary = system_ffmpeg()
+        tracks = self._tracks_to_mix()
+        if tracks:
+            common["tracks"] = tracks
         if binary is not None:
             return FfmpegExporter(
                 edit.path, destination, edit.trim, self.format,
@@ -157,6 +193,15 @@ class Exporting(QObject):
         return Mp4Exporter(
             edit.path, destination, edit.trim, muted=edit.muted, **common
         )
+
+    def _tracks_to_mix(self) -> list[Track] | None:
+        """The sounds to rebuild the recording's from: the one written
+        alone, or all of them once any has been changed -- until then the
+        file's own mix is the sound."""
+        if self._solo is not None:
+            return [self._solo]
+        tracks = self._edit.tracks
+        return list(tracks) if tracks.edited else None
 
     # -- what it reports -----------------------------------------------------
 
@@ -186,6 +231,10 @@ class Exporting(QObject):
             )
             return
         path = Path(written)
+        if self._writing == "m4a":
+            # The sound alone is not the clip: the edit is no more saved.
+            self._announce(written)
+            return
         self._edit.mark_saved(path)
         self._announce(written)
         if copy:

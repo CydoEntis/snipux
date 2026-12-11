@@ -15,7 +15,7 @@ EXPORT_UNAVAILABLE = {
     "webm": tr("Needs ffmpeg to re-encode"),   # only when trimmed; see below
 }
 
-SUFFIXES = {"frame": ".png", "mp4": ".mp4", "webm": ".webm", "gif": ".gif"}
+SUFFIXES = {"frame": ".png", "mp4": ".mp4", "webm": ".webm", "gif": ".gif", "m4a": ".m4a"}
 
 
 def export_availability(

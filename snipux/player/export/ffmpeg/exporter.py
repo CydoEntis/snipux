@@ -16,6 +16,8 @@ from .arguments import FfmpegCommand
 from .cuts import SeekedCuts
 from .diagnosis import Diagnosis
 from .ink import ink_layers
+from ...tracks.mix import mix_graph
+from ...tracks.model import Track
 from ....i18n import tr
 
 
@@ -27,6 +29,24 @@ def _plausible_fps(fps: float) -> float:
     # has to work around. Anything outside a plausible range is not a
     # frame rate, it is a timebase, and gets replaced.
     return fps if 1 <= fps <= 120 else float(tokens.PLAYER_FPS)
+
+
+def _copies_video(source: Path, format_id: str, state: TrimState, *, layers, crop, views, mix) -> bool:
+    """Nothing cut, and the container the recording is already in: every
+    video frame the export would hold is one the file already has. Only
+    then -- a copy can start and end on keyframes alone, so a trim copied
+    would not land where the handles were put. In practice this is "the same
+    clip without its sound", since the window writes nothing at all when the
+    sound is kept too."""
+    return (
+        format_id in ("mp4", "webm")
+        and source.suffix.lower() == f".{format_id}"
+        and not state.trimmed
+        and not layers
+        and crop is None
+        and views is None
+        and mix is None
+    )
 
 
 class FfmpegExporter(Export):
@@ -62,34 +82,29 @@ class FfmpegExporter(Export):
         has_sound: bool = True,
         crop: QRect | None = None,
         views: ViewPath | None = None,
+        tracks: list[Track] | None = None,
         parent: QObject | None = None,
     ):
         super().__init__(destination, parent)
         fps = _plausible_fps(fps)
-        layers = ink_layers(list(marks), size) if marks else []
-        # Nothing cut, and the container the recording is already in: every
-        # video frame the export would hold is one the file already has.
-        # Only then -- a copy can start and end on keyframes alone, so a
-        # trim copied would not land where the handles were put. In
-        # practice this is "the same clip without its sound", since the
-        # window writes nothing at all when the sound is kept too.
-        copies_video = (
-            format_id in ("mp4", "webm")
-            and source.suffix.lower() == f".{format_id}"
-            and not state.trimmed
-            and not layers
-            and crop is None
-            and views is None
+        cuts = SeekedCuts.of(state, fps)
+        mix = mix_graph(tracks, cuts.seek, cuts.reach) if tracks else None
+        # Every track taken out: nothing to mix is no sound.
+        muted = muted or (bool(tracks) and mix is None)
+        layers = ink_layers(list(marks), size) if marks and format_id != "m4a" else []
+        copies_video = _copies_video(
+            source, format_id, state, layers=layers, crop=crop, views=views, mix=mix
         )
         self._command = FfmpegCommand(
             source, self._part, format_id, binary, fps, muted,
-            cuts=SeekedCuts.of(state, fps),
+            cuts=cuts,
             has_sound=has_sound and not muted and format_id != "gif",
             copies_video=copies_video,
             crop=crop,
             layers=layers,
             views=views,
             graph_file=self._part.with_name(f"{self._part.stem}.graph.txt"),
+            mix=mix,
         )
         self._process: QProcess | None = None
         self._diagnosis = Diagnosis()

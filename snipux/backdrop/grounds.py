@@ -10,15 +10,13 @@ from ..i18n import tr
 # Name -> what it is called, and its colours from corner to corner. These are
 # drawn on pictures: no theme changes them.
 GROUNDS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "dusk": (tr("Dusk"), ("#ff8a5c", "#d6478f", "#5b3fd6")),
-    "ocean": (tr("Ocean"), ("#36d1dc", "#3a7bd5", "#2b4fb8")),
-    "meadow": (tr("Meadow"), ("#c6ea6d", "#4fbf73", "#168a72")),
-    "berry": (tr("Berry"), ("#f857a6", "#b23cd8", "#5a2bd0")),
-    "peach": (tr("Peach"), ("#ffe0c2", "#ffb3a7", "#ff8fb1")),
-    "sky": (tr("Sky"), ("#e0f2ff", "#b6d8ff", "#9db8ff")),
-    "night": (tr("Night"), ("#3a4056", "#1d2132", "#0f111b")),
-    "white": (tr("White"), ("#ffffff",)),
-    "black": (tr("Black"), ("#101114",)),
+    "charcoal": (tr("Charcoal"), ("#26282d",)),
+    "slate": (tr("Slate"), ("#3b4252",)),
+    "lime": (tr("Lime"), ("#b6e34d",)),
+    "dusk": (tr("Dusk"), ("#3a3f8f", "#9b5de5")),
+    "sea": (tr("Sea"), ("#0f766e", "#5ad1e6")),
+    "peach": (tr("Peach"), ("#ff9f43", "#ff5d52")),
+    "paper": (tr("Paper"), ("#eceef1",)),
     "picture": (tr("The picture, blurred"), ()),
     "none": (tr("See-through"), ()),
 }
