@@ -123,7 +123,7 @@ class TestShownOnceOnTheFirstLaunch:
 
 class TestOpenedWhenAsked:
     def test_the_tray_row_opens_it(self, controller):
-        assert controller.menu.tour_action.text() == "Show the tour"
+        assert controller.menu.tour_action.text() == "How to use Snipux"
 
         controller.menu.tour_action.trigger()
 

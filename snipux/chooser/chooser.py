@@ -15,7 +15,6 @@ from .choices import Choices
 from .destinations import is_destination
 from .modes import mode_for_key
 
-from .tab import ChooserTab
 from .topbar import ChooserRow
 
 
@@ -70,8 +69,6 @@ class Chooser(QWidget):
         if self._popups is None and parent is not None:
             self._popups = MenuHost(parent)
         self.row = ChooserRow(parent)
-        self.tab = ChooserTab(parent)
-        self.tab.clicked.connect(self.reopen)
         self.row.kind_switch.picked.connect(self.kindPicked)
         self.kindPicked.connect(self.set_kind)
         self.row.area.clicked.connect(self._toggle_menu)
@@ -93,6 +90,16 @@ class Chooser(QWidget):
     @property
     def mode(self) -> str:
         return self._choices.mode
+
+    @property
+    def folded(self) -> bool:
+        """Put away for a selection, as opposed to hidden altogether, as it
+        is during a drag."""
+        return self._shown and self._phase == "collapsed"
+
+    @property
+    def glyph(self) -> str:
+        return self._choices.glyph
 
     @property
     def after(self) -> str:
@@ -400,7 +407,6 @@ class Chooser(QWidget):
         choices = self._choices
         self.row.show_choices(choices.kind, choices.glyph, choices.mode, choices.delay)
         self._sync_hide_button()
-        self.tab.set_text(tokens.mode_label(choices.mode))
         self._layout()
 
     def set_screen(
@@ -428,9 +434,7 @@ class Chooser(QWidget):
         local = self._screen_rect.translated(-self._origin.x(), -self._origin.y())
         if self._phase == "collapsed":
             self.row.hide()
-            self._place_tab(local)
             return
-        self.tab.hide()
         position = placement.top_left(local, self.row.size(), *self._keep_clear)
         arriving = self.row.isHidden()
         if position.y() != self.row.y():
@@ -442,14 +446,7 @@ class Chooser(QWidget):
             self.row.raise_()
             motion.appear(self.row, motion.DROP)
 
-    def _place_tab(self, local: QRectF) -> None:
-        position = placement.top_left(local, self.tab.size(), *self._keep_clear)
-        self.tab.move(position)
-        self.tab.show()
-        self.tab.raise_()
-
     def hide_all(self) -> None:
         self._close_menu()
         self._shown = False
         self.row.hide()
-        self.tab.hide()

@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QSizeF, Qt
 
-from snipux.design import tokens
 from tests.chooser_support import click, every_mode_available, hosted_chooser, open_menu
 # Fixtures: pytest finds them by name in the module that uses them.
 from tests.chooser_support import _no_windows_left_behind, qapp  # noqa: F401
@@ -41,21 +40,14 @@ class TestTheModeRows:
 
         assert all(row.key == "" for row in rows.values())
 
-    @pytest.mark.parametrize(
-        "mode,reason",
-        [
-            ("Last region", tokens.LAST_REGION_NONE),
-            ("Active window", tokens.ACTIVE_WINDOW_UNAVAILABLE),
-            ("Browser", tokens.BROWSER_UNAVAILABLE),
-        ],
-    )
-    def test_one_that_cannot_be_picked_is_greyed_with_why(self, mode, reason):
+    @pytest.mark.parametrize("mode", ["Last region", "Active window", "Browser"])
+    def test_one_that_cannot_be_picked_is_only_greyed_out(self, mode):
         _host, chooser = hosted_chooser()
 
         row = open_menu(chooser).rows[mode]
 
         assert not row.isEnabled()
-        assert row.key == reason
+        assert row.key == ""
 
     def test_the_dropdown_drops_down_centred_under_the_mode_button(self):
         host, chooser = hosted_chooser()

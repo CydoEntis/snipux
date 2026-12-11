@@ -838,7 +838,6 @@ class TestTheBarWithNoRoomBesideTheSelection:
             overlay.notices.toast,
             overlay.chooser,
             overlay.chooser.row,
-            overlay.chooser.tab,
         }
         for child in overlay.findChildren(
             QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly

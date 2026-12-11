@@ -59,8 +59,6 @@ class CaptureMenu(Menu):
         for spec in specs:
             row = MenuRow(
                 spec.label, icon=spec.glyph,
-                # Only a greyed-out mode says anything here: why it cannot be picked.
-                key=spec.aside if spec.disabled else "",
                 checked=spec.value == choices.mode, parent=column,
             )
             row.value = spec.value

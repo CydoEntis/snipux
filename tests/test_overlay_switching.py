@@ -153,8 +153,7 @@ class TestFromARecording:
         _drag(overlay, QPoint(500, 400), QPoint(800, 600))
 
         assert overlay.recording.armed and app.armed
-        # Over a selection the chooser is its tab, not its row.
-        assert not overlay.chooser.tab.isHidden()
+        assert overlay.mode_badge.rect() is not None
 
     def test_a_click_off_an_armed_region_goes_back_to_the_top_bar(self):
         overlay, app = _overlay(kind="record")

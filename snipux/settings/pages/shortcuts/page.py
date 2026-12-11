@@ -26,9 +26,9 @@ _GROUPS = (
          tr("What you copied and saved lately. Press again to hide."), _NOT_SET),
         (setup_desktop.MEASURE, tr("Measure"),
          tr("Hover to see sizes, or drag to measure a distance."), _TRAY_ONLY),
-        (setup_desktop.STEPS, tr("Record steps"),
+        (setup_desktop.STEPS, tr("Make a how-to guide"),
          tr("A numbered picture at each click, for how-to guides."), _TRAY_ONLY),
-        (setup_desktop.DRAW, tr("Draw on screen"),
+        (setup_desktop.DRAW, tr("Draw on the live screen"),
          tr("Draw over everything. Press again, or Esc, to stop."), _TRAY_ONLY),
     )),
 )

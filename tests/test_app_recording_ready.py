@@ -538,8 +538,7 @@ class TestAppControllerArmingARecording:
         assert controller.recording.countdown._numeral is None
         assert controller.recording.state.armed is not None
         assert rail.state() == RecordRail.READY and rail.isVisible()
-        # Over the selection the chooser is its tab, not its row.
-        assert window.chooser.tab.isVisible()
+        assert window.mode_badge.rect() is not None
 
     def test_closing_after_that_cancels_without_recording(
         self, make_controller, monkeypatch

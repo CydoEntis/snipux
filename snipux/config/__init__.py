@@ -66,6 +66,7 @@ from .interface import (
     load_confirmations,
     load_editor_sidebar,
     load_hints_enabled,
+    load_mode_badge,
     load_recents_style,
     save_accent,
     save_bar_position,
@@ -73,6 +74,7 @@ from .interface import (
     save_confirmations,
     save_editor_sidebar,
     save_hints_enabled,
+    save_mode_badge,
     save_recents_style,
 )
 from .language import load_language, save_language

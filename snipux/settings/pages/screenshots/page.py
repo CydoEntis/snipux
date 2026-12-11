@@ -20,6 +20,7 @@ class ScreenshotsPage(Page):
         tr("After you select a region"),
         tr("Wait before taking the snip"),
         tr("Start with your last region"),
+        tr("Capture mode label"),
         tr("Finish with copy, save or both"),
         tr("Shutter sound"),
         tr("Screenshot folder"),
@@ -90,7 +91,29 @@ class ScreenshotsPage(Page):
             setup_desktop.load_shutter_sound(self.config_dir),
         )
         self.bind(self.shutter_sound, "shutter_sound")
-        return kit.Card(self.finish_row, self._build_last_region(), self.shutter_sound)
+        return kit.Card(
+            self.finish_row, self._build_last_region(), self._build_mode_badge(),
+            self.shutter_sound,
+        )
+
+    def _build_mode_badge(self) -> kit.SettingRow:
+        self.mode_badge = kit.Segmented(
+            [
+                ("top_left", tr("Top left")),
+                ("top_centre", tr("Top")),
+                ("bottom_left", tr("Bottom left")),
+                ("bottom_right", tr("Bottom right")),
+                ("off", tr("Off")),
+            ],
+            setup_desktop.load_mode_badge(self.config_dir),
+            tr("Capture mode label"),
+        )
+        self.bind(self.mode_badge, "mode_badge")
+        return kit.SettingRow(
+            tr("Capture mode label"),
+            tr("Where the mode is shown around your selection."),
+            self.mode_badge,
+        )
 
     def _build_last_region(self) -> kit.ToggleRow:
         self.last_region = kit.ToggleRow(
