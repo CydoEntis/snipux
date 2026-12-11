@@ -32,6 +32,8 @@ from overlay_support import (
 )
 
 
+from tests.overlay_support import click_tool, tray_open
+
 class TestCaptureModePopoverComposition:
     """SNX-44: the popover carries one row per `tokens.CAPTURE_MODES` entry,
     a separator, then the delay row -- per docs/design/overlay-redesign.md's
@@ -191,7 +193,7 @@ class TestCaptureModePopoverPositioning:
 
     def test_opens_above_the_bar_when_bar_top_is_past_the_threshold(self):
         popover = CaptureModePopover()
-        bar_geometry = QRect(200, 400, 600, 48)
+        bar_geometry = QRect(200, 600, 600, 48)
         assert bar_geometry.top() > CaptureModePopover._UP_THRESHOLD
 
         popover.reposition(bar_geometry, QRectF(0, 0, 1600, 1000))
@@ -201,6 +203,15 @@ class TestCaptureModePopoverPositioning:
         )
         assert popover.geometry().top() == expected_top
         assert popover.geometry().bottom() < bar_geometry.top()
+
+    def test_opens_below_the_bar_when_the_menu_would_not_fit_above_it(self):
+        popover = CaptureModePopover()
+        bar_geometry = QRect(200, 400, 600, 48)
+        assert bar_geometry.top() > CaptureModePopover._UP_THRESHOLD
+
+        popover.reposition(bar_geometry, QRectF(0, 0, 1600, 1000))
+
+        assert popover.geometry().top() == bar_geometry.bottom() + tokens.Metric.MENU_OFFSET
 
     def test_opens_below_the_bar_when_bar_top_is_at_or_under_the_threshold(self):
         popover = CaptureModePopover()
@@ -380,8 +391,9 @@ class TestFamilyMenuOverlayIntegration:
 
         overlay.bar.button("text").click()
 
-        assert not overlay.popups.is_open
+        assert not overlay.menus.families["redact"].isVisible()
         assert overlay.bar.active_tool == "text"
+        assert tray_open(overlay)
 
     def test_esc_closes_an_open_menu_and_nothing_else(self):
         overlay = self._overlay()
@@ -616,7 +628,7 @@ class TestPopoverHeightReflectsItsChildren:
         # branches already read `self.sizeHint().height()`, so the fix here
         # is just that height no longer being a collapsed value.
         popover = CaptureModePopover()
-        bar_geometry = QRect(200, 400, 600, 48)
+        bar_geometry = QRect(200, 600, 600, 48)
         assert bar_geometry.top() > CaptureModePopover._UP_THRESHOLD
 
         popover.reposition(bar_geometry, QRectF(0, 0, 1600, 1000))
@@ -742,8 +754,8 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
     def test_a_press_in_a_gap_between_the_bars_groups_stops_at_the_bar(self):
         overlay = self._overlay()
         before = self._selected(overlay)
-        dot = overlay.bar.button("style").geometry()
-        gap = QPoint(dot.left() - 5, dot.center().y())
+        dropper = overlay.bar.dropper_button.geometry()
+        gap = QPoint(dropper.left() - 5, dropper.center().y())
         assert overlay.bar.childAt(gap) is None
 
         self._press(overlay.bar, gap)
@@ -814,7 +826,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay = self._overlay()
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
-        overlay.bar._style_dot.click()
+        click_tool(overlay, overlay.bar.active_tool)
         popup = overlay.tools.popup
 
         self._press(popup, QPoint(1, 1))
@@ -827,7 +839,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay = self._overlay()
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
-        overlay.bar._style_dot.click()
+        click_tool(overlay, overlay.bar.active_tool)
         blue = INK_COLOURS[2][0]
         swatch = overlay.tools.popup.rows["colour"].swatches[blue]
         centre = swatch.rect().center()
@@ -864,7 +876,7 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay = self._overlay()
         self._selected(overlay)
         overlay.bar.select_tool("pen")
-        overlay.bar._style_dot.click()
+        click_tool(overlay, overlay.bar.active_tool)
         assert overlay.tools.popup.isVisible()
 
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
@@ -953,7 +965,7 @@ class TestWatermarkMenuStaysClickable:
         menu, popup = overlay.watermark.menu, overlay.tools.popup
         bounds = overlay.placement.bounds()
 
-        overlay.bar._style_dot.click()
+        click_tool(overlay, overlay.bar.active_tool)
         assert not popup.isHidden()
         assert bounds.contains(QRectF(popup.geometry())), (popup.geometry(), bounds)
 
@@ -961,5 +973,5 @@ class TestWatermarkMenuStaysClickable:
         assert popup.isHidden()
         assert bounds.contains(QRectF(menu.geometry()))
 
-        overlay.bar._style_dot.click()
+        click_tool(overlay, overlay.bar.active_tool)
         assert menu.isHidden() and not popup.isHidden()

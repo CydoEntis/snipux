@@ -25,6 +25,8 @@ from overlay_support import make_frame, pixel, qapp
 WATERMARK_MAGENTA = QColor(255, 0, 255)
 
 
+from tests.overlay_support import click_tool
+
 def _keep_watermark_image(tmp_path, size=(400, 200), data: bytes | None = None) -> None:
     """Settings' Image, kept the way Save keeps it, in this test's own config:
     a solid magenta picture of `size` pixels, or `data` as the file."""
@@ -394,7 +396,6 @@ class TestWatermarkOverlayIntegration:
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
         QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
-        QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
         assert overlay.tools.popup.isVisible()
 
         menu = _open_options(overlay)
@@ -408,7 +409,7 @@ class TestWatermarkOverlayIntegration:
         QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
         menu = _open_options(overlay)
 
-        QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
+        click_tool(overlay, overlay.bar.active_tool)
 
         assert overlay.tools.popup.isVisible()
         assert not menu.isVisible()

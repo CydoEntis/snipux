@@ -73,6 +73,8 @@ class Tools(OverlayPart):
         self.set_eraser_active(tool == "eraser")
         window.menus.close()
         self.sync_style()
+        if window.menus.take_tray_pick() == "open":
+            window.menus.open_tray()
 
     # -- style ---------------------------------------------------------------
 
@@ -81,8 +83,6 @@ class Tools(OverlayPart):
         tool in hand."""
         markpick = self.window.markpick
         tool, current = markpick.style_tool(), markpick.style()
-        self.window.bar.set_style_preview(current)
-        self.window.bar.set_style_available(bool(rows_for(tool)))
         resized = self.popup.show_style(tool, current, load_recent_colours())
         if resized and self.window.popups.current is self.popup:
             # Other rows make it another size, and it hangs from its bottom.

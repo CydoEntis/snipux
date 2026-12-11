@@ -10,6 +10,7 @@ from PySide6.QtCore import QPoint, QPointF
 from snipux import setup_desktop
 from snipux.annotaterail import (
     MENU_SLOTS,
+    rows_for,
     FamilyStrip,
     FinishMenu,
     MarkerStrip,
@@ -27,6 +28,8 @@ class BarMenus(OverlayPart):
         # session still keep it in step.
         self.capture = CaptureModePopover(window)
         self.capture.hide()
+        # What the last click on a tool asks of its tray: see `on_tool_picked`.
+        self._tray_pick: str | None = None
         self.finish = FinishMenu(window)
         self.finish.picked.connect(self._on_finish_picked)
         self.more = MoreMenu(window)
@@ -78,9 +81,11 @@ class BarMenus(OverlayPart):
         self.toggle(name)
 
     def open(self, name: str) -> None:
+        if name == "style":
+            return self.open_tray()
         window = self.window
         bar = window.bar
-        if not bar.button(name).isEnabled() or (name == "style" and not bar.isVisible()):
+        if not bar.button(name).isEnabled():
             return
         self._prepare(name)
         self.capture.hide()
@@ -194,9 +199,37 @@ class BarMenus(OverlayPart):
         self.window.bar.set_stamp_kind(kind)
         self.window.bar.select_tool("stamp")
 
-    def on_tool_picked(self, _tool: str) -> None:
-        """A tool clicked on the rail closes whatever menu is open."""
+    def on_tool_picked(self, tool: str) -> None:
+        """A tool clicked on the rail closes whatever menu is open. Clicking
+        the tool whose tray is open closes it; clicking one with options opens
+        its tray once the tool is selected (`take_tray_pick`)."""
+        window = self.window
+        tray_was_open = window.popups.current is window.tools.popup
+        same_tool = window.bar.active_tool == tool
         self.close()
+        if tray_was_open and same_tool:
+            self._tray_pick = "close"
+        elif rows_for(tool):
+            self._tray_pick = "open"
+        else:
+            self._tray_pick = None
+
+    def take_tray_pick(self) -> str | None:
+        """What the tool just clicked asks of its tray, once: "open", "close",
+        or None for a pick that was not a click."""
+        pick, self._tray_pick = self._tray_pick, None
+        return pick
+
+    def open_tray(self) -> None:
+        """The style tray, sliding out under the rail and centred on it."""
+        window = self.window
+        if not window.bar.isVisible():
+            return
+        self._prepare("style")
+        self.capture.hide()
+        window.popups.open(
+            window.tools.popup, window.bar, side=menu_side(window.bar.side), align="center"
+        )
 
     def is_open(self) -> bool:
         return self.window.popups.is_open
