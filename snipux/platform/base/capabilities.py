@@ -107,6 +107,12 @@ class Capabilities(ABC):
         """
         raise SoundLost("not supported on this platform")
 
+    def open_microphone(self, device_id: str) -> SoundSource:
+        """Listen to the microphone `device_id` names, or the default one for
+        "", on the calling thread -- where a recorder mixes it with the
+        computer's sound itself: Windows. Raises `SoundLost` likewise."""
+        raise SoundLost("not supported on this platform")
+
     def watch_input(self) -> InputWatch | None:
         """Start seeing clicks and shortcuts in every program, or None where
         that cannot be done, which `input_watch_unavailable_reason` says why

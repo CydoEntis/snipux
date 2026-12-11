@@ -32,6 +32,7 @@ from snipux.platform.windows import (
     editor_entry,
     launcher as launcher_module,
     loopback,
+    microphone_sound,
     shell_link,
 )
 
@@ -314,6 +315,13 @@ class TestAudioSourceAvailability:
     def test_elsewhere_there_is_no_sound_to_open(self):
         with pytest.raises(SoundLost):
             linux.LinuxPlatform().open_computer_sound()
+        with pytest.raises(SoundLost):
+            linux.LinuxPlatform().open_microphone("")
+
+    def test_windows_hears_the_microphone_it_is_asked_for(self, monkeypatch):
+        monkeypatch.setattr(microphone_sound, "MicrophoneSource", lambda device: device)
+
+        assert windows.WindowsPlatform().open_microphone("{0.0.1}.{usb}") == "{0.0.1}.{usb}"
 
     def test_windows_offers_the_mic_when_there_is_an_input_device(self, monkeypatch):
         monkeypatch.setattr(

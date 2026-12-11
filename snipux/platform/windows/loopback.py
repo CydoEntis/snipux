@@ -86,7 +86,15 @@ def _release(interface: ctypes.c_void_p) -> None:
 
 
 class LoopbackSource(SoundSource):
-    """The default output device, opened as it is constructed."""
+    """The default output device, opened as it is constructed.
+
+    `microphone.py` opens an input the same way: which device, and the one
+    flag that makes this loopback, are all that differ.
+    """
+
+    # Which way the devices looked for face, and how the stream is opened.
+    _FLOW = _E_RENDER
+    _STREAM_FLAGS = _LOOPBACK
 
     def __init__(self):
         self._ole32 = ctypes.windll.ole32
@@ -135,7 +143,7 @@ class LoopbackSource(SoundSource):
     def _open(self) -> None:
         self._frequency = self._counter(self._kernel32.QueryPerformanceFrequency)
         self._enumerator = self._hold(self._new_enumerator())
-        device = self._hold(self._default_device())
+        device = self._hold(self._find_device())
         self._device_id = self._id_of(device)
         client = self._listening_client(device)
         self._capture = self._hold(_fetch(
@@ -153,10 +161,14 @@ class LoopbackSource(SoundSource):
         ), "list the sound outputs")
         return enumerator
 
+    def _find_device(self) -> ctypes.c_void_p:
+        """The device to listen to."""
+        return self._default_device()
+
     def _default_device(self) -> ctypes.c_void_p:
         return _fetch(
-            self._enumerator, _ENUMERATOR_GET_DEFAULT_ENDPOINT, "find the sound output",
-            (ctypes.c_int, ctypes.c_int), _E_RENDER, _E_CONSOLE,
+            self._enumerator, _ENUMERATOR_GET_DEFAULT_ENDPOINT, "find the sound device",
+            (ctypes.c_int, ctypes.c_int), self._FLOW, _E_CONSOLE,
         )
 
     def _id_of(self, device: ctypes.c_void_p) -> str:
@@ -187,7 +199,7 @@ class LoopbackSource(SoundSource):
                     return converted
             if own is None:
                 raise SoundLost("the sound is mixed in a way that cannot be read")
-            self._initialize(client, _LOOPBACK, mix)
+            self._initialize(client, self._STREAM_FLAGS, mix)
             self.format = own
             return client
         finally:
@@ -199,7 +211,7 @@ class LoopbackSource(SoundSource):
         wanted = wave_format.build(WANTED)
         try:
             self._initialize(
-                client, _LOOPBACK | _CONVERT,
+                client, self._STREAM_FLAGS | _CONVERT,
                 ctypes.cast(ctypes.byref(wanted), ctypes.c_void_p),
             )
         except SoundLost:
