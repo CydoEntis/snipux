@@ -326,3 +326,14 @@ def _point_the_os_at(monkeypatch, monitor: QRectF) -> None:
         "QCursor",
         SimpleNamespace(pos=lambda: monitor.center().toPoint()),
     )
+
+
+def click_tool(overlay, tool: str) -> None:
+    """A click on the rail's button for `tool`, as the user makes it."""
+    slot = next(s for s in overlay.bar._tool_buttons if overlay.bar.slot_tool(s) == tool)
+    overlay.bar.pick_slot(slot)
+
+
+def tray_open(overlay) -> bool:
+    """Whether the style tray is up under the rail."""
+    return overlay.popups.current is overlay.tools.popup

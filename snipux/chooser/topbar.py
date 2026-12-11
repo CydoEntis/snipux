@@ -104,6 +104,7 @@ class ChooserRow(Surface):
             RailButton("region", tr("What to capture"), label=" ", chevron="down", parent=self)
         )
         self.area.icon_colour = style.colour("label")
+        self.hide_button = self.add(RailButton("hide", tr("Hide sensitive"), parent=self))
         self.add_gap(_CLOSE_GAP)
         self.close_button = self.add(RailButton("close", tr("Close"), "Esc", parent=self))
         self.hide()
@@ -126,6 +127,13 @@ class ChooserRow(Surface):
         self.area.set_icon(glyph, style.colour("label"))
         self.area.set_label(label)
         self.fit()
+
+    def show_hide_sensitive(self, on: bool, tip: str, reason: str | None) -> None:
+        """Greyed with `reason` where it cannot apply, rather than hidden, so a
+        missing feature is not taken for a broken one."""
+        self.hide_button.set_on(on)
+        self.hide_button.setEnabled(reason is None)
+        self.hide_button.set_tip(reason or tip)
 
     def fit(self) -> None:
         """Now, not on Qt's next layout pass: the bar is centred by its

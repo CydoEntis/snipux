@@ -41,11 +41,13 @@ class Notices(OverlayPart):
 
     def place_hud(self) -> None:
         """Along the top, or under the top bar while that is up."""
-        row = self.window.chooser.row
+        chooser = self.window.chooser
+        # Whichever of the row or its tab is up; only one of them is.
+        shown = chooser.row if not chooser.row.isHidden() else chooser.tab
         # Only a bar along the top: it moves to the bottom out of a
         # selection's way.
-        along_top = not row.isHidden() and row.y() < self.window.placement.bounds().center().y()
-        top = row.geometry().bottom() + HUD_GAP if along_top else 0
+        along_top = not shown.isHidden() and shown.y() < self.window.placement.bounds().center().y()
+        top = shown.geometry().bottom() + HUD_GAP if along_top else 0
         self.hud.setGeometry(0, top, self.window.width(), design.tokens.Metric.HUD_H)
 
     def show(self) -> None:
@@ -79,6 +81,7 @@ class Notices(OverlayPart):
             window.isVisible()
             and window.session.active
             and window.chooser.row.isHidden()
+            and window.chooser.tab.isHidden()
             and window.bar.isHidden()
             # The record rail has its own.
             and not window.recording.armed

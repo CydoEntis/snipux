@@ -33,159 +33,15 @@ def _close_to(colour: QColor, hex_colour: str, tolerance: int = 10) -> bool:
     )
 
 
-class TestStyleDot:
-    """#68: the style dot is its own preview -- a dot in the active tool's
-    colour at its stroke's diameter, a ring for a shape that is outline
-    only, dimmed for a tool with nothing to style -- and it opens the style
-    popover.
-    """
 
-    RED = "#ef4444"
+def _click_tool(overlay, tool: str) -> None:
+    """A click on the rail's button for `tool`, as the user makes it."""
+    slot = next(s for s in overlay.bar._tool_buttons if overlay.bar.slot_tool(s) == tool)
+    overlay.bar.pick_slot(slot)
 
-    @staticmethod
-    def _dot_pixel(bar: FloatingBar, dx: float = 0.0) -> QColor:
-        """A pixel `dx` right of the dot's centre, as the bar draws it.
-        Grabbed through the bar, not the dot alone: a grab of the bare dot
-        has no alpha channel, so a dimmed dot would read as fully opaque.
-        """
-        bar.resize(bar.sizeHint())
-        image = bar.grab().toImage()
-        centre = QRectF(bar._style_dot.geometry()).center()
-        return pixel(image, centre.x() + dx, centre.y())
 
-    def test_it_is_a_dot_in_the_tools_colour_at_its_stroke(self):
-        bar = FloatingBar()
-        bar.select_tool("pen")
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=10))
-
-        centre = self._dot_pixel(bar)
-        inside = self._dot_pixel(bar, 6)
-        outside = self._dot_pixel(bar, 11)
-
-        assert (centre.red(), centre.green(), centre.blue(), centre.alpha()) == (
-            0xEF, 0x44, 0x44, 255
-        )
-        # 10px at the spec's scale is a 16px dot: 6px out is still the ink,
-        # 11px out is past it and its ring.
-        assert bar._style_dot.diameter == 10 * tokens.BarMetric.STYLE_DOT_SCALE
-        assert _close_to(inside, self.RED)
-        assert not _close_to(outside, self.RED, tolerance=60)
-
-    def test_a_shape_that_is_outline_only_is_a_ring(self):
-        bar = FloatingBar()
-        bar.select_tool("rect")
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=10, fill="outline"))
-
-        # A 16px dot with a 2px ring inside its edge: 6 to 8px out is the
-        # ring, the centre is the button showing through. The ring is looked
-        # for across its width rather than at one pixel: at a fractional scale
-        # the dot's centre can fall between physical pixels, and which side it
-        # rounds to follows the bar's width -- so the UI font -- which put a
-        # single sample on the ring's antialiased edge in DejaVu Sans at 1.5x.
-        red = QColor(self.RED)
-        ring = min(
-            (self._dot_pixel(bar, dx) for dx in (6.5, 7.0, 7.5)),
-            key=lambda c: sum(abs(a - b) for a, b in zip(c.getRgb()[:3], red.getRgb()[:3])),
-        )
-        hole = self._dot_pixel(bar)
-
-        assert bar._style_dot.is_ring
-        assert _close_to(ring, self.RED)
-        assert not _close_to(hole, self.RED, tolerance=60)
-
-    @pytest.mark.parametrize("fill", ["filled", "both"])
-    def test_a_shape_with_any_fill_is_a_dot(self, fill):
-        bar = FloatingBar()
-        bar.select_tool("ellipse")
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=10, fill=fill))
-
-        assert not bar._style_dot.is_ring
-        assert _close_to(self._dot_pixel(bar), self.RED)
-
-    def test_a_tool_with_no_fill_is_never_a_ring(self):
-        # A line remembers "outline" like every tool, but a ring would say
-        # something about it that is not true.
-        bar = FloatingBar()
-        bar.select_tool("line")
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=10, fill="outline"))
-
-        assert not bar._style_dot.is_ring
-        assert _close_to(self._dot_pixel(bar), self.RED)
-
-    def test_it_dims_for_a_tool_with_nothing_to_style(self):
-        bar = FloatingBar()
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=10))
-        bar.select_tool("pen")
-        lit = self._dot_pixel(bar)
-
-        bar.select_tool("eraser")
-        dimmed = self._dot_pixel(bar)
-
-        # At a third of its opacity the dot mostly shows the bar's dark glass
-        # through it, so its red falls well short of the ink's.
-        assert dimmed.red() < lit.red() - 60
-
-    def test_its_tooltip_reads_the_colour_and_stroke(self):
-        bar = FloatingBar()
-        bar.select_tool("pen")
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=7))
-
-        assert bar._style_dot.toolTip() == f"Pen · {self.RED} · 7px — click for style"
-
-    def test_a_redactions_tooltip_reads_its_strength(self):
-        bar = FloatingBar()
-        bar.select_tool("pixelate")
-        bar.set_style_preview(ToolStyle(colour=self.RED, size=7, strength=12))
-
-        assert bar._style_dot.toolTip() == "Pixelate · strength 12 — click for style"
-
-    def test_it_will_not_open_for_a_tool_with_nothing_to_style(self):
-        overlay = _styled_overlay()
-        overlay.bar.select_tool("eraser")
-        dot = overlay.bar._style_dot
-
-        overlay.tools.toggle_style()
-
-        assert not dot.isEnabled()
-        assert overlay.popups.current is not overlay.tools.popup
-
-    def test_blackout_has_nothing_to_style_either(self):
-        bar = FloatingBar()
-
-        bar.select_tool("blackout")
-
-        assert not bar._style_dot.is_stylable
-        assert bar._style_dot.toolTip() == "Blackout has nothing to style"
-
-    def test_it_opens_the_popup_and_closes_it_again(self):
-        overlay = _styled_overlay()
-        overlay.bar.select_tool("blur")
-        dot = overlay.bar._style_dot
-
-        dot.click()
-        assert overlay.popups.current is overlay.tools.popup
-        assert dot.is_open
-
-        dot.click()
-        assert not overlay.popups.is_open
-        assert not dot.is_open
-
-    def test_the_active_tools_own_style_is_what_it_shows(self):
-        overlay = _styled_overlay()
-
-        overlay.bar.select_tool("rect")
-
-        assert overlay.bar._style_dot.style == overlay.tools.styles.of("rect")
-
-    def test_opening_a_family_menu_closes_the_popup(self):
-        # One menu at a time, and the popup counts as one.
-        overlay = _styled_overlay()
-        overlay.bar._style_dot.click()
-
-        overlay.bar.button("shapes").click()
-
-        assert overlay.popups.current is overlay.menus.families["shapes"]
-        assert not overlay.tools.popup.isVisible()
+def _tray_open(overlay) -> bool:
+    return overlay.popups.current is overlay.tools.popup
 
 
 class TestStylePopoverSections:
@@ -582,7 +438,7 @@ class TestStyleShortcuts:
         QTest.keyClick(overlay, getattr(Qt.Key, f"Key_{number}"))
 
         assert overlay.tools.styles.of("pen").colour == hex_colour
-        assert overlay.bar._style_dot.style.colour == hex_colour
+        assert overlay.markpick.style().colour == hex_colour
 
     def test_right_bracket_thickens_and_left_bracket_thins(self):
         overlay = self._overlay()
@@ -595,7 +451,7 @@ class TestStyleShortcuts:
 
         assert thicker == start + 1
         assert overlay.tools.styles.of("pen").size == start - 1
-        assert overlay.bar._style_dot.style.size == start - 1
+        assert overlay.markpick.style().size == start - 1
 
     def test_the_brackets_stop_at_the_ends_of_the_range(self):
         overlay = self._overlay()
@@ -647,7 +503,7 @@ class TestStyleShortcuts:
         QTest.keyClick(overlay, Qt.Key.Key_R)
 
         assert overlay.tools.styles.of("rect") == ToolStyles().of("rect")
-        assert overlay.bar._style_dot.style == overlay.tools.styles.of("rect")
+        assert overlay.markpick.style() == overlay.tools.styles.of("rect")
 
     def test_the_keys_yield_to_a_label_being_typed(self):
         overlay = self._overlay("pen")
@@ -669,7 +525,7 @@ class TestStylePopupOnTheOverlay:
     def _open(self, tool):
         overlay = _styled_overlay()
         overlay.bar.select_tool(tool)
-        overlay.bar._style_dot.click()
+        _click_tool(overlay, overlay.bar.active_tool)
         return overlay, overlay.tools.popup
 
     def _draw(self, overlay):
@@ -695,10 +551,11 @@ class TestStylePopupOnTheOverlay:
 
         assert list(popup.rows) == rows
 
-    def test_it_opens_above_the_rail(self):
+    def test_it_slides_out_beside_the_rail_and_never_over_it(self):
         overlay, popup = self._open("rect")
 
-        assert popup.geometry().bottom() < overlay.bar.geometry().top()
+        rail = overlay.bar.geometry()
+        assert not popup.geometry().intersects(rail)
 
     def test_it_stays_open_across_picks_and_keys(self):
         overlay, popup = self._open("rect")
@@ -710,7 +567,7 @@ class TestStylePopupOnTheOverlay:
             QTest.keyClick(overlay, key)
 
         assert overlay.popups.current is popup
-        assert overlay.bar._style_dot.is_open
+        assert _tray_open(overlay)
 
     def test_what_it_shows_follows_each_key(self):
         overlay, popup = self._open("pen")
@@ -734,7 +591,7 @@ class TestStylePopupOnTheOverlay:
 
         assert overlay.tools.styles.of("rect") == rect
         assert (rect.colour, rect.size) == (self.RECT_INK, 14)
-        assert overlay.bar._style_dot.style == rect
+        assert overlay.markpick.style() == rect
 
     def test_a_fill_and_line_pick_reach_the_next_mark_drawn(self):
         overlay, popup = self._open("ellipse")
@@ -762,7 +619,7 @@ class TestStylePopupOnTheOverlay:
         QTest.keyClick(overlay, key)
 
         assert not overlay.popups.is_open
-        assert not overlay.bar._style_dot.is_open
+        assert not _tray_open(overlay)
 
     def test_escape_closes_it_before_anything_else(self):
         overlay, _popup = self._open("pen")
@@ -778,7 +635,7 @@ class TestStylePopupOnTheOverlay:
         overlay.set_selection(None)
 
         assert not popup.isVisible()
-        assert not overlay.bar._style_dot.is_open
+        assert not _tray_open(overlay)
 
     def test_it_stays_down_while_the_overlay_itself_is_not_shown(self):
         frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
@@ -847,7 +704,7 @@ class TestStylePopupOnTheOverlay:
 
         assert second.tools.styles is session_styles
         assert second.tools.styles.of("pen").colour == self.RECT_INK
-        assert second.bar._style_dot.style.colour == self.RECT_INK
+        assert second.markpick.style().colour == self.RECT_INK
 
 
 class TestTheOpeningTool:
@@ -957,7 +814,7 @@ class TestSavedStyleDefaultsReachTheOverlay:
             "#00ff00", "dotted"
         )
         # The style dot shows the armed tool's seeded colour.
-        assert overlay.bar._style_dot.style.colour == "#ff8800"
+        assert overlay.markpick.style().colour == "#ff8800"
 
     def test_the_next_snip_keeps_a_colour_picked_on_this_one(self):
         setup_desktop.save_default_ink("#ff8800")

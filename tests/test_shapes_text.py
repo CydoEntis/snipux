@@ -77,7 +77,7 @@ class TestTextRendering:
     def test_chip_background_matches_tokens_colour_and_alpha(self):
         base = make_image(fill_color=BACKGROUND)
         point = QPointF(10, 10)
-        text = Text(colour=RED, stroke_width=4, point=point, text="Hello")
+        text = Text(colour=RED, stroke_width=4, point=point, text="Hello", box=True)
 
         result = render(base, [text])
 
@@ -96,7 +96,7 @@ class TestTextRendering:
     def test_chip_corners_are_rounded(self):
         base = make_image()
         point = QPointF(10, 10)
-        text = Text(colour=RED, stroke_width=4, point=point, text="Hello")
+        text = Text(colour=RED, stroke_width=4, point=point, text="Hello", box=True)
         metrics = QFontMetricsF(text._font())
         chip_width = metrics.horizontalAdvance("Hello") + Metric.TEXT_LABEL_PAD_H * 2
 

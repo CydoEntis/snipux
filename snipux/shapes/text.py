@@ -73,7 +73,7 @@ class Text(Shape):
     font: str = "sans"
     text_size: int | None = None
     bold: bool = True
-    box: bool = True
+    box: bool = False
 
     def font_size(self) -> int:
         """In logical pixels."""

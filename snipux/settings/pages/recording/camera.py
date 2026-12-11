@@ -22,6 +22,11 @@ class CameraGroup:
             setup_desktop.load_camera_bubble_size(page.config_dir),
             tr("Camera size"),
         )
+        self.shape = kit.Segmented(
+            [(shape, label) for shape, label in tokens.CAMERA_BUBBLE_SHAPES],
+            setup_desktop.load_camera_bubble_shape(page.config_dir),
+            tr("Camera shape"),
+        )
         self.mirror = kit.ToggleRow(
             tr("Mirror the camera"),
             tr("As in a mirror, the way people are used to seeing themselves."),
@@ -29,11 +34,13 @@ class CameraGroup:
         )
         page.bind(self.camera, "recording_camera")
         page.bind(self.size, "camera_bubble_size")
+        page.bind(self.shape, "camera_bubble_shape")
         page.bind(self.mirror, "camera_mirror")
         self.camera_row = kit.SettingRow(tr("Camera in recordings"), _note(), self.camera)
         page.section(tr("Camera"), kit.Card(
             self.camera_row,
             kit.SettingRow(tr("Camera size"), "", self.size),
+            kit.SettingRow(tr("Camera shape"), "", self.shape),
             self.mirror,
         ))
 

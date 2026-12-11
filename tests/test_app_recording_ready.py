@@ -538,7 +538,8 @@ class TestAppControllerArmingARecording:
         assert controller.recording.countdown._numeral is None
         assert controller.recording.state.armed is not None
         assert rail.state() == RecordRail.READY and rail.isVisible()
-        assert window.chooser.row.isVisible()
+        # Over the selection the chooser is its tab, not its row.
+        assert window.chooser.tab.isVisible()
 
     def test_closing_after_that_cancels_without_recording(
         self, make_controller, monkeypatch
@@ -690,6 +691,20 @@ class TestTheRailPicksTheEnding:
         assert controller.overlay.window.chooser.record_cursor is False
         rail.record.click()
         assert backend.options.draw_cursor is False
+
+    def test_a_hidden_cursor_can_be_shown_again(self, make_controller, monkeypatch):
+        setup_desktop.save_recording_draw_cursor(False)
+        controller, backend = _controller(make_controller, monkeypatch)
+        rail = _armed(controller)
+        assert rail.cursor_button.is_off
+
+        QTest.mouseClick(rail.cursor_button, Qt.MouseButton.LeftButton)
+
+        assert not rail.cursor_button.is_off
+        assert setup_desktop.load_recording_draw_cursor() is True
+        assert controller.overlay.window.chooser.record_cursor is True
+        rail.record.click()
+        assert backend.options.draw_cursor is True
 
 
 class TestTheRailFollowsTheRegion:

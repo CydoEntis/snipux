@@ -113,15 +113,16 @@ class TestGrabZones:
 
 
 class TestSelectingAndMoving:
-    def test_a_press_on_an_edge_moves_the_mark_with_a_drawing_tool_in_hand(self, overlay):
-        overlay.ink.add(rectangle())
+    def test_a_press_on_an_edge_with_a_drawing_tool_draws_and_leaves_the_mark(self, overlay):
+        original = rectangle()
+        overlay.ink.add(original)
         overlay.bar.select_tool("pen")
 
         drag(overlay, QPoint(200, 270), QPoint(230, 290))
 
-        [moved] = overlay.ink.marks
-        assert moved.start == QPointF(230, 220)
-        assert overlay.markpick.selected is moved
+        assert overlay.ink.marks[0] is original
+        assert original.start == QPointF(200, 200)
+        assert [type(mark) for mark in overlay.ink.marks] == [Rectangle, Pen]
 
     def test_a_press_inside_an_outline_draws(self, overlay):
         overlay.ink.add(rectangle())

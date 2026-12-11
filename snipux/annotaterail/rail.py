@@ -12,7 +12,7 @@ from snipux.marks import ToolStyle
 from snipux.rail import RailButton, Separator, shadow, style, tip_side
 from snipux.toolbar.draggable import DraggableChrome
 
-from .buttons import PrimaryAction, StyleDot
+from .buttons import PrimaryAction
 from .keys import BLUR_KEY_CODE, SHIFT_KEY_CODES, TOOL_KEY_CODES, TOOL_KEYS
 from .placer import RailPlacer
 from .tools import FAMILY_ORDER, MENU_SLOTS, SLOTS, icon_of, name_of
@@ -86,9 +86,6 @@ class AnnotateRail(DraggableChrome):
 
     def _build_actions(self) -> None:
         self._row.addSpacing(style.Metric.GROUP_GAP)
-        self._style_dot = StyleDot(self)
-        self._style_dot.clicked.connect(lambda: self.menuRequested.emit("style"))
-        self._row.addWidget(self._style_dot)
         self.dropper_button = RailButton(
             "eyedropper", tr("Pick from screenshot"), "I", parent=self
         )
@@ -112,7 +109,6 @@ class AnnotateRail(DraggableChrome):
         """The button the menu called `name` opens from."""
         named = {
             "finish": self._action.arrow,
-            "style": self._style_dot,
             "more": self.more_button,
         }
         if name in named:
@@ -193,15 +189,6 @@ class AnnotateRail(DraggableChrome):
             "Open": self.openRequested,
             "Pin": self.pinRequested,
         }.get(destination, self.copyRequested).emit()
-
-    def set_style_preview(self, tool_style: ToolStyle) -> None:
-        self._style_dot.set_style(tool_style)
-
-    def set_style_available(self, available: bool) -> None:
-        self._style_dot.setEnabled(available)
-
-    def set_style_open(self, open_: bool) -> None:
-        self._style_dot.set_open(open_)
 
     def set_hide_sensitive(self, on: bool, unavailable: str = "") -> None:
         """`unavailable` is why this computer cannot read the picture."""

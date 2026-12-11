@@ -407,9 +407,10 @@ class TestADelayPickedInTheDropdownDelaysTheCapture:
         )
 
     def _pick_delay_on_the_row(self, overlay, delay):
-        self._click(overlay.chooser.row.area)
-        self._click(overlay.chooser.menu.delay_row.buttons[delay])
-        self._click(overlay.chooser.row.area)
+        # The delay is chosen in Settings and seeded into each snip, so a
+        # snip under test takes it the same way.
+        overlay.chooser.set_delay(delay)
+        overlay.delayed.set_delay(delay)
 
     def _pick_mode_on_the_row(self, overlay, mode):
         self._click(overlay.chooser.row.area)

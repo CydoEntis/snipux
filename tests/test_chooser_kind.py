@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from snipux.chooser import Chooser
-from snipux.chooser.destinations import AFTER_ROWS, is_destination
+from snipux.chooser.destinations import is_destination
 from snipux.design import tokens
 from tests.chooser_support import click
 # Fixtures: pytest finds them by name in the module that uses them.
@@ -310,9 +310,6 @@ class TestFlippingKindDoesNotLeakTheDestination:
 
 
 class TestTheDestinationVocabularies:
-    def test_the_dropdown_offers_finish_annotate_and_edit(self):
-        assert [value for value, *_rest in AFTER_ROWS] == ["instant", "edit", "review"]
-
     @pytest.mark.parametrize("after", [value for value, *_ in tokens.AFTER_CAPTURE])
     def test_every_stored_stills_value_is_a_destination(self, after):
         assert is_destination("stills", after)

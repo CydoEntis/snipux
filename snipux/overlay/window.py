@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Callable
 
 from PySide6.QtCore import QEvent, QPointF, QRect, QRectF, Qt
-from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent, QPainter, QScreen
+from PySide6.QtGui import QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QScreen
 from PySide6.QtWidgets import QWidget
 
 from snipux import design, platform
@@ -47,6 +47,7 @@ from snipux.overlay.showing import Showing
 from snipux.overlay.switching import Switching
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
+from snipux.overlay.webcamphoto import WebcamPhoto
 from snipux.rail import MenuHost
 from snipux.scrolling import ScrollRequest
 
@@ -83,6 +84,7 @@ class OverlayWindow(QWidget):
         on_recording_requested: Callable[[QRectF | None, str, str], bool | None] | None = None,
         on_recording_start: Callable[[], None] | None = None,
         on_scrolling_requested: Callable[[ScrollRequest], str | None] | None = None,
+        on_webcam_requested: Callable[[], None] | None = None,
         on_recording_reframed: Callable[[QRectF], None] | None = None,
         on_recording_reselect: Callable[[], None] | None = None,
         interaction_gate: Callable[[OverlayWindow, bool], bool] | None = None,
@@ -111,6 +113,7 @@ class OverlayWindow(QWidget):
         self.switching = Switching(self)
         self.delivery = Delivery(self, on_captured, on_pin_requested)
         self.scrolling = Scrolling(self, on_scrolling_requested)
+        self.webcam = WebcamPhoto(self, on_webcam_requested)
         self._add_parts()
         self._add_chrome(hints_enabled, kind)
         # Last, once every piece of chrome exists to react to it. The bar
@@ -166,10 +169,11 @@ class OverlayWindow(QWidget):
 
     # -- what is selected -----------------------------------------------------
 
-    def set_selection(self, rect: QRect | None) -> None:
-        """Select `rect` (window-local), and have everything follow it."""
+    def set_selection(self, rect: QRect | None, outline: QPainterPath | None = None) -> None:
+        """Select `rect` (window-local), and have everything follow it. An
+        `outline` makes it a freeform selection of that shape within `rect`."""
         chrome_before = self.selection_painter.chrome_region()
-        self.selection.place(rect, self.desk.pictured)
+        self.selection.place(rect, self.desk.pictured, outline)
         if rect is None:
             # Nothing left for a read still out to hide anything in.
             self.hiding.discard()
@@ -191,7 +195,7 @@ class OverlayWindow(QWidget):
             # screen on each mouse move.
             self.update(chrome_before + self.selection_painter.chrome_region())
 
-    def commit_selection(self, rect: QRect) -> None:
+    def commit_selection(self, rect: QRect, outline: QPainterPath | None = None) -> None:
         """A selection stops being provisional: the one moment every capture
         mode agrees the user has chosen something.
 
@@ -200,7 +204,7 @@ class OverlayWindow(QWidget):
         pixel of a drag is not what "instant" means.
         """
         self.selection.opened_on_region = False
-        self.set_selection(rect)
+        self.set_selection(rect, outline)
         if self.chooser.kind == "record":
             self.recording.arm(rect)
             return

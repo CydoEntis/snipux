@@ -131,7 +131,16 @@ class TestMenu:
 
         ticked = [a.text() for a in bubble.build_menu().actions() if a.isChecked()]
 
-        assert ticked == ["Large", "Mirror"]
+        assert ticked == ["Large", "Round", "Mirror"]
+
+    def test_choosing_a_shape_says_which(self, qapp):
+        bubble = CameraBubble("medium", mirrored=True, shape="circle")
+        chosen = []
+        bubble.shape_chosen.connect(chosen.append)
+
+        self._action(bubble, "Square").trigger()
+
+        assert chosen == ["square"]
 
     def test_choosing_a_size_says_which(self, qapp):
         bubble = CameraBubble("medium", mirrored=True)
@@ -195,3 +204,43 @@ class TestPlacement:
         top_left = bubble_top_left(QRectF(100, 50, 150, 120), 180)
 
         assert top_left == QPoint(100, 50)
+
+
+class TestShapes:
+    """The corner of the bubble's box is inside a square and outside a
+    circle: the shape is what the picture is clipped to."""
+
+    def _corner_is_filled(self, shape: str) -> bool:
+        from PySide6.QtCore import QRectF
+        from PySide6.QtGui import QColor, QImage, QPainter
+
+        from snipux.camera.painting import paint_bubble
+
+        image = QImage(60, 60, QImage.Format.Format_ARGB32)
+        image.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(image)
+        paint_bubble(painter, QRectF(0, 0, 60, 60), None, mirrored=False, shape=shape)
+        painter.end()
+        return image.pixelColor(3, 3).alpha() > 0
+
+    def test_a_square_fills_its_corner(self, qapp):
+        assert self._corner_is_filled("square")
+
+    def test_a_circle_leaves_its_corner_empty(self, qapp):
+        assert not self._corner_is_filled("circle")
+
+
+class TestOvalFrame:
+    def test_an_oval_is_wider_than_it_is_high(self, qapp):
+        from snipux.camera.bubble import frame_of
+
+        frame = frame_of("medium", "oval")
+
+        assert frame.width() > frame.height()
+
+    def test_a_round_bubble_stays_square(self, qapp):
+        from snipux.camera.bubble import frame_of
+
+        frame = frame_of("medium", "circle")
+
+        assert frame.width() == frame.height()

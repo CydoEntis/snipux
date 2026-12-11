@@ -132,8 +132,10 @@ class CameraBubbleHost(QObject):
         bubble = CameraBubble(
             setup_desktop.load_camera_bubble_size(),
             mirrored=setup_desktop.load_camera_mirror(),
+            shape=setup_desktop.load_camera_bubble_shape(),
         )
         bubble.size_chosen.connect(self._on_size_chosen)
+        bubble.shape_chosen.connect(self._on_shape_chosen)
         bubble.mirror_toggled.connect(self._on_mirror_toggled)
         bubble.turned_off.connect(self._on_turned_off)
         self.bubble = bubble
@@ -171,6 +173,11 @@ class CameraBubbleHost(QObject):
     def _on_failed(self, sentence: str) -> None:
         self.close()
         self._notices.say(f"{sentence} " + tr("Recording without the camera."))
+
+    def _on_shape_chosen(self, shape: str) -> None:
+        setup_desktop.save_camera_bubble_shape(shape)
+        if self.bubble is not None:
+            self.bubble.set_shape(shape)
 
     def _on_size_chosen(self, size: str) -> None:
         setup_desktop.save_camera_bubble_size(size)

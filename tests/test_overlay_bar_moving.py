@@ -48,6 +48,8 @@ from overlay_support import (
 # Dragging the bar (#50)
 # ---------------------------------------------------------------------------
 
+from tests.overlay_support import tray_open
+
 _BAR_POINTER_EVENTS = {
     "press": (QEvent.Type.MouseButtonPress, Qt.MouseButton.LeftButton),
     "move": (QEvent.Type.MouseMove, Qt.MouseButton.NoButton),
@@ -559,7 +561,7 @@ class TestTheBarWithNoRoomAnywhere:
         _drag_bar(overlay.bar, QPointF(0, -400))
 
         assert not overlay.popups.is_open
-        assert not overlay.bar._style_dot.is_open
+        assert not tray_open(overlay)
 
     def test_a_press_that_goes_nowhere_leaves_a_menu_open(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
@@ -836,6 +838,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
             overlay.notices.toast,
             overlay.chooser,
             overlay.chooser.row,
+            overlay.chooser.tab,
         }
         for child in overlay.findChildren(
             QWidget, options=Qt.FindChildOption.FindDirectChildrenOnly

@@ -71,8 +71,8 @@ HANDLE_CURSORS = {
 
 
 # What is drawn, logical pixels.
-HANDLE_LONG = 18          # an edge pill, along its edge
-HANDLE_SHORT = 4          # and across it
+HANDLE_LONG = 26          # an edge pill, along its edge
+HANDLE_SHORT = 6          # and across it
 CORNER_SIZE = 6
 # What takes a press is larger than what is drawn.
 CORNER_HIT_OFFSET = 7     # how far a corner's target reaches outside it

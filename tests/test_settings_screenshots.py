@@ -259,3 +259,17 @@ class TestSaving:
         page.saving.append(" snip")
 
         assert page.saving.preview.text().endswith(" snip.png")
+
+
+class TestTheDelayBeforeASnip:
+    def test_it_shows_the_stored_countdown(self, tmp_path):
+        _store(tmp_path, capture_delay="5s")
+
+        assert _page(tmp_path).delay.value() == "5s"
+
+    def test_picking_a_countdown_saves_it(self, tmp_path):
+        page = _page(tmp_path)
+
+        page.delay.buttons["10s"].click()
+
+        assert _stored(tmp_path)["capture_delay"] == "10s"

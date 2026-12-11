@@ -8,13 +8,15 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QRectF, Qt, QTimer
+from PySide6.QtCore import QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QRegion
 
 from snipux import design
 from snipux.overlay import selectionframe
 from snipux.overlay.part import OverlayPart
-from snipux.overlay.selectionframe import CORNER_HANDLES, EDGE_HANDLES
+from snipux.overlay.selectionframe import (
+    CORNER_HANDLES, EDGE_HANDLES, LEFT_HANDLES, TOP_HANDLES, Handle,
+)
 from snipux.rail import style
 
 # Antialiased edges and a pen's half-width reach a pixel or two past the
@@ -30,7 +32,7 @@ DIM = QColor(0, 0, 0, round(0.32 * 255))
 DIM_UNSELECTED = QColor(8, 9, 11, round(0.3 * 255))
 DIM_RECORDING = QColor(8, 9, 11, round(0.25 * 255))
 
-EDGE_W = 1.0
+EDGE_W = 2.0
 EDGE = QColor(255, 255, 255, round(0.7 * 255))
 # On and off, in pen widths.
 DASH = (4.0, 3.0)
@@ -129,6 +131,9 @@ class SelectionPainter(OverlayPart):
         half = pen.widthF() / 2
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.setPen(pen)
+        if self.window.selection.outline is not None:
+            painter.drawPath(self.window.selection.outline)
+            return
         painter.drawRect(
             QRectF(self.window.selection.rect).adjusted(half, half, -half, -half)
         )
@@ -142,6 +147,28 @@ class SelectionPainter(OverlayPart):
                 selection.edge_handle_rect(handle), PILL_RADIUS, PILL_RADIUS
             )
         for handle in CORNER_HANDLES:
-            painter.drawRoundedRect(
-                selection.corner_handle_rect(handle), CORNER_RADIUS, CORNER_RADIUS
-            )
+            for arm in _corner_arms(selection.corner_handle_rect(handle).center(), handle):
+                painter.drawRoundedRect(arm, ARM_RADIUS, ARM_RADIUS)
+
+
+# A corner is an L of two white arms, the way the reference draws them: long
+# enough to see at a glance, thick enough to grab, and a bare dot is neither.
+ARM_LENGTH = 18
+ARM_THICKNESS = 6
+ARM_RADIUS = 1.5
+
+
+def _corner_arms(corner: QPointF, handle: Handle) -> tuple[QRectF, QRectF]:
+    """The two arms of a corner's L, window-local: one along each edge, the
+    corner point on their outer ends and the arms running inward from it."""
+    inward_x = 1 if handle in LEFT_HANDLES else -1
+    inward_y = 1 if handle in TOP_HANDLES else -1
+    x, y = corner.x(), corner.y()
+    a, t = ARM_LENGTH, ARM_THICKNESS
+    horizontal = QRectF(
+        x if inward_x > 0 else x - a, y if inward_y > 0 else y - t, a, t
+    )
+    vertical = QRectF(
+        x if inward_x > 0 else x - t, y if inward_y > 0 else y - a, t, a
+    )
+    return horizontal, vertical

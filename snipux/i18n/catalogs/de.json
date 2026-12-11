@@ -1150,8 +1150,6 @@
  "Mic off": "Mikro aus",
  "Could not save: {problem}. The snip is open in Edit.": "Speichern fehlgeschlagen: {problem}. Der Ausschnitt ist in Bearbeiten geöffnet.",
  "Auto": "Automatisch",
- "After selecting": "Nach der Auswahl",
- "Annotate": "Markieren",
  "Screenshot": "Screenshot",
  "Opens Edit to work on it.": "Öffnet Bearbeiten zum Weiterarbeiten.",
  "Open in Edit": "In Bearbeiten öffnen",
@@ -1251,5 +1249,18 @@
  "Default colour": "Standardfarbe",
  "Every tool draws in this unless you give it its own below. Now: {name}.": "Jedes Werkzeug zeichnet in dieser Farbe, außer du gibst ihm unten eine eigene. Aktuell: {name}.",
  "Start with your last region": "Mit dem letzten Bereich beginnen",
- "The area from your last snip is already selected when a new one opens.": "Beim neuen Ausschnitt ist der Bereich des letzten schon ausgewählt."
+ "The area from your last snip is already selected when a new one opens.": "Beim neuen Ausschnitt ist der Bereich des letzten schon ausgewählt.",
+ "Open the capture bar": "Aufnahmeleiste öffnen",
+ "Square": "Quadrat",
+ "Camera shape": "Kamera-Form",
+ "Round": "Rund",
+ "Oval": "Oval",
+ "Freeform": "Freiform",
+ "Any shape you draw round": "Jede Form, die du umrandest",
+ "Webcam": "Webcam",
+ "Your camera, one still picture": "Deine Kamera, ein Standbild",
+ "Wait before taking the snip": "Vor dem Aufnehmen warten",
+ "The countdown starts once you pick a mode or let go of an area.": "Der Countdown beginnt, sobald du einen Modus wählst oder einen Bereich loslässt.",
+ "Area": "Bereich",
+ "Screen": "Bildschirm"
 }

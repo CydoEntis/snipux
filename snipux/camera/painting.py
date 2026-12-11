@@ -19,32 +19,42 @@ _WAITING_GLYPH = QColor("#9aa1ad")
 
 
 def paint_bubble(
-    painter: QPainter, rect: QRectF, image: QImage | None, *, mirrored: bool
+    painter: QPainter, rect: QRectF, image: QImage | None, *,
+    mirrored: bool, shape: str = "circle",
 ) -> None:
     """Paint the bubble into `rect`, widget coordinates. Everything outside
-    the circle is left untouched, so on a translucent window it is
+    its outline is left untouched, so on a translucent window it is
     transparent."""
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
     inner = rect.adjusted(1, 1, -1, -1)
-    circle = QPainterPath()
-    circle.addEllipse(inner)
     painter.save()
-    painter.setClipPath(circle)
+    painter.setClipPath(shape_path(inner, shape))
     if image is None or image.isNull():
         _paint_waiting(painter, inner)
     else:
         _paint_picture(painter, inner, image, mirrored)
     painter.restore()
-    _paint_ring(painter, inner)
+    _paint_ring(painter, inner, shape)
+
+
+def shape_path(rect: QRectF, shape: str) -> QPainterPath:
+    """The outline a bubble of `shape` fills within `rect`."""
+    path = QPainterPath()
+    if shape == "square":
+        path.addRect(rect)
+    else:
+        path.addEllipse(rect)
+    return path
 
 
 def _paint_picture(painter: QPainter, target: QRectF, image: QImage, mirrored: bool) -> None:
-    """The middle square of the picture, so a 16:9 camera fills the circle
-    rather than being squeezed into it."""
-    side = min(image.width(), image.height())
+    """The largest piece of the picture with the target's own shape, centred,
+    so a 16:9 camera fills a circle or an oval rather than being squeezed."""
+    scale = min(image.width() / target.width(), image.height() / target.height())
+    width, height = target.width() * scale, target.height() * scale
     source = QRectF(
-        (image.width() - side) / 2, (image.height() - side) / 2, side, side
+        (image.width() - width) / 2, (image.height() - height) / 2, width, height
     )
     if mirrored:
         painter.translate(target.center().x() * 2, 0)
@@ -64,10 +74,10 @@ def _paint_waiting(painter: QPainter, target: QRectF) -> None:
     )
 
 
-def _paint_ring(painter: QPainter, inner: QRectF) -> None:
+def _paint_ring(painter: QPainter, inner: QRectF, shape: str) -> None:
     painter.setBrush(Qt.BrushStyle.NoBrush)
     painter.setPen(QPen(_OUTLINE, 1.0))
-    painter.drawEllipse(inner)
+    painter.drawPath(shape_path(inner, shape))
     half = _RING_WIDTH / 2
     painter.setPen(QPen(_RING, _RING_WIDTH))
-    painter.drawEllipse(inner.adjusted(half, half, -half, -half))
+    painter.drawPath(shape_path(inner.adjusted(half, half, -half, -half), shape))

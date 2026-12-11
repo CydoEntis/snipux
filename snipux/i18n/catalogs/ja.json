@@ -1135,8 +1135,6 @@
  "Mic off": "マイクオフ",
  "Could not save: {problem}. The snip is open in Edit.": "保存できませんでした: {problem}。切り取った画像は編集で開いています。",
  "Auto": "自動",
- "After selecting": "選択後",
- "Annotate": "注釈",
  "Screenshot": "スクリーンショット",
  "Opens Edit to work on it.": "編集を開いて作業します。",
  "Open in Edit": "編集で開く",
@@ -1234,5 +1232,18 @@
  "Default colour": "既定の色",
  "Every tool draws in this unless you give it its own below. Now: {name}.": "下で個別に指定しない限り、すべてのツールがこの色で描きます。現在: {name}。",
  "Start with your last region": "前回の範囲から始める",
- "The area from your last snip is already selected when a new one opens.": "新しい切り取りを開くと、前回の範囲が選択された状態になります。"
+ "The area from your last snip is already selected when a new one opens.": "新しい切り取りを開くと、前回の範囲が選択された状態になります。",
+ "Open the capture bar": "キャプチャバーを開く",
+ "Square": "四角",
+ "Camera shape": "カメラの形",
+ "Round": "丸",
+ "Oval": "楕円",
+ "Freeform": "自由形状",
+ "Any shape you draw round": "囲んだ任意の形",
+ "Webcam": "ウェブカメラ",
+ "Your camera, one still picture": "カメラで静止画を1枚",
+ "Wait before taking the snip": "撮影前に待つ",
+ "The countdown starts once you pick a mode or let go of an area.": "モードを選ぶか範囲を離すと、カウントダウンが始まります。",
+ "Area": "範囲",
+ "Screen": "画面"
 }

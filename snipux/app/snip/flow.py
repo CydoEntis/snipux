@@ -14,6 +14,7 @@ from snipux.app.pins import Pins
 from snipux.app.recorder.flow import RecordingFlow
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
+from snipux.app.webcam import WebcamPhotoFlow
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.timing import SnipTiming
@@ -42,6 +43,7 @@ class SnipFlow:
         overlay: OpenOverlay,
         recording: RecordingFlow,
         scrolling: ScrollFlow,
+        webcam: WebcamPhotoFlow,
         captured: CapturedSnips,
         pins: Pins,
         notices: Notices,
@@ -52,6 +54,7 @@ class SnipFlow:
         self._overlay = overlay
         self._recording = recording
         self._scrolling = scrolling
+        self._webcam = webcam
         self._captured = captured
         self._pins = pins
         self._notices = notices
@@ -168,6 +171,7 @@ class SnipFlow:
             # stills path and copied a *screenshot* of the region.
             on_recording_start=self._recording.begin,
             on_scrolling_requested=self._scrolling.request,
+            on_webcam_requested=self._webcam.request,
             # The bar follows the armed region as its handles reframe it.
             on_recording_reframed=self._recording.reframe,
             # Choosing a fresh region on another Wayland output abandons

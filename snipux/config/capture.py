@@ -36,6 +36,18 @@ def save_after_capture(value: str, config_dir: Path | None = None) -> bool:
     return store.write("after_capture", value, config_dir)
 
 
+def load_capture_delay(config_dir: Path | None = None) -> str:
+    """The countdown from `tokens.DELAYS` a snip waits for once its mode or
+    area is picked. Each new snip starts from this value."""
+    return store.read_choice(
+        "capture_delay", set(tokens.DELAYS), tokens.DELAYS[0], config_dir,
+    )
+
+
+def save_capture_delay(value: str, config_dir: Path | None = None) -> bool:
+    return store.write("capture_delay", value, config_dir)
+
+
 def load_review_window(config_dir: Path | None = None) -> bool:
     """Whether a snip opens in a review window -- the one thing `app`
     needs from `after_capture`, kept as its own reader so the controller

@@ -132,7 +132,7 @@ class TestEyedropperTool:
 
         assert calls == []
 
-    def test_cursor_is_a_pointer_over_the_selection_while_the_eyedropper_is_active(self):
+    def test_cursor_is_the_eyedropper_over_the_selection_while_it_is_active(self):
         overlay = self._overlay(selection=QRect(50, 50, 100, 80))
         overlay.eyedropper.set_active(True)
         overlay.show()
@@ -140,7 +140,8 @@ class TestEyedropperTool:
 
         QTest.mouseMove(overlay, QPoint(100, 90))  # deep inside the selection
 
-        assert overlay.cursor().shape() == Qt.CursorShape.PointingHandCursor
+        # The eyedropper glyph is a bitmap cursor, not one of Qt's shapes.
+        assert overlay.cursor().shape() == Qt.CursorShape.BitmapCursor
 
 
 class TestTheColourPickerIsATool:

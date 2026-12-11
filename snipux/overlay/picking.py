@@ -124,6 +124,7 @@ class Picking(OverlayPart):
             tokens.ACTIVE_WINDOW_MODE: self._select_active_window,
             tokens.LAST_REGION_MODE: self.window.last_region.select,
             tokens.SCROLL_MODE: self.window.scrolling.begin,
+            tokens.WEBCAM_MODE: self.window.webcam.begin,
         }.get(mode, self._begin_region)
         begin()
         self.window.apply_idle_cursor()

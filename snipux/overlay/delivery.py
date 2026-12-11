@@ -78,6 +78,7 @@ class Delivery(OverlayPart):
             window.ink.marks,
             QRectF(window.selection.rect),
             watermark=window.watermark.mark(),
+            outline=window.selection.outline,
         )
 
     def copy(self) -> None:

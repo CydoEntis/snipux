@@ -10,9 +10,11 @@ from tests.chooser_support import click, every_mode_available, hosted_chooser, o
 # Fixtures: pytest finds them by name in the module that uses them.
 from tests.chooser_support import _no_windows_left_behind, qapp  # noqa: F401
 
+# Read down each column, left to right: Area, Window, Screen.
 ORDER = [
-    "Region", "Window", "Full screen", "Last region",
-    "Active window", "Browser", "Scroll",
+    "Last region", "Region", "Freeform", "Scroll",
+    "Window", "Active window", "Browser",
+    "Full screen", "Webcam",
 ]
 
 
@@ -30,23 +32,14 @@ class TestTheModeRows:
 
         assert [mode for mode, row in menu.rows.items() if row.is_checked] == ["Window"]
 
-    def test_each_shows_its_key(self):
+    def test_an_available_mode_shows_no_key_or_size_beside_it(self):
         _host, chooser = hosted_chooser()
         every_mode_available(chooser)
+        chooser.set_last_region(QSizeF(640, 480))
 
         rows = open_menu(chooser).rows
 
-        assert [rows[mode].key for mode in ("Region", "Window", "Full screen")] == [
-            "Drag", "Click", "F",
-        ]
-        assert rows["Last region"].key.endswith("L")
-        assert rows["Scroll"].key == "Shift S"
-
-    def test_last_region_shows_the_size_it_restores(self):
-        _host, chooser = hosted_chooser()
-        chooser.set_last_region(QSizeF(640, 480))
-
-        assert "640 × 480" in open_menu(chooser).rows["Last region"].key
+        assert all(row.key == "" for row in rows.values())
 
     @pytest.mark.parametrize(
         "mode,reason",
@@ -63,6 +56,17 @@ class TestTheModeRows:
 
         assert not row.isEnabled()
         assert row.key == reason
+
+    def test_the_dropdown_drops_down_centred_under_the_mode_button(self):
+        host, chooser = hosted_chooser()
+        host.resize(1600, 900)
+        host.show()
+        chooser.row.move(600, 300)
+        menu = open_menu(chooser)
+        area = chooser.row.area
+        area_centre = area.mapTo(menu.parentWidget(), area.rect().center()).x()
+
+        assert abs(menu.geometry().center().x() - area_centre) <= 1
 
     def test_picking_one_adopts_it_and_closes_the_menu(self):
         _host, chooser = hosted_chooser()
@@ -126,54 +130,22 @@ class TestOpeningAndClosing:
 
 
 class TestUnderTheRule:
-    def test_a_recording_has_modes_only(self):
+    def test_a_recording_greys_hide_sensitive_with_why(self):
         _host, chooser = hosted_chooser()
         chooser.set_kind("record")
 
-        menu = open_menu(chooser)
+        button = chooser.row.hide_button
 
-        assert menu.delay_row is None
-        assert menu.after_row is None
-        assert menu.hide_row is None
-
-    def test_picking_a_delay_sets_it_and_leaves_the_menu_open(self):
-        _host, chooser = hosted_chooser()
-        emitted = []
-        chooser.delayChanged.connect(emitted.append)
-        menu = open_menu(chooser)
-
-        click(menu.delay_row.buttons["5s"])
-
-        assert emitted == ["5s"]
-        assert chooser.menu is menu
-        assert menu.delay_row.buttons["5s"].is_on
-        assert "5s" in chooser.row.area.label
-
-    @pytest.mark.parametrize("after", ["instant", "review", "edit"])
-    def test_picking_what_follows_the_selection(self, after):
-        _host, chooser = hosted_chooser()
-        chooser.set_after("save")
-        emitted = []
-        chooser.afterChanged.connect(emitted.append)
-
-        click(open_menu(chooser).after_row.buttons[after])
-
-        assert emitted == [after]
-
-    def test_save_shows_as_annotating(self):
-        _host, chooser = hosted_chooser()
-        chooser.set_after("save")
-
-        assert open_menu(chooser).after_row.buttons["edit"].is_on
+        assert not button.isEnabled()
+        assert button.tip_text == "Screenshots only"
 
     def test_hide_sensitive_toggles_and_says_so(self):
         _host, chooser = hosted_chooser()
         emitted = []
         chooser.hideSensitiveChanged.connect(emitted.append)
 
-        menu = open_menu(chooser)
-        click(menu.hide_row)
-        click(menu.hide_row)
+        click(chooser.row.hide_button)
+        click(chooser.row.hide_button)
 
         assert emitted == [True, False]
         assert chooser.hide_sensitive is False
@@ -186,13 +158,11 @@ class TestUnderTheRule:
         chooser.set_hide_sensitive(True)
 
         assert emitted == []
-        assert open_menu(chooser).hide_row.is_checked
+        assert chooser.row.hide_button.is_on
 
     def test_hide_sensitive_is_greyed_where_text_cannot_be_read(self):
         _host, chooser = hosted_chooser()
         chooser.set_hide_sensitive_available(False, "No text reader here")
 
-        menu = open_menu(chooser)
-
         assert not chooser.hide_sensitive_available
-        assert not menu.hide_row.isEnabled()
+        assert not chooser.row.hide_button.isEnabled()
