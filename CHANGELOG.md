@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.11.0 — 2026-12-11
+
 ### Changed
 
 - Clicking the tray icon opens Settings instead of Recents.
