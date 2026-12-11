@@ -101,27 +101,25 @@ class PlayerMenus(QObject):
         if not self._may_open(self._export_button):
             return
         menu = FlowMenu(
-            self.export_rows(), "", 298,
-            footnote=tokens.EXPORT_FOOTNOTE, guard=self._guard,
+            self.export_rows(), "", 298, guard=self._guard, explain_disabled=False
         )
         self._open(menu, self._export_picked, self._export_button)
 
     def export_rows(self) -> list[tuple[str, str, str, str, str]]:
         unavailable = self._exporting.unavailable()
-        mp4, mp4_note = _mp4_row()
         written = (
-            ("mp4", mp4, mp4_note),
-            ("gif", tr("Export as GIF"), tr("Silent, loops. Big above ~10 seconds.")),
-            ("webm", tr("Export as WebM"), tr("What was recorded -- no re-encode when untrimmed.")),
-            ("m4a", tr("Export audio only (.m4a)"), tr("The sound of what is kept.")),
-            ("frame", tr("Save current frame as image"), tr("Just the frame under the playhead.")),
+            ("mp4", _mp4_label()),
+            ("gif", tr("Export as GIF")),
+            ("webm", tr("Export as WebM")),
+            ("m4a", tr("Export audio only (.m4a)")),
+            ("frame", tr("Save current frame as image")),
         )
         rows = []
-        for fid, label, note in written:
+        for fid, label in written:
             reason = unavailable.get(fid, "")
             megabytes = estimate_size_mb(fid, self._edit.trim.length)
             size = "" if reason or not megabytes else tr("{size} MB", size=megabytes)
-            rows.append((fid, label, note, size, reason))
+            rows.append((fid, label, "", size, reason))
         return [*rows, ("folder", tr("Show in Folder"), "", "", "")]
 
     def _export_picked(self, what: str) -> None:
@@ -136,11 +134,10 @@ class PlayerMenus(QObject):
         self.formatChosen.emit()
 
 
-def _mp4_row() -> tuple[str, str]:
+def _mp4_label() -> str:
     """The row promises what will actually be written. With a system ffmpeg,
-    or Windows' own encoder, that is H.264, which is the handoff's own
-    wording; otherwise it is MPEG-4 Part 2, which does not play in a browser
-    and must not claim to."""
+    or Windows' own encoder, that is H.264; otherwise it is MPEG-4 Part 2,
+    which does not play in a browser and must not claim to."""
     if system_ffmpeg() is not None or platform.current.qt_encodes_h264:
-        return tr("Export as MP4 (H.264)"), tr("Plays anywhere. Slack, Teams, browsers.")
-    return tr("Export as MP4 (MPEG-4)"), tr("Desktop players only.")
+        return tr("Export as MP4 (H.264)")
+    return tr("Export as MP4 (MPEG-4)")

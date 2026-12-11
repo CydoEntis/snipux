@@ -1257,26 +1257,20 @@ class PlayerColor:
 # an altered speed must be visible without reading the number.
 SPEEDS = ["0.5", "1", "1.5", "2"]
 
-# Export formats: id, icon, label, the one-line consequence, MB/s estimate.
+# Export formats: id, icon, label, unused note, MB/s estimate.
 # `frame` has no per-second figure because it is a single still.
 EXPORT_FORMATS = [
     ("webm",  "save",   "WebM",
-     tr("What was recorded -- no re-encode when untrimmed."), 0.42),
+     "", 0.42),
     ("mp4",   "save",   "MP4 (H.264)",
-     tr("Plays anywhere. Slack, Teams, browsers."), 0.55),
+     "", 0.55),
     ("gif",   "image",  "GIF",
-     tr("Silent, loops. Big above ~10 seconds."), 1.90),
+     "", 1.90),
     ("frame", "camera", tr("Current frame as PNG"),
-     tr("Just the frame under the playhead."), None),
+     "", None),
 ]
 EXPORT_DEFAULT = "mp4"
 EXPORT_FRAME_MB = 0.9
-
-# The footer's primary is EXPORT, not Copy: trimming re-encodes, so a file must
-# be written and a clipboard-only result would be a lie. Copy stays secondary
-# and copies a file REFERENCE, the same rule as the capture flow.
-EXPORT_FOOTNOTE = tr("Trimming re-encodes. The untrimmed original stays at its "
-                    "own path until you overwrite it.")
 
 PLAYER_FPS = 30
 

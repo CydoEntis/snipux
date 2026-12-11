@@ -20,6 +20,7 @@ from snipux.app.registries import build_default_registry
 from snipux.app.transport import Transport
 from snipux.capture import BackendRegistry
 from snipux.i18n.qt import install_qt_translator
+from snipux.winchrome.dialogs import style_message_boxes
 
 
 # Long enough for a snip asked for at launch to be on screen first.
@@ -61,6 +62,7 @@ def ensure_qapplication() -> QApplication:
     if app is None:
         platform.current.set_app_identity()
         app = QApplication(sys.argv)
+        style_message_boxes(app)
         install_qt_translator()
     # Held module-level, not merely returned: a caller that drops the
     # returned value -- which `run_resident_app` legitimately does, having
