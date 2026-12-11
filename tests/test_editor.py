@@ -211,15 +211,15 @@ class TestAPageInTheWindow:
 
         assert exported == ["/x/clip (trimmed).mp4"]
 
-    def test_an_unsaved_edit_is_marked_in_the_title_and_on_its_tile(self, window, tmp_path):
+    def test_an_unsaved_edit_is_marked_in_the_footer_and_on_its_tile(self, window, tmp_path):
         window.open_path(make_shot(tmp_path))
         page = window.pages[0]
         tile = window.sidebar.page_tiles[page]
-        assert window.unsaved_label.text() == "" and not tile.unsaved
+        assert not tile.unsaved
 
         edit(page)
 
-        assert "Not saved" in window.unsaved_label.text()
+        assert "Unsaved changes" in page.status.label.text()
         assert tile.unsaved
 
     def test_a_press_on_it_neither_moves_nor_resizes_the_window(self, window, tmp_path):
@@ -468,7 +468,7 @@ class TestHowItLooks:
             assert right < window.width()
 
     def test_the_list_and_the_footer_are_chrome_and_home_is_not(self, window, tmp_path):
-        chrome = QColor(tokens.Win.CHROME_BG)
+        chrome = QColor("#131417")
         # Beside the list's last pixel, which is its rule.
         list_at = (4, window.height() // 2)
 
@@ -494,3 +494,69 @@ class TestHowItLooks:
 
         assert tile.accessibleName() == "a.png"
         assert tile.close_button.accessibleName() == "Close a.png"
+
+
+class TestFilteringAndViews:
+    def test_images_and_videos_can_be_listed_apart(self, window, saved, tmp_path):
+        saved.extend([make_shot(tmp_path, "r.png"), make_clip(tmp_path, "r.mp4")])
+        window.open_path(make_shot(tmp_path, "a.png"))
+        window.open_path(make_clip(tmp_path, "b.mp4"))
+        shot, clip = (window.sidebar.page_tiles[page] for page in window.pages)
+
+        window.sidebar.header.filters["videos"].click()
+
+        assert shot.isHidden() and not clip.isHidden()
+        assert [path.name for path in window.sidebar.recent_tiles] == ["r.mp4"]
+
+        window.sidebar.header.filters["all"].click()
+
+        assert not shot.isHidden() and len(window.sidebar.recent_tiles) == 2
+
+    def test_the_grid_is_wider_and_remembered(self, window, saved, tmp_path):
+        window.open_path(make_shot(tmp_path))
+        narrow = window.sidebar.width()
+
+        window.sidebar.header.views["grid"].click()
+
+        assert window.sidebar.width() > narrow
+        assert window.minimumWidth() > narrow + 700
+        again = EditorWindow(recent=lambda: list(saved))
+        assert again.sidebar.view == "grid"
+        again.close()
+
+
+class TestRenaming:
+    def rename(self, window, name):
+        window.name_edit.setText(name)
+        window.name_edit.editingFinished.emit()
+
+    def test_typing_a_name_renames_the_file(self, window, tmp_path):
+        window.open_path(make_shot(tmp_path, "old.png"))
+
+        self.rename(window, "new")
+
+        assert (tmp_path / "new.png").is_file() and not (tmp_path / "old.png").exists()
+        assert window.current_page.document_path == tmp_path / "new.png"
+        assert window.title_label.text() == "new.png"
+        assert window.sidebar.page_tiles[window.current_page].text() == "new.png"
+
+    @pytest.mark.parametrize("name", ["taken.png", "a/b"])
+    def test_a_name_it_cannot_have_leaves_the_file_alone(
+        self, window, tmp_path, monkeypatch, name
+    ):
+        said = []
+        monkeypatch.setattr(
+            QMessageBox, "warning", staticmethod(lambda *args: said.append(args))
+        )
+        make_shot(tmp_path, "taken.png")
+        window.open_path(make_shot(tmp_path, "old.png"))
+
+        self.rename(window, name)
+
+        assert said and (tmp_path / "old.png").is_file()
+        assert window.title_label.text() == "old.png"
+
+    def test_a_snip_with_no_file_has_no_name_to_type_over(self, window):
+        window.add(ReviewWindow(make_image()))
+
+        assert window.name_edit.isReadOnly()

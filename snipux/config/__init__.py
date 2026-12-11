@@ -5,7 +5,12 @@ it is about; `store` is the file itself. Every one takes `config_dir=None` for
 the real location. Nothing here builds a window or knows which desktop this is.
 """
 
-from .backdrop import load_backdrop, save_backdrop
+from .backdrop import (
+    load_backdrop,
+    load_backdrop_always,
+    save_backdrop,
+    save_backdrop_always,
+)
 from .camera import (
     load_camera_bubble_shape,
     load_camera_bubble_size,
@@ -64,6 +69,7 @@ from .interface import (
     load_bar_position,
     load_card_corner,
     load_confirmations,
+    load_editor_grid,
     load_editor_sidebar,
     load_hints_enabled,
     load_mode_badge,
@@ -72,6 +78,7 @@ from .interface import (
     save_bar_position,
     save_card_corner,
     save_confirmations,
+    save_editor_grid,
     save_editor_sidebar,
     save_hints_enabled,
     save_mode_badge,

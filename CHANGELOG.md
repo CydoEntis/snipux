@@ -17,6 +17,16 @@ use it; the commit history has the detail.
 - Crop, Spotlight, Redo, Callout and Stamp are under the **⋯** button.
 - Some keys changed in the image editor: **N** is a numbered step, **S** a
   spotlight, **C** crops and **M** moves.
+- **The editor's file list can be filtered** to images or videos, and shown as a
+  list or a grid of pictures. Recordings show how long they are.
+- **Click the name at the top of the editor to rename the file.**
+- The backdrop button now sits beside Copy and Save: click it to turn the
+  backdrop on or off, or the arrow next to it to choose the background, padding,
+  corners and shadow. There are new backgrounds, and a box to **add it to every
+  new capture** (also in Settings).
+- Cropping can be held to 16:9, 4:3 or a square.
+- Save has a menu with Save As (**Ctrl+Shift+S**), Copy as file path and Show in
+  Folder.
 
 ## 1.12.0 — 2026-12-11
 

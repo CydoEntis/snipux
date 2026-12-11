@@ -5,21 +5,23 @@ from __future__ import annotations
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPainterPath
 from PySide6.QtWidgets import QAbstractButton, QPushButton, QSizePolicy, QWidget
 
 from .. import design
 from ..design import tokens
-from ..winchrome import mono_font, ui_font
-from .metrics import TILE_W
+from ..winchrome import ui_font
+from .metrics import GRID_TILE_W, TILE_W
+from .thumbnail import fitted, paint_badge
 from ..i18n import tr
 
 # Logical pixels.
-_PAD = 6
+_PAD = 5
 _RADIUS = 9
-_THUMB_H = 96
-_THUMB_RADIUS = 5
-_GLYPH = 22
+_LIST_THUMB = QSize(64, 36)
+_GRID_THUMB = QSize(GRID_TILE_W - 2 * _PAD, 74)
+_THUMB_RADIUS = 6
+_GLYPH = 18
 _DOT = 7
 _CLOSE = 22
 
@@ -29,24 +31,26 @@ _LEFT_MIDDLE = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 class CloseButton(QPushButton):
     def __init__(self, name: str, parent: QWidget):
         super().__init__(parent)
-        self.setIcon(design.icon("close", tokens.Win.TEXT_PRIMARY))
-        self.setIconSize(QSize(11, 11))
+        self.setIcon(design.icon("close", "#8b9099"))
+        self.setIconSize(QSize(10, 10))
         self.setFixedSize(_CLOSE, _CLOSE)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setToolTip(tr("Close (Ctrl+W)"))
         self.setAccessibleName(tr("Close {name}", name=name))
+
+    def set_over_picture(self, over: bool) -> None:
+        """In the grid it sits on the thumbnail, so it needs a ground."""
+        ground = "rgba(17, 18, 21, 0.75)" if over else "transparent"
         self.setStyleSheet(
-            f"QPushButton {{ background: {tokens.Win.CHROME_BG}; border: none;"
-            f" border-radius: {_CLOSE // 2}px; }}"
+            f"QPushButton {{ background: {ground}; border: none; border-radius: 6px; }}"
             f"QPushButton:hover {{ background: {tokens.Win.CLOSE_HOVER}; }}"
         )
-        self.move(TILE_W - _PAD - _CLOSE - 5, _PAD + 5)
-        self.hide()
 
 
 class FileTile(QAbstractButton):
-    """Its picture, its name, and a line beneath.
+    """Its picture, its name, and a line beneath: a row in the list, or a
+    card in the grid.
 
     Painted rather than built from labels, because the name has to elide in
     the middle -- the end of a capture's name is its time, which is the
@@ -67,7 +71,9 @@ class FileTile(QAbstractButton):
         path: Path | None = None,
         image: QImage | None = None,
         recording: bool = False,
+        duration: str = "",
         closable: bool = False,
+        grid: bool = False,
         parent: QWidget | None = None,
     ):
         super().__init__(parent)
@@ -76,17 +82,20 @@ class FileTile(QAbstractButton):
         self._behave_as_a_button()
         self.path = path
         self._note = note
-        self._recording = recording
+        self.recording = recording
+        self._duration = duration
         self._unsaved = False
+        self._grid = grid
+        self._source: QImage | None = None
         self._thumbnail: QImage | None = None
-        self._name_font = ui_font(12, 500)
-        self._note_font = mono_font(10.5)
-        self.set_thumbnail(image)
-
-        self.close_button: QPushButton | None = None
+        self._name_font = ui_font(12.5, 500)
+        self._note_font = ui_font(11.5, 400)
+        self.close_button: CloseButton | None = None
         if closable:
             self.close_button = CloseButton(name, self)
             self.close_button.clicked.connect(self._emit_close)
+        self.set_thumbnail(image)
+        self.set_grid(grid)
 
     def _behave_as_a_button(self) -> None:
         self.setCheckable(True)
@@ -118,6 +127,10 @@ class FileTile(QAbstractButton):
     def note(self) -> str:
         return self._note
 
+    @property
+    def duration(self) -> str:
+        return self._duration
+
     def set_unsaved(self, unsaved: bool) -> None:
         if unsaved != self._unsaved:
             self._unsaved = unsaved
@@ -129,76 +142,87 @@ class FileTile(QAbstractButton):
             self.setAccessibleName(name)
             self.update()
 
+    def set_note(self, note: str, duration: str = "") -> None:
+        if (note, duration) != (self._note, self._duration):
+            self._note, self._duration = note, duration
+            self.update()
+
     def set_thumbnail(self, image: QImage | None) -> None:
-        none = image is None or image.isNull()
-        self._thumbnail = None if none else self._fitted(image)
+        self._source = None if image is None or image.isNull() else image
+        self._fit_thumbnail()
+
+    def set_grid(self, grid: bool) -> None:
+        self._grid = grid
+        self.setFixedSize(self.sizeHint())
+        if self.close_button is not None:
+            self.close_button.set_over_picture(grid)
+            if grid:
+                self.close_button.move(self.width() - _PAD - _CLOSE - 4, _PAD + 4)
+            else:
+                self.close_button.move(
+                    self.width() - _CLOSE - 3, (self.height() - _CLOSE) // 2
+                )
+        self._fit_thumbnail()
+
+    def _fit_thumbnail(self) -> None:
+        box = _GRID_THUMB if self._grid else _LIST_THUMB
+        self._thumbnail = (
+            None if self._source is None
+            else fitted(self._source, box, self.devicePixelRatioF())
+        )
         self.update()
 
-    def _fitted(self, image: QImage) -> QImage:
-        # Device pixels: what the tile paints, times the screen's scale.
-        ratio = self.devicePixelRatioF()
-        box = QSize(round((TILE_W - 2 * _PAD) * ratio), round(_THUMB_H * ratio))
-        if image.width() <= box.width() and image.height() <= box.height():
-            # A small snip is shown at its own size, not blown up.
-            fitted = image.copy()
-        else:
-            fitted = image.scaled(
-                box,
-                Qt.AspectRatioMode.KeepAspectRatio,
-                Qt.TransformationMode.SmoothTransformation,
-            )
-        fitted.setDevicePixelRatio(ratio)
-        return fitted
-
     def sizeHint(self) -> QSize:
-        name = QFontMetrics(self._name_font).height()
-        note = QFontMetrics(self._note_font).height()
-        return QSize(TILE_W, _PAD + _THUMB_H + 6 + name + 1 + note + _PAD)
-
-    def enterEvent(self, event) -> None:
-        super().enterEvent(event)
-        if self.close_button is not None:
-            self.close_button.show()
-
-    def leaveEvent(self, event) -> None:
-        super().leaveEvent(event)
-        if self.close_button is not None:
-            self.close_button.hide()
+        if not self._grid:
+            return QSize(TILE_W, _LIST_THUMB.height() + 2 * _PAD + 2)
+        text = QFontMetrics(self._name_font).height() + QFontMetrics(self._note_font).height()
+        return QSize(GRID_TILE_W, 2 * _PAD + _GRID_THUMB.height() + 7 + text + 2)
 
     # -- paint --------------------------------------------------------------
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        self._paint_frame(painter)
-        well = QRect(_PAD, _PAD, self.width() - 2 * _PAD, _THUMB_H)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        self._paint_ground(painter)
+        well = self._well()
         self._paint_picture(painter, well)
-        text = QRect(
-            _PAD + 2, well.bottom() + 1 + 6,
-            self.width() - 2 * _PAD - 4, QFontMetrics(self._name_font).height(),
-        )
-        self._paint_name(painter, text)
-        self._paint_note(painter, text)
+        line = self._name_line(well)
+        self._paint_name(painter, line)
+        self._paint_note(painter, line)
 
-    def _paint_frame(self, painter: QPainter) -> None:
-        win = tokens.Win
+    def _well(self) -> QRect:
+        if self._grid:
+            return QRect(_PAD, _PAD, _GRID_THUMB.width(), _GRID_THUMB.height())
+        return QRect(_PAD, (self.height() - _LIST_THUMB.height()) // 2, _LIST_THUMB.width(),
+                     _LIST_THUMB.height())
+
+    def _name_line(self, well: QRect) -> QRect:
+        height = QFontMetrics(self._name_font).height()
+        if self._grid:
+            return QRect(_PAD, well.bottom() + 8, well.width(), height)
+        note = QFontMetrics(self._note_font).height()
+        left = well.right() + 10
+        right = self.width() - (_CLOSE + 6 if self.close_button else 6)
+        return QRect(left, (self.height() - height - note - 1) // 2, right - left, height)
+
+    def _paint_ground(self, painter: QPainter) -> None:
         if self.isChecked():
-            edge, fill = tokens.Color.ACCENT, win.SELECTED_BG
+            fill = QColor(255, 255, 255, 15)
         elif self.underMouse() or self.hasFocus():
-            edge, fill = win.CONTROL_BORDER_HOVER, win.ROW_HOVER
+            fill = QColor(255, 255, 255, 8)
         else:
             return
-        painter.setPen(QPen(QColor(edge), 1))
-        painter.setBrush(QColor(fill))
-        frame = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
-        painter.drawRoundedRect(frame, _RADIUS, _RADIUS)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(fill)
+        painter.drawRoundedRect(QRectF(self.rect()), _RADIUS, _RADIUS)
 
     def _paint_picture(self, painter: QPainter, well: QRect) -> None:
         clip = QPainterPath()
         clip.addRoundedRect(QRectF(well), _THUMB_RADIUS, _THUMB_RADIUS)
         painter.save()
         painter.setClipPath(clip)
-        painter.fillRect(well, QColor(tokens.Win.WINDOW_BG))
+        painter.fillRect(well, QColor("#0b0c0e"))
         if self._thumbnail is not None:
             size = self._thumbnail.deviceIndependentSize()
             picture = QRectF(0, 0, size.width(), size.height())
@@ -207,49 +231,39 @@ class FileTile(QAbstractButton):
         else:
             self._paint_glyph(painter, well)
         painter.restore()
-        if self._recording and self._thumbnail is not None:
+        painter.setPen(QColor(255, 255, 255, 20))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        painter.drawPath(clip)
+        if self.recording:
             # A still of a recording otherwise looks like a screenshot.
-            design.icon("camcorder", tokens.Win.TEXT_PRIMARY).paint(
-                painter, QRect(well.left() + 7, well.bottom() - 20, 14, 14)
-            )
+            paint_badge(painter, well, self._duration)
+        if self._unsaved:
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#b6e34d"))
+            painter.drawEllipse(QRectF(well.left() + 5, well.top() + 5, _DOT, _DOT))
 
     def _paint_glyph(self, painter: QPainter, well: QRect) -> None:
         box = QRect(0, 0, _GLYPH, _GLYPH)
         box.moveCenter(well.center())
         design.icon(
-            "camcorder" if self._recording else "image", tokens.Win.TEXT_DISABLED
+            "camcorder" if self.recording else "image", tokens.Win.TEXT_DISABLED
         ).paint(painter, box)
 
     def _paint_name(self, painter: QPainter, line: QRect) -> None:
-        width = line.width() - (_DOT + 6 if self._unsaved else 0)
         painter.setFont(self._name_font)
-        painter.setPen(
-            QColor(
-                tokens.Win.TEXT_PRIMARY if self.isChecked() else tokens.Win.TEXT_BODY
-            )
-        )
+        painter.setPen(QColor("#f4f4f5" if self.isChecked() else "#e6e7e9"))
         painter.drawText(
-            QRect(line.x(), line.y(), width, line.height()),
+            line,
             _LEFT_MIDDLE,
             QFontMetrics(self._name_font).elidedText(
-                self.text(), Qt.TextElideMode.ElideMiddle, width
+                self.text(), Qt.TextElideMode.ElideMiddle, line.width()
             ),
         )
-        if self._unsaved:
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(tokens.Win.WARN_FG))
-            painter.drawEllipse(
-                QRectF(
-                    line.x() + line.width() - _DOT,
-                    line.y() + (line.height() - _DOT) / 2,
-                    _DOT, _DOT,
-                )
-            )
 
     def _paint_note(self, painter: QPainter, name: QRect) -> None:
         metrics = QFontMetrics(self._note_font)
         painter.setFont(self._note_font)
-        painter.setPen(QColor(tokens.Win.TEXT_FAINT))
+        painter.setPen(QColor("#8b9099"))
         painter.drawText(
             QRect(name.x(), name.y() + name.height() + 1, name.width(), metrics.height()),
             _LEFT_MIDDLE,

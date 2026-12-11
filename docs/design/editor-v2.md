@@ -16,3 +16,23 @@ recording editor. This file records where the app differs from the handoff.
 - The row behind **+** ends in a button for any colour at all.
 - The eyedropper also copies the colour's code to the clipboard, as it did.
 - Sizes are in the picture's own pixels, as every mark is.
+
+## The window, footer, crop and backdrop
+
+- The window keeps its minimise and maximise buttons; the handoff draws only
+  close.
+- A recording's name cannot be changed while it has edits that are not
+  exported, because renaming loads it afresh. A snip never saved has no file to
+  rename.
+- The backdrop keeps one background the handoff does not have, the picture
+  itself blurred, as a ninth swatch.
+- Padding and corners are in the picture's own pixels, as marks are.
+- "Add this backdrop to every new capture" means a capture that opens in the
+  editor starts on it. A snip copied or saved straight from the overlay is as it
+  was. The Settings switch is under Screenshots, which is where the handoff's
+  "Capture" section is.
+- Crop's own bar is also the recording editor's, so it has the new look there
+  too, and so have the crop handles.
+- The recording page keeps its old footer until its redesign; only the image
+  editor's is 52px with the split buttons.
+
