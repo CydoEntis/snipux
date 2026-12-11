@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.13.0 — 2026-12-11
+
 ### Changed
 
 - **The image editor has a new tool bar, at the bottom.** Picking a tool
