@@ -10,6 +10,12 @@ use it; the commit history has the detail.
 - The recording editor's export menu is just the formats now: no sentence under
   each one, and options that cannot be used are greyed out.
 
+### Fixed
+
+- The "Discard changes?" box that comes up when you quit with unsaved edits
+  was black on black on some dark setups, so it looked frozen. Its words and
+  buttons are readable now.
+
 ## 1.13.0 — 2026-12-11
 
 ### Changed
