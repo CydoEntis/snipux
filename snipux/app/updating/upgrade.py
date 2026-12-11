@@ -4,13 +4,17 @@ from __future__ import annotations
 
 import subprocess
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
+from PySide6.QtCore import (
+    QCoreApplication, QObject, QProcess, QProcessEnvironment, Signal,
+)
 
 from snipux import log, updates
 from snipux.i18n import tr
 
 # What pip says beside the point, after the line that matters.
 _ASIDES = ("[notice]", "note:", "hint:", "warning:", "WARNING:")
+# How long quitting waits for pip to finish rather than kill it.
+_QUIT_WAIT_MS = 180_000
 # What pip's network library says when there is no network.
 _OFFLINE = (
     "Failed to establish a new connection",
@@ -46,7 +50,16 @@ class PackageUpgrade(QObject):
         process.finished.connect(self._on_finished)
         process.errorOccurred.connect(self._on_error)
         self._process = process
+        QCoreApplication.instance().aboutToQuit.connect(self.let_it_finish)
         process.start(self.command[0], self.command[1:])
+
+    def let_it_finish(self) -> None:
+        """Quitting mid-upgrade waits for pip: Qt kills a running child
+        when its QProcess goes, and pip stopped between taking the old
+        version out and putting the new one in leaves no Snipux at all."""
+        process = self._process
+        if process is not None and process.state() != QProcess.ProcessState.NotRunning:
+            process.waitForFinished(_QUIT_WAIT_MS)
 
     def by_hand(self) -> str:
         """The command, as it would be typed."""

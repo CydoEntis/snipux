@@ -358,6 +358,17 @@ class TestTheProcess:
         assert len(results) == 1 and missing in results[0]
 
 
+    def test_quitting_waits_for_it_to_finish(self, qapp, tmp_path):
+        done = tmp_path / "done"
+        script = f"import time, pathlib; time.sleep(0.5); pathlib.Path({str(done)!r}).touch()"
+        job = upgrade.PackageUpgrade([sys.executable, "-c", script])
+        job.start()
+
+        job.let_it_finish()
+
+        assert done.exists()
+
+
 class TestRelaunching:
     def test_it_starts_this_interpreter_on_its_own(self, monkeypatch):
         started = []
