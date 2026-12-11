@@ -10,7 +10,8 @@ from PySide6.QtWidgets import QMenu
 from ..annotate import FooterStatus
 from ..i18n import tr
 from ..winchrome import WinWindow
-from .splitbutton import SplitButton, footer_button
+from ..annotate.splitbutton import SplitButton, footer_button
+from .splitbutton import BackdropButton
 
 _HEIGHT = 52
 _MENU_CSS = (
@@ -40,7 +41,7 @@ class ReviewFooter:
             window.footer_right.addWidget(widget)
 
     def _build_backdrop(self) -> None:
-        self.backdrop = SplitButton(tr("Backdrop"), tr("Backdrop options"))
+        self.backdrop = BackdropButton(tr("Backdrop"), tr("Backdrop options"))
         self.backdrop_button = self.backdrop.main
         self.backdrop_caret = self.backdrop.caret
         self.backdrop_button.setToolTip(
