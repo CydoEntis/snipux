@@ -90,6 +90,35 @@ class TestCli:
         assert handed == [["--list-backends"]]
         assert calls == []
 
+    def test_mcp_serves_without_the_console_or_the_hand_off(self, monkeypatch):
+        # Its stdin and stdout are the protocol: joining a console would send
+        # replies to a terminal, and the portable exe's hand-off would start a
+        # second process the client never spoke to.
+        calls = _stub_dispatch(monkeypatch, ["snipux", "mcp"])
+        monkeypatch.setattr(
+            platform.current,
+            "hand_off_to_stable_install",
+            lambda arguments: calls.append("hand off") or 3,
+        )
+        monkeypatch.setattr(entry.hostenv, "install", lambda: calls.append("hostenv"))
+        import snipux.mcp
+
+        monkeypatch.setattr(snipux.mcp, "run", lambda: calls.append("mcp") or 0)
+
+        assert cli() == 0
+        assert calls == ["hostenv", "mcp"]
+
+    def test_mcp_with_anything_after_it_is_left_to_the_cli(self, monkeypatch):
+        calls = _stub_dispatch(monkeypatch, ["snipux", "mcp", "--verbose"])
+        monkeypatch.setattr(platform.current, "hand_off_to_stable_install", lambda arguments: None)
+
+        cli()
+
+        assert calls == [("reattach", {"attach": True}), "main"]
+
+    def test_mcp_is_never_forwarded_to_the_resident(self):
+        assert handoff.forward(["mcp"], server_name="/nonexistent/snipux-test") is False
+
     def test_a_launch_that_is_not_handed_off_carries_on(self, monkeypatch):
         calls = _stub_dispatch(monkeypatch, ["snipux", "--list-backends"])
         monkeypatch.setattr(
