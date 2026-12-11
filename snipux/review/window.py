@@ -4,14 +4,11 @@
 same `Win` chrome as Settings, and a canvas that answers the two questions
 the flow could not: **what did I capture**, and **where did it go**.
 
-Over the image is *the overlay's own floating bar* -- the same widget, the
-same tools, the same `MarkStore` (`annotate`, which the player has it from
-too). It is not a second editor and must not become one; the only differences
-are that there is no capture-mode chip (nothing left to capture) and that Crop
-is where the overlay has its destination (the footer owns the exports). The
-watermark slot goes with that: the snip this window opens was exported by the
-overlay, stamped already if the watermark was on, so its exports stamp nothing
-more.
+At the foot of the image is the tool rail (`toolrail`,
+docs/design/editor-v2.md), over the same `MarkStore` and canvas the overlay
+and the player draw with. The snip this window opens was exported by the
+overlay, stamped already if the watermark was on, so its exports stamp
+nothing more.
 
 The one real divergence from the overlay is coordinates: marks live in
 **image** space here, not screen space, because the image is the document.
@@ -42,7 +39,6 @@ from PySide6.QtWidgets import (
 )
 
 from .. import output, setup_desktop
-from ..annotate import AnnotationTools
 from ..design import tokens
 from ..marks import MarkStore
 from ..winchrome import EmptyState, WinWindow, ZoomBadge, open_filter
@@ -50,6 +46,7 @@ from . import saving
 from .backing import Backing
 from .canvas import ImageCanvas
 from .footer import ReviewFooter
+from .toolrail import EditorTools, editor_styles
 from ..i18n import tr
 
 IMAGE_FILTER = open_filter(tr("Images"), tokens.EDITOR_IMAGE_SUFFIXES)
@@ -63,7 +60,7 @@ def _no_image() -> QImage:
     return image
 
 
-class ReviewWindow(AnnotationTools, WinWindow):
+class ReviewWindow(EditorTools, WinWindow):
     """The window a finished snip opens in.
 
     `saved_path` is where it already went, when it was saved rather than
@@ -139,7 +136,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
         self._empty.openRequested.connect(self.choose_file)
         self._pages.addWidget(self._empty)
 
-        self._canvas = ImageCanvas(self._image, self._store)
+        self._canvas = ImageCanvas(self._image, self._store, styles=editor_styles)
         self._canvas.marksChanged.connect(self._on_edited)
         self._pages.addWidget(self._canvas)
 
@@ -256,7 +253,6 @@ class ReviewWindow(AnnotationTools, WinWindow):
         if hasattr(self, "backing"):
             self.backing.place()
             self._place_bar()
-            self.hint.sync()
 
     def _tools_floor(self) -> float:
         return self.backing.top
@@ -267,6 +263,7 @@ class ReviewWindow(AnnotationTools, WinWindow):
 
     def _toggle_backing(self) -> None:
         self._settle()
+        self._close_bar_menus()
         self.backing.toggle()
 
     # -- actions ---------------------------------------------------------

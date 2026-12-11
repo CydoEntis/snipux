@@ -1249,5 +1249,21 @@
  "Right-click the Snipux icon in the tray for everything else: a screen ruler, how-to guides, the editor and your settings.": "右键点击托盘中的 Snipux 图标可使用其他功能：屏幕标尺、操作指南、编辑器和设置。",
  "Choose Show recents in the tray menu to see everything you copied and saved lately.": "在托盘菜单中选择“显示最近项目”，即可查看你最近复制和保存的所有内容。",
  "Snipux has a new installer": "Snipux 有了新的安装程序",
- "Snipux no longer updates through pip. Download it from the Releases page; your settings carry over.": "Snipux 不再通过 pip 更新。请从 Releases 页面下载；你的设置会保留。"
+ "Snipux no longer updates through pip. Download it from the Releases page; your settings carry over.": "Snipux 不再通过 pip 更新。请从 Releases 页面下载；你的设置会保留。",
+ "Redact": "涂黑",
+ "Redo": "重做",
+ "Dashed lines": "虚线",
+ "Snap highlighter to text": "荧光笔对齐文字",
+ "More: crop, spotlight, redo": "更多：裁剪、聚光灯、重做",
+ "Pick a colour from the picture": "从图片中取色",
+ "One head": "单箭头",
+ "Both heads": "双箭头",
+ "Thickness": "粗细",
+ "Move": "移动",
+ "Width": "宽度",
+ "Dim": "压暗",
+ "Duplicate": "复制一份",
+ "More colours": "更多颜色",
+ "Picked {colour}": "已取色 {colour}",
+ "Click the picture to pick a colour": "点击图片取色"
 }

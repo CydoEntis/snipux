@@ -5,6 +5,19 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- **The image editor has a new tool bar, at the bottom.** Picking a tool
+  opens its options right above it: colour, size with a preview, and for
+  shapes the style. Click the tool again to put them away. One colour is shared
+  by every tool, and each keeps its own size.
+- With Move, clicking a mark lets you recolour, resize, duplicate or delete it.
+- Arrows can have a head at both ends. Step numbers and spotlight darkness have
+  sliders.
+- Crop, Spotlight, Redo, Callout and Stamp are under the **⋯** button.
+- Some keys changed in the image editor: **N** is a numbered step, **S** a
+  spotlight, **C** crops and **M** moves.
+
 ## 1.12.0 — 2026-12-11
 
 ### Changed

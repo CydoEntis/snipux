@@ -2,7 +2,7 @@
 `docs/design/handoff-windows.md` section 3.
 
 The load-bearing claim these protect is that Annotate mode is not a second
-editor: it drives the overlay's own `FloatingBar` and the same `MarkStore`,
+editor: it drives the same `MarkStore`,
 and the only differences the design allows are the missing capture chip and
 the `Done` trailing action.
 """
@@ -32,7 +32,6 @@ from snipux.design import tokens
 from snipux.marks import MarkStore
 from snipux.review import ReviewWindow
 from snipux.review.canvas import ImageCanvas
-from snipux.toolbar import FloatingBar
 
 
 class TestChrome:
@@ -193,11 +192,6 @@ class TestAnnotateMode:
     and must not become a second editor.
     """
 
-    def test_it_uses_the_overlays_own_floating_bar(self):
-        window = ReviewWindow(make_image())
-
-        assert isinstance(window._bar, FloatingBar)
-
     def test_the_tools_are_out_as_soon_as_there_is_a_picture(self):
         window = ReviewWindow(make_image())
 
@@ -206,42 +200,6 @@ class TestAnnotateMode:
 
     def test_and_not_before(self):
         assert ReviewWindow()._bar.isHidden()
-
-    def test_there_is_no_capture_mode_chip(self):
-        # Nothing left to capture, so the chip the overlay carries is absent
-        # -- one of exactly two differences the design permits.
-        window = ReviewWindow(make_image())
-
-        assert not window._bar._chip.isVisibleTo(window._bar)
-
-    def test_crop_is_where_the_overlay_has_its_destination(self):
-        # The footer already owns the exports.
-        window = ReviewWindow(make_image())
-
-        assert window._bar._trailing == "crop"
-
-    def test_its_bar_does_not_drag(self):
-        # The overlay's bar can be dragged (#50), because over a selection
-        # the size of a monitor it has nowhere else to go. This one is laid
-        # out at the canvas floor, which the fitted image keeps a margin
-        # from, and is never placed over a selection -- so it has nothing a
-        # drag could be clamped to, and a press on its surface stays still.
-        window = ReviewWindow(make_image())
-        window._set_annotating(True)
-        bar = window._bar
-        bar.resize(bar.sizeHint())
-        bar.layout().activate()
-        before = bar.pos()
-        grip = QPointF(bar.width() / 2, 2)
-        assert bar.childAt(grip.toPoint()) is None, "a press there is the bar's own"
-
-        QApplication.sendEvent(bar, _press(bar, grip.x(), grip.y()))
-        QApplication.sendEvent(bar, _move(bar, grip.x(), grip.y() - 200))
-        QApplication.sendEvent(bar, _release(bar, grip.x(), grip.y() - 200))
-
-        assert bar.pos() == before
-        assert not bar.is_dragging
-        assert bar.cursor().shape() != Qt.CursorShape.OpenHandCursor
 
     def test_drawing_flips_the_status_to_edited(self):
         window = ReviewWindow(make_image())
@@ -353,7 +311,8 @@ class TestToastClearsTheBar:
 
         window.copy()
 
-        assert window._toast.geometry().bottom() > window._canvas.height() - 80
+        gap = window._bar.geometry().top() - window._toast.geometry().bottom()
+        assert 0 <= gap < 60
 
     def test_while_editing_it_sits_clear_of_the_bar(self):
         window = self._window()
@@ -366,8 +325,7 @@ class TestToastClearsTheBar:
     def test_it_also_clears_an_open_style_popover(self):
         window = self._window()
         window._set_annotating(True)
-        window._bar.select_tool("pen")
-        window._toggle_style()
+        window._on_tool_requested("pen", True)
         popover = window.styling.popover.geometry()
         assert window.styling.popover.isVisible()
 
@@ -387,18 +345,18 @@ class TestUndoWorksInTheEditor:
 
     def test_the_buttons_follow_what_can_be_undone(self):
         window = ReviewWindow(make_image(100, 100))
-        assert not window._bar._undo_button.isEnabled()
+        assert not window._bar.undo_button.isEnabled()
 
         window._store.add(self._pen())
 
-        assert window._bar._undo_button.isEnabled()
-        assert not window._bar._redo_button.isEnabled()
+        assert window._bar.undo_button.isEnabled()
+        assert not window._bar.can_redo
 
         window._bar.undoRequested.emit()
 
         assert len(window._store) == 0
-        assert not window._bar._undo_button.isEnabled()
-        assert window._bar._redo_button.isEnabled()
+        assert not window._bar.undo_button.isEnabled()
+        assert window._bar.can_redo
 
     def test_ctrl_z_and_ctrl_shift_z(self):
         window = ReviewWindow(make_image(100, 100))
@@ -424,7 +382,7 @@ class TestUndoWorksInTheEditor:
 
         window._store.add(self._pen())
 
-        assert window._bar._undo_button.isEnabled()
+        assert window._bar.undo_button.isEnabled()
 
 
 class TestClosingAsksBeforeDroppingInk:

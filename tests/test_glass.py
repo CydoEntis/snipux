@@ -31,9 +31,9 @@ from snipux.marks import ToolStyles
 from snipux import platform
 from snipux.overlay import OverlayWindow, placement as overlay_module
 from snipux.popovers import FamilyMenu, StylePopover
+from review_support import BarWindow
 from snipux.toolbar import FloatingBar
 from snipux.watermark import WatermarkMenu
-from snipux.review import ReviewWindow
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -449,15 +449,12 @@ class TestTheGround:
                 assert channel == pytest.approx(want, abs=2)
 
 
-class TestTheReviewWindowKeepsItsFill:
-    """Its bar is over the review canvas, which zooms and takes ink under
-    it, not over a frozen frame: the design's fill, with no blur and no
-    fallback."""
+class TestABarOverAnEditorsCanvasKeepsItsFill:
+    """It is over a canvas that zooms and takes ink under it, not over a
+    frozen frame: the design's fill, with no blur and no fallback."""
 
     def test_its_bar_is_the_tokens_fill_with_nothing_blurred(self, blurs):
-        image = QImage(800, 600, QImage.Format.Format_RGB32)
-        image.fill(0x336699)
-        window = ReviewWindow(image)
+        window = BarWindow()
         window._set_annotating(True)
         bar = window._bar
 

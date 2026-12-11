@@ -1266,5 +1266,21 @@
  "Right-click the Snipux icon in the tray for everything else: a screen ruler, how-to guides, the editor and your settings.": "Klicke mit der rechten Maustaste auf das Snipux-Symbol im Infobereich für alles Weitere: Bildschirmlineal, Anleitungen, Editor und Einstellungen.",
  "Choose Show recents in the tray menu to see everything you copied and saved lately.": "Wähle im Menü des Infobereichs „Verlauf zeigen“, um alles zu sehen, was du zuletzt kopiert und gespeichert hast.",
  "Snipux has a new installer": "Snipux hat ein neues Installationsprogramm",
- "Snipux no longer updates through pip. Download it from the Releases page; your settings carry over.": "Snipux wird nicht mehr über pip aktualisiert. Lade es von der Releases-Seite herunter; deine Einstellungen bleiben erhalten."
+ "Snipux no longer updates through pip. Download it from the Releases page; your settings carry over.": "Snipux wird nicht mehr über pip aktualisiert. Lade es von der Releases-Seite herunter; deine Einstellungen bleiben erhalten.",
+ "Redact": "Schwärzen",
+ "Redo": "Wiederholen",
+ "Dashed lines": "Gestrichelte Linien",
+ "Snap highlighter to text": "Textmarker am Text ausrichten",
+ "More: crop, spotlight, redo": "Mehr: zuschneiden, Spotlight, wiederholen",
+ "Pick a colour from the picture": "Eine Farbe aus dem Bild wählen",
+ "One head": "Eine Spitze",
+ "Both heads": "Zwei Spitzen",
+ "Thickness": "Strichstärke",
+ "Move": "Bewegen",
+ "Width": "Breite",
+ "Dim": "Abdunkeln",
+ "Duplicate": "Duplizieren",
+ "More colours": "Mehr Farben",
+ "Picked {colour}": "Gewählt: {colour}",
+ "Click the picture to pick a colour": "Klicke ins Bild, um eine Farbe zu wählen"
 }

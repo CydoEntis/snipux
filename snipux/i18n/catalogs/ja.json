@@ -1249,5 +1249,21 @@
  "Right-click the Snipux icon in the tray for everything else: a screen ruler, how-to guides, the editor and your settings.": "トレイの Snipux アイコンを右クリックすると、画面ルーラー、手順ガイド、エディター、設定などが使えます。",
  "Choose Show recents in the tray menu to see everything you copied and saved lately.": "トレイメニューの「最近の項目を表示」を選ぶと、最近コピーや保存したものをすべて確認できます。",
  "Snipux has a new installer": "Snipux に新しいインストーラーができました",
- "Snipux no longer updates through pip. Download it from the Releases page; your settings carry over.": "Snipux は pip では更新されなくなりました。Releases ページからダウンロードしてください。設定は引き継がれます。"
+ "Snipux no longer updates through pip. Download it from the Releases page; your settings carry over.": "Snipux は pip では更新されなくなりました。Releases ページからダウンロードしてください。設定は引き継がれます。",
+ "Redact": "黒塗り",
+ "Redo": "やり直す",
+ "Dashed lines": "破線",
+ "Snap highlighter to text": "蛍光ペンを文字に合わせる",
+ "More: crop, spotlight, redo": "その他: 切り抜き、スポットライト、やり直し",
+ "Pick a colour from the picture": "画像から色を選ぶ",
+ "One head": "矢じり1つ",
+ "Both heads": "矢じり2つ",
+ "Thickness": "太さ",
+ "Move": "移動",
+ "Width": "幅",
+ "Dim": "暗さ",
+ "Duplicate": "複製",
+ "More colours": "その他の色",
+ "Picked {colour}": "取得した色 {colour}",
+ "Click the picture to pick a colour": "画像をクリックして色を選んでください"
 }

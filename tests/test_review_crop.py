@@ -44,7 +44,7 @@ def _drag(window, start, end):
 
 
 def _crop(window, start=(101, 61), end=(300, 180)):
-    window._bar._crop_button.click()
+    window._bar.cropRequested.emit()
     _drag(window, start, end)
 
 
@@ -93,7 +93,7 @@ class TestCroppingAScreenshot:
         _crop(window)
         QTest.keyClick(window, Qt.Key.Key_Return)
 
-        window._bar._crop_button.click()
+        window._bar.cropRequested.emit()
         window.crop_bar.whole_button.clicked.emit()
         window.crop_bar.done_button.clicked.emit()
 
@@ -115,9 +115,8 @@ class TestCroppingAScreenshot:
     def test_the_tools_and_the_crop_bar_cover_none_of_the_picture(self, window):
         picture = window._canvas.picture_rect().toAlignedRect()
         assert not picture.intersects(window._bar.geometry())
-        assert not picture.intersects(window.hint.strip.geometry())
 
-        window._bar._crop_button.click()
+        window._bar.cropRequested.emit()
         assert not window._canvas.picture_rect().toAlignedRect().intersects(
             window.crop_bar.geometry()
         )
