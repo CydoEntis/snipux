@@ -5,8 +5,9 @@ or a release is for, in order.
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QMouseEvent
+from PySide6.QtGui import QCursor, QMouseEvent
 
+from snipux.overlay import eyedropper
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionframe import HANDLE_CURSORS, Handle
 
@@ -225,14 +226,7 @@ class Pointer(OverlayPart):
         elif handle is not None:
             window.setCursor(HANDLE_CURSORS[handle])
         elif selected is not None and QRectF(selected).contains(pos):
-            # A crosshair for drawing; a pointer for the two tools that are
-            # clicked rather than dragged.
-            clicked = window.tools.eraser_active or window.eyedropper.active
-            window.setCursor(
-                Qt.CursorShape.PointingHandCursor
-                if clicked
-                else Qt.CursorShape.CrossCursor
-            )
+            window.setCursor(_over_selection_cursor(window))
         else:
             window.apply_idle_cursor()
 
@@ -295,3 +289,13 @@ class Pointer(OverlayPart):
             window.region_drag.confirm(pos)
             return
         window.ink.end_stroke()
+
+
+def _over_selection_cursor(window) -> QCursor | Qt.CursorShape:
+    """A crosshair to draw, the eyedropper while it is armed, and a pointer
+    for the eraser, which is clicked rather than dragged."""
+    if window.eyedropper.active:
+        return eyedropper.cursor()
+    if window.tools.eraser_active:
+        return Qt.CursorShape.PointingHandCursor
+    return Qt.CursorShape.CrossCursor

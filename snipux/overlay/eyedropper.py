@@ -8,11 +8,14 @@ colour becomes the ink, and its value is copied as well.
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
-from PySide6.QtGui import QColor, QFontMetricsF, QGuiApplication, QPainter, QRegion
+from PySide6.QtGui import (
+    QColor, QCursor, QFontMetricsF, QGuiApplication, QPainter, QPixmap, QRegion,
+)
 
 from snipux import design, output
 from snipux.i18n import tr
 from snipux.overlay import chips, loupe
+from snipux.rail import icons
 from snipux.overlay.loupe import hex_of, rgb_of
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionpainting import REPAINT_MARGIN
@@ -119,6 +122,31 @@ class Eyedropper(OverlayPart):
         _paint_readout(painter, readout, self.color_at(cursor))
 
 
+# The eyedropper's own cursor: the bar's glyph, drawn twice so it shows on a
+# pale picture and a dark one alike, with its tip on the pixel picked.
+_CURSOR_SIZE = 24
+_CURSOR_TIP = QPointF(2, 22)
+_cursor: QCursor | None = None
+
+
+def cursor() -> QCursor:
+    global _cursor
+    if _cursor is None:
+        _cursor = _build_cursor()
+    return _cursor
+
+
+def _build_cursor() -> QCursor:
+    pixmap = QPixmap(_CURSOR_SIZE, _CURSOR_SIZE)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    box = QRectF(0, 0, _CURSOR_SIZE, _CURSOR_SIZE)
+    icons.paint(painter, "eyedropper", QColor("#000000"), box, weight=3.0)
+    icons.paint(painter, "eyedropper", QColor("#ffffff"), box, weight=1.4)
+    painter.end()
+    return QCursor(pixmap, round(_CURSOR_TIP.x()), round(_CURSOR_TIP.y()))
+
+
 def _paint_readout(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A swatch of `colour`, then its hex, in the Frozen pill's look."""
     font = chips.frozen_font()
@@ -128,6 +156,10 @@ def _paint_readout(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(design.color("CHIP_DARK_BG"))
     painter.drawRoundedRect(rect, chips.CHIP_RADIUS, chips.CHIP_RADIUS)
+    # Dark chip on a dark picture would vanish, so it gets a light edge.
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(design.color("CHIP_DARK_FG"))
+    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), chips.CHIP_RADIUS, chips.CHIP_RADIUS)
 
     swatch = QRectF(
         QPointF(rect.left() + chips.CHIP_PAD_H, rect.top() + (rect.height() - swatch_size) / 2),

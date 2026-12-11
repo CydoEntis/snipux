@@ -186,6 +186,11 @@ class MarkPick(OverlayPart):
     def _target(self, pos: QPointF) -> tuple[Shape, str] | None:
         """The mark a press at `pos` takes, and the handle it takes it by:
         the selected mark's handles first, then whatever is grabbed."""
+        # Only Move takes a mark, and the Text tool a label to type again: any
+        # other drawing tool starts a new mark on any press.
+        tool = self.window.bar.active_tool
+        if tool not in (design.tokens.SELECT_TOOL, design.tokens.TEXT_TOOL):
+            return None
         mark = self.selected
         if mark is not None:
             handle = markzones.handle_at(mark, pos)
@@ -197,7 +202,7 @@ class MarkPick(OverlayPart):
         if mark is not None and markzones.grabs(mark, pos):
             return mark, ""
         marks = self.window.ink.marks
-        if self.window.bar.active_tool != design.tokens.SELECT_TOOL:
+        if tool == design.tokens.TEXT_TOOL:
             found = markzones.grab_at(marks, pos)
         elif self.window.selection.handle_at(pos) is not None:
             # With Move, the frame's own handles come before a mark's inside.
@@ -318,6 +323,12 @@ class MarkPick(OverlayPart):
     def paint(self, painter: QPainter) -> None:
         """The selected mark's frame and handles, over the ink."""
         mark = self.selected
-        if mark is None or not self.is_live() or mark is self.window.ink.retyped:
+        # Only Move works a mark, so only Move shows its handles.
+        if (
+            mark is None
+            or not self.is_live()
+            or mark is self.window.ink.retyped
+            or self.window.bar.active_tool != design.tokens.SELECT_TOOL
+        ):
             return
         paint_mark_frame(painter, mark)

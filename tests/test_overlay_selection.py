@@ -132,9 +132,13 @@ class TestCornerHandles:
         overlay = self._overlay()
         rendered = overlay.grab().toImage()
 
+        # A corner is an L: sample a point along each arm, not the corner itself.
         for handle in selectionframe.CORNER_HANDLES:
-            centre = overlay.selection.corner_handle_rect(handle).center()
-            assert pixel(rendered, round(centre.x()), round(centre.y())) == QColor(255, 255, 255)
+            corner = overlay.selection.corner_handle_rect(handle).center()
+            across = 1 if "left" in handle.value else -1
+            down = 1 if "top" in handle.value else -1
+            along = (round(corner.x() + across * 9), round(corner.y() + down * 3))
+            assert pixel(rendered, *along) == QColor(255, 255, 255)
 
 
 class TestEdgeHandles:
@@ -148,10 +152,10 @@ class TestEdgeHandles:
         overlay.set_selection(self.SEL)
         return overlay
 
-    def test_it_is_an_18_by_4_pill_centred_on_the_edge(self):
+    def test_it_is_a_26_by_6_pill_centred_on_the_edge(self):
         overlay = self._overlay()
         sel = QRectF(self.SEL)
-        long_, short = 18, 4
+        long_, short = 26, 6
 
         top = overlay.selection.edge_handle_rect(Handle.TOP)
         assert (top.width(), top.height()) == (long_, short)
