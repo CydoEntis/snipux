@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtCore import QLineF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 
 from .. import markedit
 from ..design import tokens
@@ -36,11 +36,31 @@ def paint_crop(painter: QPainter, whole: QRectF, kept: QRectF) -> None:
     hole = QPainterPath()
     hole.addRect(kept)
     painter.fillPath(outside.subtracted(hole), rgba(_C.CROP_SCRIM, 0.62))
+    _paint_thirds(painter, kept)
     painter.setBrush(Qt.BrushStyle.NoBrush)
-    painter.setPen(QColor(tokens.Color.ACCENT))
+    painter.setPen(QPen(QColor("#f4f4f5"), 1))
     painter.drawRect(kept)
-    painter.setPen(QColor(tokens.Color.ACCENT_FG))
-    painter.setBrush(QColor(tokens.Color.ACCENT))
-    half = _M.CROP_HANDLE / 2
-    for point in markedit.box_handles(kept).values():
-        painter.drawEllipse(point, half, half)
+    _paint_grips(painter, kept)
+
+
+def _paint_thirds(painter: QPainter, kept: QRectF) -> None:
+    painter.setPen(QPen(QColor(255, 255, 255, 80), 1))
+    for part in (1 / 3, 2 / 3):
+        x = kept.left() + kept.width() * part
+        y = kept.top() + kept.height() * part
+        painter.drawLine(QLineF(x, kept.top(), x, kept.bottom()))
+        painter.drawLine(QLineF(kept.left(), y, kept.right(), y))
+
+
+def _paint_grips(painter: QPainter, kept: QRectF) -> None:
+    """Squares on the corners, bars along the middles of the sides."""
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor("#f4f4f5"))
+    side = _M.CROP_HANDLE + 3
+    for name, point in markedit.box_handles(kept).items():
+        wide, high = side, side
+        if len(name) == 1:
+            wide, high = (2 * side, 6) if name in "ns" else (6, 2 * side)
+        grip = QRectF(0, 0, wide, high)
+        grip.moveCenter(point)
+        painter.drawRoundedRect(grip, 2.5, 2.5)

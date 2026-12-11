@@ -535,7 +535,8 @@ class TestCropping:
         assert window.crop_bar.isVisible() and not window._bar.isVisible()
         assert window.crop_bar.size_label.text() == "400 × 240"
         self._drag(window, (100, 60), (300, 180))
-        assert window.crop_bar.size_label.text() == "200 × 120 of 400 × 240"
+        assert window.crop_bar.size_label.text() == "200 × 120"
+        assert window.crop_bar.size_label.toolTip() == "200 × 120 of 400 × 240"
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
         assert not window.crop_bar.isVisible() and window._bar.isVisible()
@@ -625,7 +626,7 @@ class TestCropping:
         shot = canvas.grab().toImage()
 
         corner = canvas.to_widget(QPointF(100, 60)) * shot.devicePixelRatio()
-        assert shot.pixelColor(corner.toPoint()) == QColor(tokens.Color.ACCENT)
+        assert shot.pixelColor(corner.toPoint()) == QColor("#f4f4f5")
 
     @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
     @pytest.mark.parametrize("marks", [[], [1]])

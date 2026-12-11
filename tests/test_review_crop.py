@@ -120,3 +120,35 @@ class TestCroppingAScreenshot:
         assert not window._canvas.picture_rect().toAlignedRect().intersects(
             window.crop_bar.geometry()
         )
+
+
+class TestHoldingAShape:
+    def test_picking_one_fits_the_largest_such_box(self, window):
+        window.crop_mode.begin()
+        crop = window._canvas.crop
+
+        window.crop_bar.shape_buttons[1.0].click()
+
+        box = crop.pending
+        assert box.width() == box.height() == min(crop.size.width(), crop.size.height())
+
+    def test_a_drag_keeps_to_it(self, window):
+        window.crop_mode.begin()
+        crop = window._canvas.crop
+        window.crop_bar.shape_buttons[1.0].click()
+        box = crop.box
+
+        crop.grab(box.bottomRight(), 5)
+        crop.drag_to(box.center())
+
+        assert abs(crop.box.width() - crop.box.height()) < 0.01
+        assert crop.box.topLeft() == box.topLeft()
+
+    def test_reset_and_the_next_crop_are_free_again(self, window):
+        window.crop_mode.begin()
+        window.crop_bar.shape_buttons[1.0].click()
+
+        window.crop_bar.whole_button.click()
+
+        assert window._canvas.crop.aspect is None
+        assert window._canvas.crop.pending == window._canvas.crop.whole
