@@ -15,153 +15,19 @@ from snipux.recording import AUDIO_MIC, AUDIO_SYSTEM, RecordingPartsError
 from snipux.recording.gnome import GnomeScreencastBackend
 from snipux.recording.gnome.pulse_audio import PulseAudioCapture
 
+from gnome_support import (  # noqa: F401 - fixtures
+    Clock,
+    FakeAudioProcess,
+    FakeFfmpeg,
+    FakeShell,
+    ffmpeg_that_records_sound,
+    linux_recorder,
+    shell_dir,
+)
 from recording_fakes import fake_connection
 
 
 # -- Linux pause and sound (#93): pieces joined, and sound beside them ------
-
-
-class _FakeShell:
-    """`open_dbus_connection` for a Shell that records: each start writes a
-    piece file Shell-style (".webm" appended), each stop answers True.
-    `lengths` is what a fake `ffmpeg -i` reports for each file."""
-
-    def __init__(self, length: float = 2.0):
-        self.calls: list[tuple[str, tuple]] = []
-        self.connections: list[Mock] = []
-        self.lengths: dict[str, float] = {}
-        self._length = length
-
-    def open(self, bus):
-        connection = Mock()
-        connection.send_and_get_reply = Mock(side_effect=self._reply)
-        self.connections.append(connection)
-        return connection
-
-    def _reply(self, message, *, timeout=None):
-        member = message.header.fields[HeaderFields.member]
-        # A Shell that has hung answers nothing, ever.
-        assert timeout is not None, f"{member} waits for Shell without a limit"
-        self.calls.append((member, message.body))
-        if member in ("ScreencastArea", "Screencast"):
-            requested = message.body[-2]
-            written = requested if requested.endswith(".webm") else f"{requested}.webm"
-            Path(written).write_bytes(b"piece")
-            self.lengths[written] = self._length
-            return Mock(body=(True, written))
-        return Mock(body=(True,))
-
-    def members(self) -> list[str]:
-        return [member for member, _body in self.calls]
-
-
-class _FakeFfmpeg:
-    """`subprocess.run` for the system ffmpeg: answers `-i` with a length
-    and writes whatever a join or a mux asks for."""
-
-    def __init__(self, shell: _FakeShell, *, fail_on: str | None = None, lengths=None):
-        self.shell = shell
-        self.commands: list[list[str]] = []
-        self.fail_on = fail_on
-        self.lengths = lengths if lengths is not None else shell.lengths
-
-    def __call__(self, command, **_kwargs):
-        self.commands.append(command)
-        if command[-2] == "-i":  # a length query: `ffmpeg -i <file>`, no output
-            length = self.lengths.get(command[-1])
-            report = "" if length is None else _duration_report(length)
-            return Mock(returncode=1, stderr=report, stdout="")
-        if self.fail_on and self.fail_on in command:
-            return Mock(returncode=1, stderr="Invalid data found", stdout="")
-        output = command[-1]
-        if "concat" in command:
-            listing = Path(command[command.index("-i") + 1]).read_text()
-            inputs = [line[len("file '"):-1] for line in listing.splitlines()]
-            self.lengths[output] = sum(self.lengths[path] for path in inputs)
-        else:  # a mux: the video's length
-            self.lengths[output] = self.lengths[command[command.index("-i") + 1]]
-        Path(output).write_bytes(b"joined")
-        return Mock(returncode=0, stderr="", stdout="")
-
-    def joins(self) -> list[list[str]]:
-        return [c for c in self.commands if "concat" in c]
-
-    def muxes(self) -> list[list[str]]:
-        return [c for c in self.commands if "-map" in c]
-
-
-def _duration_report(seconds: float) -> str:
-    minutes, rest = divmod(seconds, 60)
-    return f"  Duration: 00:{int(minutes):02d}:{rest:05.2f}, start: 0.000000, bitrate: N/A\n"
-
-
-class _FakeAudioProcess:
-    """What `Popen` hands back for a sound capture: progress on stdout, and
-    the file written when it starts."""
-
-    def __init__(self, command, **_kwargs):
-        self.command = command
-        Path(command[-1]).write_bytes(b"sound")
-        # Two progress reports; the smaller start estimate wins.
-        self.stdout = iter(["out_time_us=300000\n", "progress=continue\n", "out_time_us=500000\n"])
-        self.stderr = iter([])
-        self.signals: list[int] = []
-        self._running = True
-
-    def poll(self):
-        return None if self._running else 0
-
-    def send_signal(self, number):
-        self.signals.append(number)
-        self._running = False
-
-    def wait(self, timeout=None):
-        return 0
-
-    def kill(self):
-        self._running = False
-
-
-def _ffmpeg_that_records_sound():
-    return ffmpeg_module.Capabilities(binary="/usr/bin/ffmpeg", pulse_input=True, opus=True)
-
-
-class _Clock:
-    """Wall clock for the backend and the sound capture, stepping 0.1s a read."""
-
-    def __init__(self, start: float = 1000.0):
-        self.now = start
-
-    def __call__(self) -> float:
-        self.now += 0.1
-        return self.now
-
-
-@pytest.fixture
-def shell_dir(monkeypatch, tmp_path) -> str:
-    """`tmp_path` as GNOME Shell names a file: a POSIX absolute path, the
-    only kind `_finish_start` accepts. On the Windows runner that is the
-    path without its drive, which resolves against the current drive -- so
-    the test runs from inside `tmp_path`, which puts it on the right one.
-    """
-    monkeypatch.chdir(tmp_path)
-    return "/" + tmp_path.relative_to(tmp_path.anchor).as_posix()
-
-
-@pytest.fixture
-def linux_recorder(monkeypatch, shell_dir):
-    """A GNOME backend over a fake Shell and a fake ffmpeg, recording into
-    `shell_dir`, with a system ffmpeg that can record sound."""
-    shell = _FakeShell()
-    monkeypatch.setattr(dbus, "open_dbus_connection", shell.open)
-    monkeypatch.setattr(ffmpeg_module, "probe", _ffmpeg_that_records_sound)
-    run = _FakeFfmpeg(shell)
-    popen = Mock(side_effect=_FakeAudioProcess)
-    backend = GnomeScreencastBackend(run=run, popen=popen, clock=_Clock())
-    return SimpleNamespace(
-        backend=backend, shell=shell, run=run, popen=popen,
-        path=f"{shell_dir}/rec.mp4", rect=QRectF(10, 20, 300, 200),
-    )
 
 
 class TestGnomePauseCapability:
@@ -172,7 +38,7 @@ class TestGnomePauseCapability:
         assert "ffmpeg" in backend.pause_unavailable_reason()
 
     def test_can_pause_with_ffmpeg(self, monkeypatch):
-        monkeypatch.setattr(ffmpeg_module, "probe", _ffmpeg_that_records_sound)
+        monkeypatch.setattr(ffmpeg_module, "probe", ffmpeg_that_records_sound)
 
         backend = GnomeScreencastBackend()
 
@@ -266,11 +132,11 @@ class TestGnomeStopJoinsThePieces:
     def test_a_failed_join_keeps_every_piece_and_hands_them_back_in_order(
         self, monkeypatch, shell_dir
     ):
-        shell = _FakeShell()
+        shell = FakeShell()
         monkeypatch.setattr(dbus, "open_dbus_connection", shell.open)
-        monkeypatch.setattr(ffmpeg_module, "probe", _ffmpeg_that_records_sound)
-        run = _FakeFfmpeg(shell, fail_on="concat")
-        backend = GnomeScreencastBackend(run=run, popen=Mock(), clock=_Clock())
+        monkeypatch.setattr(ffmpeg_module, "probe", ffmpeg_that_records_sound)
+        run = FakeFfmpeg(shell, fail_on="concat")
+        backend = GnomeScreencastBackend(run=run, popen=Mock(), clock=Clock())
         path = f"{shell_dir}/rec.mp4"
         final = backend.start(QRectF(0, 0, 10, 10), path)
         backend.pause()
@@ -283,11 +149,11 @@ class TestGnomeStopJoinsThePieces:
         assert all(Path(part).read_bytes() == b"piece" for part in raised.value.parts)
 
     def test_a_join_that_comes_out_short_is_a_failed_join(self, monkeypatch, shell_dir):
-        shell = _FakeShell()
+        shell = FakeShell()
         monkeypatch.setattr(dbus, "open_dbus_connection", shell.open)
-        monkeypatch.setattr(ffmpeg_module, "probe", _ffmpeg_that_records_sound)
-        run = _FakeFfmpeg(shell)
-        backend = GnomeScreencastBackend(run=run, popen=Mock(), clock=_Clock())
+        monkeypatch.setattr(ffmpeg_module, "probe", ffmpeg_that_records_sound)
+        run = FakeFfmpeg(shell)
+        backend = GnomeScreencastBackend(run=run, popen=Mock(), clock=Clock())
         path = f"{shell_dir}/rec.mp4"
         backend.start(QRectF(0, 0, 10, 10), path)
         backend.pause()
@@ -310,11 +176,11 @@ class TestGnomeStopJoinsThePieces:
         # reported length counts its last frame as lasting a whole frame
         # interval -- a still screen joins to a file reporting a second or
         # so more than its pieces. Nothing is lost, so the join stands.
-        shell = _FakeShell()
+        shell = FakeShell()
         monkeypatch.setattr(dbus, "open_dbus_connection", shell.open)
-        monkeypatch.setattr(ffmpeg_module, "probe", _ffmpeg_that_records_sound)
-        run = _FakeFfmpeg(shell)
-        backend = GnomeScreencastBackend(run=run, popen=Mock(), clock=_Clock())
+        monkeypatch.setattr(ffmpeg_module, "probe", ffmpeg_that_records_sound)
+        run = FakeFfmpeg(shell)
+        backend = GnomeScreencastBackend(run=run, popen=Mock(), clock=Clock())
         path = f"{shell_dir}/rec.mp4"
         final = backend.start(QRectF(0, 0, 10, 10), path)
         backend.pause()
@@ -377,7 +243,7 @@ class TestGnomeRecordsSound:
         r = linux_recorder
         order = []
         r.popen.side_effect = lambda command, **kw: (
-            order.append("sound") or _FakeAudioProcess(command)
+            order.append("sound") or FakeAudioProcess(command)
         )
         monkeypatch.setattr(
             dbus, "open_dbus_connection",
@@ -410,7 +276,7 @@ class TestGnomeRecordsSound:
         r = linux_recorder
         r.backend.set_audio_source(AUDIO_MIC)
         r.backend.start(r.rect, r.path)
-        process = r.backend._pieces[0].audio._process
+        process = r.backend._pieces[0].sounds[0]._process
 
         r.backend.stop()
 
@@ -591,7 +457,7 @@ class TestGnomeSoundThatFails:
         made = []
 
         def popen(command, **kwargs):
-            process = _FakeAudioProcess(command)
+            process = FakeAudioProcess(command)
             made.append(process)
             if len(made) == which:
                 process._running = False

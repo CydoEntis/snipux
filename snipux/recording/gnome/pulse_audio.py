@@ -39,6 +39,7 @@ class PulseAudioCapture:
         self, binary: str, source: str, path: str, *, popen, clock, microphone: str = ""
     ):
         self.path = path
+        self.source = source
         device = self.DEVICES[source]
         if source == AUDIO_MIC and microphone:
             device = microphone
