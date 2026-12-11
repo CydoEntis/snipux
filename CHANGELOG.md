@@ -40,6 +40,12 @@ use it; the commit history has the detail.
   silence, Hide sensitive and the click effects are under **More…**.
 - The arrow beside Export saves as GIF, WebM, **audio only (.m4a)** (needs
   ffmpeg) or the current frame, and shows the file in its folder.
+- **Your microphone and your computer's sound are recorded as separate tracks**
+  (on Linux, with gpu-screen-recorder), and the file still plays normally
+  anywhere. Open it in the editor with ffmpeg installed and each has its own
+  row: split one off the video to slide it, trim it, set its volume, mute it or
+  remove it, and **Export this track** to save it alone. These changes are heard
+  in the export, not the preview. Recordings made earlier cannot be split.
 
 ## 1.12.0 — 2026-12-11
 

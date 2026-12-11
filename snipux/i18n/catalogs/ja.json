@@ -1308,5 +1308,15 @@
  "Draw on the recording": "録画に描き込む",
  "Trim at the playhead, cut silence, clicks and more": "再生位置でトリム、無音カット、クリックなど",
  "Final {final} of {whole}": "完成 {final}／{whole}",
- "Plays {times}× faster. Click it on the timeline to change that": "{times}倍速で再生します。タイムライン上でクリックすると変更できます"
+ "Plays {times}× faster. Click it on the timeline to change that": "{times}倍速で再生します。タイムライン上でクリックすると変更できます",
+ "System audio": "システム音声",
+ "Linked to the video: click to split it off": "動画に連結中：クリックで分離",
+ "Split from the video: click to link it again": "動画から分離中：クリックで再び連結",
+ "Unmute": "ミュート解除",
+ "Mute": "ミュート",
+ "Microphone": "マイク",
+ "Computer sound": "パソコンの音",
+ "Volume": "音量",
+ "Applies to the export": "書き出しに反映されます",
+ "Export this track": "このトラックを書き出す"
 }

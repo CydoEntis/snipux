@@ -17,6 +17,8 @@ class RailLayout:
         self.state = state
         # The waveform's row, where the recording has sound.
         self.has_audio = False
+        # How many of the recording's sounds have a row to themselves.
+        self.track_rows = 0
 
     @property
     def width(self) -> int:
@@ -24,7 +26,7 @@ class RailLayout:
 
     @property
     def audio_rows(self) -> int:
-        return 1 if self.has_audio else 0
+        return self.track_rows or (1 if self.has_audio else 0)
 
     @property
     def height(self) -> int:

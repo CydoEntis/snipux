@@ -12,6 +12,7 @@ from ..transport import TransportBar
 from ..trim import TrimState
 from .contextbar import ContextBar
 from .headers import TrackHeaders
+from .trackbar import TrackBar
 
 
 class TimelinePanel(QWidget):
@@ -29,6 +30,7 @@ class TimelinePanel(QWidget):
         self._state = state
         self.transport = TransportBar()
         self.context = ContextBar()
+        self.track_bar = TrackBar()
         self.headers = TrackHeaders()
         self.rail = TimelineRail(state)
         column = QVBoxLayout(self)
@@ -36,6 +38,7 @@ class TimelinePanel(QWidget):
         column.setSpacing(8)
         column.addWidget(self.transport)
         column.addWidget(self.context)
+        column.addWidget(self.track_bar)
         tracks = QHBoxLayout()
         tracks.setSpacing(0)
         tracks.addWidget(self.headers, 0, Qt.AlignmentFlag.AlignTop)
@@ -65,6 +68,7 @@ class TimelinePanel(QWidget):
 
     def _sync_rows(self) -> None:
         self.headers.set_has_audio(self.rail.geo.has_audio)
+        self.headers.set_tracks(self.rail.sounds.ordered())
         self.headers.setFixedHeight(self.rail.height())
 
     def show_cut_started(self, started: bool) -> None:

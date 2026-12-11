@@ -29,6 +29,7 @@ from .opening import Opening
 from .overlays import Overlays
 from .playback import Playback
 from .probes import Probes
+from .tracks.wiring import TracksWiring
 from .readouts import status_text, title_detail, unplayable_reason
 from .shortening import Shortening
 from .silence import CuttingSilence
@@ -154,6 +155,9 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self.effects_ui = EffectsWiring(
             self.effects, self.panel, self.overlays.shelf, self.playback, self
         )
+        self.tracks_ui = TracksWiring(
+            self.edit, self.panel, self.effects, self.exporting, self
+        )
         self.effects.trimmed.connect(self._on_trim_changed)
         self.effects.said.connect(self._on_effect_added)
         self.effects.refused.connect(self._refuse)
@@ -231,6 +235,7 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self.playback.set_muted(False)
         self.rail.clear()
         self.effects.select(None)
+        self.tracks_ui.reset()
         self.effects_ui.close_shelf()
         self._clear_picture()
         self.edit.start_over()

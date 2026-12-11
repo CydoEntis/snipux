@@ -36,9 +36,9 @@ recording editor. This file records where the app differs from the handoff.
 
 ## The recording editor (`snipux/player/`)
 
-- Audio is one row, "Audio", with a mute button. Separate Mic and System audio
-  rows, with their link buttons, wait for the recorder to write separate tracks.
-  A recording with no sound has no audio row.
+- Audio is one row, "Audio", with a mute button, unless the recording holds
+  the microphone and the computer's sound as separate tracks and there is a
+  system ffmpeg (see "Split audio"). A recording with no sound has no audio row.
 - The handoff has no drawing on video. The pencil in the transport row brings
   out the bar of tools; marks that are not a zoom or a hide show on the Effects
   row as "Mark".
@@ -58,3 +58,36 @@ recording editor. This file records where the app differs from the handoff.
 - The loop button uses the redo arrow, and the window keeps Open… when it is a
   window of its own.
 
+
+### Split audio
+
+- **Recording.** gpu-screen-recorder, with both sounds on, writes three audio
+  tracks: the two mixed first, so any player plays it, then the computer's
+  sound, then the microphone (`player.tracks.SPLIT_LAYOUT`). GNOME's and
+  Windows' recorders can only record one of the two at a time, so they write one
+  track and their recordings cannot be split. Recordings made before this
+  cannot be split either.
+- **Which file can be.** Read from the MP4's boxes (`tracks/probe.py`), not
+  from a decoder: exactly three audio tracks. Splitting needs ffmpeg, for the
+  waveform of each track alone and for the mix; without one the sound is the
+  one "Audio" row, as before.
+- **Linked or split.** Linked, a sound is the video's: trimmed and cut with it,
+  and while every one is linked, unmuted and present the export keeps the file's
+  own mix untouched. Splitting one off lets it slide, be trimmed at its own
+  ends, and be set from 0 to 150% (the microphone starts at 100, the computer
+  at 70). Linking again puts it back as it was.
+- **Mute and Delete** apply to either state. Delete is undone by Restore.
+- **Dimmed outside the trim** like every other row, as the handoff's open
+  question 1 was decided.
+- **The export rebuilds the sound** (`tracks/mix.py`) once any sound has been
+  changed: each track is trimmed, delayed, set to its volume and mixed, and then
+  cuts and speed changes apply to that mix, so effects apply to linked and
+  split sounds alike and slowed sound keeps its pitch. MP4, WebM and audio only
+  honour it; GIF has no sound. **Export this track** writes one sound alone as
+  an .m4a with its name in the file's.
+- **Playback is the file's mix.** Volume, mute, removal and sliding are heard in
+  the export, not in the preview, and the bar says so. A sound slid later than
+  the start of the trim loses what it had ahead of the trim (ffmpeg seeks the
+  input).
+- A mixed sound is as loud as it was alone: ffmpeg's `amix` divides by the number
+  of tracks, and the graph multiplies it back.

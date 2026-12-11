@@ -88,12 +88,13 @@ class SeekedCuts:
             written += (end - start) / times
         return f"setpts='({'+'.join(terms)})/TB'"
 
-    def sound_filter(self) -> str:
+    def sound_filter(self, source: str = "[0:a]") -> str:
         """The sound of each piece, at its speed, end to end. Made gapless
-        first, for what is joined is counted in samples from here on."""
+        first, for what is joined is counted in samples from here on.
+        `source` is where the sound comes from: the file's own, or a mix."""
         count = len(self.pieces)
         steps = [
-            "[0:a]aresample=async=1:first_pts=0,asplit="
+            f"{source}aresample=async=1:first_pts=0,asplit="
             + str(count) + "".join(f"[s{n}]" for n in range(count))
         ]
         steps += [

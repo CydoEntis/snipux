@@ -1308,5 +1308,15 @@
  "Draw on the recording": "在录屏上绘制",
  "Trim at the playhead, cut silence, clicks and more": "在播放头处修剪、剪掉静音、点击等",
  "Final {final} of {whole}": "成片 {final}／{whole}",
- "Plays {times}× faster. Click it on the timeline to change that": "加快 {times}× 播放。在时间轴上单击可更改"
+ "Plays {times}× faster. Click it on the timeline to change that": "加快 {times}× 播放。在时间轴上单击可更改",
+ "System audio": "系统声音",
+ "Linked to the video: click to split it off": "已与视频链接：点击分离",
+ "Split from the video: click to link it again": "已与视频分离：点击重新链接",
+ "Unmute": "取消静音",
+ "Mute": "静音",
+ "Microphone": "麦克风",
+ "Computer sound": "电脑声音",
+ "Volume": "音量",
+ "Applies to the export": "仅作用于导出",
+ "Export this track": "导出此音轨"
 }

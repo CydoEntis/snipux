@@ -67,7 +67,8 @@ def _film_cell(painter: QPainter, cell: QRectF, thumbnail) -> None:
 
 
 def waveform(painter: QPainter, layout: RailLayout, film: Film) -> None:
-    if not layout.audio_rows:
+    # With a row for each sound, `TracksRow` paints them.
+    if not layout.audio_rows or layout.track_rows:
         return
     row = layout.audio_row()
     colour = QColor(m.AUDIO_MUTED if film.muted else m.AUDIO)
@@ -91,8 +92,8 @@ def cuts(painter: QPainter, layout: RailLayout) -> None:
     """What is cut out of the middle, hatched over the picture and its sound."""
     for start, end in layout.state.cuts:
         _hatched(painter, layout.span_rect(start, end, m.VIDEO))
-        if layout.audio_rows:
-            row = layout.audio_row()
+        for index in range(layout.audio_rows):
+            row = layout.audio_row(index)
             painter.fillRect(
                 layout.span_rect(start, end, (int(row.top()), int(row.height()))),
                 rgba(m.DIM, 0.72),

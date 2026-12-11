@@ -1325,5 +1325,15 @@
  "Draw on the recording": "Auf die Aufnahme zeichnen",
  "Trim at the playhead, cut silence, clicks and more": "Hier kürzen, Stille schneiden, Klicks und mehr",
  "Final {final} of {whole}": "Ergebnis {final} von {whole}",
- "Plays {times}× faster. Click it on the timeline to change that": "Läuft {times}× schneller. In der Zeitleiste anklicken, um das zu ändern"
+ "Plays {times}× faster. Click it on the timeline to change that": "Läuft {times}× schneller. In der Zeitleiste anklicken, um das zu ändern",
+ "System audio": "Systemton",
+ "Linked to the video: click to split it off": "Mit dem Video verknüpft: Klicken zum Trennen",
+ "Split from the video: click to link it again": "Vom Video getrennt: Klicken zum erneuten Verknüpfen",
+ "Unmute": "Ton einschalten",
+ "Mute": "Stummschalten",
+ "Microphone": "Mikrofon",
+ "Computer sound": "Computerton",
+ "Volume": "Lautstärke",
+ "Applies to the export": "Gilt für den Export",
+ "Export this track": "Diese Spur exportieren"
 }

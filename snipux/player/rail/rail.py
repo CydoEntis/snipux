@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QWidget
 
 from ...design import tokens
 from ..effects.model import Segment
+from ..tracks import SoundTracks, Track
 from ..trim import TrimState
 from . import metrics as m
 from . import paint
@@ -15,6 +16,7 @@ from .effectsrow import EffectsRow
 from .film import Film
 from .handle import RailHandle
 from .layout import RailLayout
+from .tracksrow import TracksRow
 
 _MIN_RANGE_S = tokens.PlayerMetric.MIN_RANGE_S
 
@@ -35,6 +37,10 @@ class TimelineRail(QWidget):
     effect_pressed = Signal(object, str, float)
     effect_dragged = Signal(float)
     effect_released = Signal()
+    # A sound's clip was taken hold of: which, by what part, and at what time.
+    track_pressed = Signal(object, str, float)
+    track_dragged = Signal(float)
+    track_released = Signal()
 
     def __init__(self, state: TrimState, parent: QWidget | None = None):
         super().__init__(parent)
@@ -45,6 +51,7 @@ class TimelineRail(QWidget):
         self.geo = RailLayout(self, state)
         self.film = Film(self.geo)
         self.effects = EffectsRow(self.geo)
+        self.sounds = TracksRow(self.geo)
         # Where a cut or a faster stretch that is not finished yet starts.
         self.pending_cut: float | None = None
         self.pending_stretch: float | None = None
@@ -69,8 +76,22 @@ class TimelineRail(QWidget):
         self.geo.has_audio = True
         self._fit_height()
 
+    def set_tracks(self, tracks: SoundTracks | None) -> None:
+        """A row for each of the recording's sounds, or the one waveform."""
+        self.sounds.set_tracks(tracks)
+        self._fit_height()
+
+    def set_track_peaks(self, kind: str, peaks: list[float]) -> None:
+        self.sounds.peaks[kind] = peaks
+        self.update()
+
+    def select_track(self, track: Track | None) -> None:
+        self.sounds.selected = track
+        self.update()
+
     def clear(self) -> None:
         self.film.clear()
+        self.sounds.set_tracks(None)
         self._fit_height()
 
     def _fit_height(self) -> None:
@@ -132,6 +153,8 @@ class TimelineRail(QWidget):
         drag, self._drag = self._drag, None
         if drag == "effect":
             self.effect_released.emit()
+        elif drag == "track":
+            self.track_released.emit()
 
     def _drag_in(self, seconds: float) -> None:
         state = self.state
@@ -154,6 +177,7 @@ class TimelineRail(QWidget):
 
     _DRAGS = {
         "in": _drag_in, "out": _drag_out, "now": _drag_playhead, "effect": _drag_effect,
+        "track": lambda self, seconds: self.track_dragged.emit(seconds),
     }
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
@@ -161,9 +185,13 @@ class TimelineRail(QWidget):
             return
         position = event.position()
         hit = self.effects.at(position)
+        sound = self.sounds.at(position) if hit is None else None
         if hit is not None:
             self._drag = "effect"
             self.effect_pressed.emit(*hit, self.geo.time_at(position.x()))
+        elif sound is not None:
+            self._drag = "track"
+            self.track_pressed.emit(*sound, self.geo.time_at(position.x()))
         else:
             self.begin_drag("now", event.globalPosition())
         event.accept()
@@ -220,6 +248,7 @@ class TimelineRail(QWidget):
         paint.ruler(painter, self.geo)
         paint.filmstrip(painter, self.geo, self.film)
         paint.waveform(painter, self.geo, self.film)
+        self.sounds.paint(painter)
         paint.cuts(painter, self.geo)
         self.effects.paint(painter)
         paint.outside_trim(painter, self.geo)
