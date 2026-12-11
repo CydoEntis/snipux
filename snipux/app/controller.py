@@ -29,6 +29,7 @@ from snipux.app.recorder.takes import sweep_recording_temp_dir
 from snipux.app.registries import build_default_geometry_provider
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
+from snipux.app.webcam import WebcamPhotoFlow
 from snipux.app.settings_window import SettingsWindow, report_problem
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.snip.captured import CapturedSnips
@@ -145,11 +146,12 @@ class AppController:
             self.overlay, self.saves, self.editors, self.notices, self.cards
         )
         self.scrolling = ScrollFlow(registry, screens, self.captured, self.notices)
+        self.webcam = WebcamPhotoFlow(self.captured, self.notices)
         if geometry_provider is None:
             geometry_provider = build_default_geometry_provider()
         self.snips = SnipFlow(
             registry, geometry_provider, screens, self.overlay, self.recording,
-            self.scrolling, self.captured, self.pins, self.notices,
+            self.scrolling, self.webcam, self.captured, self.pins, self.notices,
         )
         self._build_tools(registry, screens)
 
