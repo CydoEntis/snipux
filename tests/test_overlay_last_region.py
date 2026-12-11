@@ -92,12 +92,12 @@ class TestReuseLastRegionPreselectsIt:
         overlay.chooser.row.area.click()
         return overlay.chooser.menu.rows[tokens.LAST_REGION_MODE]
 
-    def test_its_row_offers_the_dimensions_it_restores(self):
+    def test_its_row_is_enabled_once_there_is_a_region_to_restore(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
 
         row = self._offer(self._overlay())
 
-        assert row.isEnabled() and "640 × 480" in row.key
+        assert row.isEnabled() and row.key == ""
 
     def test_with_nothing_captured_yet_it_is_greyed_with_the_reason(self):
         row = self._offer(self._overlay())

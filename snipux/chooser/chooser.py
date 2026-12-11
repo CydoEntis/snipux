@@ -6,6 +6,7 @@ from PySide6.QtCore import QPoint, QRectF, QSizeF, Qt, Signal
 from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
+from snipux.i18n import tr
 from snipux.rail import MenuHost, motion
 
 from . import placement
@@ -13,11 +14,19 @@ from .capturemenu import CaptureMenu
 from .choices import Choices
 from .destinations import is_destination
 from .modes import mode_for_key
+
+from .tab import ChooserTab
 from .topbar import ChooserRow
 
 
 _KIND_KEYS = {"S": "stills", "R": "record"}
 
+
+_SHORTCUT_MODIFIERS = (
+    Qt.KeyboardModifier.ControlModifier
+    | Qt.KeyboardModifier.AltModifier
+    | Qt.KeyboardModifier.MetaModifier
+)
 
 class Chooser(QWidget):
     """The top bar and its phases.
@@ -61,9 +70,12 @@ class Chooser(QWidget):
         if self._popups is None and parent is not None:
             self._popups = MenuHost(parent)
         self.row = ChooserRow(parent)
+        self.tab = ChooserTab(parent)
+        self.tab.clicked.connect(self.reopen)
         self.row.kind_switch.picked.connect(self.kindPicked)
         self.kindPicked.connect(self.set_kind)
         self.row.area.clicked.connect(self._toggle_menu)
+        self.row.hide_button.clicked.connect(self._on_hide_button_clicked)
         self.row.close_button.clicked.connect(self._on_close_clicked)
         self._screen_rect = screen_rect
         self._origin = origin or QPoint(0, 0)
@@ -212,12 +224,14 @@ class Chooser(QWidget):
     def set_hide_sensitive(self, on: bool) -> None:
         """Seed Hide sensitive from stored config. Never emits."""
         self._choices.hide_sensitive = bool(on)
+        self._sync_hide_button()
 
     def set_hide_sensitive_available(self, available: bool, reason: str = "") -> None:
         """Say whether this machine can read text out of a capture. Greyed
         with a reason rather than hidden, so a missing feature is not taken
         for a broken one."""
         self._choices.hide_sensitive_reason = None if available else reason
+        self._sync_hide_button()
 
     def set_record_cursor(self, on: bool) -> None:
         """Seed whether the pointer is filmed. The record rail has the
@@ -288,10 +302,12 @@ class Chooser(QWidget):
         exists."""
         self._close_menu()
         self._phase = "collapsed"
+        self._layout()
 
     def reopen(self) -> None:
         """The letters are the bar's again, with every choice as it was."""
         self._phase = "choosing"
+        self._layout()
 
     def open_menu(self) -> None:
         """The dropdown from the keyboard, over a selection."""
@@ -317,6 +333,10 @@ class Chooser(QWidget):
         if key == Qt.Key.Key_Space and self._phase == "collapsed":
             self.open_menu()
             return True
+        # Ctrl, Alt or Meta is a shortcut for something else (Ctrl+C copies),
+        # never a mode letter.
+        if modifiers & _SHORTCUT_MODIFIERS:
+            return False
         letter = (text or "").upper()
         shifted = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
         if not shifted and letter in _KIND_KEYS:
@@ -339,11 +359,8 @@ class Chooser(QWidget):
             self._menu.deleteLater()
         menu = CaptureMenu(self._choices)
         menu.modePicked.connect(self._on_mode_picked)
-        menu.delayPicked.connect(self.set_delay)
-        menu.afterPicked.connect(self.set_after)
-        menu.hideToggled.connect(self._on_hide_toggled)
         self._menu = menu
-        self._popups.open(menu, self.row.area, side="down")
+        self._popups.open(menu, self.row.area, side="down", align="center")
 
     def close_menu(self) -> bool:
         """Close the dropdown, and say whether it was open."""
@@ -358,7 +375,21 @@ class Chooser(QWidget):
 
     def _on_hide_toggled(self, on: bool) -> None:
         self._choices.hide_sensitive = on
+        self._sync_hide_button()
         self.hideSensitiveChanged.emit(on)
+
+    def _on_hide_button_clicked(self) -> None:
+        self._on_hide_toggled(not self._choices.hide_sensitive)
+
+    def _sync_hide_button(self) -> None:
+        choices = self._choices
+        # A recording cannot black anything out yet, so the button says so.
+        reason = choices.hide_sensitive_reason
+        if choices.kind == "record":
+            reason = tr("Screenshots only")
+        self.row.show_hide_sensitive(
+            choices.hide_sensitive, tokens.HIDE_SENSITIVE_HINT[choices.hide_sensitive], reason,
+        )
 
     def _on_close_clicked(self) -> None:
         self.cancelled.emit()
@@ -368,6 +399,8 @@ class Chooser(QWidget):
     def _refresh(self) -> None:
         choices = self._choices
         self.row.show_choices(choices.kind, choices.glyph, choices.mode, choices.delay)
+        self._sync_hide_button()
+        self.tab.set_text(tokens.mode_label(choices.mode))
         self._layout()
 
     def set_screen(
@@ -393,6 +426,11 @@ class Chooser(QWidget):
         # Window-local logical: the monitor's absolute rect less the host
         # window's absolute origin.
         local = self._screen_rect.translated(-self._origin.x(), -self._origin.y())
+        if self._phase == "collapsed":
+            self.row.hide()
+            self._place_tab(local)
+            return
+        self.tab.hide()
         position = placement.top_left(local, self.row.size(), *self._keep_clear)
         arriving = self.row.isHidden()
         if position.y() != self.row.y():
@@ -404,7 +442,14 @@ class Chooser(QWidget):
             self.row.raise_()
             motion.appear(self.row, motion.DROP)
 
+    def _place_tab(self, local: QRectF) -> None:
+        position = placement.top_left(local, self.tab.size(), *self._keep_clear)
+        self.tab.move(position)
+        self.tab.show()
+        self.tab.raise_()
+
     def hide_all(self) -> None:
         self._close_menu()
         self._shown = False
         self.row.hide()
+        self.tab.hide()

@@ -166,8 +166,12 @@ class CaptureModePopover(BarChrome):
         left = center_x - width / 2
         left = max(bounds.left(), min(left, bounds.right() - width))
 
-        if bar_geometry.top() - bounds.top() > self._UP_THRESHOLD:
-            top = bar_geometry.top() - height - metric.MENU_OFFSET
+        # Above only when the bar is low enough and the menu fits above it:
+        # a tall menu over a bar near the top would otherwise be clamped down
+        # onto the bar itself.
+        above = bar_geometry.top() - height - metric.MENU_OFFSET
+        if bar_geometry.top() - bounds.top() > self._UP_THRESHOLD and above >= bounds.top():
+            top = above
         else:
             top = bar_geometry.bottom() + metric.MENU_OFFSET
         top = max(bounds.top(), min(top, bounds.bottom() - height))

@@ -275,7 +275,8 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
         overlay = self._overlay_after_a_record_drag(True)
 
         assert overlay.recording.armed is True
-        assert overlay.chooser.row.isVisible()
+        chooser = overlay.chooser
+        assert chooser.row.isVisible() or chooser.tab.isVisible()
 
 
 class TestSwitchingToRecordOverASelection:
