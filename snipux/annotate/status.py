@@ -5,8 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFontMetrics
+from PySide6.QtCore import QPointF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPixmap
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from .. import design, output
@@ -27,13 +27,21 @@ class FooterStatus(QWidget):
     # Where the file is, clicked.
     pathClicked = Signal()
 
-    def __init__(self, room: Callable[[], int]):
-        """`room` is how wide the footer has room for the two lines to be."""
+    def __init__(self, room: Callable[[], int], *, inline: bool = False):
+        """`room` is how wide the footer has room for the two lines to be.
+        `inline` is the image editor's: one line, a dot, then the path."""
         super().__init__()
         self._room = room
+        self._inline = inline
         self._path: Path | None = None
         self._message = ""
         self.setStyleSheet("background: transparent;")
+        if inline:
+            row = self._build_state_row()
+            row.insertSpacing(row.count() - 1, 7)
+            row.insertWidget(row.count() - 1, self._build_path())
+            self.setLayout(row)
+            return
         stack = QVBoxLayout(self)
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(3)
@@ -61,7 +69,7 @@ class FooterStatus(QWidget):
         self.path_label = button = QPushButton()
         button.setFlat(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFont(mono_font(11.5))
+        button.setFont(ui_font(12, 400) if self._inline else mono_font(11.5))
         button.setStyleSheet(
             f"QPushButton {{ border: none; background: transparent; text-align: left;"
             f" color: {tokens.Win.TEXT_MUTED}; padding: 0; }}"
@@ -84,13 +92,17 @@ class FooterStatus(QWidget):
         self._icon.hide()
 
     def say(self, message: str, *, ok: bool) -> None:
-        colour = _C.SAVED_FG if ok else _C.DIRTY_FG
-        self._show(message, colour)
-        self._icon.setPixmap(
-            design.icon("check" if ok else "pen", QColor(colour)).pixmap(
-                QSize(_ICON, _ICON)
+        if self._inline:
+            self._show(message, tokens.Win.TEXT_MUTED)
+            self._icon.setPixmap(_dot("#6f747c" if ok else "#b6e34d"))
+        else:
+            colour = _C.SAVED_FG if ok else _C.DIRTY_FG
+            self._show(message, colour)
+            self._icon.setPixmap(
+                design.icon("check" if ok else "pen", QColor(colour)).pixmap(
+                    QSize(_ICON, _ICON)
+                )
             )
-        )
         self._icon.show()
 
     def _show(self, message: str, colour: str) -> None:
@@ -123,6 +135,8 @@ class FooterStatus(QWidget):
         # it in the tooltip: in French or German a message runs a third
         # longer, and was cut off at the edge of the label mid-word.
         room = self._room() - _ICON - _ICON_GAP
+        if self._inline:
+            room //= 2
         metrics = QFontMetrics(self.label.font())
         self.label.setText(metrics.elidedText(self._message, Qt.TextElideMode.ElideRight, room))
         self.label.setMinimumWidth(min(self.label.sizeHint().width(), room))
@@ -143,12 +157,31 @@ class FooterStatus(QWidget):
         """
         full = output.display_path(self._path) if self._path is not None else ""
         metrics = QFontMetrics(self.path_label.font())
-        self.path_label.setText(
-            metrics.elidedText(full, Qt.TextElideMode.ElideLeft, self._room())
-        )
+        room = self._room()
+        if self._inline:
+            room -= self.label.minimumWidth() + _ICON + 3 * _ICON_GAP
+        text = metrics.elidedText(full, Qt.TextElideMode.ElideLeft, max(0, room))
+        self.path_label.setText(text)
+        if self._inline:
+            self.path_label.setFixedWidth(metrics.horizontalAdvance(text) + 4)
         self.path_label.setToolTip(full)
 
     def fit(self) -> None:
         """To what a button that now says something longer has left."""
         self._fit_path()
         self._fit_label()
+
+
+def _dot(colour: str) -> QPixmap:
+    ratio = 2
+    pixmap = QPixmap(_ICON * ratio, _ICON * ratio)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(colour))
+    centre = _ICON * ratio / 2
+    painter.drawEllipse(QPointF(centre, centre), 3.5 * ratio, 3.5 * ratio)
+    painter.end()
+    pixmap.setDevicePixelRatio(ratio)
+    return pixmap

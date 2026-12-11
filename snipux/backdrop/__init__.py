@@ -3,11 +3,12 @@ rounded corners and a shadow. Below the views, and knows no widget."""
 
 from .grounds import GROUNDS, gist, paint_ground
 from .painting import corner, margin, paint_around, put_on, rounded
-from .style import LIMIT, Backdrop
+from .style import MOST_PADDING, MOST_ROUNDING, Backdrop
 
 __all__ = [
     "GROUNDS",
-    "LIMIT",
+    "MOST_PADDING",
+    "MOST_ROUNDING",
     "Backdrop",
     "corner",
     "gist",

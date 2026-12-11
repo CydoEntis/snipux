@@ -1,4 +1,4 @@
-"""The trim row's commands: where it starts, where it ends, what is cut and
+"""The trim's commands: where it starts, where it ends, what is cut and
 what is played faster."""
 
 from __future__ import annotations
@@ -41,8 +41,6 @@ class Trimming(QObject):
         self._cut_from: int | None = None
         # And a stretch to play faster.
         self._faster_from: int | None = None
-        panel.mark_in_button.clicked.connect(self.mark_in)
-        panel.mark_out_button.clicked.connect(self.mark_out)
         panel.cut_button.clicked.connect(self.mark_cut)
         panel.reset_button.clicked.connect(self.reset)
 
@@ -88,8 +86,8 @@ class Trimming(QObject):
 
     def mark_faster(self) -> None:
         """As a cut is made: the frame on screen is the first played faster,
-        and the next time, the last. 2x to begin with; its label on the rail
-        changes that."""
+        and the next time, the last. 2x to begin with; selected on the
+        timeline, that can be changed."""
         fps = self._trim.fps
         at = frame_at(self._canvas.shown_at, fps)
         if self._faster_from is None:
@@ -102,7 +100,7 @@ class Trimming(QObject):
         times = speed.TIMES[0]
         self.set_faster(first / fps, (last + 1) / fps, times)
         self.said.emit(
-            tr("Plays {times}× faster. Its {times}× on the timeline changes that", times=times)
+            tr("Plays {times}× faster. Click it on the timeline to change that", times=times)
         )
 
     def set_faster(self, start: float, end: float, times: int) -> None:
@@ -113,10 +111,6 @@ class Trimming(QObject):
                 self._trim.stretches, start, end, times
             )
         self.changed.emit()
-
-    def change_faster(self, index: int, times: int) -> None:
-        stretch = self._trim.stretches[index]
-        self.set_faster(stretch.start, stretch.end, times)
 
     def is_speeding(self) -> bool:
         """A stretch to play faster has been started."""

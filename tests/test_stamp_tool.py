@@ -201,8 +201,7 @@ class TestInTheImageEditor:
         self._placed(window)
         self._drag(window, (200, 200), (200, 200))
 
-        window.styling.mark_styles.update("stamp", colour="#0000ff")
-        window.styling.on_changed("stamp")
+        window.styling.pick_colour("#0000ff")
 
         (mark,) = window._store.marks
         assert mark.colour == QColor("#0000ff") and mark.kind == tokens.STAMP_DEFAULT
@@ -218,9 +217,9 @@ class TestInTheImageEditor:
         assert window._store.marks[0] is mark
 
     def test_a_pick_from_its_menu_is_remembered(self, window):
-        window.bar_menus.toggle_family("stamp")
+        window._on_more("stamp")
 
-        window.bar_menus.stamps.cells["fixed"].click()
+        window.styling.popover.stamp_row.cells["fixed"].click()
 
         assert window._bar.active_tool == "stamp"
         assert setup_desktop.load_last_stamp() == "fixed"

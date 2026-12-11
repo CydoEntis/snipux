@@ -28,6 +28,7 @@ from player_support import (
 )
 
 from snipux.design import tokens
+from snipux.player.rail import metrics
 from snipux.player import TrimState
 from snipux.player.export import FfmpegExporter, Mp4Exporter
 from snipux.player.export.mp4.sound import SoundFeed
@@ -256,7 +257,7 @@ class TestCuttingOutTheMiddle:
         # Both of them, so to where the second one ends.
         (cut,) = window.state.cuts
         assert cut == pytest.approx((4.0, 6.0 + 1 / 30))
-        assert "Unsaved trim" in window.pending_label.text()
+        assert not window.edit.saved
         assert window.edit.now()[2] == (cut,)
 
     def test_either_way_round(self, window):
@@ -330,52 +331,57 @@ class TestCuttingOutTheMiddle:
         window.playback.step(-1)
         assert window.state.position == pytest.approx(2.0 - 1 / 30)
 
-    def test_an_edge_is_dragged_to_a_frame(self, rail):
-        rail.state.cuts = [(8.0, 12.0)]
-        y = tokens.PlayerMetric.RULER_H + 40
-        press = QPoint(round(rail.geo.x_for(12.0)), y)
+    @staticmethod
+    def _on_the_timeline(window, seconds):
+        rail = window.rail
+        return QPoint(round(rail.geo.x_for(seconds)), metrics.EFFECTS[0] + 10)
 
+    def _drag_on_the_timeline(self, window, start, end):
+        rail = window.rail
+        press = self._on_the_timeline(window, start)
         QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=press)
-        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.geo.x_for(15.0)), y))))
+        rail.drag_to(QPointF(rail.mapToGlobal(self._on_the_timeline(window, end))))
         QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=press)
 
-        ((start, end),) = rail.state.cuts
-        assert start == 8.0 and end == pytest.approx(15.0, abs=0.05)
+    def test_an_edge_is_dragged_to_a_frame(self, window):
+        window.state.cuts = [(2.0, 4.0)]
+        window.effects_ui.sync()
+
+        self._drag_on_the_timeline(window, 4.0, 6.0)
+
+        ((start, end),) = window.state.cuts
+        assert start == 2.0 and end == pytest.approx(6.0, abs=0.05)
         assert (end * 30) == pytest.approx(round(end * 30))
 
-    def test_an_edge_stops_at_the_next_cut_and_before_its_own_other_edge(self, rail):
-        rail.state.cuts = [(8.0, 12.0), (14.0, 16.0)]
-        rail._drag, rail._dragged_cut = "cut-out", 0
+    def test_an_edge_stops_at_the_next_cut(self, window):
+        window.state.cuts = [(2.0, 4.0), (6.0, 7.0)]
+        window.effects_ui.sync()
 
-        rail._drag_cut(15.0)
-        assert rail.state.cuts[0][1] < 14.0
-        rail._drag_cut(1.0)
-        assert rail.state.cuts[0][1] > 8.0
+        self._drag_on_the_timeline(window, 4.0, 9.0)
 
-    def test_the_cross_puts_it_back(self, rail):
-        rail.state.cuts = [(8.0, 12.0)]
-        told = []
-        rail.trim_changed.connect(lambda: told.append(True))
+        assert window.state.cuts[0][1] < 6.0
 
+    def test_delete_puts_a_selected_one_back_and_undo_cuts_it_again(self, window):
+        window.state.cut_out(2.0, 4.0)
+        window.effects_ui.sync()
         QTest.mouseClick(
-            rail, Qt.MouseButton.LeftButton,
-            pos=rail.cuts.restore_rect((8.0, 12.0)).center().toPoint(),
+            window.rail, Qt.MouseButton.LeftButton,
+            pos=self._on_the_timeline(window, 3.0),
         )
+        assert window.effects.selected.kind == "cut"
 
-        assert rail.state.cuts == [] and told
+        QTest.keyClick(window, Qt.Key.Key_Delete)
+        assert window.state.cuts == []
+
+        QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+        assert window.state.cuts == [(2.0, 4.0)]
 
     def test_the_rail_shows_it(self, rail):
         plain = rail.grab().toImage()
         rail.state.cuts = [(8.0, 12.0)]
         rail.set_pending_cut(14.0)
 
-        shown = rail.grab().toImage()
-
-        ratio = shown.devicePixelRatio()
-        y = round((tokens.PlayerMetric.RULER_H + 60) * ratio)
-        edge = round(rail.geo.x_for(8.0) * ratio)
-        assert shown.pixelColor(edge, y) == QColor(tokens.PlayerColor.CUT_EDGE)
-        assert shown != plain
+        assert rail.grab().toImage() != plain
 
     def _exporter(self, tmp_path, state, **more):
         return FfmpegExporter(
@@ -479,7 +485,7 @@ class TestCropping:
 
         assert window.canvas.crop.kept == QRect(100, 60, 200, 120)
         assert not window.canvas.crop.is_active()
-        assert "Unsaved edits" in window.pending_label.text()
+        assert not window.edit.saved
         assert "200 × 120" in window.title_detail.text()
 
     def test_it_is_even_whatever_was_dragged(self, window):
@@ -531,21 +537,23 @@ class TestCropping:
         assert window.canvas.crop.kept is None
 
     def test_its_bar_is_in_the_tools_place(self, window):
+        window.toggle_drawing()
         window._bar._crop_button.click()
         assert window.crop_bar.isVisible() and not window._bar.isVisible()
         assert window.crop_bar.size_label.text() == "400 × 240"
         self._drag(window, (100, 60), (300, 180))
-        assert window.crop_bar.size_label.text() == "200 × 120 of 400 × 240"
+        assert window.crop_bar.size_label.text() == "200 × 120"
+        assert window.crop_bar.size_label.toolTip() == "200 × 120 of 400 × 240"
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
         assert not window.crop_bar.isVisible() and window._bar.isVisible()
 
-    def test_the_picture_is_clear_of_the_transport_meanwhile(self, window):
+    def test_the_picture_is_all_on_the_canvas_meanwhile(self, window):
         window.canvas.set_frame(_picture(width=1600, height=1200))
         window._bar._crop_button.click()
 
         picture = window.canvas.picture_rect().toAlignedRect()
-        assert not picture.intersects(window.transport.geometry())
+        assert window.canvas.rect().contains(picture)
 
     def test_only_it_is_shown_and_marks_stay_where_they_were(self, window):
         mark = _mark(Blackout, (100, 60), (140, 100))
@@ -625,7 +633,7 @@ class TestCropping:
         shot = canvas.grab().toImage()
 
         corner = canvas.to_widget(QPointF(100, 60)) * shot.devicePixelRatio()
-        assert shot.pixelColor(corner.toPoint()) == QColor(tokens.Color.ACCENT)
+        assert shot.pixelColor(corner.toPoint()) == QColor("#f4f4f5")
 
     @pytest.mark.parametrize("format_id", ["mp4", "webm", "gif"])
     @pytest.mark.parametrize("marks", [[], [1]])

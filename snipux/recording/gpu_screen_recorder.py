@@ -167,21 +167,25 @@ class GpuScreenRecorderBackend(RecordingBackend):
             "-fallback-cpu-encoding", "yes",
             "-cursor", "yes" if self.options.draw_cursor else "no",
         ]
-        devices = self._audio_devices()
-        if devices:
-            command += ["-a", devices, "-ac", "aac"]
+        for track in self._audio_tracks():
+            command += ["-a", track]
+        if self._audio_tracks():
+            command += ["-ac", "aac"]
         return [*command, "-o", path]
 
-    def _audio_devices(self) -> str:
-        """What `-a` takes, or "" for silence. Devices joined by "|" are
-        mixed into one track."""
+    def _audio_tracks(self) -> list[str]:
+        """What each `-a` takes, one track apiece; devices joined by "|" are
+        mixed into one. Both sources are three tracks: the two mixed, which
+        is the one any player plays, then the computer's sound and the
+        microphone alone, which are what the editor splits them with. The
+        order is `player.tracks.SPLIT_LAYOUT`'s."""
         system = "default_output"
         microphone = self.options.microphone or "default_input"
         return {
-            AUDIO_SYSTEM: system,
-            AUDIO_MIC: microphone,
-            AUDIO_BOTH: f"{system}|{microphone}",
-        }.get(self.audio_source, "")
+            AUDIO_SYSTEM: [system],
+            AUDIO_MIC: [microphone],
+            AUDIO_BOTH: [f"{system}|{microphone}", system, microphone],
+        }.get(self.audio_source, [])
 
     def _wait_for_file(self, process, path: str, stderr) -> bool:
         """Whether the recorder's file appeared within five seconds; raises

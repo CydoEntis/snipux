@@ -52,7 +52,7 @@ class _ZoomStep(QLabel):
 
 
 class ZoomBadge(QWidget):
-    """The canvas's top-right zoom cluster: minus / percentage / plus,
+    """An editor canvas's zoom cluster: minus / percentage / plus,
     `WinMetric.ZOOM_STEPS` (60-160% in steps of 20).
 
     This was a plain label -- the "−" and "+" were characters inside one
@@ -76,10 +76,14 @@ class ZoomBadge(QWidget):
         self._low, self._high, self._step = low, high, step
         self._zoom = 100
 
+        # A plain QWidget paints no stylesheet background without this.
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.setObjectName("zoom")
+        self.setFixedHeight(30)
+        self.setCursor(Qt.CursorShape.ArrowCursor)
         self.setStyleSheet(
-            "background: rgba(18, 20, 24, 0.88);"
-            f" border: 1px solid {tokens.Win.SEGMENT_BORDER};"
-            " border-radius: 8px;"
+            "QWidget#zoom { background: #1b1c20; border-radius: 8px;"
+            " border: 1px solid rgba(255, 255, 255, 0.09); }"
         )
 
         self._minus = _ZoomStep("−", self)
@@ -94,8 +98,8 @@ class ZoomBadge(QWidget):
         self._plus.setAccessibleName(tr("Zoom in"))
 
         row = QHBoxLayout(self)
-        row.setContentsMargins(9, 5, 9, 5)
-        row.setSpacing(9)
+        row.setContentsMargins(11, 0, 11, 0)
+        row.setSpacing(12)
         row.addWidget(self._minus)
         row.addWidget(self._percent)
         row.addWidget(self._plus)

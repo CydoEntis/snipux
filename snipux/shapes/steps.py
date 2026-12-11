@@ -25,14 +25,11 @@ class StepMarker(Shape):
     list-order recomputation left anywhere to disagree with a badge's
     original number.
 
-    Diameter, ring and numeral style all come from tokens.py — `STEP_D`,
-    `STEP_RING`/`STEP_RING_W` and `Font.STEP_BADGE`/`Color.ACCENT_FG` — and
-    are fixed regardless of `stroke_width`, unlike every drawing tool. The
-    design gives the badge a constant size on purpose: a step counter that
-    grew every time the user picked a thicker pen would be a strange
-    reading experience. Constant in logical pixels, that is: like every
-    other length a mark paints with, each of these goes through `_scaled`,
-    so an export from a scaled monitor shows the badge the size it was.
+    Ring and numeral style come from tokens.py. `diameter` is `STEP_D` unless
+    the image editor's size slider says otherwise; it never follows
+    `stroke_width`, since a step counter that grew with the pen would be a
+    strange reading experience. All of it goes through `_scaled`, so an
+    export from a scaled monitor shows the badge the size it was.
     """
 
     # Qt has no per-shape blur outside a QGraphicsScene (see tokens.Shadow's
@@ -54,16 +51,18 @@ class StepMarker(Shape):
 
     point: QPointF = field(default_factory=QPointF)
     number: int = 0
+    diameter: float = design.tokens.Metric.STEP_D
 
     def _font(self) -> QFont:
         size, weight = design.tokens.Font.STEP_BADGE
+        size = size * self.diameter / design.tokens.Metric.STEP_D
         font = QFont()
-        font.setPixelSize(round(self._scaled(size)))
+        font.setPixelSize(max(1, round(self._scaled(size))))
         font.setWeight(QFont.Weight(weight))
         return font
 
     def _rect(self) -> QRectF:
-        radius = self._scaled(self.RADIUS)
+        radius = self._scaled(self.diameter / 2)
         return QRectF(
             self.point.x() - radius, self.point.y() - radius, radius * 2, radius * 2
         )
@@ -105,11 +104,9 @@ class StepMarker(Shape):
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, str(self.number))
 
     def hit_test(self, point: QPointF) -> bool:
-        # RADIUS (tokens.py's STEP_D / 2) through `_scaled`, not
-        # stroke-derived -- mirrors draw()'s own sizing, and the badge's
-        # filled area is already generous enough that no extra
+        # The badge's filled area is generous enough that no extra
         # HIT_TOLERANCE is needed.
-        radius = self._scaled(self.RADIUS)
+        radius = self._scaled(self.diameter / 2)
         path = QPainterPath()
         path.addEllipse(self.point, radius, radius)
         return path.contains(point)

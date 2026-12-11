@@ -25,6 +25,7 @@ from player_support import (
 )
 
 from snipux.design import tokens
+from snipux.player.rail import metrics
 from snipux.player import TrimState
 from snipux.player import exporting as exporting_module
 from snipux.player.export import Mp4Exporter
@@ -116,13 +117,22 @@ class TestDrawingOnARecording:
 
         assert paused
 
-    def test_the_bars_cover_none_of_the_picture(self, window):
+    def test_the_bar_covers_none_of_the_picture(self, window):
+        window.toggle_drawing()
+        QApplication.processEvents()
         picture = window.canvas.picture_rect().toAlignedRect()
 
-        assert not picture.isEmpty()
+        assert not picture.isEmpty() and window._bar.isVisible()
         assert not picture.intersects(window._bar.geometry())
-        assert not picture.intersects(window.transport.geometry())
-        assert not window._bar.geometry().intersects(window.transport.geometry())
+
+    def test_the_bar_is_out_only_to_draw(self, window):
+        assert not window._bar.isVisible()
+
+        window.transport.draw_toggled.emit()
+        assert window._bar.isVisible()
+
+        window.transport.draw_toggled.emit()
+        assert not window._bar.isVisible()
 
     def test_the_marks_are_painted_on_every_frame(self, window):
         window._store.add(_mark(Blackout))
@@ -138,7 +148,7 @@ class TestDrawingOnARecording:
 
         self._drag(window, "rect", (10, 10), (60, 40))
         assert window.has_unsaved_work
-        assert "Unsaved edits" in window.pending_label.text()
+        assert not window.edit.saved
 
         QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
         assert not window._store
@@ -217,8 +227,9 @@ class TestDrawingOnARecording:
         assert not window.has_unsaved_work
         assert window._bar.active_tool == tokens.SELECT_TOOL
 
-    def test_the_letters_are_the_tools_and_shift_makes_them_the_clips(self, window):
+    def test_while_drawing_the_letters_are_the_tools_and_shift_makes_them_the_clips(self, window):
         window.state.position = 4.0
+        window.toggle_drawing()
 
         QTest.keyClick(window, Qt.Key.Key_O)
         assert window._bar.active_tool == "ellipse"
@@ -230,6 +241,17 @@ class TestDrawingOnARecording:
         QTest.keyClick(window, Qt.Key.Key_M)
         assert window.state.start == 4.0 and window.edit.muted
         assert window._bar.active_tool == "eyedropper"
+
+    def test_otherwise_i_and_o_trim_at_the_playhead(self, window):
+        window.state.position = 4.0
+        QTest.keyClick(window, Qt.Key.Key_I)
+        window.state.position = 8.0
+        window.canvas.set_frame(_picture(), 8.0)
+        QTest.keyClick(window, Qt.Key.Key_O)
+
+        assert window.state.start == pytest.approx(4.0, abs=0.05)
+        assert window.state.end == pytest.approx(8.0, abs=0.05)
+        assert window._bar.active_tool == tokens.SELECT_TOOL
 
     def test_escape_puts_the_tool_down_and_leaves_the_window(self, window):
         window._bar.select_tool("rect")
@@ -278,7 +300,8 @@ class TestWhenAMarkIsThere:
 
     def test_a_new_one_is_on_the_whole_clip(self, window, mark):
         assert mark.span is None
-        assert "whole clip" in window.panel.readout.text()
+        assert not window.panel.context.isHidden()
+        assert window.effects.selected is None or window.effects.selected.mark == mark
 
     def test_from_here_starts_on_the_frame_on_screen(self, window, mark):
         window.panel.show_from_button.clicked.emit()
@@ -297,14 +320,14 @@ class TestWhenAMarkIsThere:
         assert self._on(window) == [120]
 
     def test_from_here_past_its_end_is_on_to_the_end(self, window, mark):
-        window.mark_times._set(1.0, 2.0)
+        window.mark_times.set_span(1.0, 2.0)
 
         window.mark_times.show_from()
 
         assert self._on(window) == list(range(120, 300))
 
     def test_to_here_before_its_start_is_on_from_the_start(self, window, mark):
-        window.mark_times._set(6.0, 8.0)
+        window.mark_times.set_span(6.0, 8.0)
 
         window.mark_times.show_to()
 
@@ -318,10 +341,9 @@ class TestWhenAMarkIsThere:
         window._store.undo()
 
         assert window._store.marks[0].span is not None
-        assert "on from" in window.panel.readout.text()
 
     def test_it_is_on_screen_then_and_only_then(self, window, mark):
-        window.mark_times._set(3.0, 5.0)
+        window.mark_times.set_span(3.0, 5.0)
         window.canvas.selection.select(None)
 
         for at, shown in ((2.0, False), (4.0, True), (6.0, False)):
@@ -331,7 +353,7 @@ class TestWhenAMarkIsThere:
             assert window.canvas.ink.composited().pixelColor(20, 20) == picture.pixelColor(20, 20)
 
     def test_what_is_not_there_is_not_clicked_or_erased(self, window, mark):
-        window.mark_times._set(3.0, 5.0)
+        window.mark_times.set_span(3.0, 5.0)
         window.canvas.selection.select(None)
         window.canvas.set_frame(_picture(), 6.0)
         middle = window.canvas.to_widget(QPointF(25, 20)).toPoint()
@@ -344,7 +366,7 @@ class TestWhenAMarkIsThere:
         assert len(window._store) == 1
 
     def test_the_selected_one_stays_so_while_another_frame_is_found(self, window, mark):
-        window.mark_times._set(3.0, 5.0)
+        window.mark_times.set_span(3.0, 5.0)
         window.canvas.set_frame(_picture(), 6.0)
         window.canvas.grab()
 
@@ -352,12 +374,13 @@ class TestWhenAMarkIsThere:
         window.mark_times.show_to()
         assert self._on(window)[-1] == 180
 
-    def test_the_row_is_the_marks_only_while_one_is_selected(self, window, mark):
-        assert not window.panel.show_from_button.isHidden() and window.panel.mark_in_button.isHidden()
+    def test_the_bar_over_the_timeline_is_there_only_while_one_is_selected(self, window, mark):
+        assert not window.panel.context.isHidden()
+        assert not window.panel.show_from_button.isHidden()
 
         window.canvas.selection.select(None)
 
-        assert window.panel.show_from_button.isHidden() and not window.panel.mark_in_button.isHidden()
+        assert window.panel.context.isHidden()
 
     def test_the_arrows_move_the_mark_and_the_comma_steps(self, window, mark):
         stepped = []
@@ -370,56 +393,37 @@ class TestWhenAMarkIsThere:
         assert stepped == [-1, 1]
         assert window._store.marks[0].start == mark.start + QPointF(1, 0)
 
-    def test_the_lane_is_there_for_as_long_as_there_is_a_recording(self, window):
-        assert window.rail.height() == tokens.PlayerMetric.RAIL_H + tokens.PlayerMetric.LANE_H
+    @staticmethod
+    def _at(window, seconds):
+        return QPoint(round(window.rail.geo.x_for(seconds)), metrics.EFFECTS[0] + 10)
 
-        window._show_video_page(False)
-
-        assert window.rail.height() == tokens.PlayerMetric.RAIL_H
-
-    def test_an_edge_dragged_in_the_lane_is_one_step(self, window, mark):
-        window.mark_times._set(2.0, 8.0)
+    def _drag_on_the_timeline(self, window, start, *through):
         rail = window.rail
-        y = rail.height() - 5
-        start = QPoint(round(rail.geo.x_for(2.0)), y)
+        press = self._at(window, start)
+        QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=press)
+        for seconds in through:
+            rail.drag_to(QPointF(rail.mapToGlobal(self._at(window, seconds))))
+        QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=press)
 
-        QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=start)
-        for seconds in (3.0, 4.0):
-            rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.geo.x_for(seconds)), y))))
-        QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=start)
+    def test_an_end_dragged_on_the_timeline_is_one_step(self, window, mark):
+        window.mark_times.set_span(2.0, 8.0)
+
+        self._drag_on_the_timeline(window, 2.0, 3.0, 4.0)
 
         start, end = window._store.marks[0].span
         assert start == pytest.approx(4.0, abs=0.05) and end == 8.0
         window._store.undo()
         assert window._store.marks[0].span == (2.0, 8.0)
 
-    def test_the_bar_itself_is_moved_and_a_click_on_it_is_not_a_move(self, window, mark):
-        window.mark_times._set(2.0, 4.0)
-        rail = window.rail
-        y = rail.height() - 5
-        at = QPoint(round(rail.geo.x_for(3.0)), y)
+    def test_the_pill_itself_is_moved_and_a_click_on_it_is_not_a_move(self, window, mark):
+        window.mark_times.set_span(2.0, 4.0)
 
-        QTest.mouseClick(rail, Qt.MouseButton.LeftButton, pos=at)
+        self._drag_on_the_timeline(window, 3.0)
         assert window._store.marks[0].span == (2.0, 4.0)
 
-        QTest.mousePress(rail, Qt.MouseButton.LeftButton, pos=at)
-        rail.drag_to(QPointF(rail.mapToGlobal(QPoint(round(rail.geo.x_for(6.0)), y))))
-        QTest.mouseRelease(rail, Qt.MouseButton.LeftButton, pos=at)
+        self._drag_on_the_timeline(window, 3.0, 6.0)
         start, end = window._store.marks[0].span
         assert start == pytest.approx(5.0, abs=0.05) and end == pytest.approx(7.0, abs=0.05)
-
-    def test_the_lane_paints(self, window, mark):
-        window.mark_times._set(2.0, 4.0)
-        rail = window.rail
-        shot = rail.grab().toImage()
-        ratio = shot.devicePixelRatio()
-        y = rail.height() - tokens.PlayerMetric.LANE_H // 2
-
-        def at(seconds):
-            return shot.pixelColor(round(rail.geo.x_for(seconds) * ratio), round(y * ratio))
-
-        assert at(3.0) == QColor(tokens.PlayerColor.LANE_BAR_ON)
-        assert at(6.0) != at(3.0)
 
     def test_ffmpeg_is_told_when_each_layer_is_there(self):
         layers = ink_layers(

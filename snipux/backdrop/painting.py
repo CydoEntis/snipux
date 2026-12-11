@@ -7,31 +7,25 @@ from PySide6.QtCore import QPointF, QRect, QRectF, QSize, QSizeF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath
 
 from .grounds import gist, paint_ground
-from .style import LIMIT, Backdrop
+from .style import Backdrop
 
-# Of the picture's middling side: the room around it and how round it is, at
-# the most, and how far its shadow reaches.
-_MOST_PADDING = 0.22
-_MOST_ROUNDING = 0.07
+# Of the picture's middling side: how far its shadow reaches.
 _SHADOW_REACH = 0.035
 _SHADOW_STEPS = 18
 _SHADOW_ALPHA = 0.34
 
 
 def _side(size: QSize) -> float:
-    """A wide strip is neither lost in as much room as its length would ask
-    for, nor left with as little as its height would."""
     return (size.width() * size.height()) ** 0.5
 
 
 def margin(size: QSize, backdrop: Backdrop) -> int:
     """How much room there is on each side of a picture of `size`."""
-    return round(_side(size) * _MOST_PADDING * backdrop.padding / LIMIT)
+    return backdrop.padding
 
 
 def corner(size: QSize, backdrop: Backdrop) -> float:
-    most = min(size.width(), size.height()) / 2
-    return min(most, _side(size) * _MOST_ROUNDING * backdrop.rounding / LIMIT)
+    return min(min(size.width(), size.height()) / 2, backdrop.rounding)
 
 
 def rounded(rect: QRectF, radius: float) -> QPainterPath:

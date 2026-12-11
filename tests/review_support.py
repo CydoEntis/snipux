@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QImage, QMouseEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QVBoxLayout
+
+from snipux.annotate import AnnotationTools
+from snipux.marks import MarkStore
+from snipux.review.canvas import ImageCanvas
+from snipux.winchrome import WinWindow
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -50,3 +55,35 @@ def _release(widget, x, y):
         Qt.MouseButton.LeftButton, Qt.MouseButton.NoButton,
         Qt.KeyboardModifier.NoModifier,
     )
+
+
+class BarWindow(AnnotationTools, WinWindow):
+    """A window with the floating bar over a picture, as the player has it.
+    The image editor has the tool rail instead (test_review_toolrail.py)."""
+
+    def __init__(self, image: QImage | None = None):
+        super().__init__("bar", size=(1020, 700))
+        self._store = MarkStore(self)
+        self._canvas = ImageCanvas(image if image is not None else make_image(), self._store)
+        QVBoxLayout(self.body).addWidget(self._canvas)
+        self._build_tools()
+        self._canvas.resized.connect(self._place_overlays)
+
+    def _place_overlays(self) -> None:
+        self._place_bar()
+        self.hint.sync()
+
+    def _copy_document(self) -> None:
+        pass
+
+    def _save_document(self) -> None:
+        pass
+
+    def keyPressEvent(self, event) -> None:
+        if not self._handle_tool_key(event):
+            super().keyPressEvent(event)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._hide_menus()
+        self._place_overlays()

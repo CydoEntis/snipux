@@ -75,7 +75,7 @@ class TrimState:
         """The moment of the source `output` seconds into what is kept."""
         return speed.source_time(output, self.pieces)
 
-    def times_at(self, seconds: float) -> int:
+    def times_at(self, seconds: float) -> float:
         return speed.times_at(seconds, self.stretches)
 
     @property
@@ -84,8 +84,9 @@ class TrimState:
         return speed.output_length(self.pieces)
 
     @property
-    def is_sped_up(self) -> bool:
-        return any(times > 1 for _start, _end, times in self.pieces)
+    def is_retimed(self) -> bool:
+        """Whether any of what is kept plays faster or slower."""
+        return any(times != 1 for _start, _end, times in self.pieces)
 
     def in_gap(self, seconds: float) -> bool:
         """Whether a frame from `seconds` is left out. A frame's own time is
@@ -123,16 +124,5 @@ class TrimState:
         # rounding error of the duration, and calling that "trimmed" would
         # claim a cut nobody made.
         return (
-            bool(self.gaps) or self.kept < self.duration - 0.05 or self.is_sped_up
+            bool(self.gaps) or self.kept < self.duration - 0.05 or self.is_retimed
         )
-
-    @property
-    def cut_is_reportable(self) -> bool:
-        """Whether the cut figure is worth printing.
-
-        `cut` is shown as mm:ss, so anything under a second renders as
-        "−00:00 cut" -- a clause that says a cut happened and then reports
-        nothing, which reads as a bug. Below a second the trim is real but
-        not sayable at this precision, so the clause is left off.
-        """
-        return self.trimmed and self.cut >= 1.0

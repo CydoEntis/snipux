@@ -63,8 +63,15 @@ class TrimHistory(QObject):
     def step(self) -> Iterator[None]:
         """Whatever the trim is changed to inside this is one step, or none
         where it is not changed at all."""
-        before = _Kept.of(self._trim)
+        before = self.snapshot()
         yield
+        self.record_since(before)
+
+    def snapshot(self) -> _Kept:
+        """The trim as it is, for `record_since` once a drag is over."""
+        return _Kept.of(self._trim)
+
+    def record_since(self, before: _Kept) -> None:
         after = _Kept.of(self._trim)
         if after != before:
             self._store.record_other(

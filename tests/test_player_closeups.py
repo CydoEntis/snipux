@@ -282,21 +282,17 @@ def window(windows, tmp_path):  # noqa: F811
 
 
 class TestInTheWindow:
-    def test_the_button_is_there_for_a_recording_they_are_known_of(self, window, windows, tmp_path):  # noqa: F811
+    def test_the_menu_offers_clicks_for_a_recording_they_are_known_of(self, window, windows, tmp_path):  # noqa: F811
         other = windows(_recording(tmp_path, "other.webm"))
-        # As a player that can play it says how long it is.
-        window.playback.lengthChanged.emit()
 
-        assert not window.panel.clicks_button.isHidden()
-        assert other.panel.clicks_button.isHidden()
-        window.panel.show_row(marking=True)
-        assert window.panel.clicks_button.isHidden()
+        assert "close-up" in [row[0] for row in window.shortening.rows()]
+        assert "close-up" not in [row[0] for row in other.shortening.rows()]
 
     def test_clicks_past_the_end_are_not_in_it(self, window):
         assert len(window.close_ups.taps) == 2
 
     def test_by_hand_from_the_frame_on_screen(self, window):
-        window.panel.close_up_button.clicked.emit()
+        window.close_up_here()
         mark = window.canvas.selected
 
         assert isinstance(mark, CloseUp)
@@ -318,20 +314,20 @@ class TestInTheWindow:
         ("close-up", CloseUp), ("clicks", Ellipse), ("keys", Text),
     ])
     def test_what_was_clicked_once_and_undone_at_once(self, window, what, kind):
-        window.menus._do_with_clicks(what)
+        window.menus.do_with_clicks(what)
         assert [type(mark) for mark in window.edit.store.marks] == [kind]
 
-        window.menus._do_with_clicks(what)
+        window.menus.do_with_clicks(what)
         assert len(window.edit.store.marks) == 1
 
         window.edit.store.undo()
         assert not window.edit.store
 
     def test_the_menu_says_what_there_is(self, window):
-        assert [row[4] for row in window.menus._clicks_rows()] == ["", "", ""]
+        assert [row[4] for row in window.menus.clicks_rows()] == ["", "", ""]
 
         session_taps.keep(window.path, [Tap(1.0, (0.1, 0.1))])
-        assert [bool(row[4]) for row in window.menus._clicks_rows()] == [False, False, True]
+        assert [bool(row[4]) for row in window.menus.clicks_rows()] == [False, False, True]
 
     def test_it_is_closer_while_it_plays(self, window):
         canvas = window.canvas

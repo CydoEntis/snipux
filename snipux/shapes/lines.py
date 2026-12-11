@@ -47,7 +47,8 @@ class Arrow(Shape):
 
     `dash` styles the shaft alone. The head is a fill rather than a stroke,
     so it stays solid whatever the shaft is -- as in the handoff, which
-    draws it as a polygon beside the dashed line.
+    draws it as a polygon beside the dashed line. `both` puts a head on
+    `start` too.
     """
 
     HEAD_LENGTH_MIN = 10.0
@@ -59,6 +60,7 @@ class Arrow(Shape):
     start: QPointF = field(default_factory=QPointF)
     end: QPointF = field(default_factory=QPointF)
     dash: str = "solid"
+    both: bool = False
 
     def __post_init__(self) -> None:
         check_style(self)
@@ -85,9 +87,17 @@ class Arrow(Shape):
         # length -- the design doc's "so it does not poke through the tip".
         shaft_stop = head_length * self.SHAFT_STOP_FRACTION
         shaft_end = QPointF(self.end.x() - ux * shaft_stop, self.end.y() - uy * shaft_stop)
+        shaft_start = self.start
+        if self.both:
+            shaft_start = QPointF(
+                self.start.x() + ux * shaft_stop, self.start.y() + uy * shaft_stop
+            )
         painter.setPen(line_pen(self))
-        painter.drawLine(self.start, shaft_end)
-        painter.fillPath(self._head_path(ux, uy, head_length, head_half_width), self.colour)
+        painter.drawLine(shaft_start, shaft_end)
+        head = (head_length, head_half_width)
+        painter.fillPath(self._head_path(self.end, ux, uy, *head), self.colour)
+        if self.both:
+            painter.fillPath(self._head_path(self.start, -ux, -uy, *head), self.colour)
 
     def _head_size(self) -> tuple[float, float]:
         """The head's length and half its width.
@@ -103,13 +113,15 @@ class Arrow(Shape):
             ),
         )
 
-    def _head_path(self, ux: float, uy: float, length: float, half_width: float) -> QPainterPath:
-        """The head's triangle, its tip at `end`, along the unit vector `(ux, uy)`."""
+    def _head_path(
+        self, tip: QPointF, ux: float, uy: float, length: float, half_width: float
+    ) -> QPainterPath:
+        """A head's triangle, its tip at `tip`, along the unit vector `(ux, uy)`."""
         px, py = -uy, ux
-        base_x = self.end.x() - ux * length
-        base_y = self.end.y() - uy * length
+        base_x = tip.x() - ux * length
+        base_y = tip.y() - uy * length
         head = QPainterPath()
-        head.moveTo(self.end)
+        head.moveTo(tip)
         head.lineTo(QPointF(base_x + px * half_width, base_y + py * half_width))
         head.lineTo(QPointF(base_x - px * half_width, base_y - py * half_width))
         head.closeSubpath()

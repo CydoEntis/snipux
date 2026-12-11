@@ -5,6 +5,48 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- **The image editor has a new tool bar, at the bottom.** Picking a tool
+  opens its options right above it: colour, size with a preview, and for
+  shapes the style. Click the tool again to put them away. One colour is shared
+  by every tool, and each keeps its own size.
+- With Move, clicking a mark lets you recolour, resize, duplicate or delete it.
+- Arrows can have a head at both ends. Step numbers and spotlight darkness have
+  sliders.
+- Crop, Spotlight, Redo, Callout and Stamp are under the **⋯** button.
+- Some keys changed in the image editor: **N** is a numbered step, **S** a
+  spotlight, **C** crops and **M** moves.
+- **The editor's file list can be filtered** to images or videos, and shown as a
+  list or a grid of pictures. Recordings show how long they are.
+- **Click the name at the top of the editor to rename the file.**
+- The backdrop button now sits beside Copy and Save: click it to turn the
+  backdrop on or off, or the arrow next to it to choose the background, padding,
+  corners and shadow. There are new backgrounds, and a box to **add it to every
+  new capture** (also in Settings).
+- Cropping can be held to 16:9, 4:3 or a square.
+- Save has a menu with Save As (**Ctrl+Shift+S**), Copy as file path and Show in
+  Folder.
+- **The recording editor has a new timeline.** Everything done to a recording is
+  a coloured block on its Effects row: drag it to move it, drag its ends to
+  make it longer or shorter, and press **Delete** to remove it.
+- **✦ Effects** opens a shelf of Cut, Speed up, Slow down, Zoom and Hide. Click
+  one to add it at the playhead, or drag it onto the timeline.
+- **Slow motion** is new. The sound is slowed with the picture and keeps its
+  pitch.
+- **I** and **O** trim at the playhead, and the arrow keys move a tenth of a
+  second (a second with **Shift**).
+- The drawing tools are behind the pencil button. Trim at the playhead, Cut
+  silence, Hide sensitive and the click effects are under **More…**.
+- The arrow beside Export saves as GIF, WebM, **audio only (.m4a)** (needs
+  ffmpeg) or the current frame, and shows the file in its folder.
+- **Your microphone and your computer's sound are recorded as separate tracks**
+  (on Linux, with gpu-screen-recorder), and the file still plays normally
+  anywhere. Open it in the editor with ffmpeg installed and each has its own
+  row: split one off the video to slide it, trim it, set its volume, mute it or
+  remove it, and **Export this track** to save it alone. These changes are heard
+  in the export, not the preview. Recordings made earlier cannot be split.
+
 ## 1.12.0 — 2026-12-11
 
 ### Changed

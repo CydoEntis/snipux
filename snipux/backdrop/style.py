@@ -6,15 +6,17 @@ from dataclasses import asdict, dataclass, fields, replace
 
 from .grounds import GROUNDS
 
-# What `padding` and `rounding` go up to.
-LIMIT = 100
+# What `padding` and `rounding` go up to, in the picture's own pixels.
+MOST_PADDING = 120
+MOST_ROUNDING = 32
+_MOST = {"padding": MOST_PADDING, "rounding": MOST_ROUNDING}
 
 
 @dataclass(frozen=True)
 class Backdrop:
-    ground: str = next(iter(GROUNDS))
-    padding: int = 40
-    rounding: int = 35
+    ground: str = "dusk"
+    padding: int = 48
+    rounding: int = 10
     shadow: bool = True
 
     def as_dict(self) -> dict:
@@ -38,4 +40,4 @@ def _is_sound(name: str, value: object) -> bool:
         return isinstance(value, str) and value in GROUNDS
     if name == "shadow":
         return isinstance(value, bool)
-    return type(value) is int and 0 <= value <= LIMIT
+    return type(value) is int and 0 <= value <= _MOST[name]

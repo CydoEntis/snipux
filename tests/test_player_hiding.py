@@ -362,7 +362,8 @@ class TestInThePlayer:
         _check(window)
 
         assert len(_hidden(window)) == 1
-        assert "hidden already" in window.status.label.text()
+        # The label elides to the room it has, which depends on the font.
+        assert "hidden already" in window.status._message
 
     def test_nothing_sensitive(self, window):
         _FakeFrames.frames = [(i / 10, _frame()) for i in range(20)]
@@ -398,7 +399,7 @@ class TestInThePlayer:
         _check(window)
 
         assert _hidden(window) == []
-        assert window.status.label.text() == (
+        assert window.status.label.toolTip() == (
             "Sensitive text was not hidden: text recognition took longer than 5 seconds"
         )
 
@@ -444,5 +445,5 @@ class TestInThePlayer:
         assert button.toolTip() == "Install tesseract to use this"
         button.clicked.emit()
         assert not window.hiding.busy
-        assert "Install tesseract to use this" in window.status.label.text()
+        assert "Install tesseract to use this" in window.status.label.toolTip()
         assert recognizer.calls == 0

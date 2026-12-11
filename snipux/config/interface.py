@@ -76,6 +76,15 @@ def save_editor_sidebar(shown: bool, config_dir: Path | None = None) -> bool:
     return store.write("editor_sidebar", bool(shown), config_dir)
 
 
+def load_editor_grid(config_dir: Path | None = None) -> bool:
+    """Whether the editor's list of files is a grid of pictures."""
+    return store.read(config_dir).get("editor_grid") is True
+
+
+def save_editor_grid(grid: bool, config_dir: Path | None = None) -> bool:
+    return store.write("editor_grid", bool(grid), config_dir)
+
+
 def load_accent(config_dir: Path | None = None) -> str:
     """Which of `tokens.ACCENTS` everything Snipux shows is picked out in."""
     stored = store.read(config_dir).get("accent")

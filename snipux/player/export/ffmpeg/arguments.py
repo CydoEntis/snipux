@@ -93,8 +93,13 @@ class FfmpegCommand:
     graph_file: Path | None = None
     # The layers' pictures, in order, once they are files.
     ink_files: list[Path] = field(default_factory=list)
+    # The recording's separate tracks as one sound, and the label it ends
+    # on, where they have been edited: ahead of anything cut or speeded.
+    mix: tuple[str, str] | None = None
 
     def arguments(self) -> list[str]:
+        if self.format == "m4a":
+            return self._sound_only_arguments()
         if self.copies_video:
             return self._copy_arguments()
         if self.format not in _ENCODINGS:
@@ -106,6 +111,17 @@ class FfmpegCommand:
             *self._rate_arguments(),
             "-progress", "pipe:1", "-nostats", str(self.part),
         ]
+
+    def _sound_only_arguments(self) -> list[str]:
+        """The sound of what is kept, with no picture."""
+        args = [*self._input_arguments(), "-vn"]
+        if self.mix is not None or self.cuts.changes_time:
+            graph, label = self._sound_graph()
+            args += ["-filter_complex", graph, "-map", label]
+        else:
+            args += ["-map", "0:a"]
+        return [*args, "-c:a", "aac", "-b:a", "160k",
+                "-progress", "pipe:1", "-nostats", str(self.part)]
 
     def _copy_arguments(self) -> list[str]:
         """The whole source with its video stream untouched: no seek, no
@@ -142,7 +158,7 @@ class FfmpegCommand:
 
     def _filter_arguments(self) -> list[str]:
         filters = self._picture_filters()
-        if self.layers or self.cuts.changes_time or self.views:
+        if self.layers or self.cuts.changes_time or self.views or self.mix:
             return self._graph_arguments(filters)
         return ["-vf", ",".join(filters)] if filters else []
 
@@ -188,8 +204,19 @@ class FfmpegCommand:
         retimed = self.cuts.changes_time
         steps = [self.cuts.picture_filter(), *filters] if retimed else filters
         graph += f"{picture}{','.join(steps)}[out]"
-        sound = "0:a?"
-        if retimed and self.has_sound:
-            graph += f";{self.cuts.sound_filter()}[sound]"
-            sound = "[sound]"
-        return graph, sound
+        if not self.has_sound:
+            return graph, "0:a?"
+        if not retimed and self.mix is None:
+            return graph, "0:a?"
+        sound, label = self._sound_graph()
+        return f"{graph};{sound}", label
+
+    def _sound_graph(self) -> tuple[str, str]:
+        """The sound that is kept and the label it ends on: the mix of the
+        tracks, where there is one, put through what is cut or speeded."""
+        mixed = self.mix[0] if self.mix else ""
+        source = self.mix[1] if self.mix else "[0:a]"
+        if not self.cuts.changes_time:
+            return mixed, source
+        graph = self.cuts.sound_filter(source) + "[sound]"
+        return (f"{mixed};{graph}" if mixed else graph), "[sound]"

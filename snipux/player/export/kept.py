@@ -12,7 +12,7 @@ from ..trim import TrimState
 @dataclass(frozen=True)
 class KeptRange:
     """`start` to `end` of the source, in seconds, without its `gaps`, and
-    with its `stretches` played faster. All of those are source time; what
+    with its `stretches` played faster or slower. All of those are source time; what
     `offset` gives is output time."""
 
     start: float
@@ -58,6 +58,6 @@ class KeptRange:
         out: at 4x, three of every four, counted from where it starts. The
         frames kept then come at the source's own rate."""
         stretch = speed.stretch_at(position + 0.4 / fps, self.stretches)
-        if stretch is None:
+        if stretch is None or stretch.times <= 1:
             return False
         return round((position - stretch.start) * fps) % stretch.times != 0

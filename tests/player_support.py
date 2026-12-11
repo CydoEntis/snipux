@@ -141,7 +141,7 @@ class _FakeExporter(QObject):
     def __init__(
         self, source, destination, state, format_id,
         *, muted, binary, fps, marks=(), size=None, has_sound=True, crop=None, views=None,
-        parent=None,
+        tracks=None, parent=None,
     ):
         super().__init__(parent)
         self.marks, self.size = list(marks), size
@@ -149,6 +149,7 @@ class _FakeExporter(QObject):
         self.format_id, self.muted = format_id, muted
         self.range = (state.start, state.end)
         self.gaps, self.crop, self.views = state.gaps, crop, views
+        self.tracks = tracks
         type(self).made.append(self)
 
     def start(self) -> None:

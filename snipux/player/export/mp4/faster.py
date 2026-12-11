@@ -1,5 +1,5 @@
 """The sound of an MP4 export without ffmpeg: what is kept of it, and that
-of a stretch played faster.
+of a stretch played faster or slower. Slowed, each grain is written twice.
 
 With no tempo filter to hand, a stretch at 4x keeps one grain of sound in
 every four, each faded in and out over a few milliseconds so the joins do
@@ -36,17 +36,19 @@ def kept_sound(chunk: bytes, at: int, pieces: list[Piece], channels: int) -> byt
     return bytes(kept)
 
 
-def grains(part: bytes, into: int, times: int, channels: int) -> bytes:
-    """The grains `part` has of a piece `times` faster, whose frame `into`
-    it starts on: every `times`th, counted from the piece's start."""
+def grains(part: bytes, into: int, times: float, channels: int) -> bytes:
+    """The grains `part` has of a piece `times` as fast, whose frame `into`
+    it starts on: every `times`th, counted from the piece's start, or under
+    1 each of them over again."""
+    copies = round(1 / times) if times < 1 else 1
     frame_bytes = 2 * channels
     frames = len(part) // frame_bytes
     kept, at = bytearray(), 0
     while at < frames:
         grain, inside = divmod(into + at, GRAIN)
         upto = min(frames, at + GRAIN - inside)
-        if grain % times == 0:
-            kept += _faded(part[at * frame_bytes:upto * frame_bytes], inside, channels)
+        if times < 1 or grain % times == 0:
+            kept += _faded(part[at * frame_bytes:upto * frame_bytes], inside, channels) * copies
         at = upto
     return bytes(kept)
 

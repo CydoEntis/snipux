@@ -713,34 +713,35 @@ class TestSelectingAMark:
         window._store.undo()
         assert window._store.marks[0].start == QPointF(100, 100)
 
-    def test_escape_lets_go_of_it(self, window):
+    def test_escape_closes_the_popup_then_lets_go_of_it(self, window):
         self._box(window)
         self._click(window, 100, 180)
+        assert window.styling.is_open()
 
+        QTest.keyClick(window, Qt.Key.Key_Escape)
+        assert not window.styling.is_open() and window._canvas.selected is not None
         QTest.keyClick(window, Qt.Key.Key_Escape)
 
         assert window._canvas.selected is None and window.isVisible()
 
-    def test_the_popover_styles_the_mark_and_not_the_tool(self, window):
+    def test_the_popup_styles_the_mark_and_not_the_tool(self, window):
         self._box(window)
         before = window.styling.styles.of("rect")
         self._click(window, 100, 180)
 
-        window.styling.mark_styles.update("rect", colour="#00ff00", size=11)
-        window.styling.on_changed("rect")
+        window.styling.pick_colour("#00ff00")
+        window.styling.set_value(11)
 
         mark = window._store.marks[0]
         assert mark.colour == QColor("#00ff00") and mark.stroke_width == 11
         assert window.styling.styles.of("rect") == before
 
-    def test_the_dot_shows_the_marks_style(self, window):
+    def test_the_popup_shows_the_marks_style(self, window):
         self._box(window)
-        assert not window._bar._style_dot.is_stylable
 
         self._click(window, 100, 180)
 
-        assert window._bar._style_dot.is_stylable
-        assert window._bar._style_dot.style.colour == "#ff0000"
+        assert window.styling.popover.state.colour == "#ff0000"
 
     def test_picking_another_tool_lets_go(self, window):
         self._box(window)

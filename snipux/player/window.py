@@ -15,7 +15,10 @@ from ..shapes import CloseUp
 from ..winchrome import EmptyState, WinWindow
 from .canvas import VideoCanvas
 from .closeups.adding import AddingCloseUps
+from .drawingbar import DrawingBar
 from .edit import Edit
+from .effects import Effects
+from .effects.wiring import EffectsWiring
 from .exporting import Exporting
 from .footer import PlayerFooter
 from .hiding import HidingSensitive
@@ -26,7 +29,8 @@ from .opening import Opening
 from .overlays import Overlays
 from .playback import Playback
 from .probes import Probes
-from .readouts import PendingLabel, status_text, title_detail, unplayable_reason
+from .tracks.wiring import TracksWiring
+from .readouts import status_text, title_detail, unplayable_reason
 from .shortening import Shortening
 from .silence import CuttingSilence
 from .timeline import TimelinePanel
@@ -37,7 +41,7 @@ from ..i18n import tr
 _M = tokens.PlayerMetric
 
 
-class PlayerWindow(AnnotationTools, WinWindow):
+class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
     """The window a recording opens into.
 
     With no `path` it is the video editor opened on its own (`snipux
@@ -72,9 +76,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.edit = Edit(path, self._store, self.canvas.crop, self)
         self.state = self.edit.trim
         self._build_body()
-        self._build_player()
+        self.footer_bar = PlayerFooter(self)
+        self.status = self.footer_bar.status
         self._build_tools()
         self._build_parts()
+        self._build_effects()
         self._connect_parts()
         self._store.changed.connect(self._on_marks_changed)
         # A recording dropped anywhere on the window opens in it.
@@ -107,17 +113,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         column.setSpacing(0)
         column.addWidget(self.canvas, 1)
         self.overlays = Overlays(self.canvas)
-        self.transport = self.overlays.transport
         self.panel = TimelinePanel(self.state)
+        self.transport = self.panel.transport
         self.rail = self.panel.rail
         column.addWidget(self.panel)
-
-    def _build_player(self) -> None:
-        row = self.title_bar.layout()
-        self.pending_label = PendingLabel()
-        row.insertWidget(row.count() - 4, self.pending_label)
-        self.footer_bar = PlayerFooter(self)
-        self.status = self.footer_bar.status
 
     def _build_parts(self) -> None:
         self.playback = Playback(self.state, self.canvas, self)
@@ -137,18 +136,35 @@ class PlayerWindow(AnnotationTools, WinWindow):
             self.close_ups, self.hiding, self
         )
         self.menus = PlayerMenus(
-            self.edit, self.playback, self.exporting, self.close_ups,
-            clicks_button=self.panel.clicks_button,
-            speed_button=self.transport.speed_button,
+            self.edit, self.exporting, self.close_ups,
             export_button=self.footer_bar.export_button,
-            parent=self,
+            show_in_folder=self.show_in_folder, parent=self,
         )
         self.shortening = Shortening(
-            self.trimming, self.silence, self.menus, self.panel, self
+            self.trimming, self.silence, self.menus, self.panel, self.close_ups,
+            self.hiding, self,
         )
         self.opening = Opening(
             self, self._empty, self.edit, self.exporting, self.status
         )
+
+    def _build_effects(self) -> None:
+        self.effects = Effects(
+            self.edit, self.canvas, self.trim_history, self.close_ups, self.mark_times, self
+        )
+        self.effects_ui = EffectsWiring(
+            self.effects, self.panel, self.overlays.shelf, self.playback, self
+        )
+        self.tracks_ui = TracksWiring(
+            self.edit, self.panel, self.effects, self.exporting, self
+        )
+        self.effects.trimmed.connect(self._on_trim_changed)
+        self.effects.said.connect(self._on_effect_added)
+        self.effects.refused.connect(self._refuse)
+        # The picture's overlays move with the shelf.
+        self.transport.effects_toggled.connect(self._place_overlays)
+        self.panel.headers.add_button.clicked.connect(self._place_overlays)
+        self.overlays.shelf.closed.connect(self._place_overlays)
 
     def _connect_parts(self) -> None:
         self._connect_playback()
@@ -161,10 +177,11 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.canvas.resized.connect(self._place_overlays)
         transport, playback = self.transport, self.playback
         transport.play_toggled.connect(self.toggle_play)
-        transport.stepped.connect(playback.step)
-        transport.mute_toggled.connect(self.toggle_mute)
         transport.loop_toggled.connect(playback.toggle_loop)
-        transport.speed_requested.connect(self.menus.open_speed)
+        transport.speed_requested.connect(playback.cycle_speed)
+        transport.draw_toggled.connect(self.toggle_drawing)
+        self.panel.headers.mute_button.clicked.connect(self.toggle_mute)
+        self.hiding.busyChanged.connect(self.panel.show_checking)
         self.rail.scrubbed.connect(self._on_scrubbed)
         playback.opened.connect(self._start_probes)
         playback.lengthChanged.connect(self._sync_all)
@@ -184,8 +201,6 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.silence.said.connect(self._say_done)
         self.silence.refused.connect(self._refuse)
         self.trim_history.restored.connect(self._on_trim_changed)
-        self.panel.close_up_button.clicked.connect(self.close_up_here)
-        self.panel.clicks_button.clicked.connect(self.menus.open_clicks)
         self.close_ups.said.connect(self._say_done)
         self.crop_mode.changed.connect(self.edit.touch)
         self.exporting.starting.connect(self.menus.close)
@@ -198,7 +213,6 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.status.pathClicked.connect(self.show_in_folder)
         footer.open_button.clicked.connect(self.choose_file)
         footer.copy_button.clicked.connect(self.exporting.copy_file)
-        footer.folder_button.clicked.connect(self.show_in_folder)
         footer.export_button.triggered.connect(self.exporting.run)
         footer.export_button.menu_requested.connect(self.menus.open_export)
         self.menus.formatChosen.connect(self._sync_chrome)
@@ -220,6 +234,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.silence.forget()
         self.playback.set_muted(False)
         self.rail.clear()
+        self.effects.select(None)
+        self.tracks_ui.reset()
+        self.effects_ui.close_shelf()
         self._clear_picture()
         self.edit.start_over()
         self.exporting.forget_copy()
@@ -242,11 +259,7 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _show_video_page(self, has_video: bool) -> None:
         self._pages.setCurrentWidget(self._editor if has_video else self._empty)
-        self.footer_bar.offer(has_video, has_file=has_video)
-        self.pending_label.setVisible(has_video)
-        # Before the bars are placed, for it takes its height from the canvas
-        # they are over.
-        self.rail.set_lane(has_video)
+        self.footer_bar.offer(has_video)
         self._set_annotating(has_video)
 
     def _on_unplayable(self, message: str) -> None:
@@ -254,9 +267,9 @@ class PlayerWindow(AnnotationTools, WinWindow):
         # which reads as a broken window rather than a broken file.
         self.status.say(unplayable_reason(self.edit, message), ok=False)
         self._put_tools_away()
-        # An export or a copy would only hand on the same broken file. Show
-        # in Folder stays, to go and delete it.
-        self.footer_bar.offer(False, has_file=True)
+        # An export or a copy would only hand on the same broken file. The
+        # path in the footer stays, to go and delete it.
+        self.footer_bar.offer(False)
 
     # -- for whoever opened it -------------------------------------------
 
@@ -328,6 +341,10 @@ class PlayerWindow(AnnotationTools, WinWindow):
         self.playback.pause()
         self.close_ups.add_here()
 
+    def _on_effect_added(self, what: str) -> None:
+        self._sync_effects()
+        self._show_toast("check", what)
+
     def _say_done(self, what: str) -> None:
         self.status.report(what, ok=True)
 
@@ -347,18 +364,18 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _on_marks_changed(self) -> None:
         self.edit.touch()
-        self._sync_mark_times()
+        self._sync_effects()
 
     def _follow_selection(self) -> None:
         super()._follow_selection()
         if self.canvas.selected is not None:
             # When it shows is told by the frame on screen.
             self.playback.pause()
-        self._sync_mark_times()
+            self.effects.let_go_of_trim()
+        self._sync_effects()
 
     def _on_size(self) -> None:
         self._sync_chrome()
-        self._sync_readout()
 
     def _on_moved(self) -> None:
         self.rail.sync()
@@ -376,17 +393,16 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _on_crop_switched(self) -> None:
         super()._on_crop_switched()
-        self._sync_mark_times()
+        self._sync_effects()
 
     # -- keeping every readout saying the same thing ---------------------
 
     def _sync_all(self) -> None:
         self._sync_chrome()
         self._sync_transport()
-        self._sync_readout()
-        # Those past its end are not in it, and only now is its end known.
-        self.panel.clicks_button.offer(bool(self.close_ups.taps))
         self.rail.sync()
+        self.panel.sync()
+        self._sync_effects()
         self._place_overlays()
 
     def _sync_chrome(self) -> None:
@@ -395,7 +411,6 @@ class PlayerWindow(AnnotationTools, WinWindow):
             self.status.say_plainly(tr("No recording open"))
             return
         self.set_detail(title_detail(self.edit, self.canvas.kept_size))
-        self.pending_label.show_edit(self.edit)
         self.status.say(status_text(self.edit), ok=self.edit.saved)
         self.footer_bar.export_button.set_format(self.exporting.format)
 
@@ -408,19 +423,14 @@ class PlayerWindow(AnnotationTools, WinWindow):
         # output time: what you see is what you will get, so the numbers
         # describe the clip being made rather than the file it came from.
         transport.show_time(trim.within(trim.position), trim.length)
-        transport.show_muted(self.edit.muted)
         transport.show_looping(self.playback.looping)
         transport.show_speed(self.playback.speed)
-        transport.adjustSize()
-        self._place_overlays()
+        self.panel.headers.show_muted(self.edit.muted)
 
-    def _sync_readout(self) -> None:
-        self.panel.readout.set_state(self.state, self.canvas.selected)
-        self.panel.reset_button.set_muted_look(not self.state.trimmed)
-
-    def _sync_mark_times(self) -> None:
-        self.mark_times.sync()
-        self._sync_readout()
+    def _sync_effects(self) -> None:
+        # The store reports a change while the window is still being built.
+        if hasattr(self, "effects_ui"):
+            self.effects_ui.sync()
 
     # -- drawing on it ---------------------------------------------------
 
@@ -429,19 +439,6 @@ class PlayerWindow(AnnotationTools, WinWindow):
 
     def _save_document(self) -> None:
         self.exporting.run()
-
-    def _tools_floor(self) -> float:
-        return self.transport.y()
-
-    def _place_overlays(self) -> None:
-        self.overlays.place()
-        if not hasattr(self, "_bar"):
-            return              # a resize can arrive before the tools are built
-        self._place_bar()
-        self.hint.sync()
-        for widget in (self._bar, self.crop_bar, self.hint.strip, self.styling.popover,
-                       self._toast, *self.bar_menus.families.values()):
-            widget.raise_()
 
     # -- opening another file ---------------------------------------------
 

@@ -47,14 +47,14 @@ class SeekedCuts:
         return cls(seek, reach, gaps, max(0.05, speed.output_length(pieces)), pieces)
 
     @property
-    def is_sped_up(self) -> bool:
-        return any(times > 1 for _start, _end, times in self.pieces)
+    def is_retimed(self) -> bool:
+        return any(times != 1 for _start, _end, times in self.pieces)
 
     @property
     def changes_time(self) -> bool:
         """Whether a frame's time in what is written is not its time here:
         something is left out of the middle, or played faster."""
-        return bool(self.gaps) or self.is_sped_up
+        return bool(self.gaps) or self.is_retimed
 
     def picture_filter(self) -> str:
         """The frames in no gap, each moved to its time in what is written."""
@@ -62,7 +62,7 @@ class SeekedCuts:
         if self.gaps:
             inside = "+".join(f"gte(t,{a:.4f})*lt(t,{b:.4f})" for a, b in self.gaps)
             steps.append(f"select='not({inside})'")
-        steps.append(self._faster_pts() if self.is_sped_up else self._moved_up_pts())
+        steps.append(self._retimed_pts() if self.is_retimed else self._moved_up_pts())
         return ",".join(steps)
 
     def _moved_up_pts(self) -> str:
@@ -70,7 +70,7 @@ class SeekedCuts:
         passed = "+".join(f"gte(T,{b:.4f})*{b - a:.4f}" for a, b in self.gaps)
         return f"setpts='PTS-({passed})/TB'"
 
-    def _faster_pts(self) -> str:
+    def _retimed_pts(self) -> str:
         """Each at where its piece starts in what is written, plus how far
         into the piece it is over how many times faster the piece goes. The
         output's constant rate then drops the frames that fall in the same
@@ -88,12 +88,13 @@ class SeekedCuts:
             written += (end - start) / times
         return f"setpts='({'+'.join(terms)})/TB'"
 
-    def sound_filter(self) -> str:
+    def sound_filter(self, source: str = "[0:a]") -> str:
         """The sound of each piece, at its speed, end to end. Made gapless
-        first, for what is joined is counted in samples from here on."""
+        first, for what is joined is counted in samples from here on.
+        `source` is where the sound comes from: the file's own, or a mix."""
         count = len(self.pieces)
         steps = [
-            "[0:a]aresample=async=1:first_pts=0,asplit="
+            f"{source}aresample=async=1:first_pts=0,asplit="
             + str(count) + "".join(f"[s{n}]" for n in range(count))
         ]
         steps += [
@@ -104,9 +105,11 @@ class SeekedCuts:
         return ";".join(steps) + f";{pieces}concat=n={count}:v=0:a=1"
 
 
-def _tempo(times: int) -> str:
+def _tempo(times: float) -> str:
     """`atempo` as many times over as it takes: one goes to 2x at most, and
     a chain of them keeps the pitch where one resample would not."""
+    if times < 1:
+        return f",atempo={times:.1f}"
     filters, left = "", times
     while left > 1:
         step = min(2, left)

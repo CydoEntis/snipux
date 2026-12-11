@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt, Signal
-from PySide6.QtGui import QImage, QMouseEvent, QPainter
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPainter
 from PySide6.QtWidgets import QWidget
 
 from ..design import tokens
@@ -30,6 +30,8 @@ class PictureCanvas(InkCanvas):
 
     # What floats over it is placed by hand.
     resized = Signal()
+    # What is behind the picture: the workspace's gradient where this is None.
+    flat_ground: str | None = None
 
     def __init__(
         self,
@@ -175,7 +177,10 @@ class PictureCanvas(InkCanvas):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        paint_workspace(painter, self.rect())
+        if self.flat_ground is None:
+            paint_workspace(painter, self.rect())
+        else:
+            painter.fillRect(self.rect(), QColor(self.flat_ground))
         rect = self.picture_rect()
         if not rect.isEmpty():
             self.paint_framed(painter, rect)
