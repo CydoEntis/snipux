@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
 from PySide6.QtGui import (
-    QColor, QCursor, QFontMetricsF, QGuiApplication, QPainter, QPixmap, QRegion,
+    QColor, QCursor, QFontMetricsF, QGuiApplication, QImage, QPainter, QPainterPath,
+    QPen, QPixmap, QRegion,
 )
 
 from snipux import design, output
@@ -113,13 +114,30 @@ class Eyedropper(OverlayPart):
         if zoomed is None:
             return
         box, readout = self.rects(cursor)
-        painter.drawImage(box, zoomed)
-
-        center = box.center()
-        painter.setPen(loupe.LOUPE_CROSSHAIR_COLOR)
-        painter.drawLine(QPointF(box.left(), center.y()), QPointF(box.right(), center.y()))
-        painter.drawLine(QPointF(center.x(), box.top()), QPointF(center.x(), box.bottom()))
+        _paint_loupe(painter, box, zoomed)
         _paint_readout(painter, readout, self.color_at(cursor))
+
+
+def _paint_loupe(painter: QPainter, box: QRectF, zoomed: QImage) -> None:
+    """`zoomed` as a round lens with a crosshair, ringed light inside dark: a
+    bare square of a flat picture reads as a glitch, not a magnifier."""
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    lens = QPainterPath()
+    lens.addEllipse(box)
+    painter.setClipPath(lens)
+    painter.drawImage(box, zoomed)
+    center = box.center()
+    painter.setPen(loupe.LOUPE_CROSSHAIR_COLOR)
+    painter.drawLine(QPointF(box.left(), center.y()), QPointF(box.right(), center.y()))
+    painter.drawLine(QPointF(center.x(), box.top()), QPointF(center.x(), box.bottom()))
+    painter.setClipping(False)
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(QPen(QColor("#000000"), 4))
+    painter.drawEllipse(box.adjusted(2, 2, -2, -2))
+    painter.setPen(QPen(QColor("#ffffff"), 2))
+    painter.drawEllipse(box.adjusted(2, 2, -2, -2))
+    painter.restore()
 
 
 # The eyedropper's own cursor: the bar's glyph, drawn twice so it shows on a

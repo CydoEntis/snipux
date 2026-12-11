@@ -75,7 +75,7 @@ class SelectionPainter(OverlayPart):
     def chrome_region(self) -> QRegion:
         """Everything painted because of the current selection, window-local:
         the undimmed hole, the stroke, the handles that overhang it, and the
-        two chips above it. Empty with no selection.
+        chips around it. Empty with no selection.
 
         What a change of selection has to repaint is this region before the
         change joined with this region after it. The rest of the window --
@@ -88,7 +88,8 @@ class SelectionPainter(OverlayPart):
         reach = margin + selectionframe.CORNER_HIT_OFFSET
         selection = QRectF(window.selection.rect).toAlignedRect()
         region = QRegion(selection.adjusted(-reach, -reach, reach, reach))
-        for chip in window.chips.rects():
+        badge = window.mode_badge.rect()
+        for chip in (*window.chips.rects(), *([badge] if badge else [])):
             region += chip.toAlignedRect().adjusted(-margin, -margin, margin, margin)
         return region
 

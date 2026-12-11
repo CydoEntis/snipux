@@ -92,4 +92,6 @@ class _Follower(QObject):
 def cast(target: QWidget, radius: int) -> None:
     """Give `target`, a child of the window it floats over, a shadow."""
     follower = _Follower(target, radius)
-    target.destroyed.connect(follower.drop)
+    # Through a lambda: connected straight to the method, PySide looks the slot
+    # up on the follower while both are being torn down, and can fail to.
+    target.destroyed.connect(lambda *_: follower.drop())

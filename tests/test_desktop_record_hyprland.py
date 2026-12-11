@@ -25,6 +25,8 @@ class TestHyprlandRecordShortcut:
     RECORD_LINE = (
         'o.bind("CTRL + ALT + R", "Snipux record", "sh -c \'printf R | '
         f"nc -U {posixpath.join('/tmp', handoff.SERVER_NAME)} 2>/dev/null || "
+        f"printf R | socat -u - UNIX-CONNECT:{posixpath.join('/tmp', handoff.SERVER_NAME)} "
+        "2>/dev/null || "
         "exec /home/me/Applications/Snipux.AppImage --record'\")"
     )
 

@@ -46,9 +46,8 @@ def tour_pages(shortcuts: Mapping[str, str | None]) -> list[Page]:
         Page(
             "panel", tr("The tray has the rest"),
             tr(
-                "Click the Snipux icon in the tray for everything else: "
-                "measure the screen, record steps, open the editor or change "
-                "your settings."
+                "Right-click the Snipux icon in the tray for everything else: "
+                "a screen ruler, how-to guides, the editor and your settings."
             ),
             menu=_tray_rows(),
         ),
@@ -66,7 +65,7 @@ def _tray_rows() -> tuple[str, ...]:
     """Rows of the tray menu the page about it draws, in the words the
     menu uses."""
     return (
-        tr("Measure the screen"), tr("Record steps"), tr("Open editor"), tr("Settings..."),
+        tr("Screen ruler"), tr("Make a how-to guide"), tr("Open editor"), tr("Settings..."),
     )
 
 
@@ -102,12 +101,11 @@ def _recents_page(shortcut: str | None) -> Page:
     title = tr("Your recent snips")
     if shortcut is None:
         return Page("layers", title, tr(
-            "Click the tray icon, or choose Show recents in its menu, to see "
-            "everything you copied and saved lately."
+            "Choose Show recents in the tray menu to see everything you "
+            "copied and saved lately."
         ))
     return Page("layers", title, tr(
-        "Press {keys} to see everything you copied and saved lately. Or "
-        "click the tray icon.",
+        "Press {keys} to see everything you copied and saved lately.",
         keys=spoken(shortcut),
     ), key_caps(shortcut))
 

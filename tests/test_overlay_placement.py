@@ -361,8 +361,6 @@ class TestControlsLandOnTheCapturesMonitor:
         overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
         assert {"AnnotateRail", "StylePopup", "OverlayToast"} <= set(names), names
-        # Over a selection the chooser is its tab, not its row.
-        assert {"ChooserRow", "ChooserTab"} & set(names), names
         assert self._off(overlay, monitor, bar_on) == []
         # A family strip is placed by a path of its own too, and closes the
         # style popup as it opens -- one menu at a time -- so it is

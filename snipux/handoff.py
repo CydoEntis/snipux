@@ -47,7 +47,10 @@ def _server_name() -> str:
     first one's socket and could neither use it nor replace it.
 
     `$TMPDIR` first: a launch given one has been put somewhere of its own,
-    and is not to reach the resident outside it. Otherwise the session's
+    and is not to reach the resident outside it. Not `/tmp` itself, which
+    some shells set and the session's shortcuts do not have: counting it
+    left a snipux started from a terminal and one started by a shortcut
+    unable to see each other. Otherwise the session's
     runtime folder, which no other user can write to, and `/tmp` with the
     user in the name where there is none.
     """
@@ -56,7 +59,7 @@ def _server_name() -> str:
     named = f"{_BASE_NAME}-{os.getuid()}"
     temporary = os.environ.get("TMPDIR")
     runtime = os.environ.get("XDG_RUNTIME_DIR")
-    if temporary:
+    if temporary and os.path.normpath(temporary) != "/tmp":
         return os.path.abspath(os.path.join(temporary, named))
     if runtime and os.path.isdir(runtime) and not is_foreign(runtime):
         path = os.path.join(runtime, _BASE_NAME)

@@ -17,6 +17,7 @@ from snipux.overlay.armedrecording import ArmedRecording
 from snipux.overlay.barhost import BarHost
 from snipux.overlay.barmenus import BarMenus
 from snipux.overlay.chips import Chips
+from snipux.overlay.modebadge import ModeBadge
 from snipux.overlay.choosing import Choosing
 from snipux.overlay.chromefade import ChromeFade
 from snipux.overlay.delayedcapture import DelayedCapture
@@ -137,6 +138,7 @@ class OverlayWindow(QWidget):
         self.selection_painter = SelectionPainter(self)
         self.pick_painter = PickPainter(self)
         self.chips = Chips(self)
+        self.mode_badge = ModeBadge(self)
 
     def _add_chrome(self, hints_enabled: bool, kind: str) -> None:
         """In this order, which is the order the widgets stack in."""
@@ -414,4 +416,5 @@ class OverlayWindow(QWidget):
         self.selection_painter.paint_frame(painter)
         self.markpick.paint(painter)
         self.chips.paint(painter)
+        self.mode_badge.paint(painter)
         self.eyedropper.paint(painter)

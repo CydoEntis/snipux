@@ -72,13 +72,12 @@ class TestWhereItGoes:
 
         assert abs(chooser.row.geometry().center().x() - 960) <= 1
 
-    def test_it_folds_to_a_tab_and_space_opens_its_menu(self):
+    def test_it_folds_away_and_space_opens_its_menu(self):
         _host, chooser = hosted_chooser()
         chooser.set_screen(QRectF(0, 0, 900, 700), QPoint(0, 0))
 
         chooser.collapse()
         assert chooser.row.isHidden()
-        assert not chooser.tab.isHidden()
 
         assert chooser.handle_key(0x20, " ")
         assert chooser.menu is not None

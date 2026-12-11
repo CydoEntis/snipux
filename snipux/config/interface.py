@@ -51,6 +51,21 @@ def save_card_corner(corner: str, config_dir: Path | None = None) -> bool:
     return store.write("card_corner", corner, config_dir)
 
 
+# Where the label naming the capture mode sits by the selection, the default
+# first.
+MODE_BADGE_SPOTS = ("top_left", "top_centre", "bottom_left", "bottom_right", "off")
+
+
+def load_mode_badge(config_dir: Path | None = None) -> str:
+    """Which of `MODE_BADGE_SPOTS` the capture mode is shown at."""
+    stored = store.read(config_dir).get("mode_badge")
+    return stored if stored in MODE_BADGE_SPOTS else MODE_BADGE_SPOTS[0]
+
+
+def save_mode_badge(spot: str, config_dir: Path | None = None) -> bool:
+    return store.write("mode_badge", spot, config_dir)
+
+
 def load_editor_sidebar(config_dir: Path | None = None) -> bool:
     """Whether the editor window shows its list of files. On unless the
     user has hidden it."""

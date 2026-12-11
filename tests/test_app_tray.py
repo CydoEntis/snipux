@@ -81,37 +81,29 @@ class TestLoadAppIcon:
 
 
 class TestClickingTheTrayIcon:
-    """Nothing listened to the icon itself before, so clicking it did
-    nothing -- and the menu's Settings item is a right-click plus a click
-    away. One click opens the history panel; two open Settings."""
+    """The menu's Settings item is a right-click plus a click away, so a
+    click on the icon opens Settings."""
 
     def _clicks(self):
         opened = []
         clicks = TrayClicks()
-        clicks.doubleClicked.connect(lambda: opened.append("settings"))
-        clicks.clicked.connect(lambda: opened.append("history"))
+        clicks.clicked.connect(lambda: opened.append("settings"))
         return clicks, opened
 
-    def _wait_out_double_click(self):
-        QTest.qWait(QGuiApplication.styleHints().mouseDoubleClickInterval() + 50)
-
-    def test_a_click_opens_history_once_it_is_not_a_double_click(self):
+    def test_a_click_opens_settings_at_once(self):
         clicks, opened = self._clicks()
 
         clicks.on_activated(QSystemTrayIcon.ActivationReason.Trigger)
-        assert opened == []
-        self._wait_out_double_click()
 
-        assert opened == ["history"]
+        assert opened == ["settings"]
 
-    def test_a_double_click_opens_settings_and_not_history(self):
+    def test_a_double_click_opens_it_only_once(self):
         # How Windows reports it: Trigger for the first click, then
         # DoubleClick.
         clicks, opened = self._clicks()
 
         clicks.on_activated(QSystemTrayIcon.ActivationReason.Trigger)
         clicks.on_activated(QSystemTrayIcon.ActivationReason.DoubleClick)
-        self._wait_out_double_click()
 
         assert opened == ["settings"]
 
@@ -146,7 +138,7 @@ class TestClickingTheTrayIcon:
             controller.settings.dialog.close()
             controller.settings.dialog = None
 
-            controller.tray.qt.activated.emit(QSystemTrayIcon.ActivationReason.DoubleClick)
+            controller.tray.qt.activated.emit(QSystemTrayIcon.ActivationReason.Trigger)
 
             assert isinstance(controller.settings.dialog, SettingsDialog)
         finally:
@@ -217,31 +209,31 @@ class TestAppControllerTrayMenu:
         # Browser once the overlay is open, per the ticket.
         assert controller.menu.snip_action.text() == "Snip"
         assert controller.menu.quit_action.text() == "Quit"
-        # Settings sits between them: it is the second thing anyone opens a
-        # tray menu for, and it must not be below Quit. Discard recording
-        # (recording.md ticket 9) sits after it, disabled until a
-        # recording is actually active -- see TestAppControllerDiscard.
-        # "Check for updates" sits directly above Quit: it is the least
-        # frequent thing in this menu and the only one that is not about
-        # the snip in front of you, so it belongs at the bottom -- but
-        # above Quit, which stays last. The editor sits under Snip,
-        # set off from Settings and below by a separator (the "" row).
-        assert [action.text() for action in controller.tray.qt.contextMenu().actions()] == [
+        # Grouped by separators (the "" rows): capturing, what was captured,
+        # the app. Discard recording is only there while one is running.
+        def rows(menu):
+            return [action.text() for action in menu.actions() if action.isVisible()]
+
+        assert rows(controller.tray.qt.contextMenu()) == [
             "Snip",
-            "Copy text from the screen",
-            "Measure the screen",
-            "Record steps",
-            "Draw on screen",
+            "Tools",
+            "",
             "Show recents",
             "Open editor",
             "",
             "Settings...",
-            "Discard recording",
             "Check for updates",
-            "Show the tour",
-            "Report a problem...",
+            "Help",
+            "",
             "Quit",
         ]
+        assert rows(controller.menu.tools) == [
+            "Copy text from the screen",
+            "Screen ruler",
+            "Make a how-to guide",
+            "Draw on the live screen",
+        ]
+        assert rows(controller.menu.help) == ["How to use Snipux", "Report a problem..."]
 
     def test_report_a_problem_opens_a_prefilled_issue(self, make_controller, monkeypatch):
         opened = []

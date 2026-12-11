@@ -67,7 +67,6 @@ class TestPages:
         assert record.keys == ("Ctrl", "Alt", "R")
         assert "Ctrl+Alt+R" in record.text
         assert recents.keys == ("Ctrl", "Alt", "H")
-        assert "tray icon" in recents.text
         assert text.keys == ("Ctrl", "Alt", "C")
 
     def test_a_changed_shortcut_is_the_one_shown(self):
@@ -95,8 +94,8 @@ class TestPages:
         tray = tour_pages(BOUND)[4]
 
         assert tray.menu
-        assert "Measure the screen" in tray.menu
-        assert "Record steps" in tray.menu
+        assert "Screen ruler" in tray.menu
+        assert "Make a how-to guide" in tray.menu
 
 
 class TestNavigation:
