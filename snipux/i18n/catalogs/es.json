@@ -1150,8 +1150,6 @@
  "Mic off": "Micrófono desactivado",
  "Could not save: {problem}. The snip is open in Edit.": "No se pudo guardar: {problem}. El recorte está abierto en Editar.",
  "Auto": "Automático",
- "After selecting": "Tras seleccionar",
- "Annotate": "Anotar",
  "Screenshot": "Captura de pantalla",
  "Opens Edit to work on it.": "Abre Editar para trabajar en él.",
  "Open in Edit": "Abrir en Editar",
@@ -1251,5 +1249,18 @@
  "Default colour": "Color predeterminado",
  "Every tool draws in this unless you give it its own below. Now: {name}.": "Todas las herramientas dibujan con este color salvo que les des uno propio abajo. Ahora: {name}.",
  "Start with your last region": "Empezar con la última región",
- "The area from your last snip is already selected when a new one opens.": "Al abrir una captura nueva, el área de la anterior ya está seleccionada."
+ "The area from your last snip is already selected when a new one opens.": "Al abrir una captura nueva, el área de la anterior ya está seleccionada.",
+ "Open the capture bar": "Abrir la barra de captura",
+ "Square": "Cuadrado",
+ "Camera shape": "Forma de la cámara",
+ "Round": "Redondo",
+ "Oval": "Óvalo",
+ "Freeform": "Libre",
+ "Any shape you draw round": "Cualquier forma que dibujes alrededor",
+ "Webcam": "Webcam",
+ "Your camera, one still picture": "Tu cámara, una foto fija",
+ "Wait before taking the snip": "Esperar antes de tomar la captura",
+ "The countdown starts once you pick a mode or let go of an area.": "La cuenta atrás empieza al elegir un modo o soltar un área.",
+ "Area": "Área",
+ "Screen": "Pantalla"
 }

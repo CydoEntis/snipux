@@ -1150,8 +1150,6 @@
  "Mic off": "Micro désactivé",
  "Could not save: {problem}. The snip is open in Edit.": "Impossible d'enregistrer : {problem}. La capture est ouverte dans Modifier.",
  "Auto": "Auto",
- "After selecting": "Après la sélection",
- "Annotate": "Annoter",
  "Screenshot": "Capture d'écran",
  "Opens Edit to work on it.": "Ouvre Modifier pour la retoucher.",
  "Open in Edit": "Ouvrir dans Modifier",
@@ -1251,5 +1249,18 @@
  "Default colour": "Couleur par défaut",
  "Every tool draws in this unless you give it its own below. Now: {name}.": "Tous les outils dessinent avec cette couleur, sauf si vous leur en donnez une ci-dessous. Actuellement : {name}.",
  "Start with your last region": "Commencer avec la dernière zone",
- "The area from your last snip is already selected when a new one opens.": "La zone de la dernière capture est déjà sélectionnée à l’ouverture d’une nouvelle."
+ "The area from your last snip is already selected when a new one opens.": "La zone de la dernière capture est déjà sélectionnée à l’ouverture d’une nouvelle.",
+ "Open the capture bar": "Ouvrir la barre de capture",
+ "Square": "Carré",
+ "Camera shape": "Forme de la caméra",
+ "Round": "Rond",
+ "Oval": "Ovale",
+ "Freeform": "Forme libre",
+ "Any shape you draw round": "Toute forme que vous tracez autour",
+ "Webcam": "Webcam",
+ "Your camera, one still picture": "Votre caméra, une photo fixe",
+ "Wait before taking the snip": "Attendre avant la capture",
+ "The countdown starts once you pick a mode or let go of an area.": "Le compte à rebours commence dès que vous choisissez un mode ou relâchez une zone.",
+ "Area": "Zone",
+ "Screen": "Écran"
 }

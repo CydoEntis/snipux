@@ -1135,8 +1135,6 @@
  "Mic off": "麦克风已关闭",
  "Could not save: {problem}. The snip is open in Edit.": "无法保存：{problem}。截图已在编辑中打开。",
  "Auto": "自动",
- "After selecting": "选择后",
- "Annotate": "标注",
  "Screenshot": "截图",
  "Opens Edit to work on it.": "打开编辑进行处理。",
  "Open in Edit": "在编辑中打开",
@@ -1234,5 +1232,18 @@
  "Default colour": "默认颜色",
  "Every tool draws in this unless you give it its own below. Now: {name}.": "除非在下面单独指定，所有工具都用这个颜色绘制。当前：{name}。",
  "Start with your last region": "从上次的区域开始",
- "The area from your last snip is already selected when a new one opens.": "开始新截图时，上次的区域已经选好。"
+ "The area from your last snip is already selected when a new one opens.": "开始新截图时，上次的区域已经选好。",
+ "Open the capture bar": "打开截图栏",
+ "Square": "方形",
+ "Camera shape": "摄像头形状",
+ "Round": "圆形",
+ "Oval": "椭圆",
+ "Freeform": "自由形状",
+ "Any shape you draw round": "圈出的任意形状",
+ "Webcam": "摄像头",
+ "Your camera, one still picture": "用摄像头拍一张照片",
+ "Wait before taking the snip": "截取前等待",
+ "The countdown starts once you pick a mode or let go of an area.": "选择模式或松开选区后开始倒计时。",
+ "Area": "区域",
+ "Screen": "屏幕"
 }
