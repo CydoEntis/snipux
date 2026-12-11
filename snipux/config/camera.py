@@ -33,6 +33,16 @@ def save_last_camera(camera_id: str, config_dir: Path | None = None) -> bool:
     return store.write("recording_camera_last", camera_id, config_dir)
 
 
+def load_camera_bubble_shape(config_dir: Path | None = None) -> str:
+    """One of `tokens.CAMERA_BUBBLE_SHAPES`."""
+    valid = {identifier for identifier, _label in tokens.CAMERA_BUBBLE_SHAPES}
+    return store.read_choice("camera_bubble_shape", valid, "circle", config_dir)
+
+
+def save_camera_bubble_shape(shape: str, config_dir: Path | None = None) -> bool:
+    return store.write("camera_bubble_shape", shape, config_dir)
+
+
 def load_camera_bubble_size(config_dir: Path | None = None) -> str:
     """One of `tokens.CAMERA_BUBBLE_SIZES`, or "auto": sized to what is
     being recorded."""

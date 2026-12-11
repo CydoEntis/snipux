@@ -13,7 +13,7 @@ is the compositor moving the window rather than the program.
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPoint, QRectF, Qt, Signal
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QImage, QMouseEvent, QPainter
 from PySide6.QtWidgets import QMenu, QWidget
 
@@ -35,10 +35,11 @@ class CameraBubble(QWidget):
     and whether to remember it."""
 
     size_chosen = Signal(str)
+    shape_chosen = Signal(str)
     mirror_toggled = Signal(bool)
     turned_off = Signal()
 
-    def __init__(self, size: str, *, mirrored: bool):
+    def __init__(self, size: str, *, mirrored: bool, shape: str = "circle"):
         super().__init__()
         # `Tool` keeps it out of the taskbar and lets the window manager
         # stack it over the overlay, as the recording bar needs it to.
@@ -59,16 +60,21 @@ class CameraBubble(QWidget):
         self._image: QImage | None = None
         self._mirrored = mirrored
         self._size = size
+        self._shape = shape
         # The short side of what is being recorded, which "auto" is sized to.
         self._short_side: float | None = None
         # Where a drag grabbed it, relative to its top-left, while one is
         # done by hand (see `mousePressEvent`).
         self._drag_from: QPoint | None = None
-        self.setFixedSize(diameter_of(size), diameter_of(size))
+        self.setFixedSize(frame_of(size, shape))
 
     @property
     def size_name(self) -> str:
         return self._size
+
+    @property
+    def shape_name(self) -> str:
+        return self._shape
 
     @property
     def is_mirrored(self) -> bool:
@@ -77,6 +83,10 @@ class CameraBubble(QWidget):
     def set_frame(self, image: QImage) -> None:
         self._image = image
         self.update()
+
+    def set_shape(self, shape: str) -> None:
+        self._shape = shape
+        self._resize_about_centre()
 
     def set_mirrored(self, mirrored: bool) -> None:
         self._mirrored = mirrored
@@ -95,17 +105,20 @@ class CameraBubble(QWidget):
         self._resize_about_centre()
 
     def _resize_about_centre(self) -> None:
-        diameter = diameter_of(self._size, self._short_side)
-        if diameter == self.width():
+        frame = frame_of(self._size, self._shape, self._short_side)
+        if frame == self.size():
             return
         centre = QRectF(self.geometry()).center()
-        self.setFixedSize(diameter, diameter)
-        self.move(QPoint(round(centre.x() - diameter / 2), round(centre.y() - diameter / 2)))
+        self.setFixedSize(frame)
+        self.move(QPoint(round(centre.x() - frame.width() / 2), round(centre.y() - frame.height() / 2)))
         self.update()
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
-        paint_bubble(painter, QRectF(self.rect()), self._image, mirrored=self._mirrored)
+        paint_bubble(
+            painter, QRectF(self.rect()), self._image,
+            mirrored=self._mirrored, shape=self._shape,
+        )
         painter.end()
 
     # -- moving it ---------------------------------------------------------
@@ -148,6 +161,14 @@ class CameraBubble(QWidget):
                 lambda _checked, chosen=identifier: self.size_chosen.emit(chosen)
             )
         menu.addSeparator()
+        for identifier, label in tokens.CAMERA_BUBBLE_SHAPES:
+            action = menu.addAction(label)
+            action.setCheckable(True)
+            action.setChecked(identifier == self._shape)
+            action.triggered.connect(
+                lambda _checked, chosen=identifier: self.shape_chosen.emit(chosen)
+            )
+        menu.addSeparator()
         mirror = menu.addAction(tr("Mirror"))
         mirror.setCheckable(True)
         mirror.setChecked(self._mirrored)
@@ -155,6 +176,19 @@ class CameraBubble(QWidget):
         menu.addSeparator()
         menu.addAction(tr("Turn off camera"), self.turned_off.emit)
         return menu
+
+
+# An oval is this many times as wide as it is high.
+_OVAL_ASPECT = 4 / 3
+
+
+def frame_of(size: str, shape: str, short_side: float | None = None) -> QSize:
+    """The widget's size: square for a round or square bubble, wider than it
+    is high for an oval."""
+    diameter = diameter_of(size, short_side)
+    if shape == "oval":
+        return QSize(round(diameter * _OVAL_ASPECT), diameter)
+    return QSize(diameter, diameter)
 
 
 def diameter_of(size: str, short_side: float | None = None) -> int:
