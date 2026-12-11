@@ -9,9 +9,10 @@ import os
 import subprocess
 import sys
 import textwrap
+import time
 from pathlib import Path
 
-from PySide6.QtCore import QEventLoop, QTimer
+from PySide6.QtCore import QCoreApplication, QEventLoop
 
 from mcp_support import qapp, tools  # noqa: F401 - qapp is an autouse fixture
 from snipux.mcp import serve
@@ -28,23 +29,30 @@ def _request(request_id, method, **params) -> bytes:
     return _line({"jsonrpc": "2.0", "id": request_id, "method": method, "params": params})
 
 
+def _run_events_until(done, seconds: float) -> None:
+    """Deliver events until `done()` or `seconds` are up. Not a QEventLoop:
+    once any test before this one has asked the application to quit, a new
+    loop's `exec()` returns at once, having delivered nothing."""
+    deadline = time.monotonic() + seconds
+    while not done() and time.monotonic() < deadline:
+        QCoreApplication.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 20)
+
+
 def converse(toolbox, *lines: bytes) -> list[dict]:
     """Send `lines`, end the input, and return every reply once the session
     has finished."""
     out = io.BytesIO()
     session = serve(io.BytesIO(b"".join(lines)), out, toolbox)
-    loop = QEventLoop()
-    session.finished.connect(loop.quit)
-    QTimer.singleShot(10_000, loop.quit)  # a hang fails below, not forever
-    loop.exec()
+    finished = []
+    session.finished.connect(lambda: finished.append(True))
+    _run_events_until(lambda: finished, 10)  # a hang fails below, not forever
+    assert finished, "the session never finished"
     return [json.loads(line) for line in out.getvalue().splitlines()]
 
 
 def _slow(arguments):
-    """A tool that runs the event loop while it works, as record_screen does."""
-    loop = QEventLoop()
-    QTimer.singleShot(200, loop.quit)
-    loop.exec()
+    """A tool that runs the events while it works, as record_screen does."""
+    _run_events_until(lambda: False, 0.2)
     return [text_content(f"done {arguments['name']}")]
 
 
@@ -97,13 +105,13 @@ class TestConversation:
         toolbox = ToolBox([SLOW], closers=[lambda: closed.append(True)])
         out = io.BytesIO()
         session = serve(io.BytesIO(b""), out, toolbox)
-        loop = QEventLoop()
-        session.finished.connect(loop.quit)
-        QTimer.singleShot(10_000, loop.quit)
-        loop.exec()
+        finished = []
+        session.finished.connect(lambda: finished.append(True))
+        _run_events_until(lambda: finished, 10)
 
         session.close()
 
+        assert finished
         assert out.getvalue() == b""
         assert closed == [True]
 

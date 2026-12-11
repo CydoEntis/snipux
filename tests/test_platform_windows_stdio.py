@@ -40,7 +40,7 @@ def windowed(monkeypatch):
 def test_the_clients_pipes_become_stdin_and_stdout(windowed):
     stdin, stdout, _stderr = windowed()
 
-    stdout.write("hello\n")
+    stdout.buffer.write(b"hello\n")
     stdout.flush()
 
     assert stdin.buffer.readline() == b"hello\n"
