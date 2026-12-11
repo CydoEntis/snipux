@@ -1262,5 +1262,15 @@
  "Wait before taking the snip": "Esperar antes de tomar la captura",
  "The countdown starts once you pick a mode or let go of an area.": "La cuenta atrás empieza al elegir un modo o soltar un área.",
  "Area": "Área",
- "Screen": "Pantalla"
+ "Screen": "Pantalla",
+ "This copy runs from its source folder. Update it with `git pull`.": "Esta copia se ejecuta desde su carpeta de código fuente. Actualízala con `git pull`.",
+ "Updating to {version}…": "Actualizando a {version}…",
+ "Updating to Snipux {version}…": "Actualizando a Snipux {version}…",
+ "This can take a minute. Snipux opens again by itself when it is done.": "Puede tardar un minuto. Snipux se vuelve a abrir solo cuando termine.",
+ "Nothing was changed. {why}": "No se ha cambiado nada. {why}",
+ "To update by hand, run: {command}": "Para actualizar a mano, ejecuta: {command}",
+ "Snipux {version} is not ready to install yet. Try again in a few minutes.": "Snipux {version} aún no se puede instalar. Vuelve a intentarlo en unos minutos.",
+ "This Python belongs to your system, which does not let pip change it.": "Este Python pertenece a tu sistema, que no deja que pip lo modifique.",
+ "The update stopped without saying why.": "La actualización se detuvo sin decir por qué.",
+ "Could not run {program}: {problem}": "No se pudo ejecutar {program}: {problem}"
 }

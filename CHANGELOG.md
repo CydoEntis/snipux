@@ -5,6 +5,12 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Fixed
+
+- Snipux installed with pip or pipx now updates itself from the tray, like the
+  other builds, instead of asking you to run a command. If the update cannot
+  be installed, nothing changes and the update window says why.
+
 ## 1.10.0 — 2026-12-11
 
 ### Changed

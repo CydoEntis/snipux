@@ -34,6 +34,7 @@ from typing import Callable
 from snipux import hostenv, log
 from snipux.i18n import tr
 
+from . import package
 from .base import UpdateError
 
 # What AppRun and PyInstaller export for the process they started. A new
@@ -264,11 +265,7 @@ def manual_update_hint(version: str) -> str:
             "`sudo apt install ./{file}`.",
             file=deb,
         )
-    if "pipx" in Path(sys.prefix).parts:
-        # pipx keeps each application in a venv of its own and refuses a
-        # plain `pip install` into it from outside.
-        return tr("Run `pipx upgrade snipux` to install it.")
-    return tr("Run `snipux --update` to install it.")
+    return package.manual_update_hint()
 
 
 def _deb_arch() -> str:

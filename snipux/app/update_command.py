@@ -14,18 +14,16 @@ import sys
 from pathlib import Path
 
 from snipux import __version__, platform, updates
+from snipux.platform import package
 
-# What `--update` installs. The package name, not a URL: snipux is on PyPI,
-# so pip resolves the newest release itself, and compares the published
-# version against the installed one rather than downloading Qt again to land
-# the same code.
-UPDATE_TARGET = "snipux"
+UPDATE_TARGET = package.UPDATE_TARGET
 
 
 def run_update(runner=None, *, opener=None, temp_dir: Path | None = None) -> int:
     """Update the way this build is updated: an AppImage in a folder it can
     write to replaces itself, the same way the tray's Update item does, any
-    other standalone build is told how, and the rest is pip's.
+    other standalone build is told how, a source folder is told to pull,
+    and the rest is pip's or pipx's.
 
     `runner` is the subprocess call, injected so the tests can assert on
     the command without this actually reaching the network or the
@@ -42,7 +40,11 @@ def run_update(runner=None, *, opener=None, temp_dir: Path | None = None) -> int
             f"{_how_to_replace_this_build()}"
         )
         return 1
-    return _update_with_pip(runner if runner is not None else subprocess.call)
+    command = package.upgrade_command()
+    if command is None:
+        print(package.source_hint())
+        return 1
+    return _update_package(command, runner if runner is not None else subprocess.call)
 
 
 def _how_to_replace_this_build() -> str:
@@ -69,25 +71,19 @@ def _how_to_replace_this_build() -> str:
     )
 
 
-def _update_with_pip(run) -> int:
-    """`sys.executable -m pip`, never a bare `pip`: the interpreter running
-    Snipux is by definition the environment Snipux is installed into, and a
-    `pip` on PATH may well belong to a different one -- which would report
-    a cheerful success and upgrade nothing the user is running.
+def _update_package(command: list[str], run) -> int:
+    """The same command the tray's Update runs (`package.upgrade_command`),
+    with pip's own output left on the terminal to read.
 
-    `--upgrade` and not `--force-reinstall`. Both would fetch the newer
-    code; only the first leaves the dependencies alone, and forcing would
-    re-download the whole of Qt on every update. It also moves someone
-    installed from the old GitHub archive URL onto the PyPI package: same
-    distribution name, so pip replaces it in place.
+    It also moves someone installed from the old GitHub archive URL onto the
+    PyPI package: same distribution name, so pip replaces it in place.
     """
-    command = [sys.executable, "-m", "pip", "install", "--upgrade", UPDATE_TARGET]
     print(f"Updating {UPDATE_TARGET} from PyPI")
     try:
         code = run(command)
     except OSError as exc:
-        # No pip, or an interpreter that cannot be re-executed.
-        print(f"Could not run pip: {exc}")
+        # No pip or pipx, or an interpreter that cannot be re-executed.
+        print(f"Could not run {'pipx' if package.is_pipx() else 'pip'}: {exc}")
         return 1
     if code != 0:
         print("Update failed -- nothing was changed.")

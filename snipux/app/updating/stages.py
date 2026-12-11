@@ -96,6 +96,26 @@ def downloading(version: str) -> Stage:
                  Offer.CANCEL, working=True, notice=heading)
 
 
+def upgrading(version: str) -> Stage:
+    heading = tr("Updating to Snipux {version}…", version=version)
+    return Stage(heading, tr("This can take a minute. Snipux opens again by "
+                             "itself when it is done."), working=True, notice=heading)
+
+
+def upgrade_failed(why: str, command: str) -> Stage:
+    """`why` is what pip said; `command` what to run in a terminal instead."""
+    said = tr("Nothing was changed. {why}", why=why)
+    by_hand = tr("To update by hand, run: {command}", command=command)
+    return Stage(tr("Could not update"), f"{said}\n\n{by_hand}", Offer.RETRY,
+                 notice=f"{said} {by_hand}")
+
+
+def nothing_newer(version: str) -> Stage:
+    said = tr("Snipux {version} is not ready to install yet. Try again in a few "
+              "minutes.", version=version)
+    return Stage(tr("Could not update"), said, Offer.RETRY, notice=said)
+
+
 def download_failed(why: str = "") -> Stage:
     return _failed(tr("Could not download the update"), why)
 

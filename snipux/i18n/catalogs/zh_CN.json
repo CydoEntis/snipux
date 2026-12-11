@@ -1245,5 +1245,15 @@
  "Wait before taking the snip": "截取前等待",
  "The countdown starts once you pick a mode or let go of an area.": "选择模式或松开选区后开始倒计时。",
  "Area": "区域",
- "Screen": "屏幕"
+ "Screen": "屏幕",
+ "This copy runs from its source folder. Update it with `git pull`.": "此副本从源代码文件夹运行。请用 `git pull` 更新。",
+ "Updating to {version}…": "正在更新到 {version}…",
+ "Updating to Snipux {version}…": "正在更新到 Snipux {version}…",
+ "This can take a minute. Snipux opens again by itself when it is done.": "这可能需要一分钟。完成后 Snipux 会自动重新打开。",
+ "Nothing was changed. {why}": "未做任何更改。{why}",
+ "To update by hand, run: {command}": "要手动更新，请运行：{command}",
+ "Snipux {version} is not ready to install yet. Try again in a few minutes.": "Snipux {version} 暂时还无法安装。请几分钟后再试。",
+ "This Python belongs to your system, which does not let pip change it.": "此 Python 属于系统，系统不允许 pip 修改它。",
+ "The update stopped without saying why.": "更新已停止，未说明原因。",
+ "Could not run {program}: {problem}": "无法运行 {program}：{problem}"
 }

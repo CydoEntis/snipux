@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from conftest import skip_on_windows
-from snipux.platform import UpdateError, linux_appimage
+from snipux.platform import UpdateError, linux_appimage, package
 
 OLD = b"the AppImage that is running"
 NEW = b"the AppImage the release published"
@@ -373,6 +373,7 @@ class TestSayingHowToUpdateByHand:
     def test_pipx_is_upgraded_with_pipx(self, monkeypatch, tmp_path):
         monkeypatch.delenv("APPIMAGE", raising=False)
         monkeypatch.setattr(sys, "frozen", False, raising=False)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
         monkeypatch.setattr(sys, "prefix", str(tmp_path / "pipx" / "venvs" / "snipux"))
 
         assert "pipx upgrade snipux" in linux_appimage.manual_update_hint("2.0.0")
@@ -380,6 +381,17 @@ class TestSayingHowToUpdateByHand:
     def test_pip_keeps_its_own_command(self, monkeypatch, tmp_path):
         monkeypatch.delenv("APPIMAGE", raising=False)
         monkeypatch.setattr(sys, "frozen", False, raising=False)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
         monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
 
         assert "snipux --update" in linux_appimage.manual_update_hint("2.0.0")
+
+    def test_a_source_folder_is_pulled_not_pip_installed(self, monkeypatch):
+        # pip would install a second copy beside it, which nothing runs.
+        monkeypatch.delenv("APPIMAGE", raising=False)
+        monkeypatch.setattr(sys, "frozen", False, raising=False)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: True)
+
+        hint = linux_appimage.manual_update_hint("2.0.0")
+
+        assert "git pull" in hint and "--update" not in hint

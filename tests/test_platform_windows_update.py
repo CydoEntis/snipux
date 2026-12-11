@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from snipux.platform import UpdateError, windows, windows_portable
-from snipux.platform.windows import message_box, updates
+from snipux.platform import UpdateError, package, windows, windows_portable
+from snipux.platform.windows import launcher, message_box, updates
 
 
 @pytest.fixture
@@ -141,3 +141,33 @@ class TestFinishing:
         monkeypatch.delattr(message_box.ctypes, "windll", raising=False)
 
         message_box.show("It is in the log as well.")
+
+
+class TestAPipInstall:
+    """pip has upgraded it in place, and nothing else will start it."""
+
+    @pytest.fixture(autouse=True)
+    def _installed(self, monkeypatch, tmp_path):
+        monkeypatch.setattr(sys, "frozen", False, raising=False)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
+        monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
+
+    def test_it_starts_through_the_windowless_launcher(self, monkeypatch):
+        started = []
+        monkeypatch.setattr(launcher, "relaunch", lambda: started.append(1) or True)
+        monkeypatch.setattr(package, "relaunch", lambda: pytest.fail("a console"))
+
+        assert windows.WindowsPlatform().relaunch_after_update() is True
+        assert started == [1]
+
+    def test_without_one_it_starts_the_interpreter(self, monkeypatch):
+        monkeypatch.setattr(launcher, "relaunch", lambda: False)
+        monkeypatch.setattr(package, "relaunch", lambda: True)
+
+        assert windows.WindowsPlatform().relaunch_after_update() is True
+
+    def test_a_source_folder_is_not_started_again(self, monkeypatch):
+        monkeypatch.setattr(package, "is_source_checkout", lambda: True)
+        monkeypatch.setattr(launcher, "relaunch", lambda: pytest.fail("started"))
+
+        assert windows.WindowsPlatform().relaunch_after_update() is None
