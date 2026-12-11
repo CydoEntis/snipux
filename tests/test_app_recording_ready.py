@@ -830,13 +830,20 @@ class TestRecordingWhereWindowsCannotBePlaced:
         frames = []
         self._placeable(monkeypatch)
         monkeypatch.setattr(
-            platform.current, "show_recording_frame",
-            lambda widgets: frames.append(list(widgets)) or True,
-        )
-        monkeypatch.setattr(
             platform.current, "uses_single_recording_frame_window", lambda: True
         )
         controller, backend = _controller(make_controller, monkeypatch)
+        ours = controller.recording.chrome.region_frame
+
+        def show(widgets):
+            # This controller's outline only: a recording left armed by an
+            # earlier test can still start on a slow runner.
+            widgets = list(widgets)
+            if widgets == ours.widgets():
+                frames.append(widgets)
+            return True
+
+        monkeypatch.setattr(platform.current, "show_recording_frame", show)
 
         _armed(controller).record.click()
 

@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.10.0 — 2026-12-11
+
 ### Changed
 
 - **The capture menu is in three centred columns** (Area, Window, Screen).
