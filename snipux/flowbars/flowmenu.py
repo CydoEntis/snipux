@@ -54,6 +54,7 @@ class FlowMenu(QWidget):
         footnote: str = "",
         *,
         guard: MenuReopenGuard | None = None,
+        explain_disabled: bool = True,
     ):
         super().__init__(parent)
         # Told here rather than wired by every caller: a menu knows when it
@@ -71,6 +72,8 @@ class FlowMenu(QWidget):
         self._rows = list(rows)
         self._current = current
         self._footnote = footnote
+        # False: a row that cannot be chosen is only dimmed, with no sentence.
+        self._explain_disabled = explain_disabled
         self._hovered = -1
         self.setMouseTracking(True)
 
@@ -240,8 +243,9 @@ class FlowMenu(QWidget):
         text_rect = row.adjusted(pad_h, 0, -pad_h, 0)
         painter.setPen(self._label_colour(selected, disabled))
         painter.setFont(flow_font(12.5, 600 if selected else 500))
-        if note or disabled:
-            self._paint_two_lines(painter, text_rect, label, disabled or note)
+        said = (disabled if self._explain_disabled else "") or note
+        if said:
+            self._paint_two_lines(painter, text_rect, label, said)
         else:
             painter.drawText(text_rect, int(_LEFT | _VCENTRE), label)
         if shortcut and not disabled:

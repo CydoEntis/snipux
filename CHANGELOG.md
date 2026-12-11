@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- The recording editor's export menu is just the formats now: no sentence under
+  each one, and options that cannot be used are greyed out.
+
 ## 1.13.0 — 2026-12-11
 
 ### Changed
