@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from .... import setup_desktop
+from ....design import tokens
 from ....i18n import tr
 from ... import kit
 from ...page import Page
@@ -17,6 +18,7 @@ class ScreenshotsPage(Page):
     icon = "brackets"
     search = (
         tr("After you select a region"),
+        tr("Wait before taking the snip"),
         tr("Start with your last region"),
         tr("Finish with copy, save or both"),
         tr("Shutter sound"),
@@ -32,10 +34,27 @@ class ScreenshotsPage(Page):
             setup_desktop.load_instant_saves(self.config_dir),
             setup_desktop.load_copy_on_save(self.config_dir),
         )
+        self.section(tr("Delay"), self._build_delay())
         self.section(tr("After you select a region"), self._build_steps(step),
                      self._build_finishing(finish))
         self.section(tr("Saving"), self._build_saving())
         self._show_finish_row()
+
+    def _build_delay(self) -> kit.Card:
+        options = [
+            (delay, tr("Off") if delay == tokens.DELAY_DEFAULT else delay)
+            for delay in tokens.DELAYS
+        ]
+        self.delay = kit.Segmented(
+            options, setup_desktop.load_capture_delay(self.config_dir),
+            tr("Wait before taking the snip"),
+        )
+        self.bind(self.delay, "capture_delay")
+        return kit.Card(kit.SettingRow(
+            tr("Wait before taking the snip"),
+            tr("The countdown starts once you pick a mode or let go of an area."),
+            self.delay,
+        ))
 
     def _build_steps(self, step: str) -> kit.OptionList:
         self.step = kit.OptionList(

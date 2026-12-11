@@ -7,7 +7,9 @@ the real location. Nothing here builds a window or knows which desktop this is.
 
 from .backdrop import load_backdrop, save_backdrop
 from .camera import (
+    load_camera_bubble_shape,
     load_camera_bubble_size,
+    save_camera_bubble_shape,
     load_camera_mirror,
     load_recording_camera,
     save_camera_bubble_size,
@@ -17,6 +19,7 @@ from .camera import (
 from .captures import CaptureDetail, load_capture_details, save_capture_detail
 from .capture import (
     load_after_capture,
+    load_capture_delay,
     load_copy_on_save,
     load_instant_saves,
     load_shutter_sound,
@@ -24,6 +27,7 @@ from .capture import (
     load_reuse_last_region,
     load_review_window,
     save_after_capture,
+    save_capture_delay,
     save_copy_on_save,
     save_instant_saves,
     save_shutter_sound,

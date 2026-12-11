@@ -101,6 +101,9 @@ class Choosing(OverlayPart):
         window.menus.capture.modeSelected.connect(window.picking.select_mode)
         window.menus.capture.delayChanged.connect(window.delayed.set_delay)
         window.chooser.delayChanged.connect(window.delayed.set_delay)
+        # After the connections, so the stored countdown reaches the countdown
+        # and the popover, which do not both exist until this point.
+        window.chooser.set_delay(setup_desktop.load_capture_delay())
 
     def sync(self) -> None:
         """Up for as long as the overlay is, a selection or not: it holds the
