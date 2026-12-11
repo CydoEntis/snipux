@@ -7,6 +7,29 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **The capture menu is in three centred columns** (Area, Window, Screen).
+- **Hide sensitive is a button on the capture bar**, next to What to capture,
+  instead of a row in the menu. It is greyed out while recording, which cannot
+  black anything out yet.
+- **The capture menu is shorter.** Its rows no longer show shortcut keys or
+  the size of Last region. The delay before a snip is in Settings → Screenshots
+  now, and each snip starts with it, so the menu no longer has a Delay row.
+  "After selecting" was already in Settings and is only there now.
+- **The annotation bar has no colour dot.** Click a tool that has options
+  (pen, shapes, text and so on) and its options slide out beside the bar:
+  colour, thickness and whatever else that tool takes. Click the tool again to
+  close them.
+- **The camera bubble can be round, oval or square.** Pick it from the bubble's right-click menu, or in Settings → Recording.
+- **Drawing no longer moves what you have already drawn.** A drawing tool
+  always draws; use Move (the arrows at the left of the bar) to move or resize
+  a mark.
+- **The area's border is twice as thick**, so it is easier to line up.
+- **The area's corners are white L-shaped brackets**, easier to see and grab.
+- **Text has no box behind it by default.**
+- **The eyedropper has its own cursor**, and its colour readout has a light
+  edge so it shows on a dark picture.
+- **Once you pick an area, the capture bar folds to a small tab** that shows
+  the mode. Click it, or press `Space`, to open the bar again.
 - **The confirmation card has no shadow around it.**
 - **Settings shows the Snipux icon**, with room above it, and a tick when a
   change is saved instead of a standing line of text.
@@ -102,6 +125,11 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Freeform capture is back.** Pick Freeform (`O`) and draw round what you
+  want; the picture keeps that shape and is transparent outside it.
+- **Webcam photo.** Pick Webcam (`C`) and Snipux takes one still picture from
+  your camera, then copies, saves or opens it as any snip. It uses the camera
+  you chose in Settings → Recording.
 - **Print Screen can be a shortcut on its own**, as well as with Ctrl, Alt,
   Shift or Super. If your desktop already uses it (Omarchy and GNOME both do),
   Snipux says so; free it there first. On Hyprland it has to be freed before
