@@ -113,7 +113,7 @@ class Sidebar(QWidget):
         column.addWidget(self.version_label)
         self.report_button = kit.LinkButton(tr("Report a problem…"))
         self.report_button.clicked.connect(self.report_requested)
-        self.tour_button = kit.LinkButton(tr("Show the tour"))
+        self.tour_button = kit.LinkButton(tr("How to use Snipux"))
         self.tour_button.clicked.connect(self.tour_requested)
         # Hidden with nobody to hand the click to, rather than shown doing
         # nothing.

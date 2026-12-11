@@ -2,8 +2,7 @@
 at, copy again, edit, pin or throw away: on the clothesline, in the grid, or in
 the stack.
 
-Opened by clicking the tray icon (and from the tray menu, since GNOME's
-indicator passes no clicks on). Views only: what is asked of something
+Opened from the tray menu or its own shortcut. Views only: what is asked of something
 is reported as `acted` and `app` does it -- the same split flowbars keeps.
 
 The two lists come from where they already live: `output.copy_history()` (in

@@ -8,6 +8,7 @@ from snipux import __version__, platform, setup_desktop, updates
 from snipux.app.tray.menu import TrayMenu
 from snipux.app.updating import stages
 from snipux.app.updating.status import UpdateStatus
+from snipux.platform import package
 
 
 class UpdateChecker:
@@ -80,9 +81,9 @@ class UpdateChecker:
 
     def on_checked(self, release, *, quiet: bool = False) -> None:
         """Report what the check found, in the terms of the build that is
-        actually running: a pip install upgrades itself, an installed build
-        can download and run the new installer, and one that can do neither
-        is told where to go instead.
+        actually running: a pip or pipx install is upgraded in place, an
+        installed build can download and run the new installer, and one
+        that can do neither is told where to go instead.
         """
         check, self._check = self._check, None
         if release is None:
@@ -105,9 +106,9 @@ class UpdateChecker:
 
     def _offer(self, release: updates.Release) -> None:
         asset = platform.current.update_asset_name(release.version)
-        if asset and release.asset(asset):
-            # The one case where snipux can finish the job itself, so the
-            # menu item stops asking a question and offers the answer.
+        if (asset and release.asset(asset)) or package.upgrade_command():
+            # Where snipux can finish the job itself, the menu item stops
+            # asking a question and offers the answer.
             self._menu.offer_update(release.version)
             self._status.show(stages.available(release.version))
             return

@@ -104,17 +104,21 @@ class Chips(OverlayPart):
         painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, self._dimension_label())
 
     def _paint_frozen_chip(self, painter: QPainter) -> None:
-        rect = self.frozen_rect()
-        _paint_ground(painter, rect, DARK_BG)
-        icon = QRectF(
-            rect.left() + CHIP_PAD_H, rect.center().y() - FROZEN_ICON_SIZE / 2,
-            FROZEN_ICON_SIZE, FROZEN_ICON_SIZE,
-        )
-        icons.paint(painter, "pin", DARK_FG, icon, weight=2.0)
-        text = rect.adjusted(CHIP_PAD_H + FROZEN_ICON_SIZE + FROZEN_INNER_GAP, 0, 0, 0)
-        painter.setFont(frozen_font())
-        painter.setPen(DARK_FG)
-        painter.drawText(text, Qt.AlignmentFlag.AlignVCenter, FROZEN_LABEL)
+        paint_icon_chip(painter, self.frozen_rect(), "pin", FROZEN_LABEL)
+
+
+def paint_icon_chip(painter: QPainter, rect: QRectF, glyph: str, label: str) -> None:
+    """A dark chip: `glyph`, then `label`, in a rect of `icon_chip_size`."""
+    _paint_ground(painter, rect, DARK_BG)
+    icon = QRectF(
+        rect.left() + CHIP_PAD_H, rect.center().y() - FROZEN_ICON_SIZE / 2,
+        FROZEN_ICON_SIZE, FROZEN_ICON_SIZE,
+    )
+    icons.paint(painter, glyph, DARK_FG, icon, weight=2.0)
+    text = rect.adjusted(CHIP_PAD_H + FROZEN_ICON_SIZE + FROZEN_INNER_GAP, 0, 0, 0)
+    painter.setFont(frozen_font())
+    painter.setPen(DARK_FG)
+    painter.drawText(text, Qt.AlignmentFlag.AlignVCenter, label)
 
 
 def _paint_ground(painter: QPainter, rect: QRectF, colour: QColor) -> None:

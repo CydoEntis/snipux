@@ -99,12 +99,12 @@ class TestReuseLastRegionPreselectsIt:
 
         assert row.isEnabled() and row.key == ""
 
-    def test_with_nothing_captured_yet_it_is_greyed_with_the_reason(self):
+    def test_with_nothing_captured_yet_it_is_greyed_out(self):
         row = self._offer(self._overlay())
 
-        assert (row.isEnabled(), row.key) == (False, tokens.LAST_REGION_NONE)
+        assert not row.isEnabled()
 
-    def test_a_rectangle_off_these_monitors_greys_it_with_that_reason(self):
+    def test_a_rectangle_off_these_monitors_greys_it_out(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
 
         overlay = self._overlay(
@@ -112,7 +112,7 @@ class TestReuseLastRegionPreselectsIt:
         )
 
         row = self._offer(overlay)
-        assert (row.isEnabled(), row.key) == (False, tokens.LAST_REGION_OFF_DESK)
+        assert not row.isEnabled()
 
     def test_choosing_it_frames_the_previous_capture(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))

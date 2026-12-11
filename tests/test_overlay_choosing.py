@@ -267,13 +267,13 @@ class TestCaptureChooser:
 
         assert overlay.chooser.handle_key(Qt.Key.Key_Z, "z") is False
 
-    def test_it_folds_to_a_tab_once_there_is_a_selection(self):
+    def test_it_gives_way_to_a_label_once_there_is_a_selection(self):
         overlay = self._overlay()
 
         overlay.set_selection(QRect(100, 100, 300, 200))
 
         assert not overlay.chooser.row.isVisibleTo(overlay)
-        assert overlay.chooser.tab.isVisibleTo(overlay)
+        assert overlay.mode_badge.rect() is not None
         assert overlay.chooser.phase == "collapsed"
         assert overlay.bar.isVisibleTo(overlay)
 
@@ -479,9 +479,8 @@ class TestTheTopBarLeavesOnceSomethingIsSelected:
 
     @staticmethod
     def _showing(overlay):
-        # Up as the row, or as its tab once a selection folds it.
-        chooser = overlay.chooser
-        return chooser.row.isVisibleTo(overlay) or chooser.tab.isVisibleTo(overlay)
+        # Up as the row, or as the label once a selection folds it.
+        return overlay.chooser.row.isVisibleTo(overlay) or overlay.mode_badge.rect() is not None
 
     def test_it_is_up_while_nothing_is_selected(self):
         assert self._showing(self._overlay())

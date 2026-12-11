@@ -1,37 +1,25 @@
-"""Telling one click on the tray icon from two."""
+"""Which clicks on the tray icon mean something."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QTimer, Signal
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QSystemTrayIcon
 
 
 class TrayClicks(QObject):
-    """One click asks for the recents, two for Settings.
+    """A click asks for Settings.
 
-    Windows reports a double click as `Trigger` then `DoubleClick`, so the
-    single click waits out the double-click interval first: acted on at once,
-    it would appear under every Settings window too.
-
-    GNOME's indicator sends no clicks at all and only opens the menu, which
-    is why both are menu rows too. `MiddleClick` is deliberately ignored: it
+    Windows reports a double click as `Trigger` then `DoubleClick`; the first
+    has already done it, so the second is ignored. So is `MiddleClick`: it
     pastes on X11, and a paste gesture that opened a window would be a
     surprise.
+
+    GNOME's indicator sends no clicks at all and only opens the menu, which
+    is why Settings is a menu row too.
     """
 
     clicked = Signal()
-    doubleClicked = Signal()
-
-    def __init__(self):
-        super().__init__()
-        self._single = QTimer(self)
-        self._single.setSingleShot(True)
-        self._single.timeout.connect(self.clicked)
 
     def on_activated(self, reason) -> None:
-        if reason == QSystemTrayIcon.ActivationReason.DoubleClick:
-            self._single.stop()
-            self.doubleClicked.emit()
-        elif reason == QSystemTrayIcon.ActivationReason.Trigger:
-            self._single.start(QGuiApplication.styleHints().mouseDoubleClickInterval())
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.clicked.emit()

@@ -203,8 +203,7 @@ class AppController:
         self.menu.quit_action.triggered.connect(self.quit)
         self.tray.set_menu(self.menu.qt)
         self.tray.qt.activated.connect(self.clicks.on_activated)
-        self.clicks.clicked.connect(self.open_history)
-        self.clicks.doubleClicked.connect(self.open_settings)
+        self.clicks.clicked.connect(self.open_settings)
 
     def _keep_the_lists_current(self) -> None:
         self.saves.changed.connect(self.saves_menu.rebuild)

@@ -64,7 +64,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Recent copies in the tray: the last copies, in memory only
 - [x] `done` Recents as the clothesline or as a stack the height of the screen
 - [x] `done` Clothesline: copies and saves hung over the monitor in use, to look
-      at, copy again, edit, float on screen, save or delete (click the tray icon)
+      at, copy again, edit, float on screen, save or delete (Show recents in the tray menu)
 - [x] `dev` Recents grid view with filters, the last 100 captures, pinning one to
       keep it, and undo after deleting
 - [x] `done` Edit an image or a recording from the tray
@@ -140,6 +140,9 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `dev` The AppImage updates itself from the tray's Update item (and
       `snipux --update`): verified against the release's SHA-256, replaced
       in place, previous version kept as a `.bak`, restarted
+- [ ] `dev` A pip or pipx install updates itself from the tray's Update item:
+      `pip install --upgrade` (or `pipx upgrade`) in the background, then
+      restarted; a copy run from its source folder is told to `git pull`
 - [ ] `dev` The portable `snipux.exe` updates itself from the tray's Update
       item: the verified download waits for the old version to quit, installs
       itself, and puts the old one back if it does not start. Not yet watched

@@ -81,10 +81,11 @@ def shortcut_command(exec_path: Path, action: ShortcutAction = SNIP) -> str:
     the resident's socket directly, which is what `handoff.forward` does,
     and takes ~3ms. Each shortcut sends a byte of its own.
 
-    ``nc`` failing for any reason -- not installed, a netcat without ``-U``,
-    no resident listening, a stale socket -- falls through to the full
-    command, which finds or becomes the resident exactly as before, so the
-    shortcut can never do less than it used to.
+    ``nc`` is tried first and ``socat`` second, since Omarchy ships only the
+    latter. Both failing for any reason -- not installed, a netcat without
+    ``-U``, no resident listening, a stale socket -- falls through to the
+    full command, which finds or becomes the resident, so the shortcut can
+    never do less than that.
 
     The socket's path is resolved here rather than left to ``$TMPDIR`` at
     press time: ``$`` means something to hyprland.conf, and the resident
@@ -97,9 +98,10 @@ def shortcut_command(exec_path: Path, action: ShortcutAction = SNIP) -> str:
     """
     request = action.request.decode("ascii")
     socket = posixpath.join(os.environ.get("TMPDIR") or "/tmp", handoff.SERVER_NAME)
+    send = f"printf {shlex.quote(request)} | "
     script = (
-        f"printf {shlex.quote(request)} | "
-        f"nc -U {shlex.quote(socket)} 2>/dev/null"
+        f"{send}nc -U {shlex.quote(socket)} 2>/dev/null"
+        f" || {send}socat -u - {shlex.quote('UNIX-CONNECT:' + socket)} 2>/dev/null"
         f" || exec {shlex.quote(exec_path.as_posix())} {action.flag}"
     )
     return f"sh -c {shlex.quote(script)}"

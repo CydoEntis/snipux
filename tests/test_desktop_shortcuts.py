@@ -387,11 +387,15 @@ class TestHyprlandShortcut:
         assert "appimage" not in text  # nothing was launched
 
     @pytest.mark.skipif(sys.platform == "win32", reason="runs /bin/sh stand-ins")
-    def test_snip_command_falls_back_to_the_appimage_when_nc_fails(self, tmp_path):
+    def test_snip_command_falls_back_to_the_appimage_when_both_fail(self, tmp_path):
         record = tmp_path / "record"
         nc = tmp_path / "bin" / "nc"
         nc.parent.mkdir()
         nc.write_text("#!/bin/sh\nexit 1\n")  # no resident listening
+        # Stood in for too, so the machine's own socat reaches nothing.
+        socat = nc.parent / "socat"
+        socat.write_text("#!/bin/sh\nexit 1\n")
+        socat.chmod(0o755)
         appimage = tmp_path / "My Apps" / "Snipux.AppImage"
         appimage.parent.mkdir()
         appimage.write_text(f'#!/bin/sh\necho "appimage $*" >> {record}\n')
@@ -406,7 +410,27 @@ class TestHyprlandShortcut:
         assert record.read_text() == "appimage --snip\n"
 
     @pytest.mark.skipif(sys.platform == "win32", reason="runs /bin/sh stand-ins")
-    def test_snip_command_falls_back_when_nc_is_not_installed(self, tmp_path):
+    def test_snip_command_uses_socat_when_nc_is_not_installed(self, tmp_path):
+        record = tmp_path / "record"
+        tools = tmp_path / "bin"
+        tools.mkdir()
+        (tools / "sh").symlink_to(shutil.which("sh"))
+        (tools / "cat").symlink_to(shutil.which("cat"))
+        socat = tools / "socat"
+        socat.write_text(f'#!/bin/sh\necho "socat $*" >> {record}\ncat >> {record}\n')
+        socat.chmod(0o755)
+
+        subprocess.run(
+            hyprland.shortcut_command(tmp_path / "Snipux.AppImage"),
+            shell=True, check=True, env={"PATH": str(tools)},
+        )
+
+        text = record.read_text()
+        assert f"UNIX-CONNECT:{handoff.SERVER_NAME}" in text
+        assert text.rstrip().endswith("S")
+
+    @pytest.mark.skipif(sys.platform == "win32", reason="runs /bin/sh stand-ins")
+    def test_snip_command_falls_back_when_neither_is_installed(self, tmp_path):
         record = tmp_path / "record"
         appimage = tmp_path / "Snipux.AppImage"
         appimage.write_text(f'#!/bin/sh\necho "appimage $*" >> {record}\n')

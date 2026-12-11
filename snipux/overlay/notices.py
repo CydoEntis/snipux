@@ -42,8 +42,7 @@ class Notices(OverlayPart):
     def place_hud(self) -> None:
         """Along the top, or under the top bar while that is up."""
         chooser = self.window.chooser
-        # Whichever of the row or its tab is up; only one of them is.
-        shown = chooser.row if not chooser.row.isHidden() else chooser.tab
+        shown = chooser.row
         # Only a bar along the top: it moves to the bottom out of a
         # selection's way.
         along_top = not shown.isHidden() and shown.y() < self.window.placement.bounds().center().y()
@@ -81,7 +80,6 @@ class Notices(OverlayPart):
             window.isVisible()
             and window.session.active
             and window.chooser.row.isHidden()
-            and window.chooser.tab.isHidden()
             and window.bar.isHidden()
             # The record rail has its own.
             and not window.recording.armed

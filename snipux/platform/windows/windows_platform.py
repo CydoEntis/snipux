@@ -27,7 +27,7 @@ from . import (
     updates,
     window_attributes,
 )
-from .. import windows_ocr, windows_portable
+from .. import package, windows_ocr, windows_portable
 from ..base import Platform, UnimplementedPlatformError, UpdateError
 from ..base.inputwatch import InputWatch
 from ..base.sound import SoundSource
@@ -269,7 +269,11 @@ class WindowsPlatform(Platform):
         update, self._portable_update = self._portable_update, None
         if update is not None:
             windows_portable.start_update(update)
-        return None
+            return None
+        if package.upgrade_command() is None:
+            return None
+        # pip's windowless launcher, so no console comes up with it.
+        return launcher.relaunch() or super().relaunch_after_update()
 
     def update_kept_waiting(self, version: str) -> str:
         if self._portable_update is None:

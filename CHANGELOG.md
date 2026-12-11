@@ -5,6 +5,39 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.11.0 — 2026-12-11
+
+### Changed
+
+- Clicking the tray icon opens Settings instead of Recents.
+- Clearer names: Measure the screen is now **Screen ruler**, Record steps is
+  **Make a how-to guide**, Draw on screen is **Draw on the live screen** and
+  Show the tour is **How to use Snipux**.
+- The tray menu is shorter and in groups. The screen tools are under **Tools**,
+  the tour and Report a problem are under **Help**, and Discard recording only
+  appears while you are recording.
+- Once you pick an area, the capture bar goes away instead of folding to a tab
+  at the top of the screen. A small label by your selection shows the mode;
+  choose where it sits, or turn it off, in Settings → Screenshots. Press
+  `Space` to get the bar back.
+- Capture modes you cannot use are just greyed out in the capture menu, without
+  a note beside them.
+
+### Fixed
+
+- Snipux started from a terminal and from a keyboard shortcut no longer end up
+  as two copies running at once, which happened where the terminal sets
+  `TMPDIR` to `/tmp`.
+- Keyboard shortcuts on Hyprland answer faster where `nc` is not installed,
+  as on Omarchy: they use `socat` instead. Run `snipux --setup` once to update
+  shortcuts you already have.
+- Fixed an error written to the crash log when a bar or menu closed.
+- The eyedropper's magnifier is a round lens with a ring around it. It had no
+  edge, so over a plain background it looked like a glitch on the screen.
+- Snipux installed with pip or pipx now updates itself from the tray, like the
+  other builds, instead of asking you to run a command. If the update cannot
+  be installed, nothing changes and the update window says why.
+
 ## 1.10.0 — 2026-12-11
 
 ### Changed

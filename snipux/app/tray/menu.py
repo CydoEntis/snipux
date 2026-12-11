@@ -8,38 +8,56 @@ from snipux.i18n import tr
 
 
 class TrayMenu:
-    """Its rows, in order. The two lists of past things are submenus that
-    put themselves in above `editor_action` while they have rows."""
+    """Its rows, in groups: capturing, what was captured, the app itself.
+    The two lists of past things are submenus that put themselves in above
+    `editor_action` while they have rows."""
 
     def __init__(self):
         self.qt = QMenu()
+        self._add_capturing()
+        self.qt.addSeparator()
+        self._add_captured()
+        self.qt.addSeparator()
+        self._add_app()
+
+    def _add_capturing(self) -> None:
         # A single Snip item, not one per capture mode: the overlay's own
         # capture-mode popover is what picks between those.
         self.snip_action = self.qt.addAction(tr("Snip"))
-        self.text_action = self.qt.addAction(tr("Copy text from the screen"))
-        self.measure_action = self.qt.addAction(tr("Measure the screen"))
-        self.steps_action = self.qt.addAction(tr("Record steps"))
-        self.draw_action = self.qt.addAction(tr("Draw on screen"))
-        # This is also a click on the icon, but GNOME's
-        # indicator passes no clicks on, so it needs a menu row as well.
+        # Only there while a recording is: `RecordingBar`'s pill is
+        # deliberately one click target, so a second, distinct way to end a
+        # recording (discard, not stop-and-land) lives here.
+        self.discard_action = self.qt.addAction(tr("Discard recording"))
+        self._offer_discard(False)
+        self.tools = self.qt.addMenu(tr("Tools"))
+        self.text_action = self.tools.addAction(tr("Copy text from the screen"))
+        self.measure_action = self.tools.addAction(tr("Screen ruler"))
+        self.steps_action = self.tools.addAction(tr("Make a how-to guide"))
+        self.draw_action = self.tools.addAction(tr("Draw on the live screen"))
+
+    def _add_captured(self) -> None:
         self.history_action = self.qt.addAction(tr("Show recents"))
         # The editor, reachable without taking a snip or recording first --
         # for something taken earlier, or by another tool.
         self.editor_action = self.qt.addAction(tr("Open editor"))
-        self.qt.addSeparator()
+
+    def _add_app(self) -> None:
+        # Also a click on the icon, but GNOME's indicator passes no clicks
+        # on, so it needs a menu row as well.
         self.settings_action = self.qt.addAction(tr("Settings..."))
-        # Only ever enabled while a recording is active: `RecordingBar`'s pill
-        # is deliberately one click target, so a second, distinct way to end a
-        # recording (discard, not stop-and-land) lives here.
-        self.discard_action = self.qt.addAction(tr("Discard recording"))
-        self.discard_action.setEnabled(False)
         # Asks now. Snipux also looks once a day by itself (see updates),
         # and all either can do is change this item's text: installing is
-        # only ever a click.
+        # only ever a click. Not under Help, where an offer would go unseen.
         self.update_action = self.qt.addAction(tr("Check for updates"))
-        self.tour_action = self.qt.addAction(tr("Show the tour"))
-        self.report_action = self.qt.addAction(tr("Report a problem..."))
+        self.help = self.qt.addMenu(tr("Help"))
+        self.tour_action = self.help.addAction(tr("How to use Snipux"))
+        self.report_action = self.help.addAction(tr("Report a problem..."))
+        self.qt.addSeparator()
         self.quit_action = self.qt.addAction(tr("Quit"))
+
+    def _offer_discard(self, offered: bool) -> None:
+        self.discard_action.setVisible(offered)
+        self.discard_action.setEnabled(offered)
 
     def insert(self, submenu: QMenu, above) -> None:
         self.qt.insertMenu(above, submenu)
@@ -51,14 +69,14 @@ class TrayMenu:
         self.qt.removeAction(submenu.menuAction())
 
     def show_recording(self) -> None:
-        self.discard_action.setEnabled(True)
+        self._offer_discard(True)
         # Snip already stops a running recording, and where no bar can stay
         # up (Wayland) the tray is the only thing to click -- so it says
         # what it will do.
         self.snip_action.setText(tr("Stop recording"))
 
     def show_idle(self) -> None:
-        self.discard_action.setEnabled(False)
+        self._offer_discard(False)
         self.snip_action.setText(tr("Snip"))
 
     def offer_update(self, version: str) -> None:
@@ -66,6 +84,9 @@ class TrayMenu:
 
     def show_downloading(self, version: str) -> None:
         self.update_action.setText(tr("Downloading {version}…", version=version))
+
+    def show_upgrading(self, version: str) -> None:
+        self.update_action.setText(tr("Updating to {version}…", version=version))
 
     def offer_update_check(self) -> None:
         self.update_action.setText(tr("Check for updates"))
