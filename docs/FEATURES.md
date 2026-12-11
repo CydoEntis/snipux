@@ -102,6 +102,11 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Microphone audio in recordings (Windows)
 - [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg
+- [x] `dev` Mic and system sound at once, saved as separate tracks the
+      recording editor can split: gpu-screen-recorder, GNOME (with a system
+      ffmpeg) and Windows (mixed in snipux; the separate tracks need a system
+      ffmpeg, without one the file has the mix alone). Windows untested on a
+      real PC
 - [x] `dev` Camera bubble: your camera in a round, movable bubble in the
       recording, mirrored, in three sizes (may be covered by other windows on
       Wayland, which chooses where it opens)

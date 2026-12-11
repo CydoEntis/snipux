@@ -358,6 +358,31 @@ post-selection flow changed and none of it has run there:
   7. record for half an hour and check the sound has not drifted;
   8. with no output device at all, System is greyed with "No speakers or
      headphones found";
+- **Both sounds at once has never run on Windows.** With the microphone and
+  System both on, snipux hears the microphone itself through WASAPI
+  (`platform/windows/microphone_sound.py`), mixes it with the computer's
+  sound in Python and hands the mix to the recorder, writes each alone to a
+  WAV beside the video, and on stop has a system ffmpeg put the two in as
+  audio tracks 2 and 3. Tested against faked devices and a faked ffmpeg
+  only. Nobody knows yet whether Qt's microphone id is the WASAPI endpoint
+  id it is assumed to be. To try by hand, with both on:
+  1. talk over a playing video for ten seconds: the file plays both, in
+     step with the picture and with each other (clap on camera if you have
+     one);
+  2. with ffmpeg on the PATH, open it in the recording editor: there are two
+     sound rows, the microphone and the computer, and muting each leaves the
+     other; `ffprobe` lists three AAC tracks. No `.wav` is left beside it;
+  3. without ffmpeg: one sound, the two mixed, and still no `.wav`;
+  4. choose a microphone other than the default in the bar, and check it is
+     that one that is heard; then unplug it mid-recording -- the recording
+     goes on, and says the microphone's sound was partly lost;
+  5. pause for ten seconds and resume: both sounds stay with the picture;
+  6. record for half an hour: the voice must not drift from the lips, nor
+     from the computer's sound;
+  7. watch Task Manager while recording: the mixing should cost a few per
+     cent of one core, and the window must not stutter;
+  8. loud music and shouting together: clipped, perhaps, but no crackle or
+     wrap-around;
 - stopping leaves the bar up for six seconds with a summary and Discard;
 - **pause/resume (#87) has never run against a real recorder.** Tests
   cover both paths with faked frames and a faked `QMediaRecorder`, but
@@ -610,6 +635,17 @@ It found four bugs, fixed in the PRs named:
 - Shell's screenshot refusals were read as success (#126);
 - the recording bar and outline were placed by the compositor inside the
   area being recorded (#127).
+
+**Both sounds at once on GNOME.** With the microphone and System both on,
+a GNOME recording runs two ffmpeg captures beside each piece and mixes them
+at the join, into three tracks. Tested against a faked ffmpeg, and the
+commands themselves run once by hand against a real one on made-up files --
+never with Shell and PulseAudio. To try: talk over a playing video, pause
+and resume once, and stop. It plays both in step; the recording editor
+shows two sound rows; `ffprobe` lists three Opus tracks; no `.mka` is left
+in the folder. Then pick a USB microphone in the bar, check it is the one
+heard, and pull it out mid-recording: the recording goes on, says the sound
+stopped being recorded, and keeps the computer's sound to the end.
 
 Still unwatched on Wayland:
 
