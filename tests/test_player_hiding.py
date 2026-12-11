@@ -398,7 +398,7 @@ class TestInThePlayer:
         _check(window)
 
         assert _hidden(window) == []
-        assert window.status.label.text() == (
+        assert window.status.label.toolTip() == (
             "Sensitive text was not hidden: text recognition took longer than 5 seconds"
         )
 
@@ -444,5 +444,5 @@ class TestInThePlayer:
         assert button.toolTip() == "Install tesseract to use this"
         button.clicked.emit()
         assert not window.hiding.busy
-        assert "Install tesseract to use this" in window.status.label.text()
+        assert "Install tesseract to use this" in window.status.label.toolTip()
         assert recognizer.calls == 0

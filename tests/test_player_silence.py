@@ -234,9 +234,9 @@ class TestCuttingIt:
 
         window.shortening.shorten()
 
-        rows = window.menus.menu._rows
-        assert rows[1][1] == "Cut silence"
-        assert rows[1][4] == "This recording has no sound"
+        (row,) = [row for row in window.menus.menu._rows if row[0] == "silence"]
+        assert row[1] == "Cut silence"
+        assert row[4] == "This recording has no sound"
         window.menus.close()
         window.silence.run()
         assert window.status.label.text() == "This recording has no sound"

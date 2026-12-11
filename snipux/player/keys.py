@@ -18,9 +18,12 @@ _SHIFT = Qt.KeyboardModifier.ShiftModifier
 # The letters that are tools' have Shift with them here.
 _KEYS = {
     (_Key.Key_Space, _NONE): lambda window: window.toggle_play(),
-    (_Key.Key_Left, _NONE): lambda window: window.playback.step(-1),
-    (_Key.Key_Right, _NONE): lambda window: window.playback.step(1),
-    # For while a mark is selected, which the arrows then move.
+    (_Key.Key_Left, _NONE): lambda window: window.playback.nudge(-0.1),
+    (_Key.Key_Right, _NONE): lambda window: window.playback.nudge(0.1),
+    (_Key.Key_Left, _SHIFT): lambda window: window.playback.nudge(-1.0),
+    (_Key.Key_Right, _SHIFT): lambda window: window.playback.nudge(1.0),
+    # A frame at a time, and for while a mark is selected, which the arrows
+    # then move.
     (_Key.Key_Comma, _NONE): lambda window: window.playback.step(-1),
     (_Key.Key_Period, _NONE): lambda window: window.playback.step(1),
     (_Key.Key_I, _SHIFT): lambda window: window.trimming.mark_in(),
@@ -46,12 +49,32 @@ def handle_key(window: PlayerWindow, event) -> bool:
         return True
     if _close_what_is_open(window, event.key()):
         return True
+    if not window.canvas.labels.is_active() and _handle_timeline_key(window, event):
+        return True
     if window._handle_tool_key(event):
         return True
     # What a label being typed has no use for is not the window's either.
     if window.canvas.labels.is_active():
         return True
     return _act(window, event)
+
+
+def _handle_timeline_key(window: PlayerWindow, event) -> bool:
+    """The keys that mean something else while drawing, or with a cut or a
+    change of speed selected."""
+    key = event.key()
+    if key in (_Key.Key_Delete, _Key.Key_Backspace) and window.canvas.selected is None:
+        return window.effects.remove_selected()
+    # While drawing these are the eyedropper's and the ellipse's.
+    if event.modifiers() != _NONE or window.drawing:
+        return False
+    if key == _Key.Key_I:
+        window.trimming.mark_in()
+    elif key == _Key.Key_O:
+        window.trimming.mark_out()
+    else:
+        return False
+    return True
 
 
 def _is_export(event) -> bool:
@@ -73,6 +96,13 @@ def _close_what_is_open(window: PlayerWindow, key: int) -> bool:
         return True
     if window.trimming.is_cutting() and window.canvas.is_selecting():
         window.trimming.cancel_cut()
+        return True
+    if window.canvas.labels.is_active():
+        return False
+    if window.effects_ui.close_shelf():
+        return True
+    if window.canvas.selected is None and window.effects.selected is not None:
+        window.effects.select(None)
         return True
     return False
 

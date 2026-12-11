@@ -194,7 +194,7 @@ class TestTheVideoEditorOnItsOwn:
         assert window.title_label.text() == "Video Editor"
         assert window._pages.currentWidget() is window._empty
         assert window.footer_bar.open_button.isEnabled()
-        for control in (window.footer_bar.copy_button, window.footer_bar.folder_button, window.footer_bar.export_button):
+        for control in (window.footer_bar.copy_button, window.footer_bar.export_button):
             assert not control.isEnabled()
 
     def test_the_empty_state_paints_its_open_button(self, windows):
@@ -361,7 +361,7 @@ class TestAFileThatWillNotPlay:
 
         assert not window.footer_bar.export_button.isEnabled()
         assert not window.footer_bar.copy_button.isEnabled()
-        assert window.footer_bar.folder_button.isEnabled()
+        assert window.status.path_label.isEnabled()
 
 
 def _trim(window, start=2.0, end=6.0, duration=10.0) -> None:
@@ -596,7 +596,7 @@ class TestAnEditReachesAFile:
         assert window.edit.saved is False
         assert window.edit.last_export is None
         assert exporting == [], "copied a clip that is not the one on screen"
-        assert "changed since" in window.status.label.text()
+        assert "changed since" in window.status.label.toolTip()
         assert not window.is_exporting
 
     def test_without_ffmpeg_a_gif_is_written_by_snipux_itself(

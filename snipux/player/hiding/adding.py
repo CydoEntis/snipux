@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QObject, QRectF
+from PySide6.QtCore import QObject, QRectF, Signal
 from PySide6.QtGui import QColor
 
 from ... import platform
@@ -28,6 +28,9 @@ _ALREADY_HIDDEN = 0.9
 class HidingSensitive(QObject):
     """One check at a time; the button stops the one running."""
 
+    # A check has started, or is over.
+    busyChanged = Signal(bool)
+
     def __init__(
         self,
         edit: Edit,
@@ -48,6 +51,10 @@ class HidingSensitive(QObject):
     @property
     def busy(self) -> bool:
         return self._scan is not None
+
+    def unavailable_reason(self) -> str:
+        """Why nothing can be checked here, or "" where it can."""
+        return _unavailable_reason()
 
     def offer(self) -> None:
         """Greyed, saying why, where no text can be read here. Asked again
@@ -79,6 +86,7 @@ class HidingSensitive(QObject):
         scan.finished.connect(self._add)
         scan.failed.connect(self._fail)
         self._button.set_text(_STOP)
+        self.busyChanged.emit(True)
         self._say_progress(0.0)
         scan.start()
 
@@ -93,6 +101,7 @@ class HidingSensitive(QObject):
     def _drop_scan(self) -> None:
         scan, self._scan = self._scan, None
         self._button.set_text(_START)
+        self.busyChanged.emit(False)
         if scan is not None:
             scan.deleteLater()
 

@@ -353,7 +353,7 @@ class TestInTheWindow:
 
         assert window.state.stretches == [Stretch(2.0, pytest.approx(6.0), 2)]
         assert "2× faster" in window.status.label.text()
-        assert window.panel.shorten_button._text == "Shorten…"
+        assert window.panel.shorten_button._text == "More…"
 
     def test_shorten_starts_one_and_then_finishes_it(self, window):
         self._at(window, 2.0)
@@ -371,14 +371,14 @@ class TestInTheWindow:
     def test_the_length_shown_is_what_is_written(self, window):
         self._faster(window, 2.0, 6.0 - 1 / 30)
 
-        assert "00:18</span> of 00:20" in window.panel.readout.text()
+        assert "0:18.0</span> of 0:20.0" in window.panel.readout.text()
 
     def test_ctrl_z_takes_it_back_and_ctrl_y_puts_it_back(self, window):
         self._faster(window, 2.0, 6.0 - 1 / 30)
 
         QTest.keyClick(window, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
         assert window.state.stretches == []
-        assert "00:20</span> of 00:20" in window.panel.readout.text()
+        assert "0:20.0</span> of 0:20.0" in window.panel.readout.text()
 
         QTest.keyClick(window, Qt.Key.Key_Y, Qt.KeyboardModifier.ControlModifier)
         assert len(window.state.stretches) == 1
@@ -392,18 +392,15 @@ class TestInTheWindow:
         window._store.undo()
         assert len(window._store) == 0
 
-    def test_its_label_opens_a_menu_that_changes_it(self, window):
+    def test_selected_on_the_timeline_its_speed_can_be_changed(self, window):
         self._faster(window, 2.0, 6.0 - 1 / 30)
-        rail = window.rail
-        label = rail.stretches.label_rect(window.state.stretches[0])
+        pill = window.rail.effects.rect(window.effects.all()[0])
 
-        QTest.mouseClick(rail, Qt.MouseButton.LeftButton, pos=label.center().toPoint())
-        assert window.menus.menu is not None
-        window.menus.menu.chosen.emit("8")
+        QTest.mouseClick(window.rail, Qt.MouseButton.LeftButton, pos=pill.center().toPoint())
+        window.panel.context.times_buttons[8].clicked.emit()
 
         assert window.state.stretches[0].times == 8
-        window.shortening.choose_speed(0)
-        window.menus.menu.chosen.emit("1")
+        window.panel.context.remove_button.click()
         assert window.state.stretches == []
 
     def test_reset_takes_stretches_too_and_is_undone(self, window):
@@ -417,11 +414,11 @@ class TestInTheWindow:
     def test_escape_drops_one_only_started(self, window):
         self._at(window, 2.0)
         QTest.keyClick(window, Qt.Key.Key_F)
-        assert window.rail.stretches.pending == pytest.approx(2.0)
+        assert window.rail.pending_stretch == pytest.approx(2.0)
 
         QTest.keyClick(window, Qt.Key.Key_Escape)
 
-        assert window.rail.stretches.pending is None
+        assert window.rail.pending_stretch is None
         assert window.state.stretches == []
 
     def test_the_export_is_given_the_stretches(self, window):
@@ -440,32 +437,6 @@ class TestInTheWindow:
 
         assert _FakeExporter.made == []
         assert (tmp_path / "clip.png").exists()
-
-
-class TestTheRail:
-    def test_a_stretch_is_a_band_with_its_speed_on_it(self, rail):
-        plain = rail.grab().toImage()
-        rail.state.stretches = [Stretch(8.0, 12.0, 4)]
-
-        shown = rail.grab().toImage()
-
-        ratio = shown.devicePixelRatio()
-        label = rail.stretches.label_rect(rail.state.stretches[0])
-        corner = label.topLeft() + QPointF(2, label.height() / 2)
-        assert shown.pixelColor(
-            round(corner.x() * ratio), round(corner.y() * ratio)
-        ) == QColor(_C.SPEED)
-        assert shown != plain
-
-    def test_its_label_is_what_a_click_takes(self, rail):
-        rail.state.stretches = [Stretch(8.0, 12.0, 4)]
-        clicked = []
-        rail.stretch_clicked.connect(clicked.append)
-
-        label = rail.stretches.label_rect(rail.state.stretches[0])
-        QTest.mouseClick(rail, Qt.MouseButton.LeftButton, pos=label.center().toPoint())
-
-        assert clicked == [0]
 
 
 class TestPlayingIt:

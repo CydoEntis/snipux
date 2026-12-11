@@ -39,3 +39,9 @@ def mid_frame_ms(frame: int, fps: float) -> int:
     milliseconds, so a seek to a frame's first instant rounds to just
     before it and shows the one ahead of it."""
     return round((frame + 0.5) / fps * 1000)
+
+
+def format_tenths(seconds: float) -> str:
+    """`m:ss.t`, the timeline's clock."""
+    tenths = max(0, round(seconds * 10))
+    return f"{tenths // 600}:{tenths % 600 // 10:02d}.{tenths % 10}"

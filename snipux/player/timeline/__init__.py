@@ -1,4 +1,4 @@
-"""The panel under the picture: what the rail is for, and the rail."""
+"""The panel under the picture."""
 
 from .panel import TimelinePanel
 

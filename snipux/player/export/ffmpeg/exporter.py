@@ -66,7 +66,7 @@ class FfmpegExporter(Export):
     ):
         super().__init__(destination, parent)
         fps = _plausible_fps(fps)
-        layers = ink_layers(list(marks), size) if marks else []
+        layers = ink_layers(list(marks), size) if marks and format_id != "m4a" else []
         # Nothing cut, and the container the recording is already in: every
         # video frame the export would hold is one the file already has.
         # Only then -- a copy can start and end on keyframes alone, so a

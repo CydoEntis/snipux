@@ -7,7 +7,7 @@ recording editor. This file records where the app differs from the handoff.
 ## Tool rail (`snipux/review/toolrail/`)
 
 - Only the image editor has it. The overlay keeps its bar, and so does the
-  recording editor until its own redesign.
+  recording editor, for drawing on video.
 - Callout, Stamp, dashed lines and the highlighter's snap-to-text are not in
   the handoff. They are in the ⋯ menu, under Crop, Spotlight and Redo; Callout,
   Stamp and Spotlight show on the rail while in hand, as the handoff has
@@ -33,6 +33,28 @@ recording editor. This file records where the app differs from the handoff.
   "Capture" section is.
 - Crop's own bar is also the recording editor's, so it has the new look there
   too, and so have the crop handles.
-- The recording page keeps its old footer until its redesign; only the image
-  editor's is 52px with the split buttons.
+
+## The recording editor (`snipux/player/`)
+
+- Audio is one row, "Audio", with a mute button. Separate Mic and System audio
+  rows, with their link buttons, wait for the recorder to write separate tracks.
+  A recording with no sound has no audio row.
+- The handoff has no drawing on video. The pencil in the transport row brings
+  out the bar of tools; marks that are not a zoom or a hide show on the Effects
+  row as "Mark".
+- Other things it is silent on are under **More…**: Start here, End here, Cut
+  from here, Faster from here, Cut silence, Hide sensitive, and the three
+  things done with remembered clicks.
+- **I** and **O** trim only while the drawing tools are away; while they are
+  out those letters are the eyedropper and the ellipse, and **Shift+I** and
+  **Shift+O** trim.
+- A selected Speed up also offers 4× and 8×. A selected zoom, hide or mark
+  offers "Show from here", "Show to here" and "Whole clip".
+- The export menu keeps WebM. Audio only needs a system ffmpeg, and is greyed
+  without one. Exporting only the sound does not count the edit as saved.
+- Without ffmpeg, slowed sound is made by playing each short grain of it twice,
+  which keeps the pitch and sounds rougher than ffmpeg's.
+- The speed chip changes only how fast you watch.
+- The loop button uses the redo arrow, and the window keeps Open… when it is a
+  window of its own.
 

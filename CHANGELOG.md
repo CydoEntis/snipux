@@ -27,6 +27,19 @@ use it; the commit history has the detail.
 - Cropping can be held to 16:9, 4:3 or a square.
 - Save has a menu with Save As (**Ctrl+Shift+S**), Copy as file path and Show in
   Folder.
+- **The recording editor has a new timeline.** Everything done to a recording is
+  a coloured block on its Effects row: drag it to move it, drag its ends to
+  make it longer or shorter, and press **Delete** to remove it.
+- **✦ Effects** opens a shelf of Cut, Speed up, Slow down, Zoom and Hide. Click
+  one to add it at the playhead, or drag it onto the timeline.
+- **Slow motion** is new. The sound is slowed with the picture and keeps its
+  pitch.
+- **I** and **O** trim at the playhead, and the arrow keys move a tenth of a
+  second (a second with **Shift**).
+- The drawing tools are behind the pencil button. Trim at the playhead, Cut
+  silence, Hide sensitive and the click effects are under **More…**.
+- The arrow beside Export saves as GIF, WebM, **audio only (.m4a)** (needs
+  ffmpeg) or the current frame, and shows the file in its folder.
 
 ## 1.12.0 — 2026-12-11
 

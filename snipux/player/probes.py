@@ -8,6 +8,7 @@ from ..design import tokens
 from .edit import Edit
 from .filmstrip import FilmstripProbe
 from .rail import TimelineRail
+from .rail.metrics import FILM_CELLS
 from .waveform import WaveformProbe
 
 _M = tokens.PlayerMetric
@@ -26,9 +27,10 @@ class Probes(QObject):
             return
         self.started = True
         length = edit.trim.duration
-        self.filmstrip = FilmstripProbe(edit.path, length, _M.FILMSTRIP_CELLS, self)
+        self.filmstrip = FilmstripProbe(edit.path, length, FILM_CELLS, self)
         self.filmstrip.cell_ready.connect(self._rail.set_thumbnail)
         if has_sound:
+            self._rail.expect_audio()
             self.waveform = WaveformProbe(edit.path, length, _M.WAVE_BARS, self)
             self.waveform.ready.connect(self._on_peaks)
 

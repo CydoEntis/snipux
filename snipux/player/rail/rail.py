@@ -1,58 +1,57 @@
-"""The rail as a widget: what is on it, and dragging it."""
+"""The timeline as a widget: what is on it, and dragging it."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QImage, QMouseEvent, QPainter, QPainterPath
+from PySide6.QtCore import QPoint, QPointF, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter
 from PySide6.QtWidgets import QWidget
 
 from ...design import tokens
+from ..effects.model import Segment
 from ..trim import TrimState
+from . import metrics as m
 from . import paint
-from .cuts import RailCuts
+from .effectsrow import EffectsRow
 from .film import Film
 from .handle import RailHandle
-from .lane import MarkLane, Span
 from .layout import RailLayout
-from .stretches import RailStretches
 
-_M = tokens.PlayerMetric
-_MIN_RANGE_S = _M.MIN_RANGE_S
+_MIN_RANGE_S = tokens.PlayerMetric.MIN_RANGE_S
 
 
 class TimelineRail(QWidget):
-    """Ruler, filmstrip, waveform, veil, range edges and playhead in one paint.
+    """Ruler, filmstrip, effects, waveform and playhead in one paint.
 
-    One widget rather than four stacked ones because they share a single
-    horizontal mapping (`RailLayout`), and four widgets would each have to
-    be told the same three numbers and kept in step. The two handles are the
-    exception.
+    One widget rather than one a row because they share a single horizontal
+    mapping (`RailLayout`), and several would each have to be told the same
+    numbers and kept in step. The two trim handles are the exception.
     """
 
     trim_changed = Signal()
+    # A row has come or gone, and the names beside them must follow.
+    rows_changed = Signal()
     scrubbed = Signal(float)
-    # The selected mark's time, dragged in the lane: from, to.
-    span_changed = Signal(float, float)
-    # The label of a stretch played faster was clicked: which one.
-    stretch_clicked = Signal(int)
+    # An effect was taken hold of: which, by what part, and at what time.
+    effect_pressed = Signal(object, str, float)
+    effect_dragged = Signal(float)
+    effect_released = Signal()
 
     def __init__(self, state: TrimState, parent: QWidget | None = None):
         super().__init__(parent)
         self.state = state
-        self.setFixedHeight(_M.RAIL_H)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
 
         self.geo = RailLayout(self, state)
         self.film = Film(self.geo)
-        self.cuts = RailCuts(self.geo)
-        self.stretches = RailStretches(self.geo)
-        self.lane = MarkLane(self.geo)
-        # What is being dragged, and of which cut where it is an edge of one.
+        self.effects = EffectsRow(self.geo)
+        # Where a cut or a faster stretch that is not finished yet starts.
+        self.pending_cut: float | None = None
+        self.pending_stretch: float | None = None
         self._drag: str | None = None
-        self._dragged_cut = 0
         self.handle_in = RailHandle("in", self)
         self.handle_out = RailHandle("out", self)
+        self.setFixedHeight(self.geo.height)
 
     # -- what there is to show -----------------------------------------
 
@@ -62,11 +61,22 @@ class TimelineRail(QWidget):
 
     def set_peaks(self, peaks: list[float]) -> None:
         self.film.set_peaks(peaks)
-        self.update()
+        self._fit_height()
+
+    def expect_audio(self) -> None:
+        """Make the waveform's row before there is a waveform to put in it,
+        which can take seconds: nothing then moves when it comes."""
+        self.geo.has_audio = True
+        self._fit_height()
 
     def clear(self) -> None:
         self.film.clear()
-        self.update()
+        self._fit_height()
+
+    def _fit_height(self) -> None:
+        self.setFixedHeight(self.geo.height)
+        self.sync()
+        self.rows_changed.emit()
 
     def set_muted(self, muted: bool) -> None:
         self.film.muted = muted
@@ -74,24 +84,33 @@ class TimelineRail(QWidget):
 
     def set_pending_cut(self, start: float | None) -> None:
         """A cut from `start` to wherever the playhead gets to."""
-        self.cuts.pending = start
+        self.pending_cut = start
         self.update()
 
     def set_pending_stretch(self, start: float | None) -> None:
         """A stretch played faster from `start` to wherever the playhead
         gets to."""
-        self.stretches.pending = start
+        self.pending_stretch = start
         self.update()
 
-    def set_lane(self, shown: bool) -> None:
-        """Room under the rail for when each mark shows."""
-        if shown != self.geo.has_lane:
-            self.geo.has_lane = shown
-            self.setFixedHeight(_M.RAIL_H + (_M.LANE_H if shown else 0))
-            self.sync()
+    def set_effects(self, segments: list[Segment], selected: Segment | None) -> None:
+        self.effects.segments, self.effects.selected = segments, selected
+        self.update()
 
-    def set_spans(self, others: list[Span], selected: Span | None) -> None:
-        self.lane.set_spans(others, selected)
+    def set_shelf_open(self, open_: bool) -> None:
+        self.effects.shelf_open = open_
+        self.update()
+
+    def time_under(self, global_pos: QPoint) -> float | None:
+        """The time at `global_pos`, or None where it is not over the
+        timeline: where an effect dragged from the shelf would land."""
+        local = self.mapFromGlobal(global_pos)
+        if not self.rect().adjusted(0, -12, 0, 12).contains(local):
+            return None
+        return self.geo.time_at(local.x())
+
+    def show_drop(self, drop: tuple[str, float, float] | None) -> None:
+        self.effects.drop = drop
         self.update()
 
     # -- dragging -------------------------------------------------------
@@ -110,7 +129,9 @@ class TimelineRail(QWidget):
         self.sync()
 
     def end_drag(self) -> None:
-        self._drag = None
+        drag, self._drag = self._drag, None
+        if drag == "effect":
+            self.effect_released.emit()
 
     def _drag_in(self, seconds: float) -> None:
         state = self.state
@@ -128,39 +149,21 @@ class TimelineRail(QWidget):
         self.state.position = seconds
         self.scrubbed.emit(seconds)
 
-    def _drag_span(self, seconds: float) -> None:
-        self.state.position = shown = self.lane.drag(self._drag, seconds)
-        self.span_changed.emit(*self.lane.selected)
-        self.scrubbed.emit(shown)
-
-    def _drag_cut(self, seconds: float) -> None:
-        shown = self.cuts.drag(self._drag, self._dragged_cut, seconds)
-        if shown is not None:
-            self.state.position = shown
-            self.trim_changed.emit()
-            self.scrubbed.emit(shown)
+    def _drag_effect(self, seconds: float) -> None:
+        self.effect_dragged.emit(seconds)
 
     _DRAGS = {
-        "in": _drag_in, "out": _drag_out, "now": _drag_playhead,
-        "span": _drag_span, "span-in": _drag_span, "span-out": _drag_span,
-        "cut-in": _drag_cut, "cut-out": _drag_cut,
+        "in": _drag_in, "out": _drag_out, "now": _drag_playhead, "effect": _drag_effect,
     }
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
         position = event.position()
-        span = self.lane.grip_at(position)
-        cut = self.cuts.grip_at(position)
-        stretch = self.stretches.label_at(position)
-        if stretch is not None:
-            self.stretch_clicked.emit(stretch)
-        elif cut is not None and cut[0] == "restore":
-            self.cuts.restore(cut[1])
-            self.trim_changed.emit()
-        elif cut is not None:
-            self._drag, self._dragged_cut = cut
-        elif span is not None:
-            self._drag = span
-            self.lane.hold(position)
+        hit = self.effects.at(position)
+        if hit is not None:
+            self._drag = "effect"
+            self.effect_pressed.emit(*hit, self.geo.time_at(position.x()))
         else:
             self.begin_drag("now", event.globalPosition())
         event.accept()
@@ -172,14 +175,13 @@ class TimelineRail(QWidget):
         event.accept()
 
     def _cursor_at(self, position: QPointF) -> Qt.CursorShape:
-        span, cut = self.lane.grip_at(position), self.cuts.grip_at(position)
-        if self.stretches.label_at(position) is not None:
+        hit = self.effects.at(position)
+        if hit is None:
             return Qt.CursorShape.PointingHandCursor
-        if span == "span":
-            return Qt.CursorShape.SizeAllCursor
-        if span or cut is not None and cut[0] != "restore":
-            return Qt.CursorShape.SizeHorCursor
-        return Qt.CursorShape.PointingHandCursor
+        return (
+            Qt.CursorShape.SizeAllCursor if hit[1] == "move"
+            else Qt.CursorShape.SizeHorCursor
+        )
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self.end_drag()
@@ -193,14 +195,20 @@ class TimelineRail(QWidget):
 
     def sync(self) -> None:
         """Put the handles where the state says, and repaint."""
-        top = self.geo.film_top
-        height = self.geo.bottom - top
-        for handle, seconds in (
-            (self.handle_in, self.state.start),
-            (self.handle_out, self.state.end),
+        top, height = m.VIDEO
+        for handle, seconds, inward in (
+            (self.handle_in, self.state.start, 1),
+            (self.handle_out, self.state.end, -1),
         ):
-            x = round(self.geo.x_for(seconds) - _M.HANDLE_HIT_W / 2)
-            handle.setGeometry(x, top, _M.HANDLE_HIT_W, height)
+            # Its tab is wholly on the timeline even at an end of it.
+            x = self.geo.x_for(seconds)
+            x = max(0.0, min(float(self.width()), x))
+            left = round(x - m.TAB_HIT / 2)
+            if inward > 0:
+                left = max(left, -m.TAB_HIT // 2)
+            else:
+                left = min(left, self.width() - m.TAB_HIT // 2)
+            handle.setGeometry(left, top, m.TAB_HIT, height)
             handle.raise_()
         self.update()
 
@@ -209,20 +217,16 @@ class TimelineRail(QWidget):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        body = paint.body_rect(self.rect())
-        clip = QPainterPath()
-        clip.addRoundedRect(body, _M.RAIL_RADIUS, _M.RAIL_RADIUS)
-        painter.setClipPath(clip)
-        paint.background(painter, self.rect())
+        paint.ruler(painter, self.geo)
         paint.filmstrip(painter, self.geo, self.film)
         paint.waveform(painter, self.geo, self.film)
-        paint.ruler(painter, self.geo)
-        paint.kept_range(painter, self.geo)
-        paint.stretches(painter, self.geo, self.stretches)
-        paint.cuts(painter, self.geo, self.cuts)
-        if self.geo.has_lane:
-            paint.lane(painter, self.geo, self.lane)
-        paint.playhead(painter, self.geo, self.height())
-        painter.setClipping(False)
-        paint.border(painter, body)
+        paint.cuts(painter, self.geo)
+        self.effects.paint(painter)
+        paint.outside_trim(painter, self.geo)
+        paint.kept_outline(painter, self.geo)
+        if self.pending_cut is not None:
+            paint.pending(painter, self.geo, self.pending_cut, m.CUT)
+        if self.pending_stretch is not None:
+            paint.pending(painter, self.geo, self.pending_stretch, m.PENDING)
+        paint.playhead(painter, self.geo)
         painter.end()

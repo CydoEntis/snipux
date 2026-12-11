@@ -95,6 +95,8 @@ class FfmpegCommand:
     ink_files: list[Path] = field(default_factory=list)
 
     def arguments(self) -> list[str]:
+        if self.format == "m4a":
+            return self._sound_only_arguments()
         if self.copies_video:
             return self._copy_arguments()
         if self.format not in _ENCODINGS:
@@ -106,6 +108,16 @@ class FfmpegCommand:
             *self._rate_arguments(),
             "-progress", "pipe:1", "-nostats", str(self.part),
         ]
+
+    def _sound_only_arguments(self) -> list[str]:
+        """The sound of what is kept, with no picture."""
+        args = [*self._input_arguments(), "-vn"]
+        if self.cuts.changes_time:
+            args += ["-filter_complex", f"{self.cuts.sound_filter()}[sound]", "-map", "[sound]"]
+        else:
+            args += ["-map", "0:a"]
+        return [*args, "-c:a", "aac", "-b:a", "160k",
+                "-progress", "pipe:1", "-nostats", str(self.part)]
 
     def _copy_arguments(self) -> list[str]:
         """The whole source with its video stream untouched: no seek, no

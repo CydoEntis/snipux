@@ -126,14 +126,3 @@ class TrimState:
         return (
             bool(self.gaps) or self.kept < self.duration - 0.05 or self.is_retimed
         )
-
-    @property
-    def cut_is_reportable(self) -> bool:
-        """Whether the cut figure is worth printing.
-
-        `cut` is shown as mm:ss, so anything under a second renders as
-        "−00:00 cut" -- a clause that says a cut happened and then reports
-        nothing, which reads as a bug. Below a second the trim is real but
-        not sayable at this precision, so the clause is left off.
-        """
-        return self.trimmed and self.cut >= 1.0
