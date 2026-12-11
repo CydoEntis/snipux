@@ -144,6 +144,7 @@ class CapturedSnips:
         # to close, and `rendered_image()` hands back a QImage backed by
         # buffers it owns.
         page = ReviewWindow(image.copy(), saved_path=path)
+        page.start_as_capture()
         if unsaved:
             page.mark_unsaved()
         self._editors.show_page(page)

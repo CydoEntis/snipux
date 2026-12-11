@@ -34,6 +34,11 @@ class _Slider(QSlider):
         event.accept()
 
 
+def accent_slider() -> QSlider:
+    """The slider every pop-up in the image editor has."""
+    return _Slider()
+
+
 class SizeRow(QWidget):
     valueChanged = Signal(int)
 

@@ -88,10 +88,10 @@ class TestStatusAndPath:
         assert foreign not in displayed
 
     def test_show_in_folder_is_disabled_until_there_is_a_file(self, tmp_path):
-        assert not ReviewWindow(make_image()).footer_bar.folder_button.isEnabled()
+        assert not ReviewWindow(make_image()).footer_bar.folder_action.isEnabled()
         assert ReviewWindow(
             make_image(), saved_path=tmp_path / "shot.png"
-        ).footer_bar.folder_button.isEnabled()
+        ).footer_bar.folder_action.isEnabled()
 
 
 class TestZoomCluster:
@@ -209,7 +209,7 @@ class TestAnnotateMode:
             shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
         )
 
-        assert "Edited" in window.status.label.text()
+        assert "Unsaved changes" in window.status.label.text()
 
     def test_undo_and_redo_run_through_the_shared_store(self):
         window = ReviewWindow(make_image())

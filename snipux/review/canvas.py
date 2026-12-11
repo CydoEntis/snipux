@@ -12,6 +12,8 @@ from ..marks import MarkStore, ToolStyles
 
 
 class ImageCanvas(PictureCanvas):
+    flat_ground = "#0b0c0e"
+
     def __init__(
         self,
         image: QImage,

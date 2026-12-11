@@ -21,6 +21,7 @@ class ScreenshotsPage(Page):
         tr("Wait before taking the snip"),
         tr("Start with your last region"),
         tr("Capture mode label"),
+        tr("Add a backdrop to every new capture"),
         tr("Finish with copy, save or both"),
         tr("Shutter sound"),
         tr("Screenshot folder"),
@@ -93,8 +94,17 @@ class ScreenshotsPage(Page):
         self.bind(self.shutter_sound, "shutter_sound")
         return kit.Card(
             self.finish_row, self._build_last_region(), self._build_mode_badge(),
-            self.shutter_sound,
+            self._build_backdrop_always(), self.shutter_sound,
         )
+
+    def _build_backdrop_always(self) -> kit.ToggleRow:
+        self.backdrop_always = kit.ToggleRow(
+            tr("Add a backdrop to every new capture"),
+            tr("A capture that opens in the editor starts on the backdrop you used last."),
+            setup_desktop.load_backdrop_always(self.config_dir),
+        )
+        self.bind(self.backdrop_always, "backdrop_always")
+        return self.backdrop_always
 
     def _build_mode_badge(self) -> kit.SettingRow:
         self.mode_badge = kit.Segmented(

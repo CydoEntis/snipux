@@ -69,12 +69,12 @@ class TestExport:
         window._store.add(
             shapes.Pen(colour=QColor("#fff"), stroke_width=4, points=[QPointF(1, 1)])
         )
-        assert "Edited" in window.status.label.text()
+        assert "Unsaved" in window.status.label.text()
 
         window.save_as(tmp_path / "shot.png")
 
         assert "Saved" in window.status.label.text()
-        assert window.footer_bar.folder_button.isEnabled()
+        assert window.footer_bar.folder_action.isEnabled()
 
     def test_copy_clears_the_dirty_state(self):
         window = ReviewWindow(make_image(64, 64))
@@ -84,7 +84,7 @@ class TestExport:
 
         window.copy()
 
-        assert "Edited" not in window.status.label.text()
+        assert "Unsaved" not in window.status.label.text()
 
     def test_the_export_carries_the_ink(self, tmp_path):
         # Marks are already in image coordinates, so the export needs no
@@ -112,7 +112,7 @@ class TestExport:
         )
         window = ReviewWindow(make_image())
 
-        window.footer_bar.save_as_button.click()
+        window.footer_bar.save_as_action.trigger()
 
         assert chosen.is_file()
 
@@ -353,8 +353,8 @@ class TestTheImageEditorOnItsOwn:
         for button in (
             window.footer_bar.copy_button,
             window.footer_bar.save_button,
-            window.footer_bar.save_as_button,
-            window.footer_bar.folder_button,
+            window.footer_bar.save_as_action,
+            window.footer_bar.folder_action,
         ):
             assert not button.isEnabled()
 
@@ -380,7 +380,7 @@ class TestTheImageEditorOnItsOwn:
         assert window._pages.currentWidget() is window._canvas
         assert window.title_label.text() == "shared.png"
         assert window.footer_bar.copy_button.isEnabled()
-        assert window.footer_bar.folder_button.isEnabled()
+        assert window.footer_bar.folder_action.isEnabled()
 
     def test_a_hovering_file_lights_the_drop_zone(self, tmp_path):
         window = ReviewWindow()
