@@ -1,50 +1,30 @@
-"""`snipux --update`: install the newest Snipux over this one.
-
-The command it runs is exactly what the README documents -- it is not a
-second update mechanism, it is the same one with something memorable in front
-of it, so nobody has to keep a seventy-character URL where they can find it
-again.
-"""
+"""`snipux --update`: the tray's Update item, from a terminal."""
 
 from __future__ import annotations
 
 import os
-import subprocess
 import sys
 from pathlib import Path
 
 from snipux import __version__, platform, updates
 from snipux.platform import package
 
-UPDATE_TARGET = package.UPDATE_TARGET
 
-
-def run_update(runner=None, *, opener=None, temp_dir: Path | None = None) -> int:
+def run_update(*, opener=None, temp_dir: Path | None = None) -> int:
     """Update the way this build is updated: an AppImage in a folder it can
-    write to replaces itself, the same way the tray's Update item does, any
-    other standalone build is told how, a source folder is told to pull,
-    and the rest is pip's or pipx's.
+    write to replaces itself, and anything else is told how.
 
-    `runner` is the subprocess call, injected so the tests can assert on
-    the command without this actually reaching the network or the
-    filesystem; `opener` and `temp_dir` are the same for the AppImage
-    route's two requests and its download folder.
+    `opener` and `temp_dir` are the AppImage route's two requests and its
+    download folder, injected so a test reaches neither the network nor the
+    real temp directory.
     """
     if platform.is_linux() and platform.current.update_asset_name(__version__):
         return _update_appimage(opener, temp_dir)
     if getattr(sys, "frozen", False):
-        # `sys.executable` is snipux.exe rather than an interpreter here, so
-        # `-m pip` would fail with something unreadable.
-        print(
-            "This is a standalone build, which pip cannot update. "
-            f"{_how_to_replace_this_build()}"
-        )
+        print(f"This build cannot update itself. {_how_to_replace_this_build()}")
         return 1
-    command = package.upgrade_command()
-    if command is None:
-        print(package.source_hint())
-        return 1
-    return _update_package(command, runner if runner is not None else subprocess.call)
+    print(package.manual_update_hint())
+    return 1
 
 
 def _how_to_replace_this_build() -> str:
@@ -71,30 +51,6 @@ def _how_to_replace_this_build() -> str:
     )
 
 
-def _update_package(command: list[str], run) -> int:
-    """The same command the tray's Update runs (`package.upgrade_command`),
-    with pip's own output left on the terminal to read.
-
-    It also moves someone installed from the old GitHub archive URL onto the
-    PyPI package: same distribution name, so pip replaces it in place.
-    """
-    print(f"Updating {UPDATE_TARGET} from PyPI")
-    try:
-        code = run(command)
-    except OSError as exc:
-        # No pip or pipx, or an interpreter that cannot be re-executed.
-        print(f"Could not run {'pipx' if package.is_pipx() else 'pip'}: {exc}")
-        return 1
-    if code != 0:
-        print("Update failed -- nothing was changed.")
-        return code
-    print(
-        "Updated. Quit Snipux from the tray and press your capture shortcut "
-        "to start the new version."
-    )
-    return 0
-
-
 class _CannotUpdate(Exception):
     """Why an AppImage was not updated, in the user's words."""
 
@@ -107,8 +63,7 @@ def _update_appimage(opener=None, temp_dir: Path | None = None) -> int:
 
     It does not restart the snipux that is running. That one is a
     different process, it may be in the middle of a recording, and nothing
-    in its protocol asks it to quit -- so this says to restart it, exactly
-    as the pip route does.
+    in its protocol asks it to quit -- so this says to restart it.
     """
     try:
         release = _newest_release(opener)

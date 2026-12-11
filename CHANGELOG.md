@@ -5,6 +5,14 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- **Snipux is leaving pip.** This is the last version published there. If you
+  installed it with pip, pipx or uv, switch to the installer on Windows or the
+  AppImage on Linux; your settings carry over.
+- The one-line install commands now download the installer or the AppImage.
+  Neither needs Python, and both update from the tray.
+
 ## 1.11.0 — 2026-12-11
 
 ### Changed

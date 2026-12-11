@@ -131,3 +131,12 @@ def save_tray_toggles(values: dict, config_dir: Path | None = None) -> bool:
     return store.write(
         "tray_toggles", {**kept, **{k: bool(v) for k, v in values.items()}}, config_dir
     )
+
+
+def load_pip_notice_shown(config_dir: Path | None = None) -> bool:
+    """Whether a pip install has been told to switch to the installer."""
+    return store.read(config_dir).get("pip_notice_shown") is True
+
+
+def save_pip_notice_shown(shown: bool, config_dir: Path | None = None) -> bool:
+    return store.write("pip_notice_shown", bool(shown), config_dir)
