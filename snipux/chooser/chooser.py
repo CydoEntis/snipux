@@ -1,95 +1,94 @@
-"""The chooser: the row, its hint and its tab as one surface."""
+"""The chooser: the top bar, its dropdown and who has the letter keys."""
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QRectF, QSizeF, Qt, pyqtSignal
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPoint, QRectF, QSizeF, Qt, Signal
+from PySide6.QtWidgets import QWidget
 
 from snipux.design import tokens
-from snipux.flowbars import MenuReopenGuard
+from snipux.i18n import tr
+from snipux.rail import MenuHost, motion
 
+from . import placement
+from .capturemenu import CaptureMenu
 from .choices import Choices
 from .destinations import is_destination
-from .menu import _Menu
-from .modes import RowSpec, mode_rows
-from .pieces import Pieces
+from .modes import mode_for_key
 
+from .tab import ChooserTab
+from .topbar import ChooserRow
+
+
+_KIND_KEYS = {"S": "stills", "R": "record"}
+
+
+_SHORTCUT_MODIFIERS = (
+    Qt.KeyboardModifier.ControlModifier
+    | Qt.KeyboardModifier.AltModifier
+    | Qt.KeyboardModifier.MetaModifier
+)
 
 class Chooser(QWidget):
-    """The whole surface and its phases.
+    """The top bar and its phases.
 
-    Two phases. **choosing**: the row and its hint pill. **collapsed**: the
-    tab, once a selection exists. `OverlayWindow` moves between them
+    The bar stays up for as long as the host has it up (`set_screen` until
+    `hide_all`); the phase says whose the letter keys are. **choosing**: the
+    bar's, with nothing selected or its menu asked for. **collapsed**: the
+    rail's, once a selection exists. `OverlayWindow` moves between them
     (`collapse`, `reopen`), because only it knows when a selection exists;
     picking a mode never changes the phase, because picking a mode does not
     arm it.
 
     Everything positions against `set_screen`'s rect, the monitor the
     overlay hands over -- never the virtual desktop, which on a staggered
-    desk puts the row in a gap between screens.
+    desk puts the bar in a gap between screens.
+
+    The dropdown needs a parent to open in. It goes through the parent's
+    `popups`, so one menu is open at a time.
     """
 
-    modeChosen = pyqtSignal(str)
-    fireImmediately = pyqtSignal(str)
-    cancelled = pyqtSignal()
-    kindChanged = pyqtSignal(str)
-    afterChanged = pyqtSignal(str)
-    delayChanged = pyqtSignal(str)
-    reuseLastRegionChanged = pyqtSignal(bool)
-    hideSensitiveChanged = pyqtSignal(bool)
-    # The record side's equivalent: whether the pointer is filmed.
-    recordCursorChanged = pyqtSignal(bool)
+    modeChosen = Signal(str)
+    fireImmediately = Signal(str)
+    cancelled = Signal()
+    kindChanged = Signal(str)
+    afterChanged = Signal(str)
+    delayChanged = Signal(str)
+    reuseLastRegionChanged = Signal(bool)
+    hideSensitiveChanged = Signal(bool)
+    # A side of the switch was asked for. It flips this chooser's own kind
+    # unless a host takes it over (`hand_kind_picks_to`).
+    kindPicked = Signal(str)
 
     def __init__(self, parent=None, *, screen_rect: QRectF | None = None, origin=None):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-
         self._choices = Choices()
         self._phase = "choosing"
-        self._menu: _Menu | None = None
-        # See MenuReopenGuard: without it, clicking the chip to close
-        # this menu reopens it, because the press that dismissed the
-        # popup reaches the chip only once the popup has gone.
-        self._menu_guard = MenuReopenGuard()
-        # The control whose explanation the hint pill is borrowed for.
-        self._explaining: QWidget | None = None
-
-        self._pieces = Pieces(parent)
-        self.row = self._pieces.row
-        self.hint = self._pieces.hint
-        self.tab = self._pieces.tab
-        self._listen()
-
+        self._menu: CaptureMenu | None = None
+        self._popups = getattr(parent, "popups", None)
+        if self._popups is None and parent is not None:
+            self._popups = MenuHost(parent)
+        self.row = ChooserRow(parent)
+        self.tab = ChooserTab(parent)
+        self.tab.clicked.connect(self.reopen)
+        self.row.kind_switch.picked.connect(self.kindPicked)
+        self.kindPicked.connect(self.set_kind)
+        self.row.area.clicked.connect(self._toggle_menu)
+        self.row.hide_button.clicked.connect(self._on_hide_button_clicked)
+        self.row.close_button.clicked.connect(self._on_close_clicked)
         self._screen_rect = screen_rect
         self._origin = origin or QPoint(0, 0)
+        self._keep_clear: tuple[QRectF, QRectF] = (QRectF(), QRectF())
+        self._shown = screen_rect is not None
         self._refresh()
-
-    def _listen(self) -> None:
-        row = self.row
-        row.stills.picked.connect(self.set_kind)
-        row.record.picked.connect(self.set_kind)
-        row.mode_chip.clicked.connect(self._toggle_menu)
-        row.destination.clicked.connect(self.cycle_after)
-        row.hide_flag.toggled.connect(self._on_hide_toggled)
-        row.cursor_flag.toggled.connect(self._on_cursor_toggled)
-        row.delay_flag.clicked.connect(self.cycle_delay)
-        self.tab.clicked.connect(self.reopen)
-        for control in (
-            row.stills, row.record, row.destination,
-            row.hide_flag, row.cursor_flag, row.delay_flag,
-        ):
-            control.hovered.connect(self._on_control_hovered)
-            control.explained_by_pill = True
-        # The pill under the row is already naming this one's mode.
-        row.mode_chip.explained_by_pill = True
 
     # -- state -----------------------------------------------------------
 
     @property
     def record_cursor(self) -> bool:
         """Whether the pointer will be filmed."""
-        return self.row.cursor_flag.is_armed()
+        return self._choices.record_cursor
 
     @property
     def mode(self) -> str:
@@ -119,22 +118,29 @@ class Chooser(QWidget):
 
     @property
     def hide_sensitive(self) -> bool:
-        return self.row.hide_flag.is_armed()
+        return self._choices.hide_sensitive
 
     @property
     def hide_sensitive_available(self) -> bool:
-        return self.row.hide_flag.is_available()
+        return self._choices.hide_sensitive_reason is None
+
+    @property
+    def menu(self) -> CaptureMenu | None:
+        """The capture dropdown while it is open."""
+        if self._popups is None or self._menu is None:
+            return None
+        return self._menu if self._popups.current is self._menu else None
 
     def set_mode(self, mode: str, *, announce: bool = True) -> None:
         """Adopt `mode`, and by default announce it. Never arms it.
 
         Announcing is how the overlay hears a pick: `fireImmediately` for a
         mode with nothing left to aim at, `modeChosen` for the rest. Neither
-        collapses the row. It stays up until the user drags or clicks a
+        collapses the bar. It stays up until the user drags or clicks a
         window, and the overlay collapses it once a selection exists.
 
-        `announce=False` adopts a value another surface already acted on --
-        the floating bar's mode popover -- without sending it straight back.
+        `announce=False` adopts a value another surface already acted on
+        without sending it straight back.
 
         A pick onto or off Last region is also `reuseLastRegionChanged`,
         because that is what the next snip opens on (`set_reuse_last_region`).
@@ -164,7 +170,6 @@ class Chooser(QWidget):
         decide the answer instead of inheriting whatever is open.
         """
         self._choices.browser_available = bool(available)
-        self._refresh()
 
     def set_active_window_available(
         self, available: bool, reason: str = tokens.ACTIVE_WINDOW_UNAVAILABLE
@@ -174,18 +179,15 @@ class Chooser(QWidget):
         a focused window at all, or it can and found nothing.
         """
         self._choices.active_window_reason = None if available else reason
-        self._refresh()
 
     def set_scroll_available(self, available: bool, reason: str = "") -> None:
         """Say whether a scrolling screenshot can be taken here, or why not."""
         self._choices.scroll_reason = None if available else reason
-        self._refresh()
 
     def set_monitor_count(self, count: int) -> None:
         """Say how many monitors the host window covers, which decides
-        whether a monitor mode fires on the pick and what the hint says."""
+        whether a monitor mode fires on the pick."""
         self._choices.monitor_count = max(1, int(count))
-        self._refresh()
 
     def set_last_region(
         self, size: QSizeF | None, reason: str = tokens.LAST_REGION_NONE
@@ -205,9 +207,9 @@ class Chooser(QWidget):
         """Seed whether this snip opens on Last region. Never emits.
 
         The stored preference predates Last region being a mode: it was a
-        toggle on the row meaning "open on the last region". Picking the mode
-        is that same choice now, so someone who had it on still opens on
-        their region, and picking another mode turns it off.
+        toggle meaning "open on the last region". Picking the mode is that
+        same choice now, so someone who had it on still opens on their
+        region, and picking another mode turns it off.
 
         Stills only, as the toggle was: opening a recording on a rectangle
         would arm the recording. Seed the kind and `set_last_region` first;
@@ -221,41 +223,20 @@ class Chooser(QWidget):
 
     def set_hide_sensitive(self, on: bool) -> None:
         """Seed Hide sensitive from stored config. Never emits."""
-        self.row.hide_flag.set_armed(on)
-        self._refresh()
-
-    def set_record_cursor(self, on: bool) -> None:
-        """Seed the pointer flag from stored config. Never emits -- the
-        same split every other control here keeps between being told and
-        being clicked."""
-        self.row.cursor_flag.set_armed(on)
-        self._refresh()
-
-    def set_record_cursor_available(self, available: bool, reason: str = "") -> None:
-        """Say whether this platform can honour the flag at all. Greyed
-        with a reason rather than hidden, for the same reason Hide
-        sensitive is: a control that silently does nothing reads as the app
-        being broken, where a greyed one with a sentence reads as a
-        limit."""
-        self.row.cursor_flag.set_unavailable_reason(reason)
-        self.row.cursor_flag.set_available(available)
-        self._refresh()
+        self._choices.hide_sensitive = bool(on)
+        self._sync_hide_button()
 
     def set_hide_sensitive_available(self, available: bool, reason: str = "") -> None:
         """Say whether this machine can read text out of a capture. Greyed
         with a reason rather than hidden, so a missing feature is not taken
         for a broken one."""
-        self.row.hide_flag.set_unavailable_reason(reason)
-        self.row.hide_flag.set_available(available)
-        self._refresh()
+        self._choices.hide_sensitive_reason = None if available else reason
+        self._sync_hide_button()
 
-    def _on_hide_toggled(self, on: bool) -> None:
-        self._refresh()
-        self.hideSensitiveChanged.emit(on)
-
-    def _on_cursor_toggled(self, on: bool) -> None:
-        self._refresh()
-        self.recordCursorChanged.emit(on)
+    def set_record_cursor(self, on: bool) -> None:
+        """Seed whether the pointer is filmed. The record rail has the
+        switch."""
+        self._choices.record_cursor = bool(on)
 
     def set_record_after_default(self, after: str) -> None:
         """Seed what the record side opens on, from Settings. Applied on the
@@ -265,45 +246,26 @@ class Chooser(QWidget):
         self._choices.record_after_default = after
         if self.kind == "record":
             self._choices.after = after
-            self._refresh()
 
     def set_after(self, after: str) -> None:
-        """Adopt `after` as this snip's destination.
-
-        Emits `afterChanged` on a real change only, which is what
-        `OverlayWindow` persists from; seeding with the stored value is then
-        never mistaken for the user choosing something.
-        """
+        """Adopt `after` as this snip's destination. Emits `afterChanged` on
+        a real change only."""
         if after == self.after:
             return
         self._choices.after = after
-        self._refresh()
         self.afterChanged.emit(after)
-
-    def cycle_after(self) -> None:
-        """The destination icon's click: the next of this side's
-        destinations, wrapping."""
-        self.set_after(self._choices.next_after())
 
     def set_delay(self, delay: str) -> None:
         """Adopt `delay` as the countdown before this snip's grab.
 
         Emits `delayChanged` on a real change only. Without the signal the
-        row's delay was a value nothing downstream ever read: the overlay
-        kept its own copy, fed only by the floating bar's popover, so a
-        delay picked here showed as set and the capture happened at once
-        anyway (#73). The guard is what lets the overlay seed this back
-        from the popover without the change bouncing between the two.
+        delay was a value nothing downstream ever read (#73). The guard is
+        what lets the overlay seed this back without the change bouncing
+        between the two.
         """
-        if delay not in tokens.DELAYS or delay == self.delay:
-            return
-        self._choices.delay = delay
-        self._refresh()
-        self.delayChanged.emit(delay)
-
-    def cycle_delay(self) -> None:
-        """Delay's click: the next of `tokens.DELAYS`, wrapping to none."""
-        self.set_delay(self._choices.next_delay())
+        if self._choices.set_delay(delay):
+            self._refresh()
+            self.delayChanged.emit(delay)
 
     def set_kind(self, kind: str) -> None:
         """Stills or record. Only `kind` changes, unless the current mode or
@@ -317,24 +279,41 @@ class Chooser(QWidget):
         snip on the release of the drag. Reported as "sometimes it just
         instant captures when i drag the region".
 
-        Emits `kindChanged` on every real flip, which is what persists it.
+        Emits `kindChanged` on every real flip, and `delayChanged` first
+        when the flip changes the delay: the record side has none.
         """
         if kind not in ("stills", "record") or kind == self.kind:
             return
+        self._close_menu()
+        delay = self.delay
         self._choices.flip_to(kind)
         self._refresh()
+        if self.delay != delay:
+            self.delayChanged.emit(self.delay)
         self.kindChanged.emit(kind)
 
+    def hand_kind_picks_to(self, slot) -> None:
+        """A host with a selection to keep decides what a pick does."""
+        self.kindPicked.disconnect(self.set_kind)
+        self.kindPicked.connect(slot)
+
     def collapse(self) -> None:
-        """Down to the tab. The overlay's call, once a selection exists."""
+        """The letters are the rail's. The overlay's call, once a selection
+        exists."""
         self._close_menu()
         self._phase = "collapsed"
         self._layout()
 
     def reopen(self) -> None:
-        """Back to the row, with every choice as it was."""
+        """The letters are the bar's again, with every choice as it was."""
         self._phase = "choosing"
         self._layout()
+
+    def open_menu(self) -> None:
+        """The dropdown from the keyboard, over a selection."""
+        self.reopen()
+        if self.menu is None:
+            self._toggle_menu()
 
     # -- keyboard --------------------------------------------------------
 
@@ -343,113 +322,134 @@ class Chooser(QWidget):
     ) -> bool:
         """Returns True if the key was the chooser's.
 
-        The mode letters, Shift+R for Last region, Space to reopen the row
-        from the tab, and Escape -- which closes the menu when one is open
+        S and R for the switch, the mode letters, Space to open the dropdown
+        over a selection, and Escape -- which closes the menu when one is open
         and otherwise cancels the snip.
         """
         if key == Qt.Key.Key_Escape:
-            if self._close_menu():
-                return True
-            self.cancelled.emit()
+            if not self._close_menu():
+                self.cancelled.emit()
             return True
         if key == Qt.Key.Key_Space and self._phase == "collapsed":
-            self.reopen()
+            self.open_menu()
             return True
-        letter = (text or "").upper()
-        if letter == "R" and bool(modifiers & Qt.KeyboardModifier.ShiftModifier):
-            self._close_menu()
-            self.set_mode(tokens.LAST_REGION_MODE)
-            return True
-        mode = tokens.MODE_KEYS.get(letter)
-        if mode is not None:
-            self._close_menu()
-            self.set_mode(mode)
-            return True
-        return False
-
-    # -- the mode menu ---------------------------------------------------
-
-    def _mode_rows(self) -> tuple[list[RowSpec], RowSpec]:
-        return mode_rows(self._choices)
-
-    def _toggle_menu(self) -> None:
-        if self._close_menu():
-            return
-        if self._menu_guard.blocks_reopen(self.row.mode_chip):
-            return
-        rows, last_region = self._mode_rows()
-        menu = _Menu(rows, last_region, self.mode, self.row)
-        # The press that closes the menu does nothing else, as in the spec:
-        # replayed, a click on the chip would reopen the menu it just closed,
-        # and a press on the frame would start a drag nobody meant.
-        menu.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay, True)
-        menu.picked.connect(self._on_picked)
-        menu.closed.connect(self._on_menu_closed)
-        self._menu = menu
-        chip = self.row.mode_chip
-        chip.set_open(True)
-        menu.move(chip.mapToGlobal(QPoint(0, chip.height() + tokens.BarMetric.MENU_OFFSET)))
-        menu.show()
-
-    def _on_picked(self, value: str) -> None:
-        self._close_menu()
-        self.set_mode(value)
-
-    def _on_menu_closed(self) -> None:
-        # A popup also closes itself -- a click elsewhere, Escape -- and the
-        # chip has to stop showing it as open when it does. When that click
-        # was on the chip, the press is still on its way here, which is what
-        # the guard is for.
-        self._menu = None
-        self._menu_guard.note_closed()
-        self.row.mode_chip.set_open(False)
-
-    def _close_menu(self) -> bool:
-        if self._menu is None:
+        # Ctrl, Alt or Meta is a shortcut for something else (Ctrl+C copies),
+        # never a mode letter.
+        if modifiers & _SHORTCUT_MODIFIERS:
             return False
-        menu, self._menu = self._menu, None
-        menu.close()
-        self.row.mode_chip.set_open(False)
+        letter = (text or "").upper()
+        shifted = bool(modifiers & Qt.KeyboardModifier.ShiftModifier)
+        if not shifted and letter in _KIND_KEYS:
+            self._close_menu()
+            self.kindPicked.emit(_KIND_KEYS[letter])
+            return True
+        mode = mode_for_key(letter, shifted)
+        if mode is None:
+            return False
+        self._close_menu()
+        self.set_mode(mode)
         return True
 
-    # -- what the row shows ----------------------------------------------
+    # -- the dropdown ----------------------------------------------------
 
-    def _on_control_hovered(self, control: QWidget, hovered: bool) -> None:
-        """Borrow the hint pill to say what a control does.
+    def _toggle_menu(self) -> None:
+        if self._close_menu() or self._popups is None:
+            return
+        if self._menu is not None:
+            self._menu.deleteLater()
+        menu = CaptureMenu(self._choices)
+        menu.modePicked.connect(self._on_mode_picked)
+        self._menu = menu
+        self._popups.open(menu, self.row.area, side="down", align="center")
 
-        The pill is the row's one line of prose, and the mode's next step
-        is not urgent while the pointer is on something else. It speaks
-        instead of Qt's tooltip (`_Surface.explained_by_pill`).
-        """
-        if hovered:
-            self._explaining = control
-        elif self._explaining is control:
-            self._explaining = None
-        self._refresh()
+    def close_menu(self) -> bool:
+        """Close the dropdown, and say whether it was open."""
+        return self._close_menu()
+
+    def _close_menu(self) -> bool:
+        return self.menu is not None and self._popups.close()
+
+    def _on_mode_picked(self, mode: str) -> None:
+        self._close_menu()
+        self.set_mode(mode)
+
+    def _on_hide_toggled(self, on: bool) -> None:
+        self._choices.hide_sensitive = on
+        self._sync_hide_button()
+        self.hideSensitiveChanged.emit(on)
+
+    def _on_hide_button_clicked(self) -> None:
+        self._on_hide_toggled(not self._choices.hide_sensitive)
+
+    def _sync_hide_button(self) -> None:
+        choices = self._choices
+        # A recording cannot black anything out yet, so the button says so.
+        reason = choices.hide_sensitive_reason
+        if choices.kind == "record":
+            reason = tr("Screenshots only")
+        self.row.show_hide_sensitive(
+            choices.hide_sensitive, tokens.HIDE_SENSITIVE_HINT[choices.hide_sensitive], reason,
+        )
+
+    def _on_close_clicked(self) -> None:
+        self.cancelled.emit()
+
+    # -- what the bar shows, and where -----------------------------------
 
     def _refresh(self) -> None:
-        self._pieces.show(self._choices, self._explaining)
+        choices = self._choices
+        self.row.show_choices(choices.kind, choices.glyph, choices.mode, choices.delay)
+        self._sync_hide_button()
+        self.tab.set_text(tokens.mode_label(choices.mode))
         self._layout()
 
-    # -- geometry --------------------------------------------------------
-
-    def set_screen(self, screen_rect: QRectF, origin: QPoint) -> None:
-        """`screen_rect` is the monitor to hang from, in absolute logical
-        coordinates, already less whatever the desktop reserves on it;
+    def set_screen(
+        self, screen_rect: QRectF, origin: QPoint,
+        selection: QRectF | None = None, rail: QRectF | None = None,
+    ) -> None:
+        """Show the bar on `screen_rect`, the monitor to be on, in absolute
+        logical coordinates, already less whatever the desktop reserves on it;
         `origin` is the host window's top-left in the same space. A negative
         origin is ordinary -- a monitor left of or above the primary.
+
+        `selection` and `rail`, in the host's own coordinates, are what the
+        bar should not cover.
         """
         self._screen_rect, self._origin = QRectF(screen_rect), QPoint(origin)
+        self._keep_clear = (selection or QRectF(), rail or QRectF())
+        self._shown = True
         self._layout()
 
     def _layout(self) -> None:
-        if self._screen_rect is None:
+        if self._screen_rect is None or not self._shown:
             return
         # Window-local logical: the monitor's absolute rect less the host
         # window's absolute origin.
         local = self._screen_rect.translated(-self._origin.x(), -self._origin.y())
-        self._pieces.place(local, choosing=self._phase == "choosing")
+        if self._phase == "collapsed":
+            self.row.hide()
+            self._place_tab(local)
+            return
+        self.tab.hide()
+        position = placement.top_left(local, self.row.size(), *self._keep_clear)
+        arriving = self.row.isHidden()
+        if position.y() != self.row.y():
+            # To the other edge: a menu would be left behind.
+            self._close_menu()
+        self.row.move(position)
+        self.row.show()
+        if arriving:
+            self.row.raise_()
+            motion.appear(self.row, motion.DROP)
+
+    def _place_tab(self, local: QRectF) -> None:
+        position = placement.top_left(local, self.tab.size(), *self._keep_clear)
+        self.tab.move(position)
+        self.tab.show()
+        self.tab.raise_()
 
     def hide_all(self) -> None:
         self._close_menu()
-        self._pieces.hide()
+        self._shown = False
+        self.row.hide()
+        self.tab.hide()

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen
 
 from ...design import tokens
 from ...winchrome import mono_font
@@ -13,6 +13,7 @@ from .cuts import RailCuts
 from .film import Film
 from .lane import MarkLane
 from .layout import RailLayout
+from .stretches import RailStretches, label_font, label_text
 
 _M = tokens.PlayerMetric
 _C = tokens.PlayerColor
@@ -178,6 +179,36 @@ def _restore_button(painter: QPainter, rect: QRectF) -> None:
     cross = rect.adjusted(5, 5, -5, -5)
     painter.drawLine(cross.topLeft(), cross.bottomRight())
     painter.drawLine(cross.topRight(), cross.bottomLeft())
+
+
+def stretches(painter: QPainter, layout: RailLayout, of: RailStretches) -> None:
+    """A tinted band over each stretch played faster, edged, with its speed
+    on a label at the bottom."""
+    if of.pending is not None:
+        left, right = sorted((of.pending, layout.state.position))
+        painter.fillRect(of.rect(left, right), rgba(_C.SPEED_BAND, 0.16))
+        _speed_edge(painter, of.rect(of.pending, of.pending).left(), layout)
+    for stretch in layout.state.stretches:
+        rect = of.rect(stretch.start, stretch.end)
+        painter.fillRect(rect, rgba(_C.SPEED_BAND, 0.16))
+        for x in (rect.left(), rect.right()):
+            _speed_edge(painter, x, layout)
+        _speed_label(painter, of.label_rect(stretch), label_text(stretch))
+
+
+def _speed_edge(painter: QPainter, x: float, layout: RailLayout) -> None:
+    painter.fillRect(
+        QRectF(x - 1, _M.RULER_H, 2, layout.bottom - _M.RULER_H), QColor(_C.SPEED)
+    )
+
+
+def _speed_label(painter: QPainter, rect: QRectF, text: str) -> None:
+    path = QPainterPath()
+    path.addRoundedRect(rect, 4, 4)
+    painter.fillPath(path, QColor(_C.SPEED))
+    painter.setFont(label_font())
+    painter.setPen(QColor(_C.SPEED_FG))
+    painter.drawText(rect, int(Qt.AlignmentFlag.AlignCenter), text)
 
 
 def lane(painter: QPainter, layout: RailLayout, of: MarkLane) -> None:

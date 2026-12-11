@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPointF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QMouseEvent, QPainter
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from review_support import (
     _move,
@@ -211,118 +211,6 @@ class TestTextTool:
 
         assert target.exists()
         assert any(getattr(m, "text", None) == "exported" for m in window._store.marks)
-
-
-class TestCalloutInReviewWindow:
-    """Callout's own click-then-type flow (see `shapes.Callout` and
-    `ImageCanvas._start_callout_text_entry`), mirrored here from the
-    overlay's identical behaviour -- the same `FloatingBar`/`MarkStore`
-    this window shares with it, per the module docstring's "not a second
-    editor."
-    """
-
-    def _editing(self) -> ReviewWindow:
-        window = ReviewWindow(make_image(600, 400))
-        window.resize(1020, 700)
-        window._canvas.resize(1020, 600)
-        window._set_annotating(True)
-        window._canvas.set_tool("callout")
-        return window
-
-    def test_the_drag_alone_commits_nothing_and_opens_the_editor(self):
-        window = self._editing()
-        canvas = window._canvas
-
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-
-        assert len(window._store) == 0
-        assert canvas.labels.editor.field is not None
-        assert not canvas.labels.editor.field.isHidden()
-
-    def test_typing_then_finishing_commits_one_callout_mark(self):
-        window = self._editing()
-        canvas = window._canvas
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-
-        canvas.labels.editor.field.setText("hello")
-        canvas.labels.editor.commit()
-
-        assert len(window._store) == 1
-        mark = window._store.marks[0]
-        assert isinstance(mark, shapes.Callout)
-        assert mark.text == "hello"
-
-    def test_committing_with_nothing_typed_still_keeps_the_body_and_tail(self):
-        window = self._editing()
-        canvas = window._canvas
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-
-        canvas.labels.editor.commit()
-
-        assert len(window._store) == 1
-        assert window._store.marks[0].text == ""
-
-    def test_one_undo_removes_the_whole_mark(self):
-        window = self._editing()
-        canvas = window._canvas
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-        canvas.labels.editor.field.setText("hello")
-        canvas.labels.editor.commit()
-        assert len(window._store) == 1
-
-        window._store.undo()
-
-        assert len(window._store) == 0
-
-    def test_drawing_then_painting_does_not_raise(self):
-        # Same crash class TestEveryToolSurvivesAPaint guards against, for
-        # both the pending (no mark yet) and the committed callout.
-        window = self._editing()
-        canvas = window._canvas
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-
-        canvas.grab()  # while the field is open and nothing is committed yet
-
-        canvas.labels.editor.field.setText("hi")
-        canvas.labels.editor.commit()
-        canvas.grab()  # and again once it is a real mark
-
-        assert len(window._store) == 1
-
-    def test_its_body_is_painted_while_its_text_is_typed(self):
-        window = self._editing()
-        canvas = window._canvas
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-        canvas.labels.editor.field.hide()  # it lies over the body
-
-        pending = canvas.grab().toImage()
-        canvas.labels.pending_callout = None
-
-        assert canvas.grab().toImage() != pending
-
-    def test_escape_with_nothing_typed_keeps_it(self):
-        window = self._editing()
-        canvas = window._canvas
-        canvas.mousePressEvent(_press(canvas, 400, 300))
-        canvas.mouseMoveEvent(_move(canvas, 500, 380))
-        canvas.mouseReleaseEvent(_release(canvas, 500, 380))
-
-        canvas.labels.abandon()
-
-        assert [type(mark) for mark in window._store.marks] == [shapes.Callout]
-        assert canvas.labels.pending_callout is None
 
 
 class TestEraserReachesEveryMark:

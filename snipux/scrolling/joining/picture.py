@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 # A painter cannot address rows past 32767 and JPEG stops at 65535, so the
 # picture ends while everything snipux can do with it still works.
@@ -48,10 +48,10 @@ class TallPicture:
         if whole.isNull():
             return whole
         target = whole.bits()
-        target.setsize(whole.sizeInBytes())
+        target = target[:whole.sizeInBytes()]
         filled = 0
         for strip in [*self._strips, _cut(last, self._last_from, last.height())]:
-            part = strip.constBits().asstring(strip.sizeInBytes())
+            part = strip.constBits()[:strip.sizeInBytes()].tobytes()
             part = part[: whole.sizeInBytes() - filled]
             target[filled : filled + len(part)] = part
             filled += len(part)

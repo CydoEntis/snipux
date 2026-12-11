@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 
-from PyQt6.QtCore import QObject, QVariantAnimation, pyqtSignal
+from PySide6.QtCore import QObject, QVariantAnimation, Signal
 
 _MS = 1100
 _SWINGS = 2.5
@@ -13,7 +13,7 @@ _SWINGS = 2.5
 class Sway(QObject):
     """Swings out and dies down to nothing."""
 
-    swung = pyqtSignal(float)       # degrees
+    swung = Signal(float)       # degrees
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)

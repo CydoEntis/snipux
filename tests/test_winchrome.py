@@ -10,8 +10,8 @@ square (rather than failing to open) when the artwork can't be loaded.
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtGui import QColor, QImage, QPixmap
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtGui import QColor, QImage, QPixmap
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, winchrome
 from snipux.design import tokens
@@ -21,8 +21,8 @@ from snipux.winchrome.resize import cursor_for, edges_at
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication to construct any QWidget/QPixmap, even
-    # offscreen -- same convention as test_design.py/test_settings.py.
+    # PySide6 needs a live QApplication to construct any QWidget/QPixmap, even
+    # offscreen -- same convention as test_design.py.
     app = QApplication.instance()
     if app is None:
         app = QApplication([])
@@ -193,9 +193,9 @@ class TestFramelessWindowsCanStillBeResized:
 
     @staticmethod
     def _event(window, kind, global_x, global_y):
-        from PyQt6.QtCore import QPoint, QPointF
-        from PyQt6.QtGui import QMouseEvent
-        from PyQt6.QtCore import Qt
+        from PySide6.QtCore import QPoint, QPointF
+        from PySide6.QtGui import QMouseEvent
+        from PySide6.QtCore import Qt
 
         return QMouseEvent(
             kind,
@@ -207,7 +207,7 @@ class TestFramelessWindowsCanStillBeResized:
         )
 
     def _drag(self, window, from_xy, to_xy):
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         window._handle_edge_event(
             self._event(window, QEvent.Type.MouseButtonPress, *from_xy)
@@ -252,7 +252,7 @@ class TestFramelessWindowsCanStillBeResized:
         assert window.geometry().height() == window.minimumSize().height()
 
     def test_the_middle_of_the_window_is_not_an_edge(self):
-        from PyQt6.QtCore import QPoint
+        from PySide6.QtCore import QPoint
 
         window = self._window()
 
@@ -261,7 +261,7 @@ class TestFramelessWindowsCanStillBeResized:
         assert edges_at(window, QPoint(899, 599))
 
     def test_each_edge_gets_the_cursor_that_describes_it(self):
-        from PyQt6.QtCore import QPoint, Qt
+        from PySide6.QtCore import QPoint, Qt
 
         window = self._window()
         shape = lambda x, y: cursor_for(edges_at(window, QPoint(x, y)))
@@ -274,7 +274,7 @@ class TestFramelessWindowsCanStillBeResized:
     def test_the_title_bar_still_drags_the_window(self):
         # The resize border runs along the top of the title bar, so the
         # check that added it could easily have eaten the move gesture.
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         window = self._window()
         window.mousePressEvent(self._event(window, QEvent.Type.MouseButtonPress, 400, 120))
@@ -282,7 +282,7 @@ class TestFramelessWindowsCanStillBeResized:
         assert window._drag_origin is not None
 
     def test_the_title_bars_own_corner_resizes_rather_than_moves(self):
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         window = self._window()
         rect = window.geometry()
@@ -295,7 +295,7 @@ class TestFramelessWindowsCanStillBeResized:
     def test_an_ordinary_click_inside_the_window_is_left_alone(self):
         # The filter runs on every descendant, so swallowing a non-resize
         # event here would break every button in the window.
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         window = self._window()
         handled = window._handle_edge_event(
@@ -305,7 +305,7 @@ class TestFramelessWindowsCanStillBeResized:
         assert handled is False
 
     def test_a_maximised_window_has_no_resize_edges(self):
-        from PyQt6.QtCore import QEvent
+        from PySide6.QtCore import QEvent
 
         window = self._window()
         window.showMaximized()
@@ -330,7 +330,7 @@ class TestFramelessWindowsCanStillBeResized:
     def test_widgets_added_after_construction_are_watched_too(self):
         # Subclasses fill `body` well after __init__, so registering only
         # what exists at construction would leave the sides uncovered.
-        from PyQt6.QtWidgets import QLabel
+        from PySide6.QtWidgets import QLabel
 
         window = self._window()
         late = QLabel("added later", window.body)
@@ -476,8 +476,8 @@ class TestTheDesktopIsToldAboutTheWindow:
 
     def test_the_title_bar_asks_the_compositor_to_move_the_window(self, monkeypatch):
         # Under Wayland `move()` is ignored, so dragging the bar did nothing.
-        from PyQt6.QtCore import QEvent, QPointF, Qt
-        from PyQt6.QtGui import QMouseEvent
+        from PySide6.QtCore import QEvent, QPointF, Qt
+        from PySide6.QtGui import QMouseEvent
 
         window = self._window(monkeypatch, _FakePlatform(places_windows=False))
         window.show()

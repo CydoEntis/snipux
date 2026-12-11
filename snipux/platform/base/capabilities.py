@@ -5,6 +5,11 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QCursor
+
+from snipux.i18n import tr
+
 from .inputwatch import InputWatch
 from .sound import SoundLost, SoundSource
 
@@ -110,7 +115,16 @@ class Capabilities(ABC):
 
     def input_watch_unavailable_reason(self) -> str:
         """Why `watch_input` would answer None; empty where it would not."""
-        return "Not possible on this system"
+        return tr("Not possible on this system")
+
+    def pointer_position(self) -> QPoint:
+        """Where the pointer is, logical and virtual-desktop."""
+        return QCursor.pos()
+
+    def show_pin(self, widget, rect: QRect) -> None:
+        """Show a pin at `rect` (logical, virtual-desktop). Its own geometry
+        and flags are enough, except where the compositor has to be asked."""
+        widget.show()
 
     def can_pin(self) -> bool:
         """Whether a pin (SNX-83) can be placed at the selection's exact
@@ -137,7 +151,7 @@ class Capabilities(ABC):
         `text_recognition_unavailable_reason()`. Empty when pinning is
         available.
         """
-        return "Not supported on this platform yet"
+        return tr("Not supported on this platform yet")
 
     def records_cursor(self) -> bool:
         """Whether a recording here can be asked to include or leave out the
@@ -155,13 +169,17 @@ class Capabilities(ABC):
         """
         return False
 
+    def recording_extension(self) -> str:
+        """The kind of file a recording is saved as here, without the dot."""
+        return "mp4"
+
     def cursor_toggle_unavailable_reason(self) -> str:
         """Why `records_cursor()` is False, for the greyed control to carry
         -- the same rule as `pin_unavailable_reason()`: an option that
         cannot work says why, because a user who cannot see the reason has
         no way to tell a limit from a bug. Empty where it is available.
         """
-        return "Not supported on this platform yet"
+        return tr("Not supported on this platform yet")
 
     def follows_scrolling(self) -> bool:
         """Whether a scrolling screenshot can be taken here: the region
@@ -176,7 +194,7 @@ class Capabilities(ABC):
     def scrolling_unavailable_reason(self) -> str:
         """Why `follows_scrolling()` is False, for the greyed row to carry.
         Empty when it is available."""
-        return "Not supported on this platform yet"
+        return tr("Not supported on this platform yet")
 
     def recognizes_text(self) -> bool:
         """Whether `recognize_text` can read text out of an image here.
@@ -192,7 +210,7 @@ class Capabilities(ABC):
     def text_recognition_unavailable_reason(self) -> str:
         """Why `recognizes_text()` is False, for the greyed control to
         carry. Empty when recognition is available."""
-        return "Not supported on this platform yet"
+        return tr("Not supported on this platform yet")
 
     def recognize_text(self, image) -> list:
         """The words in `image` (a `QImage`), as a list of lines, each a

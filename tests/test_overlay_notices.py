@@ -3,10 +3,10 @@
 import os
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QLabel, QLineEdit
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLabel, QLineEdit
 
 from pathlib import Path
 import snipux.output as output_module
@@ -56,7 +56,7 @@ class TestToast:
     def test_dismiss_timer_interval_matches_tokens_toast_ms(self):
         toast = Toast()
 
-        toast.show_message("trash", "Ink cleared", QRectF(0, 0, 400, 300))
+        toast.show_message("trash", "Cleared all marks ·", QRectF(0, 0, 400, 300))
 
         assert toast._timer.interval() == tokens.Metric.TOAST_MS
         assert toast._timer.isSingleShot()
@@ -150,7 +150,7 @@ class TestOverlayWindowToasts:
         assert overlay.notices.toast.isVisible()
         assert overlay.notices.toast._text_label.text() == "Copied #3b82f6"
 
-    def test_clear_shows_the_ink_cleared_toast(self):
+    def test_clear_shows_a_toast_that_undoes_it(self):
         overlay = self._overlay()
         overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
@@ -160,7 +160,10 @@ class TestOverlayWindowToasts:
 
         assert overlay.ink.marks == ()
         assert overlay.notices.toast.isVisible()
-        assert overlay.notices.toast._text_label.text() == "Ink cleared"
+        assert overlay.notices.toast._text_label.text() == "Cleared all marks ·"
+        overlay.notices.toast.action.click()
+        assert len(overlay.ink.marks) == 1
+        assert not overlay.notices.toast.isVisible()
 
     def test_discard_shows_the_ink_discarded_toast_and_empties_the_ink_layer(self):
         overlay = self._overlay()
@@ -183,7 +186,7 @@ class TestOverlayWindowToasts:
         )
 
         overlay.ink.clear()
-        assert overlay.notices.toast._text_label.text() == "Ink cleared"
+        assert overlay.notices.toast._text_label.text() == "Cleared all marks ·"
         overlay.ink.discard()
 
         # Still the one `notices.toast` instance -- its message overwritten, not a
@@ -234,8 +237,8 @@ class TestToastExcludedFromExport:
 class TestHintHUDComposition:
     """SNX-46: the standalone `HintHUD` widget's content -- the exact hint
     line from docs/design/overlay-redesign.md's "Top hint HUD" section, with
-    key names (`Esc`, `Enter`, the tool shortcuts -- Callout's `C` among
-    them since it joined the shapes family) set apart from the surrounding
+    key names (`Esc`, `Enter`, the tool shortcuts -- the colour's `C` and
+    Edit's `E` among them) set apart from the surrounding
     prose by family and colour, per "Key names are mono in pure white."
     """
 
@@ -245,8 +248,8 @@ class TestHintHUDComposition:
         text = "".join(label.text() for label in hud.findChildren(QLabel))
 
         assert text == (
-            "Esc discard ink · Enter copy & dismiss · "
-            "P H R O L A C S T B E I pick a tool · drag any edge to re-frame · "
+            "Esc close · Enter finish · "
+            "V P H R O A L N K T B X I C E pick a tool · drag an edge to move or resize · "
             "arrows nudge · Alt+arrows resize"
             " — the ink stays where you put it"
         )
@@ -259,7 +262,7 @@ class TestHintHUDComposition:
         assert key_texts == [
             "Esc",
             "Enter",
-            "P H R O L A C S T B E I",
+            "V P H R O A L N K T B X I C E",
             "arrows",
             "Alt+arrows",
         ]
@@ -574,21 +577,25 @@ class TestCloseButton:
         QTest.qWaitForWindowExposed(overlay)
         return overlay
 
-    def test_visible_before_any_selection_has_been_made(self):
-        # `bar` and the chips above the selection both only exist once a
-        # selection does -- this is the one control a user has to back out
-        # with before they've dragged anything at all.
+    def test_away_while_the_top_bar_offers_the_same(self):
         overlay = self._overlay(with_selection=False)
 
-        assert overlay.notices.close_button.isVisible()
-        assert not overlay.bar.isVisible()
+        assert overlay.chooser.row.isVisible()
+        assert not overlay.notices.close_button.isVisible()
 
-    def test_stays_visible_regardless_of_active_tool_and_ink_present(self):
+    def test_away_while_the_rail_offers_the_same(self):
         overlay = self._overlay()
-        overlay.bar.select_tool("pen")
-        overlay.ink.add(
-            Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
-        )
+
+        assert overlay.bar.isVisible()
+        assert not overlay.notices.close_button.isVisible()
+
+    def test_there_where_neither_is_on_screen(self):
+        # Mid-drag: a selection, so no top bar, and no rail until the
+        # release.
+        overlay = self._overlay(with_selection=False)
+
+        overlay.region_drag.start(QPointF(20, 20))
+        overlay.region_drag.extend(QPointF(120, 120))
 
         assert overlay.notices.close_button.isVisible()
 
@@ -615,6 +622,8 @@ class TestCloseButton:
         overlay.ink.add(
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
+        overlay.bar.hide()
+        overlay.notices.place_close_button()
 
         QTest.mouseClick(overlay.notices.close_button, Qt.MouseButton.LeftButton)
 
@@ -622,10 +631,10 @@ class TestCloseButton:
         assert not overlay.isVisible()
         assert calls == []  # never captured
 
-    def test_click_before_any_selection_still_closes(self):
+    def test_the_top_bars_close_leaves_before_any_selection(self):
         overlay = self._overlay(with_selection=False)
 
-        QTest.mouseClick(overlay.notices.close_button, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.chooser.row.close_button, Qt.MouseButton.LeftButton)
 
         assert not overlay.isVisible()
 
@@ -639,6 +648,8 @@ class TestCloseButton:
         overlay.set_selection(QRect(0, 0, *size))
         overlay.show()
         QTest.qWaitForWindowExposed(overlay)
+        overlay.bar.hide()
+        overlay.notices.place_close_button()
 
         rendered = overlay.delivery.rendered_image()
 

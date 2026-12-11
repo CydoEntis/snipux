@@ -5,8 +5,8 @@ Rectangles here are absolute logical virtual-desktop coordinates.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QMarginsF, QRect, QRectF, QSize
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QMarginsF, QRect, QRectF, QSize
+from PySide6.QtGui import QGuiApplication
 
 from snipux import design, platform
 

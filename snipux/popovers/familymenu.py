@@ -9,8 +9,8 @@ three needs to know.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtWidgets import QVBoxLayout
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtWidgets import QVBoxLayout
 
 from snipux import design
 from snipux.toolbar import BarChrome
@@ -34,7 +34,7 @@ class FamilyMenu(BarChrome):
     `BarChrome` keeps a press on the menu from ever reaching that handler.
     """
 
-    siblingPicked = pyqtSignal(str)
+    siblingPicked = Signal(str)
 
     def __init__(self, family: str, parent=None):
         super().__init__(parent)

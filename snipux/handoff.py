@@ -3,7 +3,7 @@
 Pressing the shortcut runs `snipux --snip` (or `--record`, for the record
 shortcut), a fresh process whose only job is to tell the snipux already running
 to take a snip. Through `app` that
-process imported the whole application, PyQt6 included, and built a
+process imported the whole application, PySide6 included, and built a
 `QApplication` before it could send a single byte: about 160ms of a snip's
 roughly 475ms, measured from the key press on an X11 GNOME desk. This module
 imports nothing but the standard library, so a request to a resident that is
@@ -92,7 +92,7 @@ OPEN_REQUEST_PREFIX = b"O"
 HISTORY_REQUEST = b"H"
 QUIT_REQUEST = b"Q"
 # What Snipux does besides snipping.
-TOOL_REQUESTS = {"text": b"X", "measure": b"M", "steps": b"G"}
+TOOL_REQUESTS = {"text": b"X", "measure": b"M", "steps": b"G", "draw": b"D"}
 EDITOR_REQUESTS = {"image": b"I", "video": b"V"}
 # A path to open in the editor its type calls for. Not `O`: a resident from
 # before the editors opens every `O` path as an image, so a recording sent
@@ -110,7 +110,9 @@ ACKED_REQUESTS = (
 # The two from when there were two editors stay, for the shortcuts and file
 # associations that pass them. `--editor` asks with the image editor's byte,
 # so a resident from before it is still a resident that understands.
-_TOOL_FLAGS = {"--copy-text": "text", "--measure": "measure", "--steps": "steps"}
+_TOOL_FLAGS = {
+    "--copy-text": "text", "--measure": "measure", "--steps": "steps", "--draw": "draw",
+}
 _EDITOR_FLAGS = {"--editor": "image", "--image-editor": "image", "--video-editor": "video"}
 _REQUESTS = {
     "--snip": SNIP_REQUEST,
@@ -190,7 +192,7 @@ def forward(arguments: list[str], server_name: str = SERVER_NAME) -> bool:
     whether it was delivered.
 
     Only a lone `--snip`, `--record`, `--settings`, `--history`, `--quit`,
-    `--copy-text`, `--measure`, `--steps`, `--editor` (or the older
+    `--copy-text`, `--measure`, `--steps`, `--draw`, `--editor` (or the older
     `--image-editor`, `--video-editor`), or the path of an existing file an editor opens
     (alone, or after one of the editor flags) is a request; anything else
     belongs to the full CLI. False whenever the

@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QEventLoop, QRectF, QTimer
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QEventLoop, QRectF, QTimer
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -65,7 +65,7 @@ class TestQuittingWhileRecording:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, backend, said
 
     @pytest.mark.parametrize("after", ["save", "instant", "open", "gif"])

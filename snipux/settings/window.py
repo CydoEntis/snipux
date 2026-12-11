@@ -1,12 +1,11 @@
-"""The Settings window.
+"""The Settings window: a sidebar, and the page chosen in it.
 
-`docs/design/handoff-windows.md` section 2 is the authority. 780 x 580, a
-182px nav rail, a pane for each row of it, a 56px footer. Not a modal dialog
--- the user may well want it open while they test a snip.
+Every change applies at once -- there is no Save and no Cancel. `Writer`
+does the writing; the caller's `on_saved(name)` (`app`'s
+`_on_settings_saved`) is what rebinds a shortcut or redraws the tray, this
+window knowing nothing of either.
 
-Nothing applies live. Save commits the lot; the caller's `on_saved` callback
-(`app`'s `_on_settings_saved`) is what actually rebinds the shortcut,
-platform seam and all -- this window only decides *what* to save.
+Not a modal dialog: the user may well want it open while they test a snip.
 """
 
 from __future__ import annotations
@@ -14,199 +13,179 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (
-    QFrame,
-    QHBoxLayout,
-    QLabel,
-    QMessageBox,
-    QScrollArea,
-    QStackedWidget,
-    QWidget,
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QGuiApplication, QPainter
+from PySide6.QtWidgets import (
+    QFrame, QHBoxLayout, QScrollArea, QStackedWidget, QVBoxLayout, QWidget,
 )
 
-from ..design import tokens
-from ..winchrome import AccentButton, SecondaryButton, WinWindow, ui_font, scrollbar_style
-from .annotation import AnnotationPane
-from .capture import CapturePane
-from .changes import Changes
-from .hide import HidePane
-from .nav import NavRail
-from .pane import Pane
-from .saving import SavingPane
-from .tray import TrayPane
-from .watermark import WatermarkPane
+from ..i18n import tr
+from ..winchrome import WinWindow
+from . import kit
+from .kit import palette
+from .page import Page
+from .pages import PAGES
+from .results import SearchResults, index_of
+from .sidebar import Sidebar
+from .status import SaveStatus
+from .writer import Writer
+
+_SIZE = (1040, 760)
+_MINIMUM = (760, 480)
 
 
 class SettingsWindow(WinWindow):
-    """Settings. `on_saved` fires once Save has committed, so the controller
-    that owns the tray can rebind the shortcut without this window knowing
-    what a controller is.
-    """
-
     def __init__(
         self,
         *,
         parent: QWidget | None = None,
         config_dir: Path | None = None,
-        on_saved: Callable[[], None] | None = None,
+        on_saved: Callable[[str], None] | None = None,
         on_report_problem: Callable[[], None] | None = None,
+        on_show_tour: Callable[[], None] | None = None,
     ):
         super().__init__(
-            "Snipux Settings",
-            size=(tokens.WinMetric.SETTINGS_W, tokens.WinMetric.SETTINGS_H),
-            parent=parent,
+            tr("Snipux Settings"), size=_fitting_the_screen(), parent=parent, show_footer=False
         )
+        self.setMinimumSize(*_MINIMUM)
+        # The sidebar carries the name; the title bar is for dragging and
+        # its buttons. The window keeps its title for the desktop.
+        self.title_label.hide()
+        self.title_mark.hide()
         self._on_saved = on_saved
-        self._on_report_problem = on_report_problem
-        self.nav = NavRail(can_report=on_report_problem is not None)
-        self.nav.pageChosen.connect(self._show_pane)
-        self.nav.reportRequested.connect(self._report_problem)
+        self.writer = Writer(config_dir, self)
+        self.writer.saved.connect(self._saved)
+        self.sidebar = Sidebar(
+            [(page.identifier, page.name, page.icon) for page in PAGES],
+            can_report=on_report_problem is not None,
+            can_tour=on_show_tour is not None,
+        )
+        # `WinWindow` gives the body an unscoped "transparent", which beats
+        # the window's sheet for every widget under it.
+        self.body.setStyleSheet("")
+        self._build_body()
+        self._connect_sidebar(on_report_problem, on_show_tour)
+        self.restyle()
+        self.show_page(PAGES[0].identifier)
+        QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
 
-        body = QHBoxLayout(self.body)
-        body.setContentsMargins(0, 0, 0, 0)
-        body.setSpacing(0)
-        body.addWidget(self.nav)
-        body.addWidget(self._build_panes(config_dir), 1)
-
-        self._build_footer_contents()
-        self.nav.group.buttons()[0].setChecked(True)
-        self.changes = Changes(self.panes.values())
-        self._refresh_dirty()
-        for pane in self.panes.values():
-            pane.edited.connect(self._mark_dirty)
-
-    # -- structure -------------------------------------------------------
-
-    def _build_panes(self, config_dir: Path | None) -> QWidget:
-        self.capture_pane = CapturePane(config_dir)
-        self.saving_pane = SavingPane(config_dir)
-        self.annotation_pane = AnnotationPane(config_dir)
-        self.watermark_pane = WatermarkPane(config_dir)
-        self.hide_pane = HidePane(config_dir)
-        self.tray_pane = TrayPane(config_dir)
-        by_id: dict[str, Pane] = {
-            "capture": self.capture_pane,
-            "saving": self.saving_pane,
-            "ink": self.annotation_pane,
-            "watermark": self.watermark_pane,
-            "hide": self.hide_pane,
-            "tray": self.tray_pane,
-        }
-        # In the rail's own order and looked up by id, so a page added to
-        # `tokens.SETTINGS_NAV` cannot open under another page's row.
-        self.panes = {identifier: by_id[identifier] for identifier, _i, _l in tokens.SETTINGS_NAV}
+    def _build_body(self) -> None:
+        row = QHBoxLayout(self.body)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(0)
+        row.addWidget(self.sidebar)
         self._stack = QStackedWidget()
-        self._stack.setStyleSheet("background: transparent;")
-        for pane in self.panes.values():
-            self._stack.addWidget(_scrolling(pane))
-        return self._stack
+        self.pages: dict[str, Page] = {}
+        self._scrolls: dict[str, QScrollArea] = {}
+        for kind in PAGES:
+            page = kind(self.writer)
+            self.pages[page.identifier] = page
+            self._scrolls[page.identifier] = _scrolling(page)
+            self._stack.addWidget(self._scrolls[page.identifier])
+        self.results = SearchResults(index_of(PAGES))
+        self.results.chosen.connect(self.show_page)
+        self._results_scroll = _scrolling(self.results)
+        self._stack.addWidget(self._results_scroll)
+        # The save tick sits under the page it is about, not in the sidebar.
+        pane = QVBoxLayout()
+        pane.setContentsMargins(0, 0, 0, 0)
+        pane.setSpacing(0)
+        pane.addWidget(self._stack, 1)
+        self.status = SaveStatus()
+        self.writer.failed.connect(self.status.show_failed)
+        pane.addWidget(self.status)
+        row.addLayout(pane, 1)
 
-    def _show_pane(self, index: int) -> None:
-        self._stack.setCurrentIndex(index)
+    def _connect_sidebar(self, on_report_problem, on_show_tour) -> None:
+        self.sidebar.page_chosen.connect(self.show_page)
+        self.sidebar.search_changed.connect(self._search)
+        self.sidebar.search_submitted.connect(self.results.open_first)
+        if on_report_problem is not None:
+            self.sidebar.report_requested.connect(on_report_problem)
+        if on_show_tour is not None:
+            self.sidebar.tour_requested.connect(on_show_tour)
 
-    # -- footer ----------------------------------------------------------
+    def show_page(self, identifier: str) -> None:
+        """Open a page from its top, leaving any search."""
+        self.current_page = identifier
+        self.sidebar.search.blockSignals(True)
+        self.sidebar.search.clear()
+        self.sidebar.search.blockSignals(False)
+        self.sidebar.set_current(identifier)
+        self._stack.setCurrentWidget(self._scrolls[identifier])
+        self._scrolls[identifier].verticalScrollBar().setValue(0)
 
-    def _build_footer_contents(self) -> None:
-        self._dirty_label = QLabel()
-        self._dirty_label.setFont(ui_font(12, 400))
-        self.footer_left.addWidget(self._dirty_label)
+    def _search(self, query: str) -> None:
+        if not query.strip():
+            self.sidebar.set_current(self.current_page)
+            self._stack.setCurrentWidget(self._scrolls[self.current_page])
+            return
+        self.results.show_for(query)
+        self.sidebar.set_current(None)
+        self._stack.setCurrentWidget(self._results_scroll)
 
-        cancel = SecondaryButton("Cancel")
-        cancel.clicked.connect(self._cancel)
-        self.footer_right.addWidget(cancel)
+    def _saved(self, name: str) -> None:
+        # The app first: it is what puts a new accent into effect.
+        if self._on_saved is not None:
+            self._on_saved(name)
+        if name == "accent":
+            self.restyle()
+        self.status.show_saved()
 
-        # No tick on the label: it is a text glyph, so Windows paints it
-        # from a symbol font that does not match the label beside it and
-        # reads as ragged. A primary action does not need decoration --
-        # Cancel next to it has none.
-        save = AccentButton("Save")
-        save.clicked.connect(self._save)
-        self.footer_right.addWidget(save)
+    def restyle(self) -> None:
+        """Draw everything in the accent as it is now."""
+        self.setStyleSheet(kit.stylesheet())
+        self.sidebar.restyle()
+        for page in self.pages.values():
+            page.restyle()
+        self.update()
+        for widget in self.findChildren(QWidget):
+            widget.update()
 
-    def _refresh_dirty(self) -> None:
-        if self.changes.dirty:
-            self._say("Unsaved changes", tokens.Win.WARN_FG)
-        else:
-            self._say("Everything saved", tokens.Win.TEXT_FAINT)
-
-    def _say(self, text: str, colour: str) -> None:
-        self._dirty_label.setText(text)
-        self._dirty_label.setStyleSheet(f"color: {colour};")
-
-    def _mark_dirty(self) -> None:
-        self.changes.dirty = True
-        self._refresh_dirty()
-
-    # -- behaviour -------------------------------------------------------
-
-    def _report_problem(self) -> None:
-        if self._on_report_problem is not None:
-            self._on_report_problem()
-
-    def _cancel(self) -> None:
-        self.close()
+    def _paint_bands(self, painter: QPainter) -> None:
+        top = self.title_bar.height()
+        painter.fillRect(
+            0, top, self.width(), self.height() - top, QColor(palette.BG_WINDOW)
+        )
+        side = self.sidebar.width()
+        painter.fillRect(0, top, side, self.height() - top, QColor(palette.BG_SIDEBAR))
+        painter.fillRect(side - 1, top, 1, self.height() - top, QColor(palette.LINE_SIDEBAR))
 
     def closeEvent(self, event) -> None:
-        # Here and not in `_cancel`, so the title bar, Alt+F4 and quitting
-        # ask as well.
-        if self.changes.dirty and not self._confirm_discard():
-            event.ignore()
-            return
-        self.changes.dirty = False
+        self.writer.flush()
         super().closeEvent(event)
 
-    def _confirm_discard(self) -> bool:
-        answer = QMessageBox.question(
-            self,
-            "Discard changes?",
-            "Settings have been changed but not saved. Discard them?",
-            QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-        )
-        return answer == QMessageBox.StandardButton.Discard
 
-    def _save(self) -> None:
-        for pane in self.panes.values():
-            refusal = pane.refusal()
-            if refusal is not None:
-                QMessageBox.warning(self, *refusal)
-                return
-
-        problems = self.changes.write()
-        if problems:
-            # Stays open and stays dirty: the window closing is what tells
-            # the user their settings are somewhere safe, so a window that
-            # closes on a failed write is the app lying about it. Every
-            # value is still in the controls, so a fixed permission and a
-            # second Save loses nothing.
-            QMessageBox.warning(
-                self, "Could not save your settings", "\n\n".join(problems)
-            )
-            return
-        self.changes.dirty = False
-        self._refresh_dirty()
-        if self._on_saved is not None:
-            self._on_saved()
-        # Keep Settings open so Save is an action, not an accidental Done
-        # button.  The explicit confirmation remains until the next edit,
-        # when `_mark_dirty()` replaces it with "Unsaved changes".
-        self._say("Settings saved", tokens.Win.OK_FG)
+def _fitting_the_screen() -> tuple[int, int]:
+    screen = QGuiApplication.primaryScreen()
+    if screen is None:
+        return _SIZE
+    room = screen.availableGeometry()
+    return (
+        max(_MINIMUM[0], min(_SIZE[0], room.width() - 40)),
+        max(_MINIMUM[1], min(_SIZE[1], room.height() - 40)),
+    )
 
 
-def _scrolling(pane: Pane) -> QScrollArea:
+def _scrolling(content: QWidget) -> QScrollArea:
+    """`content` in the column: at most 720 wide, padded, scrolling."""
+    holder = QWidget()
+    row = QHBoxLayout(holder)
+    row.setContentsMargins(palette.COLUMN_PAD, 14, palette.COLUMN_PAD, 44)
+    content.setMaximumWidth(palette.COLUMN_W)
+    row.addWidget(content, 1)
+    row.addStretch(0)
     scroll = QScrollArea()
     scroll.setWidgetResizable(True)
     scroll.setFrameShape(QFrame.Shape.NoFrame)
-    # Panes wrap; they never scroll sideways. A horizontal scrollbar
-    # here hides the right-hand control of every row behind it.
+    # Pages wrap; a horizontal scrollbar would hide the controls on the right.
     scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-    # Scoped to the scroll area itself: an unqualified rule here
-    # would also claim its scrollbar, and beat the window's own
-    # sheet to it.
-    scroll.setStyleSheet("QScrollArea { background: transparent; }" + scrollbar_style())
-    scroll.setWidget(pane)
+    scroll.setWidget(holder)
+    holder.setAutoFillBackground(False)
+    scroll.viewport().setAutoFillBackground(False)
+    scroll.setStyleSheet("QScrollArea { background: transparent; }")
     return scroll
 
 
-# `app` imports this name; the class was a QDialog before the redesign.
+# `app` imports this name.
 SettingsDialog = SettingsWindow

@@ -6,8 +6,8 @@ import base64
 from html import escape
 from pathlib import Path
 
-from PyQt6.QtCore import QMarginsF, QSizeF, QUrl, Qt
-from PyQt6.QtGui import (
+from PySide6.QtCore import QMarginsF, QSizeF, QUrl, Qt
+from PySide6.QtGui import (
     QImage,
     QPageLayout,
     QPageSize,
@@ -16,9 +16,12 @@ from PyQt6.QtGui import (
     QTextDocument,
 )
 
-from .steps import Guide
+from ..i18n import tr
+from .steps import Guide, Step
 
-FILTERS = "Web page (*.html);;PDF (*.pdf);;Picture (*.png)"
+FILTERS = ";;".join(
+    (tr("Web page") + " (*.html)", "PDF (*.pdf)", tr("Picture") + " (*.png)")
+)
 _SUFFIXES = (".html", ".pdf", ".png")
 _WIDE, _MARGIN = 1100, 48
 # No picture is taller than Qt can paint on.
@@ -47,25 +50,31 @@ def write(guide: Guide, path: Path) -> None:
         _write_pdf(guide, path)
     elif suffix == ".png":
         if not as_picture(guide).save(str(path), "PNG"):
-            raise OSError(f"{path} could not be written")
+            raise OSError(tr("{path} could not be written", path=path))
     else:
         path.write_text(as_page(guide), encoding="utf-8")
 
 
 def as_page(guide: Guide) -> str:
     """Everything it needs is in it, so it can be sent as it is."""
-    title = escape(guide.title or "How to")
+    title = escape(guide.title or tr("How to"))
     sections = "\n".join(
-        f"<section><h2><b>{number}</b>{escape(step.words)}</h2>"
-        f'<img alt="Step {number}" src="data:image/png;base64,'
-        f'{base64.b64encode(step.png).decode()}"></section>'
-        for number, step in enumerate(guide.steps, 1)
+        _section(number, step) for number, step in enumerate(guide.steps, 1)
     )
     return (
         '<!doctype html>\n<html><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{title}</title><style>{_STYLE}</style></head>\n"
         f"<body><h1>{title}</h1>\n{sections}\n</body></html>\n"
+    )
+
+
+def _section(number: int, step: Step) -> str:
+    alt = escape(tr("Step {number}", number=number))
+    picture = base64.b64encode(step.png).decode()
+    return (
+        f"<section><h2><b>{number}</b>{escape(step.words)}</h2>"
+        f'<img alt="{alt}" src="data:image/png;base64,{picture}"></section>'
     )
 
 
@@ -99,7 +108,7 @@ def _write_pdf(guide: Guide, path: Path) -> None:
     document.setPageSize(room)
     painter = QPainter()
     if not painter.begin(writer):
-        raise OSError(f"{path} could not be written")
+        raise OSError(tr("{path} could not be written", path=path))
     for page in range(document.pageCount()):
         if page:
             writer.newPage()
@@ -114,7 +123,7 @@ def _laid_out(guide: Guide, wide: float, most_tall: float | None = None) -> QTex
     """As text that Qt sets: it knows little of what a page can ask for."""
     document = QTextDocument()
     document.setDocumentMargin(0)
-    parts = [f"<h1>{escape(guide.title or 'How to')}</h1>"]
+    parts = [f"<h1>{escape(guide.title or tr('How to'))}</h1>"]
     for number, step in enumerate(guide.steps, 1):
         name = f"step{number}"
         size = QSizeF(step.size)

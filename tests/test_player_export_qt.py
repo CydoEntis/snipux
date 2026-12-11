@@ -5,10 +5,10 @@ from __future__ import annotations
 import time
 
 import pytest
-from PyQt6.QtCore import QSize
-from PyQt6.QtGui import QColor, QImageReader
-from PyQt6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QSize
+from PySide6.QtGui import QColor, QImageReader
+from PySide6.QtMultimedia import QMediaRecorder, QVideoFrame, QVideoFrameFormat
+from PySide6.QtWidgets import QApplication
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture
@@ -227,7 +227,7 @@ class TestAGifWithoutFfmpeg:
             )
             assert frame.map(QVideoFrame.MapMode.WriteOnly)
             bits = frame.bits(0)
-            bits.setsize(frame.mappedBytes(0))
+            bits = bits[:frame.mappedBytes(0)]
             bits[0:frame.mappedBytes(0)] = bytes((number * 8 % 256,)) * frame.mappedBytes(0)
             frame.unmap()
             # Whole milliseconds, as a WebM has them.

@@ -32,8 +32,8 @@ class _SingleFile:
         self.folder_exe.parent.mkdir(parents=True)
         self.folder_exe.write_bytes(b"folder-exe-of-this-build")
         (self.bundle / "python3.dll").write_bytes(b"python")
-        (self.bundle / "PyQt6").mkdir()
-        (self.bundle / "PyQt6" / "Qt6Core.dll").write_bytes(b"qt")
+        (self.bundle / "PySide6").mkdir()
+        (self.bundle / "PySide6" / "Qt6Core.dll").write_bytes(b"qt")
         self.target = tmp_path / "Local" / "snipux" / "snipux.exe"
         self.root = self.target.parent
         self.libraries = self.root / "_internal"
@@ -140,7 +140,7 @@ class TestFirstRun:
 
         assert single_file.target.read_bytes() == b"folder-exe-of-this-build"
         assert (single_file.libraries / "python3.dll").read_bytes() == b"python"
-        assert (single_file.libraries / "PyQt6" / "Qt6Core.dll").read_bytes() == b"qt"
+        assert (single_file.libraries / "PySide6" / "Qt6Core.dll").read_bytes() == b"qt"
 
     def test_the_carried_exe_is_not_copied_into_the_libraries_as_well(self, single_file):
         single_file.hand_off()

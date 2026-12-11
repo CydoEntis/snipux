@@ -6,11 +6,14 @@ from __future__ import annotations
 from typing import Callable
 
 from snipux import platform, setup_desktop
+from snipux.i18n import tr
+from snipux.i18n.qt import listed
 
 
-def set_up_once(say: Callable[[str], None]) -> None:
+def set_up_once(say: Callable[[str], None]) -> bool:
     """Install desktop integration the first time this process is ever the
-    resident instance.
+    resident instance. True when this was that first time -- the one launch
+    the tour opens by itself on, so it is not shown again after an update.
 
     `setup_desktop.load_setup_complete()` is the record that it ran at
     all, and `load_integration_target()` is the record of *which build
@@ -29,7 +32,7 @@ def set_up_once(say: Callable[[str], None]) -> None:
     """
     if setup_desktop.load_setup_complete():
         _repoint_if_stale(say)
-        return
+        return False
 
     try:
         done = platform.current.install_desktop_integration() == 0
@@ -39,20 +42,21 @@ def set_up_once(say: Callable[[str], None]) -> None:
         # --setup once real support lands on this platform.
         setup_desktop.save_setup_complete(True)
         say(str(exc))
-        return
+        return True
 
     # Recorded even when it was not done, or this would be said at every
     # launch from a checkout. No target is, so a launch that does find one
     # sets up then.
     setup_desktop.save_setup_complete(True)
     if not done:
-        say(
+        say(tr(
             "Snipux could not add itself to the app menu or to what starts "
             "at login. Run `snipux --setup` to see why."
-        )
-        return
+        ))
+        return True
     _record_integration(integration_target())
     _announce(say)
+    return True
 
 
 def integration_target() -> str:
@@ -79,12 +83,18 @@ def _announce(say: Callable[[str], None]) -> None:
     if problem is not None:
         # Announcing a shortcut that was never bound sent people looking
         # for what was wrong with their keyboard.
-        say(f"Snipux is set up and starts at login, but its shortcut is not: {problem}")
+        say(tr(
+            "Snipux is set up and starts at login, but its shortcut is not: {problem}",
+            problem=problem,
+        ))
         return
     shortcut = setup_desktop.human_shortcut(setup_desktop.load_shortcut())
-    jobs = [f"{shortcut} starts a snip", *_optional_jobs()]
-    listed = jobs[0] if len(jobs) == 1 else f"{', '.join(jobs[:-1])} and {jobs[-1]}"
-    said = f"Snipux is set up and starts at login. {listed}. Change shortcuts any time in Settings."
+    jobs = [tr("{shortcut} starts a snip", shortcut=shortcut), *_optional_jobs()]
+    said = tr(
+        "Snipux is set up and starts at login. {listed}. "
+        "Change shortcuts any time in Settings.",
+        listed=listed(jobs),
+    )
     say(" ".join([said, *_unbound()]))
 
 
@@ -94,23 +104,25 @@ def _optional_jobs() -> list[str]:
     history = setup_desktop.load_history_shortcut()
     jobs = []
     if record is not None and platform.current.record_shortcut_problem is None:
-        jobs.append(f"{setup_desktop.human_shortcut(record)} a recording")
+        jobs.append(tr("{shortcut} a recording", shortcut=setup_desktop.human_shortcut(record)))
     if history is not None and platform.current.history_shortcut_problem is None:
-        jobs.append(f"{setup_desktop.human_shortcut(history)} shows your recents")
+        jobs.append(tr(
+            "{shortcut} shows your recents", shortcut=setup_desktop.human_shortcut(history)
+        ))
     text = setup_desktop.load_text_shortcut()
-    if text is not None and _tool_problems()[setup_desktop.TEXT.noun] is None:
-        jobs.append(f"{setup_desktop.human_shortcut(text)} copies text")
+    if text is not None and _tool_problems()[setup_desktop.TEXT.label] is None:
+        jobs.append(tr("{shortcut} copies text", shortcut=setup_desktop.human_shortcut(text)))
     return jobs
 
 
 def _unbound() -> list[str]:
     problems = {
-        setup_desktop.RECORD.noun: platform.current.record_shortcut_problem,
-        setup_desktop.HISTORY.noun: platform.current.history_shortcut_problem,
+        setup_desktop.RECORD.label: platform.current.record_shortcut_problem,
+        setup_desktop.HISTORY.label: platform.current.history_shortcut_problem,
         **_tool_problems(),
     }
     return [
-        f"Its {noun} is not bound: {problem}"
+        tr("Its {noun} is not bound: {problem}", noun=noun, problem=problem)
         for noun, problem in problems.items()
         if problem is not None
     ]
@@ -154,7 +166,7 @@ def _repoint_everything(say: Callable[[str], None]) -> bool:
     if platform.current.install_desktop_integration() != 0:
         return False
     new = [
-        f"The {noun} could not be pointed at this Snipux: {problem}"
+        tr("The {noun} could not be pointed at this Snipux: {problem}", noun=noun, problem=problem)
         for noun, problem in _shortcut_problems().items()
         if problem is not None and problem != already_said[noun]
     ]
@@ -167,15 +179,15 @@ def _repoint_everything(say: Callable[[str], None]) -> bool:
 
 def _shortcut_problems() -> dict[str, str | None]:
     return {
-        "shortcut": platform.current.shortcut_problem,
-        "record shortcut": platform.current.record_shortcut_problem,
-        "recents shortcut": platform.current.history_shortcut_problem,
+        setup_desktop.SNIP.label: platform.current.shortcut_problem,
+        setup_desktop.RECORD.label: platform.current.record_shortcut_problem,
+        setup_desktop.HISTORY.label: platform.current.history_shortcut_problem,
         **_tool_problems(),
     }
 
 
 def _tool_problems() -> dict[str, str | None]:
     return {
-        tool.noun: platform.current.tool_shortcut_problems.get(tool)
+        tool.label: platform.current.tool_shortcut_problems.get(tool)
         for tool in setup_desktop.TOOLS
     }

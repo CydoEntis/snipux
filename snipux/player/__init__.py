@@ -2,8 +2,8 @@
 
 The video counterpart of `review`, and the window a recording opens into
 when Record mode's destination is `Open`. It does five things and
-deliberately nothing else: play a recording back, trim it, draw on it, drop
-the audio, export it.
+deliberately nothing else: play a recording back, trim it (cut it, play
+stretches faster, cut its silences), draw on it, drop the audio, export it.
 
 Chrome is the review window's, not the overlay's glass, so this builds on
 `WinWindow` and only the middle of the window is new: a canvas with a

@@ -5,8 +5,8 @@ from __future__ import annotations
 import struct
 from typing import BinaryIO
 
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QImage
 
 from .lzw import lzw
 from .palette import COLOURS, palette

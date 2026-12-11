@@ -5,9 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PyQt6.QtCore import QTimer, pyqtSignal
-from PyQt6.QtGui import QColor, QKeySequence, QPainter
-from PyQt6.QtWidgets import (
+from PySide6.QtCore import QTimer, Signal
+from PySide6.QtGui import QColor, QKeySequence, QPainter
+from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
     QLabel,
@@ -23,14 +23,15 @@ from ..winchrome import EmptyState, WinWindow, TitleBarButton, ui_font
 from .files import FILE_FILTER, Page, Unopenable, open_page, same_file, saved_captures
 from .metrics import PAGE_MIN_W, SIDEBAR_W, WINDOW_MIN_H
 from .sidebar import Sidebar
+from ..i18n import ntr, tr
 
 
 class EditorWindow(WinWindow):
     """One window over every open screenshot and recording."""
 
-    exported = pyqtSignal(str)
+    exported = Signal(str)
     # A page has closed and nothing in this window holds it any more.
-    pageClosed = pyqtSignal()
+    pageClosed = Signal()
 
     def __init__(
         self,
@@ -95,8 +96,8 @@ class EditorWindow(WinWindow):
         self._stack = QStackedWidget()
         self.home = EmptyState(
             "image",
-            "Open a screenshot or a recording",
-            "Mark up or blur a screenshot. Trim a recording and export it.",
+            tr("Open a screenshot or a recording"),
+            tr("Mark up or blur a screenshot. Trim a recording and export it."),
         )
         self.home.openRequested.connect(self.choose_file)
         self._stack.addWidget(self.home)
@@ -148,7 +149,7 @@ class EditorWindow(WinWindow):
         if self.show_open(path):
             return
         if not path.is_file():
-            self._refuse(path, "There is no file there any more.")
+            self._refuse(path, tr("There is no file there any more."))
             self.refresh_recent()
             return
         try:
@@ -159,7 +160,7 @@ class EditorWindow(WinWindow):
         self.add(page)
 
     def _refuse(self, path: Path, reason: str) -> None:
-        QMessageBox.warning(self, "Could not open file", f"{path.name}: {reason}")
+        QMessageBox.warning(self, tr("Could not open file"), f"{path.name}: {reason}")
 
     def choose_file(self) -> None:
         page = self.current_page
@@ -170,7 +171,7 @@ class EditorWindow(WinWindow):
         else:
             folder = setup_desktop.load_save_folder()
         chosen, _ = QFileDialog.getOpenFileName(
-            self, "Open a screenshot or a recording", str(folder), FILE_FILTER
+            self, tr("Open a screenshot or a recording"), str(folder), FILE_FILTER
         )
         if chosen:
             self.open_path(Path(chosen))
@@ -261,8 +262,8 @@ class EditorWindow(WinWindow):
         unsaved = page is not None and page.has_unsaved_work
         self.unsaved_label.setText(
             "" if not unsaved
-            else "●  Not exported" if isinstance(page, PlayerWindow)
-            else "●  Not saved"
+            else "●  " + tr("Not exported") if isinstance(page, PlayerWindow)
+            else "●  " + tr("Not saved")
         )
 
     def _toggle_sidebar(self) -> None:
@@ -272,7 +273,9 @@ class EditorWindow(WinWindow):
 
     def _set_sidebar_open(self, open_: bool) -> None:
         self.sidebar.setVisible(open_)
-        self.sidebar_button.setToolTip("Hide the file list" if open_ else "Show the file list")
+        self.sidebar_button.setToolTip(
+            tr("Hide the file list") if open_ else tr("Show the file list")
+        )
         self.setMinimumWidth(PAGE_MIN_W + (SIDEBAR_W if open_ else 0))
         self.update()
 
@@ -356,9 +359,12 @@ class EditorWindow(WinWindow):
         names = "\n".join(page.windowTitle() for page in unsaved)
         answer = QMessageBox.question(
             self,
-            "Discard changes?",
-            f"{len(unsaved)} files have changes that are not saved:\n\n{names}\n\n"
-            "Discard them all?",
+            tr("Discard changes?"),
+            ntr(
+                "{n} file has changes that are not saved:\n\n{names}\n\nDiscard them?",
+                "{n} files have changes that are not saved:\n\n{names}\n\nDiscard them all?",
+                len(unsaved), names=names,
+            ),
             QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
         )
         return answer == QMessageBox.StandardButton.Discard

@@ -2,19 +2,20 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSizeF
+from PySide6.QtCore import QSizeF
 
 from snipux.design import tokens
 
-from .destinations import after_display, destinations, is_destination
+from .destinations import is_destination
 from .modes import MODE_GLYPHS
 
 _FIRST_MODE = tokens.CAPTURE_MODES[0][0]
 
 
 class Choices:
-    """The chooser's answers -- kind, mode, destination, delay -- and what it
-    has been told about this desk, which decides the modes that can be picked.
+    """The chooser's answers -- kind, mode, destination, delay, the two
+    switches -- and what it has been told about this desk, which decides the
+    modes that can be picked.
 
     Draws nothing and announces nothing: `Chooser` shows what is here and
     emits the changes.
@@ -24,7 +25,11 @@ class Choices:
         self.kind = "stills"
         self.mode = _FIRST_MODE
         self.after = tokens.AFTER_DEFAULT
-        self.delay = tokens.DELAY_DEFAULT
+        self._stills_delay = tokens.DELAY_DEFAULT
+        self.hide_sensitive = False
+        # Why text cannot be read here, or None where it can.
+        self.hide_sensitive_reason: str | None = None
+        self.record_cursor = False
         # What the record side falls back to when the chooser switches to
         # it. Seeded by `OverlayWindow` from Settings; a token default keeps a
         # Chooser built without one (every test that does) as it was.
@@ -98,14 +103,6 @@ class Choices:
             return False
         return not (mode in tokens.MONITOR_MODES and self.monitor_count > 1)
 
-    def next_step(self) -> str:
-        next_step = tokens.MODE_NEXT_STEP.get(self.mode, "")
-        if self.monitor_count > 1:
-            next_step = tokens.MULTI_MONITOR_NEXT_STEP.get(self.mode, next_step)
-        if self.kind == "record":
-            next_step = tokens.RECORD_MODE_NEXT_STEP.get(self.mode, next_step)
-        return next_step
-
     def set_last_region(self, size: QSizeF | None, reason: str) -> None:
         """Adopt what Last region would restore, or why it cannot. Chosen and
         no longer possible, it falls back to Region."""
@@ -143,26 +140,17 @@ class Choices:
                 self.record_after_default if kind == "record" else tokens.AFTER_DEFAULT
             )
 
-    # -- destination and delay -------------------------------------------
+    # -- delay -----------------------------------------------------------
 
-    def next_after(self) -> str:
-        values = [value for value, *_rest in destinations(self.kind)]
-        index = values.index(self.after) if self.after in values else -1
-        return values[(index + 1) % len(values)]
+    @property
+    def delay(self) -> str:
+        """The countdown before a screenshot's grab. None on the record
+        side, whose start delay is the record rail's."""
+        return tokens.DELAY_DEFAULT if self.kind == "record" else self._stills_delay
 
-    def next_delay(self) -> str:
-        delays = tokens.DELAYS
-        return delays[(delays.index(self.delay) + 1) % len(delays)]
-
-    def after_display(self) -> tuple[str, str, str]:
-        """The destination's (glyph, label, note)."""
-        return after_display(self.after, self.kind)
-
-    def destination_tooltip(self) -> str:
-        _glyph, label, note = self.after_display()
-        return tokens.DESTINATION_TOOLTIP.format(label=label, note=note)
-
-    def delay_tooltip(self) -> str:
-        if self.delay == tokens.DELAY_DEFAULT:
-            return tokens.DELAY_TOOLTIP_OFF
-        return tokens.DELAY_TOOLTIP_ON.format(delay=self.delay)
+    def set_delay(self, delay: str) -> bool:
+        """Whether that changed anything."""
+        if self.kind == "record" or delay not in tokens.DELAYS or delay == self.delay:
+            return False
+        self._stills_delay = delay
+        return True

@@ -42,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def render(parser, args, stage) -> int:
-    from PyQt6.QtWidgets import QApplication
+    from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv[:1])
     isolate_snipux(stage)

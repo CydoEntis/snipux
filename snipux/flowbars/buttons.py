@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QWidget
 
 from snipux import design
 from snipux.design import tokens
@@ -42,7 +42,7 @@ class _IconButton(QWidget):
     vanishing.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, icon_name: str, parent: QWidget | None = None):
         super().__init__(parent)
@@ -54,7 +54,6 @@ class _IconButton(QWidget):
         self._enabled = True
         self._active = False
         self._notch = False
-        self._readout = False
 
     def set_icon(self, icon_name: str) -> None:
         self._icon_name = icon_name
@@ -66,17 +65,6 @@ class _IconButton(QWidget):
         bare glyph with one beside it is two controls' worth of width.
         """
         self._notch = notch
-        self.update()
-
-    def set_readout(self, readout: bool) -> None:
-        """Show the glyph as a statement rather than a control: no hover, no
-        notch, no click, and not greyed -- nothing is unavailable, there is
-        just nothing to do.
-        """
-        self._readout = readout
-        self.setCursor(
-            Qt.CursorShape.ArrowCursor if readout else Qt.CursorShape.PointingHandCursor
-        )
         self.update()
 
     def set_active(self, active: bool) -> None:
@@ -106,11 +94,7 @@ class _IconButton(QWidget):
         event.accept()
 
     def mouseReleaseEvent(self, event) -> None:
-        if (
-            not self._enabled
-            or self._readout
-            or event.button() != Qt.MouseButton.LeftButton
-        ):
+        if not self._enabled or event.button() != Qt.MouseButton.LeftButton:
             return
         # Pressing a control then sliding off it is how a user says "no".
         if self.rect().contains(event.position().toPoint()):
@@ -123,7 +107,7 @@ class _IconButton(QWidget):
 
         if self._active:
             self._paint_wash(painter, "TOOL_ACTIVE_BG")
-        elif self._hovered and self._enabled and not self._readout:
+        elif self._hovered and self._enabled:
             self._paint_wash(painter, "ROW_HOVER_BG")
 
         if not self._enabled:
@@ -136,7 +120,7 @@ class _IconButton(QWidget):
         size = metric.ICON
         offset = (metric.BTN - size) / 2
         icon.paint(painter, round(offset), round(offset), size, size)
-        if self._notch and not self._readout:
+        if self._notch:
             paint_notch(painter, self.width(), self.height(), enabled=self._enabled)
         painter.end()
 

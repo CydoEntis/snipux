@@ -8,11 +8,12 @@ drag, so none leaves the selection an anchor.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtCore import QPointF, QRectF, Qt
 
 from snipux import design
 from snipux.overlay.part import OverlayPart
 from snipux.capture.geometry import GeometryProvider, UnsupportedGeometryProvider
+from snipux.i18n import tr
 
 
 class Picking(OverlayPart):
@@ -35,6 +36,22 @@ class Picking(OverlayPart):
         # Here because this window is not on screen yet. Once it is, snipux
         # is the focused window, and asking could only ever find that.
         self.active_window = self.provider.active_window()
+
+    def window_name(self) -> str:
+        """The title of the window the selection is of: the one under its
+        middle, or the one the user was in where it takes in a whole monitor.
+        Empty where this desktop cannot say."""
+        rect = self.window.selection.rect
+        if rect is None:
+            return ""
+        desk = self.window.desk
+        taken = desk.to_absolute_rect(QRectF(rect))
+        monitor = desk.monitor_containing(taken.center())
+        if monitor is not None and taken.contains(monitor.adjusted(1, 1, -1, -1)):
+            found = self.active_window
+        else:
+            found = self.provider.window_named_at(taken.center())
+        return found[0] if found else ""
 
     def armed(self) -> bool:
         return self.window_armed or self.monitor_armed
@@ -107,6 +124,7 @@ class Picking(OverlayPart):
             tokens.ACTIVE_WINDOW_MODE: self._select_active_window,
             tokens.LAST_REGION_MODE: self.window.last_region.select,
             tokens.SCROLL_MODE: self.window.scrolling.begin,
+            tokens.WEBCAM_MODE: self.window.webcam.begin,
         }.get(mode, self._begin_region)
         begin()
         self.window.apply_idle_cursor()
@@ -133,7 +151,7 @@ class Picking(OverlayPart):
         """
         window = self.window
         if not self.provider.is_available():
-            window.notices.say("window", "Window capture isn't available on this session")
+            window.notices.say("window", tr("Window capture isn't available on this session"))
             self.fall_back_to_region()
             return
         self.window_armed = True

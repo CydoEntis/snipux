@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPoint, QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.combo import MOST, Between, Combo, join
 from snipux.combo.layout import lay_out
@@ -114,11 +114,12 @@ def put_up():
 
 def ctrl_click(card) -> None:
     QTest.mouseClick(
-        card, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier, QPoint(60, 60)
+        card, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ControlModifier,
+        card.card_rect().center().toPoint(),
     )
 
 
-@pytest.mark.parametrize("style", ["clothesline", "stack"])
+@pytest.mark.parametrize("style", ["clothesline", "stack", "grid"])
 class TestPicking:
     @pytest.fixture
     def entries(self):
@@ -133,28 +134,47 @@ class TestPicking:
         assert overlay.bar.isVisible() and not overlay.bar.join_button.isEnabled()
         ctrl_click(first)
 
-        assert overlay._picked.entries == [entries[1], entries[0]]
-        assert [card._mark.number for card in (first, second)] == [2, 1]
+        assert overlay.making.picked.entries == [entries[1], entries[0]]
+        assert [card.number for card in (first, second)] == [2, 1]
         assert overlay.bar.join_button.isEnabled()
         overlay.grab()
 
-    def test_then_a_click_is_enough(self, put_up, entries, style):
+    def test_ctrl_click_again_lets_one_go(self, put_up, entries, style):
         overlay = put_up(entries, style=style)
         first, second, _words = overlay.rail.cards
-        first._mark.click()
+        ctrl_click(first)
+        ctrl_click(second)
 
-        QTest.mouseClick(second, Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
-        assert len(overlay._picked.entries) == 2
+        ctrl_click(second)
 
-        QTest.mouseClick(second, Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
-        assert overlay._picked.entries == [entries[0]]
+        assert overlay.making.picked.entries == [entries[0]]
+
+    def test_a_plain_click_lets_them_all_go(self, put_up, entries, style):
+        overlay = put_up(entries, style=style)
+        first, second, _words = overlay.rail.cards
+        ctrl_click(first)
+
+        QTest.mouseClick(
+            second, Qt.MouseButton.LeftButton, pos=second.card_rect().center().toPoint()
+        )
+
+        assert overlay.making.picked.entries == []
+        assert overlay.rail.selected is entries[1]
+
+    def test_clear_lets_them_go(self, put_up, entries, style):
+        overlay = put_up(entries, style=style)
+        overlay.toggle_pick(entries[0])
+
+        overlay.bar.clear_button.click()
+
+        assert overlay.making.picked.entries == [] and not overlay.bar.isVisible()
 
     def test_words_cannot_be_picked(self, put_up, entries, style):
         overlay = put_up(entries, style=style)
 
         ctrl_click(overlay.rail.cards[2])
 
-        assert overlay._picked.entries == [] and overlay.is_looking
+        assert overlay.making.picked.entries == [] and not overlay.bar.isVisible()
 
     def test_insert_picks_what_has_the_keyboard(self, put_up, entries, style):
         overlay = put_up(entries, style=style)
@@ -164,24 +184,24 @@ class TestPicking:
 
         QTest.keyClick(QApplication.focusWidget() or overlay, Qt.Key.Key_Insert)
 
-        assert overlay._picked.entries == [entries[0]]
+        assert overlay.making.picked.entries == [entries[0]]
 
     def test_one_thrown_away_is_no_longer_picked(self, put_up, entries, style):
         overlay = put_up(entries, style=style)
-        overlay._pick(entries[0])
-        overlay._pick(entries[1])
+        overlay.toggle_pick(entries[0])
+        overlay.toggle_pick(entries[1])
 
         overlay.refresh(entries[1:], [])
 
-        assert overlay._picked.entries == [entries[1]]
-        assert overlay.rail.cards[0]._mark.number == 1
+        assert overlay.making.picked.entries == [entries[1]]
+        assert overlay.rail.cards[0].number == 1
 
     def test_escape_lets_them_go_before_it_closes(self, put_up, entries, style):
         overlay = put_up(entries, style=style)
-        overlay._pick(entries[0])
+        overlay.toggle_pick(entries[0])
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
-        assert overlay.isVisible() and not overlay._picked.entries
+        assert overlay.isVisible() and not overlay.making.picked.entries
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
         assert not overlay.isVisible()
@@ -191,9 +211,9 @@ class TestPicking:
         overlay = put_up(entries, style=style)
 
         for entry in entries:
-            overlay._pick(entry)
+            overlay.toggle_pick(entry)
 
-        assert len(overlay._picked.entries) == MOST
+        assert len(overlay.making.picked.entries) == MOST
 
 
 class TestJoining:
@@ -202,12 +222,12 @@ class TestJoining:
         entries = [copied("image", plain(RED), 1), copied("image", plain(BLUE))]
         overlay = put_up(entries)
         for entry in entries:
-            overlay._pick(entry)
+            overlay.toggle_pick(entry)
         overlay.bar.join_button.click()
         return overlay
 
     def test_it_shows_what_they_make(self, joining):
-        assert joining.is_combining
+        assert joining.making.is_combining
         before = joining.combining.joined.size()
 
         joining.combining.ways.buttons["Stacked"].click()
@@ -237,8 +257,8 @@ class TestJoining:
     def test_escape_goes_back_to_picking(self, joining):
         QTest.keyClick(joining, Qt.Key.Key_Escape)
 
-        assert joining.isVisible() and not joining.is_combining
-        assert len(joining._picked.entries) == 2
+        assert joining.isVisible() and not joining.making.is_combining
+        assert len(joining.making.picked.entries) == 2
 
     def test_keys_for_one_do_nothing(self, joining):
         asked = []
@@ -247,20 +267,20 @@ class TestJoining:
         for key in (Qt.Key.Key_Delete, Qt.Key.Key_Right, Qt.Key.Key_Insert, Qt.Key.Key_A):
             QTest.keyClick(joining, key)
 
-        assert asked == [] and joining.is_combining and joining.search.text() == ""
+        assert asked == [] and joining.making.is_combining and joining.search.text() == ""
 
     def test_one_that_goes_meanwhile_ends_it(self, joining):
-        joining.refresh([joining._entries[0]], [])
+        joining.refresh([joining.browsing.all[0]], [])
 
-        assert not joining.is_combining
+        assert not joining.making.is_combining
 
     def test_a_file_that_is_gone_is_not_joined(self, put_up, tmp_path):
         path = saved(tmp_path / "a.png")
         overlay = put_up([copied("image", make_image())], [path])
-        for entry in list(overlay._entries):
-            overlay._pick(entry)
+        for entry in list(overlay.browsing.all):
+            overlay.toggle_pick(entry)
         path.unlink()
 
         overlay.bar.join_button.click()
 
-        assert not overlay.is_combining
+        assert not overlay.making.is_combining

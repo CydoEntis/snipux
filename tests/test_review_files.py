@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, QPointF, Qt, QUrl
-from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QFileDialog, QMessageBox
+from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from review_support import (
     make_image,
@@ -41,7 +41,7 @@ class TestExport:
 
     def test_save_as_writes_the_format_the_name_asks_for(self, tmp_path):
         # It wrote PNG bytes into a file called .jpg.
-        from PyQt6.QtGui import QImageReader
+        from PySide6.QtGui import QImageReader
 
         window = ReviewWindow(make_image(60, 40))
 
@@ -150,7 +150,7 @@ class TestSave:
         assert result == Path("/chosen.png")
 
     def test_on_a_format_qt_cannot_write_opens_save_as(self, tmp_path):
-        # Per QImageWriter.supportedImageFormats(): this PyQt6 reads GIF
+        # Per QImageWriter.supportedImageFormats(): this PySide6 reads GIF
         # but does not write it.
         target = tmp_path / "photo.gif"
         target.write_bytes(b"GIF89a")
@@ -174,6 +174,19 @@ class TestSave:
 
         assert saving.suggested_path(window.document_path) == tmp_path / "snip.png"
 
+    def test_with_jpeg_chosen_save_as_starts_on_jpeg(self, tmp_path, monkeypatch):
+        monkeypatch.setattr(setup_desktop, "load_screenshot_format", lambda cd=None: "jpg")
+        monkeypatch.setattr(setup_desktop, "load_save_folder", lambda: tmp_path)
+
+        assert saving.suggested_path(None) == tmp_path / "snip.jpg"
+        assert saving.save_filters().startswith("JPEG image")
+        assert saving.writable_path(tmp_path / "shot") == tmp_path / "shot.jpg"
+
+    def test_save_as_suggests_the_original_path_for_a_jpeg(self, tmp_path):
+        target = tmp_path / "shot.jpg"
+
+        assert saving.suggested_path(target) == target
+
     def test_save_as_suggests_the_original_path_for_a_png(self, tmp_path):
         target = tmp_path / "shot.png"
         window = ReviewWindow(make_image(), saved_path=target)
@@ -184,7 +197,7 @@ class TestSave:
 class _FakeDropEvent:
     """Stands in for a `QDropEvent`/`QDragEnterEvent`: `dragEnterEvent`/
     `dropEvent` only ever call `.mimeData()` and `.acceptProposedAction()`
-    on it, and PyQt6's own event constructors are fiddlier to build by hand
+    on it, and PySide6's own event constructors are fiddlier to build by hand
     than this window's own logic is worth testing through.
     """
 

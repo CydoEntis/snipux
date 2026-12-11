@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QPainterPath
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter, QPainterPath
+from PySide6.QtWidgets import QWidget
 
 from ...design import tokens
 from ..trim import TrimState
@@ -14,6 +14,7 @@ from .film import Film
 from .handle import RailHandle
 from .lane import MarkLane, Span
 from .layout import RailLayout
+from .stretches import RailStretches
 
 _M = tokens.PlayerMetric
 _MIN_RANGE_S = _M.MIN_RANGE_S
@@ -28,10 +29,12 @@ class TimelineRail(QWidget):
     exception.
     """
 
-    trim_changed = pyqtSignal()
-    scrubbed = pyqtSignal(float)
+    trim_changed = Signal()
+    scrubbed = Signal(float)
     # The selected mark's time, dragged in the lane: from, to.
-    span_changed = pyqtSignal(float, float)
+    span_changed = Signal(float, float)
+    # The label of a stretch played faster was clicked: which one.
+    stretch_clicked = Signal(int)
 
     def __init__(self, state: TrimState, parent: QWidget | None = None):
         super().__init__(parent)
@@ -43,6 +46,7 @@ class TimelineRail(QWidget):
         self.geo = RailLayout(self, state)
         self.film = Film(self.geo)
         self.cuts = RailCuts(self.geo)
+        self.stretches = RailStretches(self.geo)
         self.lane = MarkLane(self.geo)
         # What is being dragged, and of which cut where it is an edge of one.
         self._drag: str | None = None
@@ -71,6 +75,12 @@ class TimelineRail(QWidget):
     def set_pending_cut(self, start: float | None) -> None:
         """A cut from `start` to wherever the playhead gets to."""
         self.cuts.pending = start
+        self.update()
+
+    def set_pending_stretch(self, start: float | None) -> None:
+        """A stretch played faster from `start` to wherever the playhead
+        gets to."""
+        self.stretches.pending = start
         self.update()
 
     def set_lane(self, shown: bool) -> None:
@@ -140,7 +150,10 @@ class TimelineRail(QWidget):
         position = event.position()
         span = self.lane.grip_at(position)
         cut = self.cuts.grip_at(position)
-        if cut is not None and cut[0] == "restore":
+        stretch = self.stretches.label_at(position)
+        if stretch is not None:
+            self.stretch_clicked.emit(stretch)
+        elif cut is not None and cut[0] == "restore":
             self.cuts.restore(cut[1])
             self.trim_changed.emit()
         elif cut is not None:
@@ -160,6 +173,8 @@ class TimelineRail(QWidget):
 
     def _cursor_at(self, position: QPointF) -> Qt.CursorShape:
         span, cut = self.lane.grip_at(position), self.cuts.grip_at(position)
+        if self.stretches.label_at(position) is not None:
+            return Qt.CursorShape.PointingHandCursor
         if span == "span":
             return Qt.CursorShape.SizeAllCursor
         if span or cut is not None and cut[0] != "restore":
@@ -203,6 +218,7 @@ class TimelineRail(QWidget):
         paint.waveform(painter, self.geo, self.film)
         paint.ruler(painter, self.geo)
         paint.kept_range(painter, self.geo)
+        paint.stretches(painter, self.geo, self.stretches)
         paint.cuts(painter, self.geo, self.cuts)
         if self.geo.has_lane:
             paint.lane(painter, self.geo, self.lane)

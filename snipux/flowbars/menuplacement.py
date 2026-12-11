@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPoint, QSize
+from PySide6.QtCore import QPoint, QSize
 
 from snipux.design import tokens
 

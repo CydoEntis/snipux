@@ -1,8 +1,8 @@
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QRectF
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -50,13 +50,11 @@ class TestAppControllerRecording:
 
         controller.recording.request(rect, "No delay")
 
-        # Committing a selection only arms: nothing is recording yet, and
-        # the pill is offering to start. This gap is the whole point --
+        # Committing a selection only arms: nothing is recording yet. This gap is the whole point --
         # there used to be no moment between choosing and recording, so
         # every recording opened with the user getting ready.
         assert backend.start_calls == []
         assert controller.recording.state.armed is not None
-        assert controller.recording.bar.widget.state() == RecordingBar.READY
 
         controller.recording.begin()
 
@@ -95,7 +93,6 @@ class TestAppControllerRecording:
 
         assert backend.start_calls == []
         assert controller.recording.countdown._timer is not None
-        assert controller.recording.bar.widget.state() == RecordingBar.COUNTING
 
         # Mirrors test_overlay.py's own `overlay._delay_timer.timeout.emit()`
         # convention for SNX-50's delayed capture -- firing the signal
@@ -391,13 +388,13 @@ class TestAppControllerRecordingHud:
         assert controller.recording.bar.widget is not None
         # The pill names the action, not just the time -- clicking it
         # stops the recording, and nothing used to say so.
-        assert controller.recording.bar.widget._clock.text() == "00:00"
+        assert controller.recording.bar.widget.clock_text() == "00:00"
         assert controller.recording.bar.widget.state() == RecordingBar.LIVE
 
         controller.recording.live.tick()
 
         assert controller.tray.qt.toolTip() == "01:05"
-        assert controller.recording.bar.widget._clock.text() == "01:05"
+        assert controller.recording.bar.widget.clock_text() == "01:05"
 
     def test_no_hud_for_a_full_screen_recording(self, make_controller, monkeypatch):
         controller, _backend = self._start_a_recording(
@@ -508,18 +505,19 @@ class TestAppControllerRecordingHud:
         )
         hud = controller.recording.bar.widget
         painted = []
-        real_paint = RecordingBar.paintEvent
 
-        def paint(bar, event):
-            painted.append(bar.state())
-            real_paint(bar, event)
+        def paint(event):
+            painted.append(hud.state())
+            RecordingBar.paintEvent(hud, event)
 
-        monkeypatch.setattr(RecordingBar, "paintEvent", paint)
+        # On the bar itself, not its class: PySide6 holds on to the
+        # override a widget has already been painted with.
+        monkeypatch.setattr(hud, "paintEvent", paint)
         seen_when_stop_began = []
         monkeypatch.setattr(
             backend,
             "stop",
-            lambda: seen_when_stop_began.append((list(painted), hud._summary.text())),
+            lambda: seen_when_stop_began.append((list(painted), hud.summary.text())),
         )
 
         controller.recording.stop()
@@ -614,7 +612,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=False
         )
 
-        assert controller.recording.bar.widget.pause_control()._enabled is False
+        assert controller.recording.bar.widget.pause_button.isEnabled() is False
 
     def test_the_control_is_live_when_the_backend_can_pause(
         self, make_controller, monkeypatch
@@ -623,7 +621,7 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True
         )
 
-        assert controller.recording.bar.widget.pause_control()._enabled is True
+        assert controller.recording.bar.widget.pause_button.isEnabled() is True
 
     def test_clicking_pause_pauses_and_clicking_again_resumes(
         self, make_controller, monkeypatch
@@ -639,13 +637,13 @@ class TestAppControllerPauseRecording:
         # Still LIVE -- Pause is a control within the live state, not a
         # fifth one of its own.
         assert controller.recording.bar.widget.state() == RecordingBar.LIVE
-        assert controller.recording.bar.widget._pause._label.startswith("Resume")
+        assert controller.recording.bar.widget.pause_button.tip_text.startswith("Resume")
 
         controller.recording.bar.widget.pauseClicked.emit()
 
         assert backend.resume_calls == [True]
         assert controller.recording.live.clock.is_paused is False
-        assert controller.recording.bar.widget._pause._label == "Pause"
+        assert controller.recording.bar.widget.pause_button.tip_text == "Pause"
 
     def test_a_backend_that_silently_ignores_pause_reports_a_toast_and_stays_live(
         self, make_controller, monkeypatch
@@ -659,13 +657,13 @@ class TestAppControllerPauseRecording:
             make_controller, monkeypatch, can_pause=True, pause_result=False
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         controller.recording.bar.widget.pauseClicked.emit()
 
         assert backend.pause_calls == [True]
         assert controller.recording.live.clock.is_paused is False
-        assert controller.recording.bar.widget._pause._label == "Pause"
+        assert controller.recording.bar.widget.pause_button.tip_text == "Pause"
         assert controller.recording.bar.widget.state() == RecordingBar.LIVE
         assert messages == ["This recording can't be paused."]
 
@@ -763,7 +761,7 @@ class TestARecordingInPieces:
     ):
         controller, _backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
 
         controller.recording.stop()
 
@@ -789,7 +787,7 @@ class TestARecordingInPieces:
     ):
         controller, backend = self._start(make_controller, monkeypatch, tmp_path)
         reports = []
-        monkeypatch.setattr(controller.notices, "say", reports.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: reports.append(text))
         controller.recording.bar.widget.pauseClicked.emit()
         backend.resume_error = RuntimeError("Shell refused")
 

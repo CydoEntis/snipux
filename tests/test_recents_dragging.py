@@ -6,10 +6,10 @@ import datetime
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QMimeData, QPoint, Qt
-from PyQt6.QtGui import QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QMimeData, QPoint, Qt
+from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux import output, platform
 from snipux.history import RecentsOverlay, dragging, overlay as overlay_module
@@ -48,7 +48,7 @@ def let_go(monkeypatch):
     return end_with
 
 
-@pytest.fixture(params=["clothesline", "stack"])
+@pytest.fixture(params=["clothesline", "stack", "grid"])
 def overlay(request):
     overlay = RecentsOverlay([copied("text", "it")], [], request.param)
     overlay.resize(1280, 800)
@@ -59,8 +59,9 @@ def overlay(request):
 
 
 def pull(card, by=QPoint(80, 60)):
-    QTest.mousePress(card, Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
-    QTest.mouseMove(card, QPoint(60, 60) + by)
+    at = card.card_rect().center().toPoint()
+    QTest.mousePress(card, Qt.MouseButton.LeftButton, pos=at)
+    QTest.mouseMove(card, at + by)
 
 
 class TestPullingACard:
@@ -88,7 +89,9 @@ class TestPullingACard:
         (card,) = overlay.rail.cards
 
         pull(card)
-        QTest.mouseRelease(card, Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
+        QTest.mouseRelease(
+            card, Qt.MouseButton.LeftButton, pos=card.card_rect().center().toPoint()
+        )
 
         assert not overlay.is_looking
 
@@ -97,9 +100,12 @@ class TestPullingACard:
         (card,) = overlay.rail.cards
 
         pull(card, by=QPoint(1, 1))
-        QTest.mouseRelease(card, Qt.MouseButton.LeftButton, pos=QPoint(61, 61))
+        QTest.mouseRelease(
+            card, Qt.MouseButton.LeftButton,
+            pos=card.card_rect().center().toPoint() + QPoint(1, 1),
+        )
 
-        assert drags == [] and overlay.is_looking
+        assert drags == [] and overlay.rail.selected is card.entry
 
 
 class TestWhatIsDragged:

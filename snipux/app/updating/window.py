@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QLabel, QVBoxLayout
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from snipux.app.updating.bar import ProgressBar
 from snipux.app.updating.stages import Offer, Stage, progress_text
 from snipux.design import tokens
+from snipux.i18n import tr
 from snipux.winchrome import AccentButton, SecondaryButton, WinWindow, ui_font
 
 _WIDTH = 440
@@ -17,10 +18,10 @@ _MAX_HEIGHT = 480
 
 
 class UpdateWindow(WinWindow):
-    accepted = pyqtSignal(object)
+    accepted = Signal(object)
 
     def __init__(self):
-        super().__init__("Update Snipux", size=(_WIDTH, _HEIGHT))
+        super().__init__(tr("Update Snipux"), size=(_WIDTH, _HEIGHT))
         self._offer: Offer | None = None
         # It is one size, so there is nothing to maximise it to; and
         # minimised it would be no use to anyone watching it.
@@ -43,9 +44,9 @@ class UpdateWindow(WinWindow):
         column.addStretch()
 
     def _build_buttons(self) -> None:
-        self.close_footer_button = SecondaryButton("Close")
+        self.close_footer_button = SecondaryButton(tr("Close"))
         self.close_footer_button.clicked.connect(self.close)
-        self.cancel_button = SecondaryButton(Offer.CANCEL.value)
+        self.cancel_button = SecondaryButton(Offer.CANCEL.label())
         self.offer_button = AccentButton("")
         for button in (self.cancel_button, self.offer_button):
             button.clicked.connect(lambda checked=False: self._accept())
@@ -76,11 +77,11 @@ class UpdateWindow(WinWindow):
     def _show_buttons(self, stage: Stage) -> None:
         cancels = stage.offer is Offer.CANCEL
         accents = stage.offer is not None and not cancels
-        self.close_footer_button.setText("Hide" if stage.working else "Close")
+        self.close_footer_button.setText(tr("Hide") if stage.working else tr("Close"))
         self.cancel_button.setVisible(cancels)
         self.offer_button.setVisible(accents)
         if accents:
-            self.offer_button.setText(stage.offer.value)
+            self.offer_button.setText(stage.offer.label())
             # So that Return is a yes.
             self.offer_button.setDefault(True)
             self.offer_button.setFocus()
@@ -90,9 +91,13 @@ class UpdateWindow(WinWindow):
         margins = self.body.layout().contentsMargins()
         width = _WIDTH - margins.left() - margins.right()
         chrome = tokens.WinMetric.TITLEBAR_H + tokens.WinMetric.FOOTER_H
-        text = sum(
-            label.heightForWidth(width) for label in (self.heading, self.detail)
-        )
+        text = 0
+        for label in (self.heading, self.detail):
+            # Held to it: some fonts need a pixel or two more than the
+            # layout gives a wrapped label of its own accord.
+            height = max(0, label.heightForWidth(width))
+            label.setMinimumHeight(height)
+            text += height
         spacing = 2 * self.body.layout().spacing() + self.bar.height()
         needed = chrome + text + spacing + margins.top() + margins.bottom()
         self.setFixedSize(_WIDTH, min(max(_HEIGHT, needed), _MAX_HEIGHT))

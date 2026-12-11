@@ -51,7 +51,7 @@ def _already_there(current: Path, target: Path) -> bool:
     once installed, since every shortcut `install_desktop_integration()`
     writes points there -- or whatever already sits there is the same size
     as this process's own executable: two different builds of a
-    PyQt6-bundling, multi-megabyte single-file exe matching in size by
+    Qt-bundling, multi-megabyte single-file exe matching in size by
     coincidence is not a real risk worth a slower, full-content comparison
     on every launch, and it is what stops a portable build re-run from its
     original download location (rather than from the shortcut already

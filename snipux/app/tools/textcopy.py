@@ -5,19 +5,20 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
-from PyQt6.QtGui import QImage
+from PySide6.QtGui import QImage
 
 from snipux import log, output, platform, sensitive
 from snipux.app.notices import Notices
 from snipux.app.tools.screen import ToolScreen
+from snipux.i18n import tr
 from snipux.worker import Worker
 
 if TYPE_CHECKING:
     from snipux.frozen import FrozenDesk
 
-_ASK = "Drag a box round some words, or a QR code, to copy what it says  ·  Esc"
-_READING = "Reading…"
-_NOTHING = "No words found there. Try a bigger box  ·  Esc"
+_ASK = tr("Drag a box round some words, or a QR code, to copy what it says  ·  Esc")
+_READING = tr("Reading…")
+_NOTHING = tr("No words found there. Try a bigger box  ·  Esc")
 # How much of what was copied is said.
 _SAID = 60
 
@@ -65,23 +66,23 @@ class TextCopy:
         if text:
             output.copy_text_to_clipboard(text)
             self._screen.close()
-            self._notices.say(f"Copied: {_shortened(text)}")
+            self._notices.confirm(tr("Copied: {text}", text=_shortened(text)))
         else:
             desk.say(_why_not(error))
 
 
 def _why_not(error: Exception | None) -> str:
     if isinstance(error, sensitive.RecognitionFailed):
-        return f"That could not be read: {error}"
+        return tr("That could not be read: {error}", error=error)
     if error is not None:
         log.note(f"Note: copying text stopped unexpectedly: {error!r}")
-        return "That could not be read."
+        return tr("That could not be read.")
     return _NOTHING if platform.current.recognizes_text() else _only_codes()
 
 
 def _only_codes() -> str:
     reason = platform.current.text_recognition_unavailable_reason()
-    return f"Only QR codes can be read. {reason}  ·  Esc"
+    return tr("Only QR codes can be read. {reason}  ·  Esc", reason=reason)
 
 
 def _shortened(text: str) -> str:

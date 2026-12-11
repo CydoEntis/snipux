@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import QPushButton, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QPushButton, QWidget
 
 from ..design import tokens
 from .fonts import ui_font
@@ -31,7 +31,7 @@ class SecondaryButton(QPushButton):
 
 
 class AccentButton(QPushButton):
-    """The one primary action per window -- Save in Settings and the editor."""
+    """The one primary action per window -- Save in the editor."""
 
     def __init__(self, text: str, parent: QWidget | None = None):
         super().__init__(text, parent)

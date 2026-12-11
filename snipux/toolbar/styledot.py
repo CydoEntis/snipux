@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPen
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtWidgets import QWidget
 
 from snipux import design
+from snipux.i18n import tr
 from snipux.marks import ToolStyle
 
 from .tools import _tool_label
@@ -26,7 +27,7 @@ class _StyleDot(QWidget):
     rather than put on the widget as an effect.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -87,14 +88,20 @@ class _StyleDot(QWidget):
         tool = self._tool
         name = design.tokens.TOOL_NAMES.get(tool, _tool_label(tool)) if tool else ""
         if tool is None:
-            tooltip = "Style — pick a tool first"
+            tooltip = tr("Style — pick a tool first")
         elif not self.is_stylable:
-            tooltip = f"{name} has nothing to style"
+            tooltip = tr("{tool} has nothing to style", tool=name)
         elif "strength" in self._sections():
-            tooltip = f"{name} · strength {self._style.strength} — click for style"
+            tooltip = tr(
+                "{tool} · strength {strength} — click for style",
+                tool=name, strength=self._style.strength,
+            )
         else:
             colour = QColor(self._style.colour).name()
-            tooltip = f"{name} · {colour} · {self._style.size}px — click for style"
+            tooltip = tr(
+                "{tool} · {colour} · {size}px — click for style",
+                tool=name, colour=colour, size=self._style.size,
+            )
         self.setToolTip(tooltip)
         self.setCursor(
             Qt.CursorShape.PointingHandCursor if self.is_stylable else Qt.CursorShape.ArrowCursor

@@ -6,9 +6,11 @@ import subprocess
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import ffmpeg
+from snipux.i18n import tr
+from snipux.platform import packages
 
 from ..backend import RecordingBackend
 from .pieces import Piece, PieceJoin, parts_error
@@ -59,10 +61,10 @@ class GnomeScreencastBackend(RecordingBackend):
     def pause_unavailable_reason(self) -> str | None:
         if self.can_pause:
             return None
-        return (
+        return packages.with_ffmpeg_command(tr(
             "Pausing a recording on Linux needs ffmpeg installed, to join "
             "the pieces when it stops."
-        )
+        ))
 
     # Nothing here is a QObject: jeepney's connection is a plain socket,
     # opened by start() and used by stop() strictly one thread at a time,
@@ -74,6 +76,9 @@ class GnomeScreencastBackend(RecordingBackend):
     # ffmpeg, each run allowed up to two minutes. The same socket-and-
     # subprocess reasoning holds: nothing in it belongs to a thread.
     stops_off_thread = True
+
+    # Shell picks the container whatever the path asks for.
+    extension = "webm"
 
     def name(self) -> str:
         return "gnome-screencast"
@@ -138,7 +143,7 @@ class GnomeScreencastBackend(RecordingBackend):
         piece = self._pieces[-1] if self._pieces else None
         if piece is not None and piece.audio is not None and piece.audio.ended_early:
             self._warn_of_sound(
-                "The sound stopped being recorded. The video is still being recorded."
+                tr("The sound stopped being recorded. The video is still being recorded.")
             )
         warning, self._warning = self._warning, None
         return warning
@@ -157,7 +162,7 @@ class GnomeScreencastBackend(RecordingBackend):
             # falls back to none (`Platform.audio_source_unavailable_reason`),
             # so this is ffmpeg gone mid-session: a silent recording beats
             # none at all.
-            self._warn_of_sound("The sound cannot be recorded: ffmpeg is missing.")
+            self._warn_of_sound(tr("The sound cannot be recorded: ffmpeg is missing."))
             return None
         audio = PulseAudioCapture(
             capabilities.binary,
@@ -165,11 +170,12 @@ class GnomeScreencastBackend(RecordingBackend):
             f"{path}.audio{len(self._pieces) + 1}.mka",
             popen=self._popen,
             clock=self._clock,
+            microphone=self.options.microphone,
         )
         try:
             audio.start()
         except OSError as exc:
-            self._warn_of_sound(f"The sound cannot be recorded: {exc}.")
+            self._warn_of_sound(tr("The sound cannot be recorded: {problem}.", problem=exc))
             return None
         return audio
 

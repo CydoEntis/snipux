@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QMouseEvent, QWheelEvent
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QMouseEvent, QWheelEvent
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.frozen import FrozenWindow
+from snipux.i18n import tr
 
 from .extent import extent
 from .painting import paint_box, paint_cross
@@ -18,8 +19,8 @@ _FIRST_TOLERANCE = 2
 
 class MeasureWindow(FrozenWindow):
     # A size that was clicked on, or dragged out, as it is said.
-    chosen = pyqtSignal(str)
-    toleranceChanged = pyqtSignal(int)
+    chosen = Signal(str)
+    toleranceChanged = Signal(int)
 
     def __init__(self, frame: Frame, monitors: list[QRectF]):
         super().__init__(frame, monitors)
@@ -63,7 +64,8 @@ class MeasureWindow(FrozenWindow):
         across, down = self.scale()
         if abs(across - 1) < 0.01 and abs(down - 1) < 0.01:
             return size
-        return f"{size}  ({box.width() / across:.0f} × {box.height() / down:.0f} scaled)"
+        scaled = f"{box.width() / across:.0f} × {box.height() / down:.0f}"
+        return tr("{size}  ({scaled} scaled)", size=size, scaled=scaled)
 
     # -- Qt --------------------------------------------------------------------
 

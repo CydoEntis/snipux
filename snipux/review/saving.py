@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage, QImageWriter, QPainter
+from PySide6.QtGui import QImage, QImageWriter
 
-from .. import setup_desktop
+from .. import output, setup_desktop
+from ..i18n import tr
 
 _OPAQUE_FORMATS = ("jpg", "jpeg", "jfif", "bmp", "ppm")
 
@@ -26,51 +26,51 @@ def writable_formats() -> set[str]:
 def writable_path(path: Path) -> Path:
     """`path`, under a name that says what will be in it.
 
-    An extension-less name typed into the dialog would be written as a PNG
+    An extension-less name typed into the dialog would be written as a file
     that nothing opens by double-click. And the format is the one the name
     asks for: always writing PNG put PNG bytes in a file called .jpg, which
     the next Save then rewrote as a real JPEG. A suffix Qt cannot write gets
-    .png added rather than a file that lies about what it is.
+    the screenshot format's added rather than a file that lies about what it
+    is.
     """
+    extension = "." + setup_desktop.load_screenshot_format()
     if path.suffix == "":
-        path = path.with_suffix(".png")
+        path = path.with_suffix(extension)
     if image_format(path) not in writable_formats():
-        path = path.with_name(path.name + ".png")
+        path = path.with_name(path.name + extension)
     return path
 
 
 def write(image: QImage, path: Path) -> bool:
     """Where there is nothing of the picture is white in a format that cannot
-    leave it out: Qt's own answer is black."""
-    if image.hasAlphaChannel() and image_format(path) in _OPAQUE_FORMATS:
-        opaque = QImage(image.size(), QImage.Format.Format_RGB32)
-        opaque.fill(Qt.GlobalColor.white)
-        painter = QPainter(opaque)
-        painter.drawImage(opaque.rect(), image)
-        painter.end()
-        image = opaque
-    return image.save(str(path), image_format(path).upper())
+    leave it out. A JPEG is compressed as much as Settings says."""
+    if image_format(path) in _OPAQUE_FORMATS:
+        image = output.on_white(image)
+    is_jpeg = path.suffix.lower() in output.JPEG_SUFFIXES
+    quality = setup_desktop.load_jpeg_quality() if is_jpeg else -1
+    return image.save(str(path), image_format(path).upper(), quality)
 
 
 def save_filters() -> str:
-    """PNG, then whichever of JPEG and WebP this Qt build can write."""
+    """PNG and whichever of JPEG and WebP this Qt build can write, the
+    screenshot format first: it is the one the dialog opens on."""
     writable = writable_formats()
-    filters = ["PNG image (*.png)"]
+    filters = [tr("PNG image ({patterns})", patterns="*.png")]
     if "jpg" in writable:
-        filters.append("JPEG image (*.jpg *.jpeg)")
+        jpeg = tr("JPEG image ({patterns})", patterns="*.jpg *.jpeg")
+        filters.insert(0 if setup_desktop.load_screenshot_format() == "jpg" else 1, jpeg)
     if "webp" in writable:
-        filters.append("WebP image (*.webp)")
+        filters.append(tr("WebP image ({patterns})", patterns="*.webp"))
     return ";;".join(filters)
 
 
 def suggested_path(saved: Path | None) -> Path:
     """Where Save As starts, for an image last written to `saved`."""
-    # A `.png` there is always a real suggestion -- Save As writes PNG, and
-    # an ordinary snip's own path already sits in the snips folder. An
-    # opened image in some other format is not: its own path is where Save
-    # just failed to write, in a format the dialog's "PNG image" filter
-    # cannot save anyway, so the snips folder is the suggestion that is
+    # A PNG's or a JPEG's own path is always a real suggestion: an ordinary
+    # snip already sits in the snips folder as one of them. An opened image
+    # in some other format is not -- its own path may be where Save just
+    # failed to write -- so the snips folder is the suggestion that is
     # actually still true.
-    if saved is not None and saved.suffix.lower() == ".png":
+    if saved is not None and saved.suffix.lower() in (".png", *output.JPEG_SUFFIXES):
         return saved
-    return setup_desktop.load_save_folder() / "snip.png"
+    return setup_desktop.load_save_folder() / f"snip.{setup_desktop.load_screenshot_format()}"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from .bar import CropBar
 from .crop import Crop
@@ -10,11 +10,11 @@ from .crop import Crop
 
 class CropMode(QObject):
     # Nothing else the window does can go on alongside it.
-    starting = pyqtSignal()
+    starting = Signal()
     # Started, or over.
-    switched = pyqtSignal()
+    switched = Signal()
     # What is kept is not what was.
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, crop: Crop, bar: CropBar, parent: QObject | None = None):
         super().__init__(parent)

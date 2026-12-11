@@ -6,7 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QTimer
+from PySide6.QtCore import QRectF, QTimer
 
 from snipux import design
 from snipux.app.notices import Notices
@@ -14,11 +14,13 @@ from snipux.app.recorder.bar import BarHost
 from snipux.app.recorder.chrome import RecordingChrome
 from snipux.app.recorder.clock import RecordingClock
 from snipux.app.recorder.countdown import Countdown
+from snipux.app.recorder.level import MicLevel
 from snipux.app.recorder.state import RecordingState
 from snipux.app.recorder.taps import TapWatch
 from snipux.app.recorder.termination import TerminationWatch
 from snipux.app.screens import Screens
 from snipux.app.tray.recording_status import RecordingStatus
+from snipux.i18n import tr
 
 
 class LiveRecording:
@@ -51,6 +53,8 @@ class LiveRecording:
         self._stop = stop
         self.clock = RecordingClock()
         self.taps = TapWatch(self.clock, screens)
+        self.level = MicLevel()
+        self.level.changed.connect(self._show_level)
         # Parentless: this attribute's own strong reference keeps it alive.
         self.timer: QTimer | None = None
 
@@ -61,6 +65,7 @@ class LiveRecording:
         self.clock.start()
         self.taps.start(rect)
         self._enable_pause()
+        self._listen()
 
         self.timer = QTimer()
         self.timer.setInterval(1000)
@@ -88,6 +93,7 @@ class LiveRecording:
         # still running must not leave that timer to fire into a
         # torn-down recording.
         self._countdown.take_down()
+        self.level.stop()
         self.taps.stop()
         self._chrome.take_down(keep_bar=keep_bar)
         self.clock.reset()
@@ -107,7 +113,7 @@ class LiveRecording:
             self._stop()
             return
         text = self.clock.elapsed_text()
-        self._tray.show_elapsed(f"Paused · {text}" if self.clock.is_paused else text)
+        self._tray.show_elapsed(tr("Paused · {time}", time=text) if self.clock.is_paused else text)
         if self._bar.widget is not None:
             self._show_on_bar(text)
         elif not self._tray.is_visible:
@@ -142,10 +148,21 @@ class LiveRecording:
         if self._bar.widget is None or self._state.active is None:
             return
         backend = self._state.active.backend
-        self._bar.widget.set_pause_enabled(backend.can_pause)
-        self._bar.widget.pause_control().setToolTip(
-            "" if backend.can_pause else (backend.pause_unavailable_reason() or "")
+        self._bar.widget.set_pause_enabled(
+            backend.can_pause,
+            "" if backend.can_pause else (backend.pause_unavailable_reason() or ""),
         )
+
+    def _listen(self) -> None:
+        """For the bar's meter, where there is a bar and the microphone is
+        being recorded."""
+        device = self._bar.recorded_microphone()
+        if self._bar.widget is not None and device is not None:
+            self.level.start(device)
+
+    def _show_level(self, levels: list[float] | None) -> None:
+        if self._bar.widget is not None and self._bar.rail is None:
+            self._bar.widget.set_levels(levels)
 
     def _show_on_bar(self, text: str) -> None:
         if self.clock.is_paused:
@@ -168,7 +185,7 @@ class LiveRecording:
             megabytes = Path(self._state.active.path).stat().st_size / (1024 * 1024)
         except OSError:
             return ""
-        return f"{megabytes:.1f} MB"
+        return tr("{size} MB", size=f"{megabytes:.1f}")
 
     def _pause(self, backend) -> bool:
         try:
@@ -176,14 +193,14 @@ class LiveRecording:
         except Exception as exc:  # noqa: BLE001 - reported, not swallowed
             # On GNOME a pause ends a piece, and a screencast that has
             # died cannot be ended. There is nothing left running.
-            self._notices.say(f"Pausing the recording failed: {exc}")
+            self._notices.say(tr("Pausing the recording failed: {error}", error=exc))
             self._stop()
             return False
         if not paused:
             # Qt's own `QMediaRecorder.pause()` is allowed to do nothing
             # where the backend beneath it can't honour it, and the backend
             # checked: still recording, said so, never shown as paused.
-            self._notices.say("This recording can't be paused.")
+            self._notices.say(tr("This recording can't be paused."))
             return False
         self.clock.pause()
         return True
@@ -195,7 +212,7 @@ class LiveRecording:
             # On Linux a resume starts a new piece, which can fail like
             # any start. Everything before the pause is intact, so it is
             # stopped and kept rather than left paused on nothing.
-            self._notices.say(f"Resuming the recording failed: {exc}")
+            self._notices.say(tr("Resuming the recording failed: {error}", error=exc))
             self._stop()
             return False
         self.clock.resume()
@@ -219,4 +236,4 @@ class LiveRecording:
             return
         if free >= design.tokens.RECORDING_MIN_FREE_BYTES:
             return
-        self._stop(reason="Recording stopped: running low on disk space.")
+        self._stop(reason=tr("Recording stopped: running low on disk space."))

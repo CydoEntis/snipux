@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux.app.notices import Notices
 from snipux.app.screens import Screens
 from snipux.capture import BackendRegistry, CaptureError, Frame, detect_session_type
+from snipux.i18n import tr
 
 if TYPE_CHECKING:
     from snipux.frozen import FrozenDesk, FrozenWindow
@@ -38,7 +39,7 @@ class ToolScreen:
         try:
             frame = self._registry.capture()
         except CaptureError as exc:
-            self._notices.notify(str(exc), title="The screen could not be read", warning=True)
+            self._notices.notify(str(exc), title=tr("The screen could not be read"), warning=True)
             return None
         self.desk = FrozenDesk(
             frame, self._screens.geometries(),

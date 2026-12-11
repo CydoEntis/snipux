@@ -6,9 +6,9 @@ The page is drawn here, so every picture is compared with it pixel for pixel.
 import random
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QApplication
 
 from scrolling_support import (
     Window,

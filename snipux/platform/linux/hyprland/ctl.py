@@ -26,18 +26,23 @@ def evaluates(code: str) -> bool:
     return result is not None and result.returncode == 0
 
 
-def clients() -> list[dict] | None:
-    """Every window Hyprland has; None when it could not be asked."""
+def query(what: str):
+    """`hyprctl <what> -j`, parsed; None when it could not be asked."""
     try:
         result = subprocess.run(
-            ["hyprctl", "clients", "-j"],
+            ["hyprctl", what, "-j"],
             capture_output=True,
             text=True,
             timeout=2,
         )
-        listed = json.loads(result.stdout)
+        return json.loads(result.stdout)
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
+
+
+def clients() -> list[dict] | None:
+    """Every window Hyprland has; None when it could not be asked."""
+    listed = query("clients")
     if not isinstance(listed, list):
         return None
     return [

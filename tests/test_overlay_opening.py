@@ -5,10 +5,10 @@ import weakref
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QMargins
-from PyQt6.QtGui import QColor, QImage, QMouseEvent, QPixmap, qRgb
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, QMargins
+from PySide6.QtGui import QColor, QImage, QMouseEvent, QPixmap, qRgb
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture.qt_native import QtNativeWindowsBackend
 from snipux import platform
@@ -281,8 +281,9 @@ class TestOpenOverlay:
         assert activated == [other]
         assert result.selection.rect is None
         assert other.selection.rect == QRect(10, 10, 0, 0)
-        assert other.chooser.tab.isVisible()
-        assert not result.chooser.tab.isVisible()
+        assert other.chooser.phase == "collapsed"
+        assert not other.chooser.row.isVisible()
+        assert not result.chooser.row.isVisible()
 
     def test_an_armed_recording_can_be_redrawn_on_another_output(self):
         requested = []

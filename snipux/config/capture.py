@@ -36,6 +36,18 @@ def save_after_capture(value: str, config_dir: Path | None = None) -> bool:
     return store.write("after_capture", value, config_dir)
 
 
+def load_capture_delay(config_dir: Path | None = None) -> str:
+    """The countdown from `tokens.DELAYS` a snip waits for once its mode or
+    area is picked. Each new snip starts from this value."""
+    return store.read_choice(
+        "capture_delay", set(tokens.DELAYS), tokens.DELAYS[0], config_dir,
+    )
+
+
+def save_capture_delay(value: str, config_dir: Path | None = None) -> bool:
+    return store.write("capture_delay", value, config_dir)
+
+
 def load_review_window(config_dir: Path | None = None) -> bool:
     """Whether a snip opens in a review window -- the one thing `app`
     needs from `after_capture`, kept as its own reader so the controller
@@ -71,6 +83,29 @@ def load_instant_saves(config_dir: Path | None = None) -> bool:
 
 def save_instant_saves(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("instant_saves", bool(enabled), config_dir)
+
+
+def load_copy_on_save(config_dir: Path | None = None) -> bool:
+    """Whether saving a snip also copies it -- Settings' "Both".
+
+    A key of its own beside `after_capture` and `instant_saves`, which go on
+    meaning what they did: this only adds the copy to whichever of them
+    saves. Opening the review window is not a save in this sense.
+    """
+    return store.read(config_dir).get("copy_on_save") is True
+
+
+def save_copy_on_save(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("copy_on_save", bool(enabled), config_dir)
+
+
+def load_shutter_sound(config_dir: Path | None = None) -> bool:
+    """Whether a finished snip makes a camera sound. Off until asked for."""
+    return store.read(config_dir).get("shutter_sound") is True
+
+
+def save_shutter_sound(enabled: bool, config_dir: Path | None = None) -> bool:
+    return store.write("shutter_sound", bool(enabled), config_dir)
 
 
 def load_last_region(config_dir: Path | None = None) -> tuple[int, int, int, int] | None:

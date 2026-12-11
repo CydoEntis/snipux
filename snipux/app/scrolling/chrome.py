@@ -5,7 +5,7 @@ Rectangles here are absolute logical virtual-desktop coordinates.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QPoint, QRect, QRectF, QSize, pyqtSignal
+from PySide6.QtCore import QObject, QPoint, QRect, QRectF, QSize, Signal
 
 from snipux import platform
 from snipux.app.recorder.placement import place_recording_hud, screen_for, usable_area_for
@@ -20,8 +20,8 @@ _MARGIN = 12
 
 
 class ScrollChrome(QObject):
-    doneClicked = pyqtSignal()
-    cancelClicked = pyqtSignal()
+    doneClicked = Signal()
+    cancelClicked = Signal()
 
     def __init__(self, screens: Screens, messages: list[str]):
         super().__init__()

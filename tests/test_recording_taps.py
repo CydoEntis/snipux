@@ -5,9 +5,9 @@ from __future__ import annotations
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QPoint, QRectF
-from PyQt6.QtGui import QCursor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QRectF
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.recorder.clock import RecordingClock

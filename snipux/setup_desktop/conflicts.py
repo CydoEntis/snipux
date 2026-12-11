@@ -8,6 +8,7 @@ import subprocess
 from typing import Iterator
 
 from ..config import normalise_shortcut
+from ..i18n import tr
 from .actions import ACTIONS
 
 MEDIA_KEYS_SCHEMA = "org.gnome.settings-daemon.plugins.media-keys"
@@ -33,16 +34,19 @@ _SETTING_LINE_RE = re.compile(r"^(\S+)\s+(\S+)\s+(.*)$")
 # absent from here still reports as a conflict -- it just names the schema
 # key instead of a sentence, which is worse copy but never a missed clash.
 _CONFLICT_NAMES = {
-    "screenshot": "GNOME's \u201cTake a screenshot\u201d",
-    "area-screenshot": "GNOME's \u201cScreenshot of an area\u201d",
-    "window-screenshot": "GNOME's \u201cScreenshot of a window\u201d",
-    "terminal": "GNOME's \u201cLaunch terminal\u201d",
-    "screensaver": "GNOME's \u201cLock screen\u201d",
-    "logout": "GNOME's \u201cLog out\u201d",
-    "toggle-overview": "GNOME's \u201cActivities overview\u201d",
-    "switch-to-workspace-left": "GNOME's \u201cWorkspace left\u201d",
-    "switch-to-workspace-right": "GNOME's \u201cWorkspace right\u201d",
-    "close": "GNOME's \u201cClose window\u201d",
+    "screenshot": tr("GNOME's \u201cTake a screenshot\u201d"),
+    # GNOME 42 and later keep Print Screen under these.
+    "show-screenshot-ui": tr("GNOME's \u201cTake a screenshot\u201d"),
+    "screenshot-window": tr("GNOME's \u201cScreenshot of a window\u201d"),
+    "area-screenshot": tr("GNOME's \u201cScreenshot of an area\u201d"),
+    "window-screenshot": tr("GNOME's \u201cScreenshot of a window\u201d"),
+    "terminal": tr("GNOME's \u201cLaunch terminal\u201d"),
+    "screensaver": tr("GNOME's \u201cLock screen\u201d"),
+    "logout": tr("GNOME's \u201cLog out\u201d"),
+    "toggle-overview": tr("GNOME's \u201cActivities overview\u201d"),
+    "switch-to-workspace-left": tr("GNOME's \u201cWorkspace left\u201d"),
+    "switch-to-workspace-right": tr("GNOME's \u201cWorkspace right\u201d"),
+    "close": tr("GNOME's \u201cClose window\u201d"),
 }
 
 
@@ -81,7 +85,9 @@ def _schema_conflicts(wanted: str) -> Iterator[tuple[str, str]]:
             _found_schema, key, value = match.groups()
             accelerators = re.findall(r"'([^']+)'", value)
             if any(normalise_shortcut(found) == wanted for found in accelerators):
-                yield key, _CONFLICT_NAMES.get(key) or f"bound to {key.replace('-', ' ')}"
+                yield key, _CONFLICT_NAMES.get(key) or tr(
+                    "bound to {setting}", setting=key.replace("-", " ")
+                )
 
 
 def _custom_conflicts(
@@ -97,8 +103,8 @@ def _custom_conflicts(
             continue
         binding = _custom_keybinding_value(path, "binding")
         if binding and normalise_shortcut(binding) == wanted:
-            label = _custom_keybinding_value(path, "name") or "another custom shortcut"
-            yield path, f"bound to \u201c{label}\u201d"
+            label = _custom_keybinding_value(path, "name") or tr("another custom shortcut")
+            yield path, tr("bound to \u201c{name}\u201d", name=label)
 
 
 def _custom_keybinding_value(path: str, key: str) -> str:

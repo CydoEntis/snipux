@@ -7,7 +7,7 @@ user left them.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QTimer
+from PySide6.QtCore import QRectF, QTimer
 
 from snipux import design, log
 from snipux.capture import BackendRegistry, CaptureError, Frame
@@ -148,7 +148,7 @@ class DelayedCapture(OverlayPart):
             window.picking.dispatch(self._mode)
 
     def set_delay(self, delay: str) -> None:
-        """One delay, set from the chooser's row or the bar's popover, and shown on
+        """One delay, set from the capture dropdown or the bar's popover, and shown on
         both. Seeding the other comes straight back here with the value just
         stored, which the early return ends.
         """

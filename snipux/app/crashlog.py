@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable
 
 from snipux import __version__, log, setup_desktop
+from snipux.i18n import tr
 
 # A handler that raises on every mouse move raises hundreds of times a
 # second, so each distinct traceback is written once per process, and the
@@ -31,14 +32,14 @@ def install_crash_log(
 ) -> None:
     """Make an unhandled exception a logged event, not the end of the process.
 
-    PyQt6 answers an exception escaping a Python override of a Qt virtual --
-    `mouseMoveEvent`, `paintEvent`, any slot -- by calling `qFatal()`, which
-    aborts, *unless* `sys.excepthook` has been replaced. A provider missing a
-    method `mouseMoveEvent` called was enough to make snipux vanish the
-    moment Window mode was armed, with nothing on screen and nothing on disk.
-    Replacing the hook keeps the process alive; writing the traceback to
-    `crash_log_path()` gives the user something to attach to a report, since
-    a tray app started from a shortcut has no terminal to print to.
+    An exception escaping a Python override of a Qt virtual --
+    `mouseMoveEvent`, `paintEvent`, any slot -- is handed to
+    `sys.excepthook` from the event loop. The default hook prints it to a
+    stderr that a tray app started from a shortcut does not have: a provider
+    missing a method `mouseMoveEvent` called once made Window mode fail with
+    nothing on screen and nothing on disk. Writing the traceback to
+    `crash_log_path()` gives the user something to attach to a report, and
+    the hook never raises, so the process lives.
 
     Installed only by the process that becomes resident, never at import: a
     test run or a one-shot `--list-backends` has no business changing how the
@@ -101,7 +102,10 @@ class _CrashLog:
         self._notified.add(failure)
         try:
             self._notify(
-                f"Something went wrong: {exc}. Details are in {self._log_path()}."
+                tr(
+                    "Something went wrong: {error}. Details are in {log}.",
+                    error=exc, log=self._log_path(),
+                )
             )
         except Exception as notify_error:  # noqa: BLE001 - must not leave the hook
             # The log already has the original.

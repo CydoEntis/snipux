@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..i18n import tr
 from . import gnome, hyprland
 from .actions import SNIP, ShortcutAction, load_action_shortcut, shortcut_clash
+from .reports import NOTE, Bound
 
 
 def bind_linux_shortcut(
@@ -28,7 +30,7 @@ def bind_linux_shortcut(
         if clash is not None:
             if linux_shortcut_is_set(action, hypr_config_dir=hypr_config_dir):
                 unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=action)
-            return f"{clash} The {action.noun} was not bound."
+            return clash + " " + tr("The {shortcut} was not bound.", shortcut=action.label)
     if hyprland.is_hyprland_session():
         return hyprland.bind_hyprland_shortcut(
             exec_path, shortcut, config_dir=hypr_config_dir, action=action
@@ -39,9 +41,13 @@ def bind_linux_shortcut(
 def shortcut_problem(report: str) -> str | None:
     """What went wrong, from what `bind_linux_shortcut` reported, or None
     where the shortcut works."""
-    if report.startswith("Bound ") or "already bound by Snipux" in report:
+    # The English as well as the type: a report made up elsewhere -- a fake,
+    # a test -- is a plain string, and says it in English.
+    if isinstance(report, Bound) or report.startswith("Bound "):
         return None
-    return report.removeprefix("Note: ")
+    if "already bound by Snipux" in report:
+        return None
+    return report.removeprefix(NOTE).removeprefix("Note: ")
 
 
 def linux_shortcut_is_set(

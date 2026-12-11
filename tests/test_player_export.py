@@ -5,8 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QProcess, QRect, QSize
-from PyQt6.QtGui import QColor, QImage, QPainter
+from PySide6.QtCore import QProcess, QRect, QSize
+from PySide6.QtGui import QColor, QImage, QPainter
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture

@@ -6,9 +6,10 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from ... import log
+from ...i18n import tr
 
 
 def part_path(destination: Path) -> Path:
@@ -31,9 +32,9 @@ class Export(QObject):
     """One file being written. A subclass writes it to `_part` and calls
     `_announce` or `_fail`, and says in `_shut_down` how to stop."""
 
-    progressed = pyqtSignal(float)          # 0..1
-    finished = pyqtSignal(str)              # written path
-    failed = pyqtSignal(str)
+    progressed = Signal(float)          # 0..1
+    finished = Signal(str)              # written path
+    failed = Signal(str)
 
     def __init__(self, destination: Path, parent: QObject | None = None):
         super().__init__(parent)
@@ -83,7 +84,7 @@ class Export(QObject):
             written = free_path(self._destination.with_suffix(part.suffix))
             os.replace(part, written)
         except OSError as exc:
-            self._fail(f"could not write {self._destination.name}: {exc}")
+            self._fail(tr("could not write {name}: {error}", name=self._destination.name, error=exc))
             return
         self._done = True
         self._remove_unfinished()

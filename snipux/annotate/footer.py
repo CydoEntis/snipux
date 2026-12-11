@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtWidgets import QWidget
 
 from ..winchrome import SecondaryButton, WinWindow
 from .status import FooterStatus
+from ..i18n import tr
 
 
 class PageFooter:
@@ -19,10 +20,10 @@ class PageFooter:
         self._doing = (*extra, *saving)
         self.status = FooterStatus(window.footer_text_width)
         window.footer_left.addWidget(self.status)
-        self.open_button = SecondaryButton("Open…")
-        self.open_button.setToolTip("Open another file in this window (Ctrl+O)")
-        self.folder_button = SecondaryButton("Show in Folder")
-        self.copy_button = SecondaryButton("Copy")
+        self.open_button = SecondaryButton(tr("Open…"))
+        self.open_button.setToolTip(tr("Open another file in this window (Ctrl+O)"))
+        self.folder_button = SecondaryButton(tr("Show in Folder"))
+        self.copy_button = SecondaryButton(tr("Copy"))
         for button in (
             *extra, self.open_button, self.folder_button, self.copy_button, *saving
         ):

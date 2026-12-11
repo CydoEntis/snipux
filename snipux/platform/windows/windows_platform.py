@@ -6,9 +6,11 @@ import ctypes
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtMultimedia import QMediaDevices
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtMultimedia import QMediaDevices
 
 from snipux import capture, recording, setup_desktop
+from snipux.i18n import tr
 
 from . import (
     accent,
@@ -37,7 +39,7 @@ from .shell_link import APP_USER_MODEL_ID
 # top, so a name imported out of either here could still be undefined when
 # `platform/__init__.py`'s `_select()` imports this module.
 if TYPE_CHECKING:
-    from PyQt6.QtCore import QMimeData
+    from PySide6.QtCore import QMimeData
 
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry
@@ -245,7 +247,7 @@ class WindowsPlatform(Platform):
         cursor option of any kind, so there is nothing to wire a toggle to.
         Whether the pointer appears is whatever Windows' own capture does.
         """
-        return "Windows records whatever the capture shows"
+        return tr("Windows records whatever the capture shows")
 
     def fetch_authorities(self, url: str, user_agent: str) -> bool:
         return certificates.fetch_authorities(url, user_agent)
@@ -272,9 +274,10 @@ class WindowsPlatform(Platform):
     def update_kept_waiting(self, version: str) -> str:
         if self._portable_update is None:
             return super().update_kept_waiting(version)
-        return (
-            f"Snipux {version} was not installed, because something in Snipux "
-            "is still open. Close it and pick Update again."
+        return tr(
+            "Snipux {version} was not installed, because something in Snipux "
+            "is still open. Close it and pick Update again.",
+            version=version,
         )
 
     def confirm_update(self) -> bool:
@@ -306,9 +309,9 @@ class WindowsPlatform(Platform):
         sound is WASAPI loopback (`loopback.py`) on the default output.
         """
         if source == recording.AUDIO_SYSTEM and QMediaDevices.defaultAudioOutput().isNull():
-            return "No speakers or headphones found"
+            return tr("No speakers or headphones found")
         if source == recording.AUDIO_MIC and QMediaDevices.defaultAudioInput().isNull():
-            return "No microphone found"
+            return tr("No microphone found")
         return ""
 
     def open_computer_sound(self) -> SoundSource:
@@ -321,6 +324,10 @@ class WindowsPlatform(Platform):
 
     def places_windows(self) -> bool:
         return True
+
+    def shows_result_card(self) -> bool:
+        # Asked of Qt as well: an offscreen run has no desktop to put it on.
+        return QGuiApplication.platformName() == "windows"
 
     def pin_unavailable_reason(self) -> str:
         return ""
@@ -341,7 +348,7 @@ class WindowsPlatform(Platform):
         return windows_ocr.available()
 
     def text_recognition_unavailable_reason(self) -> str:
-        return "" if windows_ocr.available() else "Needs Windows PowerShell"
+        return "" if windows_ocr.available() else tr("Needs Windows PowerShell")
 
     def recognize_text(self, image) -> list:
         return windows_ocr.recognize(image)

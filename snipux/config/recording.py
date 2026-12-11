@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..design import tokens
+from ..i18n import tr
 from . import store
 
 # No screen is refreshed faster, and no recorder takes more.
@@ -48,8 +49,8 @@ def save_recording_frame_rate(frame_rate: int, config_dir: Path | None = None) -
 
 
 def load_recording_audio(config_dir: Path | None = None) -> str:
-    """The sound source the last recording was made with -- "system", "mic"
-    or "off" -- which is what the next one starts with.
+    """The sound source the last recording was made with -- "system", "mic",
+    "both" or "off" -- which is what the next one starts with.
 
     Off until something else has been chosen: a recorder that turned the
     microphone on by itself would be the wrong surprise. But once chosen it
@@ -57,12 +58,34 @@ def load_recording_audio(config_dir: Path | None = None) -> str:
     away from sound each time, and a recording made without them was
     silent with nothing to be done about it afterwards.
     """
-    known = {identifier for identifier, *_ in tokens.AUDIO_SOURCES}
+    known = {identifier for identifier, *_ in tokens.AUDIO_SOURCES} | {"both"}
     return store.read_choice("recording_audio", known, tokens.AUDIO_DEFAULT, config_dir)
 
 
 def save_recording_audio(source: str, config_dir: Path | None = None) -> bool:
     return store.write("recording_audio", source, config_dir)
+
+
+def load_recording_microphone(config_dir: Path | None = None) -> str:
+    """The id of the microphone a recording listens to, or "" for the
+    system's default."""
+    stored = store.read(config_dir).get("recording_microphone")
+    return stored if isinstance(stored, str) else ""
+
+
+def save_recording_microphone(device_id: str, config_dir: Path | None = None) -> bool:
+    return store.write("recording_microphone", device_id, config_dir)
+
+
+def load_recording_delay(config_dir: Path | None = None) -> str:
+    """The countdown before a recording starts, one of `tokens.DELAYS`."""
+    return store.read_choice(
+        "recording_delay", set(tokens.DELAYS), tokens.DELAY_DEFAULT, config_dir
+    )
+
+
+def save_recording_delay(delay: str, config_dir: Path | None = None) -> bool:
+    return store.write("recording_delay", delay, config_dir)
 
 
 def load_recording_clicks(config_dir: Path | None = None) -> bool:
@@ -73,6 +96,29 @@ def load_recording_clicks(config_dir: Path | None = None) -> bool:
 
 def save_recording_clicks(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("recording_clicks", bool(enabled), config_dir)
+
+
+def click_ring_colours() -> list[tuple[str, str]]:
+    """(stored value, name). "accent" follows Snipux's own colour."""
+    return [("accent", tr("Accent")), *[(colour, tokens.colour_name(name)) for name, colour in tokens.INK_SWATCHES]]
+
+
+def load_click_ring_colour(config_dir: Path | None = None) -> str:
+    valid = {value for value, _name in click_ring_colours()}
+    return store.read_choice("click_ring_colour", valid, "accent", config_dir)
+
+
+def save_click_ring_colour(colour: str, config_dir: Path | None = None) -> bool:
+    return store.write("click_ring_colour", colour, config_dir)
+
+
+def load_click_ring_size(config_dir: Path | None = None) -> str:
+    valid = {identifier for identifier, _label, _scale in tokens.CLICK_RING_SIZES}
+    return store.read_choice("click_ring_size", valid, "medium", config_dir)
+
+
+def save_click_ring_size(size: str, config_dir: Path | None = None) -> bool:
+    return store.write("click_ring_size", size, config_dir)
 
 
 def load_recording_keys(config_dir: Path | None = None) -> bool:

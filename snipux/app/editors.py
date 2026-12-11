@@ -5,13 +5,14 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QObject, pyqtSignal
-from PyQt6.QtGui import QImage, QImageReader
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtGui import QImage, QImageReader
 
 from snipux.app.notices import Notices
 from snipux.app.openable import editor_for
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.windows import present, release_closed
+from snipux.i18n import tr
 
 # Imported where they are used: the editors are a third of Snipux, and nothing
 # needs them before the tray is up. `app.preloading` loads them once it is.
@@ -28,7 +29,7 @@ class EditorWindows(QObject):
     Let go when it is closed, and the pictures in it with it.
     """
 
-    exported = pyqtSignal(str)
+    exported = Signal(str)
 
     def __init__(self, saves: RecentSaves, notices: Notices):
         super().__init__()
@@ -53,7 +54,7 @@ class EditorWindows(QObject):
 
     def open_path(self, path: Path) -> None:
         """`snipux PATH`, here or forwarded over the socket: a recording
-        opens in the player, anything else in the review window.
+        opens in the player, anything else in Edit.
 
         Routed in the resident rather than only in the launching process,
         because a forwarded request carries nothing but the path.
@@ -62,7 +63,9 @@ class EditorWindows(QObject):
         same file could save over what the first one did to it.
         """
         if not path.is_file():
-            self._notices.warn(f"Could not open {path.name}: there is no file there.")
+            self._notices.warn(
+                tr("Could not open {name}: there is no file there.", name=path.name)
+            )
             return
         if self.window is not None and self.window.show_open(path):
             present(self.window)
@@ -84,7 +87,9 @@ class EditorWindows(QObject):
         reader = QImageReader(str(path))
         image = reader.read()
         if image.isNull():
-            self._notices.warn(f"Could not open {path.name}: {reader.errorString()}")
+            self._notices.warn(tr(
+                "Could not open {name}: {reason}", name=path.name, reason=reader.errorString()
+            ))
             return
         self.show_page(ReviewWindow(image, saved_path=path))
 
@@ -94,6 +99,14 @@ class EditorWindows(QObject):
         from snipux.review import ReviewWindow
 
         self.show_page(ReviewWindow(image.copy(), saved_path=None))
+
+    def open_unsaved(self, image: QImage) -> None:
+        """A picture that is nowhere else at all, so closing it asks first."""
+        from snipux.review import ReviewWindow
+
+        page = ReviewWindow(image.copy(), saved_path=None)
+        page.mark_unsaved()
+        self.show_page(page)
 
     def refresh_recent(self) -> None:
         if self.window is not None:

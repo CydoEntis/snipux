@@ -1,10 +1,10 @@
 import re
 
 import pytest
-from PyQt6.QtCore import QRectF, QSize
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QRectF, QSize
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FailingCaptureBackend,
@@ -231,12 +231,14 @@ class TestAppControllerTrayMenu:
             "Copy text from the screen",
             "Measure the screen",
             "Record steps",
+            "Draw on screen",
             "Show recents",
             "Open editor",
             "",
             "Settings...",
             "Discard recording",
             "Check for updates",
+            "Show the tour",
             "Report a problem...",
             "Quit",
         ]
@@ -275,7 +277,7 @@ class TestAppControllerTrayMenu:
         controller.open_settings()
 
         try:
-            controller.settings.dialog.nav.report_button.click()
+            controller.settings.dialog.sidebar.report_button.click()
         finally:
             controller.settings.dialog.close()
 

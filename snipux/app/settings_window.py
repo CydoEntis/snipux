@@ -25,9 +25,15 @@ class SettingsWindow:
     be taken while it is open.
     """
 
-    def __init__(self, shortcut: CaptureShortcut, on_saved: Callable[[], None]):
+    def __init__(
+        self,
+        shortcut: CaptureShortcut,
+        on_saved: Callable[[str], None],
+        on_show_tour: Callable[[], None] | None = None,
+    ):
         self._shortcut = shortcut
         self._on_saved = on_saved
+        self._on_show_tour = on_show_tour
         self.dialog: SettingsDialog | None = None
 
     def open(self) -> None:
@@ -37,6 +43,7 @@ class SettingsWindow:
 
             self._shortcut.note_what_is_bound()
             self.dialog = SettingsDialog(
-                on_saved=self._on_saved, on_report_problem=report_problem
+                on_saved=self._on_saved, on_report_problem=report_problem,
+                on_show_tour=self._on_show_tour,
             )
         present(self.dialog)

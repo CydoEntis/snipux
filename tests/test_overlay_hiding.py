@@ -4,10 +4,10 @@ import threading
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 import snipux.output as output_module
 from snipux.sensitive import RecognitionFailed, RecognizedWord
@@ -451,23 +451,36 @@ class TestHideSensitiveText:
 
     def test_the_toggle_is_seeded_from_and_saved_to_config(self, recognizer):
         setup_desktop.save_hide_sensitive(True)
-        overlay = OverlayWindow(make_frame())
-        assert overlay.chooser.hide_sensitive is True
+        overlay = self._shown(self._overlay())
+        overlay.set_selection(self.SELECTION)
+        assert self._switch(overlay).key == "On"
 
-        QTest.mouseClick(overlay.chooser.row.hide_flag, Qt.MouseButton.LeftButton)
+        self._switch(overlay).click()
 
         assert setup_desktop.load_hide_sensitive() is False
+        assert overlay.chooser.hide_sensitive is False
+        assert self._switch(overlay).key == ""
+        overlay.close()
 
     def test_the_toggle_is_greyed_when_the_platform_cannot_read_text(self, monkeypatch):
         current = platform.current
         monkeypatch.setattr(current, "recognizes_text", lambda: False)
         monkeypatch.setattr(current, "text_recognition_unavailable_reason", lambda: "Windows only for now")
 
-        overlay = OverlayWindow(make_frame())
+        overlay = self._shown(self._overlay())
+        overlay.set_selection(self.SELECTION)
 
-        assert overlay.chooser.hide_sensitive_available is False
-        overlay.chooser._on_control_hovered(overlay.chooser.row.hide_flag, True)
-        assert overlay.chooser.hint.text == "Windows only for now"
+        row = self._switch(overlay)
+        assert not row.isEnabled()
+        assert row.toolTip() == "Windows only for now"
+        overlay.close()
+
+    @staticmethod
+    def _switch(overlay):
+        """Hide sensitive's row in the "…" menu, opened if it is not."""
+        if overlay.popups.current is not overlay.menus.more:
+            overlay.bar.more_button.click()
+        return overlay.menus.more.sensitive_row
 
     # -- the read happens off the UI thread ---------------------------------
 
@@ -883,51 +896,6 @@ class TestHideSensitiveText:
         recognizer.release()
 
     # -- Esc ----------------------------------------------------------------
-
-    def test_escape_discards_the_ink_and_keeps_the_boxes(self, recognizer):
-        overlay = self._shown(self._overlay())
-        self._read(overlay)
-        [box] = overlay.ink.marks
-        overlay.ink.add(Blackout(
-            colour=QColor("#000000"), stroke_width=4,
-            start=QPointF(200, 200), end=QPointF(260, 260),
-        ))
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.ink.marks == (box,)
-        assert overlay.selection.rect == self.SELECTION
-        # One undo still takes it away, as it does before Esc.
-        overlay.ink.undo()
-        assert overlay.ink.marks == ()
-        overlay.close()
-
-    def test_escape_with_only_boxes_showing_steps_back(self, recognizer):
-        overlay = self._shown(self._overlay())
-        self._read(overlay)
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.selection.rect is None
-        overlay.close()
-
-    def test_escape_over_ink_during_a_second_read_does_not_lose_the_snip(self, recognizer):
-        overlay = self._shown(self._overlay())
-        self._read(overlay)
-        overlay.ink.add(Blackout(
-            colour=QColor("#000000"), stroke_width=4,
-            start=QPointF(200, 200), end=QPointF(260, 260),
-        ))
-        recognizer.hold()
-        overlay.set_selection(self.SELECTION.adjusted(0, 0, 50, 50))
-        overlay.hiding.read_reframed()
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.isVisible()
-        recognizer.release()
-        _settle_sensitive_check(overlay)
-        overlay.close()
 
     # -- Enter and Ctrl+C before anything is chosen -------------------------
 

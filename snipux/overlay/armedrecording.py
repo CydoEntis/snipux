@@ -10,8 +10,9 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QElapsedTimer, QEventLoop, QRect, QRectF, Qt, QTimer
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QElapsedTimer, QEventLoop, QRect, QRectF, Qt, QTimer
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QWidget
 
 from snipux.overlay.part import OverlayPart
 
@@ -25,6 +26,7 @@ class ArmedRecording(OverlayPart):
         on_requested: Callable[[QRectF | None, str, str], bool | None] | None,
         on_start: Callable[[], None] | None,
         on_reframed: Callable[[QRectF], None] | None,
+        on_reselect: Callable[[], None] | None = None,
     ):
         super().__init__(window)
         # With the absolute rect, the delay and the destination. False when
@@ -33,8 +35,12 @@ class ArmedRecording(OverlayPart):
         self.on_start = on_start
         # With the absolute rect, so the recording bar can follow it.
         self.on_reframed = on_reframed
+        # `app` drops what it armed; the overlay stays up.
+        self.on_reselect = on_reselect
         # From a region being committed until the backend starts.
         self.armed = False
+        # The record rail `app` has put on this window, while it is up.
+        self.rail = None
         # None until the chrome fades, so closing this monitor-sized surface
         # cannot look like a full-screen flash.
         self.handoff_progress: float | None = None
@@ -44,6 +50,12 @@ class ArmedRecording(OverlayPart):
         region like any other here: one monitor, never the recorder's own
         whole desktop."""
         window = self.window
+        if self.armed:
+            # A fresh region dragged out over an armed one is the same
+            # recording, moved: `reframed` has told `app` already, and asking
+            # again was refused as a second recording.
+            window.choosing.sync()
+            return
         self.armed = True
         window.bar_host.sync()
         window.choosing.sync()
@@ -60,6 +72,23 @@ class ArmedRecording(OverlayPart):
             self.armed = False
             window.choosing.sync()
 
+    def stand_down(self) -> None:
+        """Give the recording up and stay on the overlay."""
+        if not self.armed:
+            return
+        self.armed = False
+        if self.on_reselect is not None:
+            self.on_reselect()
+
+    @property
+    def counting(self) -> bool:
+        return self.rail is not None and self.rail.state() == self.rail.COUNTING
+
+    def stop_count(self) -> None:
+        """Back from the countdown to the rail, with nothing recorded."""
+        if self.rail is not None:
+            self.rail.stop_count()
+
     def reframed(self, rect: QRect | QRectF) -> None:
         if self.armed and self.on_reframed is not None:
             self.on_reframed(self.window.desk.to_absolute_rect(rect))
@@ -67,6 +96,19 @@ class ArmedRecording(OverlayPart):
     def start(self) -> None:
         if self.on_start is not None:
             self.on_start()
+
+    def key(self, event: QKeyEvent) -> bool:
+        """The record rail's own keys, while a recording is armed."""
+        if not self.armed or self.rail is None:
+            return False
+        chord = (
+            Qt.KeyboardModifier.ControlModifier
+            | Qt.KeyboardModifier.AltModifier
+            | Qt.KeyboardModifier.MetaModifier
+        )
+        if event.modifiers() & chord:
+            return False
+        return self.rail.key(event.key())
 
     def prepare_handoff(self) -> None:
         """Fade the overlay's chrome before recording removes the surface.

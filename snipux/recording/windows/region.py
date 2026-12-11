@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, Qt
 
 from .crop import rect_to_screen_pixels, screen_for_rect
 from .pipeline import Audio, Destination, Factories, Pipeline, unwind_failed_start, wire_errors
@@ -18,7 +18,7 @@ class RegionPipeline(Pipeline):
 
     `recorder.setVideoFrameRate()` is never called. The file's frame
     rate is whatever the frames' own timestamps make it: measured on
-    Windows 11 (PyQt6 6.11.0), 28-30 frames a second while the screen
+    Windows 11 (Qt 6.11), 28-30 frames a second while the screen
     is changing and about 10 while it is still, in a track whose
     timescale (119000 on a 119Hz monitor) comes from the stream frame
     rate each frame already carries.

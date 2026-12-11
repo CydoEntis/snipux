@@ -3,9 +3,10 @@ from __future__ import annotations
 from urllib.parse import parse_qs, quote, urlparse
 
 import pytest
-from PyQt6.QtCore import PYQT_VERSION_STR, QT_VERSION_STR
-from PyQt6.QtGui import QDesktopServices
-from PyQt6.QtWidgets import QApplication
+import PySide6
+from PySide6.QtCore import qVersion
+from PySide6.QtGui import QDesktopServices
+from PySide6.QtWidgets import QApplication
 
 from snipux import __version__, platform, report
 
@@ -79,7 +80,7 @@ class TestEnvironment:
 
         assert f"- Snipux: {__version__}" in env
         assert "- OS: Windows " in env
-        assert f"- Qt: {QT_VERSION_STR}, PyQt6: {PYQT_VERSION_STR}" in env
+        assert f"- Qt: {qVersion()}, PySide6: {PySide6.__version__}" in env
         assert "Session" not in env
 
     def test_windows_names_its_release_beside_the_build(self, on_windows, monkeypatch):

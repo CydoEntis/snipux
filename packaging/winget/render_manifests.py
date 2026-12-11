@@ -16,7 +16,7 @@ like every other package: an Add/Remove Programs entry to remove, and a
 silent switch to install with. Inno gives both, and winget knows Inno's
 switches without being told (`InstallerType: inno`).
 
-PyQt6 is not imported here -- this is build tooling and runs with no Qt,
+PySide6 is not imported here -- this is build tooling and runs with no Qt,
 no display and nothing installed but the standard library.
 """
 

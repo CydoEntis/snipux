@@ -2,24 +2,26 @@
 
 from __future__ import annotations
 
+from snipux.i18n import ntr, tr
 from snipux.scrolling import Progress
 
-START = "Scroll down"
-TOO_FAST = "Too fast. Scroll back a little"
-UNSURE = "Cannot place this. Scroll on slowly"
-FULL = "As long as it can get. Press Done"
+START = tr("Scroll down")
+TOO_FAST = tr("Too fast. Scroll back a little")
+UNSURE = tr("Cannot place this. Scroll on slowly")
+FULL = tr("As long as it can get. Press Done")
 
 PROBLEMS = {Progress.LOST: TOO_FAST, Progress.UNSURE: UNSURE}
 
-ALREADY = "A scrolling screenshot is already being taken"
-CANNOT = "This screen cannot be captured while it scrolls"
-NO_ROOM = "Leave some room on the screen for the Done button"
-NOTHING = "Nothing was captured while scrolling."
-CUT_SHORT = (
+ALREADY = tr("A scrolling screenshot is already being taken")
+CANNOT = tr("This screen cannot be captured while it scrolls")
+NO_ROOM = tr("Leave some room on the screen for the Done button")
+NOTHING = tr("Nothing was captured while scrolling.")
+CUT_SHORT = tr(
     "The screen could no longer be captured. The picture ends where it got to."
 )
-CHECKING = "Checking the scrolled picture for sensitive text."
-NOT_CHECKED = (
+CHECKING = tr("Checking the scrolled picture for sensitive text.")
+# Filled in with `.format(reason=...)` where it is said.
+NOT_CHECKED = tr(
     "Sensitive text was not hidden: {reason}. The picture is open in the "
     "editor, and has not been copied or saved."
 )
@@ -27,7 +29,7 @@ NOT_CHECKED = (
 
 def progress(screens: float) -> str:
     count = max(round(screens), 1)
-    return f"{START} · {count} screen{'' if count == 1 else 's'}"
+    return ntr("Scroll down · {n} screen", "Scroll down · {n} screens", count)
 
 
 # Everything the bar can say, so that it can be wide enough from the start.

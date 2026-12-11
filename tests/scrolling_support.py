@@ -8,8 +8,8 @@ from __future__ import annotations
 
 import random
 
-from PyQt6.QtCore import QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QPainter
+from PySide6.QtCore import QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QPainter
 
 WORDS = (
     "the quick brown fox jumps over a lazy dog while seven wizards quietly "
@@ -226,12 +226,12 @@ class Window:
         if not self.noise:
             return
         bits = shown.bits()
-        bits.setsize(shown.sizeInBytes())
+        bits = bits[:shown.sizeInBytes()]
         for _ in range(shown.width() * shown.height() // 8):
             at = self._chance.randrange(len(bits))
-            level = bits[at][0] if isinstance(bits[at], bytes) else bits[at]
+            level = bits[at]
             level += self._chance.randint(-self.noise, self.noise)
-            bits[at] = bytes([min(max(level, 0), 255)])
+            bits[at] = min(max(level, 0), 255)
 
 
 def join(window: Window, tops, joiner=None):
@@ -250,6 +250,6 @@ def differing_rows(left: QImage, right: QImage, columns: int | None = None) -> l
     return [
         y
         for y in range(left.height())
-        if left.constScanLine(y).asstring(width)
-        != right.constScanLine(y).asstring(width)
+        if left.constScanLine(y)[:width].tobytes()
+        != right.constScanLine(y)[:width].tobytes()
     ]

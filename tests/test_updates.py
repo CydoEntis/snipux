@@ -17,8 +17,8 @@ import urllib.error
 import urllib.request
 
 import pytest
-from PyQt6.QtCore import QCoreApplication
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QCoreApplication
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, updates
 

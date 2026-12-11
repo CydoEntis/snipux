@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, pyqtSignal
+from PySide6.QtCore import QPointF, QRect, QRectF, Qt, Signal
 
 from snipux import setup_desktop
 
@@ -33,13 +33,13 @@ class DraggableChrome(BarChrome):
     # A drag of the bar itself crossed the drag threshold, and moved the
     # bar. What hangs off the bar is the host's, so it follows on these
     # rather than the bar reaching for it.
-    dragStarted = pyqtSignal()
-    dragMoved = pyqtSignal()
+    dragStarted = Signal()
+    dragMoved = Signal()
     # A drag ended somewhere the bar should go again the next time a
     # selection leaves it no room: which monitor, relative to the
     # selection's (`setup_desktop.BAR_ON_OWN_MONITOR` or
     # `BAR_ON_OTHER_MONITOR`), and the `spot` it ended on there, as (x, y).
-    positionRemembered = pyqtSignal(str, float, float)
+    positionRemembered = Signal(str, float, float)
 
     spot = staticmethod(placement.spot)
     from_spot = staticmethod(placement.from_spot)

@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .. import config, handoff
 from ..config import human_shortcut, same_shortcut
+from ..i18n import tr
 
 _GNOME_SLOTS = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings"
 
@@ -23,6 +24,8 @@ class ShortcutAction:
     flag: str
     # The byte the resident reads for it -- see `handoff`.
     request: bytes
+    # What the user is told it is called -- `noun`, in their language.
+    label: str
     # Between "-- <marker> begin" and "-- <marker> end" in a Hyprland
     # config. No marker is a prefix of another's line, so removing
     # one block can never take the other with it.
@@ -38,6 +41,7 @@ class ShortcutAction:
 SNIP = ShortcutAction(
     name="snip",
     noun="shortcut",
+    label=tr("shortcut"),
     flag="--snip",
     request=handoff.SNIP_REQUEST,
     hypr_marker="snipux shortcut",
@@ -49,6 +53,7 @@ SNIP = ShortcutAction(
 RECORD = ShortcutAction(
     name="record",
     noun="record shortcut",
+    label=tr("record shortcut"),
     flag="--record",
     request=handoff.RECORD_REQUEST,
     hypr_marker="snipux record shortcut",
@@ -59,6 +64,7 @@ RECORD = ShortcutAction(
 HISTORY = ShortcutAction(
     name="history",
     noun="recents shortcut",
+    label=tr("recents shortcut"),
     flag="--history",
     request=handoff.HISTORY_REQUEST,
     # As 1.7.0 wrote it: one with another name would be left behind.
@@ -69,12 +75,13 @@ HISTORY = ShortcutAction(
 )
 
 
-def _tool(name: str, noun: str) -> ShortcutAction:
+def _tool(name: str, noun: str, label: str) -> ShortcutAction:
     """One of what Snipux does besides snipping."""
     flag = f"--{noun.removesuffix(' shortcut').replace(' ', '-')}"
     return ShortcutAction(
         name=name,
         noun=noun,
+        label=label,
         flag=flag,
         request=handoff.TOOL_REQUESTS[name],
         hypr_marker=f"snipux {noun}",
@@ -84,10 +91,11 @@ def _tool(name: str, noun: str) -> ShortcutAction:
     )
 
 
-TEXT = _tool("text", "copy text shortcut")
-MEASURE = _tool("measure", "measure shortcut")
-STEPS = _tool("steps", "steps shortcut")
-TOOLS = (TEXT, MEASURE, STEPS)
+TEXT = _tool("text", "copy text shortcut", tr("copy text shortcut"))
+MEASURE = _tool("measure", "measure shortcut", tr("measure shortcut"))
+STEPS = _tool("steps", "steps shortcut", tr("steps shortcut"))
+DRAW = _tool("draw", "draw shortcut", tr("draw shortcut"))
+TOOLS = (TEXT, MEASURE, STEPS, DRAW)
 
 # In the order they are bound, so that a clash is the later one's to lose.
 ACTIONS = (SNIP, RECORD, HISTORY, *TOOLS)
@@ -111,7 +119,10 @@ def load_action_shortcut(
 
 
 def already_the(shortcut: str, action: ShortcutAction) -> str:
-    return f"{human_shortcut(shortcut)} is already the Snipux {action.noun}."
+    return tr(
+        "{keys} is already the Snipux {shortcut}.",
+        keys=human_shortcut(shortcut), shortcut=action.label,
+    )
 
 
 def shortcut_clash(

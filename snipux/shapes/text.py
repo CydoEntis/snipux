@@ -4,57 +4,90 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPen
 
 from snipux import design
 
 from .base import Shape
+from .fonts import text_font
+
+# Perceived lightness, 0 to 1, below which ink needs a light ground.
+_DARK_INK = 0.25
+_LIGHT_BOX = ("#f5f6f7", 0.92)
+_LIGHT_BOX_RING = ("#000000", 0.12)
+
+
+def is_dark_ink(colour: QColor) -> bool:
+    return (
+        0.299 * colour.redF() + 0.587 * colour.greenF() + 0.114 * colour.blueF()
+    ) < _DARK_INK
+
+
+def box_colours(ink: QColor) -> tuple[QColor, QColor]:
+    """The ground and ring of a label's box: dark behind light ink, light
+    behind dark."""
+    tokens = design.tokens.Color
+    ground, ring = (
+        (_LIGHT_BOX, _LIGHT_BOX_RING)
+        if is_dark_ink(ink)
+        else (
+            (tokens.TEXT_LABEL_BG, tokens.TEXT_LABEL_BG_ALPHA),
+            (tokens.TEXT_LABEL_RING, tokens.TEXT_LABEL_RING_ALPHA),
+        )
+    )
+    return _with_alpha(*ground), _with_alpha(*ring)
+
+
+def _with_alpha(value: str, alpha: float) -> QColor:
+    colour = QColor(value)
+    colour.setAlphaF(alpha)
+    return colour
 
 
 @dataclass
 class Text(Shape):
-    """An editable label — a click, not a drag — drawn as a background chip
-    with the string in the shape's own ink colour on top, per
-    docs/design/overlay-redesign.md's "Drawing".
+    """An editable label — a click, not a drag — in the shape's own ink
+    colour, on a box that contrasts with it, or with a soft shadow and no box.
 
-    `point` is the chip's top-left corner (image-pixel space) — the same
-    corner the live `QLineEdit` in `Canvas.mousePressEvent` (editor) is
-    moved to on click — not a text baseline the way this class drew it
-    before the redesign.
+    `point` is the label's top-left corner (image-pixel space) — the same
+    corner the live `QLineEdit` (`labeleditor`) is moved to — not a text
+    baseline.
 
-    Font size is derived from stroke_width (`max(TEXT_FONT_SIZE_MIN,
-    stroke_width * TEXT_FONT_SIZE_FACTOR)`) rather than stored separately —
-    there is no independent "text size" concept for this ticket, only the
-    stroke-width control the toolbar already exposes for every other tool.
-    Chrome (background, corner radius, padding, ring) comes from tokens.py
-    and is fixed regardless of stroke_width — only the type inside it
-    scales. Type and chrome alike are logical-pixel lengths, though, and
-    every one of them goes through `_scaled`, so a label exports at the size
-    the screen showed it.
+    `text_size` is in logical pixels. None sizes the type from stroke_width
+    (`max(TEXT_FONT_SIZE_MIN, stroke_width * TEXT_FONT_SIZE_FACTOR)`), which
+    is what the editor window's one size control sets. The box's corner
+    radius, padding and ring come from tokens.py and are fixed. Type and
+    chrome alike are logical-pixel lengths, and every one of them goes
+    through `_scaled`, so a label exports at the size the screen showed it.
     """
 
-    # Design gives this formula directly ("Font size max(12, stroke x 3)"),
-    # not a tokens.py entry — same precedent as Arrow's HEAD_LENGTH_MIN/
-    # FACTOR above, which also come from prose in the design doc rather
-    # than the token dump.
     TEXT_FONT_SIZE_MIN = 12
     TEXT_FONT_SIZE_FACTOR = 3.0
+    SHADOW_OFFSETS = ((0.0, 1.0), (1.0, 1.0), (-1.0, 1.0), (0.0, 2.0))
+    SHADOW_ALPHA = 0.22
 
     text: str = ""
     point: QPointF = field(default_factory=QPointF)
+    # A `marks.TEXT_FONTS` name.
+    font: str = "sans"
+    text_size: int | None = None
+    bold: bool = True
+    box: bool = False
 
-    def _font(self) -> QFont:
-        # The overlay's own logical size, floor and all, scaled only after.
-        # `setPixelSize` takes whole pixels, so at 1.5x a 15px label exports
-        # at 22 where the screen drew 22.5.
-        logical_size = max(
+    def font_size(self) -> int:
+        """In logical pixels."""
+        if self.text_size is not None:
+            return self.text_size
+        return max(
             self.TEXT_FONT_SIZE_MIN,
             round(self.stroke_width * self.TEXT_FONT_SIZE_FACTOR),
         )
-        font = QFont()
-        font.setPixelSize(round(self._scaled(logical_size)))
-        return font
+
+    def _font(self) -> QFont:
+        # Scaled only after the floor. `setPixelSize` takes whole pixels, so
+        # at 1.5x a 15px label exports at 22 where the screen drew 22.5.
+        return text_font(self.font, round(self._scaled(self.font_size())), bold=self.bold)
 
     def chip_rect(self) -> QRectF:
         """The label chip's actual bounds -- anchor at its top-left, sized
@@ -82,35 +115,45 @@ class Text(Shape):
 
         font = self._font()
         metrics = QFontMetricsF(font)
-        pad_h = self._scaled(design.tokens.Metric.TEXT_LABEL_PAD_H)
-        pad_v = self._scaled(design.tokens.Metric.TEXT_LABEL_PAD_V)
         chip = self.chip_rect()
-        radius = self._scaled(design.tokens.Metric.TEXT_LABEL_RADIUS)
+        baseline = QPointF(
+            chip.left() + self._scaled(design.tokens.Metric.TEXT_LABEL_PAD_H),
+            chip.top() + self._scaled(design.tokens.Metric.TEXT_LABEL_PAD_V) + metrics.ascent(),
+        )
+        painter.setFont(font)
+        if self.box:
+            self._draw_box(painter, chip)
+        else:
+            self._draw_shadow(painter, baseline)
+        painter.setPen(QPen(self.colour))
+        painter.drawText(baseline, self.text)
 
+    def _draw_box(self, painter: QPainter, chip: QRectF) -> None:
+        radius = self._scaled(design.tokens.Metric.TEXT_LABEL_RADIUS)
+        background, ring = box_colours(self.colour)
         # Background then ring, each its own drawRoundedRect call at the
         # same geometry -- a stroked pen straddles the fill's edge rather
         # than sitting flush outside it, which is what gives the ring its
         # visible width instead of being swallowed by the fill.
-        background = QColor(design.tokens.Color.TEXT_LABEL_BG)
-        background.setAlphaF(design.tokens.Color.TEXT_LABEL_BG_ALPHA)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(background)
         painter.drawRoundedRect(chip, radius, radius)
-
-        ring_colour = QColor(design.tokens.Color.TEXT_LABEL_RING)
-        ring_colour.setAlphaF(design.tokens.Color.TEXT_LABEL_RING_ALPHA)
-        ring_pen = QPen(ring_colour)
-        ring_pen.setWidthF(self._scaled(design.tokens.Metric.TEXT_LABEL_RING_W))
-        painter.setPen(ring_pen)
+        pen = QPen(ring)
+        pen.setWidthF(self._scaled(design.tokens.Metric.TEXT_LABEL_RING_W))
+        painter.setPen(pen)
         painter.setBrush(Qt.BrushStyle.NoBrush)
         painter.drawRoundedRect(chip, radius, radius)
 
-        painter.setPen(QPen(self.colour))
-        painter.setFont(font)
-        painter.drawText(
-            QPointF(chip.left() + pad_h, chip.top() + pad_v + metrics.ascent()),
-            self.text,
+    def _draw_shadow(self, painter: QPainter, baseline: QPointF) -> None:
+        """A few faint copies of the words round them, which keeps them
+        readable over a picture of any colour."""
+        shade = _with_alpha(
+            "#ffffff" if is_dark_ink(self.colour) else "#000000", self.SHADOW_ALPHA
         )
+        painter.setPen(QPen(shade))
+        for across, down in self.SHADOW_OFFSETS:
+            offset = QPointF(self._scaled(across), self._scaled(down))
+            painter.drawText(baseline + offset, self.text)
 
     def hit_test(self, point: QPointF) -> bool:
         # The chip draw() actually paints, widened by the usual tolerance.

@@ -6,7 +6,7 @@ import threading
 import time
 from typing import TYPE_CHECKING
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from snipux import design, platform, setup_desktop
 from snipux.app.notices import Notices
@@ -14,6 +14,7 @@ from snipux.app.pins import Pins
 from snipux.app.recorder.flow import RecordingFlow
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
+from snipux.app.webcam import WebcamPhotoFlow
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.timing import SnipTiming
@@ -24,6 +25,7 @@ from snipux.capture import (
     GeometryProvider,
     detect_session_type,
 )
+from snipux.i18n import tr
 
 if TYPE_CHECKING:
     from snipux.overlay import OverlayWindow
@@ -41,6 +43,7 @@ class SnipFlow:
         overlay: OpenOverlay,
         recording: RecordingFlow,
         scrolling: ScrollFlow,
+        webcam: WebcamPhotoFlow,
         captured: CapturedSnips,
         pins: Pins,
         notices: Notices,
@@ -51,6 +54,7 @@ class SnipFlow:
         self._overlay = overlay
         self._recording = recording
         self._scrolling = scrolling
+        self._webcam = webcam
         self._captured = captured
         self._pins = pins
         self._notices = notices
@@ -64,6 +68,7 @@ class SnipFlow:
         if self._scrolling.takes_snip_request():
             return
         self._recording.make_way_for_a_snip()
+        self._captured.make_way()
         if self._surface_the_open_overlay(kind):
             return
 
@@ -75,7 +80,7 @@ class SnipFlow:
             # A failed capture must not take down the resident process --
             # but silently returning to idle left a Print Screen press with
             # no feedback at all, indistinguishable from the key doing nothing.
-            self._notices.notify(str(exc), title="Snip failed", warning=True)
+            self._notices.notify(str(exc), title=tr("Snip failed"), warning=True)
             return
 
         captured = time.perf_counter()
@@ -160,12 +165,13 @@ class SnipFlow:
             # Fires only for a real capture, never for a cancelled snip.
             on_captured=self._captured.on_captured,
             on_pin_requested=self._pins.show,
-            on_recording_requested=self._recording.request,
+            on_recording_requested=self._on_recording_requested,
             # Enter fires the stage's primary action, and while a recording
             # is armed that is Record. Without it Enter fell through to the
             # stills path and copied a *screenshot* of the region.
             on_recording_start=self._recording.begin,
             on_scrolling_requested=self._scrolling.request,
+            on_webcam_requested=self._webcam.request,
             # The bar follows the armed region as its handles reframe it.
             on_recording_reframed=self._recording.reframe,
             # Choosing a fresh region on another Wayland output abandons
@@ -178,6 +184,12 @@ class SnipFlow:
             kind=kind,
         )
 
+    def _on_recording_requested(self, *request) -> bool:
+        # One may have come up over this overlay since it opened.
+        self._captured.make_way()
+        self._captured.note_recording(self._overlay.window)
+        return self._recording.request(*request)
+
     def _on_activated(self, overlay: OverlayWindow) -> None:
         self._overlay.window = overlay
 
@@ -188,5 +200,6 @@ class SnipFlow:
         re-derived "is it still open" from `isVisible()` refused every later
         snip for the rest of the session once a dismissal left it stale.
         """
+        self._captured.note_where(self._overlay.window)
         self._overlay.window = None
         self._recording.on_overlay_gone()

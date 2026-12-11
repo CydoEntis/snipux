@@ -9,7 +9,7 @@ at them except to hit-test, which the shapes do themselves.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QPointF, pyqtSignal
+from PySide6.QtCore import QObject, QPointF, Signal
 
 from snipux.shapes import Shape
 
@@ -29,7 +29,7 @@ class MarkStore(QObject):
     knowing about any of them.
     """
 
-    changed = pyqtSignal()
+    changed = Signal()
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
@@ -174,6 +174,14 @@ class MarkStore(QObject):
         self._marks = []
         self.changed.emit()
         return True
+
+    def record_other(self, step) -> None:
+        """A change to the document besides its marks, already made, as a
+        step in the same history: Ctrl+Z takes back whichever came last.
+        `step` has `undo()` and `redo()`, which put it back and make it
+        again."""
+        self._history.record(MarkAction("other", len(self._marks), step))
+        self.changed.emit()
 
     def reset(self, keep=()) -> None:
         """Drop every mark and both stacks outright, with no way back.

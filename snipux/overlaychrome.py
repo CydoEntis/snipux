@@ -14,12 +14,14 @@ to be read or changed. Nothing in this module imports `overlay`.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QPainter
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
 from snipux import design, platform
-from snipux.toolbar import BarChrome, bar_keys
+from snipux.i18n import tr
+from snipux.annotaterail.keys import RAIL_KEYS
+from snipux.toolbar import BarChrome
 
 
 # ---------------------------------------------------------------------------
@@ -44,12 +46,8 @@ from snipux.toolbar import BarChrome, bar_keys
 
 
 class HintHUD(BarChrome):
-    """The overlay's full-width top hint bar, per docs/design/overlay-
-    redesign.md's "Top hint HUD" section: `Esc discard ink · Enter copy &
-    dismiss · P H R O L A S T B E pick a tool · drag any edge to re-frame ·
-    arrows nudge · Alt+arrows resize -- the ink stays where you put it`. The
-    last two segments are this file's own addition (#88) -- the spec
-    predates the feature and never named it.
+    """The overlay's full-width hint bar, off unless asked for with `?`:
+    what Esc and Enter do, every tool's letter, and how to re-frame.
 
     A real child widget of `OverlayWindow` -- built from real `QLabel`
     segments, not painted inside `OverlayWindow.paintEvent` -- the same
@@ -66,24 +64,20 @@ class HintHUD(BarChrome):
     rather than blending into the sentence around it.
     """
 
-    # (text, is_key) in reading order. The key segment for the tool
-    # shortcuts is built from the bar's own slots (`bar_keys`) rather than
-    # typed out -- if a shortcut or the slot order ever changes, this line
-    # follows it instead of silently drifting out of sync the way a
-    # hand-typed copy of the same letters could.
+    # (text, is_key) in reading order. The tool letters come from the
+    # rail's own table, so this line cannot drift from them.
     def _segments(self) -> list[tuple[str, bool]]:
-        keys = " ".join(bar_keys())
         return [
             ("Esc", True),
-            (" discard ink · ", False),
+            (f" {tr('close')} · ", False),
             ("Enter", True),
-            (" copy & dismiss · ", False),
-            (keys, True),
-            (" pick a tool · drag any edge to re-frame · ", False),
-            ("arrows", True),
-            (" nudge · ", False),
-            ("Alt+arrows", True),
-            (" resize — the ink stays where you put it", False),
+            (f" {tr('finish')} · ", False),
+            (" ".join(RAIL_KEYS), True),
+            (f" {tr('pick a tool')} · {tr('drag an edge to move or resize')} · ", False),
+            (tr("arrows"), True),
+            (f" {tr('nudge')} · ", False),
+            (f"Alt+{tr('arrows')}", True),
+            (f" {tr('resize — the ink stays where you put it')}", False),
         ]
 
     def __init__(self, parent=None):
@@ -294,7 +288,7 @@ class CloseButton(QPushButton):
         # one place a user with the hint HUD off (SNX-65's new default)
         # learns the keyboard route exists at all, so it spells the key
         # out rather than assuming the abbreviation is already familiar.
-        self.setToolTip("Close — Escape")
+        self.setToolTip(tr("Close — Escape"))
         self.setFlat(True)
 
         bg = design.color("BAR_BG")

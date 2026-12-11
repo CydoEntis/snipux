@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QKeyEvent, QPainter
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QPainter
 
 from player_support import (  # noqa: F401 - fixtures
     _a_current_ffmpeg, _FakeExporter, _mark, _picture, _recording, exporting, qapp,

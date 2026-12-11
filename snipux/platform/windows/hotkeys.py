@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from snipux import setup_desktop
+from snipux.i18n import tr
 from snipux.setup_desktop.actions import bound_after, bound_before
 
 from .hotkey import (
+    DRAW_HOTKEY_ID,
     HISTORY_HOTKEY_ID,
     MEASURE_HOTKEY_ID,
     RECORD_HOTKEY_ID,
@@ -17,19 +19,20 @@ from .hotkey import (
 )
 
 _ID_AND_JOB = {
-    setup_desktop.SNIP: (SNIP_HOTKEY_ID, "start a snip"),
-    setup_desktop.RECORD: (RECORD_HOTKEY_ID, "start a recording"),
-    setup_desktop.HISTORY: (HISTORY_HOTKEY_ID, "show your recents"),
-    setup_desktop.TEXT: (TEXT_HOTKEY_ID, "copy text off the screen"),
-    setup_desktop.MEASURE: (MEASURE_HOTKEY_ID, "measure the screen"),
-    setup_desktop.STEPS: (STEPS_HOTKEY_ID, "record steps"),
+    setup_desktop.SNIP: (SNIP_HOTKEY_ID, tr("start a snip")),
+    setup_desktop.RECORD: (RECORD_HOTKEY_ID, tr("start a recording")),
+    setup_desktop.HISTORY: (HISTORY_HOTKEY_ID, tr("show your recents")),
+    setup_desktop.TEXT: (TEXT_HOTKEY_ID, tr("copy text off the screen")),
+    setup_desktop.MEASURE: (MEASURE_HOTKEY_ID, tr("measure the screen")),
+    setup_desktop.STEPS: (STEPS_HOTKEY_ID, tr("record steps")),
+    setup_desktop.DRAW: (DRAW_HOTKEY_ID, tr("draw on the screen")),
 }
 
 
 class Hotkeys:
     def __init__(self):
         self._hotkeys = {
-            action: GlobalHotkey(hotkey_id, noun=action.noun, does=does)
+            action: GlobalHotkey(hotkey_id, noun=action.label, does=does)
             for action, (hotkey_id, does) in _ID_AND_JOB.items()
         }
 
@@ -56,11 +59,11 @@ class Hotkeys:
             shortcut = setup_desktop.load_action_shortcut(action)
         if shortcut is None:
             self.release(action)
-            return f"The {action.noun} is off."
+            return tr("The {shortcut} is off.", shortcut=action.label)
         clash = self._clash(action, shortcut)
         if clash is not None:
             self.release(action)
-            return f"{clash} The {action.noun} was not bound."
+            return clash + " " + tr("The {shortcut} was not bound.", shortcut=action.label)
         return self.bind(action, shortcut)
 
     def find_conflict(self, shortcut: str) -> str | None:

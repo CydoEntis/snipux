@@ -5,18 +5,17 @@ from __future__ import annotations
 import datetime
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, Qt
-from PyQt6.QtGui import QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QMargins, QPoint, QRect, Qt
+from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QWidget
 
-from snipux import output, setup_desktop
-from snipux.history import Action, RecentsOverlay
+from snipux import output, platform, setup_desktop
+from snipux.history import Action, RecentsOverlay, showing
 from snipux.history.line import Line
 from snipux.history.metrics import STACK_EDGE, STACK_PAD, STACK_W
 from snipux.history.showing import is_left_of
 from snipux.history.stack import Stack
-from snipux.settings import SettingsWindow
 
 _NOON = datetime.datetime(2026, 1, 2, 12, 0)
 _SCREEN = QRect(0, 0, 1280, 800)
@@ -98,7 +97,7 @@ class TestTheCards:
         overlay, _asked = put_up([*copies(1, 3000, 40), *copies(1, 40, 3000)])
 
         for card in overlay.rail.cards:
-            assert card.face.size.width() <= card.width()
+            assert card.thumb_rect().width() <= card.width()
             assert card.height() < 300
         assert not overlay.grab().isNull()
 
@@ -137,8 +136,8 @@ class TestTheCards:
         items = copies(2)
         overlay, asked = put_up(items)
 
-        overlay.rail.cards[1].copy_button.click()
-        overlay.rail.cards[0].delete_button.click()
+        overlay.rail.cards[1].buttons[Action.COPY].click()
+        overlay.rail.cards[0].buttons[Action.DELETE].click()
 
         assert asked == [(Action.COPY, items[1]), (Action.DELETE, items[0])]
 
@@ -149,11 +148,15 @@ class TestTheCards:
 
 
 class TestClicks:
-    def test_one_on_a_card_looks_at_it(self, put_up):
+    def test_one_on_a_card_selects_it_and_two_look_at_it(self, put_up):
         items = copies(2)
         overlay, _asked = put_up(items)
+        card = overlay.rail.cards[1]
+        at = card.card_rect().center().toPoint()
 
-        QTest.mouseClick(overlay.rail.cards[1], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=at)
+        assert overlay.rail.selected is items[1] and not overlay.is_looking
+        QTest.mouseDClick(card, Qt.MouseButton.LeftButton, pos=at)
 
         assert overlay.is_looking and overlay.viewer.entry is items[1]
 
@@ -182,15 +185,6 @@ class TestChoosingIt:
         assert isinstance(overlay.rail, Line)
         overlay.close()
 
-    def test_settings_saves_it(self, tmp_path):
-        window = SettingsWindow(config_dir=tmp_path)
-
-        window.tray_pane.recents.choose("stack")
-        assert window.changes.dirty
-        window._save()
-
-        assert setup_desktop.load_recents_style(tmp_path) == "stack"
-
     def test_a_style_that_is_not_one_is_the_clothesline(self, tmp_path):
         setup_desktop.save_recents_style("heap", tmp_path)
 
@@ -201,3 +195,87 @@ class TestChoosingIt:
 
         assert isinstance(overlay.rail, Stack)
         overlay.close()
+
+
+class TestOverTheDesktop:
+    """Reported on Hyprland: the whole screen dimmed and blurred beside the
+    strip, and its title and search under the desktop's bar."""
+
+    @pytest.fixture
+    def shown(self, monkeypatch):
+        """Put up as on Wayland, which is where the compositor is asked about
+        blur, with a 30px bar along the top of the screen."""
+        monkeypatch.setattr(showing, "detect_session_type", lambda: "wayland")
+        monkeypatch.setattr(
+            platform.current, "reserved_margins", lambda screen: QMargins(0, 30, 0, 0)
+        )
+        for name in ("place_capture_overlay", "keep_others_maximised", "take_keyboard_focus"):
+            monkeypatch.setattr(platform.current, name, lambda *args: False, raising=False)
+        blurred = []
+        monkeypatch.setattr(
+            platform.current, "set_blur_behind",
+            lambda widget, on: blurred.append(on), raising=False,
+        )
+        overlays = []
+
+        def make(style):
+            overlay = RecentsOverlay(copies(2), [], style)
+            overlay.show_over_active_screen()
+            overlays.append(overlay)
+            return overlay, blurred
+
+        yield make
+        for overlay in overlays:
+            if not overlay.is_gone():
+                overlay.close()
+
+    def test_the_strip_starts_below_the_desktops_bar(self, shown):
+        overlay, _blurred = shown("stack")
+
+        strip = overlay.rail.strip
+        assert strip.mapTo(overlay, QPoint(0, 0)).y() == 30 + STACK_EDGE
+        assert strip.height() == overlay.height() - 30 - 2 * STACK_EDGE
+
+    @pytest.mark.parametrize("style", ["clothesline", "grid"])
+    def test_the_top_bar_is_below_it_too(self, shown, style):
+        overlay, _blurred = shown(style)
+
+        assert overlay.topbar.y() >= 30
+        assert overlay.rail.y() == 30
+        assert overlay.chrome.hint.geometry().bottom() < overlay.height()
+
+    def test_the_desktop_beside_the_stack_is_left_alone(self, shown):
+        overlay, blurred = shown("stack")
+
+        picture = QImage(overlay.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        picture.fill(0)
+        overlay.render(picture, QPoint(), QRect(), QWidget.RenderFlag(0))
+
+        assert picture.pixelColor(40, 200).alpha() <= 1
+        assert blurred == [False]
+
+    @pytest.mark.parametrize("style", ["clothesline", "grid"])
+    def test_the_others_keep_their_backdrop(self, shown, style):
+        overlay, blurred = shown(style)
+
+        picture = QImage(overlay.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        picture.fill(0)
+        overlay.render(picture, QPoint(), QRect(), QWidget.RenderFlag(0))
+
+        assert picture.pixelColor(2, 200).alpha() > 100
+        assert blurred == [True]
+
+    def test_switching_views_switches_the_blur(self, shown):
+        overlay, blurred = shown("stack")
+
+        overlay.show_view("grid")
+        overlay.show_view("stack")
+
+        assert blurred == [False, True, False]
+
+    def test_a_click_beside_the_strip_closes_it(self, shown):
+        overlay, _blurred = shown("stack")
+
+        QTest.mouseClick(overlay, Qt.MouseButton.LeftButton, pos=QPoint(40, 200))
+
+        assert not overlay.isVisible()

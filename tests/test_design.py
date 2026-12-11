@@ -6,9 +6,9 @@ import zipfile
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QIcon, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 import snipux.design as design
 from snipux.design import tokens
@@ -402,7 +402,7 @@ def wheel_contents(tmp_path_factory):
     # against the built artifact catches that class of bug.
     out_dir = tmp_path_factory.mktemp("snipux-wheel")
     # --no-deps: this only needs to prove what's *packaged*, not resolve
-    # PyQt6/jeepney again. --no-build-isolation: build with the
+    # PySide6/jeepney again. --no-build-isolation: build with the
     # setuptools/wheel already installed from requirements.txt instead of
     # pip fetching a second, isolated copy of them.
     subprocess.run(
@@ -542,11 +542,8 @@ class TestThereIsOneGreen:
 
     def test_every_status_green_is_the_accent(self):
         greens = {
-            "OK_FG": tokens.Win.OK_FG,
             "OK_BG": tokens.Win.OK_BG,
-            "OK_BORDER": tokens.Win.OK_BORDER,
             "OK_STRONG": tokens.Win.OK_STRONG,
-            "PATH_FG": tokens.Win.PATH_FG,
         }
         allowed = {getattr(tokens.Color, name) for name in self.ACCENTS}
 
@@ -635,7 +632,7 @@ class TestContrast:
             ratio = self._ratio(getattr(tokens.Win, token), getattr(tokens.Win, ground))
             assert ratio >= 4.5, f"{token} on {ground} is {ratio:.2f}:1"
 
-    @pytest.mark.parametrize("token", ["TOGGLE_OFF", "RADIO_RING", "FOCUS_RING", "ICON_IDLE", "FIELD_BORDER"])
+    @pytest.mark.parametrize("token", ["TOGGLE_OFF", "FOCUS_RING", "ICON_IDLE", "FIELD_BORDER"])
     def test_a_control_can_be_seen(self, token):
         for ground in ("WINDOW_BG", "CHROME_BG"):
             assert self._ratio(getattr(tokens.Win, token), getattr(tokens.Win, ground)) >= 3

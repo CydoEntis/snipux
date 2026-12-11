@@ -7,8 +7,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from app_support import (
     _assume_integration_points_here,
@@ -314,7 +314,7 @@ class TestHandoff:
             "import sys; from snipux import handoff; "
             f"delivered = handoff.forward(['--snip'], server_name={name!r}); "
             "loaded = sorted(m for m in sys.modules "
-            "if m.startswith(('PyQt6', 'snipux.app', 'snipux.overlay'))); "
+            "if m.startswith(('PySide6', 'snipux.app', 'snipux.overlay'))); "
             "print(delivered, loaded)"
         )
         root = Path(__file__).resolve().parent.parent
@@ -519,10 +519,10 @@ class TestStartingUp:
     """What is left out of it: the tray is up before any of these is loaded."""
 
     LATER = (
-        "snipux.annotate", "snipux.app.updating.window", "snipux.editor",
-        "snipux.overlay", "snipux.player",
+        "snipux.annotate", "snipux.app.updating.window", "snipux.camera",
+        "snipux.editor", "snipux.livedraw", "snipux.overlay", "snipux.player",
         "snipux.review", "snipux.scrolling.joining", "snipux.settings",
-        "snipux.shapes", "snipux.toolbar",
+        "snipux.shapes", "snipux.toolbar", "snipux.tour",
     )
 
     def _loaded_by(self, statement):

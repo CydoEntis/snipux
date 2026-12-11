@@ -7,8 +7,8 @@ from functools import lru_cache
 from itertools import groupby
 from math import sqrt
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
 
 from . import lanes
 from .signature import SAME_STEP, FrameSignature, Grid
@@ -226,7 +226,7 @@ class Overlap:
             Qt.AspectRatioMode.IgnoreAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         ).convertToFormat(QImage.Format.Format_Grayscale8)
-        return b"".join(small.constScanLine(y).asstring(wide) for y in range(tall))
+        return b"".join(small.constScanLine(y)[:wide].tobytes() for y in range(tall))
 
     def agreeing(self) -> int:
         return lanes.from_bytes(self._gaps.translate(self._tables.agrees)) & self.compared

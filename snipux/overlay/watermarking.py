@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QImage, QPainter
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QImage, QPainter
 
 from snipux.overlay.part import OverlayPart
+from snipux.rail import menu_side
 from snipux.shapes import Watermark
 from snipux.watermark import (
     WatermarkChoice,
@@ -55,21 +56,12 @@ class Watermarking(OverlayPart):
 
     def toggle_menu(self) -> None:
         window = self.window
-        menu = self.menu
-        # Hidden, not visible: see `menus.toggle_family`.
-        if not menu.isHidden():
-            menu.hide()
-            window.tool_hint.sync()
-            return
-        window.menus.close()
-        self._sync()
+        if window.popups.current is not self.menu:
+            self._sync()
         bar = window.bar
-        menu.reposition(
-            bar.watermark_rect(window), bar.geometry(), window.placement.bar_bounds()
+        window.popups.toggle(
+            self.menu, bar.button("more"), side=menu_side(bar.side), align="right"
         )
-        menu.show()
-        menu.raise_()
-        window.tool_hint.sync()
 
     def _on_corner(self, corner: str) -> None:
         watermark_session.corner = corner

@@ -4,9 +4,9 @@ import shutil
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QMimeData, QObject, QPointF, QRectF, QUrl, pyqtSignal
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QMimeData, QObject, QPointF, QRectF, QUrl, Signal
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -30,6 +30,7 @@ from snipux.app.recorder.landing import finish_recording
 from snipux.app.recorder.placement import usable_area_for
 from snipux.capture import BackendRegistry
 from snipux.flowbars import RecordingBar
+from snipux.history.poster import Posters
 from snipux.recording import RecorderRegistry
 
 
@@ -283,7 +284,7 @@ class TestARecordingThatCouldNotLand:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         return controller, Path(path), said
 
     def test_a_failed_stop_keeps_the_file_in_the_recordings_folder(
@@ -425,9 +426,9 @@ class _FakeFfmpegExporter(QObject):
     applied to the one piece of this feature that is genuinely async.
     """
 
-    progressed = pyqtSignal(float)
-    finished = pyqtSignal(str)
-    failed = pyqtSignal(str)
+    progressed = Signal(float)
+    finished = Signal(str)
+    failed = Signal(str)
 
     def __init__(
         self, source, destination, state, format_id, *, muted, binary, **_kwargs
@@ -575,7 +576,7 @@ class TestAGifThatIsNotMade:
         _backend, path, _after = controller.recording.state.active
         Path(path).write_bytes(b"the take")
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
         controller.recording.stop()
         return controller, Path(path), said
 
@@ -712,7 +713,7 @@ class TestTheBarStaysUpAfterARecordingLands:
 
         assert controller.recording.bar.widget is not None
         assert controller.recording.bar.widget.state() == RecordingBar.DONE
-        summary = controller.recording.bar.widget._summary.text()
+        summary = controller.recording.bar.widget.summary.text()
         # "copied", not a container: the file is in the temp dir and the
         # clipboard holds a reference, so naming a folder the user could go
         # and look in would be a lie.
@@ -764,7 +765,7 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         _record(controller, None, "No delay", "save")
 
@@ -786,7 +787,7 @@ class TestTheBarStaysUpAfterARecordingLands:
             monitor_geometries=[QRectF(0, 0, 800, 600)],
         )
         messages = []
-        monkeypatch.setattr(controller.notices, "say", messages.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: messages.append(text))
 
         _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
 
@@ -819,7 +820,7 @@ class TestTheBarStaysUpAfterARecordingLands:
 
         assert controller.recording.bar.widget is not None
         assert controller.recording.bar.widget.state() == RecordingBar.DONE
-        summary = controller.recording.bar.widget._summary.text()
+        summary = controller.recording.bar.widget.summary.text()
         # Duration, size and container -- the three things you would
         # otherwise open a file manager to find out.
         assert "00:00" in summary
@@ -970,3 +971,103 @@ class TestTheBarStaysUpAfterARecordingLands:
         # toast naming a file nobody wrote, one screen further on.
         assert controller.recording.bar.widget is None
         assert controller.recording.finished.landed is None
+
+
+class TestTheResultCardAfterARecording:
+    """Where a card can be shown it stands in for both the finished bar and
+    the "saved to" notice."""
+
+    @pytest.fixture(autouse=True)
+    def _cards_can_be_shown(self, monkeypatch):
+        monkeypatch.setattr(
+            platform.current, "shows_result_card", lambda: True, raising=False
+        )
+        # No decoding of the fake recording for its first frame.
+        monkeypatch.setattr(Posters, "make", lambda self, paths: None)
+
+    def _stopped(self, make_controller, monkeypatch, after="save"):
+        monkeypatch.setattr(
+            QSystemTrayIcon, "isSystemTrayAvailable", staticmethod(lambda: True)
+        )
+        monkeypatch.setattr(output, "copy_file_to_clipboard", lambda path: None)
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+            recorder_registry=RecorderRegistry([FakeRecordingBackend()]),
+            monitor_geometries=[QRectF(0, 0, 800, 600)],
+        )
+        said = []
+        monkeypatch.setattr(
+            controller.notices, "say", lambda text, picture=None: said.append(text)
+        )
+        monkeypatch.setattr(controller.editors, "open_player", lambda path: None)
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", after)
+        _backend, path, _after = controller.recording.state.active
+        Path(path).write_bytes(b"video")
+        said.clear()
+        controller.recording.stop()
+        return controller, said
+
+    def _offered(self, card):
+        return [button.label for button in card.buttons]
+
+    def test_it_replaces_the_bar_and_the_notice(self, make_controller, monkeypatch):
+        controller, said = self._stopped(make_controller, monkeypatch)
+
+        card = controller.cards.card
+        assert card.title.text == "Recording saved"
+        assert card.thumbnail.duration == "00:00"
+        assert card.detail.text == "00:00 · MP4"
+        assert self._offered(card) == ["Copy file", "Open folder", "Discard"]
+        assert controller.recording.bar.widget is None
+        assert said == []
+
+    def test_a_copied_one_has_no_folder_to_show(self, make_controller, monkeypatch):
+        controller, said = self._stopped(make_controller, monkeypatch, "instant")
+
+        card = controller.cards.card
+        assert card.title.text == "Recording copied"
+        assert self._offered(card) == ["Copy file", "Discard"]
+        assert said == []
+
+    def test_opened_in_edit_offers_nothing(self, make_controller, monkeypatch):
+        controller, said = self._stopped(make_controller, monkeypatch, "open")
+
+        assert controller.cards.card.title.text == "Opened in Edit"
+        assert self._offered(controller.cards.card) == []
+        assert said == []
+
+    def test_discard_removes_the_file(self, make_controller, monkeypatch, tmp_path):
+        controller, _said = self._stopped(make_controller, monkeypatch)
+        (landed,) = tmp_path.glob("*.mp4")
+        card = controller.cards.card
+
+        card.buttons[-1].click()
+
+        assert not landed.exists()
+        assert card.title.text == "Discarded"
+
+    def test_the_next_snip_takes_it_down_before_the_grab(
+        self, make_controller, monkeypatch
+    ):
+        controller, _said = self._stopped(make_controller, monkeypatch)
+        seen = []
+        capture = controller.snips._registry.capture
+        monkeypatch.setattr(
+            controller.snips._registry, "capture",
+            lambda: seen.append(controller.cards.on_screen) or capture(),
+        )
+
+        controller.start_capture()
+
+        assert seen == [False]
+        controller.overlay.window.close()
+
+    def test_none_is_shown_over_a_recording(self, make_controller, monkeypatch):
+        controller, _said = self._stopped(make_controller, monkeypatch)
+        controller.cards.close()
+
+        _record(controller, QRectF(0, 0, 100, 100), "No delay", "save")
+
+        assert not controller.cards.available()
+        controller.recording.discard()

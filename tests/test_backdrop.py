@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QEvent, QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QKeyEvent
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent
+from PySide6.QtWidgets import QApplication
 
 from snipux import setup_desktop
 from snipux.backdrop import GROUNDS, Backdrop, corner, margin, put_on

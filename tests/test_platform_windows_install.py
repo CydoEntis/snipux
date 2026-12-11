@@ -192,8 +192,8 @@ class TestPortableSelfInstall:
 
     def test_removing_the_folder_build_takes_its_libraries_too(self, monkeypatch, tmp_path):
         exe_path = tmp_path / "Local" / "snipux" / "snipux.exe"
-        (exe_path.parent / "_internal" / "PyQt6").mkdir(parents=True)
-        (exe_path.parent / "_internal" / "PyQt6" / "Qt6Core.dll").write_bytes(b"qt")
+        (exe_path.parent / "_internal" / "PySide6").mkdir(parents=True)
+        (exe_path.parent / "_internal" / "PySide6" / "Qt6Core.dll").write_bytes(b"qt")
         exe_path.write_bytes(b"x")
         (exe_path.parent / "snipux.ico").write_bytes(b"icon")
 

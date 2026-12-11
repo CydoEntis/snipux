@@ -1,8 +1,8 @@
 # Environment
 
 snipux needs **no secrets and no API keys**. Its only network requests are
-the daily update check and, if the user chooses to update, the download of
-that release -- both unauthenticated, to a public API. There is no `.env`
+the daily update check (which Settings can switch off) and, if the user
+chooses to update, the download of that release -- both unauthenticated, to a public API. There is no `.env`
 file and there should not be one. User preferences belong in `config.json`
 (see `docs/STORAGE.md`), not in environment variables.
 

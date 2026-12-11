@@ -53,6 +53,16 @@ _ACTIONS = (
         "start recording steps -- a numbered picture at each click, for a "
         "how-to guide -- or finish the recording that is running",
     ),
+    (
+        "--draw",
+        "draw over the screen, for showing something on a call or in a "
+        "recording -- or stop drawing, if you are",
+    ),
+    (
+        "--grab",
+        "write a picture of the whole desktop to PATH as a PNG, or to standard "
+        "output with no PATH or with -, showing nothing -- for scripts",
+    ),
     ("--quit", "stop the Snipux that is running. Does nothing when none is"),
     (
         "--editor",
@@ -92,7 +102,7 @@ _ACTIONS = (
 
 _PATH_HELP = (
     "open this file in its editor -- a recording (.mp4, .webm, "
-    ".mkv, .mov) in the player, an image in the review window with the "
+    ".mkv, .mov) in the player, an image in Edit with the "
     "full toolbar -- forwarded to an already-running Snipux instance the way --snip "
     "already is, starting one first if none is running yet"
 )
@@ -120,7 +130,7 @@ _HISTORY_SHORTCUT_HELP = (
 )
 
 # A desktop entry's `Exec` passes the file it was opened with after these.
-_TAKES_A_PATH = ("--editor", "--image-editor", "--video-editor")
+_TAKES_A_PATH = ("--grab", "--editor", "--image-editor", "--video-editor")
 
 
 def build_parser() -> argparse.ArgumentParser:

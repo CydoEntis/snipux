@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QRectF
+from PySide6.QtCore import QEvent, QRectF
 
 from .. import output
 from ..design import tokens
@@ -13,6 +13,7 @@ from .hint import ToolHint
 from .keys import handle_tool_key
 from .menus import BarMenus
 from .styling import Styling
+from ..i18n import tr
 
 
 class AnnotationTools:
@@ -41,9 +42,12 @@ class AnnotationTools:
         self.hint = ToolHint(self._canvas, self._bar, self.styling.popover)
         self._build_crop()
         self._build_toast()
-        self.bar_menus = BarMenus(self._canvas, self._bar, self.styling.popover)
+        self.bar_menus = BarMenus(
+            self._canvas, self._bar, self.styling.popover, self.styling.styles
+        )
         self._connect_bar()
         self._connect_canvas()
+        self._followed = None
         self._follow_store()
 
     def _build_crop(self) -> None:
@@ -82,16 +86,15 @@ class AnnotationTools:
 
     def _follow_store(self) -> None:
         """Point the bar at `_store`, now or after it has been replaced."""
-        for signal, slot in (
-            (self._bar.undoRequested, self._store.undo),
-            (self._bar.redoRequested, self._store.redo),
-            (self._bar.clearRequested, self._store.clear),
+        for signal, name in (
+            (self._bar.undoRequested, "undo"),
+            (self._bar.redoRequested, "redo"),
+            (self._bar.clearRequested, "clear"),
         ):
-            try:
-                signal.disconnect()
-            except TypeError:
-                pass                # nothing connected yet
-            signal.connect(slot)
+            if self._followed is not None:
+                signal.disconnect(getattr(self._followed, name))
+            signal.connect(getattr(self._store, name))
+        self._followed = self._store
         self._store.changed.connect(self._sync_undo_buttons)
         self._sync_undo_buttons()
 
@@ -192,7 +195,7 @@ class AnnotationTools:
 
     def _on_colour_picked(self, colour: str) -> None:
         output.copy_text_to_clipboard(colour)
-        self._show_toast("eyedropper", f"Copied {colour}")
+        self._show_toast("eyedropper", tr("Copied {colour}", colour=colour))
 
     def _show_toast(self, icon_name: str, text: str) -> None:
         """Confirm an action where the user is looking -- over the image,

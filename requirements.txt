@@ -1,8 +1,15 @@
 # >=6.8: QMediaCaptureSession.setVideoFrameInput()/QVideoFrameInput (SNX-118's
 # Windows region-recording path) is a Qt 6.8 addition. An unpinned floor
 # would let `pip install` succeed and then fail at import/runtime on an
-# older PyQt6.
-PyQt6>=6.8
+# older PySide6.
+#
+# Essentials and Addons, not the `PySide6` package that names them both: that
+# one also pulls in QtWebEngine and QtPdf, a few hundred MB snipux never
+# loads. Essentials is QtCore/Gui/Widgets/Network/Svg; QtMultimedia, for
+# recording and the player, is in Addons, which pins Essentials to its own
+# version.
+PySide6-Essentials>=6.8
+PySide6-Addons>=6.8
 jeepney>=0.8
 pytest>=8.0
 # Build-only, dev/test dependencies: test_design.py builds an actual wheel

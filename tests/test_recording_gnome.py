@@ -3,7 +3,7 @@
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 from jeepney import HeaderFields
 
 from snipux import dbus

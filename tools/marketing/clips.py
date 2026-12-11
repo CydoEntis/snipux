@@ -12,9 +12,9 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QImage, QKeyEvent, QMouseEvent, QPainter, QPen
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFont, QImage, QKeyEvent, QMouseEvent, QPainter, QPen
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import design
 from snipux.design import PACKAGE_DIR, font_families
@@ -122,7 +122,7 @@ def make_recording(stage: Stage) -> Path | None:
     )
     for i in range(RECORDING_SECONDS * FPS):
         frame = recorded_frame(i / FPS).convertToFormat(QImage.Format.Format_ARGB32)
-        process.stdin.write(frame.constBits().asstring(frame.sizeInBytes()))
+        process.stdin.write(frame.constBits()[:frame.sizeInBytes()].tobytes())
     process.stdin.close()
     if process.wait() != 0:
         raise RuntimeError("ffmpeg failed writing the demo recording")
@@ -271,20 +271,18 @@ def clip_snip(stage: Stage, out: Path) -> list[Path]:
 
 
 def clip_hide_sensitive(stage: Stage, out: Path) -> list[Path]:
-    """Arm Hide sensitive with one click, frame the chat, watch it black out."""
+    """Frame the chat, switch on Hide sensitive, watch it black out."""
     scene = desk.build_scene()
     encoder = Encoder(out, "hide-sensitive")
     overlay = shots.open_overlay_with_ocr(scene)
     overlay.chooser.set_hide_sensitive(False)
     reel = Reel(encoder, lambda: compose(overlay), QPointF(1200, 700))
     reel.hold(0.8)
-    flag = overlay.chooser.row.hide_flag
-    reel.hold(0.4)
-    click_widget(reel, flag, overlay, 1.0)
-    reel.hold(1.0)
     chat = desk.CHAT
     drag(reel, overlay, QPointF(chat.left() - 16, chat.top() - 16),
          QPointF(chat.right() + 16, chat.bottom() + 16), 1.5)
+    reel.hold(0.8)
+    click_widget(reel, overlay.bar.hide_button, overlay, 1.0)
     reel.move(QPointF(1300, 560), 0.8)
     reel.hold(3.0)
     close_all()
@@ -306,9 +304,9 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
     reel.hold(0.5)
     region = QRectF(RECORD_SELECTION)
     drag(reel, overlay, region.topLeft(), region.bottomRight(), 1.3)
-    bar = shots.place_recording_bar(overlay, region)
+    rail = shots.place_record_rail(overlay, region)
     reel.hold(0.7)
-    reel.move(centre_in(bar._action, overlay), 0.7)
+    reel.move(centre_in(rail.record, overlay), 0.7)
     reel.click()
     reel.hold(0.3)
 

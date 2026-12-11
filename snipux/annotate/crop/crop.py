@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, pyqtSignal
+from PySide6.QtCore import QObject, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 
 from ... import markedit
 from ...design import tokens
@@ -14,9 +14,9 @@ class Crop(QObject):
     """Every position and rectangle here is in the document's own pixels."""
 
     # Begun, dragged or ended.
-    changed = pyqtSignal()
+    changed = Signal()
     # The crop being set has been dragged.
-    dragged = pyqtSignal()
+    dragged = Signal()
 
     def __init__(self, *, step: int = 1):
         """Its edges are kept to every `step`th pixel: a video's colour is

@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtWidgets import QWidget
 
 from snipux import log, platform, setup_desktop
 from snipux.app.transport import ClaimError, Transport
 from snipux.app.updating import stages
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.status import UpdateStatus
+from snipux.i18n import tr
 
 
 class UpdateRestart:
@@ -77,10 +78,11 @@ class UpdateRestart:
         """Installed, and still running the old version."""
         self._listen_again()
         self._checker.forget()
-        self._status.show(stages.needs_restart(
-            f"Snipux {version} is installed but could not start on its "
-            "own. Quit Snipux from the tray and open it again to use it."
-        ))
+        self._status.show(stages.needs_restart(tr(
+            "Snipux {version} is installed but could not start on its "
+            "own. Quit Snipux from the tray and open it again to use it.",
+            version=version,
+        )))
 
     def _listen_again(self) -> None:
         """Otherwise the shortcut would start a second snipux beside this

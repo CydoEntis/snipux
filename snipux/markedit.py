@@ -11,8 +11,8 @@ from __future__ import annotations
 
 from dataclasses import fields, replace
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor
 
 from . import shapes
 from .marks import FREEHAND_TOOLS, REDACTION_TOOLS, TWO_POINT_TOOLS, ToolStyle
@@ -24,6 +24,7 @@ _BOX_HANDLES = {
     "se": (1.0, 1.0), "s": (0.5, 1.0), "sw": (0.0, 1.0), "w": (0.0, 0.5),
 }
 _ENDS = ("start", "end")
+_BOXES = (shapes.Rectangle, shapes.Ellipse, shapes.ObscuringShape, shapes.CloseUp, shapes.Stamp)
 
 _CURSORS = {
     "n": Qt.CursorShape.SizeVerCursor, "s": Qt.CursorShape.SizeVerCursor,
@@ -39,6 +40,7 @@ _TOOLS = {
     # Hide sensitive's own black, which has no tool.
     shapes.Redact: "blackout",
     shapes.StepMarker: "step",
+    shapes.Stamp: "stamp",
     shapes.Text: "text",
 }
 
@@ -54,6 +56,8 @@ def bounds(shape: Shape) -> QRectF:
         return shape.chip_rect()
     if isinstance(shape, shapes.StepMarker):
         return shape._rect()
+    if isinstance(shape, shapes.Callout):
+        return shape.outline().boundingRect()
     if isinstance(shape, (shapes.Pen, shapes.Highlighter)):
         if getattr(shape, "bands", None):
             box = QRectF(shape.bands[0])
@@ -100,7 +104,7 @@ def handles(shape: Shape) -> dict[str, QPointF]:
     of a box, and none on a mark that has no size of its own to change."""
     if isinstance(shape, (shapes.Line, shapes.Arrow, shapes.Callout)):
         return {name: QPointF(getattr(shape, name)) for name in _ENDS}
-    if isinstance(shape, (shapes.Rectangle, shapes.Ellipse, shapes.ObscuringShape, shapes.CloseUp)):
+    if isinstance(shape, _BOXES):
         return box_handles(bounds(shape))
     return {}
 
@@ -123,13 +127,19 @@ def resized(shape: Shape, handle: str, to: QPointF) -> Shape:
 
 def style_of(shape: Shape) -> ToolStyle:
     """What `shape` was drawn with, as its tool's popover shows it."""
+    label = (
+        dict(font=shape.font, text_size=shape.font_size(), bold=shape.bold, box=shape.box)
+        if isinstance(shape, shapes.Text) else {}
+    )
     return ToolStyle(
+        **label,
         colour=shape.colour.name(),
         size=round(shape.stroke_width),
         dash=getattr(shape, "dash", "solid"),
         fill=getattr(shape, "fill", "outline"),
         strength=getattr(shape, "strength", ToolStyle.strength),
         snap="text" if getattr(shape, "bands", None) else "free",
+        stamp=getattr(shape, "kind", ToolStyle.stamp),
     )
 
 
@@ -141,6 +151,20 @@ def styled(shape: Shape, style: ToolStyle) -> Shape:
         name: getattr(style, name)
         for name in ("dash", "fill", "strength") if name in has
     }
+    if isinstance(shape, shapes.Text):
+        extra = _label_fields(shape, style)
     return replace(
         shape, colour=QColor(style.colour), stroke_width=style.size, **extra
     )
+
+
+def _label_fields(label: shapes.Text, style: ToolStyle) -> dict:
+    """A label's own fields from `style`. Its type size is whichever of the
+    two was changed: the label's own, or the stroke width the editor window's
+    size control sets."""
+    size = label.text_size
+    if style.text_size != label.font_size():
+        size = style.text_size
+    elif style.size != round(label.stroke_width):
+        size = None
+    return dict(font=style.font, text_size=size, bold=style.bold, box=style.box)

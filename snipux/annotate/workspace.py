@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QColor, QPainter, QRadialGradient
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QColor, QPainter, QRadialGradient
 
 from ..design import tokens
 

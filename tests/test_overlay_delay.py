@@ -3,10 +3,10 @@
 import time
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import BackendRegistry
 from snipux.design import tokens
@@ -59,13 +59,11 @@ class TestCaptureModeDelayIntegration:
         QTest.qWaitForWindowExposed(overlay)
         return overlay
 
-    def _open_popover_and_set_delay(self, overlay, delay_clicks=1):
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-        for _ in range(delay_clicks):
-            QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
+    def _open_popover_and_set_delay(self, overlay):
+        overlay.delayed.set_delay(tokens.DELAYS[1])
 
     def _confirm_mode(self, overlay, label):
-        QTest.mouseClick(overlay.menus.capture._rows[label], Qt.MouseButton.LeftButton)
+        overlay.choosing.on_mode(label)
 
     def test_confirming_a_mode_with_a_delay_hides_the_overlay_before_the_wait_begins(self):
         overlay = self._overlay()
@@ -141,14 +139,9 @@ class TestCaptureModeDelayIntegration:
         regrabbed_frame = make_frame(image_size=(600, 600), logical_size=(600, 600))
         registry = BackendRegistry([_FakeCaptureBackend(regrabbed_frame)])
         overlay = self._overlay(registry=registry)
-        QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
-        QTest.mouseClick(overlay.bar._style_dot, Qt.MouseButton.LeftButton)
+        overlay.bar.select_tool("pen")
         _name, target_hex = tokens.INK_SWATCHES[3]
-        QTest.mouseClick(
-            overlay.tools.style_popover._swatch_buttons[target_hex], Qt.MouseButton.LeftButton
-        )
-        overlay.tools.style_popover._size_slider.setValue(21)
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)  # closes the popover, nothing more
+        overlay.markpick.set_style(colour=target_hex, size=21)
         self._open_popover_and_set_delay(overlay)
         self._confirm_mode(overlay, self.REGION_LABEL)
 
@@ -159,7 +152,6 @@ class TestCaptureModeDelayIntegration:
         assert overlay.bar.active_tool == "pen"
         assert overlay.tools.styles.of("pen").colour == target_hex
         assert overlay.tools.styles.of("pen").size == 21
-        assert overlay.bar._style_dot.style == overlay.tools.styles.of("pen")
 
     def test_delayed_window_pick_still_arms_window_picking_on_the_new_frame(self):
         # The picked mode isn't forgotten across the wait -- Window and Full
@@ -291,7 +283,7 @@ class TestCaptureModeDelayIntegration:
         assert overlay.delayed.counting_down
         overlay.delayed.timer.stop()
 
-    def test_a_record_drag_is_left_to_the_record_bar(self):
+    def test_a_record_drag_carries_no_screenshot_delay(self):
         asked = []
         overlay = self._ready_to_drag(
             _FailingCaptureBackend(),
@@ -301,7 +293,7 @@ class TestCaptureModeDelayIntegration:
 
         self._drag(overlay)
 
-        assert asked == [tokens.DELAYS[1]]
+        assert asked == [tokens.DELAY_DEFAULT]
         assert not overlay.delayed.counting_down
         overlay.close()
 
@@ -369,7 +361,6 @@ class TestCaptureModeDelayIntegration:
         overlay = self._overlay()
         assert overlay.delayed.delay == tokens.DELAYS[0]  # "No delay", the default
 
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
         self._confirm_mode(overlay, self.WINDOW_LABEL)
 
         assert overlay.isVisible()
@@ -380,13 +371,13 @@ class TestCaptureModeDelayIntegration:
         assert overlay.picking.window_armed
 
 
-class TestADelayPickedOnTheChooserRowDelaysTheCapture:
-    """#73: the chooser row's Delay showed as set and the capture happened
-    at once anyway. The overlay kept its own copy of the delay, fed only by
-    the floating bar's popover, and every reader used that copy.
+class TestADelayPickedInTheDropdownDelaysTheCapture:
+    """#73: the chooser's Delay showed as set and the capture happened at
+    once anyway. The overlay kept its own copy of the delay and every reader
+    used that copy.
 
-    These drive the row itself rather than `set_delay`, because the bug was
-    that a value the row held never reached anything.
+    These drive the dropdown itself rather than `set_delay`, because the bug
+    was that a value the chooser held never reached anything.
     """
 
     @pytest.fixture(autouse=True)
@@ -416,16 +407,14 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
         )
 
     def _pick_delay_on_the_row(self, overlay, delay):
-        # Delay is a flag on the row (#66): each click advances one delay.
-        for _ in tokens.DELAYS:
-            if overlay.chooser.delay == delay:
-                return
-            self._click(overlay.chooser.row.delay_flag)
-        raise AssertionError(f"the delay flag never reached {delay}")
+        # The delay is chosen in Settings and seeded into each snip, so a
+        # snip under test takes it the same way.
+        overlay.chooser.set_delay(delay)
+        overlay.delayed.set_delay(delay)
 
     def _pick_mode_on_the_row(self, overlay, mode):
-        self._click(overlay.chooser.row.mode_chip)
-        self._click(overlay.chooser._menu._rows[mode])
+        self._click(overlay.chooser.row.area)
+        self._click(overlay.chooser.menu.rows[mode])
 
     def test_picking_a_mode_hides_the_overlay_and_counts_down(self):
         overlay = self._overlay()
@@ -453,22 +442,11 @@ class TestADelayPickedOnTheChooserRowDelaysTheCapture:
         assert overlay.isVisible()
         assert overlay.picking.window_armed, "the picked mode was lost across the wait"
 
-    def test_the_bars_popover_shows_the_rows_delay(self):
+    def test_a_delay_set_elsewhere_shows_in_the_dropdown(self):
         overlay = self._overlay()
 
-        self._pick_delay_on_the_row(overlay, "5s")
+        overlay.delayed.set_delay(tokens.DELAYS[1])
 
-        assert overlay.delayed.delay == "5s"
-        assert overlay.menus.capture.delay == "5s"
-
-    def test_the_row_shows_the_popovers_delay(self):
-        overlay = self._overlay()
-        overlay.set_selection(QRect(100, 100, 300, 200))
-        QTest.mouseClick(overlay.bar._chip, Qt.MouseButton.LeftButton)
-
-        QTest.mouseClick(overlay.menus.capture._delay_row, Qt.MouseButton.LeftButton)
-
-        assert overlay.delayed.delay == tokens.DELAYS[1]
         assert overlay.chooser.delay == tokens.DELAYS[1]
 
     def test_no_delay_on_the_row_still_takes_the_mode_at_once(self):

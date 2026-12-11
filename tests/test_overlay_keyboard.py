@@ -1,10 +1,10 @@
 """The overlay's keys."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QSize, Qt
-from PyQt6.QtGui import QColor, QGuiApplication
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QAbstractButton, QApplication, QLineEdit, QSlider, QWidget
+from PySide6.QtCore import QPoint, QPointF, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QGuiApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QAbstractButton, QApplication, QLineEdit, QSlider, QWidget
 
 import snipux.output as output_module
 from snipux.design import tokens
@@ -15,7 +15,8 @@ from overlay_support import _styled_overlay, make_frame, qapp
 
 
 class TestKeyboardToolShortcuts:
-    """SNX-47 AC: 'each letter in tokens.SHORTCUTS selects its tool.'"""
+    """Each letter arms its tool: `tokens.SHORTCUTS`, but for E and C, which
+    here open Edit and the colour."""
 
     RED = QColor(255, 0, 0)
 
@@ -25,7 +26,14 @@ class TestKeyboardToolShortcuts:
         overlay.set_selection(QRect(0, 0, 200, 200))
         return overlay
 
-    @pytest.mark.parametrize("letter,tool", list(tokens.SHORTCUTS.items()))
+    @pytest.mark.parametrize(
+        "letter,tool",
+        [
+            item for item in tokens.SHORTCUTS.items()
+            if item[0] not in "ECI"
+        ]
+        + [("N", "step"), ("X", "eraser"), ("V", "select")],
+    )
     def test_letter_selects_its_tool(self, letter, tool):
         overlay = self._overlay()
         key = getattr(Qt.Key, f"Key_{letter}")
@@ -34,19 +42,57 @@ class TestKeyboardToolShortcuts:
 
         assert overlay.bar.active_tool == tool
 
+    def test_i_borrows_one_click_and_leaves_the_tool_in_hand(self):
+        overlay = self._overlay()
+        overlay.bar.select_tool("pen")
+
+        QTest.keyClick(overlay, Qt.Key.Key_I)
+
+        assert overlay.eyedropper.active
+        assert overlay.bar.active_tool == "pen"
+        QTest.keyClick(overlay, Qt.Key.Key_I)
+        assert not overlay.eyedropper.active
+
     def test_selecting_eraser_by_key_arms_it_same_as_a_click(self):
         # Mirrors test_clicking_the_eraser_tool_button_arms_the_eraser --
         # a shortcut has to produce the same _on_tool_selected side effect
         # a button click does, not just move the active-tool highlight.
         overlay = self._overlay()
 
-        QTest.keyClick(overlay, Qt.Key.Key_E)
+        QTest.keyClick(overlay, Qt.Key.Key_X)
 
         assert overlay.tools.eraser_active
 
+    def test_shift_c_arms_the_callout(self):
+        overlay = self._overlay()
+
+        QTest.keyClick(overlay, Qt.Key.Key_C, Qt.KeyboardModifier.ShiftModifier)
+
+        assert overlay.bar.active_tool == "callout"
+
+    def test_c_opens_the_colour_popup_and_closes_it_again(self):
+        overlay = self._overlay()
+        overlay.show()
+        overlay.bar.select_tool("pen")
+
+        QTest.keyClick(overlay, Qt.Key.Key_C)
+        assert overlay.popups.current is overlay.tools.popup
+
+        QTest.keyClick(overlay, Qt.Key.Key_C)
+        assert not overlay.popups.is_open
+
+    def test_e_finishes_in_edit(self, monkeypatch):
+        overlay = self._overlay()
+        asked = []
+        monkeypatch.setattr(overlay.delivery, "finish_as", asked.append)
+
+        QTest.keyClick(overlay, Qt.Key.Key_E)
+
+        assert asked == ["Open"]
+
     def test_switching_tool_by_key_disarms_the_eraser(self):
         overlay = self._overlay()
-        QTest.keyClick(overlay, Qt.Key.Key_E)
+        QTest.keyClick(overlay, Qt.Key.Key_X)
         assert overlay.tools.eraser_active
 
         QTest.keyClick(overlay, Qt.Key.Key_P)
@@ -64,7 +110,7 @@ class TestKeyboardToolShortcuts:
         QTest.keyClick(overlay, getattr(Qt.Key, f"Key_{letter}"))
 
         assert overlay.bar.active_tool == tool
-        assert overlay.bar._tool_buttons["shapes"]._icon_name == tool
+        assert overlay.bar._tool_buttons["shapes"].icon_name == tool
 
     def test_b_cycles_the_redaction_family(self):
         overlay = self._overlay()
@@ -73,12 +119,12 @@ class TestKeyboardToolShortcuts:
         for _ in range(5):
             QTest.keyClick(overlay, Qt.Key.Key_B)
             seen.append(
-                (overlay.bar.active_tool, overlay.bar._tool_buttons["redact"]._icon_name)
+                (overlay.bar.active_tool, overlay.bar._tool_buttons["redact"].icon_name)
             )
 
         assert seen == [
             ("blur", "blur"),
-            ("pixelate", "mask"),
+            ("pixelate", "pixelate"),
             ("blackout", "blackout"),
             ("spotlight", "eye"),
             ("blur", "blur"),
@@ -331,20 +377,7 @@ class TestKeyboardEscapeTwoStage:
         QTest.qWaitForWindowExposed(overlay)
         return overlay
 
-    def test_first_escape_with_ink_discards_it_and_toasts_without_closing(self):
-        overlay = self._overlay()
-        overlay.ink.add(
-            Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
-        )
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.ink.marks == ()
-        assert overlay.notices.toast.isVisible()
-        assert overlay.notices.toast._text_label.text() == "Ink discarded"
-        assert overlay.isVisible()
-
-    def test_second_escape_with_nothing_left_closes_without_capturing(self, monkeypatch):
+    def test_escape_with_ink_closes_without_capturing(self, monkeypatch):
         calls = []
         monkeypatch.setattr(
             output_module, "copy_image_to_clipboard", lambda image: calls.append(image)
@@ -354,28 +387,43 @@ class TestKeyboardEscapeTwoStage:
             Rectangle(colour=self.RED, stroke_width=4, start=QPointF(0, 0), end=QPointF(10, 10))
         )
 
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)  # ink
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)  # the selection, back to choosing
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)  # nothing left, closes
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert not overlay.isVisible()
-        assert calls == []  # never captured
+        assert overlay.ink.marks == ()
+        assert calls == []
 
-    def test_escape_steps_back_to_choosing_before_it_closes(self):
-        # Three stages now, not two: ink, then the selection, then out.
-        # The post-selection bar carries no mode control -- the handoff's
-        # legend reads "Esc back" -- so Esc is the way back to the mode,
-        # and cancelling outright would make a mis-picked mode cost the
-        # selection too.
+    def test_escape_closes_a_menu_before_anything_else(self):
         overlay = self._overlay()
+        overlay.menus.toggle("shapes")
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
         assert overlay.isVisible()
-        assert overlay.selection.rect is None
+        assert not overlay.menus.is_open()
+
+    def test_escape_lets_the_eyedropper_go_before_it_closes(self):
+        overlay = self._overlay()
+        overlay.eyedropper.start()
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
+        assert overlay.isVisible()
+        assert not overlay.eyedropper.active
+
+    def test_escape_deselects_a_mark_before_it_closes(self):
+        overlay = self._overlay()
+        mark = Rectangle(
+            colour=self.RED, stroke_width=4, start=QPointF(20, 20), end=QPointF(60, 60)
+        )
+        overlay.ink.add(mark)
+        overlay.markpick.select(mark)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+
+        assert overlay.isVisible()
+        assert overlay.markpick.selected is None
+        QTest.keyClick(overlay, Qt.Key.Key_Escape)
         assert not overlay.isVisible()
 
 
@@ -655,7 +703,7 @@ class TestKeysReachTheOverlayNotItsButtons:
         # layouts that is the only way to type [ and ].
         overlay = _styled_overlay(selection=QRect(400, 200, 300, 200))
         overlay.bar.select_tool("pen")
-        before = overlay.tools.style_popover._styles.of("pen").size
+        before = overlay.tools.styles.of("pen").size
 
         QTest.keyClick(
             overlay,
@@ -663,7 +711,7 @@ class TestKeysReachTheOverlayNotItsButtons:
             Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier,
         )
 
-        assert overlay.tools.style_popover._styles.of("pen").size == before + 1
+        assert overlay.tools.styles.of("pen").size == before + 1
 
     def test_a_hidden_label_hands_focus_back_to_the_overlay(self):
         # Hiding a focused field is what commits it; with no button to take
@@ -716,7 +764,7 @@ class TestModeLettersFollowTheRow:
 
         assert overlay.chooser.mode == mode_before, "the row was not on screen"
 
-    def test_escape_still_folds_the_row_rather_than_cancelling(self):
+    def test_escape_closes_the_menu_rather_than_cancelling(self):
         # The chooser reads a bare Escape as cancelling the snip outright,
         # so it is deliberately not forwarded while a selection exists.
         overlay = self._overlay_with_a_selection()
@@ -725,6 +773,6 @@ class TestModeLettersFollowTheRow:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay.chooser.phase == "collapsed"
+        assert overlay.chooser.menu is None
         assert overlay.selection.rect == selection
         assert overlay.isVisible()

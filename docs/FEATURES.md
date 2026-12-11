@@ -32,7 +32,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `later` Scrolling sideways
 - [x] `dev` Copy text, and QR codes, from anywhere on the screen
 - [x] `dev` Measure anything on the screen
-- [x] `dev` Record steps: a picture at each click (Windows, X11) or by hand, as a how-to guide
+- [x] `dev` Record steps: a picture at each click (Windows, X11, Hyprland) or by hand, as a how-to guide
+- [x] `dev` Draw on the live screen, for a call or a recording: pen, highlighter, arrow, box, ellipse; marks fade like a laser pointer, or stay
 
 ## Annotate
 
@@ -46,20 +47,26 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Callout: a box with a tail and words in it
 - [x] `done` Spotlight: dim everything but one region
 - [x] `done` Eyedropper: pick a colour off the frozen frame
-- [ ] `now` Point a callout at something, then place its words (#105)
+- [x] `dev` Point a callout at something, then place its words (#105)
+- [x] `dev` Stamps: a check, cross, star, warning, question, info, heart, thumbs up
+  or pointer, or a NEW/FIXED/BUG/TODO/OK/NO badge, with a click or a drag
 - [x] `done` Keep the eyedropper's loupe clear of the bar
 - [x] `declined` Crop as a shape -- it only drew a dashed box; crop by reselecting
 
 ## After a snip
 
 - [x] `done` Copy, Save, Open (review window), with the choice remembered
+- [x] `dev` Finish with both: save the file and copy it in one go
+- [x] `dev` Save screenshots as PNG or JPEG, with a JPEG quality setting
 - [x] `done` Instant saves, filename patterns, save folder
-- [x] `done` Pin a snip on top of the screen (not on Wayland)
+- [x] `done` Pin a snip on top of the screen (on Wayland, Hyprland only)
 - [x] `done` Recent captures in the tray menu
 - [x] `done` Recent copies in the tray: the last copies, in memory only
 - [x] `done` Recents as the clothesline or as a stack the height of the screen
 - [x] `done` Clothesline: copies and saves hung over the monitor in use, to look
-      at, copy again, edit, pin, save or delete (click the tray icon)
+      at, copy again, edit, float on screen, save or delete (click the tray icon)
+- [x] `dev` Recents grid view with filters, the last 100 captures, pinning one to
+      keep it, and undo after deleting
 - [x] `done` Edit an image or a recording from the tray
 - [x] `done` One editor window over every open screenshot and recording, with
       open and recent files as thumbnails beside it (#107): `snipux FILE` by
@@ -69,6 +76,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       with nothing to press first; crop a screenshot too
 - [x] `dev` Backdrop: a background, round corners and a shadow in the image editor
 - [x] `dev` Search, join and drag out of the recents
+- [x] `dev` Compare two of the recents: every change boxed, over the newer one
+      or side by side
 - [x] `done` Read text on Linux with a system tesseract (#92): optional, found on `PATH`, never installed by us
 - [ ] `idea` The stills destination model -- open product question, see TODO.md
 
@@ -78,9 +87,12 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` The image editor's tools on a recording, for the whole clip or
   part of it
 - [x] `done` Cut pieces out of the middle of a recording
+- [x] `dev` Play stretches of a recording 2×, 4× or 8× faster, in the preview and every export
+- [x] `dev` Cut silence: every pause over 1.5 s, cut as one undoable step, with no ffmpeg needed
 - [x] `done` Crop a recording
 - [x] `done` Player with trim, and export to MP4, WebM, GIF or a single frame (H.264 on Linux via a system `ffmpeg` when present)
-- [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11), with the clicks and shortcuts shown
+- [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11, Hyprland), with the clicks and shortcuts shown
+- [x] `dev` Hide sensitive in a recording: passwords, keys and card numbers blacked out while they are on screen (Windows; Linux with a system tesseract)
 - [x] `done` Frame rate, cursor and destination settings
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
@@ -90,18 +102,30 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Microphone audio in recordings (Windows)
 - [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg
+- [x] `dev` Camera bubble: your camera in a round, movable bubble in the
+      recording, mirrored, in three sizes (may be covered by other windows on
+      Wayland, which chooses where it opens)
 
 ## Desktop integration
 
 - [x] `done` Tray app, start at login, one-command setup and removal
 - [x] `done` Global shortcut (Ctrl+Alt+S), rebindable in Settings
+- [x] `dev` Print Screen on its own as a shortcut, the one key that needs
+      nothing held; the clash check says what already has it
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
-- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring and recording steps (none by default)
+- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring, recording steps and drawing on the screen (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
+- [x] `dev` Settings in six sections, with search and every change applied at once
+- [x] `dev` Seven languages: English, Spanish, Brazilian Portuguese, German, French,
+      Japanese and Simplified Chinese; the system's by default, or chosen in Settings
 - [x] `done` Fast shortcut handoff to the running instance
+- [x] `dev` A short tour on the first launch that shows the shortcuts you have;
+      again from the tray or Settings
 - [x] `done` Standalone Windows exe that installs itself on first run
 - [x] `done` `snipux --update`
+- [x] `dev` Settings to turn off the daily update check, and the "Copied" and
+      "Saved" notifications (errors still show)
 - [x] `done` Crash log instead of a silent exit
 - [ ] `dev` Report a problem (tray and Settings): a prefilled GitHub issue opened in
       the browser, crash log only if the user says yes; snipux sends nothing

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter
+from PySide6.QtWidgets import QWidget
 
 from ..design import tokens
 from ..marks import MarkStore, ToolStyles
@@ -29,7 +29,7 @@ class PictureCanvas(InkCanvas):
     """
 
     # What floats over it is placed by hand.
-    resized = pyqtSignal()
+    resized = Signal()
 
     def __init__(
         self,

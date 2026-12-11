@@ -14,8 +14,8 @@ import math
 import re
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QSize
-from PyQt6.QtGui import QColor, QFontMetrics, QImage
+from PySide6.QtCore import QPoint, QPointF, QSize
+from PySide6.QtGui import QColor, QFontMetrics, QImage
 
 from player_support import (
     _a_current_ffmpeg,  # noqa: F401 - a fixture
@@ -34,6 +34,7 @@ from snipux.player.timeline.readout import TrimReadout
 from snipux.player.times import format_clock, format_timecode
 from snipux.player.transport import TransportBar
 from snipux.player.trimming import Trimming
+from snipux.player.trimsteps import TrimHistory
 from snipux.player.waveform import loudest
 
 
@@ -352,7 +353,10 @@ class TestTheFileSOwnFrameRate:
 
     def test_start_here_and_end_here_keep_the_frame_on_screen(self):
         trim = TrimState(duration=10.0, start=0.0, end=10.0, fps=30.0)
-        trimming = Trimming(trim, VideoCanvas(MarkStore()), TimelinePanel(trim))
+        store = MarkStore()
+        trimming = Trimming(
+            trim, VideoCanvas(store), TimelinePanel(trim), TrimHistory(trim, store)
+        )
         trim.position = 31.5 / 30   # the middle of frame 31
         trimming.mark_in()
         trim.position = 61.5 / 30

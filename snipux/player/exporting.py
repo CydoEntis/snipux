@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, pyqtSignal
+from PySide6.QtCore import QObject, Signal
 
 from .. import output
 from ..annotate import FooterStatus
@@ -13,6 +13,7 @@ from ..design import tokens
 from .canvas import VideoCanvas
 from .closeups.adding import AddingCloseUps
 from .edit import Edit
+from .hiding import HidingSensitive
 from .export import (
     FfmpegExporter,
     GifExporter,
@@ -23,15 +24,18 @@ from .export import (
 )
 from .export.base import Export
 from .playback import Playback
+from ..i18n import tr
+
+_CHECKING = tr("Wait for the check for sensitive text to finish, or stop it")
 
 
 class Exporting(QObject):
     """The one export there can be at a time."""
 
-    exported = pyqtSignal(str)
-    starting = pyqtSignal()
+    exported = Signal(str)
+    starting = Signal()
     # One has been written, whether or not it is what is on screen.
-    written = pyqtSignal()
+    written = Signal()
 
     def __init__(
         self,
@@ -41,6 +45,7 @@ class Exporting(QObject):
         crop_mode: CropMode,
         status: FooterStatus,
         close_ups: AddingCloseUps,
+        hiding: HidingSensitive,
         parent: QObject | None = None,
     ):
         super().__init__(parent)
@@ -50,6 +55,7 @@ class Exporting(QObject):
         self._crop_mode = crop_mode
         self._status = status
         self._close_ups = close_ups
+        self._hiding = hiding
         self.format = tokens.EXPORT_DEFAULT
         self.busy = False
         self.exporter: Export | None = None
@@ -69,10 +75,13 @@ class Exporting(QObject):
         )
 
     def _refusal(self) -> str:
+        if self._hiding.busy:
+            # Nothing leaves with the boxes it is about to get still missing.
+            return _CHECKING
         reason = self.unavailable().get(self.format, "")
         trim = self._edit.trim
         if not reason and self.format != "frame" and trim.cuts and not trim.segments:
-            return "Everything is cut out, so there is nothing to export"
+            return tr("Everything is cut out, so there is nothing to export")
         return reason
 
     # -- one export ----------------------------------------------------------
@@ -94,7 +103,8 @@ class Exporting(QObject):
             # that is already on disk. True with or without ffmpeg.
             self._edit.mark_saved()
             self._status.report(
-                f"No edits to export — it is already {self._edit.path.name}", ok=True
+                tr("No edits to export — it is already {name}", name=self._edit.path.name),
+                ok=True,
             )
         else:
             self._start()
@@ -155,7 +165,7 @@ class Exporting(QObject):
             self._say_progress(int(fraction * 100))
 
     def _say_progress(self, percent: int) -> None:
-        self._status.say(f"Exporting… {percent}%", ok=True)
+        self._status.say(tr("Exporting… {percent}%", percent=percent), ok=True)
 
     def fail(self, why: str) -> None:
         self._end()
@@ -168,10 +178,11 @@ class Exporting(QObject):
         # Edited since, what is on screen is a trim that exists nowhere but
         # in this window.
         if self._edit.now() != self._exported_edit:
+            name = Path(written).name
             self._announce(
                 written,
-                ". Not copied: the edit has changed since"
-                if copy else ". The edit has changed since",
+                tr("Saved to {name}. Not copied: the edit has changed since", name=name)
+                if copy else tr("Saved to {name}. The edit has changed since", name=name),
             )
             return
         path = Path(written)
@@ -179,11 +190,12 @@ class Exporting(QObject):
         self._announce(written)
         if copy:
             output.copy_file_to_clipboard(path)
-            self._status.report(f"Saved and copied {path.name}", ok=True)
+            self._status.report(tr("Saved and copied {name}", name=path.name), ok=True)
 
-    def _announce(self, written: str, remark: str = "") -> None:
+    def _announce(self, written: str, said: str = "") -> None:
         self.written.emit()
-        self._status.report(f"Saved to {Path(written).name}{remark}", ok=True)
+        said = said or tr("Saved to {name}", name=Path(written).name)
+        self._status.report(said, ok=True)
         self.exported.emit(written)
 
     def _end(self) -> None:
@@ -215,8 +227,9 @@ class Exporting(QObject):
         # is the only one Nautilus reads for a paste, and percent-encodes
         # the URI. Every default filename contains spaces, so a hand-built
         # copy failed to paste into a GNOME file manager every single time.
-        if self.busy:
-            self._status.say("Wait for the export to finish first", ok=False)
+        if self.busy or self._hiding.busy:
+            waiting = _CHECKING if self._hiding.busy else tr("Wait for the export to finish first")
+            self._status.say(waiting, ok=False)
             return
         self._settle()
         if not self._edit.saved and self.format != "frame":
@@ -229,4 +242,4 @@ class Exporting(QObject):
             return
         target = self._edit.shown_path
         output.copy_file_to_clipboard(target)
-        self._status.report(f"Copied {target.name}", ok=True)
+        self._status.report(tr("Copied {name}", name=target.name), ok=True)

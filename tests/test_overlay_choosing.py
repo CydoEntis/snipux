@@ -1,12 +1,12 @@
-"""The chooser row on the overlay."""
+"""The top bar on the overlay."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QMargins
-from PyQt6.QtGui import QGuiApplication, QMouseEvent
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, QMargins
+from PySide6.QtGui import QGuiApplication, QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
-from snipux import platform
+from snipux import platform, setup_desktop
 from snipux.design import tokens
 from snipux.overlay import OverlayWindow
 
@@ -191,7 +191,6 @@ class TestCaptureChooser:
 
         assert overlay.chooser.phase == "choosing"
         assert overlay.chooser.row.isVisibleTo(overlay)
-        assert not overlay.chooser.tab.isVisibleTo(overlay)
 
     def test_the_armed_mode_reaches_the_overlay(self):
         overlay = self._overlay()
@@ -213,7 +212,7 @@ class TestCaptureChooser:
         # It takes the monitor on the pick, and a selection folds the row.
         assert overlay.chooser.phase == "collapsed"
 
-    def test_the_tab_reopens_the_row_with_selections_intact(self):
+    def test_reopening_keeps_the_choices(self):
         overlay = self._overlay()
         overlay.chooser.set_after("review")
         overlay.chooser.set_mode("Window", announce=False)
@@ -244,7 +243,7 @@ class TestCaptureChooser:
 
         assert overlay.chooser.mode == mode
 
-    def test_space_reopens_from_the_tab(self):
+    def test_space_brings_it_back_over_a_selection(self):
         overlay = self._overlay()
         overlay.set_selection(QRect(100, 200, 300, 200))
         assert overlay.chooser.phase == "collapsed"
@@ -268,24 +267,15 @@ class TestCaptureChooser:
 
         assert overlay.chooser.handle_key(Qt.Key.Key_Z, "z") is False
 
-    def test_it_folds_to_its_tab_once_there_is_a_selection(self):
-        # #66: the tab stays up beside the bar, carrying the mode, the
-        # destination and Hide sensitive through the change of stage.
+    def test_it_folds_to_a_tab_once_there_is_a_selection(self):
         overlay = self._overlay()
 
         overlay.set_selection(QRect(100, 100, 300, 200))
 
         assert not overlay.chooser.row.isVisibleTo(overlay)
         assert overlay.chooser.tab.isVisibleTo(overlay)
+        assert overlay.chooser.phase == "collapsed"
         assert overlay.bar.isVisibleTo(overlay)
-
-    def test_the_bars_chip_is_seeded_from_it(self):
-        # One piece of state, two surfaces -- do not duplicate it.
-        overlay = self._overlay()
-
-        overlay.chooser.set_mode("Window")
-
-        assert overlay.bar._chip._text_label.text() == "Window"
 
     def test_seeding_back_from_the_bar_does_not_rearm(self):
         # Arming on the way back would re-emit into the handler that sent
@@ -298,22 +288,20 @@ class TestCaptureChooser:
         assert overlay.chooser.mode == "Window"
         assert overlay.chooser.phase == "choosing"
 
-    def test_the_row_hangs_from_the_active_monitors_top_edge(self):
+    def test_the_bar_is_under_the_active_monitors_top_edge(self):
         # Never the virtual desktop: on a staggered multi-monitor setup its
         # centre is a gap between screens.
         overlay = self._overlay()
 
         row = overlay.chooser.row.geometry()
         screen = overlay.placement.active_monitor()
-        assert row.top() == round(screen.y() - overlay.geometry().top())
+        assert row.top() == round(screen.y() - overlay.geometry().top()) + 16
         assert abs(row.center().x() - (screen.center().x() - overlay.geometry().left())) <= 2
 
-    def test_the_row_clears_whatever_the_desktop_reserves_up_there(
+    def test_the_bar_clears_whatever_the_desktop_reserves_up_there(
         self, monkeypatch
     ):
-        # GNOME paints its top bar over an always-on-top window, so a row
-        # hung flush against that edge is behind it -- 32px of the 42px row
-        # on the measured desktop, and all 22px of the tab.
+        # GNOME paints its top bar over an always-on-top window.
         monkeypatch.setattr(
             platform.current,
             "reserved_margins",
@@ -323,26 +311,12 @@ class TestCaptureChooser:
 
         screen = overlay.placement.active_monitor()
         top = round(screen.y() - overlay.geometry().top())
-        assert overlay.chooser.row.geometry().top() == top + 32
-
-    def test_the_tab_clears_it_too(self, monkeypatch):
-        monkeypatch.setattr(
-            platform.current,
-            "reserved_margins",
-            lambda screen: QMargins(0, 32, 0, 0),
-        )
-        overlay = self._overlay()
-
-        overlay.set_selection(QRect(100, 200, 300, 200))
-
-        screen = overlay.placement.active_monitor()
-        top = round(screen.y() - overlay.geometry().top())
-        assert overlay.chooser.tab.geometry().top() == top + 32
+        assert overlay.chooser.row.geometry().top() == top + 32 + 16
 
     def test_the_close_button_clears_it_as_well(self, monkeypatch):
-        # Same corner, same bar: a close button under it cannot be clicked,
-        # and it is the only visible way to cancel a snip.
+        # Same corner, same bar: a close button under it cannot be clicked.
         overlay = self._overlay()
+        overlay.notices.place_close_button()
         flush = overlay.notices.close_button.geometry().top()
         monkeypatch.setattr(
             platform.current,
@@ -400,52 +374,31 @@ class TestTheChooserTakesItsOwnClicks:
 
     @pytest.fixture(autouse=True)
     def _clean_slate(self):
-        # An open menu is a popup, which takes every mouse event in the
-        # process until it closes.
         _close_stray_toplevel_windows()
         yield
         _close_stray_toplevel_windows()
 
-    @pytest.mark.parametrize(
-        "control", ["stills", "record", "mode_chip", "destination", "hide_flag", "delay_flag"]
-    )
+    @pytest.mark.parametrize("control", ["stills", "record", "area"])
     def test_a_press_on_a_control_starts_no_capture(self, control):
         overlay = self._overlay()
 
         self._press(getattr(overlay.chooser.row, control))
 
         # A selection at all -- even the empty one a drag opens with -- is
-        # what folds the row and puts the floating bar up.
+        # what takes the bar away.
         assert overlay.selection.rect is None
         assert overlay.chooser.row.isVisibleTo(overlay)
 
-    def test_a_press_on_the_row_itself_starts_no_capture(self):
-        # The gaps between the controls and the wells' padding are the row's
-        # own background, and a press that lands there is still a press on
-        # the chooser.
+    def test_a_press_on_the_bar_itself_starts_no_capture(self):
+        # The gaps between the controls are the bar's own ground, and a
+        # press that lands there is still a press on the chooser.
         overlay = self._overlay()
 
         self._press(overlay.chooser.row)
-        self._press(overlay.chooser.row.kind_well)
+        self._press(overlay.chooser.row.kind_switch)
 
         assert overlay.selection.rect is None
         assert overlay.chooser.row.isVisibleTo(overlay)
-
-    def test_a_press_on_the_tab_starts_no_new_capture(self):
-        overlay = self._overlay()
-        overlay.set_selection(QRect(100, 200, 300, 200))
-
-        self._press(overlay.chooser.tab)
-
-        assert overlay.selection.rect == QRect(100, 200, 300, 200)
-        assert overlay.chooser.tab.isVisibleTo(overlay)
-
-    def test_clicking_the_mode_chip_opens_its_menu(self):
-        overlay = self._overlay()
-
-        self._click(overlay.chooser.row.mode_chip)
-
-        assert overlay.chooser._menu is not None
 
     def test_clicking_through_to_a_row_picks_that_mode(self):
         # The whole gesture the video showed failing: click the control,
@@ -454,38 +407,29 @@ class TestTheChooserTakesItsOwnClicks:
         # Region and prove nothing about the click that got there.
         overlay = self._overlay()
 
-        self._click(overlay.chooser.row.mode_chip)
-        self._click(overlay.chooser._menu._rows["Window"])
+        self._click(overlay.chooser.row.area)
+        self._click(overlay.chooser.menu.rows["Window"])
 
         assert overlay.chooser.mode == "Window"
         assert overlay.chooser.phase == "choosing"
         assert overlay.picking.mode == "Window"
         assert overlay.picking.window_armed
 
-    def test_clicking_the_tab_reopens_the_row(self):
+    def test_a_press_on_the_frame_closes_the_menu(self):
         overlay = self._overlay()
-        overlay.set_selection(QRect(100, 200, 300, 200))
+        self._click(overlay.chooser.row.area)
 
-        self._click(overlay.chooser.tab)
+        QTest.mouseClick(
+            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier,
+            QPoint(150, 700),
+        )
 
-        assert overlay.chooser.phase == "choosing"
-
-    def test_sliding_off_a_control_before_releasing_is_not_a_click(self):
-        # Consuming the press makes this widget Qt's implicit mouse
-        # grabber, so the release comes back here wherever it happens.
-        # Pressing a control and sliding away from it means "no".
-        overlay = self._overlay()
-        chip = overlay.chooser.row.mode_chip
-
-        self._press(chip)
-        QTest.mouseRelease(chip, Qt.MouseButton.LeftButton, pos=QPoint(-200, 400))
-
-        assert overlay.chooser._menu is None
+        assert overlay.chooser.menu is None
 
     def test_sliding_off_a_menu_row_before_releasing_picks_nothing(self):
         overlay = self._overlay()
-        self._click(overlay.chooser.row.mode_chip)
-        row = overlay.chooser._menu._rows["Window"]
+        self._click(overlay.chooser.row.area)
+        row = overlay.chooser.menu.rows["Window"]
 
         QTest.mousePress(row, Qt.MouseButton.LeftButton, pos=self._centre(row))
         QTest.mouseRelease(row, Qt.MouseButton.LeftButton, pos=QPoint(-200, 400))
@@ -494,24 +438,22 @@ class TestTheChooserTakesItsOwnClicks:
         assert overlay.chooser.phase == "choosing"
         assert overlay.picking.mode == "Region"
 
-    def test_double_clicking_a_control_starts_no_capture(self):
+    def test_double_clicking_the_bar_starts_no_capture(self):
         # Qt sends a second press as a `MouseButtonDblClick`, and a widget
         # that ignores that gets the press-propagating default back --
-        # which is the same leak by another event type. Clicking twice
-        # because nothing seemed to happen is exactly how the bug was hit.
+        # which is the same leak by another event type.
         overlay = self._overlay()
-        chip = overlay.chooser.row.mode_chip
+        row = overlay.chooser.row
 
-        QTest.mouseDClick(chip, Qt.MouseButton.LeftButton, pos=self._centre(chip))
+        QTest.mouseDClick(row, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
 
         assert overlay.selection.rect is None
         assert overlay.chooser.row.isVisibleTo(overlay)
 
 
-class TestTheChooserFoldsToATabOnceSomethingIsSelected:
-    """#66: the row stays up until a selection exists, then folds to a 22px
-    tab on the same edge. The tab or Space opens the row again over the
-    selection, with everything as it was.
+class TestTheTopBarLeavesOnceSomethingIsSelected:
+    """#66: the bar stays up until a selection exists. Space brings it back
+    over the selection, with everything as it was.
     """
 
     @pytest.fixture(autouse=True)
@@ -536,45 +478,31 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, end)
 
     @staticmethod
-    def _click(widget):
-        QTest.mouseClick(
-            widget, Qt.MouseButton.LeftButton,
-            pos=QPoint(widget.width() // 2, widget.height() // 2),
-        )
-
-    @staticmethod
     def _showing(overlay):
+        # Up as the row, or as its tab once a selection folds it.
         chooser = overlay.chooser
-        return {
-            name: getattr(chooser, name).isVisibleTo(overlay)
-            for name in ("row", "hint", "tab")
-        }
+        return chooser.row.isVisibleTo(overlay) or chooser.tab.isVisibleTo(overlay)
 
-    def test_the_row_and_its_pill_are_up_while_nothing_is_selected(self):
+    def test_it_is_up_while_nothing_is_selected(self):
+        assert self._showing(self._overlay())
+
+    def test_a_drag_takes_it_away_until_the_release(self):
         overlay = self._overlay()
 
-        assert self._showing(overlay) == {"row": True, "hint": True, "tab": False}
+        QTest.mousePress(
+            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(700, 300)
+        )
+        QTest.mouseMove(overlay, QPoint(1000, 600))
+        assert not self._showing(overlay)
 
-    def test_a_drag_folds_the_row_to_its_tab(self):
-        overlay = self._overlay()
-
-        self._drag(overlay)
-
+        QTest.mouseRelease(
+            overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(1000, 600)
+        )
+        assert self._showing(overlay)
         assert overlay.chooser.phase == "collapsed"
-        assert self._showing(overlay) == {"row": False, "hint": False, "tab": True}
-
-    def test_the_tab_hangs_from_the_rows_own_edge(self):
-        overlay = self._overlay()
-        row = overlay.chooser.row.geometry()
-
-        overlay.set_selection(QRect(700, 300, 300, 300))
-
-        tab = overlay.chooser.tab.geometry()
-        assert tab.top() == row.top()
-        assert abs(tab.center().x() - row.center().x()) <= 1
 
     def test_hovering_a_window_is_not_a_selection(self):
-        # Nothing is chosen until the click, so the row stays up through the
+        # Nothing is chosen until the click, so the bar stays up through the
         # preview even though the preview is drawn as a selection.
         overlay = self._overlay()
         overlay.chooser.set_mode("Window")
@@ -591,9 +519,9 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
 
         assert overlay.selection.rect is not None
         assert overlay.chooser.phase == "choosing"
-        assert self._showing(overlay)["row"]
+        assert self._showing(overlay)
 
-    def test_clicking_the_window_folds_it(self):
+    def test_clicking_the_window_takes_it_away(self):
         overlay = self._overlay()
         overlay.chooser.set_mode("Window")
 
@@ -605,31 +533,21 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
         assert overlay.selection.rect == self.WINDOW.toRect()
         assert overlay.chooser.phase == "collapsed"
 
-    def test_the_tab_reopens_the_row_over_the_selection_it_leaves_alone(self):
+    def test_space_opens_its_menu_and_closes_it_again(self):
         overlay = self._overlay()
         self._drag(overlay)
         selection = overlay.selection.rect
 
-        self._click(overlay.chooser.tab)
-
-        assert overlay.chooser.phase == "choosing"
-        assert self._showing(overlay)["row"]
-        assert overlay.selection.rect == selection
+        QTest.keyClick(overlay, Qt.Key.Key_Space)
+        assert overlay.chooser.menu is not None
         assert overlay.bar.isVisible()
 
-    def test_space_reopens_it_and_folds_it_again(self):
-        overlay = self._overlay()
-        self._drag(overlay)
-        selection = overlay.selection.rect
-
         QTest.keyClick(overlay, Qt.Key.Key_Space)
-        assert overlay.chooser.phase == "choosing"
-
-        QTest.keyClick(overlay, Qt.Key.Key_Space)
+        assert overlay.chooser.menu is None
         assert overlay.chooser.phase == "collapsed"
         assert overlay.selection.rect == selection
 
-    def test_escape_folds_a_reopened_row_before_anything_else(self):
+    def test_escape_closes_its_menu_before_anything_else(self):
         overlay = self._overlay()
         self._drag(overlay)
         selection = overlay.selection.rect
@@ -637,11 +555,11 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
-        assert overlay.chooser.phase == "collapsed"
+        assert overlay.chooser.menu is None
         assert overlay.selection.rect == selection
         assert overlay.isVisible()
 
-    def test_a_press_on_the_frame_folds_a_reopened_row(self):
+    def test_a_press_on_the_frame_closes_its_menu(self):
         overlay = self._overlay()
         self._drag(overlay)
         QTest.keyClick(overlay, Qt.Key.Key_Space)
@@ -655,34 +573,42 @@ class TestTheChooserFoldsToATabOnceSomethingIsSelected:
             overlay, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, QPoint(150, 600)
         )
 
-    def test_the_reopened_row_can_change_what_the_bar_does(self):
-        overlay = self._overlay()
-        self._drag(overlay)
-        QTest.keyClick(overlay, Qt.Key.Key_Space)
-        assert overlay.bar.destination() == "Copy"  # edit, the default
-
-        self._click(overlay.chooser.row.destination)
-
-        assert overlay.chooser.after == "save"
-        assert overlay.bar.destination() == "Save"
-
-    def test_clearing_the_selection_brings_the_row_back(self):
+    def test_clearing_the_selection_brings_it_back(self):
         overlay = self._overlay()
         self._drag(overlay)
 
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+        overlay.set_selection(None)
 
-        assert overlay.selection.rect is None
         assert overlay.chooser.phase == "choosing"
-        assert self._showing(overlay)["row"]
+        assert self._showing(overlay)
 
-    def test_it_is_out_of_the_way_while_a_recording_is_armed(self):
-        # app holds that state; a mode picked from a reopened row would
-        # pull the region out from under it.
+    def test_it_stays_up_while_a_recording_is_armed(self):
         overlay = self._overlay(on_recording_requested=lambda rect, delay, after: None)
         overlay.chooser.set_kind("record")
 
         self._drag(overlay)
 
         assert overlay.recording.armed
-        assert self._showing(overlay) == {"row": False, "hint": False, "tab": False}
+        assert self._showing(overlay)
+
+    def test_a_mode_picked_over_an_armed_recording_gives_it_up_first(self):
+        given_up = []
+        overlay = self._overlay(
+            on_recording_requested=lambda rect, delay, after: None,
+            on_recording_reselect=lambda: given_up.append(True),
+        )
+        overlay.chooser.set_kind("record")
+        self._drag(overlay)
+
+        overlay.chooser.set_mode("Window")
+
+        assert given_up == [True]
+        assert not overlay.recording.armed
+
+    def test_picking_what_follows_changes_no_setting(self):
+        stored = setup_desktop.load_after_capture()
+        overlay = self._overlay()
+
+        overlay.chooser.set_after("review")
+
+        assert setup_desktop.load_after_capture() == stored

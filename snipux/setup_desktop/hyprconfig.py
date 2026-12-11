@@ -80,7 +80,8 @@ def _keys(combination: str) -> tuple[frozenset[str], str]:
     """`SUPER + CTRL + r` as its modifiers and its key, so two spellings of
     one combination compare equal."""
     *modifiers, key = (part.strip().upper() for part in combination.split("+"))
-    return frozenset(modifiers), key
+    # A .conf bind with no modifiers reads as one empty one.
+    return frozenset(filter(None, modifiers)), key
 
 
 def binding_conflict(text: str, shortcut: str, lua: bool) -> str | None:

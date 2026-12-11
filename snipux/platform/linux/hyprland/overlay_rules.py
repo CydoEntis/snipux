@@ -6,7 +6,7 @@ import json
 import re
 import time
 
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication
 
 from .ctl import evaluates
 from .rules import retire_rules_code
@@ -23,7 +23,17 @@ _NO_ANIMATION_RULE = (
 # compositor's Lua state under a name carrying this, and is only built
 # when absent, so a snipux updated while Hyprland stays up would
 # otherwise go on using the rule an older build left there.
-_RULE_VARIABLE = "snipux_capture_overlay_rule_v3_"
+_RULE_VARIABLE = "snipux_capture_overlay_rule_v4_"
+
+# On the end of an overlay's title: leave what is behind it sharp. Hyprland
+# blurs behind anything see-through, and reads this rule again whenever a
+# title changes, so it can be switched on a window that is up.
+_CLEAR = "-clear"
+_CLEAR_RULE = (
+    "_G.snipux_clear_overlay_rule = _G.snipux_clear_overlay_rule or "
+    "hl.window_rule({ name = 'snipux-clear-overlay', enabled = true, "
+    f"match = {{ title = '^snipux-capture-overlay-.*{_CLEAR}$' }}, no_blur = true }})"
+)
 
 
 def overlay_title(output: str) -> str:
@@ -36,8 +46,8 @@ def overlay_rule_code(output: str) -> str:
     # Hyprland keys a rule by its name, so the name carries the version
     # too: reusing an older build's would hand back the rule that was
     # just retired.
-    rule_name = f"snipux-capture-overlay-v3-{output}"
-    title_pattern = f"^{re.escape(overlay_title(output))}$"
+    rule_name = f"snipux-capture-overlay-v4-{output}"
+    title_pattern = f"^{re.escape(overlay_title(output))}({_CLEAR})?$"
     return (
         f"_G.{variable} = _G.{variable} or hl.window_rule({{ "
         f"name = {json.dumps(rule_name)}, enabled = true, "
@@ -128,6 +138,15 @@ class OverlayRules:
         widget.setWindowTitle(title)
         return True
 
+    def set_blur_behind(self, widget, blurred: bool) -> None:
+        title = widget.windowTitle()
+        # Only one `place` has named; any other title is not the rules' to
+        # match.
+        if not title.startswith("snipux-capture-overlay-"):
+            return
+        plain = title.removesuffix(_CLEAR)
+        widget.setWindowTitle(plain if blurred else plain + _CLEAR)
+
     def install(self, outputs: list[str]) -> bool:
         """Register the overlay rule for every one of `outputs` in one
         ``hyprctl eval``, unless that was done a moment ago for all of them.
@@ -147,6 +166,7 @@ class OverlayRules:
                 # rule, which has no output in its name.
                 retire_rules_code("snipux_capture_overlay_rule_", _RULE_VARIABLE),
                 *(overlay_rule_code(name) for name in outputs),
+                _CLEAR_RULE,
             ]
         )
         if not evaluates(code):

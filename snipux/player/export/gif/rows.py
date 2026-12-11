@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRect
+from PySide6.QtGui import QImage
 
 
 def rows_of(image: QImage) -> list[bytes]:
     """Each row's pixels, without the padding Qt ends a row with."""
     width = image.width() * image.depth() // 8
-    return [image.constScanLine(y).asstring(width) for y in range(image.height())]
+    return [image.constScanLine(y)[:width].tobytes() for y in range(image.height())]
 
 
 def changed_rect(before: list[bytes], after: list[bytes], pixel_bytes: int) -> QRect:

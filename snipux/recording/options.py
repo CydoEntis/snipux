@@ -11,11 +11,14 @@ from dataclasses import dataclass
 AUDIO_OFF = "off"
 AUDIO_MIC = "mic"
 AUDIO_SYSTEM = "system"
+# The microphone and the computer's sound in one track, only where a
+# backend says `mixes_sound`.
+AUDIO_BOTH = "both"
 
 
 @dataclass(frozen=True)
 class RecordingOptions:
-    """The two Settings choices a recorder acts on.
+    """The choices a recorder acts on.
 
     Handed in by whoever starts the recording rather than read here: this
     module is a backend, and `config.json` belongs to `setup_desktop`,
@@ -27,3 +30,6 @@ class RecordingOptions:
 
     frame_rate: int = 30
     draw_cursor: bool = True
+    # The input device's id, as `platform.microphones` lists it, or "" for
+    # the system's default.
+    microphone: str = ""

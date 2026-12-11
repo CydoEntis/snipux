@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QSizeF, Qt
+from PySide6.QtCore import QSizeF, Qt
 
 from snipux.chooser import Chooser
 from snipux.design import tokens
-from tests.chooser_support import click, every_mode_available
+from tests.chooser_support import every_mode_available
 # Fixtures: pytest finds them by name in the module that uses them.
 from tests.chooser_support import _no_windows_left_behind, qapp  # noqa: F401
 
@@ -82,27 +82,11 @@ class TestFullScreenArmsWithMoreThanOneMonitor:
 
         assert fired == [mode]
 
-    def test_the_hint_says_to_click_a_monitor(self):
-        # "Grabs this monitor the moment you choose it" would be untrue.
-        chooser = Chooser(parent=None)
-        chooser.set_monitor_count(2)
-
-        chooser.set_mode("Full screen", announce=False)
-
-        assert chooser.hint.text == tokens.MULTI_MONITOR_NEXT_STEP["Full screen"]
-
-    def test_with_one_monitor_the_hint_is_unchanged(self):
-        chooser = Chooser(parent=None)
-
-        chooser.set_mode("Full screen", announce=False)
-
-        assert chooser.hint.text == tokens.MODE_NEXT_STEP["Full screen"]
-
 
 class TestPickingAModeDoesNotArmIt:
-    """#66: the row stays up until the user drags or clicks a window. A pick
-    only says what the next drag or click takes; the overlay folds the row
-    to its tab once a selection exists, and nothing in here can.
+    """#66: the bar stays up until the user drags or clicks a window. A pick
+    only says what the next drag or click takes; the overlay takes the bar
+    away once a selection exists, and nothing in here can.
     """
 
     @pytest.mark.parametrize("mode", ["Region", "Window"])
@@ -116,7 +100,7 @@ class TestPickingAModeDoesNotArmIt:
         assert chosen == [mode]
         assert chooser.phase == "choosing"
 
-    def test_collapse_and_reopen_are_the_only_ways_between_row_and_tab(self):
+    def test_collapse_and_reopen_are_the_only_ways_between_the_phases(self):
         chooser = Chooser(parent=None)
 
         chooser.collapse()
@@ -125,16 +109,6 @@ class TestPickingAModeDoesNotArmIt:
 
         chooser.reopen()
         assert chooser.phase == "choosing"
-
-    def test_collapsing_closes_an_open_menu(self):
-        chooser = Chooser(parent=None)
-        click(chooser.row.mode_chip)
-        assert chooser._menu is not None
-
-        chooser.collapse()
-
-        assert chooser._menu is None
-        assert not chooser.row.mode_chip.is_open()
 
 
 class TestRecordSideModeSelectionIsInert:
@@ -169,37 +143,8 @@ class TestRecordSideModeSelectionIsInert:
 
 
 class TestLastRegionIsAMode:
-    """#66: Last region answers "what to capture", so it is a mode -- a row
-    under the rule, subtitled with the dimensions it restores -- rather than
-    a toggle beside the mode."""
-
-    def test_it_is_greyed_until_something_was_captured(self):
-        chooser = Chooser(parent=None)
-
-        _rows, spec = chooser._mode_rows()
-
-        assert (spec.disabled, spec.subtitle) == (True, tokens.LAST_REGION_NONE)
-
-    def test_its_subtitle_is_the_dimensions_it_restores_in_mono(self):
-        chooser = Chooser(parent=None)
-
-        chooser.set_last_region(QSizeF(1017, 562))
-
-        _rows, spec = chooser._mode_rows()
-        assert (spec.disabled, spec.subtitle, spec.subtitle_mono) == (
-            False, "1017 × 562", True
-        )
-        assert (spec.label, spec.glyph, spec.shortcut) == (
-            tokens.LAST_REGION_MODE, tokens.LAST_REGION_GLYPH, tokens.LAST_REGION_SHORTCUT
-        )
-
-    def test_a_region_off_these_monitors_says_so(self):
-        chooser = Chooser(parent=None)
-
-        chooser.set_last_region(None, tokens.LAST_REGION_OFF_DESK)
-
-        _rows, spec = chooser._mode_rows()
-        assert (spec.disabled, spec.subtitle) == (True, tokens.LAST_REGION_OFF_DESK)
+    """#66: Last region answers "what to capture", so it is a mode rather
+    than a toggle beside the mode."""
 
     def test_greyed_it_cannot_be_chosen(self):
         chooser = Chooser(parent=None)
@@ -241,14 +186,30 @@ class TestLastRegionIsAMode:
         assert handled
         assert chooser.mode == tokens.LAST_REGION_MODE
 
-    def test_plain_r_is_still_region(self):
+    def test_l_chooses_it_too(self):
         chooser = Chooser(parent=None)
         chooser.set_last_region(QSizeF(640, 480))
-        chooser.set_mode("Window", announce=False)
+
+        assert chooser.handle_key(Qt.Key.Key_L, "l")
+
+        assert chooser.mode == tokens.LAST_REGION_MODE
+
+    def test_plain_r_is_the_record_side_and_s_the_screenshot_side(self):
+        chooser = Chooser(parent=None)
 
         chooser.handle_key(Qt.Key.Key_R, "r")
+        assert chooser.kind == "record"
 
-        assert chooser.mode == "Region"
+        chooser.handle_key(Qt.Key.Key_S, "s")
+        assert chooser.kind == "stills"
+
+    def test_shift_s_is_scroll(self):
+        chooser = Chooser(parent=None)
+        chooser.set_scroll_available(True)
+
+        chooser.handle_key(Qt.Key.Key_S, "S", Qt.KeyboardModifier.ShiftModifier)
+
+        assert chooser.mode == tokens.SCROLL_MODE
 
     def test_picking_it_and_picking_away_are_what_the_next_snip_opens_on(self):
         chooser = Chooser(parent=None)
@@ -301,16 +262,6 @@ class TestLastRegionIsAMode:
         chooser.set_last_region(None, tokens.LAST_REGION_OFF_DESK)
 
         assert chooser.mode == "Region"
-
-    def test_its_hint_is_its_own(self):
-        chooser = Chooser(parent=None)
-        chooser.set_last_region(QSizeF(640, 480))
-
-        chooser.set_mode(tokens.LAST_REGION_MODE, announce=False)
-
-        assert (chooser.hint.glyph, chooser.hint.text) == (
-            tokens.LAST_REGION_GLYPH, tokens.MODE_NEXT_STEP[tokens.LAST_REGION_MODE]
-        )
 
 
 class TestActiveWindowNeedsAWindowToTake:

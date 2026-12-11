@@ -60,6 +60,29 @@ def read_choice(
     return stored if isinstance(stored, str) and stored in choices else default
 
 
+def read_document(path: Path) -> dict:
+    """Another JSON object snipux keeps beside `config.json`, or `{}`."""
+    try:
+        return _parsed_config(path.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def write_document(path: Path, document: dict) -> bool:
+    """Replace such a file, as carefully as `write` replaces a key: one that
+    is there and cannot be read is left alone, and one that is not JSON is
+    set aside first. Readable by the user alone: these hold window titles and
+    pinned words."""
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if not _set_aside_if_unreadable(path):
+            return False
+        _replace(path, json.dumps(document, indent=2) + "\n", private=True)
+    except OSError:
+        return False
+    return True
+
+
 def write(key: str, value, config_dir: Path | None = None) -> bool:
     """Set one key. False (never an exception) if it can't be written -- a
     read-only config directory is the caller's to report, not a crash.
@@ -93,13 +116,16 @@ def write(key: str, value, config_dir: Path | None = None) -> bool:
     return True
 
 
-def _replace(path: Path, contents: str) -> None:
+def _replace(path: Path, contents: str, *, private: bool = False) -> None:
     """Written beside the file and moved over it, so a process killed
     part-way leaves the old file rather than half of a new one -- which the
     next write would then have read as empty and replaced with a single key.
     """
     scratch = path.with_name(f"{path.name}.{os.getpid()}.tmp")
     try:
+        if private:
+            # Before there is anything in it to read.
+            scratch.touch(mode=0o600)
         scratch.write_text(contents)
         os.replace(scratch, path)
     finally:

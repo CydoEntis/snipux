@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
-from PyQt6.QtGui import QGuiApplication
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QSystemTrayIcon
 
 
 class TrayClicks(QObject):
@@ -20,8 +20,8 @@ class TrayClicks(QObject):
     surprise.
     """
 
-    clicked = pyqtSignal()
-    doubleClicked = pyqtSignal()
+    clicked = Signal()
+    doubleClicked = Signal()
 
     def __init__(self):
         super().__init__()

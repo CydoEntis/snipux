@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import replace
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, QRectF, QSizeF
-from PyQt6.QtGui import QColor, QFontDatabase, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, QRectF, QSizeF
+from PySide6.QtGui import QColor, QFontDatabase, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 from snipux.capture import Frame
 from snipux.design.tokens import WATERMARK, WatermarkMetric
@@ -25,7 +25,7 @@ from tests.shapes_support import (
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication before any QImage/QPainter work, even
+    # PySide6 needs a live QApplication before any QImage/QPainter work, even
     # offscreen, matching the convention in test_editor.py/test_overlay.py.
     app = QApplication.instance()
     if app is None:

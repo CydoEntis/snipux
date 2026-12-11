@@ -18,28 +18,37 @@ from __future__ import annotations
 
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
-from PyQt6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
+from PySide6.QtGui import QGuiApplication
 
 from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
+from snipux.i18n import tr
 
-from . import accent, certificates, dragged_files, input_watch, notifications, session, x11
-from .. import linux_appimage, tesseract_ocr
-from ..base import Platform
-from ..base.inputwatch import InputWatch
-from .hyprland import own_windows, recording_windows
+from . import (
+    accent,
+    action_notifications,
+    certificates,
+    dragged_files,
+    notifications,
+    session,
+    x11,
+)
+from .. import linux_appimage, packages, tesseract_ocr
+from ..base import ActionNotification, Platform
+from .hyprland import binds, own_windows, recording_windows
 from .hyprland.keep_maximised import MaximisedWindows
 from .hyprland.monitors import Monitors
 from .hyprland.overlay_focus import OverlayFocus
 from .hyprland.overlay_rules import OverlayRules
+from .over_others import OverOtherPrograms
 
 # Type-only: the capture and recording packages import this package at their
 # top, so a name imported out of either here could still be undefined when
 # `platform/__init__.py`'s `_select()` imports this module.
 if TYPE_CHECKING:
-    from PyQt6.QtCore import QMimeData
+    from PySide6.QtCore import QMimeData
 
     from snipux.capture import BackendRegistry
     from snipux.recording import RecorderRegistry
@@ -52,14 +61,15 @@ def _problem_in(report: str | None) -> str | None:
 def _bind_optional(action: setup_desktop.ShortcutAction, shortcut: str | None) -> str:
     exec_path = setup_desktop.find_console_script()
     if exec_path is None:
-        return (
+        return tr(
             "Settings saved, but the snipux console script could not be "
-            f"found, so the {action.noun} was not re-bound."
+            "found, so the {shortcut} was not re-bound.",
+            shortcut=action.noun,
         )
     return setup_desktop.bind_linux_shortcut(exec_path, shortcut, action=action)
 
 
-class LinuxPlatform(Platform):
+class LinuxPlatform(OverOtherPrograms, Platform):
     def __init__(self):
         super().__init__()
         self._monitors = Monitors()
@@ -116,7 +126,7 @@ class LinuxPlatform(Platform):
         # step (a note) -- see its own docstring.
         exec_path = setup_desktop.find_console_script()
         if exec_path is None:
-            return (
+            return tr(
                 "Settings saved, but the snipux console script could not be "
                 "found, so the shortcut was not re-bound."
             )
@@ -124,6 +134,11 @@ class LinuxPlatform(Platform):
 
     def unbind_shortcut(self) -> str:
         return setup_desktop.unbind_linux_shortcut()
+
+    def live_shortcuts(self) -> list[tuple[str, str]] | None:
+        if not setup_desktop.is_hyprland_session():
+            return None
+        return binds.live()
 
     def bind_record_shortcut(self, shortcut: str | None = None) -> str:
         return _bind_optional(setup_desktop.RECORD, shortcut)
@@ -156,6 +171,14 @@ class LinuxPlatform(Platform):
 
     def notify(self, title: str, message: str) -> bool:
         return notifications.notify(title, message)
+
+    def notify_with_actions(
+        self,
+        notification: ActionNotification,
+        on_action: Callable[[str], None],
+        on_failed: Callable[[], None],
+    ) -> bool:
+        return action_notifications.show(notification, on_action, on_failed)
 
     def desktop_accent(self) -> str | None:
         return accent.desktop_accent()
@@ -224,6 +247,11 @@ class LinuxPlatform(Platform):
         """True: GNOME's screencast takes a `draw-cursor` option, which
         `GnomeScreencastBackend` passes straight through."""
         return True
+
+    def recording_extension(self) -> str:
+        """GNOME Shell writes WebM, so which recorder will run decides it."""
+        available = self.build_recording_registry().available()
+        return available[0].extension if available else "mp4"
 
     def build_capture_registry(self) -> BackendRegistry:
         return capture.build_linux_registry()
@@ -324,6 +352,10 @@ class LinuxPlatform(Platform):
     def place_capture_overlay(self, widget, screen) -> bool:
         return self._overlays.place(widget, screen)
 
+    def set_blur_behind(self, widget, blurred: bool) -> None:
+        if session.on_hyprland_wayland():
+            self._overlays.set_blur_behind(widget, blurred)
+
     def prefetch_snip_state(self, screen_names: list[str], geometry_provider) -> None:
         """Hyprland: have the four answers the overlay needs ready before
         the screenshot is back. Each is a ~4ms `hyprctl` spawn, and asked in
@@ -389,34 +421,6 @@ class LinuxPlatform(Platform):
             and setup_desktop.is_hyprland_session()
         )
 
-    def watch_input(self) -> InputWatch | None:
-        if self.input_watch_unavailable_reason():
-            return None
-        try:
-            return input_watch.X11InputWatch()
-        except OSError as problem:
-            log.note(f"Note: clicks cannot be seen: {problem}")
-            return None
-
-    def input_watch_unavailable_reason(self) -> str:
-        return "" if session.on_x11() else "Wayland does not let a program see clicks in others"
-
-    def can_pin(self) -> bool:
-        """True under X11, where an ordinary window can be placed at a
-        given rect and asked to stay on top -- the recording bar already
-        relies on the second half of that (`flowbars`,
-        `WindowStaysOnTopHint`). False under Wayland: a Wayland client can
-        neither place its own window nor ask to stay on top, so a pin there
-        could meet neither of Pin's own acceptance criteria.
-        """
-        return capture.detect_session_type() == "x11"
-
-    def pin_unavailable_reason(self) -> str:
-        return (
-            "" if self.can_pin() else
-            "Wayland doesn't let an app place its own window or keep it on top."
-        )
-
     def follows_scrolling(self) -> bool:
         """True under X11 and, with grim, on Hyprland. Elsewhere on Wayland
         a grab goes through the portal, which may ask, flash or take a
@@ -428,8 +432,8 @@ class LinuxPlatform(Platform):
         if self.follows_scrolling():
             return ""
         if self.uses_single_recording_frame_window():
-            return "Install grim to use this"
-        return "Not possible on this Wayland desktop"
+            return tr("Install grim to use this")
+        return tr("Not possible on this Wayland desktop")
 
     def recognizes_text(self) -> bool:
         """True where a system `tesseract` is on `PATH`.
@@ -466,13 +470,13 @@ class LinuxPlatform(Platform):
             return ""
         capabilities = ffmpeg.probe()
         if capabilities is None:
-            return (
+            return packages.with_ffmpeg_command(tr(
                 "Recording sound on Linux needs ffmpeg installed -- GNOME's "
                 "screen recorder has no audio of its own."
-            )
+            ))
         if capabilities.records_sound:
             return ""
-        return (
+        return tr(
             "This ffmpeg cannot record sound: it needs PulseAudio input and "
             "the Opus encoder."
         )

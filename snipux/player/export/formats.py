@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ...design import tokens
 from .systemffmpeg import system_ffmpeg
+from ...i18n import tr
 
 # What cannot be written without a system ffmpeg, measured rather than
 # assumed: `QMediaFormat` reports encoders the bundled FFmpeg (LGPL) does not
@@ -11,7 +12,7 @@ from .systemffmpeg import system_ffmpeg
 # encoded stays in the menu, disabled, saying why. A missing row reads as a
 # bug; a greyed row with a reason reads as a limit. GIF is `gif`'s.
 EXPORT_UNAVAILABLE = {
-    "webm": "Needs ffmpeg to re-encode",   # only when trimmed; see below
+    "webm": tr("Needs ffmpeg to re-encode"),   # only when trimmed; see below
 }
 
 SUFFIXES = {"frame": ".png", "mp4": ".mp4", "webm": ".webm", "gif": ".gif"}

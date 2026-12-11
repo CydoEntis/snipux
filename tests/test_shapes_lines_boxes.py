@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from PyQt6.QtCore import QPointF, QRect, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRect, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 
-from snipux.design.tokens import DASH_CYCLE, FILL_OPACITY
+from snipux.design.tokens import DASH_CYCLE
+from snipux.shapes.style import fill_opacity
 from snipux.shapes import Arrow, Ellipse, Line, Rectangle, render
 from snipux.shapes.style import line_pen
 from tests.shapes_support import BACKGROUND, RED, TEAL, ink_runs, make_image
@@ -15,7 +16,7 @@ from tests.shapes_support import BACKGROUND, RED, TEAL, ink_runs, make_image
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
-    # PyQt6 needs a live QApplication before any QImage/QPainter work, even
+    # PySide6 needs a live QApplication before any QImage/QPainter work, even
     # offscreen, matching the convention in test_editor.py/test_overlay.py.
     app = QApplication.instance()
     if app is None:
@@ -119,7 +120,7 @@ class TestRectangleGeometry:
 
 class TestFill:
     """#65: rectangles and ellipses outlined, filled or both. The fill is
-    always the stroke colour, at the handoff's FILL_OPACITY."""
+    always the stroke colour, at `fill_opacity`."""
 
     CORNERS = dict(start=QPointF(10, 10), end=QPointF(90, 90))
 
@@ -130,7 +131,7 @@ class TestFill:
 
         result = render(make_image(), [shape])
 
-        alpha = FILL_OPACITY[fill]
+        alpha = fill_opacity(fill)
         centre = result.pixelColor(50, 50)
         for painted, ink in ((centre.red(), TEAL.red()), (centre.green(), TEAL.green()),
                              (centre.blue(), TEAL.blue())):

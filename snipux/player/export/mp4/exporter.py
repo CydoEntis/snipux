@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, QRect, QTimer
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QRect, QTimer
+from PySide6.QtGui import QImage
 
 from .... import log
 from ....shapes import Shape
@@ -14,6 +14,7 @@ from ...trim import TrimState
 from ..decoded import DecodedExport
 from .recorder import FINISH_TIMEOUT_S, Mp4Recorder
 from .sound import SoundFeed
+from ....i18n import tr
 
 
 class Mp4Exporter(DecodedExport):
@@ -61,7 +62,8 @@ class Mp4Exporter(DecodedExport):
         if not self._muted:
             kept = self._kept
             self._sound = SoundFeed(
-                self._path, kept.start, kept.end, self, gaps=kept.gaps
+                self._path, kept.start, kept.end, self,
+                gaps=kept.gaps, stretches=kept.stretches,
             )
             self._sound.settled.connect(self._on_sound_settled)
             self._sound.finished.connect(self._recorder.drain)
@@ -138,7 +140,7 @@ class Mp4Exporter(DecodedExport):
 
     def _close(self) -> None:
         if not self._recorder.has_started:
-            self._fail("there was nothing in that range to export")
+            self._fail(tr("there was nothing in that range to export"))
             return
         self._recorder.close()
 

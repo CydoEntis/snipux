@@ -6,8 +6,8 @@ import json
 import subprocess
 import time
 
-from PyQt6.QtCore import QMargins, QRect
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QMargins, QRect
+from PySide6.QtGui import QGuiApplication
 
 _ByName = dict[str, QMargins]
 _ByOrigin = dict[tuple[int, int], QMargins]

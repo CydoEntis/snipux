@@ -2,18 +2,18 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QSizeF
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QMargins
+from PySide6.QtWidgets import QWidget
 
-from .card import Card
+from .card import Card, Context
 from .entries import Entry
-from .metrics import CARD_PAD, STACK_PICTURE_MAX_H
+from .metrics import STACK_CARD_PAD
+
+_MARGINS = QMargins(STACK_CARD_PAD, STACK_CARD_PAD, STACK_CARD_PAD, STACK_CARD_PAD)
 
 
 class StackCard(Card):
-    """A card as wide as the stack is, and as tall as its picture is then."""
+    """A card as wide as the stack is."""
 
-    def __init__(self, entry: Entry, width: int, parent: QWidget):
-        super().__init__(entry, QSizeF(width - 2 * CARD_PAD, STACK_PICTURE_MAX_H), parent)
-        self.resize(width, self._card_size().height())
-        self._add_buttons()
+    def __init__(self, entry: Entry, context: Context, width: int, parent: QWidget):
+        super().__init__(entry, context, width - 2 * STACK_CARD_PAD, _MARGINS, parent)

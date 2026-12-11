@@ -7,10 +7,10 @@ from functools import partial
 from pathlib import Path
 from typing import Callable
 
-from PyQt6.QtCore import QRectF, QTimer
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QRectF, QTimer
+from PySide6.QtWidgets import QApplication, QWidget
 
-from snipux import output
+from snipux import output, platform
 from snipux.app import first_launch
 from snipux.app.editors import EditorWindows
 from snipux.app.looks import apply_accent
@@ -21,19 +21,23 @@ from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.recents.shown import ShownRecents
+from snipux.app.recorder.finished import TakeCard
 from snipux.app.recorder.flow import RecordingFlow
+from snipux.app.recorder.placement import screen_for, usable_area_for
 from snipux.app.recorder.recovery import LeftoverTakes
 from snipux.app.recorder.takes import sweep_recording_temp_dir
 from snipux.app.registries import build_default_geometry_provider
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
+from snipux.app.webcam import WebcamPhotoFlow
 from snipux.app.settings_window import SettingsWindow, report_problem
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.flow import SnipFlow
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.steps.flow import StepsFlow
-from snipux.app.tools import Measuring, TextCopy, ToolScreen
+from snipux.app.tools import Measuring, ScreenDrawing, TextCopy, ToolScreen
+from snipux.app.tour import Tour
 from snipux.app.transport import Transport
 from snipux.app.tray.clicks import TrayClicks
 from snipux.app.tray.icon import TrayIcon
@@ -45,7 +49,9 @@ from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry, GeometryProvider
+from snipux.i18n import tr
 from snipux.recording import RecorderRegistry
+from snipux.resultcard import ResultCards
 
 # How long a compositor may take to fade a window out.
 _TOOL_GONE_MS = 300
@@ -87,7 +93,10 @@ class AppController:
         self.pins = Pins()
         self._build_shown_recents()
         self.shortcut = CaptureShortcut(self.notices)
-        self.settings = SettingsWindow(self.shortcut, self._on_settings_saved)
+        self.tour = Tour(is_busy=self._is_snipping)
+        self.settings = SettingsWindow(
+            self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour
+        )
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
         self._build_snipping(
             registry, Screens(monitor_geometries), geometry_provider,
@@ -132,25 +141,36 @@ class AppController:
             self.notices, self.saves, self.editors,
             disk_usage=disk_usage, quit=self.quit,
         )
+        self._build_result_cards(screens)
         self.captured = CapturedSnips(
-            self.overlay, self.saves, self.editors, self.notices
+            self.overlay, self.saves, self.editors, self.notices, self.cards
         )
         self.scrolling = ScrollFlow(registry, screens, self.captured, self.notices)
+        self.webcam = WebcamPhotoFlow(self.captured, self.notices)
         if geometry_provider is None:
             geometry_provider = build_default_geometry_provider()
         self.snips = SnipFlow(
             registry, geometry_provider, screens, self.overlay, self.recording,
-            self.scrolling, self.captured, self.pins, self.notices,
+            self.scrolling, self.webcam, self.captured, self.pins, self.notices,
         )
         self._build_tools(registry, screens)
+
+    def _build_result_cards(self, screens: Screens) -> None:
+        self._screens = screens
+        self.cards = ResultCards(self._card_area, blocked=self._is_filming)
+        take = TakeCard(self.cards, self.editors, self.saves, self.notices)
+        self.recording.finished.card = take
+        self.recording.lander.card = take
 
     def _build_tools(self, registry: BackendRegistry, screens: Screens) -> None:
         self.tool_screen = ToolScreen(registry, screens, self.notices)
         self.steps = StepsFlow(registry, screens, self.notices)
+        self.drawing = ScreenDrawing(screens)
         self._tools = {
             "text": TextCopy(self.tool_screen, self.notices).start,
             "measure": Measuring(self.tool_screen).start,
             "steps": self.steps.start_or_take,
+            "draw": self.drawing.start_or_stop,
         }
 
     def _build_updating(self) -> None:
@@ -172,11 +192,13 @@ class AppController:
         self.menu.text_action.triggered.connect(lambda: self.use_tool("text"))
         self.menu.measure_action.triggered.connect(lambda: self.use_tool("measure"))
         self.menu.steps_action.triggered.connect(lambda: self.use_tool("steps"))
+        self.menu.draw_action.triggered.connect(lambda: self.use_tool("draw"))
         self.menu.history_action.triggered.connect(self.open_history)
         self.menu.editor_action.triggered.connect(lambda checked=False: self.open_editor())
         self.menu.settings_action.triggered.connect(self.open_settings)
         self.menu.discard_action.triggered.connect(self.recording.discard)
         self.menu.update_action.triggered.connect(self.update_installer.on_menu_item)
+        self.menu.tour_action.triggered.connect(self.show_tour)
         self.menu.report_action.triggered.connect(report_problem)
         self.menu.quit_action.triggered.connect(self.quit)
         self.tray.set_menu(self.menu.qt)
@@ -225,9 +247,9 @@ class AppController:
 
     def _snip(self, **kind: str) -> None:
         self.history.close()
-        if self.tool_screen.is_open:
+        if self.tool_screen.is_open or self.drawing.is_open:
             # It would be what the snip is a picture of.
-            self.tool_screen.close()
+            self._close_tools()
             QTimer.singleShot(_TOOL_GONE_MS, partial(self.snips.start, **kind))
         else:
             self.snips.start(**kind)
@@ -237,11 +259,18 @@ class AppController:
         if self._is_snipping():
             return
         self.history.close()
+        self.cards.close()
         self.tool_screen.close()
+        if tool != "draw":
+            # Its own request again is what puts it away.
+            self.drawing.close()
         self._tools[tool]()
 
     def open_settings(self) -> None:
         self.settings.open()
+
+    def show_tour(self) -> None:
+        self.tour.open()
 
     def open_path(self, path: Path) -> None:
         self.editors.open_path(path)
@@ -258,8 +287,12 @@ class AppController:
         """The recents' shortcut. Not over a snip being taken: that
         overlay has the screen and the keyboard."""
         if not self._is_snipping():
-            self.tool_screen.close()
+            self._close_tools()
             self.history.toggle()
+
+    def _close_tools(self) -> None:
+        self.tool_screen.close()
+        self.drawing.close()
 
     def _is_snipping(self) -> bool:
         overlay = self.overlay.window
@@ -282,8 +315,12 @@ class AppController:
             self.use_tool,
         )
 
-    def run_first_launch_setup(self) -> None:
-        first_launch.set_up_once(self.notices.say)
+    def run_first_launch_setup(self) -> bool:
+        """True on the very first launch."""
+        return first_launch.set_up_once(self.notices.say)
+
+    def show_tour_after_first_launch(self) -> None:
+        self.tour.open_after_first_launch()
 
     def recover_leftover_takes(self) -> None:
         self.leftover_takes.recover()
@@ -310,11 +347,17 @@ class AppController:
 
     # -- what one piece needs to know of the others --
 
-    def _on_settings_saved(self) -> None:
-        apply_accent()
-        self.tray.apply_settings()
-        self.saves_menu.rebuild()
-        self.shortcut.bind_if_changed()
+    def _on_settings_saved(self, name: str | None = None) -> None:
+        """Settings wrote `name`; None is anything at all."""
+        if name in (None, "accent"):
+            apply_accent()
+        if name in (None, "tray_toggles"):
+            self.tray.apply_settings()
+            self.saves_menu.rebuild()
+        # Only for a shortcut: one that failed to bind is tried again, and
+        # says so, which must not happen for every unrelated change.
+        if name is None or name.endswith("shortcut"):
+            self.shortcut.bind_if_changed()
 
     def _on_exported(self, written: str) -> None:
         """An export is a capture like any other: it goes in Recent, where
@@ -326,23 +369,45 @@ class AppController:
         self.copies_menu.rebuild()
         self.history.refresh()
 
+    def _card_area(self, near: QRectF | None) -> QRectF | None:
+        """Where a result card may go: on the monitor `near` is on, or the one
+        in use."""
+        if near is None:
+            active = platform.current.active_screen_geometry()
+            near = None if active is None else QRectF(active)
+        screen = screen_for(near, self._screens.geometries())
+        return None if screen is None else usable_area_for(screen)
+
+    def _is_filming(self) -> bool:
+        """Whether a card would end up in a recording or a scrolling
+        screenshot, or has nobody to show it to because snipux is quitting.
+        One being stopped is over: that is when its card goes up."""
+        state = self.recording.state
+        filming = state.active is not None and not state.stopping
+        return (
+            filming or state.starting or state.armed is not None
+            or state.save_before_quitting or self.scrolling.is_running
+        )
+
     def _busy_with_a_recording(self) -> str | None:
         """Why snipux cannot be replaced by a new version just now."""
         if self.recording.state.is_running:
-            return "A recording is running."
+            return tr("A recording is running.")
         if self.scrolling.is_running:
-            return "A scrolling screenshot is being taken."
+            return tr("A scrolling screenshot is being taken.")
         if self.steps.is_running:
-            return "Steps are being recorded."
+            return tr("Steps are being recorded.")
         if self.recording.is_converting or self.editors.is_exporting:
-            return "A recording is still being exported."
+            return tr("A recording is still being exported.")
         return None
 
     def _ordinary_windows(self) -> list[QWidget]:
-        windows = (self.settings.dialog, self.editors.window, *self.steps.windows)
+        windows = (
+            self.settings.dialog, self.editors.window, self.tour.window, *self.steps.windows
+        )
         return [window for window in windows if window is not None]
 
     def _is_on_screen(self) -> bool:
         more = (self.overlay.window, self.recording.bar.widget)
         windows = [*self._ordinary_windows(), *(w for w in more if w is not None)]
-        return any(window.isVisible() for window in windows)
+        return self.drawing.is_open or any(window.isVisible() for window in windows)

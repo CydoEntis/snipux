@@ -15,11 +15,12 @@ gives.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, QSize, Qt, pyqtSignal
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QColorDialog, QHBoxLayout, QVBoxLayout, QWidget
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QColorDialog, QHBoxLayout, QVBoxLayout, QWidget
 
 from snipux import design
+from snipux.i18n import tr
 from snipux.marks import ToolStyle, ToolStyles
 from snipux.toolbar import BarChrome
 
@@ -46,9 +47,9 @@ class StylePopover(BarChrome):
     given, and `styleChanged` names the tool it changed.
     """
 
-    styleChanged = pyqtSignal(str)
+    styleChanged = Signal(str)
     # Shown or hidden -- the style dot reads as pressed while it is open.
-    openChanged = pyqtSignal(bool)
+    openChanged = Signal(bool)
 
     SECTIONS = ("color", "fill", "dash", "snap", "strength", "size")
 
@@ -87,7 +88,8 @@ class StylePopover(BarChrome):
         colours.setContentsMargins(0, 0, 0, 0)
         colours.setSpacing(design.tokens.BarMetric.SWATCH_GAP)
         self._swatch_buttons: dict[str, _SwatchButton] = {}
-        for index, (name, hex_colour) in enumerate(design.tokens.INK_SWATCHES):
+        # SETTINGS_SWATCHES, so the yellow tools start with has one to ring.
+        for index, (name, hex_colour) in enumerate(design.tokens.SETTINGS_SWATCHES):
             button = _SwatchButton(name, hex_colour, str(index + 1), self._colour_row)
             button.clicked.connect(lambda checked=False, c=hex_colour: self._apply(colour=c))
             self._swatch_buttons[hex_colour] = button
@@ -108,7 +110,7 @@ class StylePopover(BarChrome):
         self._dash_button = self._build_cycle_button("dash")
         self._snap_button = self._build_cycle_button("snap")
         self._strength_slider = style_slider(tokens.STRENGTH_RANGE, row)
-        self._strength_slider.setToolTip(f"Redaction strength — {STEP_KEYS}")
+        self._strength_slider.setToolTip(tr("Redaction strength — {keys}", keys=STEP_KEYS))
         self._strength_slider.valueChanged.connect(lambda value: self._apply(strength=value))
         self._strength_readout = style_readout(metric.READOUT_W_STRENGTH, row)
         self._size_slider = style_slider(tokens.STROKE_RANGE, row)
@@ -190,7 +192,7 @@ class StylePopover(BarChrome):
             slider.blockSignals(blocked)
         self._strength_readout.setText(str(style.strength))
         self._size_readout.setText(f"{style.size}px")
-        size_name = "Text size" if self._tool == "text" else "Stroke"
+        size_name = tr("Text size") if self._tool == "text" else tr("Stroke")
         self._size_slider.setToolTip(f"{size_name} — {STEP_KEYS}")
 
     def _fit_height(self) -> None:
@@ -225,7 +227,7 @@ class StylePopover(BarChrome):
         # than raising or returning None, so isValid() is the "did the user
         # choose something" check.
         colour = QColorDialog.getColor(
-            QColor(self._styles.of(self._tool).colour), self, "Custom Colour"
+            QColor(self._styles.of(self._tool).colour), self, tr("Custom colour")
         )
         if colour.isValid():
             self._apply(colour=colour.name())
@@ -233,7 +235,7 @@ class StylePopover(BarChrome):
     def handle_key(self, key: int) -> bool:
         """Apply a style key to the tool, and say whether it did anything.
 
-        1-7 pick a swatch, [ and ] step the stroke -- or a redaction's
+        1-8 pick a swatch, [ and ] step the stroke -- or a redaction's
         strength, the one slider it has -- and D cycles the line style. A
         key the tool has no section for does nothing, and is left for
         whatever else wants it.
@@ -242,7 +244,7 @@ class StylePopover(BarChrome):
         if key in SWATCH_KEY_CODES:
             if "color" not in sections:
                 return False
-            _name, hex_colour = design.tokens.INK_SWATCHES[SWATCH_KEY_CODES[key]]
+            _name, hex_colour = design.tokens.SETTINGS_SWATCHES[SWATCH_KEY_CODES[key]]
             self._apply(colour=hex_colour)
             return True
         if key in STEP_KEY_CODES:

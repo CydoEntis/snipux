@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QImage, QPainter
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPainterPath, QTransform
 
 from snipux.capture import Frame
 
@@ -113,6 +113,7 @@ def render_selection(
     shapes: list[Shape],
     selection: QRectF,
     watermark: Watermark | None = None,
+    outline: QPainterPath | None = None,
 ) -> QImage:
     """Export the annotated selection as a flattened `QImage`.
 
@@ -144,4 +145,39 @@ def render_selection(
         painter = QPainter(result)
         watermark.paint(painter, QRectF(result.rect()), length_scale)
         painter.end()
+    if outline is not None:
+        result = _mask_outside(result, _outline_in_crop(outline, to_cropped_pixel))
+    return result
+
+
+def _outline_in_crop(outline: QPainterPath, to_cropped_pixel) -> QPainterPath:
+    """`outline` moved and scaled as `to_cropped_pixel` moves a point. The
+    map is affine, so three points fix it."""
+    origin = to_cropped_pixel(QPointF(0, 0))
+    across = to_cropped_pixel(QPointF(1, 0)) - origin
+    down = to_cropped_pixel(QPointF(0, 1)) - origin
+    transform = QTransform(
+        across.x(), across.y(), down.x(), down.y(), origin.x(), origin.y()
+    )
+    return transform.map(outline)
+
+
+def _mask_outside(image: QImage, path: QPainterPath) -> QImage:
+    """A copy of `image` with every pixel outside `path` transparent. The
+    mask is composited with DestinationIn, which zeroes the whole image
+    outside it; filling the path onto `image` would only touch its own
+    pixels."""
+    result = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    mask = QImage(result.size(), QImage.Format.Format_ARGB32_Premultiplied)
+    mask.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(mask)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(0, 0, 0))
+    painter.drawPath(path)
+    painter.end()
+    painter = QPainter(result)
+    painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+    painter.drawImage(0, 0, mask)
+    painter.end()
     return result

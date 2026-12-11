@@ -49,11 +49,14 @@ import tempfile
 import time
 from dataclasses import dataclass
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QImage
 
 from snipux import hostenv
+from snipux.i18n import tr
 from snipux.sensitive import RecognitionFailed, RecognizedWord
+
+from . import packages
 
 BINARY = "tesseract"
 
@@ -121,40 +124,23 @@ def available() -> bool:
     return find_binary() is not None
 
 
-_UNPROBED = object()
-_manager: "str | None | object" = _UNPROBED
-
-
-def _package_manager() -> str | None:
-    """Which of the package managers we can name a command for is here.
-
-    Looked up once per process: the greyed switch asks for its reason every
-    time the overlay opens, and a distribution does not change under a
-    running snipux the way an installed tesseract can.
-    """
-    global _manager
-    if _manager is _UNPROBED:
-        _manager = next(
-            (name for name in ("pacman", "apt", "dnf") if shutil.which(name)), None
-        )
-    return _manager
-
-
 def reset() -> None:
     """Forget which package manager was found. For tests."""
-    global _manager
-    _manager = _UNPROBED
+    packages.reset()
 
 
 def install_hint() -> str:
     """What to say on the greyed switch when there is no tesseract: the
     command that installs it on this distribution, when it is one we know.
     """
-    return {
-        "pacman": "Needs tesseract: sudo pacman -S tesseract tesseract-data-eng",
-        "apt": "Needs tesseract: sudo apt install tesseract-ocr",
-        "dnf": "Needs tesseract: sudo dnf install tesseract",
-    }.get(_package_manager(), "Needs tesseract (with its English data) installed")
+    command = {
+        "pacman": "sudo pacman -S tesseract tesseract-data-eng",
+        "apt": "sudo apt install tesseract-ocr",
+        "dnf": "sudo dnf install tesseract",
+    }.get(packages.manager())
+    if command is None:
+        return tr("Needs tesseract (with its English data) installed")
+    return tr("Needs tesseract: {command}", command=command)
 
 
 def _language_hint() -> str:
@@ -162,7 +148,7 @@ def _language_hint() -> str:
         "pacman": " (sudo pacman -S tesseract-data-eng)",
         "apt": " (sudo apt install tesseract-ocr-eng)",
         "dnf": " (sudo dnf install tesseract-langpack-eng)",
-    }.get(_package_manager(), "")
+    }.get(packages.manager(), "")
 
 
 # Page, block, paragraph and line; and a word's order in it, box and text.
@@ -210,7 +196,7 @@ def recognize(
         return []
     binary = find_binary()
     if binary is None:
-        raise RecognitionFailed("tesseract is not installed")
+        raise RecognitionFailed(tr("tesseract is not installed"))
 
     run = runner if runner is not None else _run
     deadline = time.monotonic() + timeout
@@ -218,7 +204,7 @@ def recognize(
         languages = _languages_to_read(_installed_languages(binary, run, timeout))
         if not languages:
             raise RecognitionFailed(
-                "tesseract has no language data installed" + _language_hint()
+                tr("tesseract has no language data installed") + _language_hint()
             )
 
         scale = _scale_for(image.width(), image.height())
@@ -228,11 +214,11 @@ def recognize(
         )
         results = _read(sent, bands, binary, languages, run, deadline)
     except subprocess.TimeoutExpired as exc:
-        raise RecognitionFailed(
-            f"text recognition took longer than {timeout:g} seconds"
-        ) from exc
+        took = tr("text recognition took longer than {seconds} seconds", seconds=f"{timeout:g}")
+        raise RecognitionFailed(took) from exc
     except (OSError, subprocess.SubprocessError) as exc:
-        raise RecognitionFailed(f"text recognition could not start ({exc})") from exc
+        failed = tr("text recognition could not start ({problem})", problem=exc)
+        raise RecognitionFailed(failed) from exc
     return _in_reading_order(bands, results, scale)
 
 
@@ -279,7 +265,7 @@ def _write_bands(sent: QImage, bands: list[_Band], directory: str) -> list[str]:
         # costs more than writing the pixels out.
         if not piece.save(path, "BMP"):
             raise RecognitionFailed(
-                "the snip could not be written out for text recognition"
+                tr("the snip could not be written out for text recognition")
             )
         paths.append(path)
     return paths
@@ -291,10 +277,14 @@ def _in_reading_order(
     lines: list[tuple[float, float, list[RecognizedWord]]] = []
     for band, (code, stdout) in zip(bands, results):
         if code != 0:
-            raise RecognitionFailed(f"text recognition failed (tesseract exit code {code})")
+            raise _exited(code)
         lines.extend(_parse(stdout, band, scale))
     lines.sort(key=lambda line: (line[0], line[1]))
     return [words for _top, _left, words in lines]
+
+
+def _exited(code: int) -> RecognitionFailed:
+    return RecognitionFailed(tr("text recognition failed (tesseract exit code {code})", code=code))
 
 
 def _installed_languages(binary: str, run, timeout: float) -> list[str]:
@@ -303,7 +293,7 @@ def _installed_languages(binary: str, run, timeout: float) -> list[str]:
     installed while snipux is running should count on the next snip."""
     [(code, stdout)] = run([[binary, "--list-langs"]], timeout)
     if code != 0:
-        raise RecognitionFailed(f"text recognition failed (tesseract exit code {code})")
+        raise _exited(code)
     names = []
     # The first line is a heading: `List of available languages in "..." (2):`
     for raw in stdout.decode("utf-8", errors="replace").splitlines()[1:]:

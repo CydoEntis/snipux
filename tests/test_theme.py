@@ -6,8 +6,8 @@ import subprocess
 from types import SimpleNamespace
 
 import pytest
-from PyQt6.QtGui import QColor
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app import looks
@@ -78,8 +78,7 @@ class TestTheSetting:
         assert setup_desktop.load_accent(tmp_path) == "green"
         window = SettingsWindow(config_dir=tmp_path)
 
-        window.tray_pane.accent._choose("violet")
-        window._save()
+        window.pages["general"].save("accent", "violet")
 
         assert setup_desktop.load_accent(tmp_path) == "violet"
 

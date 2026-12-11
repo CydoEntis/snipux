@@ -1,6 +1,6 @@
 import pytest
-from PyQt6.QtGui import QImage
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtGui import QImage
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FailingCaptureBackend,

@@ -11,11 +11,13 @@ import tempfile
 import time
 from pathlib import Path
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
+
+from snipux.i18n import tr
 
 from .backend import RecordingBackend
 from .mp4 import mp4_is_finalised
-from .options import AUDIO_MIC, AUDIO_SYSTEM
+from .options import AUDIO_BOTH, AUDIO_MIC, AUDIO_SYSTEM
 
 
 def _linux_install_hint(package: str) -> str:
@@ -26,7 +28,7 @@ def _linux_install_hint(package: str) -> str:
         return f"sudo apt install {package}"
     if shutil.which("dnf"):
         return f"sudo dnf install {package}"
-    return f"install the {package} package"
+    return tr("install the {package} package", package=package)
 
 
 # gpu-screen-recorder's pause/resume toggle. Looked up rather than named:
@@ -52,6 +54,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
     # than a still frame held across it. Measured on Omarchy: 2s recorded,
     # 2s paused, 2s recorded came back as a 3.6s video.
     can_pause = True
+    mixes_sound = True
 
     def __init__(
         self,
@@ -83,10 +86,9 @@ class GpuScreenRecorderBackend(RecordingBackend):
         if os.environ.get("XDG_SESSION_TYPE", "").lower() != "wayland":
             return "not a Wayland session"
         if self._which("gpu-screen-recorder") is None:
-            return (
-                "gpu-screen-recorder not found; install it with `"
-                + _linux_install_hint("gpu-screen-recorder")
-                + "`"
+            return tr(
+                "gpu-screen-recorder not found; install it with `{command}`",
+                command=_linux_install_hint("gpu-screen-recorder"),
             )
         return None
 
@@ -165,10 +167,21 @@ class GpuScreenRecorderBackend(RecordingBackend):
             "-fallback-cpu-encoding", "yes",
             "-cursor", "yes" if self.options.draw_cursor else "no",
         ]
-        if self.audio_source in (AUDIO_SYSTEM, AUDIO_MIC):
-            device = "default_output" if self.audio_source == AUDIO_SYSTEM else "default_input"
-            command += ["-a", device, "-ac", "aac"]
+        devices = self._audio_devices()
+        if devices:
+            command += ["-a", devices, "-ac", "aac"]
         return [*command, "-o", path]
+
+    def _audio_devices(self) -> str:
+        """What `-a` takes, or "" for silence. Devices joined by "|" are
+        mixed into one track."""
+        system = "default_output"
+        microphone = self.options.microphone or "default_input"
+        return {
+            AUDIO_SYSTEM: system,
+            AUDIO_MIC: microphone,
+            AUDIO_BOTH: f"{system}|{microphone}",
+        }.get(self.audio_source, "")
 
     def _wait_for_file(self, process, path: str, stderr) -> bool:
         """Whether the recorder's file appeared within five seconds; raises
@@ -264,8 +277,10 @@ class GpuScreenRecorderBackend(RecordingBackend):
             # file there is not one: reporting it as saved handed the
             # user a video nothing opens.
             raise RuntimeError(
-                "gpu-screen-recorder stopped by itself before the recording "
-                "was finished, so the video is incomplete"
+                tr(
+                    "gpu-screen-recorder stopped by itself before the recording "
+                    "was finished, so the video is incomplete"
+                )
                 + self._said(stderr)
             )
         process.send_signal(signal.SIGINT)
@@ -275,19 +290,19 @@ class GpuScreenRecorderBackend(RecordingBackend):
             process.kill()
             process.wait()
             raise RuntimeError(
-                "gpu-screen-recorder did not stop cleanly; the video may be incomplete"
+                tr("gpu-screen-recorder did not stop cleanly; the video may be incomplete")
             )
         # Both, because neither is enough: what it exits with after
         # SIGINT is not documented, and an unfinished file it was happy
         # with is not something to second-guess.
         if code != 0 and path is not None and not mp4_is_finalised(path):
             raise RuntimeError(
-                f"gpu-screen-recorder failed ({code}) while finishing the video"
+                tr("gpu-screen-recorder failed ({code}) while finishing the video", code=code)
                 + self._said(stderr)
             )
         if path is None or not Path(path).is_file() or Path(path).stat().st_size == 0:
             raise RuntimeError(
-                "gpu-screen-recorder produced no playable output" + self._said(stderr)
+                tr("gpu-screen-recorder produced no playable output") + self._said(stderr)
             )
 
     def discard(self) -> None:

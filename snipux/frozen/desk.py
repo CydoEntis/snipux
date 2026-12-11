@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from PyQt6.QtCore import QObject, QRectF, pyqtSignal
+from PySide6.QtCore import QObject, QRectF, Signal
 
 from snipux.capture import Frame
 from snipux.overlay import monitors
@@ -14,7 +14,7 @@ from .window import FrozenWindow
 
 
 class FrozenDesk(QObject):
-    closed = pyqtSignal()
+    closed = Signal()
 
     def __init__(
         self,

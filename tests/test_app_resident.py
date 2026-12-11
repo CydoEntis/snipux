@@ -3,8 +3,8 @@ import sys
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QCoreApplication, QEvent, QObject, QRectF
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRectF
+from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
     FakeCaptureBackend,
@@ -33,11 +33,11 @@ from snipux.platform.windows import HotkeyEventFilter
 
 
 class TestCrashLog:
-    """PyQt6 aborts the process when an exception escapes a Python override
-    of a Qt virtual, unless `sys.excepthook` has been replaced -- which is
-    how one missing provider method made Window mode kill snipux outright.
-    These pin that the crash log keeps the process alive, leaves something
-    a user can find, and cannot flood the disk doing it.
+    """An exception escaping a Python override of a Qt virtual reaches
+    `sys.excepthook` from the event loop -- which is how one missing provider
+    method made Window mode fail with nothing to show for it. These pin that
+    the crash log keeps the process alive, leaves something a user can find,
+    and cannot flood the disk doing it.
     """
 
     @staticmethod
@@ -57,9 +57,12 @@ class TestCrashLog:
             def event(self, event):
                 raise RuntimeError("raised inside a Qt handler")
 
-        # Getting past this line is half the test: under the default hook
-        # PyQt6 calls qFatal() here and the whole run aborts.
-        QCoreApplication.sendEvent(Exploding(), QEvent(QEvent.Type.User))
+        # Posted, not sent: sent from Python, PySide6 raises the error back
+        # into the caller; from the event loop, where a handler really runs,
+        # it goes to `sys.excepthook` and the loop carries on.
+        exploding = Exploding()
+        QCoreApplication.postEvent(exploding, QEvent(QEvent.Type.User))
+        QCoreApplication.processEvents()
 
         text = log.read_text()
         assert "RuntimeError: raised inside a Qt handler" in text
@@ -188,7 +191,7 @@ class TestRunResidentApp:
     every test that runs after this one instead of failing this one.
     """
 
-    def test_forwards_request_without_starting_a_second_instance(self, monkeypatch):
+    def test_a_second_launch_asks_for_settings_not_a_snip(self, monkeypatch):
         # Proves the forwarding branch never reaches app.exec(): if it did
         # -- e.g. the try_claim() check inverted, or AppController built
         # regardless of the result -- this raises instead of silently
@@ -205,7 +208,8 @@ class TestRunResidentApp:
         result = run_resident_app(registry=BackendRegistry(), transport=transport)
 
         assert result == 0
-        assert state["forwarded_requests"] == 1
+        assert state["forwarded_settings_requests"] == 1
+        assert state["forwarded_requests"] == 0  # opening the app is not a snip
         # Nothing ever registered a listener: no AppController was built.
         assert state["primary_on_request"] is None
 
@@ -654,7 +658,7 @@ class TestRunFirstLaunchSetup:
         monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -673,7 +677,7 @@ class TestRunFirstLaunchSetup:
         monkeypatch.setattr(setup_desktop, "save_integration_target", targets.append)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -697,7 +701,7 @@ class TestRunFirstLaunchSetup:
         monkeypatch.setattr(platform.current, "install_desktop_integration", install)
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         said = []
-        monkeypatch.setattr(controller.notices, "say", said.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
 
         controller.run_first_launch_setup()
 
@@ -834,7 +838,7 @@ class TestRunFirstLaunchSetup:
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
         report_calls = []
-        monkeypatch.setattr(controller.notices, "say", report_calls.append)
+        monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: report_calls.append(text))
 
         controller.run_first_launch_setup()
 
@@ -1020,7 +1024,7 @@ class TestQApplicationLifetime:
     def test_the_qapplication_is_held_beyond_the_callers_scope(self):
         # The original bug was subtler than the ordering: _ensure_qapplication
         # built one and returned it, run_resident_app discarded the return
-        # value, and PyQt collected it before try_claim() ran -- the same
+        # value, and PySide6 collected it before try_claim() ran -- the same
         # foot-gun this file documents for parentless widgets.
         returned = ensure_qapplication()
 

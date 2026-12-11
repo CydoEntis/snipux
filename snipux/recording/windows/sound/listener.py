@@ -55,9 +55,13 @@ class Listener:
         threading.Thread(target=self._run, name="snipux-sound", daemon=True).start()
 
     def stop(self, wait_seconds: float) -> None:
-        """Have it read what is left and finish, waiting no longer than that."""
+        """Have it read what is left and finish, waiting no longer than that.
+        Nothing it reads later is written."""
         self._stopping.set()
         self._stopped.wait(wait_seconds)
+        # Let go of `write` on this thread: it is a Qt object's, and one whose
+        # last reference a thread drops is destroyed on that thread.
+        self._write = _written_nowhere
 
     def deaf_for(self) -> float:
         """Seconds there has been no output to listen to."""
@@ -132,3 +136,7 @@ class Listener:
         source, self._source = self._source, None
         if source is not None:
             source.close()
+
+
+def _written_nowhere(_chunks: list[Chunk]) -> None:
+    pass

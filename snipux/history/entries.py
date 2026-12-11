@@ -6,9 +6,11 @@ import datetime
 from pathlib import Path
 from typing import Union
 
-from PyQt6.QtGui import QImage, QImageReader
+from PySide6.QtCore import QLocale
+from PySide6.QtGui import QImage, QImageReader
 
 from .. import output
+from ..i18n import language, tr
 from .thumbnails import VIDEO_SUFFIXES, saved_thumbnail
 
 Entry = Union[output.CopiedItem, Path]
@@ -17,8 +19,30 @@ Entry = Union[output.CopiedItem, Path]
 def newest_first(copied: list[output.CopiedItem], saved: list[Path]) -> list[Entry]:
     """Both lists as one, newest first. A saved file that was also copied is
     there once, as the file."""
-    copies = [item for item in copied if item.kind != "file" or item.value not in saved]
+    copies = [
+        item for item in copied
+        if item.saved_as not in saved and (item.kind != "file" or item.value not in saved)
+    ]
     return sorted([*copies, *saved], key=taken_at, reverse=True)
+
+
+# How many are kept, pinned ones aside.
+RECENT_MOST = 100
+
+
+def everything(
+    copied: list[output.CopiedItem], saved: list[Path], pinned: list[Entry]
+) -> list[Entry]:
+    """The newest `RECENT_MOST`, and every pinned one however old, newest
+    first."""
+    files = [entry for entry in pinned if isinstance(entry, Path)]
+    listed = newest_first(copied, [*saved, *(path for path in files if path not in saved)])
+    recent = [entry for entry in listed if entry not in files][:RECENT_MOST]
+    others = [entry for entry in pinned if entry not in files]
+    return sorted(
+        [*recent, *(entry for entry in listed if entry in files), *others],
+        key=taken_at, reverse=True,
+    )
 
 
 def taken_at(entry: Entry) -> datetime.datetime:
@@ -52,7 +76,24 @@ def thumbnail_of(entry: Entry) -> QImage | None:
     path = file_of(entry)
     if path is not None:
         return saved_thumbnail(path)
-    return None if text_of(entry) is not None else entry.value
+    if text_of(entry) is not None:
+        return None
+    # A pinned picture is on disk, and a small copy of it will do.
+    stored = getattr(entry, "stored", None)
+    return entry.value if stored is None else saved_thumbnail(stored)
+
+
+def size_of(entry: Entry) -> tuple[int, int] | None:
+    """Width and height in the picture's own pixels, without decoding it."""
+    path = file_of(entry)
+    if path is not None:
+        size = QImageReader(str(path)).size()
+        return (size.width(), size.height()) if size.isValid() else None
+    if text_of(entry) is not None:
+        return None
+    if getattr(entry, "stored", None) is not None:
+        return entry.size
+    return entry.value.width(), entry.value.height()
 
 
 def picture_of(entry: Entry) -> QImage | None:
@@ -71,16 +112,18 @@ def name_of(entry: Entry) -> str:
     if path is not None:
         return path.name
     if text_of(entry) is not None:
-        return "Copied text"
-    return f"Copied picture, {entry.value.width()} × {entry.value.height()}"
-
-
-def caption_of(entry: Entry) -> str:
-    kept = "Saved" if isinstance(entry, Path) else "Copied"
-    return f"{kept}  ·  {when(taken_at(entry))}"
+        return tr("Copied text")
+    width, height = size_of(entry)
+    return tr("Copied picture, {width} × {height}", width=width, height=height)
 
 
 def when(moment: datetime.datetime) -> str:
     if moment.date() == datetime.date.today():
         return moment.strftime("%H:%M")
-    return moment.strftime("%b %d, %H:%M")
+    # The month's name from Qt, in the language in use: strftime's is the C
+    # locale's, English whatever snipux speaks.
+    month = QLocale(language()).monthName(moment.month, QLocale.FormatType.ShortFormat)
+    return tr(
+        "{month} {day}, {time}",
+        month=month, day=f"{moment.day:02d}", time=moment.strftime("%H:%M"),
+    )

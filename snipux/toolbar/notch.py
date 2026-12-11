@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter, QPainterPath
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor, QPainter, QPainterPath
+from PySide6.QtWidgets import QWidget
 
 from snipux import design
 
@@ -26,7 +26,7 @@ class _Notch(QWidget):
     the glyph still reaches the slot.
     """
 
-    clicked = pyqtSignal()
+    clicked = Signal()
 
     def __init__(self, tooltip: str, parent: QWidget):
         super().__init__(parent)

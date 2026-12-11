@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QPointF, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QImage, QMouseEvent, QPainter
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QImage, QMouseEvent, QPainter
+from PySide6.QtWidgets import QWidget
 
 from .. import shapes
 from ..design import tokens
@@ -23,11 +23,11 @@ class InkCanvas(QWidget):
     (`paint_document`).
     """
 
-    marksChanged = pyqtSignal()
+    marksChanged = Signal()
     # Which mark is selected, or that none is: `selected` says.
-    selectionChanged = pyqtSignal()
+    selectionChanged = Signal()
     # The eyedropper's: the colour of the pixel clicked, as "#rrggbb".
-    colourPicked = pyqtSignal(str)
+    colourPicked = Signal(str)
 
     # Screen pixels of aim the eraser and a click on a mark forgive,
     # converted to document pixels against the live zoom.
@@ -198,7 +198,9 @@ class InkCanvas(QWidget):
         elif self.selection.is_held():
             self.selection.drag_to(position)
         else:
-            self.drawing.move(position)
+            self.drawing.move(
+                position, bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+            )
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
         self.end_drag()

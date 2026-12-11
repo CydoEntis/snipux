@@ -6,11 +6,12 @@ from __future__ import annotations
 import math
 from typing import TYPE_CHECKING
 
-from PyQt6.QtCore import QPoint, QPointF
-from PyQt6.QtGui import QColor
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QColor, QGuiApplication
 
 from .. import shapes
 from ..marks import begin_stroke, extend_stroke, snap_to_text
+from ..overlay.loupe import rgb_of
 
 if TYPE_CHECKING:
     from .canvas import InkCanvas
@@ -62,7 +63,9 @@ class Drawing:
         # Floored: a press just off the left edge is not its first column.
         pixel = QPoint(math.floor(position.x()), math.floor(position.y()))
         if document.rect().contains(pixel):
-            self._canvas.colourPicked.emit(document.pixelColor(pixel).name())
+            colour = document.pixelColor(pixel)
+            shift = QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
+            self._canvas.colourPicked.emit(rgb_of(colour) if shift else colour.name())
 
     def _add_step(self, position: QPointF) -> None:
         # Click only, no drag -- the same rule the overlay applies.
@@ -88,17 +91,18 @@ class Drawing:
             blur_strength=style.strength,
             fill=style.fill,
             dash=style.dash,
+            stamp=style.stamp,
         )
         self._canvas.update()
 
     # -- move ------------------------------------------------------------
 
-    def move(self, position: QPointF) -> None:
+    def move(self, position: QPointF, constrain: bool = False) -> None:
         """A move with the button held, to `position` in the document."""
         if self._erasing:
             self._erase_at(position)
         elif self.stroke is not None:
-            extend_stroke(self.stroke, position)
+            extend_stroke(self.stroke, position, constrain=constrain)
             self._canvas.update()
 
     def _erase_at(self, position: QPointF) -> None:

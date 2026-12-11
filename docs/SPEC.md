@@ -14,7 +14,7 @@
 
 ## What this is
 
-A Windows Snipping Tool workalike for Linux, written in Python with PyQt6.
+A Windows Snipping Tool workalike for Linux, written in Python with PySide6.
 
 The user runs Ubuntu at work and previously had the Windows Snipping Tool. The
 three things they lost, in their words, are: snip an area, snip the full screen,
@@ -161,7 +161,7 @@ verifiable in an Ubuntu VM.
 
 ## Dependencies
 
-PyQt6, jeepney, pytest. Adding a fourth is a decision to raise in the ticket.
+PySide6, jeepney, pytest. Adding a fourth is a decision to raise in the ticket.
 Specifically no numpy, no Pillow, no OpenCV — Qt already does image work, and a
 screenshot tool that pulls in a numerical stack has made a bad trade.
 

@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF
+from PySide6.QtCore import QPointF, QRectF
 
 from snipux import design
-from snipux.shapes import Highlighter, Shape, Spotlight, StepMarker, Text
+from snipux.shapes import Callout, Highlighter, Shape, Spotlight, StepMarker, Text
 
 
 def mark_bounds(shape: Shape) -> QRectF | None:
@@ -22,6 +22,10 @@ def mark_bounds(shape: Shape) -> QRectF | None:
         return None
     if isinstance(shape, Text):
         return QRectF(shape.chip_rect())
+    if isinstance(shape, Callout):
+        # Its body opens beside the drag, not inside it.
+        ring = design.tokens.Metric.TEXT_LABEL_RING_W
+        return shape.outline().boundingRect().adjusted(-ring, -ring, ring, ring)
     reach = shape.stroke_width
     if hasattr(shape, "points"):
         xs = [point.x() for point in shape.points]

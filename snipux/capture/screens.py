@@ -6,8 +6,8 @@ same virtual desktop and a test replaces it once.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QRectF
+from PySide6.QtGui import QGuiApplication
 
 
 def all_screens() -> list:

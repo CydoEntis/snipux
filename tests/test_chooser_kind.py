@@ -3,7 +3,7 @@
 UI and state only -- nothing here calls into `recording` or a platform.
 What needs a hosting `OverlayWindow` -- presses kept off the frame, placement
 against real monitors, the collapse once a selection exists -- is in
-test_overlay.py. The test_chooser_*.py files build `Chooser(parent=None)`
+test_overlay_choosing.py. The test_chooser_*.py files build `Chooser(parent=None)`
 directly.
 """
 
@@ -12,7 +12,7 @@ from __future__ import annotations
 import pytest
 
 from snipux.chooser import Chooser
-from snipux.chooser.destinations import AFTER_ROWS, RECORD_AFTER_ROWS
+from snipux.chooser.destinations import is_destination
 from snipux.design import tokens
 from tests.chooser_support import click
 # Fixtures: pytest finds them by name in the module that uses them.
@@ -24,8 +24,8 @@ class TestTheKindDefaultsToStills:
         chooser = Chooser(parent=None)
 
         assert chooser.kind == "stills"
-        assert chooser.row.stills.is_active()
-        assert not chooser.row.record.is_active()
+        assert chooser.row.stills.is_on
+        assert not chooser.row.record.is_on
 
 
 class TestPickingTheKind:
@@ -67,8 +67,8 @@ class TestPickingTheKind:
         click(chooser.row.record)
 
         assert chooser.kind == "record"
-        assert chooser.row.record.is_active()
-        assert not chooser.row.stills.is_active()
+        assert chooser.row.record.is_on
+        assert not chooser.row.stills.is_on
 
     def test_clicking_stills_picks_stills(self):
         chooser = Chooser(parent=None)
@@ -190,15 +190,16 @@ class TestDelayChangedSignal:
         assert chooser.delay == tokens.DELAY_DEFAULT
         assert emitted == []
 
-    def test_clicking_the_flag_cycles_every_delay_and_back_to_none(self):
+    def test_the_record_side_reports_no_delay_and_stills_gets_it_back(self):
         chooser = Chooser(parent=None)
+        chooser.set_delay("5s")
         emitted = []
         chooser.delayChanged.connect(emitted.append)
 
-        for _ in tokens.DELAYS:
-            click(chooser.row.delay_flag)
+        chooser.set_kind("record")
+        chooser.set_kind("stills")
 
-        assert emitted == tokens.DELAYS[1:] + [tokens.DELAYS[0]]
+        assert emitted == [tokens.DELAY_DEFAULT, "5s"]
 
 
 class TestSwitchingToRecordSnapsAnUnavailableMode:
@@ -309,37 +310,10 @@ class TestFlippingKindDoesNotLeakTheDestination:
 
 
 class TestTheDestinationVocabularies:
-    def test_stills_offers_instant_edit_save_and_review(self):
-        assert [value for value, *_rest in AFTER_ROWS] == ["instant", "edit", "save", "review"]
+    @pytest.mark.parametrize("after", [value for value, *_ in tokens.AFTER_CAPTURE])
+    def test_every_stored_stills_value_is_a_destination(self, after):
+        assert is_destination("stills", after)
 
-    def test_record_offers_copy_save_open_and_gif(self):
-        assert [value for value, *_rest in RECORD_AFTER_ROWS] == [
-            "instant", "save", "open", "gif",
-        ]
-
-    def test_the_two_lists_agree_on_what_the_shared_ids_mean(self):
-        stills = {value for value, *_rest in AFTER_ROWS}
-        record = {value for value, *_rest in RECORD_AFTER_ROWS}
-
-        assert stills & record == {"instant", "save"}
-
-    def test_stills_ids_still_round_trip_through_storage(self):
-        # `load_after_capture` validates against `tokens.AFTER_CAPTURE`, so
-        # a destination the row offers but storage rejects would fall back to
-        # the default the moment it was read back.
-        from snipux import setup_desktop
-
-        for identifier, *_rest in AFTER_ROWS:
-            setup_desktop.save_after_capture(identifier)
-            assert setup_desktop.load_after_capture() == identifier
-
-    def test_the_notes_cover_exactly_the_stills_destinations(self):
-        # Two surfaces, two lengths of prose, one list of destinations.
-        assert set(tokens.CHOOSER_AFTER_NOTE) == {
-            value for value, _label, _description in tokens.AFTER_CAPTURE
-        }
-
-    def test_the_notes_cover_exactly_the_record_destinations(self):
-        assert set(tokens.CHOOSER_RECORD_AFTER_NOTE) == {
-            value for value, _label, _description in tokens.RECORDING_AFTER
-        }
+    @pytest.mark.parametrize("after", [value for value, *_ in tokens.RECORDING_AFTER])
+    def test_every_stored_record_value_is_a_destination(self, after):
+        assert is_destination("record", after)

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF
-from PyQt6.QtGui import QGuiApplication, QImage
-from PyQt6.QtMultimedia import QVideoFrame, QVideoFrameFormat
+from PySide6.QtCore import QRect, QRectF
+from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtMultimedia import QVideoFrame, QVideoFrameFormat
 
 
 def rect_to_screen_pixels(rect: QRectF, screen_geometry: QRectF, ratio: float) -> QRect:
@@ -168,9 +168,9 @@ def _copy_rows(
     src_stride = frame.bytesPerLine(0)
     dst_stride = out_frame.bytesPerLine(0)
     src_bits = frame.bits(0)
-    src_bits.setsize(src_stride * frame.height())
+    src_bits = src_bits[:src_stride * frame.height()]
     dst_bits = out_frame.bits(0)
-    dst_bits.setsize(dst_stride * pixel_rect.height())
+    dst_bits = dst_bits[:dst_stride * pixel_rect.height()]
 
     left_offset = pixel_rect.left() * pixel_bytes
     for row in range(pixel_rect.height()):

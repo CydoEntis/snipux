@@ -7,8 +7,8 @@ the UI thread, and grabbing too where the backend allows it.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QObject, QTimer, pyqtSignal
-from PyQt6.QtGui import QImage
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtGui import QImage
 
 from snipux import log
 from snipux.worker import Worker
@@ -25,11 +25,11 @@ _MAX_FAILURES = 5
 
 class ScrollWatch(QObject):
     # What the last frame did, and how many regions tall the picture is.
-    progressed = pyqtSignal(object, float)
+    progressed = Signal(object, float)
     # Grabbing stopped working. The picture so far is still there to finish.
-    failed = pyqtSignal(str)
+    failed = Signal(str)
     # The picture, or a null image where there was none.
-    finished = pyqtSignal(QImage)
+    finished = Signal(QImage)
 
     def __init__(self, grabber: RegionGrabber, parent: QObject | None = None):
         # Here: a process that never takes one has no use for it.

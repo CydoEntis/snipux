@@ -1,15 +1,14 @@
 """The selection: its frame, its handles and the drags that make it."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QLineEdit
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QLineEdit
 
 import snipux.output as output_module
-from snipux.design import color as design_color
 from snipux.design import tokens
-from snipux.overlay import OverlayWindow, selectionframe
+from snipux.overlay import OverlayWindow, selectionframe, selectionpainting
 from snipux.overlay.selectionframe import Handle, HANDLE_CURSORS
 
 from conftest import skip_on_windows
@@ -24,66 +23,72 @@ from overlay_support import (
 
 
 class TestSelectionStroke:
-    """SNX-32: the two coincident 1px strokes -- solid white under an
-    animated dashed dark one -- that make the marching ants.
-    """
+    """SNX-32: the dashed white edge, whose dashes march."""
 
-    def test_uses_the_dash_pattern_and_colours_from_tokens(self):
-        frame = make_frame()
-        overlay = OverlayWindow(frame)
+    def test_it_is_a_dashed_white_edge(self):
+        overlay = OverlayWindow(make_frame())
         overlay.set_selection(QRect(10, 10, 50, 50))
 
-        solid, dashed = overlay.selection_painter.stroke_pens()
+        pen = overlay.selection_painter.stroke_pen()
 
-        assert solid.color() == design_color("SEL_STROKE")
-        assert solid.widthF() == tokens.Metric.SEL_STROKE_W
-        assert dashed.color() == design_color("SEL_ANTS")
-        assert dashed.dashPattern() == list(tokens.Metric.ANTS_DASH)
-        assert dashed.dashOffset() == 0.0
+        assert pen.color() == selectionpainting.EDGE
+        assert pen.widthF() == selectionpainting.EDGE_W
+        assert pen.dashPattern() == list(selectionpainting.DASH)
+        assert pen.dashOffset() == 0.0
 
-    def test_renders_both_the_solid_and_dashed_layers(self):
-        # Sampled in the gap between the corner bracket and the edge handle
-        # (computed from their own geometry, not a hardcoded pixel), so this
-        # is reading pure stroke -- not the opaque white chrome painted over
-        # it elsewhere on the same edge.
+    def test_it_is_solid_red_around_a_recording_about_to_be_made(self):
+        overlay = OverlayWindow(make_frame())
+        overlay.set_selection(QRect(10, 10, 50, 50))
+
+        overlay.recording.armed = True
+
+        pen = overlay.selection_painter.stroke_pen()
+        assert pen.style() == Qt.PenStyle.SolidLine
+        assert pen.widthF() == selectionpainting.RECORDING_EDGE_W
+        assert overlay.selection_painter.scrim_colour() == selectionpainting.DIM_RECORDING
+
+    def test_arming_repaints_the_lighter_scrim(self):
+        overlay = OverlayWindow(make_frame(), on_recording_requested=lambda *_: None)
+        overlay.chooser.set_kind("record")
+        asked = []
+        overlay.set_selection(QRect(10, 10, 50, 50))
+        overlay.update = lambda *args: asked.append(args)
+
+        overlay.recording.arm(QRect(10, 10, 50, 50))
+
+        assert () in asked
+
+    def test_renders_both_dashes_and_gaps(self):
         frame = make_frame(image_size=(300, 300), logical_size=(300, 300))
         overlay = OverlayWindow(frame)
         overlay.set_selection(QRect(50, 50, 100, 80))
 
-        bracket_right = round(overlay.selection.bracket_path(Handle.TOP_LEFT).boundingRect().right())
-        handle_left = round(overlay.selection.edge_handle_rect(Handle.TOP).left())
-        assert bracket_right < handle_left  # otherwise there's no gap to sample
-
+        # Between the corner square and the edge pill, so this is pure
+        # stroke.
+        start = round(overlay.selection.corner_handle_rect(Handle.TOP_LEFT).right()) + 2
+        end = round(overlay.selection.edge_handle_rect(Handle.TOP).left()) - 2
         rendered = overlay.grab().toImage()
-        row = [
-            pixel(rendered, x, 50).getRgb()[:3]
-            for x in range(bracket_right, handle_left)
-        ]
+        row = [pixel(rendered, x, 50).red() for x in range(start, end)]
 
-        white = design_color("SEL_STROKE")
-        dark = design_color("SEL_ANTS")
-        # Not exact-equality: the white layer blends with the frozen frame
-        # underneath at 92% alpha (SEL_STROKE_ALPHA), so only the dark,
-        # fully-opaque dash colour survives compositing unchanged.
-        assert any(c[0] > white.red() - 40 for c in row), row  # a light/white sample
-        assert any(abs(c[0] - dark.red()) < 5 for c in row), row  # a dark sample
+        assert max(row) > 180, row
+        assert min(row) < 80, row
 
     def test_ants_offset_advances_each_tick_and_wraps_at_the_dash_cycle(self):
-        frame = make_frame()
-        overlay = OverlayWindow(frame)
+        overlay = OverlayWindow(make_frame())
         overlay.set_selection(QRect(10, 10, 50, 50))
-        cycle = sum(tokens.Metric.ANTS_DASH)
+        painter = overlay.selection_painter
+        cycle = sum(selectionpainting.DASH)
 
-        offsets = [overlay.selection_painter.dash_offset]
-        for _ in range(cycle * 3):
-            overlay.selection_painter.advance_ants()
-            offsets.append(overlay.selection_painter.dash_offset)
+        offsets = [painter.dash_offset]
+        for _ in range(60):
+            painter.advance_ants()
+            offsets.append(painter.dash_offset)
 
         assert offsets[1] != offsets[0]
         assert all(0 <= o < cycle for o in offsets)
         # The pen actually used for painting picks up the new offset too --
         # advancing state that nothing reads would be a silent no-op.
-        assert overlay.selection_painter.stroke_pens()[1].dashOffset() == overlay.selection_painter.dash_offset
+        assert painter.stroke_pen().dashOffset() == painter.dash_offset
 
     def test_ants_timer_runs_only_while_the_overlay_is_visible(self):
         frame = make_frame()
@@ -100,10 +105,8 @@ class TestSelectionStroke:
         assert not overlay.selection_painter.ants_timer.isActive()
 
 
-class TestCornerBrackets:
-    """SNX-32: the L-shaped corner brackets, which double as the corner
-    handles' only visible chrome.
-    """
+class TestCornerHandles:
+    """A small square on each corner."""
 
     SEL = QRect(50, 50, 100, 80)
 
@@ -113,44 +116,33 @@ class TestCornerBrackets:
         overlay.set_selection(self.SEL)
         return overlay
 
-    @pytest.mark.parametrize(
-        "handle",
-        [Handle.TOP_LEFT, Handle.TOP_RIGHT, Handle.BOTTOM_LEFT, Handle.BOTTOM_RIGHT],
-    )
-    def test_bracket_bounds_are_the_arm_length_straddling_the_corner(self, handle):
+    @pytest.mark.parametrize("handle", selectionframe.CORNER_HANDLES)
+    def test_it_is_centred_on_its_corner(self, handle):
         overlay = self._overlay()
         sel = QRectF(self.SEL)
-        offset = selectionframe.CORNER_BRACKET_OFFSET
-        length = tokens.Metric.CORNER_LEN
 
-        bounds = overlay.selection.bracket_path(handle).boundingRect()
+        square = overlay.selection.corner_handle_rect(handle)
 
-        assert bounds.width() == pytest.approx(length)
-        assert bounds.height() == pytest.approx(length)
-        expected_left = sel.left() - offset if "left" in handle.value else sel.right() + offset - length
-        expected_top = sel.top() - offset if "top" in handle.value else sel.bottom() + offset - length
-        assert bounds.left() == pytest.approx(expected_left)
-        assert bounds.top() == pytest.approx(expected_top)
+        size = selectionframe.CORNER_SIZE
+        assert (square.width(), square.height()) == (size, size)
+        assert square.center().x() == (sel.left() if "left" in handle.value else sel.right())
+        assert square.center().y() == (sel.top() if "top" in handle.value else sel.bottom())
 
-    def test_bracket_arms_are_painted_at_the_token_thickness(self):
-        # Along the top-left bracket's horizontal arm, a row inside the
-        # bracket's box should be solid white for exactly CORNER_W pixels
-        # before falling back to the (dimmed) background.
+    def test_it_is_painted_white(self):
         overlay = self._overlay()
         rendered = overlay.grab().toImage()
 
-        box_left = round(overlay.selection.bracket_path(Handle.TOP_LEFT).boundingRect().left())
-        white_rows = 0
-        for y in range(box_left, box_left + tokens.Metric.CORNER_LEN):
-            # Sample a column comfortably inside the arm's length, away from
-            # the rounded tip and the inner elbow.
-            if pixel(rendered, self.SEL.left() + 15, y) == QColor(255, 255, 255):
-                white_rows += 1
-        assert white_rows == tokens.Metric.CORNER_W
+        # A corner is an L: sample a point along each arm, not the corner itself.
+        for handle in selectionframe.CORNER_HANDLES:
+            corner = overlay.selection.corner_handle_rect(handle).center()
+            across = 1 if "left" in handle.value else -1
+            down = 1 if "top" in handle.value else -1
+            along = (round(corner.x() + across * 9), round(corner.y() + down * 3))
+            assert pixel(rendered, *along) == QColor(255, 255, 255)
 
 
 class TestEdgeHandles:
-    """SNX-32: the rounded bar handle centred on each edge."""
+    """SNX-32: the pill handle centred on each edge."""
 
     SEL = QRect(50, 50, 100, 80)
 
@@ -160,10 +152,10 @@ class TestEdgeHandles:
         overlay.set_selection(self.SEL)
         return overlay
 
-    def test_dimensions_match_tokens_and_are_centred_on_the_edge(self):
+    def test_it_is_a_26_by_6_pill_centred_on_the_edge(self):
         overlay = self._overlay()
         sel = QRectF(self.SEL)
-        long_, short = tokens.Metric.HANDLE_LONG, tokens.Metric.HANDLE_SHORT
+        long_, short = 26, 6
 
         top = overlay.selection.edge_handle_rect(Handle.TOP)
         assert (top.width(), top.height()) == (long_, short)

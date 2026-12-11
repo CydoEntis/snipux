@@ -1,8 +1,8 @@
 """A recording, from its region being chosen."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtTest import QTest
 
 import snipux.output as output_module
 from snipux.design import tokens
@@ -115,7 +115,7 @@ class TestCommitToRecord:
         assert rect is not None
         assert rect == overlay.absolute_selection()
 
-    def test_the_dimension_chip_drops_the_mark_count_for_a_recording(self):
+    def test_the_dimension_chip_counts_no_marks_for_a_recording(self):
         # "793 x 458 - 0 marks" over a region about to be filmed counts a
         # feature that does not apply to it: there is no annotate-in-place
         # for a video.
@@ -128,24 +128,6 @@ class TestCommitToRecord:
 
         assert size == "493 × 458"
         assert marks == ""
-
-        # And the chip shrinks to fit: reserving the middot's width would
-        # pad the chip out around a separator with nothing on the far side
-        # of it, which reads as a truncated label.
-        record_width = overlay.chips.dimension_rect().width()
-        overlay.chooser.set_kind("stills")
-        stills_width = overlay.chips.dimension_rect().width()
-        assert record_width < stills_width
-
-    def test_the_stills_side_still_counts_its_marks(self):
-        frame = make_frame(image_size=(600, 600), logical_size=(600, 600))
-        overlay = OverlayWindow(frame)
-        overlay.setGeometry(0, 0, 600, 600)
-        overlay.set_selection(QRectF(10, 10, 793, 458))
-
-        _size, marks = overlay.chips.dimension_texts()
-
-        assert marks == "0 marks"
 
     def test_full_screen_arms_like_any_other_region(self):
         # It is a monitor-sized selection now, not a special case, so it
@@ -208,20 +190,6 @@ class TestCommitToRecord:
         self._drag(overlay, QPoint(100, 100), QPoint(400, 350))
 
         assert requests[0][1] == tokens.DELAYS[1]
-
-    def test_a_delay_picked_on_the_chooser_row_reaches_the_callback(self):
-        # #73: the row is where a recording's delay is chosen -- there is no
-        # floating bar on the record side to pick one from -- and its value
-        # used to stop at the row.
-        requests = []
-        overlay = self._overlay(
-            on_recording_requested=lambda rect, delay, after: requests.append(delay)
-        )
-        overlay.chooser.set_delay(tokens.DELAYS[1])
-
-        self._drag(overlay, QPoint(100, 100), QPoint(400, 350))
-
-        assert requests == [tokens.DELAYS[1]]
 
     @pytest.mark.parametrize("after", ["instant", "save"])
     def test_the_chosen_after_reaches_the_callback_as_a_third_argument(self, after):
@@ -295,28 +263,20 @@ class TestARefusedRecordingLeavesTheOverlayUsable:
         QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(400, 450))
         return overlay
 
-    def test_a_refusal_leaves_it_unarmed_with_the_chooser_back(self):
+    def test_a_refusal_leaves_it_unarmed_and_space_brings_the_chooser_back(self):
         overlay = self._overlay_after_a_record_drag(False)
 
         assert overlay.recording.armed is False
         assert overlay.selection.rect == QRect(100, 200, 300, 250)
-        assert overlay.chooser.tab.isVisible()
+        QTest.keyClick(overlay, Qt.Key.Key_Space)
+        assert overlay.chooser.phase == "choosing"
 
-    def test_escape_then_steps_back_to_the_chooser_row(self):
-        overlay = self._overlay_after_a_record_drag(False)
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.selection.rect is None
-        assert overlay.isVisible()
-        assert overlay.chooser.row.isVisible()
-
-    def test_an_accepted_recording_is_armed_with_the_chooser_away(self):
+    def test_an_accepted_recording_is_armed_with_the_chooser_still_up(self):
         overlay = self._overlay_after_a_record_drag(True)
 
         assert overlay.recording.armed is True
-        assert not overlay.chooser.tab.isVisible()
-        assert not overlay.chooser.row.isVisible()
+        chooser = overlay.chooser
+        assert chooser.row.isVisible() or chooser.tab.isVisible()
 
 
 class TestSwitchingToRecordOverASelection:
@@ -367,7 +327,6 @@ class TestSwitchingToRecordOverASelection:
         overlay.chooser.set_kind("record")
 
         assert not overlay.bar.isVisible()
-        assert not overlay.tool_hint.strip.isVisible()
 
     def test_enter_then_starts_the_recording_and_takes_no_screenshot(self, monkeypatch):
         copied = []

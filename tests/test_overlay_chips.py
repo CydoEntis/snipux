@@ -1,14 +1,12 @@
 """The chips above the selection."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QMargins
-from PyQt6.QtGui import QColor
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QMargins
+from PySide6.QtGui import QColor
+from PySide6.QtTest import QTest
 
 from snipux import platform
-from snipux.design import color as design_color
-from snipux.design import tokens
-from snipux.overlay import OverlayWindow
+from snipux.overlay import OverlayWindow, chips, selectionframe, selectionpainting
 from snipux.overlay.desk import Desk
 from snipux.overlay.selectionframe import Handle
 
@@ -48,12 +46,12 @@ class TestDimensionChipText:
 
         assert size_text == "200 × 120"
 
-    def test_zero_marks_reads_plural(self):
+    def test_with_no_marks_there_is_no_count(self):
         overlay = self._overlay()
 
         _, mark_text = overlay.chips.dimension_texts()
 
-        assert mark_text == "0 marks"
+        assert mark_text == ""
 
     def test_exactly_one_mark_reads_singular(self):
         overlay = self._overlay()
@@ -126,13 +124,13 @@ class TestDimensionChipGeometry:
 
         assert rect.left() == pytest.approx(overlay.selection.rect.left())
 
-    def test_sits_the_token_offset_above_the_selections_top_edge(self):
+    def test_sits_the_set_distance_above_the_selections_top_edge(self):
         overlay = self._overlay()
 
         rect = overlay.chips.dimension_rect()
 
         assert rect.top() == pytest.approx(
-            overlay.selection.rect.top() - tokens.Metric.CHIP_OFFSET_Y
+            overlay.selection.rect.top() - selectionframe.CHIP_ABOVE
         )
 
     def test_grows_to_fit_a_longer_mark_count_reading(self):
@@ -167,13 +165,13 @@ class TestFrozenPillGeometry:
 
         assert rect.right() == pytest.approx(sel.right())
 
-    def test_sits_the_token_offset_above_the_selections_top_edge(self):
+    def test_sits_the_set_distance_above_the_selections_top_edge(self):
         overlay = self._overlay()
 
         rect = overlay.chips.frozen_rect()
 
         assert rect.top() == pytest.approx(
-            overlay.selection.rect.top() - tokens.Metric.CHIP_OFFSET_Y
+            overlay.selection.rect.top() - selectionframe.CHIP_ABOVE
         )
 
     def test_sits_at_the_same_height_as_the_dimension_chip(self):
@@ -201,11 +199,13 @@ class TestChipsPixels:
 
     def test_dimension_chip_paints_its_light_background(self):
         overlay = self._overlay()
-        sample = overlay.chips.dimension_rect().center().toPoint()
+        # In the padding, left of the text.
+        rect = overlay.chips.dimension_rect()
+        sample = QPoint(round(rect.left() + 3), round(rect.center().y()))
 
         rendered = overlay.grab().toImage()
 
-        assert pixel(rendered, sample) == design_color("CHIP_LIGHT_BG")
+        assert pixel(rendered, sample) == chips.LIGHT_BG
 
     def test_frozen_pill_paints_its_dark_background_at_the_token_alpha(self):
         overlay = self._overlay()
@@ -218,8 +218,8 @@ class TestChipsPixels:
         # The pill sits above the selection, i.e. over the *scrim*, not the
         # bare frame -- so the base this blends onto is itself already
         # DIM-blended, same as the scrim's own token colour/alpha.
-        scrimmed = _blend(QColor(10, 20, 30), design_color("DIM"))
-        expected = _blend(scrimmed, design_color("CHIP_DARK_BG"))
+        scrimmed = _blend(QColor(10, 20, 30), selectionpainting.DIM)
+        expected = _blend(scrimmed, chips.DARK_BG)
         sampled = pixel(rendered, sample)
 
         assert sampled.red() == pytest.approx(expected.red(), abs=2)
@@ -319,7 +319,7 @@ class TestChipsStayOnTheSelectionsMonitor:
         chip, pill = self._chips(overlay)
 
         assert chip.topLeft() == QPointF(
-            selection.left(), selection.top() - tokens.Metric.CHIP_OFFSET_Y
+            selection.left(), selection.top() - selectionframe.CHIP_ABOVE
         )
         assert pill.right() == pytest.approx(selection.right())
         assert pill.top() == pytest.approx(chip.top())

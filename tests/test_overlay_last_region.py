@@ -1,8 +1,8 @@
 """Last region."""
 
 import pytest
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtTest import QTest
 
 import snipux.output as output_module
 from snipux import setup_desktop
@@ -82,20 +82,27 @@ class TestReuseLastRegionPreselectsIt:
 
     @staticmethod
     def _pick(overlay, mode):
-        QTest.mouseClick(overlay.chooser.row.mode_chip, Qt.MouseButton.LeftButton)
-        QTest.mouseClick(overlay.chooser._menu._rows[mode], Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.chooser.row.area, Qt.MouseButton.LeftButton)
+        QTest.mouseClick(overlay.chooser.menu.rows[mode], Qt.MouseButton.LeftButton)
 
-    def test_its_row_offers_the_dimensions_it_restores(self):
+    def _offer(self, overlay):
+        """Last region's row in the dropdown, whose overlay has to outlive
+        the call."""
+        self._offering = overlay
+        overlay.chooser.row.area.click()
+        return overlay.chooser.menu.rows[tokens.LAST_REGION_MODE]
+
+    def test_its_row_is_enabled_once_there_is_a_region_to_restore(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
 
-        _rows, spec = self._overlay().chooser._mode_rows()
+        row = self._offer(self._overlay())
 
-        assert (spec.disabled, spec.subtitle) == (False, "640 × 480")
+        assert row.isEnabled() and row.key == ""
 
     def test_with_nothing_captured_yet_it_is_greyed_with_the_reason(self):
-        _rows, spec = self._overlay().chooser._mode_rows()
+        row = self._offer(self._overlay())
 
-        assert (spec.disabled, spec.subtitle) == (True, tokens.LAST_REGION_NONE)
+        assert (row.isEnabled(), row.key) == (False, tokens.LAST_REGION_NONE)
 
     def test_a_rectangle_off_these_monitors_greys_it_with_that_reason(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
@@ -104,8 +111,8 @@ class TestReuseLastRegionPreselectsIt:
             monitors=[QRectF(self.PRIMARY)], origin=(0, 0), size=(1920, 1080)
         )
 
-        _rows, spec = overlay.chooser._mode_rows()
-        assert (spec.disabled, spec.subtitle) == (True, tokens.LAST_REGION_OFF_DESK)
+        row = self._offer(overlay)
+        assert (row.isEnabled(), row.key) == (False, tokens.LAST_REGION_OFF_DESK)
 
     def test_choosing_it_frames_the_previous_capture(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
@@ -140,25 +147,22 @@ class TestReuseLastRegionPreselectsIt:
         assert len(copied) == 1
         assert not overlay.isVisible()
 
-    def test_choosing_it_is_what_the_next_snip_opens_on(self):
+    def test_choosing_it_once_leaves_the_next_snip_alone(self):
+        # Picking it saved it as the default, with nowhere to switch it off.
         setup_desktop.save_last_region((-1720, 300, 640, 480))
         self._pick(self._overlay(), tokens.LAST_REGION_MODE)
 
-        assert setup_desktop.load_reuse_last_region() is True
-        second = self._overlay()
-        assert second.chooser.mode == tokens.LAST_REGION_MODE
-        assert second.selection.rect == QRect(200, 300, 640, 480)
+        assert setup_desktop.load_reuse_last_region() is False
+        assert self._overlay().selection.rect is None
 
-    def test_choosing_another_mode_is_what_turns_that_off(self):
+    def test_choosing_another_mode_leaves_the_setting_as_it_was(self):
         setup_desktop.save_last_region((-1720, 300, 640, 480))
         setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
 
-        # Opened on the region, so the row is a tab: Space brings it back.
-        QTest.keyClick(overlay, Qt.Key.Key_Space)
         self._pick(overlay, "Region")
 
-        assert setup_desktop.load_reuse_last_region() is False
+        assert setup_desktop.load_reuse_last_region() is True
 
     def test_the_stored_preference_is_still_what_it_opens_on(self):
         # Nobody who had the toggle on loses their rectangle to the change.
@@ -296,18 +300,13 @@ class TestReuseLastRegionPreselectsIt:
         assert overlay.selection.rect == QRect(400, 300, 500, 400)
         assert overlay.ink.marks == ()
 
-    @pytest.mark.parametrize("way_out", ["escape", "region"])
-    def test_one_covering_the_monitor_can_still_be_replaced(self, way_out):
+    def test_one_covering_the_monitor_can_still_be_replaced(self):
         # It leaves nowhere outside it to press.
         setup_desktop.save_last_region((-1900, 20, 1900, 1040))
         setup_desktop.save_reuse_last_region(True)
         overlay = self._overlay()
 
-        if way_out == "escape":
-            QTest.keyClick(overlay, Qt.Key.Key_Escape)
-        else:
-            QTest.keyClick(overlay, Qt.Key.Key_Space)
-            self._pick(overlay, "Region")
+        self._pick(overlay, "Region")
         assert overlay.selection.rect is None
         self._drag(overlay, QPoint(400, 300), QPoint(900, 700))
 

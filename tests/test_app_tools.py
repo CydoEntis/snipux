@@ -6,9 +6,9 @@ import time
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QEvent, QPointF, QPoint, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QWheelEvent
-from PyQt6.QtTest import QTest
+from PySide6.QtCore import QEvent, QPointF, QPoint, QRectF, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QWheelEvent
+from PySide6.QtTest import QTest
 
 from app_support import (
     FakeTransport,
@@ -149,7 +149,7 @@ class TestCopyingText:
 
         assert clipboard == ["hello there\nyou"]
         assert not screen.is_open
-        notices.say.assert_called_once_with("Copied: hello there you")
+        notices.confirm.assert_called_once_with("Copied: hello there you")
 
     def test_small_print_is_enlarged_to_be_read(self, screen, notices, clipboard, words):
         start(TextCopy(screen, notices))
@@ -232,7 +232,7 @@ class TestCopyingText:
         wait_for(lambda: clipboard)
 
         assert len(clipboard[0]) == 200
-        assert len(notices.say.call_args.args[0]) < 80
+        assert len(notices.confirm.call_args.args[0]) < 80
 
     def test_the_box_is_lit_and_the_rest_is_not(self, screen, notices):
         start(TextCopy(screen, notices))
@@ -383,6 +383,7 @@ class TestMeasuring:
 class TestAskingForOne:
     @pytest.mark.parametrize("flag, tool", [
         ("--copy-text", "text"), ("--measure", "measure"), ("--steps", "steps"),
+        ("--draw", "draw"),
     ])
     def test_a_later_launch_passes_it_on(self, flag, tool):
         state = make_transport_state()

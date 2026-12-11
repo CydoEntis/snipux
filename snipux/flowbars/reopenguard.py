@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import time
 
-from PyQt6.QtCore import QPoint, QRect
-from PyQt6.QtGui import QCursor
-from PyQt6.QtWidgets import QWidget
+from PySide6.QtCore import QPoint, QRect
+from PySide6.QtGui import QCursor
+from PySide6.QtWidgets import QWidget
 
 
 class MenuReopenGuard:

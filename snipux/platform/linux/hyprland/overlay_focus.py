@@ -5,8 +5,8 @@ from __future__ import annotations
 import json
 import re
 
-from PyQt6.QtCore import QTimer
-from PyQt6.QtGui import QGuiApplication
+from PySide6.QtCore import QTimer
+from PySide6.QtGui import QGuiApplication
 
 from .ctl import evaluate
 

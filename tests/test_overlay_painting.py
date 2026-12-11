@@ -1,13 +1,12 @@
 """What the overlay paints, and how much of it."""
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
-from PyQt6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication, QWidget
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QSizeF, Qt
+from PySide6.QtGui import QColor, QGuiApplication, QImage, QMouseEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux.capture import Frame
-from snipux.design import color as design_color
 from snipux.design import tokens
 from snipux.shapes import (
     Blackout,
@@ -20,7 +19,7 @@ from snipux.shapes import (
     Spotlight,
     StepMarker,
 )
-from snipux.overlay import OverlayWindow
+from snipux.overlay import OverlayWindow, selectionpainting
 
 from overlay_support import (
     _blend,
@@ -94,7 +93,7 @@ class TestOverlayWindow:
         overlay.set_selection(QRect(50, 50, 50, 50))
 
         rendered = overlay.grab().toImage()
-        expected = _blend(QColor(10, 20, 30), design_color("DIM"))
+        expected = _blend(QColor(10, 20, 30), selectionpainting.DIM)
         sampled = pixel(rendered, 10, 10)
 
         # Small tolerance for Qt's own (premultiplied-alpha) rounding vs.
@@ -127,7 +126,8 @@ class TestOverlayWindow:
 
         rendered = overlay.grab().toImage()
 
-        assert pixel(rendered, 10, 10) == QColor(10, 20, 30)
+        # Below the chips, which a selection this near the top holds inside.
+        assert pixel(rendered, 30, 40) == QColor(10, 20, 30)
 
     def test_scrim_is_painted_by_the_widget_itself_not_a_child_widget(self):
         # Per the spec: a translucent child stacked over the *whole window*
@@ -576,16 +576,15 @@ class TestPartialRepaint:
         QTest.qWaitForWindowExposed(overlay)
         QApplication.processEvents()
         painted = []
-        paint = OverlayWindow.paintEvent
 
-        def recording_paint(self, event):
-            # Only this overlay's: one left open by an earlier test can
-            # still be handed a late expose of its own.
-            if self is overlay:
-                painted.append(event.region().boundingRect())
-            paint(self, event)
+        def recording_paint(event):
+            painted.append(event.region().boundingRect())
+            OverlayWindow.paintEvent(overlay, event)
 
-        monkeypatch.setattr(OverlayWindow, "paintEvent", recording_paint)
+        # On this overlay, not its class: PySide6 holds on to the override
+        # a widget has already been painted with, and one left open by an
+        # earlier test can still be handed a late expose of its own.
+        monkeypatch.setattr(overlay, "paintEvent", recording_paint)
         return overlay, painted
 
     def test_an_ants_tick_without_a_selection_repaints_nothing(self, monkeypatch):
@@ -640,6 +639,9 @@ class TestPartialRepaint:
         overlay, painted = self._shown_overlay(monkeypatch)
         overlay.set_selection(QRect(200, 200, 800, 600))
         overlay.eyedropper.set_active(True)
+        # A tick of the marching ants repaints the whole outline, which is
+        # as big as the selection; on a slow runner one lands mid-hover.
+        overlay.selection_painter.ants_timer.stop()
 
         def hover(x, y):
             position = QPointF(x, y)
@@ -916,7 +918,7 @@ class TestInkOutsideTheSelectionIsNotCounted:
 
         overlay.set_selection(QRect(500, 350, 200, 150))
 
-        assert overlay.chips.dimension_texts()[1] == "0 marks"
+        assert overlay.chips.dimension_texts()[1] == ""
 
     def test_ink_only_partly_inside_still_counts(self):
         overlay = self._overlay_with_ink_at_the_top_left()
@@ -925,28 +927,11 @@ class TestInkOutsideTheSelectionIsNotCounted:
 
         assert overlay.chips.dimension_texts()[1] == "1 mark"
 
-    def test_escape_steps_back_without_stopping_for_ink_nobody_can_see(self):
-        overlay = self._overlay_with_ink_at_the_top_left()
-        overlay.set_selection(QRect(500, 350, 200, 150))
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.selection.rect is None
-        assert not overlay.notices.toast.isVisible()
-
     def test_the_ink_left_behind_comes_back_with_its_area(self):
         overlay = self._overlay_with_ink_at_the_top_left()
         overlay.set_selection(QRect(500, 350, 200, 150))
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
+        overlay.set_selection(None)
 
         overlay.set_selection(QRect(0, 100, 300, 200))
 
         assert overlay.chips.dimension_texts()[1] == "1 mark"
-
-    def test_escape_still_discards_ink_that_is_showing(self):
-        overlay = self._overlay_with_ink_at_the_top_left()
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert overlay.ink.marks == ()
-        assert overlay.selection.rect == QRect(0, 100, 300, 200)

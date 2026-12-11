@@ -7,16 +7,15 @@ import os
 from pathlib import Path
 
 import pytest
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
-from PyQt6.QtGui import QEnterEvent, QImage
-from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
+from PySide6.QtGui import QEnterEvent, QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
 
 from snipux import output, platform
 from snipux.history import Action, RecentsOverlay
 from snipux.history.actions import actions_for
 from snipux.history.entries import newest_first
-from snipux.history.metrics import EDGE
 
 _NOON = datetime.datetime(2026, 1, 2, 12, 0)
 
@@ -79,17 +78,21 @@ class TestWhatIsOnIt:
         path = saved(tmp_path / "snip.png")
 
         def names(entry):
-            return [action.name for action in actions_for(entry, can_pin=True)]
+            return [action.name for action in actions_for(entry, can_float=True)]
 
-        assert names(copied("text", "words")) == ["COPY", "DELETE"]
-        assert names(copied("image", make_image())) == ["COPY", "EDIT", "PIN", "SAVE", "DELETE"]
-        assert names(path) == ["COPY", "EDIT", "PIN", "FOLDER", "DELETE"]
-        assert names(tmp_path / "clip.webm") == ["COPY", "EDIT", "FOLDER", "DELETE"]
+        assert names(copied("text", "words")) == ["COPY", "PIN", "DELETE"]
+        assert names(copied("image", make_image())) == [
+            "COPY", "SAVE", "EDIT", "PIN", "FLOAT", "DELETE"
+        ]
+        assert names(path) == ["COPY", "SAVE", "EDIT", "PIN", "FLOAT", "FOLDER", "DELETE"]
+        assert names(tmp_path / "clip.webm") == [
+            "COPY", "SAVE", "EDIT", "PIN", "FOLDER", "DELETE"
+        ]
 
-    def test_pin_is_not_offered_where_there_is_none(self):
-        actions = actions_for(copied("image", make_image()), can_pin=False)
+    def test_floating_is_not_offered_where_the_platform_cannot(self):
+        actions = actions_for(copied("image", make_image()), can_float=False)
 
-        assert Action.PIN not in actions
+        assert Action.FLOAT not in actions and Action.PIN in actions
 
     def test_every_kind_paints(self, put_up, tmp_path):
         overlay, _ = put_up(
@@ -112,107 +115,146 @@ class TestWhatIsOnIt:
 
 
 class TestTheLine:
-    def test_a_click_looks_at_one(self, put_up):
+    def test_a_click_selects_one_and_a_double_click_looks_at_it(self, put_up):
         first, second = copied("text", "first", 1), copied("text", "second")
         overlay, _ = put_up([first, second])
+        card = overlay.rail.cards[1]
+        at = card.card_rect().center().toPoint()
 
-        QTest.mouseClick(overlay.rail.cards[1], Qt.MouseButton.LeftButton, pos=QPoint(60, 60))
+        QTest.mouseClick(card, Qt.MouseButton.LeftButton, pos=at)
+        assert overlay.rail.selected is second and not overlay.is_looking
 
+        QTest.mouseDClick(card, Qt.MouseButton.LeftButton, pos=at)
         assert overlay.is_looking and overlay.viewer.entry is second
 
-    def test_a_card_has_copy_view_and_delete_on_it(self, put_up):
+    def test_a_cards_buttons_ask_for_it(self, put_up):
         item = copied("text", "it")
         overlay, asked = put_up([item])
         (card,) = overlay.rail.cards
 
-        card.copy_button.click()
-        card.delete_button.click()
+        card.buttons[Action.COPY].click()
+        card.buttons[Action.PIN].click()
+        card.buttons[Action.DELETE].click()
 
-        assert asked == [(Action.COPY, item), (Action.DELETE, item)]
+        assert asked == [(Action.COPY, item), (Action.PIN, item), (Action.DELETE, item)]
         assert not overlay.is_looking
 
-        card.view_button.click()
-
-        assert overlay.is_looking and overlay.viewer.entry is item
-
-    def test_the_buttons_show_on_the_card_that_is_pointed_at(self, put_up):
+    def test_the_buttons_show_on_the_selected_card_and_the_one_pointed_at(self, put_up):
         overlay, _ = put_up([copied("text", "a", 1), copied("text", "b")])
-        overlay.rail.step(0)
         first, second = overlay.rail.cards
 
         def shown():
-            return [
-                [b.isVisible() for b in (c.copy_button, c.view_button, c.delete_button)]
-                for c in (first, second)
-            ]
+            return [card.has_actions_showing for card in (first, second)]
 
-        assert shown() == [[False] * 3, [False] * 3]
+        assert shown() == [True, False]
 
         QApplication.sendEvent(second, QEnterEvent(QPointF(), QPointF(), QPointF()))
-        assert shown() == [[False] * 3, [True] * 3]
+        assert shown() == [True, True]
 
         QApplication.sendEvent(second, QEvent(QEvent.Type.Leave))
-        assert shown() == [[False] * 3, [False] * 3]
+        assert shown() == [True, False]
 
-    @pytest.mark.parametrize("item", [
-        copied("text", "one word"),
-        copied("image", make_image(900, 12)),
-        copied("image", make_image(12, 900)),
-        copied("image", make_image(8, 8)),
-    ])
-    def test_the_buttons_are_in_the_middle_of_its_picture(self, put_up, item):
-        overlay, _ = put_up([item])
-        (card,) = overlay.rail.cards
-        face = card._face_rect()
-        row = card.copy_button.geometry() | card.delete_button.geometry()
-
-        assert face.contains(QRectF(row))
-        assert abs(QRectF(row).center().x() - face.center().x()) <= 1
-        assert abs(QRectF(row).center().y() - face.center().y()) <= 1
-        assert row.center().x() == pytest.approx(card.view_button.geometry().center().x(), abs=1)
-
-    def test_a_long_line_can_be_pulled_to_its_end_and_no_further(self, put_up):
+    def test_a_long_line_stops_at_its_last_card(self, put_up):
         overlay, _ = put_up([copied("image", make_image(), n) for n in range(10)])
         line = overlay.rail
         assert line.cards[-1].x() > line.width()
+        assert not line.left_arrow.isVisible() and line.right_arrow.isVisible()
 
-        line.pull(100_000)
+        line.scroll_to(100, glide=False)
         last = line.cards[-1]
-        assert last.x() + last.width() == line.width() - EDGE
+        assert last.x() < line.width() and last.x() + last.width() / 2 > 0
+        assert line.left_arrow.isVisible() and not line.right_arrow.isVisible()
+        assert line.count_text().endswith("of 10")
 
-        line.pull(-100_000)
-        assert line.cards[0].x() == EDGE
+        line.scroll_to(-5, glide=False)
+        assert line.first == 0
 
-    def test_the_arrows_bring_a_card_into_view(self, put_up):
+    def test_selecting_a_card_off_screen_brings_it_into_view(self, put_up):
         overlay, _ = put_up([copied("image", make_image(), n) for n in range(10)])
         line = overlay.rail
-        overlay.activateWindow()
-        QApplication.processEvents()
 
-        line.hold(line.cards[-1].entry)
+        overlay.select(line.cards[-1].entry)
+        line.scroll_to(line.first, glide=False)
 
         last = line.cards[-1]
-        assert 0 <= last.x() and last.x() + last.width() <= line.width()
+        assert 0 <= last.card_rect().left() + last.x()
+        assert last.x() + last.card_rect().right() <= line.width()
 
-    def test_the_keys_copy_and_delete_what_has_the_keyboard(self, put_up):
-        item = copied("text", "it")
+    def test_the_newest_is_selected_to_begin_with(self, put_up):
+        items = [copied("text", str(n), -n) for n in range(3)]
+        overlay, _ = put_up(items)
+
+        assert overlay.rail.selected is items[0]
+
+    def test_the_arrow_keys_browse(self, put_up):
+        items = [copied("text", str(n), -n) for n in range(3)]
+        overlay, _ = put_up(items)
+
+        QTest.keyClick(overlay, Qt.Key.Key_Right)
+        QTest.keyClick(overlay, Qt.Key.Key_Right)
+        QTest.keyClick(overlay, Qt.Key.Key_Right)
+        assert overlay.rail.selected is items[2]
+        QTest.keyClick(overlay, Qt.Key.Key_Left)
+
+        assert overlay.rail.selected is items[1]
+
+    @pytest.mark.parametrize("key, modifier, action", [
+        (Qt.Key.Key_Return, Qt.KeyboardModifier.NoModifier, Action.COPY),
+        (Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier, Action.COPY),
+        (Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier, Action.SAVE),
+        (Qt.Key.Key_E, Qt.KeyboardModifier.NoModifier, Action.EDIT),
+        (Qt.Key.Key_P, Qt.KeyboardModifier.NoModifier, Action.PIN),
+        (Qt.Key.Key_Delete, Qt.KeyboardModifier.NoModifier, Action.DELETE),
+    ])
+    def test_the_keys_act_on_the_selected_one(self, put_up, key, modifier, action):
+        item = copied("image", make_image())
         overlay, asked = put_up([item])
-        overlay.activateWindow()
-        QApplication.processEvents()
-        overlay.rail.step(0)
-        card = overlay.rail.cards[0]
 
-        QTest.keyClick(card, Qt.Key.Key_C, Qt.KeyboardModifier.ControlModifier)
-        QTest.keyClick(card, Qt.Key.Key_Delete)
-        QTest.keyClick(card, Qt.Key.Key_Return)
+        QTest.keyClick(overlay, key, modifier)
 
-        assert asked == [(Action.COPY, item), (Action.DELETE, item)]
+        assert asked == [(action, item)]
+
+    def test_a_key_for_what_cannot_be_done_does_nothing(self, put_up):
+        overlay, asked = put_up([copied("text", "words")])
+
+        QTest.keyClick(overlay, Qt.Key.Key_E)
+
+        assert asked == []
+
+    def test_space_looks_at_the_selected_one_and_back(self, put_up):
+        item = copied("text", "it")
+        overlay, _ = put_up([item])
+
+        QTest.keyClick(overlay, Qt.Key.Key_Space)
         assert overlay.is_looking
+        QTest.keyClick(overlay, Qt.Key.Key_Space)
+
+        assert not overlay.is_looking
+
+    def test_ctrl_z_asks_to_undo(self, put_up):
+        overlay, _ = put_up([copied("text", "it")])
+        asked = []
+        overlay.undo_asked.connect(lambda: asked.append(True))
+
+        QTest.keyClick(overlay, Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
+
+        assert asked == [True]
+
+    def test_the_toast_offers_undo(self, put_up):
+        overlay, _ = put_up([copied("text", "it")])
+        asked = []
+        overlay.undo_asked.connect(lambda: asked.append(True))
+
+        overlay.say("Deleted", undo=True)
+        assert overlay.toast.text == "Deleted"
+        overlay.toast.undo_button.click()
+
+        assert asked == [True] and overlay.toast.text == ""
 
     def test_a_card_is_named(self, put_up):
         overlay, _ = put_up([copied("text", "some words")])
 
-        assert overlay.rail.cards[0].accessibleName().startswith("some words")
+        assert "some words" in overlay.rail.cards[0].accessibleName()
 
 
 class TestLookingAtOne:
@@ -222,7 +264,9 @@ class TestLookingAtOne:
         overlay, asked = put_up([item])
         overlay.look_at(item)
 
-        for action in (Action.COPY, Action.EDIT, Action.PIN, Action.SAVE, Action.DELETE):
+        for action in (
+            Action.COPY, Action.EDIT, Action.PIN, Action.FLOAT, Action.SAVE, Action.DELETE
+        ):
             overlay.viewer.buttons[action].click()
             assert asked[-1] == (action, item)
 
@@ -259,7 +303,7 @@ class TestLookingAtOne:
         overlay.look_at(item)
         QApplication.processEvents()
 
-        shown = overlay.viewer._body.picture_rect()
+        shown = overlay.viewer.body.picture_rect()
         ratio = overlay.devicePixelRatioF()
         assert (shown.width() * ratio, shown.height() * ratio) == pytest.approx((40, 30))
 
@@ -268,7 +312,7 @@ class TestLookingAtOne:
         overlay, asked = put_up([], [clip])
         overlay.look_at(clip)
         QApplication.processEvents()
-        body = overlay.viewer._body
+        body = overlay.viewer.body
 
         QTest.mouseClick(
             body, Qt.MouseButton.LeftButton, pos=body.picture_rect().center().toPoint()
@@ -303,7 +347,7 @@ class TestLeaving:
         overlay, _ = put_up([item])
         overlay.look_at(item)
         QApplication.processEvents()
-        body = overlay.viewer._body
+        body = overlay.viewer.body
 
         QTest.mouseClick(body, Qt.MouseButton.LeftButton, pos=body.rect().center())
         assert overlay.is_looking

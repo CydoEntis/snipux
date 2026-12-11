@@ -5,8 +5,8 @@ from __future__ import annotations
 import time
 from collections.abc import Callable
 
-from PyQt6.QtCore import QObject, QRect
-from PyQt6.QtMultimedia import QVideoFrame, QVideoFrameInput
+from PySide6.QtCore import QObject, QRect
+from PySide6.QtMultimedia import QVideoFrame, QVideoFrameInput
 
 from .crop import crop_frame
 

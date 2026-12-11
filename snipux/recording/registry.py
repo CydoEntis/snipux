@@ -11,9 +11,10 @@ stopped, not produced in one call -- so `start()`/`stop()` replace
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux import platform
+from snipux.i18n import tr
 
 from .backend import RecordingBackend
 from .options import AUDIO_OFF, RecordingOptions
@@ -74,15 +75,18 @@ class RecordingError(Exception):
         if not failures:
             platform_name = _platform_name()
             if not self.unavailable:
-                super().__init__(f"no recording backend is available on {platform_name}")
+                super().__init__(tr(
+                    "no recording backend is available on {system}", system=platform_name
+                ))
                 return
             tried = "; ".join(f"{name}: {reason}" for name, reason in self.unavailable)
-            super().__init__(
-                f"no recording backend is available on {platform_name} (tried: {tried})"
-            )
+            super().__init__(tr(
+                "no recording backend is available on {system} (tried: {tried})",
+                system=platform_name, tried=tried,
+            ))
             return
         summary = "; ".join(f"{name}: {exc}" for name, exc in failures)
-        super().__init__(f"all recording backends failed: {summary}")
+        super().__init__(tr("all recording backends failed: {summary}", summary=summary))
 
 
 class RecorderRegistry:

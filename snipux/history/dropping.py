@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QEasingCurve, QObject, QVariantAnimation, pyqtSignal
+from PySide6.QtCore import QEasingCurve, QObject, QVariantAnimation, Signal
 
 _MS = 620               # for each to land
 _BETWEEN_MS = 55        # before the next lets go
@@ -11,7 +11,7 @@ _IN_TURN = 10
 
 
 class Dropping(QObject):
-    moved = pyqtSignal()
+    moved = Signal()
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)

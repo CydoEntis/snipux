@@ -2,24 +2,27 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
 
 from ...design import tokens
 from ...winchrome import ui_font
 
 
 class Choices(QWidget):
-    chosen = pyqtSignal(str)
+    chosen = Signal(str)
 
-    def __init__(self, names: tuple[str, ...]):
+    def __init__(self, names: tuple[str, ...], labels: dict[str, str] | None = None):
+        """`names` are what `chosen` says; `labels`, what the buttons say
+        where that is not the name."""
         super().__init__()
+        labels = labels or {}
         self.buttons: dict[str, QPushButton] = {}
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
         for name in names:
-            button = _button(name)
+            button = _button(name, labels.get(name, name))
             button.clicked.connect(self._on_clicked)
             self.buttons[name] = button
             row.addWidget(button)
@@ -35,8 +38,8 @@ class Choices(QWidget):
         self.chosen.emit(self.sender().property("name"))
 
 
-def _button(name: str) -> QPushButton:
-    button = QPushButton(name)
+def _button(name: str, label: str) -> QPushButton:
+    button = QPushButton(label)
     button.setProperty("name", name)
     button.setCheckable(True)
     button.setCursor(Qt.CursorShape.PointingHandCursor)

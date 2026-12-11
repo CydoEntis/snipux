@@ -2,23 +2,25 @@
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRectF, QSize, Qt
-from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter
+from PySide6.QtCore import QRectF, QSize, Qt
+from PySide6.QtGui import QColor, QImage, QLinearGradient, QPainter
+
+from ..i18n import tr
 
 # Name -> what it is called, and its colours from corner to corner. These are
 # drawn on pictures: no theme changes them.
 GROUNDS: dict[str, tuple[str, tuple[str, ...]]] = {
-    "dusk": ("Dusk", ("#ff8a5c", "#d6478f", "#5b3fd6")),
-    "ocean": ("Ocean", ("#36d1dc", "#3a7bd5", "#2b4fb8")),
-    "meadow": ("Meadow", ("#c6ea6d", "#4fbf73", "#168a72")),
-    "berry": ("Berry", ("#f857a6", "#b23cd8", "#5a2bd0")),
-    "peach": ("Peach", ("#ffe0c2", "#ffb3a7", "#ff8fb1")),
-    "sky": ("Sky", ("#e0f2ff", "#b6d8ff", "#9db8ff")),
-    "night": ("Night", ("#3a4056", "#1d2132", "#0f111b")),
-    "white": ("White", ("#ffffff",)),
-    "black": ("Black", ("#101114",)),
-    "picture": ("The picture, blurred", ()),
-    "none": ("See-through", ()),
+    "dusk": (tr("Dusk"), ("#ff8a5c", "#d6478f", "#5b3fd6")),
+    "ocean": (tr("Ocean"), ("#36d1dc", "#3a7bd5", "#2b4fb8")),
+    "meadow": (tr("Meadow"), ("#c6ea6d", "#4fbf73", "#168a72")),
+    "berry": (tr("Berry"), ("#f857a6", "#b23cd8", "#5a2bd0")),
+    "peach": (tr("Peach"), ("#ffe0c2", "#ffb3a7", "#ff8fb1")),
+    "sky": (tr("Sky"), ("#e0f2ff", "#b6d8ff", "#9db8ff")),
+    "night": (tr("Night"), ("#3a4056", "#1d2132", "#0f111b")),
+    "white": (tr("White"), ("#ffffff",)),
+    "black": (tr("Black"), ("#101114",)),
+    "picture": (tr("The picture, blurred"), ()),
+    "none": (tr("See-through"), ()),
 }
 
 # How few pixels the picture is taken down to, to be blurred on the way back up.

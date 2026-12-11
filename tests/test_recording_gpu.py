@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from PyQt6.QtCore import QRectF
+from PySide6.QtCore import QRectF
 
 from snipux.recording import AUDIO_SYSTEM, gpu_screen_recorder, RecordingOptions
 from snipux.recording.gpu_screen_recorder import GpuScreenRecorderBackend
@@ -100,6 +100,26 @@ class TestGpuScreenRecorderBackend:
         assert command[command.index("-f") + 1] == "30"
         assert command[command.index("-cursor") + 1] == "no"
         assert command[command.index("-a") + 1] == "default_output"
+
+    @pytest.mark.parametrize("source, microphone, devices", [
+        ("mic", "", "default_input"),
+        ("mic", "alsa_input.usb", "alsa_input.usb"),
+        ("both", "", "default_output|default_input"),
+        ("both", "alsa_input.usb", "default_output|alsa_input.usb"),
+    ])
+    def test_the_microphone_chosen_and_both_sounds_at_once(
+        self, tmp_path, monkeypatch, source, microphone, devices
+    ):
+        monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")
+        commands = []
+        backend = self._backend(commands)
+        backend.set_options(RecordingOptions(microphone=microphone))
+        backend.set_audio_source(source)
+
+        backend.start(None, str(tmp_path / "recording.mp4"))
+
+        command = commands[0]
+        assert command[command.index("-a") + 1] == devices
 
     def test_full_screen_uses_hyprlands_focused_monitor(self, tmp_path, monkeypatch):
         monkeypatch.setenv("XDG_SESSION_TYPE", "wayland")

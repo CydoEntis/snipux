@@ -12,9 +12,9 @@ Window/Full screen picking.
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QRect, QRectF, Qt, pyqtSignal
-from PyQt6.QtGui import QColor, QPainter
-from PyQt6.QtWidgets import QVBoxLayout
+from PySide6.QtCore import QRect, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QPainter
+from PySide6.QtWidgets import QVBoxLayout
 
 from snipux import design, glass
 from snipux.toolbar import BarChrome
@@ -36,8 +36,8 @@ class CaptureModePopover(BarChrome):
     already follow (see `OverlayWindow._on_tool_selected`'s docstring).
     """
 
-    modeSelected = pyqtSignal(str)
-    delayChanged = pyqtSignal(str)
+    modeSelected = Signal(str)
+    delayChanged = Signal(str)
 
     # The README gives this literal directly ("if bar top > 300px") rather
     # than as a tokens.Metric entry -- same convention FloatingBar's own
@@ -71,7 +71,7 @@ class CaptureModePopover(BarChrome):
 
         self._rows: dict[str, _CaptureModeRow] = {}
         for label, icon_name, note in design.tokens.CAPTURE_MODES:
-            row = _CaptureModeRow(label, icon_name, note, self)
+            row = _CaptureModeRow(design.tokens.mode_label(label), icon_name, note, self)
             row.clicked.connect(lambda checked=False, m=label: self._on_row_clicked(m))
             self._rows[label] = row
             layout.addWidget(row)
@@ -84,6 +84,10 @@ class CaptureModePopover(BarChrome):
 
         self._select_row(self._mode)
         self._delay_row.set_value(self._delay)
+        # The spec's width, unless a longer language's notes need more.
+        rows = [*self._rows.values(), self._delay_row]
+        widest = max(row.sizeHint().width() for row in rows)
+        self.setFixedWidth(max(metric.MENU_W, widest + 2 * metric.MENU_PAD))
 
     @property
     def mode(self) -> str:
@@ -155,15 +159,19 @@ class CaptureModePopover(BarChrome):
         too early, into a gap no monitor displays.
         """
         metric = design.tokens.Metric
-        width = metric.MENU_W
+        width = self.width()
         height = self.sizeHint().height()
 
         center_x = bar_geometry.center().x()
         left = center_x - width / 2
         left = max(bounds.left(), min(left, bounds.right() - width))
 
-        if bar_geometry.top() - bounds.top() > self._UP_THRESHOLD:
-            top = bar_geometry.top() - height - metric.MENU_OFFSET
+        # Above only when the bar is low enough and the menu fits above it:
+        # a tall menu over a bar near the top would otherwise be clamped down
+        # onto the bar itself.
+        above = bar_geometry.top() - height - metric.MENU_OFFSET
+        if bar_geometry.top() - bounds.top() > self._UP_THRESHOLD and above >= bounds.top():
+            top = above
         else:
             top = bar_geometry.bottom() + metric.MENU_OFFSET
         top = max(bounds.top(), min(top, bounds.bottom() - height))

@@ -12,9 +12,9 @@ import math
 import random
 
 import pytest
-from PyQt6.QtCore import QPointF, QRectF
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
-from PyQt6.QtWidgets import QApplication
+from PySide6.QtCore import QPointF, QRectF
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter
+from PySide6.QtWidgets import QApplication
 
 from snipux.textsnap import text_bands
 
@@ -88,7 +88,7 @@ def _ink_rect(image: QImage, background: QColor) -> QRectF:
     grey = image.convertToFormat(QImage.Format.Format_Grayscale8)
     base = QColor(background).lightness()
     bits = grey.constBits()
-    bits.setsize(grey.sizeInBytes())
+    bits = bits[:grey.sizeInBytes()]
     data = bytes(bits)
     stride = grey.bytesPerLine()
     xs, ys = [], []

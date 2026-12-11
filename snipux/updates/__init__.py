@@ -11,7 +11,8 @@ release that publishes no digest for the file is not installed from here at
 all -- see `Release.sha256`.
 
 The check happens at most once a day, on the first launch after that day
-turns over, and otherwise when someone picks it from the tray. It used to
+turns over -- unless Settings has switched that off -- and otherwise when
+someone picks it from the tray. It used to
 happen only when asked, on the reasoning that a screenshot tool phoning
 home unasked is one people stop trusting. That reasoning is about sending
 something; this sends nothing but the request, and the alternative was a
@@ -21,7 +22,7 @@ sentence in the tray.
 
 The whole check is one GET to the GitHub Releases API, which is public and
 needs no token. `urllib` rather than anything new: CLAUDE.md's dependency
-list is PyQt6, jeepney and pytest, and one HTTPS request is not worth a
+list is PySide6, jeepney and pytest, and one HTTPS request is not worth a
 fourth.
 
 Every failure returns rather than raises -- a network that is down, a

@@ -1,18 +1,22 @@
-"""The eyedropper: reading a colour out of the frozen frame, and the loupe
-that shows which pixel it would be.
+"""The eyedropper: the next click takes a colour out of the frozen frame,
+with the loupe showing which pixel it would be.
 
-It makes no mark, so there is nothing for undo to take back or an export to
-include.
+It borrows that one click: the tool in hand stays the tool in hand. The
+colour becomes the ink, and its value is copied as well.
 """
 
 from __future__ import annotations
 
-from PyQt6.QtCore import QPointF, QRectF, QSizeF, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QRegion
+from PySide6.QtCore import QPointF, QRectF, QSizeF, Qt
+from PySide6.QtGui import (
+    QColor, QCursor, QFontMetricsF, QGuiApplication, QPainter, QPixmap, QRegion,
+)
 
 from snipux import design, output
+from snipux.i18n import tr
 from snipux.overlay import chips, loupe
-from snipux.overlay.loupe import hex_of
+from snipux.rail import icons
+from snipux.overlay.loupe import hex_of, rgb_of
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.selectionpainting import REPAINT_MARGIN
 
@@ -24,7 +28,31 @@ class Eyedropper(OverlayPart):
 
     def set_active(self, active: bool) -> None:
         self.active = active
+        self.window.bar.set_dropper_on(active)
         self.window.fade.sync()
+
+    def toggle(self) -> None:
+        if not self.cancel():
+            self.start()
+
+    def start(self) -> None:
+        window = self.window
+        window.menus.close()
+        # The eraser would take the click first.
+        window.tools.set_eraser_active(False)
+        self.set_active(True)
+        window.update()
+
+    def cancel(self) -> bool:
+        """Hand the pointer back to the tool in hand. False if the eyedropper
+        did not have it."""
+        if not self.active:
+            return False
+        window = self.window
+        window.tools.set_eraser_active(window.bar.active_tool == "eraser")
+        self.set_active(False)
+        window.update()
+        return True
 
     def is_over(self, cursor: QPointF | None) -> bool:
         """Whether a press at `cursor` would pick a colour. Outside the
@@ -43,9 +71,16 @@ class Eyedropper(OverlayPart):
         return image.pixelColor(x, y)
 
     def pick_at(self, point: QPointF) -> None:
-        hex_value = hex_of(self.color_at(point))
-        output.copy_text_to_clipboard(hex_value)
-        self.window.notices.say("eyedropper", f"Copied {hex_value}")
+        """Take the colour under `point` as the ink, and copy it: hex, or
+        `rgb(...)` with Shift held."""
+        shift = QGuiApplication.keyboardModifiers() & Qt.KeyboardModifier.ShiftModifier
+        colour = self.color_at(point)
+        value = (rgb_of if shift else hex_of)(colour)
+        output.copy_text_to_clipboard(value)
+        self.window.notices.say("eyedropper", tr("Copied {value}", value=value))
+        self.cancel()
+        self.window.tools.set_colour(colour.name())
+        self.window.menus.open("style")
 
     def rects(self, cursor: QPointF) -> tuple[QRectF, QRectF]:
         """Where the loupe box and its hex chip go, window-local: clear of
@@ -70,7 +105,7 @@ class Eyedropper(OverlayPart):
     def paint(self, painter: QPainter) -> None:
         window = self.window
         cursor = window.placement.cursor_pos
-        if not self.active or not self.is_over(cursor):
+        if not (self.active and self.is_over(cursor)):
             return
         zoomed = loupe.magnified(
             window.desk.frame.image, cursor, window.desk.frame_scale(window.rect())
@@ -87,6 +122,31 @@ class Eyedropper(OverlayPart):
         _paint_readout(painter, readout, self.color_at(cursor))
 
 
+# The eyedropper's own cursor: the bar's glyph, drawn twice so it shows on a
+# pale picture and a dark one alike, with its tip on the pixel picked.
+_CURSOR_SIZE = 24
+_CURSOR_TIP = QPointF(2, 22)
+_cursor: QCursor | None = None
+
+
+def cursor() -> QCursor:
+    global _cursor
+    if _cursor is None:
+        _cursor = _build_cursor()
+    return _cursor
+
+
+def _build_cursor() -> QCursor:
+    pixmap = QPixmap(_CURSOR_SIZE, _CURSOR_SIZE)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    box = QRectF(0, 0, _CURSOR_SIZE, _CURSOR_SIZE)
+    icons.paint(painter, "eyedropper", QColor("#000000"), box, weight=3.0)
+    icons.paint(painter, "eyedropper", QColor("#ffffff"), box, weight=1.4)
+    painter.end()
+    return QCursor(pixmap, round(_CURSOR_TIP.x()), round(_CURSOR_TIP.y()))
+
+
 def _paint_readout(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     """A swatch of `colour`, then its hex, in the Frozen pill's look."""
     font = chips.frozen_font()
@@ -96,6 +156,10 @@ def _paint_readout(painter: QPainter, rect: QRectF, colour: QColor) -> None:
     painter.setPen(Qt.PenStyle.NoPen)
     painter.setBrush(design.color("CHIP_DARK_BG"))
     painter.drawRoundedRect(rect, chips.CHIP_RADIUS, chips.CHIP_RADIUS)
+    # Dark chip on a dark picture would vanish, so it gets a light edge.
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    painter.setPen(design.color("CHIP_DARK_FG"))
+    painter.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), chips.CHIP_RADIUS, chips.CHIP_RADIUS)
 
     swatch = QRectF(
         QPointF(rect.left() + chips.CHIP_PAD_H, rect.top() + (rect.height() - swatch_size) / 2),

@@ -36,6 +36,15 @@ class SoundPacket:
     data: bytes | None
 
 
+@dataclass(frozen=True)
+class Microphone:
+    """An input device a recording can listen to. `id` is what the recorder
+    is handed, `name` what the user is shown."""
+
+    id: str
+    name: str
+
+
 class SoundSource(ABC):
     """One open output device. Opened, read and closed on one thread."""
 
