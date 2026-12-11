@@ -8,13 +8,14 @@ from typing import Callable
 from PySide6.QtCore import QTimer, QUrl
 from PySide6.QtGui import QDesktopServices
 
-from snipux import platform, updates
+from snipux import __version__, platform, updates
 from snipux.app.tray.menu import TrayMenu
-from snipux.app.updating import stages
+from snipux.app.updating import stages, upgrade
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.stages import Offer
 from snipux.app.updating.status import UpdateStatus
 from snipux.i18n import tr
+from snipux.platform import package
 
 # How often a waiting update looks whether it can go ahead.
 _WAIT_MS = 3000
@@ -42,9 +43,11 @@ class UpdateInstaller:
         self._on_screen = on_screen
         self._restart = restart
         self._download: updates.Download | None = None
-        # A downloaded update that came while a recording was running, and
-        # what looks for the moment it can be installed.
-        self._waiting: Path | None = None
+        # pip or pipx, while it updates this copy in place.
+        self._upgrade: upgrade.PackageUpgrade | None = None
+        # The next step of an update that came while a recording was
+        # running, and what looks for the moment it can be taken.
+        self._waiting: Callable[[], None] | None = None
         self._timer = QTimer()
         self._timer.setInterval(_WAIT_MS)
         self._timer.timeout.connect(self._install_waiting)
@@ -73,8 +76,8 @@ class UpdateInstaller:
             self._checker.check()
 
     def install_available(self, opener=None, *, temp_dir: Path | None = None) -> None:
-        """Download the release the check found, and hand it to the
-        platform to apply.
+        """Download the release the check found and hand it to the
+        platform to apply, or have pip or pipx update this copy in place.
 
         `opener` and `temp_dir` are passed only by tests, which must reach
         neither the network nor the real temp directory.
@@ -85,10 +88,10 @@ class UpdateInstaller:
             if busy is not None:
                 self._status.show(stages.waiting(self._version(), busy))
                 return
-            self._install(self._stop_waiting())
+            self._stop_waiting()()
             return
-        if self._download is not None:
-            # Two downloads would race to replace the same file.
+        if self._download is not None or self._upgrade is not None:
+            # Two would race to replace the same files.
             return
         self._start_download(opener, temp_dir)
 
@@ -104,12 +107,18 @@ class UpdateInstaller:
         Only a file the release published a SHA-256 for: what is downloaded
         is run silently, so one that cannot be checked is not fetched at
         all and the user is sent to the Releases page instead.
+
+        A pip or pipx install has no file on the release: its package
+        manager updates it in place instead.
         """
         release = self._checker.available
         asset = (
             platform.current.update_asset_name(release.version) if release else None
         )
         url = release.asset(asset) if (release and asset) else None
+        if url is None and release and package.upgrade_command():
+            self._when_free(self._start_upgrade)
+            return
         if url is None:
             # Nothing to install after all -- fall back to asking.
             self._checker.check(opener)
@@ -169,13 +178,42 @@ class UpdateInstaller:
             return
         # Before installing rather than before the restart: on Windows
         # installing is what starts the program that closes this one.
-        busy = self._busy()
-        if busy is not None:
-            self._waiting = Path(path)
-            self._timer.start()
-            self._status.show(stages.waiting(self._version(), busy))
+        self._when_free(lambda: self._install(Path(path)))
+
+    def _start_upgrade(self) -> None:
+        """Only once nothing is busy (`_when_free`), and so as close to the
+        restart as it can be: it replaces files this process has yet to
+        load, and the editor a recording opens is loaded only then."""
+        self._status.show(stages.upgrading(self._version()))
+        self._menu.show_upgrading(self._version())
+        job = upgrade.PackageUpgrade(package.upgrade_command())
+        job.finished.connect(lambda why: self._on_upgraded(job, why))
+        self._upgrade = job
+        job.start()
+
+    def _on_upgraded(self, job: upgrade.PackageUpgrade, why: str | None) -> None:
+        if job is not self._upgrade:
             return
-        self._install(Path(path))
+        self._upgrade = None
+        self._menu.offer_update(self._version())
+        if why is not None:
+            self._status.show(stages.upgrade_failed(why, job.by_hand()))
+            return
+        installed = package.installed_version()
+        if installed is not None and not updates.is_newer(installed, __version__):
+            # The release is out and PyPI does not have it yet.
+            self._status.show(stages.nothing_newer(self._version()))
+            return
+        self._when_free(self._restart)
+
+    def _when_free(self, then: Callable[[], None]) -> None:
+        busy = self._busy()
+        if busy is None:
+            then()
+            return
+        self._waiting = then
+        self._timer.start()
+        self._status.show(stages.waiting(self._version(), busy))
 
     def _report_failed(self, download) -> None:
         if download is not None and download.result is updates.DownloadResult.MISMATCHED:
@@ -184,13 +222,13 @@ class UpdateInstaller:
         why = download.failure if download is not None else ""
         self._status.show(stages.download_failed(why))
 
-    def _stop_waiting(self) -> Path:
-        path, self._waiting = self._waiting, None
+    def _stop_waiting(self) -> Callable[[], None]:
+        then, self._waiting = self._waiting, None
         self._timer.stop()
-        return path
+        return then
 
     def _install_waiting(self) -> None:
-        """Install the update a recording held up, once that is over.
+        """Go on with the update a recording held up, once that is over.
 
         Not the moment it is: the recording is usually on screen then, in
         the editor, and this was asked for minutes ago. So the overlay, the
@@ -199,7 +237,7 @@ class UpdateInstaller:
         """
         if self._busy() is not None or self._on_screen():
             return
-        self._install(self._stop_waiting())
+        self._stop_waiting()()
 
     def _install(self, path: Path) -> None:
         self._status.show(stages.installing(self._version()))

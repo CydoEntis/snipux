@@ -7,6 +7,8 @@ from pathlib import Path
 
 from snipux.i18n import tr
 
+from .. import package
+
 
 class InstallOperations:
     """The launch that installs, relaunches or updates itself. Every one has
@@ -85,10 +87,11 @@ class InstallOperations:
         """Which file on the release this build updates itself from, or
         None when it cannot -- which is the default.
 
-        None is not a failure: a pip install updates with `snipux --update`
-        and a `.deb` needs root, so for those the honest answer is that the
-        release page is where the user goes. A platform that returns a name
-        is promising `install_update` knows what to do with that file.
+        None is not a failure: a pip or pipx install is updated by its
+        package manager (`package.upgrade_command`) and a `.deb` needs root,
+        so for the last the honest answer is that the release page is where
+        the user goes. A platform that returns a name is promising
+        `install_update` knows what to do with that file.
         """
         return None
 
@@ -120,8 +123,14 @@ class InstallOperations:
         installed and could not be started, so this process stays and tells
         the user to restart it. `UpdateError` means it was not installed
         after all, and this process stays.
+
+        A pip or pipx install is the exception every platform shares: pip
+        has written the new version and walked away, so nothing else will
+        start it.
         """
-        return None
+        if package.upgrade_command() is None:
+            return None
+        return package.relaunch()
 
     def update_kept_waiting(self, version: str) -> str:
         """What to say when a window of Snipux's would not close, so it
@@ -145,4 +154,4 @@ class InstallOperations:
         """
         if getattr(sys, "frozen", False):
             return tr("Download it from the Releases page.")
-        return tr("Run `snipux --update` to install it.")
+        return package.manual_update_hint()

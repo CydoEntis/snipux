@@ -22,7 +22,7 @@ from PySide6.QtCore import QPoint, QRect, QSize, Qt
 from PySide6.QtGui import QGuiApplication
 
 from snipux import __version__, dbus, log, recording, setup_desktop
-from snipux.platform import darwin, linux, linux_appimage, Platform
+from snipux.platform import darwin, linux, linux_appimage, package, Platform
 from snipux.platform.linux import notifications
 
 from conftest import REAL_LINUX_NOTIFY
@@ -638,11 +638,23 @@ class TestLinuxUpdatesAnAppImage:
         assert linux.LinuxPlatform().relaunch_after_update() is True
         assert started == [appimage.resolve()]
 
-    def test_the_base_platform_leaves_restarting_to_the_installer(self):
+    def test_the_base_platform_leaves_restarting_to_the_installer(self, monkeypatch):
+        monkeypatch.setattr(sys, "frozen", True, raising=False)
         assert Platform.relaunch_after_update(object()) is None
+
+    def test_but_starts_what_pip_just_upgraded(self, monkeypatch):
+        # Nothing else will: pip writes the new version and walks away.
+        monkeypatch.setattr(sys, "frozen", False, raising=False)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
+        monkeypatch.setattr(package, "relaunch", lambda: True)
+        monkeypatch.delenv("APPIMAGE", raising=False)
+
+        assert Platform.relaunch_after_update(object()) is True
+        assert linux.LinuxPlatform().relaunch_after_update() is True
 
     def test_the_base_hint_is_the_command_or_the_page(self, monkeypatch):
         monkeypatch.setattr(sys, "frozen", False, raising=False)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
         assert "snipux --update" in Platform.manual_update_hint(object(), "1.5.0")
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         assert "Releases page" in Platform.manual_update_hint(object(), "1.5.0")

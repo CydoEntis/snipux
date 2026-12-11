@@ -356,9 +356,9 @@ switch a working pipx install over to `pip`, and doing so without uninstalling
 first leaves two copies fighting over one Ctrl+Alt+S registration and two
 Startup entries.
 
-Either way `--update` runs exactly this on their behalf — it is not a second
-update mechanism, just the same one without a command to keep somewhere
-findable:
+Either way `--update` runs exactly this on their behalf (or `pipx upgrade
+snipux`, for a pipx install) — it is not a second update mechanism, just the
+same one without a command to keep somewhere findable:
 
 ```powershell
 py -m pip install --upgrade snipux
@@ -386,17 +386,19 @@ installs it, and starts Snipux again. On Windows that is the installer, or
 for the portable `snipux.exe` the new `snipux.exe`, with the version you were
 on put back if the new one does not start; on Linux it is the AppImage,
 replaced where it is, with the version you were on kept beside it as `Snipux.AppImage.<version>.bak`.
+Installed with pip or pipx, it runs the same upgrade `snipux --update` does,
+in the background, and then starts Snipux again; if pip cannot install it,
+nothing changes and the window says why and what to run by hand.
 
 Nothing installs itself. The check can only put a sentence in the tray; every
 update is a click. To stop the daily check altogether, turn off **Check for
 updates automatically** in Settings → General; **Check for updates** in the
 tray still works.
 
-Where that one click is not possible, it tells you what is: `snipux --update`
-for a pip install, `pipx upgrade snipux` for a pipx one, and the file to
-download for a `.deb` or for an AppImage or portable exe in a folder Snipux cannot
-write to (installing a package needs root, which a tray app should not be
-asking for).
+Where that one click is not possible, it tells you what is: `git pull` for a
+copy run from its source folder, and the file to download for a `.deb` or for
+an AppImage or portable exe in a folder Snipux cannot write to (installing a
+package needs root, which a tray app should not be asking for).
 
 Those are the only times Snipux touches the network, and nothing is sent but
 the request: no token, no identifiers, nothing about the machine.

@@ -224,7 +224,7 @@ class LinuxPlatform(OverOtherPrograms, Platform):
     def relaunch_after_update(self) -> bool | None:
         appimage = linux_appimage.running_appimage()
         if appimage is None:
-            return None
+            return super().relaunch_after_update()
         return linux_appimage.relaunch(appimage)
 
     def manual_update_hint(self, version: str) -> str:

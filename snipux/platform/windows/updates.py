@@ -30,7 +30,7 @@ def update_asset_name(version: str) -> str | None:
     the portable exe for the portable build running from its own folder.
     """
     if not getattr(sys, "frozen", False):
-        return None            # pip install: `snipux --update` already works
+        return None            # pip updates it in place: platform/package.py
     if _installed_by_the_installer():
         return f"snipux-setup-{version}.exe"
     if windows_portable.can_update(portable_exe_path()):

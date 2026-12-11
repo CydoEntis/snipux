@@ -31,6 +31,7 @@ from snipux.app.update_command import UPDATE_TARGET, run_update
 from snipux.app.updating import arrival
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry
+from snipux.platform import package
 
 
 class TestTheUpdateCommand:
@@ -38,6 +39,12 @@ class TestTheUpdateCommand:
     URL somewhere they can find it again. It is not a second update
     mechanism -- it runs exactly the command the README documents.
     """
+
+    @pytest.fixture(autouse=True)
+    def _installed_by_pip(self, monkeypatch, tmp_path):
+        # These tests run from a source folder, which pip must not touch.
+        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
+        monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
 
     def _ran(self, monkeypatch, code=0):
         calls = []
@@ -341,13 +348,14 @@ class TestCheckingForUpdates:
         controller.update_checker.on_checked(release)
         return said[-1]
 
-    def test_a_newer_version_says_how_to_get_it(self, make_controller, monkeypatch):
+    def test_a_source_folder_is_told_how_to_get_it(self, make_controller, monkeypatch):
         controller, said = self._controller(make_controller, monkeypatch)
+        monkeypatch.setattr(package, "is_source_checkout", lambda: True)
 
         message = self._answer(controller, said, "99.0.0")
 
         assert "99.0.0" in message
-        assert "--update" in message
+        assert "git pull" in message
 
     def test_a_frozen_build_is_sent_to_the_releases_page(self, make_controller, monkeypatch):
         # pip cannot upgrade an exe, an AppImage or a .deb, so telling that
@@ -654,7 +662,7 @@ class TestOneClickUpdate:
 
         controller.update_checker.on_checked(release)
 
-        assert "--update" in said[0] or "Releases page" in said[0]
+        assert any(how in said[0] for how in ("--update", "Releases page", "git pull"))
 
     def test_the_menu_item_installs_once_something_is_found(
         self, make_controller, monkeypatch
