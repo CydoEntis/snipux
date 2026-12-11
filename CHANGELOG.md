@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.12.0 — 2026-12-11
+
 ### Changed
 
 - **Snipux is leaving pip.** This is the last version published there. If you
