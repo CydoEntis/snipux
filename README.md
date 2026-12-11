@@ -6,8 +6,6 @@
 
 <p align="center">
   <a href="https://github.com/CydoEntis/snipux/actions/workflows/ci.yml"><img alt="tests" src="https://github.com/CydoEntis/snipux/actions/workflows/ci.yml/badge.svg?branch=main"></a>
-  <a href="https://pypi.org/project/snipux/"><img alt="PyPI" src="https://img.shields.io/pypi/v/snipux"></a>
-  <a href="https://pypi.org/project/snipux/"><img alt="Python 3.10+" src="https://img.shields.io/badge/python-3.10%2B-blue"></a>
   <img alt="Linux and Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey">
   <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green"></a>
 </p>
@@ -64,8 +62,8 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Speaks your language** — English, Español, Português (Brasil), Deutsch,
   Français, 日本語 and 简体中文: the system's, or pick one in Settings → General.
 
-MIT licensed. Install it with the Windows installer, a `.deb`, an
-AppImage, or `pip install snipux` — see [Install](#install). What changed in
+MIT licensed. Install it with the Windows installer, an AppImage or a
+`.deb` — see [Install](#install). What changed in
 each release is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Platform support
@@ -105,189 +103,71 @@ you are dragging.
 
 ### Linux
 
-**A file to download, if you would rather not install Python at all.** Both
-artifacts on the
-[latest release](https://github.com/CydoEntis/snipux/releases/latest) carry
-their own Python and Qt:
-
-```sh
-# Ubuntu, Debian, Mint -- anything with apt
-sudo apt install ./snipux_1.1.2_amd64.deb
-
-# or, on any distribution, with no root and no install step at all
-chmod +x Snipux-1.1.2-x86_64.AppImage
-./Snipux-1.1.2-x86_64.AppImage
-```
-
-On Arch, Omarchy and other Arch-based systems, install FUSE 2 before running
-the AppImage:
-
-```sh
-sudo pacman -S fuse2
-```
-
-Either way the first launch writes the same three things `--setup` does —
-the desktop entry, the autostart entry and the Ctrl+Alt+S shortcut — so
-there is no second command to run. Two things worth knowing:
-
-- **Keep the AppImage somewhere it will stay.** The shortcut points at the
-  file itself, so if you move it later, run it once from its new home to
-  re-point the shortcut.
-- **The AppImage updates itself**: pick **Update** in the tray when it
-  offers one, or run `snipux --update`. It replaces the file where it is
-  and keeps the previous version beside it as
-  `Snipux.AppImage.<version>.bak`. The `.deb` is updated by downloading
-  the newer one and installing it over the old.
-- **Uninstalling the `.deb` wants `snipux --remove` first.** `apt remove`
-  clears what the package installed, but the desktop entry, autostart entry,
-  icons and Ctrl+Alt+S shortcut that the first launch wrote live in your own
-  home directory, where no package can reach them.
-
-The rest of this section installs Snipux as a Python package instead, which
-is what `snipux --update` upgrades in place.
-
-First, the things Ubuntu may not already have — [pipx](https://pipx.pypa.io/)
-and one library Qt needs that nothing else on a stock desktop pulls in:
-
-**One line, if you would rather not read the rest of this section:**
+One line, no root and no Python:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/CydoEntis/snipux/main/packaging/install.sh | bash
 ```
 
-That checks the prerequisites below by name, installs Snipux into an
-environment of its own, runs `--setup` and starts it. The rest of this
-section is the same thing by hand.
+It downloads the newest AppImage to `~/.local/share/snipux`, adds Snipux to
+your app menu and to what starts at login, binds **Ctrl+Alt+S** and starts it.
+Running it again updates it.
+
+The AppImage needs FUSE 2, and the script says so if it is missing:
 
 ```sh
-sudo apt install pipx libxcb-cursor0 libva2 libva-drm2
-pipx ensurepath      # only needed once, and only if pipx was just installed
+sudo apt install libfuse2t64     # Ubuntu 24.04+ (22.04: libfuse2)
+sudo pacman -S fuse2             # Arch, Omarchy
 ```
 
-On Arch/Omarchy the equivalent prerequisites, plus the native Hyprland capture
-and recording tools, are:
+On Hyprland, also install what Snipux captures and records with:
 
 ```sh
-sudo pacman -S python-pipx xcb-util-cursor libva grim slurp gpu-screen-recorder
-pipx ensurepath
+sudo pacman -S grim slurp gpu-screen-recorder
 ```
 
-The libraries are not optional: without `libxcb-cursor0` Snipux installs cleanly
-and then crashes on launch, behind four lines of Qt plugin text that name the
-library but not the package, and without `libva` it stops at an import error.
-Then:
+**Or download it** from the
+[latest release](https://github.com/CydoEntis/snipux/releases/latest):
 
 ```sh
-pipx install snipux
-snipux --setup
-snipux &
+# Ubuntu, Debian, Mint
+sudo apt install ./snipux_<version>_amd64.deb
+
+# any distribution
+chmod +x Snipux-<version>-x86_64.AppImage
+./Snipux-<version>-x86_64.AppImage
 ```
 
-**pipx, not `pip`, on Linux.** On Ubuntu 23.04 and newer (and Debian 12+) a
-system-wide `pip install` is refused outright — "externally-managed-
-environment" — because that Python belongs to apt. On 22.04 pip does not
-refuse, which is worse rather than better: it installs into `~/.local`,
-where a later `apt upgrade` of PySide6 can leave two versions disagreeing
-about which one is loaded. pipx gives Snipux and its dependencies an
-environment of their own and puts a `snipux` launcher on `PATH`. `--setup`
-writes the pieces pipx can't — the `.desktop` entry, the autostart entry, and
-the GNOME or Hyprland shortcut — and is safe to re-run. On Omarchy it adds a
-delimited block to `~/.config/hypr/bindings.lua`; classic Hyprland uses
-`hyprland.conf`. Existing bindings are left alone and `--remove` removes only
-Snipux's marked block.
-
-**The third line is not optional the first time.** The shortcut runs
-`snipux --snip`, which needs a resident Snipux to talk to, and `--setup` only
-*writes* the autostart entry — it doesn't start anything. Without it the key
-you just bound does nothing until your next login. (`packaging/install.sh`
-does this step for you, which is why it isn't mentioned there.)
-
-That's it — press **Ctrl+Alt+S**.
-
-Contributing rather than just using it? Install the repository itself, so
-`pipx upgrade` refetches the branch rather than the last release:
-
-```sh
-pipx install git+ssh://git@github.com/CydoEntis/snipux.git
-```
-
-**From a clone instead.** `packaging/install.sh` does the same job without
-pipx — it builds a virtual environment under `~/.local/share/snipux/venv`,
-installs into it, drops a launcher in `~/.local/bin`, runs `--setup`, and
-starts the app. It checks for the `python3-venv`, `libxcb-cursor0` and
-`libva-drm2` prerequisites first and names the package to install if one is
-missing:
-
-```sh
-git clone https://github.com/CydoEntis/snipux.git
-cd snipux
-./packaging/install.sh
-```
+The first launch sets itself up either way. Keep an AppImage somewhere it will
+stay, since the shortcut points at the file. Before uninstalling the `.deb`,
+run `snipux --remove`: `apt` cannot reach what Snipux wrote in your home
+folder.
 
 ### Windows
 
-**One line, in PowerShell:**
+One line, in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/CydoEntis/snipux/main/packaging/install.ps1 | iex
 ```
 
-That finds a Python 3.10+, installs one with winget if there is none,
-installs Snipux from PyPI, writes the Start Menu and Startup entries and the
-Ctrl+Alt+S shortcut, and starts it. Re-running it upgrades an existing
-install. Nothing needs administrator rights.
+It downloads the newest installer and runs it. No Python and no administrator
+rights.
 
-**Or by hand.** The one prerequisite is
-**[Python 3.10+](https://www.python.org/downloads/)** — tick *"Add python.exe
-to PATH"* in the installer. Nothing else: no Git, no pipx, no file to
-download by hand. Then, in PowerShell:
-
-```powershell
-py -m pip install snipux
-py -m snipux
-```
-
-The first line takes a few minutes because it pulls down Qt. The second
-starts Snipux.
-
-**The first launch sets itself up**: a Start Menu shortcut, a Startup entry so
-it is running after every login, and the **Ctrl+Alt+S** shortcut. After that,
-Ctrl+Alt+S is all anyone needs — no terminal again.
-
-`snipux --setup` does the same thing explicitly, but is not a step to hand
-anyone: it is for redoing the integration after a move.
-`AppController.run_first_launch_setup` already runs it the first time the app
-is ever the resident instance.
-
-**Snipux has to actually be running for the hotkey to do anything.** Unlike
-GNOME's shortcut on Linux, which the desktop itself owns, Windows' hotkey is a
-registration the Snipux process holds only while it's alive. That's what
-autostart is for: the Startup entry means Snipux is already running by the time
-you'd want to press the shortcut, from the next login onward. The first time,
-start it yourself with the second command above.
-
-**Nothing in the pip route trips Smart App Control or SmartScreen**, which
-is part of why it exists. Both react to unrecognised *executables*; this is
-Python source installed by the `python.exe` the user already trusts. The two
-downloads below are executables, and both are unsigned — see
-[what that means](#a-word-on-the-warnings).
-
-### Or download it
-
-Neither needs Python. Both are on the
+**Or download it** from the
 [latest release](https://github.com/CydoEntis/snipux/releases/latest):
 
-- **`snipux-setup-<version>.exe`** — the installer. Installs per-user (no
-  admin prompt), appears in Add/Remove Programs, and starts Snipux when it
-  finishes.
-- **`snipux.exe`** — the same app as a single portable file. No installer,
-  no Add/Remove entry: run it and it sets itself up, installing itself
-  somewhere stable first so a tidy-up of Downloads doesn't break it and
-  later starts are as quick as the installer's.
+- **`snipux-setup-<version>.exe`**, the installer. Installs for you alone,
+  appears in Add/Remove Programs and starts Snipux when it finishes.
+- **`snipux.exe`**, the same app as one portable file. Run it and it sets
+  itself up.
+
+**Snipux has to be running for the shortcut to work.** The first launch adds it
+to what starts at login.
 
 ### A word on the warnings
 
-Both downloads are unsigned, deliberately: a certificate Windows trusts
+Both Windows downloads are unsigned, deliberately: a certificate Windows trusts
 costs a few hundred a year plus a hardware token, which is not a trade worth
 making for a tool this size.
 
@@ -306,129 +186,26 @@ Full reasoning in
 
 ### Updating
 
-```powershell
-snipux --update
-```
+**Snipux checks once a day and offers one click.** When there is a newer
+release the tray menu item becomes **Update to 1.2.0**, which downloads it,
+checks it against the SHA-256 the release published, installs it and starts
+Snipux again. The version you were on is kept in case: beside the AppImage as
+`Snipux.AppImage.<version>.bak`, and on Windows' portable exe it is put back if
+the new one does not start. `snipux --update` does the same for an AppImage
+from a terminal.
 
-If that answers `'snipux' is not recognized`, use:
+Nothing installs itself. To stop the daily check, turn off **Check for updates
+automatically** in Settings → General.
 
-```powershell
-py -m snipux --update
-```
+A `.deb` is updated by installing the newer one over it, and Snipux says which
+file. Those requests are the only times Snipux touches the network, and nothing
+about your machine is sent with them.
 
-Then quit Snipux from the tray and press Ctrl+Alt+S to start the new one.
+### Installed with pip before?
 
-**Why two.** Neither form works everywhere, because it depends on how Snipux
-was installed, and the same machine cannot tell you which:
-
-| Installed with | `snipux --update` | `py -m snipux --update` |
-|---|---|---|
-| `py -m pip install …` (this README) | only if Python's `Scripts` folder is on `PATH` | ✅ |
-| `pipx install snipux` (Linux) | ✅ | ❌ `No module named snipux` |
-
-`pipx` puts Snipux in an environment of its own and a launcher on `PATH`, so
-the bare command works and `py -m` cannot see it at all — `py` runs the
-*system* Python, which has no Snipux in it. A plain `pip install` is the other
-way round. Try the bare command first, since it is shorter and covers the
-older instructions people may already have followed.
-
-**Installed with pipx? There is nothing to undo.** `pipx upgrade` is the
-cleanest route for those installs, and needs no reinstalling and no
-uninstalling first:
-
-```sh
-pipx upgrade snipux
-```
-
-**Installed from a GitHub URL, before Snipux was on PyPI?** Also nothing to
-undo. It is the same package under the same name, so upgrading replaces it in
-place — pip uninstalls the old copy itself:
-
-```powershell
-py -m pip install --upgrade snipux
-```
-
-An install made from `git+https://github.com/CydoEntis/snipux.git` is the one
-exception: pipx recorded that URL and keeps tracking the branch, so it
-upgrades to the tip of `main` rather than to the newest release. That is
-usually what someone who installed that way wanted. There is no reason to
-switch a working pipx install over to `pip`, and doing so without uninstalling
-first leaves two copies fighting over one Ctrl+Alt+S registration and two
-Startup entries.
-
-Either way `--update` runs exactly this on their behalf (or `pipx upgrade
-snipux`, for a pipx install) — it is not a second update mechanism, just the
-same one without a command to keep somewhere findable:
-
-```powershell
-py -m pip install --upgrade snipux
-```
-
-Nothing else to run: the shortcut and hotkey point at a location that does not
-change between versions.
-
-**Check it worked:** tray → Settings, bottom-left, e.g. `Snipux 1.4.1`.
-
-> `--upgrade` compares versions, so **every release needs a new version
-> number** in `pyproject.toml`. Left the same, pip decides the requirement is
-> already satisfied and changes nothing — no error — so a fixed build
-> published under an old number is a silent no-op and the bug gets reported a
-> second time. `.github/workflows/release.yml` refuses to publish a tag whose
-> number disagrees with `pyproject.toml`, which is the half of this a person
-> can get wrong. (`--force-reinstall` overrides the comparison, but it also
-> re-downloads Qt, so it is not what to tell people.)
-
-**Snipux checks once a day and offers one click.** The first time you open it
-on a new day it asks GitHub whether there is a newer release. If there is, the
-tray says so and its menu item becomes **Update to 1.2.0** — which downloads
-the new version, checks it against the SHA-256 the release published,
-installs it, and starts Snipux again. On Windows that is the installer, or
-for the portable `snipux.exe` the new `snipux.exe`, with the version you were
-on put back if the new one does not start; on Linux it is the AppImage,
-replaced where it is, with the version you were on kept beside it as `Snipux.AppImage.<version>.bak`.
-Installed with pip or pipx, it runs the same upgrade `snipux --update` does,
-in the background, and then starts Snipux again; if pip cannot install it,
-nothing changes and the window says why and what to run by hand.
-
-Nothing installs itself. The check can only put a sentence in the tray; every
-update is a click. To stop the daily check altogether, turn off **Check for
-updates automatically** in Settings → General; **Check for updates** in the
-tray still works.
-
-Where that one click is not possible, it tells you what is: `git pull` for a
-copy run from its source folder, and the file to download for a `.deb` or for
-an AppImage or portable exe in a folder Snipux cannot write to (installing a
-package needs root, which a tray app should not be asking for).
-
-Those are the only times Snipux touches the network, and nothing is sent but
-the request: no token, no identifiers, nothing about the machine.
-
-### Installing a specific version, or offline
-
-Any published version installs by name:
-
-```powershell
-py -m pip install snipux==0.5.0
-```
-
-An unreleased commit still installs from this repository directly:
-
-```powershell
-py -m pip install https://github.com/CydoEntis/snipux/archive/refs/heads/main.tar.gz
-```
-
-For a machine with no network, or to pin exactly what someone runs, build a
-wheel and hand them the file instead:
-
-```powershell
-python -m build --wheel
-```
-
-That writes `dist/snipux-<version>-py3-none-any.whl`, which installs the same
-way — `py -m pip install snipux-1.0.2-py3-none-any.whl`. Every release
-also carries its wheel and sdist on
-[its GitHub release page](https://github.com/CydoEntis/snipux/releases), so
-there is nothing to build for this.
+Snipux is no longer published to PyPI. Run `snipux --quit`, uninstall the old
+copy (`pipx uninstall snipux`, `uv tool uninstall snipux` or
+`py -m pip uninstall snipux`), then install as above. Your settings carry over.
 
 ### The shortcut
 
@@ -817,7 +594,7 @@ before adding the log.
 | `snipux --setup --record-shortcut '…'` | Same, for the record shortcut. `off` leaves recording without one |
 | `snipux --setup --history-shortcut '…'` | Same, for the recents shortcut. `off` leaves it without one |
 | `snipux --remove` | Undo everything `--setup` wrote, and delete Snipux's settings, watermark image and logs. Snips, recordings and your Hide sensitive word list are kept |
-| `snipux --update` | Fetch and install the newest Snipux from PyPI, then say what to restart. `py -m snipux --update` is the same thing where `PATH` has no `snipux` on it |
+| `snipux --update` | Update an AppImage to the newest release, or say how to update this copy |
 | `snipux --list-backends` | Print every capture *and* recording backend, its availability, and why the unavailable ones aren't |
 
 ## Uninstall
@@ -826,28 +603,14 @@ Run `snipux --remove` **first**, so the desktop entry, the autostart entry,
 the installed icons and the bound shortcut all go with it. So do Snipux's own
 settings, watermark image and logs; your snips, recordings and Hide sensitive
 word list (`hide-list.txt`) stay.
-Then remove the package the way it was installed.
-
-Installed with pipx:
+Then delete the app: `sudo apt remove snipux` for the `.deb`, Add/Remove
+Programs on Windows, or for the AppImage:
 
 ```sh
-snipux --remove
-pipx uninstall snipux
+rm -r ~/.local/share/snipux ~/.local/bin/snipux
 ```
 
-Installed with pip:
-
-```powershell
-py -m snipux --remove
-py -m pip uninstall snipux
-```
-
-If you are unsure which you have, `pipx list` and `py -m pip show snipux`
-answer it — and if both do, you have two copies, which is worth fixing:
-they fight over one Ctrl+Alt+S registration, and whichever loses simply
-never answers the shortcut. Remove one of them.
-
-Uninstalling only removes the installed package — it has no idea `--setup`
+Deleting the app only removes the app — it has no idea `--setup`
 also wrote files outside it, so skipping `--remove` first leaves an autostart
 entry pointing at a binary that no longer exists, a dead keyboard shortcut, and
 a ghost entry in your application list. `--remove` only ever splices its own
@@ -879,25 +642,6 @@ can't get pixels if the portal that owns them refuses, or isn't there at all.
 **Recording is unavailable.** `snipux --list-backends` answers this directly:
 capture and recording are separate registries with separate answers. On Linux,
 recording needs GNOME Shell — see [Recording](#recording).
-
-**`No module named snipux` when updating.** `py` runs the *system* Python,
-and Snipux is not installed in it — which is normal if it was installed with
-`pipx`, whose whole job is to keep it in an environment of its own. Use the
-bare command instead:
-
-```powershell
-snipux --update
-```
-
-If neither that nor `py -m snipux --update` works, nothing is installed where
-either can see it. `pipx list` says whether pipx has it; `py -m pip show
-snipux` says whether the system Python does. Install per
-[Windows](#windows) above and both will work.
-
-**`'snipux' is not recognized`.** The opposite case: it is installed in the
-system Python, but that Python's `Scripts` folder is not on `PATH`. Use
-`py -m snipux --update`, which does not need `PATH` at all. (Re-running the
-Python installer and ticking *"Add python.exe to PATH"* fixes it properly.)
 
 **Nothing happens when I press the shortcut.** Check `snipux --snip` works when
 run by hand from a terminal. On Windows, check Snipux is actually running: the

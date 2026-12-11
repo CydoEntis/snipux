@@ -604,7 +604,7 @@ class TestLinuxUpdatesAnAppImage:
         )
 
     def test_anything_else_does_not_update_itself(self, monkeypatch):
-        # pip, pipx and the .deb: each has a command of its own.
+        # pip, pipx and the .deb: each is replaced by hand.
         monkeypatch.delenv("APPIMAGE", raising=False)
         platform = linux.LinuxPlatform()
 
@@ -642,19 +642,9 @@ class TestLinuxUpdatesAnAppImage:
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         assert Platform.relaunch_after_update(object()) is None
 
-    def test_but_starts_what_pip_just_upgraded(self, monkeypatch):
-        # Nothing else will: pip writes the new version and walks away.
+    def test_the_base_hint_is_the_releases_page(self, monkeypatch):
         monkeypatch.setattr(sys, "frozen", False, raising=False)
         monkeypatch.setattr(package, "is_source_checkout", lambda: False)
-        monkeypatch.setattr(package, "relaunch", lambda: True)
-        monkeypatch.delenv("APPIMAGE", raising=False)
-
-        assert Platform.relaunch_after_update(object()) is True
-        assert linux.LinuxPlatform().relaunch_after_update() is True
-
-    def test_the_base_hint_is_the_command_or_the_page(self, monkeypatch):
-        monkeypatch.setattr(sys, "frozen", False, raising=False)
-        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
-        assert "snipux --update" in Platform.manual_update_hint(object(), "1.5.0")
+        assert "Releases page" in Platform.manual_update_hint(object(), "1.5.0")
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         assert "Releases page" in Platform.manual_update_hint(object(), "1.5.0")

@@ -27,7 +27,7 @@ from snipux import __version__, platform, setup_desktop, updates
 from snipux.app import commands
 from snipux.app.commands import main
 from snipux.app.local_socket import QLocalSocketTransport
-from snipux.app.update_command import UPDATE_TARGET, run_update
+from snipux.app.update_command import run_update
 from snipux.app.updating import arrival
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry
@@ -35,91 +35,19 @@ from snipux.platform import package
 
 
 class TestTheUpdateCommand:
-    """`snipux --update` exists so nobody has to keep a seventy-character
-    URL somewhere they can find it again. It is not a second update
-    mechanism -- it runs exactly the command the README documents.
-    """
+    """`snipux --update` where Snipux cannot replace itself: it says how."""
 
-    @pytest.fixture(autouse=True)
-    def _installed_by_pip(self, monkeypatch, tmp_path):
-        # These tests run from a source folder, which pip must not touch.
+    def test_a_pip_install_is_told_to_download_the_installer(self, monkeypatch, capsys):
         monkeypatch.setattr(package, "is_source_checkout", lambda: False)
-        monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
 
-    def _ran(self, monkeypatch, code=0):
-        calls = []
+        assert run_update() == 1
+        assert "no longer updates through pip" in capsys.readouterr().out
 
-        def runner(command):
-            calls.append(command)
-            return code
-
-        return calls, runner
-
-    def test_it_runs_pip_against_this_interpreter(self, monkeypatch, capsys):
-        # Never a bare `pip`: the interpreter running Snipux is by
-        # definition the environment Snipux is installed into, and a `pip`
-        # on PATH may belong to a different one -- which would report
-        # success and upgrade nothing the user is running.
-        calls, runner = self._ran(monkeypatch)
-
-        assert run_update(runner=runner) == 0
-
-        assert calls[0][:4] == [sys.executable, "-m", "pip", "install"]
-
-    def test_it_upgrades_rather_than_forcing(self, monkeypatch):
-        # Both fetch the newer code; only --upgrade leaves the
-        # dependencies alone. Forcing would re-download the whole of Qt on
-        # every update.
-        calls, runner = self._ran(monkeypatch)
-
-        run_update(runner=runner)
-
-        assert "--upgrade" in calls[0]
-        assert "--force-reinstall" not in calls[0]
-
-    def test_it_installs_from_the_documented_url(self, monkeypatch):
-        calls, runner = self._ran(monkeypatch)
-
-        run_update(runner=runner)
-
-        assert calls[0][-1] == UPDATE_TARGET
-        # The package name, not a URL: pip resolves the newest release from
-        # PyPI, and can tell an already-current install from an old one.
-        assert UPDATE_TARGET == "snipux"
-        assert "://" not in UPDATE_TARGET
-
-    def test_success_says_what_to_restart(self, monkeypatch, capsys):
-        _calls, runner = self._ran(monkeypatch)
-
-        run_update(runner=runner)
-
-        assert "Quit Snipux" in capsys.readouterr().out
-
-    def test_a_failing_pip_is_reported_not_claimed_as_success(
-        self, monkeypatch, capsys
-    ):
-        _calls, runner = self._ran(monkeypatch, code=2)
-
-        assert run_update(runner=runner) == 2
-        assert "Update failed" in capsys.readouterr().out
-
-    def test_no_pip_at_all_is_a_note_not_a_traceback(self, capsys):
-        def boom(_command):
-            raise OSError("pip is not installed")
-
-        assert run_update(runner=boom) == 1
-        assert "Could not run pip" in capsys.readouterr().out
-
-    def test_a_frozen_build_refuses_and_says_why(self, monkeypatch, capsys):
-        # `sys.executable` is snipux.exe in a PyInstaller build, so `-m pip`
-        # would fail there with something unreadable. A frozen build is
-        # replaced by downloading a new one.
+    def test_a_frozen_build_says_why(self, monkeypatch, capsys):
         monkeypatch.setattr(sys, "frozen", True, raising=False)
-        calls, runner = self._ran(monkeypatch)
 
-        assert run_update(runner=runner) == 1
-        assert calls == [], "pip must not be run in a frozen build"
-        assert "standalone build" in capsys.readouterr().out
+        assert run_update() == 1
+        assert "cannot update itself" in capsys.readouterr().out
 
     def test_an_appimage_is_told_to_download_an_appimage(self, monkeypatch, capsys):
         # There are three standalone builds now and each is replaced
@@ -128,10 +56,8 @@ class TestTheUpdateCommand:
         # snipux.exe has been told to do something impossible.
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         monkeypatch.setenv("APPIMAGE", "/home/someone/Snipux-1.0.0-x86_64.AppImage")
-        calls, runner = self._ran(monkeypatch)
 
-        assert run_update(runner=runner) == 1
-        assert calls == []
+        assert run_update() == 1
         out = capsys.readouterr().out
         assert "AppImage" in out
         assert "snipux.exe" not in out
@@ -142,10 +68,8 @@ class TestTheUpdateCommand:
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         monkeypatch.setattr(sys, "platform", "linux")
         monkeypatch.delenv("APPIMAGE", raising=False)
-        calls, runner = self._ran(monkeypatch)
 
-        assert run_update(runner=runner) == 1
-        assert calls == []
+        assert run_update() == 1
         out = capsys.readouterr().out
         assert ".deb" in out
         assert "snipux.exe" not in out
@@ -154,10 +78,8 @@ class TestTheUpdateCommand:
         monkeypatch.setattr(sys, "frozen", True, raising=False)
         monkeypatch.setattr(sys, "platform", "win32")
         monkeypatch.delenv("APPIMAGE", raising=False)
-        calls, runner = self._ran(monkeypatch)
 
-        assert run_update(runner=runner) == 1
-        assert calls == []
+        assert run_update() == 1
         assert "snipux.exe" in capsys.readouterr().out
 
 
@@ -222,14 +144,6 @@ class TestTheUpdateCommandFromAnAppImage:
         assert "Updated to Snipux 99.0.0" in out
         # It replaced a file; the snipux in the tray is still the old one.
         assert "Quit Snipux from the tray" in out
-
-    def test_pip_is_never_run(self, appimage, tmp_path):
-        opener, _asked = self._opener()
-        ran = []
-
-        run_update(runner=lambda c: ran.append(c) or 0, opener=opener, temp_dir=tmp_path)
-
-        assert ran == []
 
     def test_a_file_that_is_not_the_published_one_is_not_installed(
         self, appimage, tmp_path, capsys
@@ -656,8 +570,7 @@ class TestOneClickUpdate:
     def test_a_build_that_cannot_is_told_where_to_go_instead(
         self, make_controller, monkeypatch
     ):
-        # A .deb needs root and a pip install has no file on the release at
-        # all, so for those the honest answer is the page or `--update`.
+        # A .deb needs root, so the honest answer for it is the page.
         controller, said, release = self._controller(make_controller, monkeypatch)
 
         controller.update_checker.on_checked(release)

@@ -140,9 +140,9 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `dev` The AppImage updates itself from the tray's Update item (and
       `snipux --update`): verified against the release's SHA-256, replaced
       in place, previous version kept as a `.bak`, restarted
-- [ ] `dev` A pip or pipx install updates itself from the tray's Update item:
-      `pip install --upgrade` (or `pipx upgrade`) in the background, then
-      restarted; a copy run from its source folder is told to `git pull`
+- [ ] `dev` Installed only by the installer, AppImage or `.deb`: a pip install
+      is told once to switch, and a copy run from its source folder to
+      `git pull`
 - [ ] `dev` The portable `snipux.exe` updates itself from the tray's Update
       item: the verified download waits for the old version to quit, installs
       itself, and puts the old one back if it does not start. Not yet watched

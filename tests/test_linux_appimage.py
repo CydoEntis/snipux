@@ -370,21 +370,12 @@ class TestSayingHowToUpdateByHand:
 
         assert "sudo apt install ./snipux_2.0.0_amd64.deb" in hint
 
-    def test_pipx_is_upgraded_with_pipx(self, monkeypatch, tmp_path):
+    def test_a_pip_install_is_sent_to_the_releases_page(self, monkeypatch):
         monkeypatch.delenv("APPIMAGE", raising=False)
         monkeypatch.setattr(sys, "frozen", False, raising=False)
         monkeypatch.setattr(package, "is_source_checkout", lambda: False)
-        monkeypatch.setattr(sys, "prefix", str(tmp_path / "pipx" / "venvs" / "snipux"))
 
-        assert "pipx upgrade snipux" in linux_appimage.manual_update_hint("2.0.0")
-
-    def test_pip_keeps_its_own_command(self, monkeypatch, tmp_path):
-        monkeypatch.delenv("APPIMAGE", raising=False)
-        monkeypatch.setattr(sys, "frozen", False, raising=False)
-        monkeypatch.setattr(package, "is_source_checkout", lambda: False)
-        monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
-
-        assert "snipux --update" in linux_appimage.manual_update_hint("2.0.0")
+        assert "Releases page" in linux_appimage.manual_update_hint("2.0.0")
 
     def test_a_source_folder_is_pulled_not_pip_installed(self, monkeypatch):
         # pip would install a second copy beside it, which nothing runs.
