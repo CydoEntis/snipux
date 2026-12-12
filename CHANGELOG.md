@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.14.0 — 2026-12-12
+
 ### Added
 
 - **AI tools can use Snipux.** Add `snipux mcp` to Claude Code, Claude Desktop,
