@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .... import setup_desktop
 from ....i18n import tr
+from ....pro import badge_text
 from ... import kit
 from ...page import Page
 from . import clashes
@@ -67,7 +68,8 @@ class ShortcutsPage(Page):
 
     def _row(self, action, name: str, note: str, unset: str) -> ShortcutRow:
         # The snip shortcut is the one there is always one of.
-        row = ShortcutRow(name, note, unset=unset, clearable=action.optional)
+        badge = badge_text("record_steps") if action is setup_desktop.STEPS else ""
+        row = ShortcutRow(name, note, unset=unset, clearable=action.optional, badge=badge)
         row.listening_started.connect(self._stop_listening)
         row.chosen.connect(lambda shortcut: self.choose(action, shortcut))
         self.rows[action] = row

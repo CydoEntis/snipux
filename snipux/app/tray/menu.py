@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMenu
 
 from snipux.i18n import tr
+from snipux.pro import badge_text
 from snipux.updates.versions import shown
 
 
@@ -20,6 +21,8 @@ class TrayMenu:
         self._add_captured()
         self.qt.addSeparator()
         self._add_app()
+        self.show_badges()
+        self.qt.aboutToShow.connect(self.show_badges)
 
     def _add_capturing(self) -> None:
         # A single Snip item, not one per capture mode: the overlay's own
@@ -78,6 +81,13 @@ class TrayMenu:
         self.report_action = self.help.addAction(tr("Report a problem..."))
         self.qt.addSeparator()
         self.quit_action = self.qt.addAction(tr("Quit"))
+
+    def show_badges(self) -> None:
+        """"Pro" in the shortcut's column of what a locked feature is
+        reached from."""
+        badge = badge_text("record_steps")
+        text = tr("Make a how-to guide")
+        self.steps_action.setText(f"{text}\t{badge}" if badge else text)
 
     def _offer_discard(self, offered: bool) -> None:
         self.discard_action.setVisible(offered)

@@ -239,3 +239,8 @@ from .watermark import (
     save_watermark_text,
     watermark_folder,
 )
+from .pro import (
+    forget_pro_licence,
+    load_pro_licence,
+    save_pro_licence,
+)

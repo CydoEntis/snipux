@@ -4,12 +4,20 @@ changed without touching another."""
 from .general import GeneralPage
 from .markup import MarkupPage
 from .privacy import PrivacyPage
+from .pro import ProPage
 from .recording import RecordingPage
 from .screenshots import ScreenshotsPage
 from .shortcuts import ShortcutsPage
 
 PAGES = (
     GeneralPage, ShortcutsPage, ScreenshotsPage, RecordingPage, MarkupPage, PrivacyPage,
+    ProPage,
 )
 
-__all__ = ["PAGES"]
+
+def shown_pages() -> tuple:
+    """The pages this run has: Pro only while it is enforced."""
+    return tuple(page for page in PAGES if page.is_shown())
+
+
+__all__ = ["PAGES", "shown_pages"]

@@ -24,7 +24,7 @@ from ..winchrome import WinWindow
 from . import kit
 from .kit import palette
 from .page import Page
-from .pages import PAGES
+from .pages import shown_pages
 from .results import SearchResults, index_of
 from .sidebar import Sidebar
 from .status import SaveStatus
@@ -55,8 +55,9 @@ class SettingsWindow(WinWindow):
         self._on_saved = on_saved
         self.writer = Writer(config_dir, self)
         self.writer.saved.connect(self._saved)
+        self._kinds = shown_pages()
         self.sidebar = Sidebar(
-            [(page.identifier, page.name, page.icon) for page in PAGES],
+            [(page.identifier, page.name, page.icon) for page in self._kinds],
             can_report=on_report_problem is not None,
             can_tour=on_show_tour is not None,
         )
@@ -66,7 +67,7 @@ class SettingsWindow(WinWindow):
         self._build_body()
         self._connect_sidebar(on_report_problem, on_show_tour)
         self.restyle()
-        self.show_page(PAGES[0].identifier)
+        self.show_page(self._kinds[0].identifier)
         QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
 
     def _build_body(self) -> None:
@@ -77,12 +78,12 @@ class SettingsWindow(WinWindow):
         self._stack = QStackedWidget()
         self.pages: dict[str, Page] = {}
         self._scrolls: dict[str, QScrollArea] = {}
-        for kind in PAGES:
+        for kind in self._kinds:
             page = kind(self.writer)
             self.pages[page.identifier] = page
             self._scrolls[page.identifier] = _scrolling(page)
             self._stack.addWidget(self._scrolls[page.identifier])
-        self.results = SearchResults(index_of(PAGES))
+        self.results = SearchResults(index_of(self._kinds))
         self.results.chosen.connect(self.show_page)
         self._results_scroll = _scrolling(self.results)
         self._stack.addWidget(self._results_scroll)

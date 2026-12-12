@@ -42,6 +42,11 @@ class Page(QWidget):
         # With a stretch of its own, or spare height is shared with the cards.
         self.column.addStretch(1)
 
+    @classmethod
+    def is_shown(cls) -> bool:
+        """Whether the sidebar has this page at all."""
+        return True
+
     def build(self) -> None:
         raise NotImplementedError
 

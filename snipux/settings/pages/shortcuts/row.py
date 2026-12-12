@@ -85,8 +85,10 @@ class ShortcutRow(kit.SettingRow):
     listening_started = Signal()
     chosen = Signal(str)
 
-    def __init__(self, name: str, note: str, *, unset: str, clearable: bool):
-        super().__init__(name, note)
+    def __init__(
+        self, name: str, note: str, *, unset: str, clearable: bool, badge: str = ""
+    ):
+        super().__init__(name, note, badge=badge)
         self.name = name
         self.unset = unset
         self.clearable = clearable

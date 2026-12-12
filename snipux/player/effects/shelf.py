@@ -8,9 +8,11 @@ from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from ... import design
 from ...i18n import tr
+from ...pro import is_locked
+from ...pro.badges import paint_badge
 from ...winchrome import ui_font
 from ..transport.button import BarButton
-from .kinds import KINDS, Kind
+from .kinds import KINDS, PRO_KINDS, Kind
 
 _CARD_W = 150
 _CARD_H = 44
@@ -85,6 +87,8 @@ class _Card(QWidget):
         icon = design.icon(self.kind.icon, QColor(self.kind.colour)).pixmap(QSize(14, 14))
         painter.drawPixmap(15, 15, icon)
         self._paint_words(painter)
+        if is_locked(PRO_KINDS.get(self.kind.id, "")):
+            paint_badge(painter, self.width() - 5, 4)
         painter.end()
 
     def _paint_words(self, painter: QPainter) -> None:

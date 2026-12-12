@@ -16,6 +16,8 @@ from .places import hide_list, reader
 from .scan import SensitiveScan
 from .spans import Covered
 from ...i18n import ntr, tr
+from ...pro import gate
+from ...pro.badges import attach_badge
 
 _TIP = tr("Black out passwords, keys and card numbers while they are on screen")
 _START = tr("Hide sensitive")
@@ -46,6 +48,7 @@ class HidingSensitive(QObject):
         self._status = status
         self._scan: SensitiveScan | None = None
         button.clicked.connect(self.toggle)
+        attach_badge(button, "hide_sensitive_recordings")
         self.offer()
 
     @property
@@ -71,6 +74,8 @@ class HidingSensitive(QObject):
         self._status.report(tr("Stopped checking. Nothing was hidden"), ok=True)
 
     def start(self) -> None:
+        if not gate.allow("hide_sensitive_recordings", self._button):
+            return
         reason = _unavailable_reason()
         if reason:
             self._status.report(
