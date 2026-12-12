@@ -110,6 +110,9 @@ snipuxw = "snipux.handoff:gui"
 # `-q` included -- SNX-84: a platform gap that only shows up with an extra
 # flag someone has to remember reads as full coverage.
 addopts = "-ra"
+# A test that hangs prints every thread's stack after this many seconds,
+# rather than holding a CI job silently until it is cancelled.
+faulthandler_timeout = 300
 
 [tool.setuptools.packages.find]
 # An explicit list ("snipux") silently drops subpackages added later --

@@ -27,6 +27,9 @@ jobs:
             python: "3.12"
             scale: "1.5"
     runs-on: ${{ matrix.os }}
+    # The suite takes under ten minutes; a hung test should fail the job,
+    # not hold it for the six-hour default.
+    timeout-minutes: 30
     env:
       QT_SCALE_FACTOR: ${{ matrix.scale }}
 
