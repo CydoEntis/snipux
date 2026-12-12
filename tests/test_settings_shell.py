@@ -276,6 +276,7 @@ class TestWhatTheAppDoesAboutIt:
             tray=SimpleNamespace(apply_settings=lambda: asked.append("tray")),
             saves_menu=SimpleNamespace(rebuild=lambda: asked.append("menu")),
             shortcut=SimpleNamespace(bind_if_changed=lambda: asked.append("bind")),
+            replay=SimpleNamespace(on_settings_saved=lambda _name: None),
         )
         AppController._on_settings_saved(controller, name)
         return asked

@@ -11,7 +11,7 @@ from snipux import config, handoff, setup_desktop
 from snipux.platform import windows
 from snipux.platform.windows import hotkey
 
-TEXT, MEASURE, STEPS, DRAW = setup_desktop.TOOLS
+TEXT, MEASURE, STEPS, DRAW, REPLAY = setup_desktop.TOOLS
 
 
 class TestWhatIsRemembered:

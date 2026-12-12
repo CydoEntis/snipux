@@ -75,7 +75,7 @@ PublisherUrl: {repository}
 PublisherSupportUrl: {repository}/issues
 PackageName: Snipux
 PackageUrl: {repository}
-License: MIT
+License: FSL-1.1-MIT
 LicenseUrl: {repository}/blob/main/LICENSE
 ShortDescription: Snip, annotate and record your screen.
 Description: |-

@@ -528,6 +528,18 @@ Shell finalises before `StopScreencast()` returns.
 
 ## Still unwatched
 
+**Instant replay (feat/instant-replay).** Built and tested only against
+fakes; not one replay has been recorded on a real screen. To watch:
+a recent gpu-screen-recorder with `-replay-storage disk` and `-r 3600` (older
+versions keep the replay in RAM or refuse it); that SIGUSR1 writes a file
+the folder watch sees and `mp4_is_finalised` accepts; GNOME's gap between
+20-second pieces (about half a second each); a Windows replay at 720p
+(whether `QMediaRecorder` scales to `setVideoResolution`); the focused-window
+crop with fractional scaling; the tray ring; and the notification with
+actions on GNOME. Voice commands ("Snipux, record that", "Snipux, snip
+that") come after, and are only an entry in docs/FEATURES.md.
+
+
 **Windows.** Done -- see the section above. `start()`'s returned-path
 contract is verified for real (`QMediaRecorder` honours the path it is
 given), both recording paths land a playable file at the right speed, and

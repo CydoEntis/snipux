@@ -15,7 +15,7 @@ from pathlib import Path
 
 from snipux import design, log, output, setup_desktop
 
-def _private_folder(folder: Path) -> bool:
+def private_folder(folder: Path) -> bool:
     """Make `folder` if need be, and say whether it is this user's alone.
 
     The shared temp folder is anyone's to write in, so a name in it that is
@@ -56,7 +56,7 @@ def recording_temp_dir() -> Path:
     refused: OSError | None = None
     for directory in candidates:
         try:
-            if _private_folder(directory):
+            if private_folder(directory):
                 return directory
         except OSError as exc:
             refused = exc

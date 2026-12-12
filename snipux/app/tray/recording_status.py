@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 from snipux.app.tray.icon import TrayIcon
 from snipux.app.tray.menu import TrayMenu
 
@@ -13,6 +15,8 @@ class RecordingStatus:
     def __init__(self, icon: TrayIcon, menu: TrayMenu):
         self._icon = icon
         self._menu = menu
+        # Told when a recording is over, however it ended.
+        self.on_ended: Callable[[], None] = lambda: None
 
     @property
     def is_visible(self) -> bool:
@@ -28,3 +32,4 @@ class RecordingStatus:
     def ended(self) -> None:
         self._icon.show_idle()
         self._menu.show_idle()
+        self.on_ended()

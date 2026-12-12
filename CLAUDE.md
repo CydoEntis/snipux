@@ -61,7 +61,7 @@ PySide6, so keep platform-specific code confined to the `platform/` package
 snipux/
   app/          the CLI, the resident and its socket, the crash log, and
                 AppController, which wires controllers that own their state:
-                tray/, recents/, snip/, recorder/, scrolling/, updating/
+                tray/, recents/, snip/, recorder/, replay/, scrolling/, updating/
   handoff.py    forwards `snipux --snip` / `--record` / `--settings` to the running snipux
                 over its socket without loading Qt; anything else goes on to
                 app/entry.py's CLI
@@ -82,6 +82,9 @@ snipux/
   recording/    its twin for video: options, registry, GPU Screen Recorder,
                 gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
                 whose sound/ is the computer's own sound
+  replay/       Instant replay's buffers: gpu-screen-recorder's replay mode, or
+                the ordinary recorder in pieces joined with ffmpeg. Knows no
+                widget and no config; app/replay/ runs and saves it
   dbus.py       jeepney, loaded only when something asks for a connection
   i18n/         every user-visible text goes through its `tr`/`ntr`; one JSON
                 catalog per language, and Qt's own words (docs/TRANSLATIONS.md)

@@ -86,12 +86,16 @@ class _TextButton(_IconButton):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        if self._hovered and self._enabled:
+        if self._active:
+            self._paint_wash(painter, "TOOL_ACTIVE_BG")
+        elif self._hovered and self._enabled:
             self._paint_wash(painter, "ROW_HOVER_BG")
         painter.setFont(flow_font(12, 500))
-        painter.setPen(design.flow_color(
-            "TOOL_IDLE_FG" if self._enabled else "TOOL_DISABLED_FG"
-        ))
+        if not self._enabled:
+            token = "TOOL_DISABLED_FG"
+        else:
+            token = "TOOL_ACTIVE_FG" if self._active else "TOOL_IDLE_FG"
+        painter.setPen(design.flow_color(token))
         painter.drawText(
             self.rect(), int(Qt.AlignmentFlag.AlignCenter), self._label
         )

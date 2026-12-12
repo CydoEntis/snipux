@@ -35,6 +35,29 @@ class TrayMenu:
         self.measure_action = self.tools.addAction(tr("Screen ruler"))
         self.steps_action = self.tools.addAction(tr("Make a how-to guide"))
         self.draw_action = self.tools.addAction(tr("Draw on the live screen"))
+        self._add_replay()
+
+    def _add_replay(self) -> None:
+        """Always there, so turning it on is as easy to find as turning it
+        off: the menu is where a recording that runs unseen says so."""
+        self.replay = self.qt.addMenu(tr("Instant replay"))
+        self.replay_status = self.replay.addAction("")
+        self.replay_status.setEnabled(False)
+        self.replay_save_action = self.replay.addAction(tr("Save replay"))
+        self.replay_toggle_action = self.replay.addAction("")
+        self.replay_folder_action = self.replay.addAction(tr("Open replays folder"))
+        self.show_replay(False)
+
+    def show_replay(self, on: bool, keeping: str = "") -> None:
+        """`keeping` is how long it keeps, as the user would say it."""
+        self.replay.setTitle(tr("Instant replay: on") if on else tr("Instant replay"))
+        self.replay_status.setText(
+            tr("On, keeping the last {length}", length=keeping) if on else tr("Off")
+        )
+        self.replay_save_action.setEnabled(on)
+        self.replay_toggle_action.setText(
+            tr("Turn off and delete the buffer") if on else tr("Turn on")
+        )
 
     def _add_captured(self) -> None:
         self.history_action = self.qt.addAction(tr("Show recents"))

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import QUrl
+from PySide6.QtCore import QSize, QUrl
 from PySide6.QtMultimedia import QMediaFormat, QMediaRecorder
 
 from .sound import SystemSound
@@ -35,6 +35,10 @@ class Destination:
 
     path: str
     media_format: QMediaFormat
+    # An instant replay's size in pixels and bitrate; unset for a normal
+    # recording, which leaves both to Qt as it always has.
+    video_size: tuple[int, int] | None = None
+    video_bitrate_kbps: int = 0
 
 
 @dataclass(frozen=True)
@@ -82,6 +86,10 @@ class Pipeline(ABC):
         recorder = factories.recorder()
         recorder.setMediaFormat(self._destination.media_format)
         recorder.setOutputLocation(QUrl.fromLocalFile(self._destination.path))
+        if self._destination.video_size is not None:
+            recorder.setVideoResolution(QSize(*self._destination.video_size))
+        if self._destination.video_bitrate_kbps:
+            recorder.setVideoBitRate(self._destination.video_bitrate_kbps * 1000)
         return recorder
 
     def _attach_audio(self, session) -> None:

@@ -153,6 +153,10 @@ class WindowsRecorderBackend(RecordingBackend):
     # The two are mixed in `SystemSound`, and kept apart by `apart.py`.
     mixes_sound = True
 
+    # `QScreenCapture` takes one screen.
+    records_whole_desktop = False
+    takes_size_and_bitrate = True
+
     def _media_format(self) -> QMediaFormat:
         """MPEG4/H264, explicitly -- not left to default-construct.
 
@@ -222,7 +226,10 @@ class WindowsRecorderBackend(RecordingBackend):
     def _build_pipeline(self, rect: QRectF | None, path: str) -> Pipeline:
         audio = self._build_audio(path)
         self._system_sound = audio.system
-        destination = Destination(path, self._media_format())
+        destination = Destination(
+            path, self._media_format(),
+            self.options.video_size, self.options.video_bitrate_kbps,
+        )
         if rect is None:
             return FullScreenPipeline(
                 self._factories, destination, audio, self._errors

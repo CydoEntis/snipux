@@ -37,6 +37,15 @@ def _linux_install_hint(package: str) -> str:
 _GSR_PAUSE_SIGNAL = getattr(signal, "SIGUSR2", None)
 
 
+def region_argument(rect: QRectF) -> str:
+    """`-w`'s WxH+X+Y for `rect`, in compositor-logical coordinates."""
+    left = round(rect.left())
+    top = round(rect.top())
+    right = round(rect.left() + rect.width())
+    bottom = round(rect.top() + rect.height())
+    return f"{right - left}x{bottom - top}+{left}+{top}"
+
+
 class GpuScreenRecorderBackend(RecordingBackend):
     """Record a Wayland region with gpu-screen-recorder.
 
@@ -94,11 +103,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
 
     @staticmethod
     def _region(rect: QRectF) -> str:
-        left = round(rect.left())
-        top = round(rect.top())
-        right = round(rect.left() + rect.width())
-        bottom = round(rect.top() + rect.height())
-        return f"{right - left}x{bottom - top}+{left}+{top}"
+        return region_argument(rect)
 
     def _hyprland_focused_monitor(self) -> str | None:
         """The output Omarchy records for its full-screen action."""

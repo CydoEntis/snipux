@@ -47,10 +47,14 @@ class Starting:
         self._audio = audio
         self._notices = notices
         self._on_pending = on_pending
+        # Told before the backend starts, so whatever else records the screen
+        # with the same recorder (Instant replay) can give way.
+        self.before_backend: Callable[[], None] = lambda: None
 
     def start(self) -> None:
         if self._state.armed is None:
             return
+        self.before_backend()
         armed, self._state.armed = self._state.armed, None
         rect = self._take_over_from_the_overlay(armed.rect)
 
