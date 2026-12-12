@@ -80,6 +80,7 @@ class ScrollFlow:
         watch = self._let_go()
         if watch is not None:
             watch.drop()
+        self._captured.asked.cancelled()
 
     def open_before_quitting(self) -> None:
         """Into the editor, which asks before it lets an unsaved picture go.
@@ -125,5 +126,6 @@ class ScrollFlow:
     def _on_finished(self, picture: QImage, request: ScrollRequest) -> None:
         if picture.isNull():
             self._notices.warn(messages.NOTHING)
+            self._captured.asked.cancelled()
             return
         self.delivery.deliver(picture, request)

@@ -10,7 +10,7 @@ from PySide6.QtCore import QRectF
 from snipux import design
 from snipux.overlay.part import OverlayPart
 from snipux.overlay.toast import OverlayToast
-from snipux.overlaychrome import HintHUD, CloseButton
+from snipux.overlaychrome import AskedHUD, HintHUD, CloseButton
 
 # How far the close button is from its monitor's corner.
 CLOSE_BUTTON_MARGIN = 16
@@ -19,14 +19,16 @@ HUD_GAP = 8
 
 
 class Notices(OverlayPart):
-    def __init__(self, window, hints_enabled: bool):
+    def __init__(self, window, hints_enabled: bool, asked_for: str = ""):
+        """`asked_for` is what an AI tool asked the user to show it, which
+        then has the hints' place, shown from the start."""
         super().__init__(window)
         self.toast = OverlayToast(window)
         self.toast.actionClicked.connect(self._on_toast_action)
         # What the toast's action does; None while it has none.
         self._undo: Callable[[], None] | None = None
-        self.hints_enabled = hints_enabled
-        self.hud = HintHUD(window)
+        self.hints_enabled = hints_enabled or bool(asked_for)
+        self.hud = AskedHUD(asked_for, window) if asked_for else HintHUD(window)
         self.hud.hide()
         # Escape's visible counterpart: it discards any ink and closes in
         # one click. Only where neither the top bar nor a rail is up to

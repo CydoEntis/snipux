@@ -32,6 +32,9 @@ class Delivery(OverlayPart):
         self.on_pin_requested = on_pin_requested
         # Why the last save failed, or None. Read by app's notice.
         self.save_error: str | None = None
+        # A save is being written after the window closed, and is reported
+        # once it has landed.
+        self.writing = False
 
     def finish_instantly(self) -> None:
         """The same ending the bar's buttons have, with no bar in front of it."""
@@ -158,6 +161,7 @@ class Delivery(OverlayPart):
             self.save_error = str(exc)
             report(None, exc)
         else:
+            self.writing = True
             # Before the window closes: Wayland takes a copy only from the
             # window that has the keyboard.
             if copies:

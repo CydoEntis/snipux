@@ -903,6 +903,7 @@ class TestRestartingIntoTheUpdate:
             controller.open_path, controller.open_editor,
             controller.toggle_history, controller.quit,
             controller.start_recording_capture, controller.use_tool,
+            controller.copy_path, controller.ask_for_snip,
         )
         said = events[-1][1]
         assert "99.0.0 is installed" in said and "Quit Snipux" in said

@@ -28,9 +28,10 @@ class TestTheList:
         names = [spec["name"] for spec in tools().specs()]
 
         assert names == [
-            "list_screens", "list_windows", "take_screenshot", "beautify_image",
-            "annotate_image", "read_text", "start_recording", "stop_recording",
-            "record_screen", "open_in_editor",
+            "list_screens", "list_windows", "take_screenshot", "ask_user_to_snip",
+            "beautify_image", "annotate_image", "read_text", "start_recording",
+            "stop_recording", "record_screen", "trim_recording", "cut_silence",
+            "export_recording", "copy_to_clipboard", "open_in_editor",
         ]
 
     def test_every_screen_position_says_which_space_it_is_in(self):

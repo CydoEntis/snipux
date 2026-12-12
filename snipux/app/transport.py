@@ -24,6 +24,24 @@ class Delivery(Enum):
     UNREACHABLE = "unreachable"
 
 
+class SnipReply(ABC):
+    """Where the snip an AI tool asked the user for is answered: the line the
+    ask came on (`snipux mcp`'s ask_user_to_snip). One answer, then it is
+    done; a later one goes nowhere. Sentences are for the AI tool, so English."""
+
+    @abstractmethod
+    def taken(self, path: Path) -> None:
+        """The user took a snip, and it is at `path`."""
+
+    @abstractmethod
+    def cancelled(self) -> None:
+        """The user closed the overlay without taking one."""
+
+    @abstractmethod
+    def failed(self, reason: str) -> None:
+        """No snip could be taken, and `reason` is why."""
+
+
 class Transport(ABC):
     """Single-instance coordination and minimal cross-process signaling.
 
@@ -105,6 +123,8 @@ class Transport(ABC):
         on_quit_request: Callable[[], None] | None = None,
         on_record_request: Callable[[], None] | None = None,
         on_tool_request: Callable[[str], None] | None = None,
+        on_copy_request: Callable[[Path], None] | None = None,
+        on_ask_request: Callable[[str, SnipReply], None] | None = None,
     ) -> None:
         """Primary-instance only: call `on_snip_request` for every snip
         request, `on_settings_request` for every Settings request,
@@ -112,8 +132,10 @@ class Transport(ABC):
         `on_quit_request` and `on_record_request` for those,
         `on_tool_request` for a tool, by its name, and
         `on_editor_request` for every editor ("image" or "video"), that a
-        later, non-primary launch forwards. A request with no callback is
-        dropped like any byte this does not know.
+        later, non-primary launch forwards. `snipux mcp` sends the last two:
+        `on_copy_request` a path to copy, and `on_ask_request` the words
+        it asks the user for a snip with, and where to answer. A request
+        with no callback is dropped like any byte this does not know.
         """
 
 

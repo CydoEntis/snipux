@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from snipux.app.snip.asked import AskedSnips
 from snipux.app.webcam import WebcamPhotoFlow
 from snipux.app.webcam.photo import WARM_UP_FRAMES
 from tests.camera_fakes import FRONT, plug_in, solid
@@ -11,6 +12,7 @@ from tests.overlay_support import qapp  # noqa: F401
 class RecordingCaptured:
     def __init__(self):
         self.delivered = []
+        self.asked = AskedSnips(saves=None)
 
     def on_captured(self, image, path, **_):
         self.delivered.append(image)

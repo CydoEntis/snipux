@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication
 
 from snipux.capture import BackendRegistry, CaptureBackend, Frame
 from snipux.capture import screens as capture_screens
-from snipux.mcp.tools import EditorDoor, Machine, build_toolbox
+from snipux.mcp.tools import Cutter, EditorDoor, Machine, Resident, build_toolbox
 from snipux.recording import RecorderRegistry, RecordingBackend
 
 
@@ -174,12 +174,15 @@ def _never(*_arguments):
     raise AssertionError("a test reached a real Snipux")
 
 
-# Neither a running Snipux nor a new one, unless a test brings its own door.
+# Neither a running Snipux nor a new one, unless a test brings its own door
+# or resident; and no recording decoded or encoded, unless its own cutter.
 NO_DOOR = EditorDoor(send=_never, find_launcher=_never, start=_never)
+NO_RESIDENT = Resident(transport=_never, find_launcher=_never, start=_never, wait=_never)
+NO_CUTTER = Cutter(read=_never, exporter=_never, ffmpeg=_never)
 
 
-def tools(door=NO_DOOR, **fakes):
-    return build_toolbox(machine(**fakes), door)
+def tools(door=NO_DOOR, resident=NO_RESIDENT, cutter=NO_CUTTER, **fakes):
+    return build_toolbox(machine(**fakes), door, resident, cutter)
 
 
 def picture_in(result: dict) -> QImage:
