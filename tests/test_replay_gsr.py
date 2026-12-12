@@ -77,7 +77,7 @@ class TestTheCommand:
         assert command[command.index("-r") + 1] == "1800"
         assert command[command.index("-replay-storage") + 1] == "disk"
         assert command[command.index("-c") + 1] == "mp4"
-        assert command[-2:] == ["-o", "/buffer"]
+        assert command[-2:] == ["-o", str(Path("/buffer"))]
 
     def test_the_monitor_as_a_region(self):
         command = self._command()
