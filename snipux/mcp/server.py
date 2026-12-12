@@ -1,7 +1,7 @@
 """`snipux mcp`: a process of its own that answers one AI tool over stdio.
 
-Not the resident, and never talks to it: no tray, no overlay, no socket. It
-builds its own `QApplication` -- capture backends and the Windows recorder are
+Not the resident: no tray, no overlay, no window. It talks to the resident
+only to hand it a file to show (`tools/opening.py`). It builds its own `QApplication` -- capture backends and the Windows recorder are
 Qt objects, and a recording goes on only while an event loop runs -- and reads
 stdin on a thread of its own, so the loop is free while it waits.
 """
