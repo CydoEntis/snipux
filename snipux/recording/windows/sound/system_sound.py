@@ -1,25 +1,25 @@
-"""The computer's own sound, as a pipeline records it."""
+"""The computer's own sound, as a pipeline records it -- with the microphone
+mixed in, where both are recorded."""
 
 from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from functools import partial
 
 from PySide6.QtMultimedia import QAudioBufferInput
 
 from snipux import platform
-from snipux.i18n import tr
 from snipux.platform.base.sound import SoundSource
 
+from ... import lost_sound
+from ...options import AUDIO_MIC, AUDIO_SYSTEM
 from .convert import RATE
 from .feed import SoundFeed, audio_format
 from .listener import Listener
+from .mix import Mixer
 from .track import SoundTrack
-
-NONE_WARNING = tr("The computer's sound could not be recorded. The video is not affected.")
-SOME_WARNING = tr(
-    "Some of the computer's sound could not be recorded. The video is not affected."
-)
+from .wave_file import WaveFile
 
 # An output with no device behind it is given this long to come back before
 # anything is said, and a listener this far behind is as good as deaf.
@@ -38,8 +38,36 @@ def _buffer_input() -> QAudioBufferInput:
     return QAudioBufferInput(audio_format())
 
 
+class _Heard:
+    """One device listened to, laid out in the recording's time. `source`
+    is which ("system" or "mic"), for what is said when it is lost."""
+
+    def __init__(self, source: str, open_source, write, clock):
+        self.source = source
+        self.track = SoundTrack()
+        self.listener = Listener(open_source, self.track, write, clock)
+        self.cut_short = False
+
+    def problem(self, grace: float) -> str | None:
+        """What to say of it, or None while it is fine."""
+        listener = self.listener
+        gone = listener.is_deaf() and listener.deaf_for() >= grace
+        if not (gone or self.cut_short):
+            return None
+        if listener.reason():
+            print(f"Note: the {self.source} sound: {listener.reason()}")
+        if listener.has_heard:
+            return lost_sound.some_of(self.source)
+        return lost_sound.none_of(self.source)
+
+
 class SystemSound:
     """Built, started, paused and finished on the window's thread.
+
+    Given `open_microphone`, the microphone too: each is listened to on a
+    thread of its own and the two are mixed (`Mixer`), since the recorder
+    takes one sound; `apart` is where each is written alone besides, the
+    computer's first, for the editor to take them apart (`windows/apart.py`).
 
     Nothing here raises for sound's sake: a recording goes on without it,
     and `take_warning` says so.
@@ -50,28 +78,40 @@ class SystemSound:
         open_source: Callable[[], SoundSource] = _default_output,
         input_factory: Callable = _buffer_input,
         clock: Callable[[], float] = time.perf_counter,
+        *,
+        open_microphone: Callable[[], SoundSource] | None = None,
+        apart: tuple[str, str] | None = None,
     ):
         self.buffer_input = input_factory()
         self._clock = clock
-        self._track = SoundTrack()
         self._feed = SoundFeed(self.buffer_input)
-        self._listener = Listener(open_source, self._track, self._feed.write, clock)
+        opens = [(AUDIO_SYSTEM, open_source)]
+        if open_microphone is not None:
+            opens.append((AUDIO_MIC, open_microphone))
+        self.apart = [WaveFile(path) for path in apart] if apart else []
+        self._mixer = Mixer(len(opens), self._feed.write, self.apart)
+        self._heard = [
+            _Heard(source, opened, partial(self._mixer.add, index), clock)
+            for index, (source, opened) in enumerate(opens)
+        ]
         self._paused_at: float | None = None
         self._finished = False
         self._warned = False
-        self._cut_short = False
 
     def start(self) -> None:
-        self._listener.start()
+        for heard in self._heard:
+            heard.listener.start()
 
     def begin(self, at: float) -> None:
         """The first frame of the recording was at `at`, on `clock`. Called
         from whichever thread saw it."""
-        self._track.begin(at)
+        for heard in self._heard:
+            heard.track.begin(at)
 
     def pause(self) -> None:
         self._paused_at = self._clock()
-        self._track.pause(self._paused_at)
+        for heard in self._heard:
+            heard.track.pause(self._paused_at)
 
     def resume(self, seconds_out: float | None = None) -> None:
         """Go on, with `seconds_out` left out of the picture -- as long as
@@ -81,12 +121,15 @@ class SystemSound:
         if seconds_out is None:
             seconds_out = self._clock() - self._paused_at
         self._paused_at = None
-        self._track.resume(seconds_out)
+        for heard in self._heard:
+            heard.track.resume(seconds_out)
 
     def flush(self) -> None:
         """Everything up to now, handed over: what comes after is lost to a
         recorder that is about to be paused."""
-        self._feed.write(self._track.silence_until(self._clock()))
+        now = self._clock()
+        for index, heard in enumerate(self._heard):
+            self._mixer.add(index, heard.track.silence_until(now))
         self._feed.drain(_LISTENER_SECONDS)
 
     def finish(self) -> None:
@@ -95,21 +138,26 @@ class SystemSound:
             return
         self._finished = True
         ended = self._clock()
-        self._listener.stop(_LISTENER_SECONDS)
-        rest = self._track.finish(ended)
-        self._cut_short = sum(rest) > _GRACE_SECONDS * RATE
-        self._feed.write(rest)
+        for heard in self._heard:
+            heard.listener.stop(_LISTENER_SECONDS)
+        for index, heard in enumerate(self._heard):
+            rest = heard.track.finish(ended)
+            heard.cut_short = sum(rest) > _GRACE_SECONDS * RATE
+            self._mixer.add(index, rest)
+        self._mixer.finish()
         if not self._feed.drain(_DRAIN_SECONDS):
-            self._cut_short = True
+            for heard in self._heard:
+                heard.cut_short = True
         self._feed.close()
 
     def take_warning(self) -> str | None:
         """What the user should know about the sound, once."""
-        grace = 0.0 if self._finished else _GRACE_SECONDS
-        gone = self._listener.is_deaf() and self._listener.deaf_for() >= grace
-        if self._warned or not (gone or self._cut_short):
+        if self._warned:
             return None
-        self._warned = True
-        if self._listener.reason():
-            print(f"Note: the computer's sound: {self._listener.reason()}")
-        return SOME_WARNING if self._listener.has_heard else NONE_WARNING
+        grace = 0.0 if self._finished else _GRACE_SECONDS
+        for heard in self._heard:
+            problem = heard.problem(grace)
+            if problem is not None:
+                self._warned = True
+                return problem
+        return None
