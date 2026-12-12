@@ -6,10 +6,12 @@ from __future__ import annotations
 from typing import Callable
 
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from snipux import log, setup_desktop
-from snipux.app.tray.artwork import build_recording_icon, load_app_icon
+from snipux.i18n import tr
+from snipux.app.tray.artwork import build_recording_icon, build_replay_icon, load_app_icon
 
 # How often to look for a tray that was not there at startup. A panel
 # can also be restarted at any time, so this never gives up; the check
@@ -48,6 +50,9 @@ class TrayIcon:
         QApplication.instance().setWindowIcon(icon)
         self._idle_artwork = icon
         self._recording_artwork = build_recording_icon(icon)
+        self._replay_artwork = build_replay_icon(icon)
+        self._recording = False
+        self._buffering = False
         self.qt = QSystemTrayIcon(icon)
         self._on_balloon_click: Callable[[], None] | None = None
         self.qt.messageClicked.connect(self._balloon_clicked)
@@ -109,11 +114,31 @@ class TrayIcon:
         self._balloon_timer.start()
 
     def show_recording(self) -> None:
+        self._recording = True
         self.qt.setIcon(self._recording_artwork)
 
     def show_idle(self) -> None:
-        self.qt.setIcon(self._idle_artwork)
-        self.qt.setToolTip("")
+        self._recording = False
+        self.qt.setIcon(self._artwork_at_rest())
+        self.qt.setToolTip(self._tooltip_at_rest())
+
+    def show_buffering(self, on: bool) -> None:
+        """Instant replay is keeping the screen: said by the icon for as
+        long as it does, under a recording's own dot while there is one."""
+        self._buffering = on
+        if not self._recording:
+            self.qt.setIcon(self._artwork_at_rest())
+            self.qt.setToolTip(self._tooltip_at_rest())
+
+    @property
+    def is_buffering(self) -> bool:
+        return self._buffering
+
+    def _artwork_at_rest(self) -> QIcon:
+        return self._replay_artwork if self._buffering else self._idle_artwork
+
+    def _tooltip_at_rest(self) -> str:
+        return tr("Snipux: Instant replay is on") if self._buffering else ""
 
     def set_tooltip(self, text: str) -> None:
         self.qt.setToolTip(text)

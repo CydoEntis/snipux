@@ -217,6 +217,7 @@ class TestAppControllerTrayMenu:
         assert rows(controller.tray.qt.contextMenu()) == [
             "Snip",
             "Tools",
+            "Instant replay",
             "",
             "Show recents",
             "Open editor",

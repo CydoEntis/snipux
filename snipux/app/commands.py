@@ -24,6 +24,7 @@ from snipux.capture import BackendRegistry
 # Where argparse puts each tool's flag.
 _TOOL_ARGUMENTS = {
     "text": "copy_text", "measure": "measure", "steps": "steps", "draw": "draw",
+    "replay": "save_replay",
 }
 
 

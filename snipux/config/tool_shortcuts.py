@@ -1,6 +1,6 @@
 """The shortcuts of what Snipux does besides snipping: copying text off the
-screen, measuring it, recording steps and drawing on it. Each is one there may
-be none of."""
+screen, measuring it, recording steps, drawing on it and saving an instant
+replay. Each is one there may be none of."""
 
 from __future__ import annotations
 
@@ -50,3 +50,12 @@ def load_draw_shortcut(config_dir: Path | None = None) -> str | None:
 
 def save_draw_shortcut(shortcut: str | None, config_dir: Path | None = None) -> bool:
     return write_optional("draw_shortcut", shortcut, config_dir)
+
+
+def load_replay_shortcut(config_dir: Path | None = None) -> str | None:
+    """Saves an instant replay. None until chosen, like the three above."""
+    return read_optional("replay_shortcut", None, (), config_dir)
+
+
+def save_replay_shortcut(shortcut: str | None, config_dir: Path | None = None) -> bool:
+    return write_optional("replay_shortcut", shortcut, config_dir)

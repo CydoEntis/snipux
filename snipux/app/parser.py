@@ -59,6 +59,11 @@ _ACTIONS = (
         "recording -- or stop drawing, if you are",
     ),
     (
+        "--save-replay",
+        "save the last minutes Instant replay has kept, when it is on "
+        "(Settings, Recordings)",
+    ),
+    (
         "--grab",
         "write a picture of the whole desktop to PATH as a PNG, or to standard "
         "output with no PATH or with -, showing nothing -- for scripts",
