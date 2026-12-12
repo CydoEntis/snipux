@@ -1315,5 +1315,6 @@
  "Volume": "音量",
  "Applies to the export": "書き出しに反映されます",
  "Export this track": "このトラックを書き出す",
- "Your AI tool asks:": "AI ツールからの依頼:"
+ "Your AI tool asks:": "AI ツールからの依頼:",
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "古い Snipux がまだ実行中で、終了しませんでした。トレイのアイコンから終了するか、コンピューターを再起動してから、もう一度 Snipux を起動してください。"
 }

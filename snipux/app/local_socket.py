@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 from typing import Callable, NamedTuple
 
 from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
+import snipux
 from snipux import handoff
 from snipux.app.ask_line import UNREACHABLE, Asked, SocketReply, wait_for_answer
 from snipux.app.transport import ClaimError, Delivery, SnipReply, Transport
@@ -46,6 +48,20 @@ def _cannot_listen_message(server_name: str) -> str:
     return message
 
 
+def _read_until(socket: QLocalSocket, end: bytes, seconds: float) -> bytes:
+    """What `socket` sends until `end`, a hang-up, or `seconds` pass."""
+    deadline = time.monotonic() + seconds
+    # Read first: on Windows the write's own wait can take the answer in.
+    received = bytes(socket.readAll().data())
+    while not received.endswith(end):
+        left_ms = round((deadline - time.monotonic()) * 1000)
+        if left_ms <= 0 or not socket.waitForReadyRead(left_ms):
+            break
+        received += bytes(socket.readAll().data())
+    # What came with the hang-up, if it was one.
+    return received + bytes(socket.readAll().data())
+
+
 class QLocalSocketTransport(Transport):
     """Real `Transport`, backed by `QtNetwork`'s `QLocalServer`/
     `QLocalSocket` bound to a well-known name, one per user.
@@ -80,6 +96,9 @@ class QLocalSocketTransport(Transport):
     # before its time is up.
     _READ_TIMEOUT_MS = 2000
     _ACK_WRITE_TIMEOUT_MS = 200
+    # Long enough for a resident still starting up. One that runs it down is
+    # treated as it always was, and asked for its Settings.
+    _VERSION_TIMEOUT_S = 3.0
 
     def __init__(self, server_name: str = SERVER_NAME):
         self._server_name = server_name
@@ -181,6 +200,23 @@ class QLocalSocketTransport(Transport):
         socket.write(handoff.ASK_REQUEST_PREFIX + prompt.encode("utf-8"))
         socket.waitForBytesWritten(self._CONNECT_TIMEOUT_MS)
         return wait_for_answer(socket, seconds)
+
+    def ask_version(self) -> str | Delivery:
+        """The resident's version, or what kept it from saying: `IGNORED` for
+        one from before the question, which hangs up on it."""
+        socket = self._connect()
+        if socket is None:
+            return Delivery.UNREACHABLE
+        socket.write(handoff.VERSION_REQUEST)
+        socket.waitForBytesWritten(self._CONNECT_TIMEOUT_MS)
+        received = _read_until(socket, handoff.ASK_END, self._VERSION_TIMEOUT_S)
+        hung_up = socket.state() != QLocalSocket.LocalSocketState.ConnectedState
+        socket.disconnectFromServer()
+        if received.startswith(handoff.ACK) and received.endswith(handoff.ASK_END):
+            return received[len(handoff.ACK):-len(handoff.ASK_END)].decode("ascii", "replace")
+        if not received and hung_up:
+            return Delivery.IGNORED
+        return Delivery.NO_ANSWER
 
     def is_answering(self) -> bool:
         """Whether a resident is listening, asked without claiming its place."""
@@ -302,22 +338,29 @@ class QLocalSocketTransport(Transport):
         if received[:1] == handoff.ASK_REQUEST_PREFIX and handlers.ask is not None:
             self._keep_for_an_answer(connection, received[1:], handlers.ask)
             return
+        if received == handoff.VERSION_REQUEST:
+            version = snipux.__version__.encode("ascii", "replace")
+            self._reply(connection, timeout, handoff.ACK + version + handoff.ASK_END)
+            return
         handle = self._recognise(received, handlers)
         if handle is not None and received[:1] in handoff.ACKED_REQUESTS:
-            connection.write(handoff.ACK)
-            connection.waitForBytesWritten(self._ACK_WRITE_TIMEOUT_MS)
-            # The launcher hangs up, having read it. Hanging up first
-            # throws away, on Windows, what it has not read yet, and
-            # it opened a second snipux. `deleteLater` is Qt's own
-            # and no call back into Python.
-            connection.disconnected.connect(connection.deleteLater)
-            timeout.timeout.connect(connection.deleteLater)
-            timeout.start(self._READ_TIMEOUT_MS)
+            self._reply(connection, timeout, handoff.ACK)
         else:
             connection.disconnectFromServer()
             connection.deleteLater()
         if handle is not None:
             handle()
+
+    def _reply(self, connection: QLocalSocket, timeout: QTimer, message: bytes) -> None:
+        connection.write(message)
+        connection.waitForBytesWritten(self._ACK_WRITE_TIMEOUT_MS)
+        # The launcher hangs up, having read it. Hanging up first
+        # throws away, on Windows, what it has not read yet, and
+        # it opened a second snipux. `deleteLater` is Qt's own
+        # and no call back into Python.
+        connection.disconnected.connect(connection.deleteLater)
+        timeout.timeout.connect(connection.deleteLater)
+        timeout.start(self._READ_TIMEOUT_MS)
 
     def _keep_for_an_answer(
         self, connection: QLocalSocket, asked: bytes,

@@ -11,6 +11,7 @@ from pathlib import Path
 from snipux import handoff, platform
 from snipux.app.grab import grab
 from snipux.app.delivery import after_delivery, report_delivery
+from snipux.app.first_launch import repoint_now
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.openable import unopenable_reason
 from snipux.app.parser import build_parser, refuse_what_does_not_go_together
@@ -86,6 +87,8 @@ def _without_a_display(args: argparse.Namespace) -> int | None:
             record_shortcut=args.record_shortcut,
             history_shortcut=args.history_shortcut,
         )
+    if args.repair_shortcuts:
+        return repoint_now()
     if args.remove:
         return platform.current.remove_desktop_integration()
     if args.update:
