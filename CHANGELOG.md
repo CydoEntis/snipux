@@ -5,6 +5,15 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- An AI tool using Snipux can ask you to show it something: the snipping
+  overlay comes up with its question across the top ("Show me the error"), and
+  what you snip goes to it as well as where your snips go. Press Esc to say no.
+  It can also copy a picture or recording to your clipboard, and trim a
+  recording, cut the pauses out of it or save it as another format, each as a
+  new file beside the recording.
+
 ## 1.14.0 — 2026-12-12
 
 ### Added
