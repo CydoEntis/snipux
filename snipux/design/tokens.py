@@ -611,6 +611,11 @@ RECENTS_STYLES = [
      tr("All of them at once, by day.")),
 ]
 
+# Which releases the update check offers: stable ones only, or the nightly
+# builds from `dev` as well (updates/channel.py).
+UPDATE_CHANNELS = ("stable", "nightly")
+UPDATE_CHANNEL_DEFAULT = "stable"
+
 TRAY_TOGGLES = [
     ("startup", tr("Start with the session"),
      tr("Sits in the tray so the shortcut works from login."), True),

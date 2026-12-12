@@ -105,7 +105,7 @@ camera_bubble_size          camera_mirror               language
 copy_on_save                check_updates               confirmations
 screenshot_format           jpeg_quality                recording_delay
 recording_microphone        recording_camera_last       recent_colours
-card_corner
+card_corner                 update_channel
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -116,6 +116,11 @@ of range. Neither touches the clipboard, which is always PNG.
 first is the daily update check only; asking from the tray is unaffected. The
 second is the "Copied" and "Saved" notifications; errors and warnings are
 shown either way.
+
+`update_channel` is which updates are offered: `stable` (the default, and
+what anything else reads as) for stable releases only, or `nightly` for the
+nightly builds from `dev` as well, whichever is newest (docs/releasing.md,
+"Nightly builds").
 
 `card_corner` is where the card that confirms a capture shows: `bottom_right`
 (the default, and what anything unknown reads as), `bottom_left`, `top_right`,

@@ -1349,5 +1349,10 @@
  "Hex colour": "Hex-Farbe",
  "Pick a colour from the screen": "Farbe vom Bildschirm aufnehmen",
  "Recent colour {colour}": "Zuletzt verwendete Farbe {colour}",
- "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "Ein älteres Snipux läuft noch und wurde nicht beendet. Beenden Sie es über sein Symbol im Infobereich oder starten Sie den Computer neu, und starten Sie Snipux dann erneut."
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "Ein älteres Snipux läuft noch und wurde nicht beendet. Beenden Sie es über sein Symbol im Infobereich oder starten Sie den Computer neu, und starten Sie Snipux dann erneut.",
+ "Stable": "Stabil",
+ "Nightly": "Nightly",
+ "Updates": "Updates",
+ "Nightly builds are untested previews of the next version.": "Nightly-Builds sind ungetestete Vorschauen der nächsten Version.",
+ "Updates: stable or nightly": "Updates: stabil oder Nightly"
 }

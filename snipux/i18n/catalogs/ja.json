@@ -1332,5 +1332,10 @@
  "Hex colour": "16進カラー",
  "Pick a colour from the screen": "画面から色を取得",
  "Recent colour {colour}": "最近の色 {colour}",
- "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "古い Snipux がまだ実行中で、終了しませんでした。トレイのアイコンから終了するか、コンピューターを再起動してから、もう一度 Snipux を起動してください。"
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "古い Snipux がまだ実行中で、終了しませんでした。トレイのアイコンから終了するか、コンピューターを再起動してから、もう一度 Snipux を起動してください。",
+ "Stable": "安定版",
+ "Nightly": "ナイトリー",
+ "Updates": "アップデート",
+ "Nightly builds are untested previews of the next version.": "ナイトリービルドは、次のバージョンの未テストのプレビューです。",
+ "Updates: stable or nightly": "アップデート：安定版またはナイトリー"
 }

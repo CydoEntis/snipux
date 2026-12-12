@@ -29,6 +29,7 @@ from PySide6.QtWidgets import QMessageBox
 from snipux import __version__, platform
 from snipux.capture import detect_session_type
 from snipux.i18n import tr
+from snipux.updates.versions import shown
 
 NEW_ISSUE_URL = "https://github.com/CydoEntis/snipux/issues/new"
 
@@ -55,7 +56,7 @@ _FENCE = "```\n"
 def environment() -> str:
     """The environment block for this process, as Markdown."""
     lines = [
-        f"- Snipux: {__version__}",
+        f"- Snipux: {shown(__version__)}",
         f"- OS: {platform.os_name()} {_os_version()}",
     ]
     if platform.is_linux():

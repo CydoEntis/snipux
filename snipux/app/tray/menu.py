@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtWidgets import QMenu
 
 from snipux.i18n import tr
+from snipux.updates.versions import shown
 
 
 class TrayMenu:
@@ -80,10 +81,10 @@ class TrayMenu:
         self.snip_action.setText(tr("Snip"))
 
     def offer_update(self, version: str) -> None:
-        self.update_action.setText(tr("Update to {version}", version=version))
+        self.update_action.setText(tr("Update to {version}", version=shown(version)))
 
     def show_downloading(self, version: str) -> None:
-        self.update_action.setText(tr("Downloading {version}…", version=version))
+        self.update_action.setText(tr("Downloading {version}…", version=shown(version)))
 
     def offer_update_check(self) -> None:
         self.update_action.setText(tr("Check for updates"))

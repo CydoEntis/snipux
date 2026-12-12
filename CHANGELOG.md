@@ -5,6 +5,15 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **Nightly builds, for those who want to try what is coming.** Settings →
+  General → Updates now has Stable and Nightly. Stable is the default and
+  nothing changes for it. Nightly also offers the build made from the
+  newest work each night, shown as a version like `1.17.0-nightly.20261213`;
+  these are untested previews. Switching back to Stable offers the newest
+  stable release again, even though its number is lower.
+
 ## 1.16.0 — 2026-12-12
 
 ### Changed
