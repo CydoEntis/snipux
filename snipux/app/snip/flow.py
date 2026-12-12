@@ -60,9 +60,10 @@ class SnipFlow:
         self._notices = notices
         self.timing = SnipTiming()
 
-    def start(self, *, kind: str = design.tokens.KIND_DEFAULT) -> None:
+    def start(self, *, kind: str = design.tokens.KIND_DEFAULT, asked_for: str = "") -> None:
         """`kind` is the side of the chooser the overlay opens on: "record"
-        from the record shortcut."""
+        from the record shortcut. `asked_for` is what an AI tool asked the
+        user to show it, for the overlay to say."""
         if self._recording.takes_snip_request():
             return
         if self._scrolling.takes_snip_request():
@@ -81,10 +82,11 @@ class SnipFlow:
             # but silently returning to idle left a Print Screen press with
             # no feedback at all, indistinguishable from the key doing nothing.
             self._notices.notify(str(exc), title=tr("Snip failed"), warning=True)
+            self._captured.asked.failed(f"The screen could not be captured: {exc}")
             return
 
         captured = time.perf_counter()
-        self._overlay.window = self._open(frame, kind)
+        self._overlay.window = self._open(frame, kind, asked_for)
         self.timing.note(requested, captured, time.perf_counter())
 
     def warm_up(self) -> None:
@@ -140,7 +142,7 @@ class SnipFlow:
             daemon=True,
         ).start()
 
-    def _open(self, frame: Frame, kind: str) -> OverlayWindow:
+    def _open(self, frame: Frame, kind: str, asked_for: str) -> OverlayWindow:
         """The overlay manages its own dismissal (Esc, Enter-to-copy, the
         bar's Copy/Save) and is already on screen when this returns, with any
         Wayland multi-monitor veil companions."""
@@ -182,6 +184,7 @@ class SnipFlow:
             # outcome, recording chrome and cleanup.
             on_active_changed=self._on_activated,
             kind=kind,
+            asked_for=asked_for,
         )
 
     def _on_recording_requested(self, *request) -> bool:
@@ -200,6 +203,15 @@ class SnipFlow:
         re-derived "is it still open" from `isVisible()` refused every later
         snip for the rest of the session once a dismissal left it stale.
         """
-        self._captured.note_where(self._overlay.window)
+        overlay = self._overlay.window
+        self._captured.note_where(overlay)
         self._overlay.window = None
         self._recording.on_overlay_gone()
+        if not self._picture_on_its_way(overlay):
+            self._captured.asked.cancelled()
+
+    def _picture_on_its_way(self, overlay: OverlayWindow | None) -> bool:
+        """Whether the snip that just closed still has a picture to deliver:
+        a save written after closing, a scrolling screenshot, a webcam photo."""
+        writing = overlay is not None and overlay.delivery.writing
+        return writing or self._scrolling.is_running or self._webcam.is_running

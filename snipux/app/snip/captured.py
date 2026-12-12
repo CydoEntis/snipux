@@ -12,6 +12,7 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.snip.announcement import SnipAnnouncement
+from snipux.app.snip.asked import AskedSnips
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.snip.shutter import Shutter
 from snipux.i18n import tr
@@ -39,6 +40,7 @@ class CapturedSnips:
         self._cards = cards
         self._shutter = Shutter()
         self._announcement = SnipAnnouncement(saves, editors, notices, cards)
+        self.asked = AskedSnips(saves)
         # Where the last snip was taken from (logical, virtual-desktop), for
         # its card to go on that monitor.
         self._taken_from: QRectF | None = None
@@ -88,6 +90,7 @@ class CapturedSnips:
                 self._overlay.window.outcome, self._overlay.window.save_error
             )
         self._list_in_recents(image, path)
+        self.asked.taken(image, path)
 
         opening_review = _wants_review(outcome)
         if save_error is not None:
@@ -135,6 +138,7 @@ class CapturedSnips:
 
     def open_unsaved(self, image) -> None:
         """Open a picture that is nowhere else, so closing it asks first."""
+        self.asked.taken(image, None)
         self._review(image, None, unsaved=True)
 
     def _review(self, image, path: Path | None, *, unsaved: bool) -> None:

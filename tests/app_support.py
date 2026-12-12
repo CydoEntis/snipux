@@ -224,8 +224,10 @@ class FakeTransport(Transport):
     def listen(
         self, on_request, on_settings_request, on_open_request, on_editor_request,
         on_history_request=None, on_quit_request=None, on_record_request=None,
-        on_tool_request=None,
+        on_tool_request=None, on_copy_request=None, on_ask_request=None,
     ) -> None:
+        self._state["primary_on_copy_request"] = on_copy_request
+        self._state["primary_on_ask_request"] = on_ask_request
         self._state["primary_on_tool_request"] = on_tool_request
         self._state["primary_on_record_request"] = on_record_request
         self._state["primary_on_history_request"] = on_history_request
@@ -242,6 +244,8 @@ def make_transport_state() -> dict:
         "forwarded_requests": 0,
         "forwarded_tools": [],
         "primary_on_tool_request": None,
+        "primary_on_copy_request": None,
+        "primary_on_ask_request": None,
         "forwarded_record_requests": 0,
         "forwarded_settings_requests": 0,
         "forwarded_open_paths": [],

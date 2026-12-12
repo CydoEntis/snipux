@@ -10,7 +10,8 @@ from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from snipux import handoff
-from snipux.app.transport import ClaimError, Delivery, Transport
+from snipux.app.ask_line import UNREACHABLE, Asked, SocketReply, wait_for_answer
+from snipux.app.transport import ClaimError, Delivery, SnipReply, Transport
 from snipux.i18n import tr
 
 
@@ -25,6 +26,8 @@ class _Handlers(NamedTuple):
     quit: Callable[[], None] | None = None
     record: Callable[[], None] | None = None
     tool: Callable[[str], None] | None = None
+    copy: Callable[[Path], None] | None = None
+    ask: Callable[[str, SnipReply], None] | None = None
 
 
 def _cannot_listen_message(server_name: str) -> str:
@@ -167,6 +170,22 @@ class QLocalSocketTransport(Transport):
     def send_quit_request(self) -> Delivery:
         return self._send_expecting_ack(handoff.QUIT_REQUEST)
 
+    def send_copy_request(self, path: Path) -> Delivery:
+        return self._send_expecting_ack(handoff.COPY_REQUEST_PREFIX + os.fsencode(str(path)))
+
+    def send_ask_request(self, prompt: str, seconds: float) -> Asked:
+        """Ask for a snip the user takes, and wait up to `seconds` for it."""
+        socket = self._connect()
+        if socket is None:
+            return Asked(UNREACHABLE)
+        socket.write(handoff.ASK_REQUEST_PREFIX + prompt.encode("utf-8"))
+        socket.waitForBytesWritten(self._CONNECT_TIMEOUT_MS)
+        return wait_for_answer(socket, seconds)
+
+    def is_answering(self) -> bool:
+        """Whether a resident is listening, asked without claiming its place."""
+        return self._resident() is not None
+
     def _send_expecting_ack(self, payload: bytes) -> Delivery:
         """Send `payload` and tell a hang-up from silence. A resident from
         before the editors disconnects as soon as it has read, which ends
@@ -213,13 +232,15 @@ class QLocalSocketTransport(Transport):
         on_quit_request: Callable[[], None] | None = None,
         on_record_request: Callable[[], None] | None = None,
         on_tool_request: Callable[[str], None] | None = None,
+        on_copy_request: Callable[[Path], None] | None = None,
+        on_ask_request: Callable[[str, SnipReply], None] | None = None,
     ) -> None:
         if self._server is None:
             raise RuntimeError("listen() called before a successful try_claim()")
         handlers = _Handlers(
             on_snip_request, on_settings_request, on_open_request,
             on_editor_request, on_history_request, on_quit_request,
-            on_record_request, on_tool_request,
+            on_record_request, on_tool_request, on_copy_request, on_ask_request,
         )
         server = self._server
 
@@ -278,6 +299,9 @@ class QLocalSocketTransport(Transport):
         """Acked once recognised and before it is acted on: the launcher is
         waiting, and opening a window takes a moment."""
         received = connection.readAll().data()
+        if received[:1] == handoff.ASK_REQUEST_PREFIX and handlers.ask is not None:
+            self._keep_for_an_answer(connection, received[1:], handlers.ask)
+            return
         handle = self._recognise(received, handlers)
         if handle is not None and received[:1] in handoff.ACKED_REQUESTS:
             connection.write(handoff.ACK)
@@ -295,6 +319,16 @@ class QLocalSocketTransport(Transport):
         if handle is not None:
             handle()
 
+    def _keep_for_an_answer(
+        self, connection: QLocalSocket, asked: bytes,
+        ask: Callable[[str, SnipReply], None],
+    ) -> None:
+        """Acked like the rest, then held open: the answer is the snip the
+        user takes, and that is minutes away. The reply lets it go."""
+        connection.write(handoff.ACK)
+        connection.waitForBytesWritten(self._ACK_WRITE_TIMEOUT_MS)
+        ask(asked.decode("utf-8", "replace"), SocketReply(connection))
+
     def _recognise(
         self, received: bytes, handlers: _Handlers
     ) -> Callable[[], None] | None:
@@ -310,6 +344,10 @@ class QLocalSocketTransport(Transport):
         if received[:1] in (self._OPEN_REQUEST_PREFIX, handoff.ROUTED_OPEN_PREFIX) and received[1:]:
             path = Path(os.fsdecode(received[1:]))
             return lambda: handlers.open_path(path)
+        copying = received[:1] == handoff.COPY_REQUEST_PREFIX and handlers.copy is not None
+        if copying and received[1:]:
+            copied = Path(os.fsdecode(received[1:]))
+            return lambda: handlers.copy(copied)
         for editor, request in handoff.EDITOR_REQUESTS.items():
             if received == request:
                 return lambda: handlers.editor(editor)
