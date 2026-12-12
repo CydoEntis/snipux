@@ -1,67 +1,26 @@
 """Sound handed to the recorder, and a whole recording's sound together."""
 
 import pytest
-from PySide6.QtCore import QObject, Signal
 from PySide6.QtMultimedia import QAudioFormat
 from PySide6.QtWidgets import QApplication
 
 from snipux.platform.base.sound import SoundFormat, SoundLost
+from snipux.recording import AUDIO_SYSTEM, lost_sound
 from snipux.recording.windows.sound import system_sound
 from snipux.recording.windows.sound.convert import FRAME_BYTES, RATE
 from snipux.recording.windows.sound.feed import SoundFeed, audio_format
 from snipux.recording.windows.sound.system_sound import SystemSound
 
+from sound_support import FakeInput, FakeListener
+
+
+NONE = lost_sound.none_of(AUDIO_SYSTEM)
+SOME = lost_sound.some_of(AUDIO_SYSTEM)
+
 
 @pytest.fixture(scope="module", autouse=True)
 def qapp():
     return QApplication.instance() or QApplication([])
-
-
-class FakeInput(QObject):
-    """A `QAudioBufferInput` that takes `room` buffers at a time."""
-
-    readyToSendAudioBuffer = Signal()
-
-    def __init__(self, room=10**9):
-        super().__init__()
-        self.room = room
-        self.sent = []
-
-    def sendAudioBuffer(self, buffer):
-        if self.room <= 0:
-            return False
-        self.room -= 1
-        self.sent.append(bytes(buffer.constData()[:buffer.byteCount()].tobytes()))
-        return True
-
-    def frames(self):
-        return sum(len(pcm) for pcm in self.sent) // FRAME_BYTES
-
-
-class FakeListener:
-    """Stands where the listening thread would be."""
-
-    def __init__(self):
-        self.started = self.stopped = False
-        self.deaf_seconds = None
-        self.has_heard = True
-        self.on_stop = lambda: None
-
-    def start(self):
-        self.started = True
-
-    def stop(self, wait_seconds):
-        self.stopped = True
-        self.on_stop()
-
-    def is_deaf(self):
-        return self.deaf_seconds is not None
-
-    def deaf_for(self):
-        return self.deaf_seconds or 0.0
-
-    def reason(self):
-        return "no output"
 
 
 class TestFeed:
@@ -154,7 +113,7 @@ class Recording:
             open_source=lambda: None, input_factory=lambda: self.taken,
             clock=lambda: self.now,
         )
-        self.listener = self.sound._listener = FakeListener()
+        self.listener = self.sound._heard[0].listener = FakeListener()
         self.sound.start()
 
     def seconds(self):
@@ -246,7 +205,7 @@ class TestWarnings:
         recording = Recording()
         recording.listener.deaf_seconds = 3.0
 
-        assert recording.sound.take_warning() == system_sound.SOME_WARNING
+        assert recording.sound.take_warning() == SOME
         assert recording.sound.take_warning() is None
 
     def test_one_that_was_never_there_is_said_as_that(self):
@@ -254,7 +213,7 @@ class TestWarnings:
         recording.listener.has_heard = False
         recording.listener.deaf_seconds = 3.0
 
-        assert recording.sound.take_warning() == system_sound.NONE_WARNING
+        assert recording.sound.take_warning() == NONE
 
     def test_a_recording_too_short_for_the_moment_still_says_so(self):
         recording = Recording()
@@ -262,7 +221,7 @@ class TestWarnings:
         recording.listener.deaf_seconds = 0.5
         recording.sound.finish()
 
-        assert recording.sound.take_warning() == system_sound.NONE_WARNING
+        assert recording.sound.take_warning() == NONE
 
     def test_a_listener_that_got_stuck_is_noticed_at_the_end(self):
         recording = Recording()
@@ -270,7 +229,7 @@ class TestWarnings:
         recording.now = 40.0  # and nothing written since
         recording.sound.finish()
 
-        assert recording.sound.take_warning() == system_sound.SOME_WARNING
+        assert recording.sound.take_warning() == SOME
 
     def test_so_is_a_recorder_that_would_not_take_the_rest(self, monkeypatch):
         monkeypatch.setattr(system_sound, "_DRAIN_SECONDS", 0.02)
@@ -279,7 +238,7 @@ class TestWarnings:
         recording.now = 11.0
         recording.sound.finish()
 
-        assert recording.sound.take_warning() == system_sound.SOME_WARNING
+        assert recording.sound.take_warning() == SOME
 
 
 class TestWithARealListener:
@@ -293,7 +252,7 @@ class TestWithARealListener:
         sound.begin(sound._clock())
         sound.finish()
 
-        assert sound.take_warning() == system_sound.NONE_WARNING
+        assert sound.take_warning() == NONE
         assert not any(any(pcm) for pcm in taken.sent)
 
     def test_one_that_works_is_opened_and_closed(self):
@@ -314,9 +273,9 @@ class TestWithARealListener:
         sound = SystemSound(open_source=Source, input_factory=FakeInput)
         sound.start()
         deadline = sound._clock() + 5
-        while not sound._listener.has_heard and sound._clock() < deadline:
+        while not sound._heard[0].listener.has_heard and sound._clock() < deadline:
             pass
-        sound._listener.stop(5.0)
+        sound._heard[0].listener.stop(5.0)
         sound.finish()
 
         assert closed == [1]

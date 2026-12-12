@@ -23,6 +23,7 @@ from . import (
     launcher,
     loopback,
     message_box,
+    microphone_sound,
     stable_copy,
     updates,
     window_attributes,
@@ -316,6 +317,9 @@ class WindowsPlatform(Platform):
 
     def open_computer_sound(self) -> SoundSource:
         return loopback.LoopbackSource()
+
+    def open_microphone(self, device_id: str) -> SoundSource:
+        return microphone_sound.MicrophoneSource(device_id)
 
     def can_pin(self) -> bool:
         """True: Windows lets a client place its own window at a given rect
