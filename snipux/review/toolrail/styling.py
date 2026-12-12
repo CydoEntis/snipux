@@ -7,11 +7,13 @@ from dataclasses import replace
 
 from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QColorDialog
 
 from ... import markedit, setup_desktop
 from ...annotate.canvas import InkCanvas
+from ...i18n import tr
+from ...popovers.options import ToolPopup
 from . import sizes, spec
-from .popup import ToolPopup
 from .rail import ToolRail
 from .states import mark_state, tool_state
 from .styles import EditorStyles
@@ -29,12 +31,13 @@ class RailStyling:
         # Settings too.
         styles.configure(*setup_desktop.load_style_defaults())
         styles.update("stamp", stamp=setup_desktop.load_last_stamp())
-        self.popover = ToolPopup(canvas)
+        self.popover = ToolPopup(canvas, spec.PALETTE)
         self._connect()
 
     def _connect(self) -> None:
         popup = self.popover
         popup.colourPicked.connect(self.pick_colour)
+        popup.customRequested.connect(self.choose_custom)
         popup.valueChanged.connect(self.set_value)
         popup.stepped.connect(self.step)
         popup.shapePicked.connect(self.switch_tool)
@@ -107,6 +110,13 @@ class RailStyling:
         elif markedit.tool_of(mark) in spec.COLOURED:
             self._canvas.selection.replace(replace(mark, colour=QColor(colour)))
         self.refresh()
+
+    def choose_custom(self) -> None:
+        current = self.popover.state.colour or spec.DEFAULT_COLOUR
+        chosen = QColorDialog.getColor(QColor(current), self._canvas, tr("Custom colour"))
+        # An invalid colour is what Cancel returns.
+        if chosen.isValid():
+            self.pick_colour(chosen.name())
 
     def set_value(self, value: int) -> None:
         size = self.popover.state.size

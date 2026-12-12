@@ -392,26 +392,26 @@ class TestWatermarkOverlayIntegration:
         assert menu.isVisible()
         assert not overlay.menus.families["shapes"].isVisible()
 
-    def test_opening_it_closes_the_style_popover(self):
+    def test_opening_it_leaves_the_tools_options_out(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
-        assert overlay.tools.popup.isVisible()
+        overlay.bar.select_tool("pen")
+        assert overlay.tool_options.panel.isVisible()
 
         menu = _open_options(overlay)
 
         assert menu.isVisible()
-        assert not overlay.tools.popup.isVisible()
+        assert overlay.tool_options.panel.isVisible()
 
-    def test_opening_the_style_popover_closes_it(self):
+    def test_putting_the_tools_options_away_closes_it(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
+        overlay.bar.select_tool("pen")
         menu = _open_options(overlay)
 
         click_tool(overlay, overlay.bar.active_tool)
 
-        assert overlay.tools.popup.isVisible()
+        assert not overlay.tool_options.panel.isVisible()
         assert not menu.isVisible()
 
     def test_switching_it_closes_an_open_menu(self):

@@ -7,9 +7,9 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QColorDialog
 
 from snipux import design, setup_desktop
-from snipux.annotaterail import StylePopup, rows_for
+from snipux.annotaterail import rows_for
 from snipux.annotaterail.rows import WIDTH_RANGE, is_preset
-from snipux.config.colour import add_recent_colour, load_recent_colours
+from snipux.config.colour import add_recent_colour
 from snipux.i18n import tr
 from snipux.marks import ToolStyles, session_styles
 from snipux.overlay.part import OverlayPart
@@ -35,11 +35,6 @@ class Tools(OverlayPart):
         # changed since the last window asked (`ToolStyles.configure`).
         self.styles.configure(*setup_desktop.load_style_defaults())
         self.styles.update("stamp", stamp=setup_desktop.load_last_stamp())
-        # Its keys work whether it is open or not.
-        self.popup = StylePopup(window)
-        self.popup.changed.connect(self._on_popup_changed)
-        self.popup.customRequested.connect(self.pick_custom_colour)
-        self.popup.dropperRequested.connect(window.eyedropper.toggle)
         window.markpick.changed.connect(self.sync_style)
         self.colour_dialog: QColorDialog | None = None
         self.eraser_active = False
@@ -73,28 +68,16 @@ class Tools(OverlayPart):
         self.set_eraser_active(tool == "eraser")
         window.menus.close()
         self.sync_style()
-        if window.menus.take_tray_pick() == "open":
-            window.menus.open_tray()
 
     # -- style ---------------------------------------------------------------
 
     def sync_style(self) -> None:
-        """Point the style dot and the popup at the selected mark, or else the
-        tool in hand."""
-        markpick = self.window.markpick
-        tool, current = markpick.style_tool(), markpick.style()
-        resized = self.popup.show_style(tool, current, load_recent_colours())
-        if resized and self.window.popups.current is self.popup:
-            # Other rows make it another size, and it hangs from its bottom.
-            self.window.popups.close(animate=False)
-            if rows_for(tool):
-                self.window.menus.open("style")
+        """Point the options panel at the selected mark, or else the tool in
+        hand."""
+        self.window.tool_options.sync()
 
     def toggle_style(self) -> None:
-        self.window.menus.toggle("style")
-
-    def _on_popup_changed(self, changes: dict, merging: str) -> None:
-        self.window.markpick.set_style(merging=merging, **changes)
+        self.window.tool_options.toggle()
 
     def set_colour(self, colour: str) -> None:
         """A colour from outside the six: used, and offered again."""
@@ -162,7 +145,6 @@ class Tools(OverlayPart):
             self.colour_dialog = None
         self.window.activateWindow()
         self.window.setFocus()
-        self.window.menus.open("style")
 
     # -- which tool ------------------------------------------------------------
 

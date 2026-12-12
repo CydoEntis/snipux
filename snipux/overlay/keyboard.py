@@ -99,13 +99,14 @@ class Keyboard(OverlayPart):
             self._rail_key(event)
             or window.bar.handle_tool_key(event.key(), bool(event.modifiers() & _SHIFT))
             # 1-6, [ ] and D style the selected mark or the tool in hand,
-            # whether the popup is open or not, and never close it.
+            # whether its options are out or not.
             or window.tools.handle_key(event.key())
             or self._toggle_hints(event)
         )
 
     def _rail_key(self, event: QKeyEvent) -> bool:
-        """E opens Edit and C the colour popup; with Shift, C is the callout."""
+        """E opens Edit, and C puts the tool's options away or brings them back;
+        with Shift, C is the callout."""
         if event.modifiers() & _SHIFT:
             return False
         if event.key() == Qt.Key.Key_E:

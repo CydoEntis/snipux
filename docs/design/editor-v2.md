@@ -7,7 +7,9 @@ recording editor. This file records where the app differs from the handoff.
 ## Tool rail (`snipux/review/toolrail/`)
 
 - Only the image editor has it. The overlay keeps its bar, and so does the
-  recording editor, for drawing on video.
+  recording editor, for drawing on video. The pop-up is shared: it lives in
+  `snipux/popovers/options/`, and the overlay's bar shows the same panel for
+  its tool in hand (docs/design/overlay-redesign.md, the last section).
 - Callout, Stamp, dashed lines and the highlighter's snap-to-text are not in
   the handoff. They are in the ⋯ menu, under Crop, Spotlight and Redo; Callout,
   Stamp and Spotlight show on the rail while in hand, as the handoff has

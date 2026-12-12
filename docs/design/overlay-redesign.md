@@ -385,3 +385,41 @@ design_handoff_snipux_overlay/
 ```
 
 Open `reference/Snipux Overlay.dc.html` directly from disk — no server needed.
+
+---
+
+## Where the app differs: the tool's options (2026-12)
+
+The settings tray of §5 is now the options panel the image editor has
+(`snipux/popovers/options/`, docs/design/editor-v2.md), one component for both
+bars so they cannot drift. The overlay wires it in `overlay/tooloptions.py`
+and says what it shows in `annotaterail/options.py`.
+
+- **It is not one of the rail's menus.** It stays out while marks are drawn and
+  while a family's row, the "…" menu or the finish menu is open. Clicking the
+  tool in hand puts it away and brings it back; so does **C**. Picking another
+  tool brings it back with that tool's options. A click on a family's slot
+  (shapes, markers, blur) opens the family's row and leaves the panel as it
+  is: that click is about the row.
+- **What it holds** is the tool's rows (`annotaterail/rows.py`), laid out as
+  the editor's: colour (six inks, a + for picked and any colour, the
+  eyedropper), the size slider with a preview of the next mark, fill and line
+  (solid, dashed, dotted) for shapes, Snap to text or Freehand for the
+  highlighter, Plain or Label and the four faces for text. Blur and Pixelate
+  share one row to swap between them and a strength slider (the old Light,
+  Medium and Strong steps are gone). Move, the eraser, blackout and anything
+  else with nothing to set show no panel. A selected mark shows its own
+  options, but not Blur or Pixelate: a mark cannot become another tool.
+- **Where it goes.** Beside the rail with its caret on the tool, on the side
+  away from the selection -- under a rail below the selection, over a rail
+  above it -- because that is the side menus never open on, so a family's row
+  and the panel are never on top of each other. Where the monitor has no room
+  there it goes toward the selection, and a menu opening off the rail on that
+  side is stacked out past it. It follows the rail when the selection moves
+  and when the rail is dragged, onto whichever monitor the rail is on.
+- **Its look** is the rail's: the same ground, edge and 12px radius, and the
+  same separate shadow widget, so it fades with the rail while a stroke runs
+  under it and the eyedropper's loupe keeps clear of it.
+- The colour dot, which had no place on the rail since the tray came, is gone
+  from the code too.
+

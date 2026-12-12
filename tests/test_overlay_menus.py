@@ -32,7 +32,7 @@ from overlay_support import (
 )
 
 
-from tests.overlay_support import click_tool, tray_open
+from tests.overlay_support import tray_open
 
 class TestCaptureModePopoverComposition:
     """SNX-44: the popover carries one row per `tokens.CAPTURE_MODES` entry,
@@ -822,12 +822,11 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         assert overlay.selection.rect == before
         assert overlay.ink.in_progress is None
 
-    def test_a_press_on_the_open_style_popup_keeps_it_open(self):
+    def test_a_press_on_the_tools_options_keeps_them_open(self):
         overlay = self._overlay()
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
-        click_tool(overlay, overlay.bar.active_tool)
-        popup = overlay.tools.popup
+        popup = overlay.tool_options.panel
 
         self._press(popup, QPoint(1, 1))
 
@@ -839,15 +838,14 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay = self._overlay()
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
-        click_tool(overlay, overlay.bar.active_tool)
         blue = INK_COLOURS[2][0]
-        swatch = overlay.tools.popup.rows["colour"].swatches[blue]
+        swatch = overlay.tool_options.panel.colour_rows.swatches[blue]
         centre = swatch.rect().center()
 
         QTest.mousePress(swatch, Qt.MouseButton.LeftButton, pos=centre)
         QTest.mouseRelease(swatch, Qt.MouseButton.LeftButton, pos=centre)
 
-        assert overlay.tools.popup.isVisible()
+        assert overlay.tool_options.panel.isVisible()
         assert overlay.tools.styles.of("pen").colour == blue
         assert overlay.ink.in_progress is None
         assert overlay.selection.rect == before
@@ -872,16 +870,15 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         assert overlay.selection.rect == before
         assert [type(mark) for mark in overlay.ink.marks] == [Rectangle]
 
-    def test_a_drag_in_the_selection_with_the_style_popover_open_draws(self):
+    def test_a_drag_in_the_selection_with_the_tools_options_out_draws(self):
         overlay = self._overlay()
         self._selected(overlay)
         overlay.bar.select_tool("pen")
-        click_tool(overlay, overlay.bar.active_tool)
-        assert overlay.tools.popup.isVisible()
+        assert overlay.tool_options.panel.isVisible()
 
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
 
-        assert not overlay.popups.is_open
+        assert overlay.tool_options.panel.isVisible()
         assert [type(mark) for mark in overlay.ink.marks] == [Pen]
 
     def test_a_press_outside_the_selection_with_a_menu_open_only_closes_it(self):
@@ -952,7 +949,7 @@ class TestWatermarkMenuStaysClickable:
             assert not menu.isHidden()
 
     @pytest.mark.parametrize("where", ["top-left", "bottom-right"])
-    def test_it_and_the_style_popup_close_each_other_and_fit_the_monitor(self, where):
+    def test_it_and_the_tools_options_are_both_up_apart_and_fit_the_monitor(self, where):
         setup_desktop.save_watermark_text("acme")
         screen = QGuiApplication.primaryScreen().geometry()
         width, height = screen.width(), screen.height()
@@ -962,16 +959,13 @@ class TestWatermarkMenuStaysClickable:
         else:
             overlay.set_selection(QRect(width - 124, height - 64, 120, 60))
         QApplication.processEvents()
-        menu, popup = overlay.watermark.menu, overlay.tools.popup
+        menu, popup = overlay.watermark.menu, overlay.tool_options.panel
         bounds = overlay.placement.bounds()
 
-        click_tool(overlay, overlay.bar.active_tool)
         assert not popup.isHidden()
         assert bounds.contains(QRectF(popup.geometry())), (popup.geometry(), bounds)
 
         self._open(overlay)
-        assert popup.isHidden()
+        assert not popup.isHidden() and not menu.isHidden()
         assert bounds.contains(QRectF(menu.geometry()))
-
-        click_tool(overlay, overlay.bar.active_tool)
-        assert menu.isHidden() and not popup.isHidden()
+        assert not menu.geometry().intersects(popup.geometry())

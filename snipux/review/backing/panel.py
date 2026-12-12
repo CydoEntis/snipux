@@ -10,9 +10,8 @@ from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QSlider, QVBoxLayo
 
 from ...backdrop import GROUNDS, MOST_PADDING, MOST_ROUNDING, Backdrop
 from ...i18n import tr
+from ...popovers.options import accent_slider, panel
 from ...winchrome import Switch, ui_font
-from ..toolrail import panel
-from ..toolrail.sizerow import accent_slider
 from .swatch import GroundSwatch
 
 _WIDTH = 288
