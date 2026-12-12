@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.16.0 — 2026-12-12
+
 ### Changed
 
 - **A tool's options slide out from behind the snipping bar.** Pick a tool
