@@ -1332,5 +1332,6 @@
  "Volume": "Volumen",
  "Applies to the export": "Se aplica a la exportación",
  "Export this track": "Exportar esta pista",
- "Your AI tool asks:": "Tu herramienta de IA pide:"
+ "Your AI tool asks:": "Tu herramienta de IA pide:",
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "Un Snipux más antiguo sigue abierto y no se cerró. Sal de él desde su icono en la bandeja, o reinicia el equipo, y vuelve a abrir Snipux."
 }

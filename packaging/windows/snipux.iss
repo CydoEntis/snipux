@@ -41,7 +41,14 @@
 ;    entries, their per-user "Open with" registrations, the icon and the
 ;    Ctrl+Alt+S binding on first launch (`run_first_launch_setup`), and a
 ;    second set written here would be a second thing to keep in step with
-;    it. The installer launches snipux instead, which does all of it.
+;    it. The installer has snipux write them instead: `--repair-shortcuts`
+;    first, then the launch, which does all of it on a first install.
+;    The launch alone was not enough. On a real PC a pip-installed 1.6.1
+;    was still in the tray after `pip uninstall` deleted its files; the new
+;    launch handed over to it and exited, and the Start Menu went on naming
+;    the deleted launcher. A launch can also fail, or be unticked. So the
+;    entries are pointed at {app}\snipux.exe by a run that needs no tray,
+;    no resident and no luck, before anything is started.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -95,10 +102,18 @@ Type: filesandordirs; Name: "{app}\_internal"
 Source: "..\..\dist\snipux\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Run]
+; Points the Start Menu and Startup entries, the editor's entries, "Open
+; with" and the icon at this copy, whatever is running -- see decision 3.
+; Waited for, so it is done before the launch below; on silent installs
+; too; and hidden, as it shows nothing. It keeps the hotkeys the user chose,
+; leaves Startup off if Settings turned it off, and records what it pointed
+; them at, so the launch below has nothing left to repoint.
+Filename: "{app}\snipux.exe"; Parameters: "--repair-shortcuts"; Flags: runhidden waituntilterminated
 ; Launching is what performs setup: the Start Menu entries, the Startup
 ; entry, "Open with", the icon and the hotkey are all written by snipux
 ; itself on first launch, so there is nothing for [Icons] or [Registry] to
-; duplicate here.
+; duplicate here. An older snipux still running is asked to quit, and this
+; one takes its place (`app/takeover.py`).
 ; Silent installs too (no `skipifsilent`): winget, a script and snipux
 ; updating itself are all silent, and without this launch there is no Start
 ; Menu entry, no tray icon and no shortcut key until someone finds the exe.

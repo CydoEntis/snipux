@@ -12,6 +12,7 @@ from PySide6.QtCore import QPointF, QSizeF
 from PySide6.QtGui import QImage, qRgb
 from PySide6.QtWidgets import QApplication
 
+import snipux
 from snipux import platform, setup_desktop
 from snipux.app.controller import AppController
 from snipux.app.first_launch import integration_target
@@ -214,6 +215,11 @@ class FakeTransport(Transport):
     def send_quit_request(self) -> "Delivery":
         return self._forward("primary_on_quit_request")
 
+    def ask_version(self):
+        if not self._state["claimed"]:
+            return Delivery.UNREACHABLE
+        return self._state["resident_version"]
+
     def _forward(self, handler) -> "Delivery":
         if not self._state["claimed"]:
             return Delivery.UNREACHABLE
@@ -252,6 +258,8 @@ def make_transport_state() -> dict:
         "forwarded_editor_requests": [],
         # Delivery.IGNORED models a resident from before the editors.
         "acknowledges": Delivery.ACKNOWLEDGED,
+        # A Delivery instead for one that does not say.
+        "resident_version": snipux.__version__,
         "primary_on_request": None,
         "primary_on_record_request": None,
         "primary_on_history_request": None,
