@@ -149,3 +149,72 @@ def test_escape_closes_the_open_menu_and_nothing_else(qapp):
     assert menu.isHidden()
     assert overlay.isVisible() and overlay.selection.rect is not None
     overlay.close()
+
+
+class TestASplitButtonsChevron:
+    def _split(self, host, top):
+        bar = Surface(host)
+        button = bar.add(RailButton("copy", "Copy", chevron="right"))
+        bar.adjustSize()
+        bar.move(100, top)
+        bar.show()
+        return button
+
+    @pytest.mark.parametrize("top,side", [(300, "up"), (4, "down")])
+    def test_it_points_toward_where_its_menu_actually_opened(self, host, top, side):
+        button = self._split(host, top)
+
+        MenuHost(host).open(_menu(), button, side="up")
+
+        assert button.is_open
+        assert button._menu_side == side
+
+    def test_it_points_right_when_closed(self, host):
+        button = self._split(host, 300)
+        closed = button.grab().toImage()
+        menus = MenuHost(host)
+
+        menus.open(_menu(), button)
+        menus.close(animate=False)
+
+        assert button.grab().toImage() == closed
+
+    def test_open_it_is_drawn_turned(self, host):
+        button = self._split(host, 300)
+        closed = button.grab().toImage()
+
+        button.set_open(True, "down")
+
+        assert button.grab().toImage() != closed
+
+
+class TestTheGlidingHighlight:
+    def test_it_ends_on_its_target(self, host):
+        from snipux.rail.pill import Pill
+
+        pill = Pill(host, 6)
+        pill.move_to(QRectF(0, 0, 30, 30))
+        pill.move_to(QRectF(100, 0, 30, 30))
+
+        assert pill.current() == QRectF(100, 0, 30, 30)
+
+    def test_on_the_way_it_is_between_the_two(self, host, monkeypatch):
+        from snipux.rail.pill import Pill
+
+        monkeypatch.setattr(motion, "ENABLED", True)
+        pill = Pill(host, 6)
+        pill.move_to(QRectF(0, 0, 30, 30))
+        pill.move_to(QRectF(100, 0, 30, 30))
+        pill._step(0.5)
+
+        assert 0 < pill.current().x() < 100
+        assert pill.target == QRectF(100, 0, 30, 30)
+
+    def test_the_overlays_rail_lights_the_tool_in_hand(self):
+        overlay = _styled_overlay()
+        rail = overlay.bar
+
+        rail.select_tool("text")
+
+        button = rail.button_for_tool("text")
+        assert rail._pill.target == QRectF(button.geometry())

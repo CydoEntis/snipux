@@ -18,6 +18,9 @@ from .strokes import (
     snap_to_text,
 )
 from .styles import (
+    OPACITY_RANGE,
+    PEN_OPACITY,
+    STEP_SIZE_RANGE,
     TEXT_FONTS,
     TEXT_SIZE_DEFAULT,
     TEXT_SIZE_RANGE,
@@ -29,7 +32,10 @@ from .styles import (
 __all__ = [
     "FREEHAND_TOOLS",
     "MarkStore",
+    "OPACITY_RANGE",
+    "PEN_OPACITY",
     "REDACTION_TOOLS",
+    "STEP_SIZE_RANGE",
     "TEXT_FONTS",
     "TEXT_SIZE_DEFAULT",
     "TEXT_SIZE_RANGE",

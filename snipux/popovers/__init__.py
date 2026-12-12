@@ -6,6 +6,9 @@ that opened it -- `StylePopover` by the style dot, `CaptureModePopover` by the
 capture chip, a `FamilyMenu` or the `StampMenu` by a notched slot -- and each
 reports a pick as a signal and decides nothing itself.
 
+`options` is the panel of the tool in hand's options that the overlay's rail
+and the image editor's rail both attach to themselves.
+
 Separate from `toolbar` because a menu's rows, keys and sections change
 without the bar changing, and separate from `overlay` because `review`
 opens the same style popover and family menus over its own canvas. Nothing in

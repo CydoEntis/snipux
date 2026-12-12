@@ -7,6 +7,7 @@ only -- Qt applies no graphics effect to a window.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from PySide6.QtCore import (
@@ -21,8 +22,10 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QGraphicsEffect, QWidget
 
-# False in the tests, which look at a widget the moment it is shown.
-ENABLED = True
+# False in the tests, which look at a widget the moment it is shown, and for
+# whoever asks for less motion: Qt reads no "reduce motion" setting from the
+# desktop on every platform, so this is the one switch that works on each.
+ENABLED = os.environ.get("SNIPUX_REDUCED_MOTION", "") in ("", "0")
 
 
 @dataclass(frozen=True)

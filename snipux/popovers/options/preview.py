@@ -16,7 +16,7 @@ class Preview(QWidget):
         self.setFixedSize(40, 22)
         self._kind, self._value, self._colour = "stroke", 4, panel.TEXT
 
-    def show_size(self, kind: str, value: int, colour: str | None) -> None:
+    def show_size(self, kind: str, value: float, colour: str | None) -> None:
         self._kind, self._value, self._colour = kind, value, colour or panel.ICON
         self.update()
 

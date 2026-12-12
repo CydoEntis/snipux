@@ -10,8 +10,8 @@ from PySide6.QtWidgets import QFrame, QPushButton, QVBoxLayout, QWidget
 
 from ... import design
 from ...i18n import tr
+from ...popovers.options import panel
 from ...winchrome import ui_font
-from . import panel
 
 _MIN_WIDTH = 200
 _ROW_H = 34

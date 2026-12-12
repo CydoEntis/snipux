@@ -1,5 +1,6 @@
-"""The dark rounded surface the rail, its pop-up and its menu are drawn on,
-and the buttons on them."""
+"""The dark rounded surface the image editor's rail, its options and its menu
+are drawn on, and the buttons on them. The overlay's rail has its own
+ground, which its options panel takes on (`Panel.dress`)."""
 
 from __future__ import annotations
 
@@ -23,9 +24,22 @@ ACTIVE_CSS = "rgba(182, 227, 77, 0.16)"
 
 
 class Panel(QWidget):
-    def __init__(self, parent: QWidget | None = None):
+    """`own_shadow` False leaves the graphics effect free for a window that
+    fades its chrome with one, and casts its shadow some other way."""
+
+    def __init__(self, parent: QWidget | None = None, *, own_shadow: bool = True):
         super().__init__(parent)
         self.setCursor(Qt.CursorShape.ArrowCursor)
+        self.ground, self.ring, self.radius = QColor(BG), BORDER, RADIUS
+        if own_shadow:
+            self._cast_shadow()
+
+    def dress(self, ground: QColor, ring: QColor, radius: int) -> None:
+        """Take on the ground of the bar it belongs to."""
+        self.ground, self.ring, self.radius = QColor(ground), QColor(ring), radius
+        self.update()
+
+    def _cast_shadow(self) -> None:
         shadow = QGraphicsDropShadowEffect(self)
         shadow.setBlurRadius(32)
         shadow.setOffset(0, 12)
@@ -35,15 +49,15 @@ class Panel(QWidget):
     def outline(self) -> QPainterPath:
         path = QPainterPath()
         path.addRoundedRect(
-            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), RADIUS, RADIUS
+            QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.radius, self.radius
         )
         return path
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setBrush(QColor(BG))
-        painter.setPen(QPen(BORDER, 1))
+        painter.setBrush(self.ground)
+        painter.setPen(QPen(self.ring, 1))
         painter.drawPath(self.outline())
         painter.end()
 

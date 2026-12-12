@@ -208,6 +208,13 @@ class TestStepMarkerNumbering:
 
         assert next_step_number(shapes) == 3
 
+    def test_numbers_go_on_from_the_highest_or_where_they_are_told_to_start(self):
+        shapes = [StepMarker(colour=RED, stroke_width=4, point=QPointF(10, 10), number=7)]
+
+        assert next_step_number(shapes) == 8
+        assert next_step_number([], start=5) == 5
+        assert next_step_number(shapes, start=3) == 8
+
     def test_render_does_not_mutate_stored_numbers(self):
         base = make_image()
         markers = [

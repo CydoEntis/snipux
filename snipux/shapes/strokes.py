@@ -27,17 +27,64 @@ def polyline_path(points: list[QPointF]) -> QPainterPath | None:
     return path
 
 
+# A pen's kinds (`ToolStyle.pen`), and how wide each draws for one step of
+# its width: a pencil's line is fine, a marker's broad.
+PEN_KINDS = ("pen", "pencil", "marker")
+_KIND_WIDTH = {"pen": 1.0, "pencil": 0.6, "marker": 2.6}
+_PENCIL_MIN = 1.2
+# A pencil's grain: a second, broken line beside the first.
+_GRAIN_SHIFT = QPointF(0.7, 0.5)
+_GRAIN_DASH = [3.0, 2.0]
+_GRAIN_ALPHA = 0.6
+
+
 @dataclass
 class Pen(Shape):
-    """Freehand stroke, fully opaque. An ordered list of image-pixel points."""
+    """Freehand stroke. An ordered list of image-pixel points.
+
+    `kind` is one of `PEN_KINDS`: a pencil draws a fine, slightly grainy line
+    and a marker a broad, flat-tipped one. `opacity` is the whole stroke's,
+    painted as one path so its crossings do not darken.
+    """
 
     points: list[QPointF] = field(default_factory=list)
+    kind: str = "pen"
+    opacity: float = 1.0
+
+    def drawn_width(self) -> float:
+        """How wide it paints, in the units of its lengths."""
+        width = self.stroke_width * _KIND_WIDTH.get(self.kind, 1.0)
+        return max(_PENCIL_MIN, width) if self.kind == "pencil" else width
+
+    def _pen(self) -> QPen:
+        pen = super()._pen()
+        pen.setWidthF(self._scaled(self.drawn_width()))
+        if self.kind == "marker":
+            pen.setCapStyle(Qt.PenCapStyle.SquareCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.BevelJoin)
+        return pen
 
     def draw(self, painter: QPainter) -> None:
         if len(self.points) < 2:
             return
-        painter.setPen(self._pen())
-        painter.drawPolyline(QPolygonF(self.points))
+        painter.save()
+        try:
+            painter.setOpacity(painter.opacity() * self.opacity)
+            painter.setPen(self._pen())
+            painter.drawPolyline(QPolygonF(self.points))
+            if self.kind == "pencil":
+                self._draw_grain(painter)
+        finally:
+            painter.restore()
+
+    def _draw_grain(self, painter: QPainter) -> None:
+        pen = self._pen()
+        pen.setDashPattern(_GRAIN_DASH)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setOpacity(painter.opacity() * _GRAIN_ALPHA)
+        painter.setPen(pen)
+        shift = _GRAIN_SHIFT * self._scaled(1.0)
+        painter.drawPolyline(QPolygonF([point + shift for point in self.points]))
 
     def hit_test(self, point: QPointF) -> bool:
         path = polyline_path(self.points)

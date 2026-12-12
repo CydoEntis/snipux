@@ -196,7 +196,8 @@ class Ink(OverlayPart):
                     colour=colour,
                     stroke_width=style.size,
                     point=pos,
-                    number=next_step_number(self.marks),
+                    number=next_step_number(self.marks, style.step_start),
+                    diameter=style.step_size,
                 )
             )
             return
@@ -204,14 +205,7 @@ class Ink(OverlayPart):
             self._start_text_entry(pos, colour)
             return
         self.in_progress = begin_stroke(
-            tool,
-            pos,
-            colour=colour,
-            stroke_width=style.size,
-            blur_strength=style.strength,
-            fill=style.fill,
-            dash=style.dash,
-            stamp=style.stamp,
+            tool, pos, colour=colour, **window.tools.styles.stroke_style(tool)
         )
         if self.in_progress is not None:
             window.update()  # something to show from the very first pixel

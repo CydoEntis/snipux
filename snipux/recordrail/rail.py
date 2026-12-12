@@ -61,7 +61,7 @@ class RecordRail(Surface):
         # What happens at Stop, on the far side of Record so that a press on
         # Record never lands on a menu.
         self.destination_arrow = RailButton(
-            tone="stop", chevron="up", width=style.Metric.COPY_ARROW_W, corners="right"
+            tone="stop", chevron="right", width=style.Metric.COPY_ARROW_W, corners="right"
         )
         self._pill = QWidget()
         row = QHBoxLayout(self._pill)

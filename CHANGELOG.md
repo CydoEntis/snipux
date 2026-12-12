@@ -5,6 +5,40 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.16.0 — 2026-12-12
+
+### Changed
+
+- **A tool's options slide out from behind the snipping bar.** Pick a tool
+  and a drawer opens on the far side of the bar from your selection, one row
+  the same width for every tool: the tool's family (rectangle, ellipse,
+  arrow, line, callout; or blur, pixelate, blackout, spotlight), its colour,
+  a width slider with a live preview, and solid, dashed or dotted, outline or
+  filled, one arrowhead or two. It stays open while you draw and changes in
+  place when you pick another tool. Click the tool again, or press **C**, to
+  slide it shut. The family buttons on the bar no longer open a menu.
+- **One colour button instead of a row of swatches.** It opens a picker with a
+  shade square, a hue slider, a hex field, pick-from-screen and your recent
+  colours.
+- The Copy and Record arrows point right, and turn up or down toward wherever
+  their menu actually opened.
+- The highlight on the bar's tool in hand, and on the choice in each drawer
+  group, glides to the next one. Set `SNIPUX_REDUCED_MOTION=1` for no
+  animation at all.
+
+### Added
+
+- **Pen, pencil and marker.** The pen draws as a pen, a thin slightly rough
+  pencil or a broad flat translucent marker, with an opacity slider; the bar's
+  pen button shows which.
+- **Numbered steps can start at any number**, and their size is a slider.
+  The step drawer also has check, cross and star stamps and all the others.
+- **Move has a drawer** to duplicate the selected mark, bring it to the front,
+  send it to the back or delete it. **The eraser's** has Erase all. Both can be
+  undone.
+- Text's drawer has Sans, Serif, Mono and Hand, bigger and smaller, bold, and
+  the dark label behind it. Blur's has its strength, the spotlight's how dark
+  it dims, and every redaction tool has Hide sensitive.
 ## 1.15.1 — 2026-12-12
 
 ### Fixed

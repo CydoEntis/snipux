@@ -7,7 +7,7 @@ from dataclasses import replace
 from ... import shapes
 from ...design import tokens
 from ...marks import ToolStyle
-from .spec import Size
+from ...popovers.options import Size
 
 
 def of_style(size: Size, style: ToolStyle) -> int:

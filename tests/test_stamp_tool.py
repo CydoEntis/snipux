@@ -100,26 +100,27 @@ class TestOnTheOverlay:
 
         assert overlay.ink.marks == ()
 
-    def test_the_markers_flyout_leads_to_every_stamp(self, overlay):
+    def test_the_step_drawer_leads_to_every_stamp(self, overlay):
         overlay.bar.button("markers").click()
+        marker = overlay.tool_options.drawer.views[0]
 
-        overlay.popups.current.buttons["stamp"].click()
+        marker.buttons["stamps"].click()
 
         assert overlay.bar.active_tool == "stamp"
         assert overlay.popups.current is overlay.menus.stamps
 
-    @pytest.mark.parametrize("kind", ["check", "cross", "warning"])
-    def test_the_markers_flyout_picks_a_stamp_in_one_press(self, overlay, kind):
+    @pytest.mark.parametrize("kind", ["check", "cross", "star"])
+    def test_the_step_drawer_picks_a_stamp_in_one_press(self, overlay, kind):
         overlay.bar.button("markers").click()
 
-        overlay.popups.current.buttons[kind].click()
+        overlay.tool_options.drawer.views[0].buttons[kind].click()
 
         assert overlay.bar.active_tool == "stamp"
         assert overlay.tools.styles.of("stamp").stamp == kind
         assert not overlay.menus.is_open()
 
     def test_a_pick_is_put_down_from_then_on_and_remembered(self, overlay):
-        overlay.menus.toggle_family("stamp")
+        overlay.menus.toggle("stamp")
 
         overlay.menus.stamps.cells["heart"].click()
         self._drag(overlay, (100, 100), (100, 100))
@@ -139,7 +140,7 @@ class TestOnTheOverlay:
     def test_the_menu_opens_ticked_at_the_current_stamp_in_its_colour(self, overlay):
         overlay.tools.styles.update("stamp", stamp="todo", colour="#0000ff")
 
-        overlay.menus.toggle_family("stamp")
+        overlay.menus.toggle("stamp")
 
         menu = overlay.menus.stamps
         assert menu.current == "todo" and menu.cells["todo"].is_selected

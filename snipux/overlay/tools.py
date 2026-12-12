@@ -3,14 +3,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QColorDialog
 
 from snipux import design, setup_desktop
-from snipux.annotaterail import StylePopup, rows_for
-from snipux.annotaterail.rows import WIDTH_RANGE, is_preset
-from snipux.config.colour import add_recent_colour, load_recent_colours
-from snipux.i18n import tr
+from snipux.annotaterail import rows_for
+from snipux.annotaterail.rows import DIM_STEP, STEP_SIZE_STEP, is_preset, width_range
+from snipux.config.colour import add_recent_colour
 from snipux.marks import ToolStyles, session_styles
 from snipux.overlay.part import OverlayPart
 from snipux.rail import style
@@ -35,13 +32,7 @@ class Tools(OverlayPart):
         # changed since the last window asked (`ToolStyles.configure`).
         self.styles.configure(*setup_desktop.load_style_defaults())
         self.styles.update("stamp", stamp=setup_desktop.load_last_stamp())
-        # Its keys work whether it is open or not.
-        self.popup = StylePopup(window)
-        self.popup.changed.connect(self._on_popup_changed)
-        self.popup.customRequested.connect(self.pick_custom_colour)
-        self.popup.dropperRequested.connect(window.eyedropper.toggle)
         window.markpick.changed.connect(self.sync_style)
-        self.colour_dialog: QColorDialog | None = None
         self.eraser_active = False
         self._armed_default = False
         # Read once here rather than when the bar appears, which happens
@@ -73,28 +64,16 @@ class Tools(OverlayPart):
         self.set_eraser_active(tool == "eraser")
         window.menus.close()
         self.sync_style()
-        if window.menus.take_tray_pick() == "open":
-            window.menus.open_tray()
 
     # -- style ---------------------------------------------------------------
 
     def sync_style(self) -> None:
-        """Point the style dot and the popup at the selected mark, or else the
-        tool in hand."""
-        markpick = self.window.markpick
-        tool, current = markpick.style_tool(), markpick.style()
-        resized = self.popup.show_style(tool, current, load_recent_colours())
-        if resized and self.window.popups.current is self.popup:
-            # Other rows make it another size, and it hangs from its bottom.
-            self.window.popups.close(animate=False)
-            if rows_for(tool):
-                self.window.menus.open("style")
+        """Point the drawer at the tool in hand, or the mark Move has
+        selected."""
+        self.window.tool_options.sync()
 
     def toggle_style(self) -> None:
-        self.window.menus.toggle("style")
-
-    def _on_popup_changed(self, changes: dict, merging: str) -> None:
-        self.window.markpick.set_style(merging=merging, **changes)
+        self.window.tool_options.toggle()
 
     def set_colour(self, colour: str) -> None:
         """A colour from outside the six: used, and offered again."""
@@ -126,43 +105,19 @@ class Tools(OverlayPart):
         markpick = self.window.markpick
         current = markpick.style()
         if "width" in rows:
-            low, high = WIDTH_RANGE
+            low, high = width_range(markpick.style_tool())
             markpick.set_style(size=max(low, min(current.size + by, high)))
         elif "textsize" in rows:
             markpick.set_style(text_size=current.text_size + by * _TEXT_STEP)
         elif "strength" in rows:
             markpick.set_style(strength=current.strength + by)
+        elif "stepsize" in rows:
+            markpick.set_style(step_size=current.step_size + by * STEP_SIZE_STEP)
+        elif "dim" in rows:
+            markpick.set_style(dim=max(10, min(current.dim + by * DIM_STEP, 90)))
         else:
             return False
         return True
-
-    def pick_custom_colour(self) -> None:
-        """The system picker, over the overlay. Not the desktop's native one,
-        which can open behind a window that stays on top; and not `exec`, so
-        the overlay goes on painting under it."""
-        window = self.window
-        window.menus.close()
-        dialog = QColorDialog(QColor(window.markpick.style().colour), window)
-        dialog.setWindowTitle(tr("Custom colour"))
-        dialog.setOption(QColorDialog.ColorDialogOption.DontUseNativeDialog, True)
-        dialog.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
-        dialog.setWindowModality(Qt.WindowModality.WindowModal)
-        dialog.colorSelected.connect(self._on_custom_colour)
-        dialog.finished.connect(self._on_dialog_closed)
-        self.colour_dialog = dialog
-        dialog.open()
-
-    def _on_custom_colour(self, colour: QColor) -> None:
-        self.set_colour(colour.name())
-
-    def _on_dialog_closed(self, _result: int) -> None:
-        """The keys go back to the overlay."""
-        if self.colour_dialog is not None:
-            self.colour_dialog.deleteLater()
-            self.colour_dialog = None
-        self.window.activateWindow()
-        self.window.setFocus()
-        self.window.menus.open("style")
 
     # -- which tool ------------------------------------------------------------
 

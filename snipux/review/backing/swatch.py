@@ -7,7 +7,7 @@ from PySide6.QtGui import QColor, QImage, QPainter, QPen
 from PySide6.QtWidgets import QAbstractButton
 
 from ...backdrop import GROUNDS, gist, paint_ground, rounded
-from ..toolrail.panel import ACCENT
+from ...popovers.options.panel import ACCENT
 
 _SIZE = 24
 _RADIUS = 7

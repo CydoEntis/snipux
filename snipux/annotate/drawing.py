@@ -75,7 +75,8 @@ class Drawing:
             colour=QColor(style.colour),
             stroke_width=style.size,
             point=position,
-            number=shapes.next_step_number(list(store.marks)),
+            number=shapes.next_step_number(list(store.marks), style.step_start),
+            diameter=style.step_size,
         )
         store.add(self._canvas.styles.dress(step))
         self._canvas.marksChanged.emit()
@@ -83,14 +84,8 @@ class Drawing:
     def _begin(self, tool: str, position: QPointF) -> None:
         style = self._canvas.styles.of(tool)
         stroke = begin_stroke(
-            tool,
-            position,
-            colour=QColor(style.colour),
-            stroke_width=style.size,
-            blur_strength=style.strength,
-            fill=style.fill,
-            dash=style.dash,
-            stamp=style.stamp,
+            tool, position, colour=QColor(style.colour),
+            **self._canvas.styles.stroke_style(tool),
         )
         self.stroke = self._canvas.styles.dress(stroke)
         self._canvas.update()

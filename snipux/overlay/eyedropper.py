@@ -81,7 +81,6 @@ class Eyedropper(OverlayPart):
         self.window.notices.say("eyedropper", tr("Copied {value}", value=value))
         self.cancel()
         self.window.tools.set_colour(colour.name())
-        self.window.menus.open("style")
 
     def rects(self, cursor: QPointF) -> tuple[QRectF, QRectF]:
         """Where the loupe box and its hex chip go, window-local: clear of

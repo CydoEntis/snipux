@@ -35,7 +35,7 @@ from .renderer import render, render_selection
 from .spotlight import Spotlight
 from .stamps import Stamp
 from .steps import StepMarker, next_step_number
-from .strokes import Highlighter, Pen
+from .strokes import PEN_KINDS, Highlighter, Pen
 from .text import Text
 from .transform import transformed
 from .watermark import Watermark
@@ -49,6 +49,7 @@ __all__ = [
     "Crop",
     "Ellipse",
     "Highlighter",
+    "PEN_KINDS",
     "Line",
     "ObscuringShape",
     "Pen",
