@@ -5,6 +5,17 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.15.1 — 2026-12-12
+
+### Fixed
+
+- Installing a new Snipux while an older one is still running, including one
+  installed with pip and then uninstalled, now replaces it: the old one is
+  asked to quit and the new one starts in its place, and the Start menu and
+  Startup entries point at the new one even if it cannot start. Before, the
+  new one handed over to the old one and nothing appeared. If the old one
+  will not quit, Snipux says so.
+
 ## 1.15.0 — 2026-12-12
 
 ### Added
