@@ -18,6 +18,7 @@ from snipux.recording import (
 from ..toolbox import ToolError
 from .machine import Machine
 from .notes import tell
+from .recent import remember
 from .targets import Area
 
 AUDIO_CHOICES = (AUDIO_OFF, AUDIO_MIC, AUDIO_SYSTEM, AUDIO_BOTH)
@@ -67,6 +68,8 @@ class Recorder:
         seconds = time.monotonic() - take.started
         ended_early = not take.backend.is_running()
         self._finish(take)
+        if take.path.exists():
+            remember(take.path)
         tell(f"stopped recording {take.area.name}, saved to {take.path}")
         said = f"Saved {seconds:.1f} seconds of {take.area.name} to {take.path}{_size(take.path)}."
         if ended_early:
@@ -115,6 +118,7 @@ class Recorder:
         try:
             take.backend.stop()
         except RecordingPartsError as exc:
+            remember(*(Path(part) for part in exc.parts))
             raise ToolError(
                 f"The recording could not be joined into one file ({exc}). "
                 f"Its pieces are kept: {', '.join(exc.parts)}."

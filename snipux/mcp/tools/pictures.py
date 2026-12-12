@@ -14,6 +14,7 @@ from snipux import config, output
 
 from ..toolbox import ToolError
 from . import arguments as read
+from .recent import remember
 
 # Wide enough to read a screen's text, narrow enough that one reply does not
 # fill a model's context: the saved file is always full size.
@@ -52,7 +53,8 @@ def load(path: Path) -> QImage:
 
 def save(image: QImage, save_path: str | None, default: Callable[[], Path]) -> Path:
     """Write `image` to `save_path`, or where `default` says when none was
-    given. `default` makes its folder, so it is asked only then."""
+    given, and put it on the Recent list. `default` makes its folder, so it
+    is asked only then."""
     path = _asked_for(save_path) if save_path else None
     try:
         path = path or default()
@@ -61,6 +63,7 @@ def save(image: QImage, save_path: str | None, default: Callable[[], Path]) -> P
     except OSError as exc:
         where = path or "the folder for it"
         raise ToolError(f"The picture could not be written to {where}: {exc}") from exc
+    remember(path)
     return path
 
 
