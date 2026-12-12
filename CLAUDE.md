@@ -152,8 +152,17 @@ snipux/
   updates/      the update check and the download behind it: one GET to the
                 GitHub Releases API, at most once a day plus whenever the
                 tray asks, and a second GET only if the user then clicks
-                Update. The only network snipux uses. Installing is never
-                automatic -- the check can only put a sentence in the tray
+                Update. Installing is never automatic -- the check can
+                only put a sentence in the tray. One of the two networks
+                snipux uses; `pro/` is the other
+  pro/          Snipux Pro: which features need a key (one registry), the
+                key this computer holds, and the card a locked feature shows.
+                Behind `pro.switch.ENFORCED`, which is off: until launch
+                everything is unlocked and it makes no request. Enforced,
+                and only once a key is entered, it is the second network
+                snipux uses -- Lemon Squeezy's License API, sent the key and
+                the computer's name, checked at most once every 30 days
+                (docs/design/pro-licensing.md)
   pin.py        a snip kept on top of everything else, where it was cut
   winchrome/    frameless title bar, footer and controls for ordinary windows
   ffmpeg.py     the optional system ffmpeg: found if present, never required

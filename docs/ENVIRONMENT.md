@@ -2,9 +2,18 @@
 
 snipux needs **no secrets and no API keys**. Its only network requests are
 the daily update check (which Settings can switch off) and, if the user
-chooses to update, the download of that release -- both unauthenticated, to a public API. There is no `.env`
+chooses to update, the download of that release -- both unauthenticated, to a public API.
+The second, once Snipux Pro is switched on (`snipux/pro/switch.py`, off
+today) and only for someone who enters a key, is Lemon Squeezy's License
+API, which needs no API key either: activating sends the key and the
+computer's name, and the key is checked again at most once every 30 days.
+There is no `.env`
 file and there should not be one. User preferences belong in `config.json`
 (see `docs/STORAGE.md`), not in environment variables.
+
+`SNIPUX_PRO_ENFORCE=1` turns Snipux Pro's locks on for trying them before
+launch; anything else, or unset, leaves them as the build has them
+(docs/design/pro-licensing.md). The test suite unsets it.
 
 ## Setting up
 
