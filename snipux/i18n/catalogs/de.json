@@ -1332,5 +1332,6 @@
  "Volume": "Lautstärke",
  "Applies to the export": "Gilt für den Export",
  "Export this track": "Diese Spur exportieren",
- "Your AI tool asks:": "Ihr KI-Tool bittet:"
+ "Your AI tool asks:": "Ihr KI-Tool bittet:",
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "Ein älteres Snipux läuft noch und wurde nicht beendet. Beenden Sie es über sein Symbol im Infobereich oder starten Sie den Computer neu, und starten Sie Snipux dann erneut."
 }
