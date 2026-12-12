@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.15.1 — 2026-12-12
+
 ### Fixed
 
 - Installing a new Snipux while an older one is still running, including one
