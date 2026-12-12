@@ -87,6 +87,11 @@ wide in pixels as it is on the desktop, and its reply says both.
 | `read_text` | The text in a picture or on the screen, through the same text recognition as Hide sensitive. Optionally where each line is |
 | `start_recording` / `stop_recording` | Record the desktop, a screen, a region or a window, with or without sound (`off`, `mic`, `system`, `both`, as this computer allows). One at a time; stop replies with the file |
 | `record_screen` | Record for a number of seconds, up to 300, then reply with the file |
+| `open_in_editor` | Show you a picture or recording in Snipux's editor: sent to the Snipux in your tray, or, when it is not running, Snipux is started with the file, as `snipux FILE` would |
+
+Every file these tools write -- screenshots, beautified and annotated pictures,
+recordings -- goes on Snipux's Recent list, as one you save does, so it is in
+the editor's file list and the recents next time you look.
 
 A screenshot is taken the way Snipux always takes one: the whole desktop in
 one grab, then cut to what was asked for. On Wayland that grab goes through
@@ -110,8 +115,11 @@ computer cannot record -- rather than an error code.
 - Files are written where Snipux writes them, or where the AI was told to
   write them. Nothing is sent anywhere by Snipux; what the AI tool does with a
   reply is up to it.
-- The server is a process of its own. It is not the Snipux in your tray, does
-  not need it to be running, and does not talk to it.
+- The server is a process of its own. It is not the Snipux in your tray and
+  does not need it to be running. It talks to it for one thing only:
+  `open_in_editor` hands it a file to show you, the way `snipux FILE` does, and
+  starts it with the file when it is not running. The server itself never
+  opens a window.
 
 ## How it works
 

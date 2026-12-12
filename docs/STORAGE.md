@@ -245,7 +245,8 @@ offered. Quitting inside them keeps the capture.
 - Filenames come from the user's `strftime` pattern.
 - `recent_captures` stores paths only, newest first, capped at 100, pinned
   ones not counted. A path that no longer exists is dropped when the tray menu
-  is rebuilt.
+  is rebuilt. `snipux mcp` adds what its tools write, by the same call, from
+  its own process: the next read sees it.
 - Temporary files (OCR input, export intermediates) go in the system temp
   directory and are removed in a `finally`.
 - A downloaded update goes in a folder of its own there, `snipux-update-*`

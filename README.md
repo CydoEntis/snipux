@@ -562,7 +562,8 @@ the callout.
 `snipux mcp` is an MCP server. Add it to an AI tool and that tool can take
 screenshots (and beautify them), record the screen, read the text on it, and
 draw arrows, boxes, steps and the rest on a picture with the editor's own
-renderer. In Claude Code:
+renderer. What it makes goes on your Recent list, and it can open it in
+Snipux's editor for you. In Claude Code:
 
 ```sh
 claude mcp add snipux -- snipux mcp

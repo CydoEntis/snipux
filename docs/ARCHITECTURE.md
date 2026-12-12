@@ -85,7 +85,11 @@ before anything else touches the console, and it is a process of its own --
 never the resident, never forwarded to it. Its JSON-RPC (`protocol.py`,
 `toolbox.py`) knows no Qt; its tools (`tools/`) use the backends, `backdrop`,
 `shapes` and the OCR behind `platform.current`, as the app does. It still grabs
-the desktop once per screenshot and cuts the answer from that frame.
+the desktop once per screenshot and cuts the answer from that frame. What it
+writes goes on the Recent list through `config.add_recent_capture`, the call
+the app's saves make. It never shows a window: `open_in_editor` sends a file to
+the resident with the open request `snipux PATH` sends, or starts snipux
+detached with the path when there is no resident.
 
 ### Views report, the controller decides
 

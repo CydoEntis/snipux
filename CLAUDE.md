@@ -67,8 +67,9 @@ snipux/
                 app/entry.py's CLI
   mcp/          `snipux mcp`, an MCP server for AI tools over stdio (docs/MCP.md):
                 protocol.py and toolbox.py know no Qt; tools/ take screenshots,
-                record, read text, annotate and beautify over the app's backends.
-                A process of its own, never the resident
+                record, read text, annotate and beautify over the app's backends,
+                and open_in_editor hands a file to the resident. A process of its
+                own, never the resident, and it never shows a window
   platform/     the platform seam: base/ (the `Platform` ABC), linux/,
                 windows/ and hyprland/ by facility; darwin.py raises
                 UnimplementedPlatformError. The one place `sys.platform` is

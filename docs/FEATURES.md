@@ -133,7 +133,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
       "Saved" notifications (errors still show)
 - [x] `done` Crash log instead of a silent exit
 - [ ] `now` An MCP server, `snipux mcp`, so AI tools can take screenshots,
-      record, read text, annotate and beautify ([MCP.md](MCP.md)). Not yet
+      record, read text, annotate and beautify, put what it makes on the
+      Recent list and open it in the editor ([MCP.md](MCP.md)). Not yet
       tried on a real screen with a real AI tool, nor on Windows
 - [ ] `dev` Report a problem (tray and Settings): a prefilled GitHub issue opened in
       the browser, crash log only if the user says yes; snipux sends nothing
