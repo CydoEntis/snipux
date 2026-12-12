@@ -73,6 +73,8 @@ if sys.platform == "win32":
 # popups on the desktop even offscreen. Nowhere to connect to is what stops it.
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
 
+import gc
+
 import pytest
 
 # English whatever this machine's locale or config says, and before anything
@@ -88,6 +90,43 @@ from snipux.marks import session_styles
 from snipux.review.toolrail import editor_styles
 from snipux import platform as snipux_platform
 from snipux.platform import Platform, linux, packages, tesseract_ocr
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_garbage_collection_on_other_threads():
+    """Python's own collection off for the run, so that it only happens
+    between tests, on the main thread (`_collected_between_tests`).
+
+    Left automatic, it runs on whichever thread happens to allocate, and a
+    thread that has just started can collect a Qt object an earlier test
+    left in a reference cycle. Its destructor then holds Qt's connection
+    lock while it waits for the GIL, and the main thread holds the GIL
+    while it waits for that lock: the run hangs. Seen on CI, Python 3.12,
+    in a test that started a resident.
+    """
+    gc.disable()
+    try:
+        yield
+    finally:
+        gc.enable()
+
+
+_tests_since_a_full_collection = 0
+
+
+@pytest.fixture(autouse=True)
+def _collected_between_tests():
+    """What a test left behind is young, so most of it goes in a quick
+    collection; the old generation, which is slow to go through, only every
+    hundred tests."""
+    global _tests_since_a_full_collection
+    yield
+    _tests_since_a_full_collection += 1
+    if _tests_since_a_full_collection < 100:
+        gc.collect(1)
+        return
+    _tests_since_a_full_collection = 0
+    gc.collect()
 
 
 @pytest.fixture(autouse=True)
