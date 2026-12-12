@@ -388,38 +388,51 @@ Open `reference/Snipux Overlay.dc.html` directly from disk — no server needed.
 
 ---
 
-## Where the app differs: the tool's options (2026-12)
+## Where the app differs: the tool drawer (2026-12)
 
-The settings tray of §5 is now the options panel the image editor has
-(`snipux/popovers/options/`, docs/design/editor-v2.md), one component for both
-bars so they cannot drift. The overlay wires it in `overlay/tooloptions.py`
-and says what it shows in `annotaterail/options.py`.
+The settings tray of §5 is now a drawer that slides out from behind the rail,
+built to the locked design in `BarBelow.dc.html` and `Bar.dc.html` (the "F
+drawer"). The widget is `snipux/tooldrawer/`, which knows nothing of the
+overlay; what it shows for each tool is data from `annotaterail/drawer.py`;
+the overlay wires it in `overlay/tooloptions.py` and acts on its picks in
+`overlay/drawerpicks.py`.
 
-- **It is not one of the rail's menus.** It stays out while marks are drawn and
-  while a family's row, the "…" menu or the finish menu is open. Clicking the
-  tool in hand puts it away and brings it back; so does **C**. Picking another
-  tool brings it back with that tool's options. A click on a family's slot
-  (shapes, markers, blur) opens the family's row and leaves the panel as it
-  is: that click is about the row.
-- **What it holds** is the tool's rows (`annotaterail/rows.py`), laid out as
-  the editor's: colour (six inks, a + for picked and any colour, the
-  eyedropper), the size slider with a preview of the next mark, fill and line
-  (solid, dashed, dotted) for shapes, Snap to text or Freehand for the
-  highlighter, Plain or Label and the four faces for text. Blur and Pixelate
-  share one row to swap between them and a strength slider (the old Light,
-  Medium and Strong steps are gone). Move, the eraser, blackout and anything
-  else with nothing to set show no panel. A selected mark shows its own
-  options, but not Blur or Pixelate: a mark cannot become another tool.
-- **Where it goes.** Beside the rail with its caret on the tool, on the side
-  away from the selection -- under a rail below the selection, over a rail
-  above it -- because that is the side menus never open on, so a family's row
-  and the panel are never on top of each other. Where the monitor has no room
-  there it goes toward the selection, and a menu opening off the rail on that
-  side is stacked out past it. It follows the rail when the selection moves
-  and when the rail is dragged, onto whichever monitor the rail is on.
-- **Its look** is the rail's: the same ground, edge and 12px radius, and the
-  same separate shadow widget, so it fades with the rail while a stroke runs
-  under it and the eyedropper's loupe keeps clear of it.
-- The colour dot, which had no place on the rail since the tray came, is gone
-  from the code too.
-
+- **Shape.** One row, 500 logical px wide for every tool, contents from the
+  left, so it never changes size as tools change. It is tucked 10px under the
+  rail and stacked under it, with the rail's ground and edge: square corners
+  against the rail, 12px round on the far side.
+- **Where it goes.** On the side away from the selection: under a rail below
+  the selection, over a rail above it. That is the side menus never open on,
+  so the two do not meet; where the monitor has no room there it goes the
+  other way and a menu opening on that side is stacked out past it. It
+  follows the rail when the selection moves and when the rail is dragged.
+- **Not a menu.** It stays out while marks are drawn. Clicking the tool in
+  hand, or **C**, slides it shut and back. Picking another tool changes what
+  is in it in place: a group the next tool shares is kept and only its
+  values change, so nothing fades or is rebuilt.
+- **No family menus.** The shapes, markers and redact slots pick their last
+  tool; the rest of the family is the drawer's first group. The stamps menu
+  stays, opened by the drawer's "all stamps".
+- **What it holds**, as groups with thin dividers: shapes (family, colour,
+  width, solid/dashed/dotted, then outline/filled or the arrow's heads); pen
+  (pen/pencil/marker, colour, width, opacity); highlighter (colour, width,
+  snap); step slot (step, check, cross, star, all stamps; colour; size and
+  "Start at" for steps); text (colour, Sans/Serif/Mono/Hand, A− A+, bold,
+  label); redact (family; strength, dim or "nothing to recover" for
+  blackout; Hide sensitive); Move (duplicate, front, back, delete for the
+  selected mark, or a note); eraser (a note and Erase all).
+- **Colour** is one button, the colour inside a hue ring, that opens the
+  picker as one of the rail's menus: shade square, hue strip, hex, the
+  eyedropper and the recent colours. The six fixed swatches are gone from it;
+  the number keys still pick them.
+- **Width** is a slider with a live preview in the colour and width of the
+  next mark and a px readout: 1-24 for strokes, 1-12 for the highlighter
+  (read out as the 4-42px it paints), 16-56 for a step.
+- **Motion** (`rail/motion.py`, off with `SNIPUX_REDUCED_MOTION=1`): the drawer
+  slides and fades in 260ms; the rail's tool highlight and each group's
+  choice glide; menus and the picker pop in 180ms; a slider's knob grows on
+  hover. Split buttons' chevrons point right and turn toward the side their
+  menu opened on.
+- **Not done here.** The image editor keeps the options pop-up of
+  docs/design/editor-v2.md; it draws pens, steps, arrows and spotlights the
+  same way, but does not show the drawer.

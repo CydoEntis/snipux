@@ -266,11 +266,11 @@ class TestEyedropperLoupeClearsTheChrome:
         assert self.MONITOR.contains(box)
         assert box.topLeft() == QPointF(0, 0)
 
-    def test_an_open_style_popup_is_kept_clear_too(self):
+    def test_an_open_drawer_is_kept_clear_too(self):
         overlay = self._overlay()
         overlay.bar.select_tool("pen")
-        popup = QRectF(overlay.tool_options.panel.geometry())
-        assert overlay.tool_options.panel.isVisible()
+        popup = QRectF(overlay.tool_options.drawer.geometry())
+        assert overlay.tool_options.drawer.isVisible()
         cursor = QPointF(popup.left() + 10, popup.top() - 30)
 
         box, readout = self._rects(overlay, cursor)

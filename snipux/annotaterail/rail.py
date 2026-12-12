@@ -8,14 +8,14 @@ from PySide6.QtWidgets import QHBoxLayout
 
 from snipux import design
 from snipux.i18n import tr
-from snipux.marks import ToolStyle
 from snipux.rail import RailButton, Separator, shadow, style, tip_side
+from snipux.rail.pill import Pill
 from snipux.toolbar.draggable import DraggableChrome
 
 from .buttons import PrimaryAction
 from .keys import BLUR_KEY_CODE, SHIFT_KEY_CODES, TOOL_KEY_CODES, TOOL_KEYS
 from .placer import RailPlacer
-from .tools import FAMILY_ORDER, MENU_SLOTS, SLOTS, icon_of, name_of
+from .tools import FAMILY_ORDER, SLOTS, icon_of, name_of
 
 
 class Extras:
@@ -38,8 +38,7 @@ class AnnotateRail(DraggableChrome):
     toolSelected = Signal(str)
     # A tool clicked on the rail, ahead of the `toolSelected` it causes.
     toolPicked = Signal(str)
-    # "finish", "style", "more" or one of `MENU_SLOTS`: a button with a menu
-    # was pressed.
+    # "finish" or "more": a button with a menu was pressed.
     menuRequested = Signal(str)
     watermarkToggled = Signal()
     watermarkMenuRequested = Signal()
@@ -61,6 +60,9 @@ class AnnotateRail(DraggableChrome):
         self._active: str | None = None
         self._shown = {slot: tools[0] for slot, tools in FAMILY_ORDER.items()}
         self._stamp_kind = design.tokens.STAMP_DEFAULT
+        self._pen_kind = "pen"
+        # Glides from tool to tool, behind them.
+        self._pill = Pill(self, style.Metric.BUTTON_RADIUS)
         self._row = QHBoxLayout(self)
         pad = style.Metric.BAR_PAD
         self._row.setContentsMargins(pad, pad, pad, pad)
@@ -74,15 +76,13 @@ class AnnotateRail(DraggableChrome):
     def _build_tools(self) -> None:
         self._tool_buttons: dict[str, RailButton] = {}
         for slot in SLOTS:
-            button = RailButton(menu=slot in MENU_SLOTS, parent=self)
+            button = RailButton(parent=self)
+            button.glides = True
             self._tool_buttons[slot] = button
             self._row.addWidget(button)
             self._show_slot(slot)
-            if slot in MENU_SLOTS:
-                button.clicked.connect(lambda _=False, s=slot: self.menuRequested.emit(s))
-                button.rightClicked.connect(lambda s=slot: self.menuRequested.emit(s))
-            else:
-                button.clicked.connect(lambda _=False, s=slot: self.pick_slot(s))
+            # A family's other tools are in the drawer, not a menu.
+            button.clicked.connect(lambda _=False, s=slot: self.pick_slot(s))
 
     def _build_actions(self) -> None:
         self._row.addSpacing(style.Metric.GROUP_GAP)
@@ -150,7 +150,17 @@ class AnnotateRail(DraggableChrome):
         self._active = tool
         for slot, button in self._tool_buttons.items():
             button.set_on(self.slot_tool(slot) == tool)
+        self._light_tool()
         self.toolSelected.emit(tool)
+
+    def _light_tool(self, *, glide: bool = True) -> None:
+        button = self.button_for_tool(self._active)
+        rect = None if button is None else QRectF(button.geometry())
+        self._pill.move_to(rect, glide=glide)
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self._light_tool(glide=False)
 
     def set_dropper_on(self, on: bool) -> None:
         self.dropper_button.set_on(on)
@@ -160,10 +170,16 @@ class AnnotateRail(DraggableChrome):
         self._stamp_kind = kind
         self._show_slot("markers")
 
+    def set_pen_kind(self, kind: str) -> None:
+        """Pen, pencil or marker, which the pen's button shows."""
+        self._pen_kind = kind
+        self._show_slot("pen")
+
     def _show_slot(self, slot: str) -> None:
         tool = self.slot_tool(slot)
         button = self._tool_buttons[slot]
-        button.set_icon(icon_of(tool, self._stamp_kind))
+        icon = self._pen_kind if tool == "pen" else icon_of(tool, self._stamp_kind)
+        button.set_icon(icon)
         button.set_tip(name_of(tool), TOOL_KEYS.get(tool, ""))
 
     def handle_tool_key(self, key: int, shift: bool = False) -> bool:
@@ -245,4 +261,5 @@ class AnnotateRail(DraggableChrome):
         painter.setPen(QPen(style.colour("ring"), 1))
         radius = style.Metric.BAR_RADIUS
         painter.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), radius, radius)
+        self._pill.paint(painter)
         painter.end()

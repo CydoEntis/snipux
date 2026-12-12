@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPointF, QRectF
 
 from snipux import design
-from snipux.shapes import Callout, Highlighter, Shape, Spotlight, StepMarker, Text
+from snipux.shapes import Callout, Highlighter, Pen, Shape, Spotlight, StepMarker, Text
 
 
 def mark_bounds(shape: Shape) -> QRectF | None:
@@ -37,11 +37,13 @@ def mark_bounds(shape: Shape) -> QRectF | None:
             bounds = bounds.united(band)
         if isinstance(shape, Highlighter):
             reach *= design.tokens.Metric.HIGHLIGHT_MULT
+        elif isinstance(shape, Pen):
+            reach = shape.drawn_width() + 1
     elif hasattr(shape, "start") and hasattr(shape, "end"):
         bounds = QRectF(shape.start, shape.end).normalized()
     else:
         bounds = QRectF(shape.point, shape.point)
-        reach = StepMarker.RADIUS
+        reach = getattr(shape, "diameter", 2 * StepMarker.RADIUS) / 2
     # At least a pixel: a rect with no width intersects nothing.
     reach = max(reach, 1.0)
     return bounds.adjusted(-reach, -reach, reach, reach)

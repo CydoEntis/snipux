@@ -14,7 +14,8 @@ class MarkAction:
 
     `kind` is `'replace'` for a mark changed where it is, with `shape` its
     (before, after, what `MarkStore.replace` was merging),
-    `'add'` for a mark that was appended, `'add_all'` for several
+    `'add'` for a mark that was appended, `'restack'` for one moved in
+    draw order from `index` to `shape`'s (to, mark), `'add_all'` for several
     appended together, `'erase'` for one that was removed, `'clear'` for
     the whole list emptied in one step, or `'other'` for a change to the
     document that is not to its marks, whose `shape` takes itself back with
@@ -67,6 +68,16 @@ def _empty(marks: list[Shape], action: MarkAction) -> None:
     marks.clear()
 
 
+def _restack_back(marks: list[Shape], action: MarkAction) -> None:
+    to, mark = action.shape
+    marks.insert(action.index, marks.pop(to))
+
+
+def _restack(marks: list[Shape], action: MarkAction) -> None:
+    to, mark = action.shape
+    marks.insert(to, marks.pop(action.index))
+
+
 def _undo_other(marks: list[Shape], action: MarkAction) -> None:
     action.shape.undo()
 
@@ -84,6 +95,7 @@ _UNDO: dict[str, _Step] = {
     "erase": _insert,
     "replace": _put_before,
     "clear": _restore_all,
+    "restack": _restack_back,
     "other": _undo_other,
 }
 _REDO: dict[str, _Step] = {
@@ -92,6 +104,7 @@ _REDO: dict[str, _Step] = {
     "erase": _pop,
     "replace": _put_after,
     "clear": _empty,
+    "restack": _restack,
     "other": _redo_other,
 }
 

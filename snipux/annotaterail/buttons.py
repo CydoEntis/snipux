@@ -36,7 +36,7 @@ class PrimaryAction(QWidget):
             "copy", tone="go", corners="left", icon_size=_ICON, parent=self
         )
         self.arrow = RailButton(
-            tip=tr("Other ways to finish"), tone="go", chevron="up",
+            tip=tr("Other ways to finish"), tone="go", chevron="right",
             width=style.Metric.COPY_ARROW_W, corners="right", parent=self,
         )
         self.button.clicked.connect(lambda: self.activated.emit(self.destination))

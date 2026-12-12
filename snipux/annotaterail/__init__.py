@@ -1,23 +1,20 @@
-"""The overlay's annotate rail, its menus, and what its options panel shows.
+"""The overlay's annotate rail, its menus, and what the drawer under it
+shows for each tool.
 
-Views only: `overlay.barhost`, `overlay.barmenus` and `overlay.tools` wire
-them to the snip.
+Views only: `overlay.barhost`, `overlay.barmenus`, `overlay.tooloptions` and
+`overlay.tools` wire them to the snip.
 """
 
-from .menus import FamilyStrip, FinishMenu, MarkerStrip, MoreMenu
+from .drawer import Context, groups_for
+from .menus import FinishMenu, MoreMenu
 from .rail import AnnotateRail
-from .options import PALETTE, options_for
 from .rows import rows_for
-from .tools import MENU_SLOTS
 
 __all__ = [
     "AnnotateRail",
-    "FamilyStrip",
+    "Context",
     "FinishMenu",
-    "MENU_SLOTS",
-    "MarkerStrip",
     "MoreMenu",
-    "PALETTE",
-    "options_for",
+    "groups_for",
     "rows_for",
 ]

@@ -139,8 +139,22 @@ def style_of(shape: Shape) -> ToolStyle:
         fill=getattr(shape, "fill", "outline"),
         strength=getattr(shape, "strength", ToolStyle.strength),
         snap="text" if getattr(shape, "bands", None) else "free",
-        stamp=getattr(shape, "kind", ToolStyle.stamp),
+        stamp=shape.kind if isinstance(shape, shapes.Stamp) else ToolStyle.stamp,
+        **_own_fields(shape),
     )
+
+
+def _own_fields(shape: Shape) -> dict:
+    """What of its style only one kind of mark has."""
+    if isinstance(shape, shapes.StepMarker):
+        return dict(step_size=round(shape.diameter))
+    if isinstance(shape, shapes.Arrow):
+        return dict(both_heads=shape.both)
+    if isinstance(shape, shapes.Spotlight) and shape.dim is not None:
+        return dict(dim=round(shape.dim * 100))
+    if not isinstance(shape, shapes.Pen):
+        return {}
+    return dict(pen=shape.kind, opacity=round(shape.opacity * 100))
 
 
 def styled(shape: Shape, style: ToolStyle) -> Shape:
@@ -153,6 +167,14 @@ def styled(shape: Shape, style: ToolStyle) -> Shape:
     }
     if isinstance(shape, shapes.Text):
         extra = _label_fields(shape, style)
+    if isinstance(shape, shapes.Pen):
+        extra = dict(kind=style.pen, opacity=style.opacity / 100)
+    if isinstance(shape, shapes.StepMarker):
+        extra = dict(diameter=style.step_size)
+    if isinstance(shape, shapes.Arrow):
+        extra["both"] = style.both_heads
+    if isinstance(shape, shapes.Spotlight) and style.dim != ToolStyle.dim:
+        extra["dim"] = style.dim / 100
     return replace(
         shape, colour=QColor(style.colour), stroke_width=style.size, **extra
     )

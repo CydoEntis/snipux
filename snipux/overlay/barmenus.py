@@ -1,6 +1,7 @@
 """What opens off the rail, one at a time through `window.popups`: the finish
-menu, the tool families, the stamps and "…". The watermark's is
-`Watermarking`'s own; the tool's options are not a menu (`ToolOptions`).
+menu, the stamps and "…". The watermark's is `Watermarking`'s own; the
+drawer of the tool's options is not a menu (`ToolOptions`), though the
+colour picker it opens is one.
 """
 
 from __future__ import annotations
@@ -8,13 +9,7 @@ from __future__ import annotations
 from PySide6.QtCore import QPoint, QPointF
 
 from snipux import setup_desktop
-from snipux.annotaterail import (
-    MENU_SLOTS,
-    FamilyStrip,
-    FinishMenu,
-    MarkerStrip,
-    MoreMenu,
-)
+from snipux.annotaterail import FinishMenu, MoreMenu
 from snipux.overlay.part import OverlayPart
 from snipux.popovers import CaptureModePopover, StampMenu
 from snipux.rail import menu_side
@@ -32,16 +27,8 @@ class BarMenus(OverlayPart):
         self.more = MoreMenu(window)
         self._connect_more()
         self.stamps = StampMenu(window)
-        self.stamps.stampPicked.connect(self._on_stamp_picked)
+        self.stamps.stampPicked.connect(self.pick_stamp)
         self.stamps.hide()
-        self.families = {
-            "shapes": FamilyStrip("shapes", window),
-            "redact": FamilyStrip("redact", window),
-            "markers": MarkerStrip(window),
-        }
-        for name in ("shapes", "redact"):
-            self.families[name].picked.connect(self._on_sibling_picked)
-        self.families["markers"].picked.connect(self._on_marker_picked)
         window.bar.set_stamp_kind(window.tools.styles.of("stamp").stamp)
 
     def _connect_more(self) -> None:
@@ -57,25 +44,15 @@ class BarMenus(OverlayPart):
             return self.finish
         if name == "more":
             return self.more
-        if name == "stamp":
-            return self.stamps
-        return self.families[name]
+        return self.stamps
 
     def toggle(self, name: str) -> None:
         """A press on a button with a menu: open it, or close it if it is
-        open. A tool's button arms the tool as well."""
-        window = self.window
-        if window.popups.current is self.menu(name):
-            window.popups.close()
+        open."""
+        if self.window.popups.current is self.menu(name):
+            self.window.popups.close()
             return
-        if name in MENU_SLOTS:
-            # Armed, not picked: a click that opens a family's row is not a
-            # click on the tool in hand, which would put its options away.
-            window.bar.select_tool(window.bar.slot_tool(name))
         self.open(name)
-
-    def toggle_family(self, name: str) -> None:
-        self.toggle(name)
 
     def open(self, name: str) -> None:
         window = self.window
@@ -100,12 +77,6 @@ class BarMenus(OverlayPart):
             style = window.tools.styles.of("stamp")
             self.stamps.set_current(style.stamp)
             self.stamps.set_colour(style.colour)
-        elif name == "markers":
-            self.families[name].set_current(
-                window.bar.slot_tool(name), window.tools.styles.of("stamp").stamp
-            )
-        else:
-            self.families[name].set_current(window.bar.slot_tool(name))
 
     def hide_rail(self) -> None:
         """The rail and everything off it. A menu of other chrome is left
@@ -145,8 +116,9 @@ class BarMenus(OverlayPart):
         """Whether `menu` is one that opens off the rail."""
         own = (
             self.finish, self.more, self.stamps, self.window.watermark.menu,
+            self.window.tool_options.picker,
         )
-        return menu is not None and menu in (*own, *self.families.values())
+        return menu is not None and menu in own
 
     def dismiss_capture(self, pos: QPoint) -> bool:
         """Close the capture popover for a press at `pos` outside it, and say
@@ -160,20 +132,6 @@ class BarMenus(OverlayPart):
         self.close()
         self.window.destinations.pick(destination)
 
-    def _on_sibling_picked(self, tool: str) -> None:
-        self.close()
-        self.window.bar.select_tool(tool)
-
-    def _on_marker_picked(self, entry: str) -> None:
-        if entry == "step":
-            self._on_sibling_picked(entry)
-        elif entry == "stamp":
-            self.close()
-            self.window.bar.select_tool(entry)
-            self.open(entry)
-        else:
-            self._on_stamp_picked(entry)
-
     def toggle_marks(self) -> None:
         """Off the screen to look under them, and back."""
         self.close()
@@ -184,7 +142,7 @@ class BarMenus(OverlayPart):
         self.close()
         self.window.ink.clear()
 
-    def _on_stamp_picked(self, kind: str) -> None:
+    def pick_stamp(self, kind: str) -> None:
         """The stamp the tool puts down from now on, and next time too."""
         self.close()
         self.window.tools.styles.update("stamp", stamp=kind)
@@ -194,8 +152,7 @@ class BarMenus(OverlayPart):
 
     def on_tool_picked(self, tool: str) -> None:
         """A tool clicked on the rail closes whatever menu is open, and the
-        tool in hand clicked again puts its options away or brings them
-        back."""
+        tool in hand clicked again puts its drawer away or brings it back."""
         self.window.tool_options.on_tool_picked(tool)
         self.close()
 

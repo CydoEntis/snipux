@@ -22,7 +22,7 @@ class ChromeFade(OverlayPart):
         window = self.window
         widgets = [
             window.bar,
-            window.tool_options.panel,
+            window.tool_options.drawer,
             window.chooser.row,
             window.notices.toast,
             window.notices.hud,
@@ -57,7 +57,7 @@ class ChromeFade(OverlayPart):
         return []
 
     def _fading(self) -> tuple[QWidget, ...]:
-        return (self.window.bar, self.window.tool_options.panel, self.window.chooser.row)
+        return (self.window.bar, self.window.tool_options.drawer, self.window.chooser.row)
 
     def sync(self) -> None:
         """Fade the rail and the top bar while a tool works under them.

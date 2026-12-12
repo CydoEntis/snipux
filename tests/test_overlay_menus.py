@@ -9,6 +9,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel, QWidget
 
 from snipux import setup_desktop
+from snipux.config.colour import add_recent_colour
 from snipux.rail.style import INK_COLOURS
 from snipux.design import font_families
 from snipux.design import tokens
@@ -312,8 +313,9 @@ class TestFamilyMenuSelection:
         assert not menu.isVisible()
 
 
-class TestFamilyMenuOverlayIntegration:
-    """Each family's strip, wired into `OverlayWindow`."""
+class TestStampMenuOverlayIntegration:
+    """The stamps menu, the one menu a tool still opens off the rail, wired
+    into `OverlayWindow`. The rest of a family is picked in the drawer."""
 
     SELECTION = QRect(400, 200, 400, 300)
 
@@ -326,78 +328,41 @@ class TestFamilyMenuOverlayIntegration:
         return overlay
 
     @staticmethod
-    def _open(overlay, family: str):
-        overlay.bar.button(family).click()
-        return overlay.menus.families[family]
+    def _open(overlay):
+        overlay.bar.select_tool("stamp")
+        overlay.menus.open("stamp")
+        return overlay.menus.stamps
 
-    @pytest.mark.parametrize("family,tool", [("shapes", "rect"), ("redact", "blur")])
-    def test_a_click_arms_the_tool_shown_and_opens_the_strip(self, family, tool):
+    def test_a_family_slot_opens_no_menu(self):
         overlay = self._overlay()
 
-        menu = self._open(overlay, family)
+        overlay.bar.button("shapes").click()
 
-        assert overlay.bar.active_tool == tool
-        assert overlay.popups.current is menu
-
-    def test_a_second_click_closes_it_and_keeps_the_tool(self):
-        overlay = self._overlay()
-        self._open(overlay, "shapes")
-
-        self._open(overlay, "shapes")
-
-        assert not overlay.popups.is_open
         assert overlay.bar.active_tool == "rect"
-
-    def test_a_right_click_on_the_button_opens_it_too(self):
-        overlay = self._overlay()
-
-        overlay.bar.button("redact").rightClicked.emit()
-
-        assert overlay.popups.current is overlay.menus.families["redact"]
+        assert not overlay.popups.is_open
 
     def test_one_menu_is_open_at_a_time(self):
         overlay = self._overlay()
-        shapes = self._open(overlay, "shapes")
+        stamps = self._open(overlay)
 
-        redact = self._open(overlay, "redact")
+        overlay.menus.open("more")
 
-        assert overlay.popups.current is redact
-        assert not shapes.isVisible()
-
-    @pytest.mark.parametrize("tool", ["rect", "ellipse", "line", "arrow", "callout"])
-    def test_picking_a_shape_arms_it_and_the_button_shows_it(self, tool):
-        overlay = self._overlay()
-        menu = self._open(overlay, "shapes")
-
-        menu.buttons[tool].click()
-
-        assert overlay.bar.active_tool == tool
-        assert overlay.bar.slot_tool("shapes") == tool
-        assert not overlay.popups.is_open
-
-    def test_the_button_arms_whichever_tool_was_used_last(self):
-        overlay = self._overlay()
-        self._open(overlay, "shapes").buttons["ellipse"].click()
-        overlay.bar.button("pen").click()
-
-        self._open(overlay, "shapes")
-
-        assert overlay.bar.active_tool == "ellipse"
-        assert overlay.menus.families["shapes"].buttons["ellipse"].is_on
+        assert overlay.popups.current is overlay.menus.more
+        assert not stamps.isVisible()
 
     def test_clicking_a_tool_closes_an_open_menu(self):
         overlay = self._overlay()
-        self._open(overlay, "redact")
+        stamps = self._open(overlay)
 
         overlay.bar.button("text").click()
 
-        assert not overlay.menus.families["redact"].isVisible()
+        assert not stamps.isVisible()
         assert overlay.bar.active_tool == "text"
         assert tray_open(overlay)
 
     def test_esc_closes_an_open_menu_and_nothing_else(self):
         overlay = self._overlay()
-        self._open(overlay, "redact")
+        self._open(overlay)
 
         QTest.keyClick(overlay, Qt.Key.Key_Escape)
 
@@ -405,28 +370,18 @@ class TestFamilyMenuOverlayIntegration:
         assert overlay.isVisible()
         assert overlay.selection.rect == self.SELECTION
 
-    def test_it_opens_above_the_rail_centred_on_its_button(self):
-        overlay = self._overlay()
-
-        menu = self._open(overlay, "shapes")
-
-        button = overlay.bar.button("shapes")
-        centre = button.mapTo(overlay, button.rect().center()).x()
-        assert menu.geometry().bottom() < overlay.bar.geometry().top()
-        assert menu.geometry().center().x() == pytest.approx(centre, abs=1)
-
     def test_it_opens_below_a_rail_that_sits_above_the_selection(self):
         overlay = self._overlay(QRect(400, 100, 400, 890))
         assert overlay.bar.side == "above"
 
-        menu = self._open(overlay, "shapes")
+        menu = self._open(overlay)
 
         assert menu.geometry().top() > overlay.bar.geometry().bottom()
         assert overlay.placement.bounds().contains(QRectF(menu.geometry()))
 
     def test_it_hides_when_the_overlay_is_hidden(self):
         overlay = self._overlay()
-        menu = self._open(overlay, "shapes")
+        menu = self._open(overlay)
 
         overlay.hide()
 
@@ -434,15 +389,15 @@ class TestFamilyMenuOverlayIntegration:
 
     def test_it_hides_when_the_selection_is_cleared(self):
         overlay = self._overlay()
-        menu = self._open(overlay, "redact")
+        menu = self._open(overlay)
 
         overlay.set_selection(None)
 
         assert not menu.isVisible()
 
 
-class TestFamilyMenuRowsStayClickable:
-    """Every button of a strip is what the pointer finds, whichever side of
+class TestTheDrawerStaysClickable:
+    """Every shape in the drawer is what the pointer finds, whichever side of
     the rail it opens on. Driven through the window, hover first, the way a
     pointer arrives.
     """
@@ -468,15 +423,10 @@ class TestFamilyMenuRowsStayClickable:
         QApplication.processEvents()
         return overlay
 
-    @staticmethod
-    def _move_to(overlay, widget):
+    def _click(self, overlay, widget):
         point = widget.mapTo(overlay, widget.rect().center())
         QTest.mouseMove(overlay.windowHandle(), point)
         QApplication.processEvents()
-        return point
-
-    def _click(self, overlay, widget):
-        point = self._move_to(overlay, widget)
         QTest.mouseClick(
             overlay.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, point
         )
@@ -485,20 +435,18 @@ class TestFamilyMenuRowsStayClickable:
     @pytest.mark.parametrize("placement", ["below", "above"])
     def test_every_shape_can_be_picked_through_the_window(self, placement):
         overlay = self._overlay(placement)
-        slot = overlay.bar.button("shapes")
-        menu = overlay.menus.families["shapes"]
+        overlay.bar.button("shapes").click()
+        family = overlay.tool_options.drawer.views[0]
 
         for tool in ("ellipse", "rect", "line", "arrow", "callout"):
-            self._click(overlay, slot)
-            assert not menu.isHidden()
-            button = menu.buttons[tool]
+            button = family.buttons[tool]
             hit = overlay.childAt(button.mapTo(overlay, button.rect().center()))
             assert hit is button, f"{tool} is under {type(hit).__name__}"
 
             self._click(overlay, button)
 
             assert overlay.bar.active_tool == tool
-            assert menu.isHidden()
+            assert tray_open(overlay)
 
 
 class TestCaptureModeRowSizing:
@@ -784,19 +732,20 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         assert overlay.selection.rect == before
 
-    def _open_family_menu(self, overlay, family: str):
-        overlay.bar.button(family).click()
-        menu = overlay.menus.families[family]
+    def _open_stamps(self, overlay):
+        overlay.bar.select_tool("stamp")
+        overlay.menus.open("stamp")
+        menu = overlay.menus.stamps
         assert menu.isVisible()
         return menu
 
-    def test_a_press_on_a_strips_button_reaches_it_not_the_frame(self):
+    def test_a_press_on_a_menus_button_reaches_it_not_the_frame(self):
         # A press the frame's handler saw first would close the menu before
         # the button's click landed.
         overlay = self._overlay()
         before = self._selected(overlay)
-        menu = self._open_family_menu(overlay, "shapes")
-        button = menu.buttons["ellipse"]
+        menu = self._open_stamps(overlay)
+        button = menu.cells["star"]
         centre = button.rect().center()
 
         QTest.mousePress(button, Qt.MouseButton.LeftButton, pos=centre)
@@ -807,14 +756,14 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
 
         QTest.mouseRelease(button, Qt.MouseButton.LeftButton, pos=centre)
 
-        assert overlay.bar.active_tool == "ellipse"
+        assert overlay.tools.styles.of("stamp").stamp == "star"
         assert not menu.isVisible()
         assert overlay.ink.marks == ()
 
     def test_a_press_on_a_menus_own_background_keeps_it_open(self):
         overlay = self._overlay()
         before = self._selected(overlay)
-        menu = self._open_family_menu(overlay, "redact")
+        menu = self._open_stamps(overlay)
 
         self._press(menu, QPoint(1, 1))
 
@@ -826,26 +775,28 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay = self._overlay()
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
-        popup = overlay.tool_options.panel
+        popup = overlay.tool_options.drawer
 
-        self._press(popup, QPoint(1, 1))
+        self._press(popup, QPoint(popup.width() - 3, popup.height() // 2))
 
         assert popup.isVisible()
         assert overlay.selection.rect == before
         assert overlay.ink.in_progress is None
 
-    def test_a_press_on_a_swatch_reaches_the_swatch_not_the_frame(self):
+    def test_a_press_on_a_recent_colour_reaches_it_not_the_frame(self):
         overlay = self._overlay()
         before = self._selected(overlay)
         overlay.bar.select_tool("pen")
         blue = INK_COLOURS[2][0]
-        swatch = overlay.tool_options.panel.colour_rows.swatches[blue]
-        centre = swatch.rect().center()
+        add_recent_colour(blue)
+        overlay.tool_options.toggle_picker()
+        dot = overlay.tool_options.picker.recent_dots[0]
+        centre = dot.rect().center()
 
-        QTest.mousePress(swatch, Qt.MouseButton.LeftButton, pos=centre)
-        QTest.mouseRelease(swatch, Qt.MouseButton.LeftButton, pos=centre)
+        QTest.mousePress(dot, Qt.MouseButton.LeftButton, pos=centre)
+        QTest.mouseRelease(dot, Qt.MouseButton.LeftButton, pos=centre)
 
-        assert overlay.tool_options.panel.isVisible()
+        assert overlay.tool_options.drawer.isVisible()
         assert overlay.tools.styles.of("pen").colour == blue
         assert overlay.ink.in_progress is None
         assert overlay.selection.rect == before
@@ -862,7 +813,9 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         # after picking a colour was never drawn.
         overlay = self._overlay()
         before = self._selected(overlay)
-        menu = self._open_family_menu(overlay, "shapes")
+        overlay.bar.select_tool("rect")
+        overlay.menus.open("more")
+        menu = overlay.menus.more
 
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
 
@@ -874,17 +827,17 @@ class TestAPressOnChromeIsNotAPressOnTheOverlay:
         overlay = self._overlay()
         self._selected(overlay)
         overlay.bar.select_tool("pen")
-        assert overlay.tool_options.panel.isVisible()
+        assert overlay.tool_options.drawer.isVisible()
 
         self._drag(overlay, QPoint(300, 200), QPoint(360, 260))
 
-        assert overlay.tool_options.panel.isVisible()
+        assert overlay.tool_options.drawer.isVisible()
         assert [type(mark) for mark in overlay.ink.marks] == [Pen]
 
     def test_a_press_outside_the_selection_with_a_menu_open_only_closes_it(self):
         overlay = self._overlay()
         before = self._selected(overlay)
-        menu = self._open_family_menu(overlay, "shapes")
+        menu = self._open_stamps(overlay)
 
         self._drag(overlay, QPoint(2, 2), QPoint(60, 60))
 
@@ -914,9 +867,8 @@ class TestWatermarkMenuStaysClickable:
     def _clean_slate(self):
         _close_stray_toplevel_windows()
 
-    _move_to = staticmethod(TestFamilyMenuRowsStayClickable._move_to)
-    _click = TestFamilyMenuRowsStayClickable._click
-    _screen_overlay = TestFamilyMenuRowsStayClickable._overlay
+    _click = TestTheDrawerStaysClickable._click
+    _screen_overlay = TestTheDrawerStaysClickable._overlay
 
     def _open(self, overlay):
         overlay.bar.watermarkMenuRequested.emit()
@@ -959,7 +911,7 @@ class TestWatermarkMenuStaysClickable:
         else:
             overlay.set_selection(QRect(width - 124, height - 64, 120, 60))
         QApplication.processEvents()
-        menu, popup = overlay.watermark.menu, overlay.tool_options.panel
+        menu, popup = overlay.watermark.menu, overlay.tool_options.drawer
         bounds = overlay.placement.bounds()
 
         assert not popup.isHidden()

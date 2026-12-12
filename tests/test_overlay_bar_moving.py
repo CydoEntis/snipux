@@ -530,10 +530,10 @@ class TestTheBarWithNoRoomAnywhere:
 
     # -- what hangs off the bar -------------------------------------------
 
-    def test_a_drag_closes_an_open_family_menu(self, monkeypatch):
+    def test_a_drag_closes_an_open_stamps_menu(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
-        overlay.menus.toggle_family("shapes")
-        menu = overlay.menus.families["shapes"]
+        overlay.menus.open("stamp")
+        menu = overlay.menus.stamps
         assert not menu.isHidden()
 
         _drag_bar(overlay.bar, QPointF(0, -400))
@@ -541,7 +541,7 @@ class TestTheBarWithNoRoomAnywhere:
         assert menu.isHidden()
 
     def test_a_drag_closes_an_open_watermark_menu(self, monkeypatch):
-        # #69's menu is anchored to its slot, as a family's is, so a bar on
+        # #69's menu is anchored to its slot, as the stamps' is, so a bar on
         # the move takes it down the same way.
         overlay = self._whole(self._overlay(monkeypatch))
         overlay.watermark.toggle_menu()
@@ -555,23 +555,23 @@ class TestTheBarWithNoRoomAnywhere:
     def test_a_drag_takes_the_tools_options_along(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
         overlay.bar.select_tool("pen")
-        panel = overlay.tool_options.panel
-        assert panel.isVisible()
+        drawer = overlay.tool_options.drawer
+        assert drawer.isVisible()
 
         _drag_bar(overlay.bar, QPointF(0, -400))
 
         rail = overlay.bar.geometry()
         assert tray_open(overlay)
-        assert rail.left() <= panel.x() < rail.right()
-        assert panel.geometry().bottom() < rail.top() or panel.y() > rail.bottom()
+        assert abs(drawer.geometry().center().x() - rail.center().x()) <= 1
+        assert drawer.geometry().intersects(rail)
 
     def test_a_press_that_goes_nowhere_leaves_a_menu_open(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
-        overlay.menus.toggle_family("redact")
+        overlay.menus.open("stamp")
 
         _drag_bar(overlay.bar, QPointF(1, 1))
 
-        assert not overlay.menus.families["redact"].isHidden()
+        assert not overlay.menus.stamps.isHidden()
 
     def test_a_bar_dragged_over_the_selection_is_not_in_the_export(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch, size=(660, 600)))
@@ -648,7 +648,7 @@ class TestADraggedBarClearsTheDock:
         self._assert_inside(overlay.placement.bounds(), bar)
         assert bar.bottom() == overlay.rect().height() - self.DOCK.bottom() - self.MARGIN
 
-    def test_menus_and_the_style_popup_stay_inside_after_a_drag_into_a_corner(
+    def test_menus_and_the_drawer_stay_inside_after_a_drag_into_a_corner(
         self, monkeypatch
     ):
         overlay = self._overlay(monkeypatch)
@@ -656,12 +656,12 @@ class TestADraggedBarClearsTheDock:
         _drag_bar(overlay.bar, QPointF(5000, 5000))
         bounds = overlay.placement.bounds()
 
-        overlay.menus.toggle_family("redact")
-        assert bounds.contains(QRectF(overlay.menus.families["redact"].geometry()))
+        overlay.menus.open("stamp")
+        assert bounds.contains(QRectF(overlay.menus.stamps.geometry()))
 
         overlay.bar.select_tool("pen")
-        assert overlay.tool_options.panel.isVisible()
-        assert bounds.contains(QRectF(overlay.tool_options.panel.geometry()))
+        assert overlay.tool_options.drawer.isVisible()
+        assert bounds.contains(QRectF(overlay.tool_options.drawer.geometry()))
 
 
 class TestTheBarWithNoRoomBesideTheSelection:
@@ -821,11 +821,10 @@ class TestTheBarWithNoRoomBesideTheSelection:
         bar = self._absolute(overlay.bar)
         assert self._inside(usable).contains(bar), f"bar at {bar}"
 
-        for family in ("shapes", "redact"):
-            overlay.menus.toggle_family(family)
-            assert_inside(f"{family} menu", overlay.menus.families[family])
+        overlay.menus.open("stamp")
+        assert_inside("stamps menu", overlay.menus.stamps)
         overlay.bar.select_tool("pen")
-        assert_inside("style popup", overlay.tool_options.panel)
+        assert_inside("drawer", overlay.tool_options.drawer)
         overlay.watermark.toggle_menu()
         assert_inside("watermark menu", overlay.watermark.menu)
 

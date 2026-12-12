@@ -106,9 +106,11 @@ snipux/
                 rest shows them
   toolbar/      the floating annotation bar the overlay and the editor both
                 build. Views only; never imports overlay
-  popovers/     what opens off that bar: styles, capture mode, tool families;
-                options/ is the panel of the tool in hand's options that the
-                overlay's rail and the image editor's rail both show
+  popovers/     what opens off that bar: styles, capture mode, stamps;
+                options/ is the image editor's pop-up of the tool's options
+  tooldrawer/   the drawer of the tool in hand's options that slides out from
+                behind the overlay's rail, and its colour picker. Views only;
+                annotaterail/drawer.py says what goes in it
   flowbars/     the recording bars from the locked capture-flow handoff
                 (docs/design/flow/ and its divergences.md). Views only
   overlaychrome.py  the hint HUD, toast, close button and delay countdown

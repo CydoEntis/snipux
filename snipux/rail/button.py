@@ -30,7 +30,9 @@ class RailButton(QAbstractButton):
     """An icon button, 34px square unless it has a label or a chevron.
 
     `menu` puts the small corner triangle on it, for a button with options.
-    `chevron`, "up" or "down", draws an arrow that turns over while open.
+    `chevron`, "up" or "down", draws an arrow that turns over while open;
+    "right", a split button's, points right and turns to point up or down
+    at its menu while that is open (`set_open`'s `side`).
     `tone` is "plain", "go" (the accent fill) or "stop" (red). `corners` is
     which side is rounded, for the two halves of a split button: "all",
     "left" or "right"; the right half draws the line between them.
@@ -75,8 +77,12 @@ class RailButton(QAbstractButton):
         self.badge = ""
         self._on = False
         self._open = False
+        self._menu_side = "up"
         self._hover = 0.0
         self.icon_colour: QColor | None = None
+        # On a row whose highlight glides from button to button (`pill`):
+        # it paints no ground of its own for being on, and is lit in white.
+        self.glides = False
         self.tip_text, self.tip_key = tip, key
         self.setAccessibleName(tip or label)
         self._fade = _animation(self, style.Metric.HOVER_MS, self._set_hover)
@@ -136,8 +142,11 @@ class RailButton(QAbstractButton):
         self._on = bool(on)
         self.update()
 
-    def set_open(self, open_: bool) -> None:
-        """Whether its menu is up. `MenuHost` calls this."""
+    def set_open(self, open_: bool, side: str | None = None) -> None:
+        """Whether its menu is up, and on which `side` of it ("up" or
+        "down") it opened. `MenuHost` calls this."""
+        if side is not None:
+            self._menu_side = side
         if bool(open_) == self._open:
             return
         self._open = bool(open_)
@@ -216,6 +225,8 @@ class RailButton(QAbstractButton):
             return self.icon_colour
         if self._tone in _TONES:
             return style.colour(_TONES[self._tone][2])
+        if self.isEnabled() and self._on and self.glides:
+            return style.colour("icon_hover")
         if self.isEnabled() and (self._on or self._open):
             return style.colour("accent")
         if self.isEnabled() and self._hover > 0.5:
@@ -259,12 +270,18 @@ class RailButton(QAbstractButton):
         turned = self._turn.currentValue() if running else float(self._open)
         painter.save()
         painter.translate(x + _CHEVRON / 2, rect.center().y())
-        painter.rotate(180 * turned)
         path = QPainterPath()
-        point = -1.75 if self._chevron == "up" else 1.75
-        path.moveTo(QPointF(-3.5, -point))
-        path.lineTo(QPointF(0, point))
-        path.lineTo(QPointF(3.5, -point))
+        if self._chevron == "right":
+            painter.rotate(turned * (-90 if self._menu_side == "up" else 90))
+            path.moveTo(QPointF(-1.75, -3.5))
+            path.lineTo(QPointF(1.75, 0))
+            path.lineTo(QPointF(-1.75, 3.5))
+        else:
+            painter.rotate(180 * turned)
+            point = -1.75 if self._chevron == "up" else 1.75
+            path.moveTo(QPointF(-3.5, -point))
+            path.lineTo(QPointF(0, point))
+            path.lineTo(QPointF(3.5, -point))
         if self._tone == "plain":
             colour = style.colour("chevron")
         pen = QPen(colour, 1.8)
@@ -278,7 +295,7 @@ class RailButton(QAbstractButton):
         if self._tone in _TONES:
             base, hover = (style.colour(name) for name in _TONES[self._tone][:2])
             fill = _mixed(base, hover, 1.0 if self._open else self._hover)
-        elif self._on or self._open:
+        elif (self._on and not self.glides) or self._open:
             fill = style.colour("button_on")
         else:
             fill = style.colour("button_hover")

@@ -48,6 +48,10 @@ def begin_stroke(
     fill: str = "outline",
     dash: str = "solid",
     stamp: str = tokens.STAMP_DEFAULT,
+    pen: str = "pen",
+    opacity: int = 100,
+    both_heads: bool = False,
+    dim: int | None = None,
 ) -> Shape | None:
     """The shape a press with `tool` starts, or None if that tool has no
     drag gesture (`step` commits on the click; `text` opens an editor; the
@@ -61,33 +65,35 @@ def begin_stroke(
     shape that has them: a rectangle or ellipse takes both, a line or arrow
     only `dash`, every other tool neither. The handoff remembers a style per
     tool with both keys in it whether that tool uses them or not, so a
-    caller can pass one straight through. The defaults are the look every
-    mark had before either existed. `stamp` is the kind the stamp tool puts
-    down, and reaches nothing else.
+    caller can pass one straight through. Likewise `stamp` reaches only a
+    stamp, `pen` and `opacity` (percent) a pen, `both_heads` an arrow and
+    `dim` (percent) a spotlight.
     """
+    ink = dict(colour=colour, stroke_width=stroke_width)
     if tool in FREEHAND_TOOLS:
-        return FREEHAND_TOOLS[tool](
-            colour=colour, stroke_width=stroke_width, points=[point]
-        )
+        own = dict(kind=pen, opacity=opacity / 100) if tool == "pen" else {}
+        return FREEHAND_TOOLS[tool](**ink, points=[point], **own)
+    ends = dict(start=point, end=point)
     if tool in TWO_POINT_TOOLS:
         shape_class = TWO_POINT_TOOLS[tool]
-        style = _styled_fields(shape_class, fill=fill, dash=dash)
-        return shape_class(
-            colour=colour, stroke_width=stroke_width, start=point, end=point, **style
-        )
+        style = _styled_fields(shape_class, fill=fill, dash=dash, both=both_heads)
+        return shape_class(**ink, **ends, **style)
     if tool == "stamp":
-        return shapes.Stamp(
-            colour=colour, stroke_width=stroke_width, start=point, end=point, kind=stamp
-        )
+        return shapes.Stamp(**ink, **ends, kind=stamp)
     if tool in REDACTION_TOOLS:
-        extra = {} if blur_strength is None else {"strength": blur_strength}
-        return REDACTION_TOOLS[tool](
-            colour=colour, stroke_width=stroke_width, start=point, end=point, **extra
-        )
+        return REDACTION_TOOLS[tool](**ink, **ends, **_obscuring(tool, blur_strength, dim))
     return None
 
 
-def _styled_fields(shape_class: type[Shape], **style: str) -> dict[str, str]:
+def _obscuring(tool: str, strength: int | None, dim: int | None) -> dict:
+    """A redaction's own fields: how strong, and a spotlight's dim."""
+    extra = {} if strength is None else {"strength": strength}
+    if tool == "spotlight" and dim is not None:
+        extra["dim"] = dim / 100
+    return extra
+
+
+def _styled_fields(shape_class: type[Shape], **style) -> dict:
     """The fields among `style` that `shape_class` has."""
     taken = {each.name for each in fields(shape_class)}
     return {name: value for name, value in style.items() if name in taken}
