@@ -101,9 +101,14 @@ done
 # aborts on launch" into "apt tells you what it is fetching".
 # Recommends: apt installs these too unless told not to, and snipux runs
 # without them -- text recognition and some recording features are greyed.
+# Version: a nightly's `.dev` becomes `~dev`, which is how dpkg is told it
+# comes before the release of the same number (apt would otherwise refuse
+# to go from 1.17.0.dev20261213 to 1.17.0 as a downgrade). A stable
+# version has no `.dev` and is written as it is.
+DEB_VERSION="$(printf '%s' "$SNIPUX_VERSION" | sed 's/\.dev/~dev/')"
 cat > "$STAGE/DEBIAN/control" <<CONTROL
 Package: snipux
-Version: $SNIPUX_VERSION
+Version: $DEB_VERSION
 Section: graphics
 Priority: optional
 Architecture: $DEB_ARCH
