@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.15.0 — 2026-12-12
+
 ### Added
 
 - An AI tool using Snipux can ask you to show it something: the snipping
