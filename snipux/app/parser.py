@@ -129,6 +129,16 @@ _HISTORY_SHORTCUT_HELP = (
     "'off' leaves it without a shortcut"
 )
 
+# `snipux mcp`: a command rather than a flag, as AI tools' own setup lines
+# spell such servers. `app.entry` takes it before argparse sees anything.
+MCP_COMMAND = "mcp"
+
+_EPILOG = (
+    f"snipux {MCP_COMMAND}: serve the Model Context Protocol on standard input "
+    "and output, so an AI tool can take screenshots and recordings and annotate "
+    "pictures with Snipux. See docs/MCP.md."
+)
+
 # A desktop entry's `Exec` passes the file it was opened with after these.
 _TAKES_A_PATH = ("--grab", "--editor", "--image-editor", "--video-editor")
 
@@ -138,6 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="snipux",
         description="Snip, annotate and record your screen -- a Snipping Tool "
         "workalike for Linux and Windows.",
+        epilog=_EPILOG,
     )
     group = parser.add_mutually_exclusive_group()
     for flag, explanation in _ACTIONS:

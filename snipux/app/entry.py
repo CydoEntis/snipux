@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from snipux import hostenv, platform
 from snipux.app.commands import main
+from snipux.app.parser import MCP_COMMAND
 from snipux.app.resident import run_resident_app
 from snipux.app.transport import ClaimError
 from snipux.platform.windows import reattach_console
@@ -62,6 +63,8 @@ def _dispatch(*, may_relaunch: bool) -> int:
     instead of through a console-stub launcher.
     """
     arguments = sys.argv[1:]
+    if arguments == [MCP_COMMAND]:
+        return _serve_mcp()
     # Ahead of the console on purpose: see the Windows implementation.
     handed_off = platform.current.hand_off_to_stable_install(arguments)
     if handed_off is not None:
@@ -79,6 +82,23 @@ def _dispatch(*, may_relaunch: bool) -> int:
     except ClaimError as error:
         _say_snipux_cannot_start(str(error))
         return 1
+
+
+def _serve_mcp() -> int:
+    """`snipux mcp`, ahead of everything else `_dispatch` does to a launch.
+
+    Its stdin and stdout are the protocol, so nothing may take them: not
+    `reattach_console`, which would point stdout at the terminal a client was
+    started from instead of at the client's pipe, and not the Windows
+    portable exe's hand-off to its installed copy, a second process the
+    client never started. Never the resident either, and nothing forwards
+    it to one (`handoff.forward` takes only flags and files).
+    """
+    hostenv.install()
+    # Here, not at the top: starting the tray loads no shapes or backdrop.
+    from snipux.mcp import run
+
+    return run()
 
 
 def _say_snipux_cannot_start(message: str) -> None:

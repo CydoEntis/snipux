@@ -7,6 +7,11 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **AI tools can use Snipux.** Add `snipux mcp` to Claude Code, Claude Desktop,
+  Cursor or another tool that speaks MCP, and it can take screenshots, record
+  the screen, read the text on it, and annotate and beautify pictures. What it
+  makes goes on your Recent list, and it can open it in Snipux's editor for
+  you. Nothing changes until you add it. See [docs/MCP.md](docs/MCP.md).
 - On Windows and on GNOME you can record the microphone and the computer's
   sound at the same time. As on other Linux desktops, each is also saved on a
   track of its own, so the recording editor can split them: move, trim or
