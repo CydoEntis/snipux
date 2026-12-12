@@ -1,6 +1,6 @@
 # Third-party notices
 
-snipux itself is MIT-licensed (see `LICENSE`). The ready-built downloads (the
+snipux itself is under the Functional Source License, FSL-1.1-MIT, from 1.17.0 on (see `LICENSE`); 1.16.0 and earlier are MIT. The ready-built downloads (the
 Windows installer and portable exe, the AppImage and the .deb) also carry the
 libraries below, each under its own licence. A copy installed with `pip` gets
 them from PyPI instead, under the same terms.

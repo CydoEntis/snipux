@@ -144,4 +144,6 @@ already runs against `windows` and `darwin.py` without a display.
 ## Licence
 
 By contributing you agree that your contributions are licensed under the
-[MIT Licence](LICENSE), the same as the rest of the project.
+project's licence, the [Functional Source License, FSL-1.1-MIT](LICENSE), and
+that the project's author may also license them under other terms, including
+in paid editions of Snipux.

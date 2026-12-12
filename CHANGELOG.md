@@ -5,6 +5,14 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- **New licence from this version on.** Snipux is now under the Functional
+  Source License (FSL-1.1-MIT): free to use, change and study, for anything
+  but selling it or making a product that competes with it. Each version
+  becomes MIT two years after its release. 1.16.0 and every earlier version
+  stay MIT.
+
 ## 1.16.0 — 2026-12-12
 
 ### Changed

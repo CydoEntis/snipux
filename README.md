@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/CydoEntis/snipux/actions/workflows/ci.yml"><img alt="tests" src="https://github.com/CydoEntis/snipux/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Linux and Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green"></a>
+  <a href="LICENSE"><img alt="FSL-1.1-MIT licence" src="https://img.shields.io/badge/licence-FSL--1.1--MIT-blue"></a>
 </p>
 
 <p align="center">
@@ -65,7 +65,7 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Speaks your language** — English, Español, Português (Brasil), Deutsch,
   Français, 日本語 and 简体中文: the system's, or pick one in Settings → General.
 
-MIT licensed. Install it with the Windows installer, an AppImage or a
+Free to use, source available. Install it with the Windows installer, an AppImage or a
 `.deb` — see [Install](#install). What changed in
 each release is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -755,4 +755,15 @@ why a green test suite is weaker evidence in this codebase than you'd expect.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+From 1.17.0 on, Snipux is under the
+[Functional Source License, Version 1.1, MIT Future License](LICENSE)
+(FSL-1.1-MIT). In plain words:
+
+- **Use it for anything except competing with it.** Using Snipux at home or at
+  work, changing it for yourself, studying the code and sending fixes are all
+  fine. Selling Snipux, or offering a product or service that copies it, is
+  not.
+- **Every version becomes MIT two years after it comes out.**
+- **Versions up to and including 1.16.0 stay MIT**, as they were released.
+
+The licence text is the authority; this summary is only a guide.
