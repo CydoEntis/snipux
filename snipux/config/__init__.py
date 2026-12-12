@@ -178,6 +178,7 @@ from .startup import (
     load_pip_notice_shown,
     load_setup_complete,
     load_tray_toggles,
+    load_update_channel,
     load_update_checked_on,
     load_updating_to,
     save_check_updates,
@@ -186,6 +187,7 @@ from .startup import (
     save_pip_notice_shown,
     save_setup_complete,
     save_tray_toggles,
+    save_update_channel,
     save_update_checked_on,
     save_updating_to,
 )

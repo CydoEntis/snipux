@@ -56,29 +56,31 @@ def _failed(heading: str, why: str) -> Stage:
 
 
 def newest() -> Stage:
-    said = tr("Snipux {version} is the newest version.", version=__version__)
+    said = tr(
+        "Snipux {version} is the newest version.", version=updates.shown(__version__)
+    )
     return Stage(tr("Snipux is up to date"), said, notice=said)
 
 
 def available(version: str) -> Stage:
     return Stage(
-        tr("Snipux {version} is available", version=version),
+        tr("Snipux {version} is available", version=updates.shown(version)),
         tr(
             "You have {version}. Snipux closes while it updates and opens "
             "again by itself.",
-            version=__version__,
+            version=updates.shown(__version__),
         ),
         Offer.UPDATE,
         notice=tr(
             "Snipux {version} is available -- pick Update in the tray "
             "menu to install it.",
-            version=version,
+            version=updates.shown(version),
         ),
     )
 
 
 def available_by_hand(version: str, how: str) -> Stage:
-    heading = tr("Snipux {version} is available", version=version)
+    heading = tr("Snipux {version} is available", version=updates.shown(version))
     return Stage(heading, how, Offer.PAGE, notice=f"{heading}. {how}")
 
 
@@ -92,13 +94,13 @@ def unverifiable(version: str) -> Stage:
     said = tr(
         "Snipux {version} cannot be verified from here, so it was not "
         "downloaded. Install it from the Releases page.",
-        version=version,
+        version=updates.shown(version),
     )
     return Stage(tr("Could not update"), said, Offer.PAGE, notice=said)
 
 
 def downloading(version: str) -> Stage:
-    heading = tr("Downloading Snipux {version}…", version=version)
+    heading = tr("Downloading Snipux {version}…", version=updates.shown(version))
     return Stage(heading, tr("Starting the download…"),
                  Offer.CANCEL, working=True, notice=heading)
 
@@ -116,12 +118,12 @@ def not_the_published_file() -> Stage:
 
 def waiting(version: str, busy: str) -> Stage:
     said = f"{busy} " + tr("Snipux updates itself when you are done with it.")
-    return Stage(tr("Snipux {version} is ready to install", version=version), said,
-                 Offer.UPDATE, notice=said)
+    heading = tr("Snipux {version} is ready to install", version=updates.shown(version))
+    return Stage(heading, said, Offer.UPDATE, notice=said)
 
 
 def installing(version: str) -> Stage:
-    return Stage(tr("Installing Snipux {version}…", version=version),
+    return Stage(tr("Installing Snipux {version}…", version=updates.shown(version)),
                  tr("Snipux closes now and opens again by itself."), working=True)
 
 
@@ -131,7 +133,8 @@ def handing_over() -> Stage:
 
 def restarting(version: str) -> Stage:
     return dataclasses.replace(
-        _closing(), notice=tr("Updated to Snipux {version}, restarting…", version=version)
+        _closing(),
+        notice=tr("Updated to Snipux {version}, restarting…", version=updates.shown(version)),
     )
 
 
@@ -140,7 +143,8 @@ def _closing() -> Stage:
 
 
 def updated() -> Stage:
-    return Stage(tr("Snipux is updated"), tr("You now have {version}.", version=__version__))
+    said = tr("You now have {version}.", version=updates.shown(__version__))
+    return Stage(tr("Snipux is updated"), said)
 
 
 def stopped(said: str, offer: Offer | None = None) -> Stage:

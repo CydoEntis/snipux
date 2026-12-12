@@ -20,6 +20,10 @@ tool that knew an update existed only if you thought to ask it. What is
 still never automatic is *installing*: the daily check can only put a
 sentence in the tray.
 
+On the nightly channel (Settings, `update_channel`) the one GET asks for the
+list of releases rather than the newest stable one, so pre-releases built
+from `dev` are offered too -- see `channel.py`.
+
 The whole check is one GET to the GitHub Releases API, which is public and
 needs no token. `urllib` rather than anything new: CLAUDE.md's dependency
 list is PySide6, jeepney and pytest, and one HTTPS request is not worth a
@@ -38,14 +42,16 @@ from .downloading import (
     new_download_dir,
     remove_old_downloads,
 )
+from .channel import CHANNELS, NIGHTLY, STABLE, should_offer
 from .release import (
     LATEST_RELEASE_URL,
     RELEASES_PAGE_URL,
+    RELEASES_URL,
     Release,
     UpdateCheck,
     fetch_latest_release,
     fetch_latest_version,
-    is_newer,
-    parse_version,
+    fetch_newest_release,
 )
 from .request import OFFLINE
+from .versions import is_newer, is_nightly, parse_version, shown

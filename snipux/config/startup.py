@@ -83,6 +83,19 @@ def save_check_updates(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("check_updates", bool(enabled), config_dir)
 
 
+def load_update_channel(config_dir: Path | None = None) -> str:
+    """`stable`, or `nightly` for someone who has asked to be offered the
+    builds made from `dev` each night as well. Anything else reads as
+    stable: a value nobody wrote must not sign someone up for untested
+    builds."""
+    stored = store.read(config_dir).get("update_channel")
+    return stored if stored in tokens.UPDATE_CHANNELS else tokens.UPDATE_CHANNEL_DEFAULT
+
+
+def save_update_channel(channel: str, config_dir: Path | None = None) -> bool:
+    return store.write("update_channel", channel, config_dir)
+
+
 def load_update_checked_on(config_dir: Path | None = None) -> str:
     """The date of the last update check, as `YYYY-MM-DD`, or empty.
 

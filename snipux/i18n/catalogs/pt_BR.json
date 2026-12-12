@@ -1427,5 +1427,10 @@
  "{n} replay": [
   "{n} replay",
   "{n} replays"
- ]
+ ],
+ "Stable": "Estável",
+ "Nightly": "Nightly",
+ "Updates": "Atualizações",
+ "Nightly builds are untested previews of the next version.": "As versões nightly são prévias não testadas da próxima versão.",
+ "Updates: stable or nightly": "Atualizações: estável ou nightly"
 }

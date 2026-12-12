@@ -1409,5 +1409,10 @@
  "save replay shortcut": "保存回放的快捷键",
  "{n} replay": [
   "{n} 个回放"
- ]
+ ],
+ "Stable": "稳定版",
+ "Nightly": "每夜版",
+ "Updates": "更新",
+ "Nightly builds are untested previews of the next version.": "每夜版是下一个版本未经测试的预览。",
+ "Updates: stable or nightly": "更新：稳定版或每夜版"
 }

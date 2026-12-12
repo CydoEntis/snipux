@@ -1409,5 +1409,10 @@
  "save replay shortcut": "リプレイ保存のショートカット",
  "{n} replay": [
   "{n} 件のリプレイ"
- ]
+ ],
+ "Stable": "安定版",
+ "Nightly": "ナイトリー",
+ "Updates": "アップデート",
+ "Nightly builds are untested previews of the next version.": "ナイトリービルドは、次のバージョンの未テストのプレビューです。",
+ "Updates: stable or nightly": "アップデート：安定版またはナイトリー"
 }

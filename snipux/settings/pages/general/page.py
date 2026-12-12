@@ -7,6 +7,7 @@ from ....design import tokens
 from ....i18n import ENGLISH, LANGUAGES, SYSTEM, tr
 from ... import kit
 from ...page import Page
+from .channel import channel_row
 from .corner import corner_row
 from .recents import recents_cards
 from .startup import StartupCard
@@ -24,6 +25,7 @@ class GeneralPage(Page):
         tr("Copied and Saved notifications"),
         tr("Where the capture card shows"),
         tr("Check for updates automatically"),
+        tr("Updates: stable or nightly"),
         tr("Recents: clothesline, stack or grid"),
         tr("Accent colour"),
         tr("Language"),
@@ -50,7 +52,9 @@ class GeneralPage(Page):
             setup_desktop.load_check_updates(self.config_dir),
         )
         self.bind(self.check_updates, "check_updates")
-        return kit.Card(self.confirmations, self.card_corner, self.check_updates)
+        return kit.Card(
+            self.confirmations, self.card_corner, self.check_updates, channel_row(self)
+        )
 
     def _build_recents(self) -> None:
         intro = kit.description(

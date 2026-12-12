@@ -18,7 +18,7 @@ from PySide6.QtWidgets import QMessageBox
 import snipux
 from snipux.app.transport import Delivery, Transport
 from snipux.i18n import tr
-from snipux.updates.release import is_newer
+from snipux.updates.versions import is_newer
 
 # How long an older resident has to quit. Long enough to save a recording it
 # is in the middle of; a launch from the Start menu is waiting on it.

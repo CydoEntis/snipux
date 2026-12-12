@@ -11,9 +11,15 @@ from PySide6.QtCore import QObject, Signal
 
 from .. import log
 from ..worker import start_thread
+from .channel import NIGHTLY, STABLE
 from .request import network_errors, open_url, why
+from .versions import canonical, is_nightly, sort_key
 
 LATEST_RELEASE_URL = "https://api.github.com/repos/CydoEntis/snipux/releases/latest"
+# The nightly channel's one request: the newest releases, pre-releases
+# included. Sorted newest first, and with at most seven nightlies kept at a
+# time, thirty always reaches the newest stable release as well.
+RELEASES_URL = "https://api.github.com/repos/CydoEntis/snipux/releases?per_page=30"
 # For a person: where the files and what changed are.
 RELEASES_PAGE_URL = "https://github.com/CydoEntis/snipux/releases/latest"
 
@@ -23,36 +29,8 @@ _TIMEOUT_SECONDS = 6.0
 
 _DIGEST_RE = re.compile(r"^sha256:([0-9a-f]{64})$")
 
-_VERSION_RE = re.compile(r"^v?(\d+(?:\.\d+)*)")
-
-
-def parse_version(text: str) -> tuple[int, ...] | None:
-    """`"v1.0.2"` -> `(1, 0, 2)`, or None for anything that is not a
-    plain dotted version.
-
-    Anything after the numbers -- `1.1.0-rc1`, `1.1.0+build` -- is ignored
-    rather than parsed: this only has to answer "is that bigger than mine",
-    and a pre-release that compares equal to its final version is a better
-    answer than a crash.
-    """
-    match = _VERSION_RE.match(text.strip())
-    if match is None:
-        return None
-    return tuple(int(part) for part in match.group(1).split("."))
-
-
-def is_newer(candidate: str, current: str) -> bool:
-    """Whether `candidate` is a later version than `current`.
-
-    False when either is unparseable: an answer nobody can read is not
-    grounds for telling someone to go and download something.
-    """
-    new, mine = parse_version(candidate), parse_version(current)
-    if new is None or mine is None:
-        return False
-    # Zero-padded so 1.1 and 1.1.0 compare equal rather than by length.
-    length = max(len(new), len(mine))
-    return new + (0,) * (length - len(new)) > mine + (0,) * (length - len(mine))
+# A nightly's tag names its day, not its version: that is in its title.
+_NIGHTLY_TAG_PREFIX = "nightly-"
 
 
 def fetch_latest_version(opener: Callable[[str], bytes] | None = None) -> str | None:
@@ -62,7 +40,7 @@ def fetch_latest_version(opener: Callable[[str], bytes] | None = None) -> str | 
     reaching the internet -- the suite must never depend on a release
     existing, on GitHub being up, or on this machine having a connection.
     """
-    fetch = opener if opener is not None else _read_latest_release
+    fetch = opener if opener is not None else _read_release
     try:
         payload = fetch(LATEST_RELEASE_URL)
     except network_errors():
@@ -116,33 +94,90 @@ def fetch_latest_release(
     *,
     failed: Callable[[str], None] = lambda why: None,
 ) -> Release | None:
-    """The newest release, or None when the question could not be answered.
-    `failed` is told why, in a sentence for the user, when the request is
-    what did not work.
+    """The newest stable release, or None when the question could not be
+    answered. `failed` is told why, in a sentence for the user, when the
+    request is what did not work.
 
     `opener` is the network call, injected so a test can answer without
     reaching the internet -- the suite must never depend on a release
     existing, on GitHub being up, or on this machine having a connection.
     """
-    fetch = opener if opener is not None else _read_latest_release
+    payload = _fetch(LATEST_RELEASE_URL, opener, failed)
     try:
-        payload = fetch(LATEST_RELEASE_URL)
+        return _release_from(json.loads(payload)) if payload is not None else None
+    except ValueError:
+        return None
+
+
+def fetch_newest_release(
+    channel: str,
+    opener: Callable[[str], bytes] | None = None,
+    *,
+    failed: Callable[[str], None] = lambda why: None,
+) -> Release | None:
+    """The newest release on `channel`: `fetch_latest_release` for the
+    stable one, and for the nightly one the newest of the releases GitHub
+    lists, nightly or stable. Still one request either way."""
+    if channel != NIGHTLY:
+        return fetch_latest_release(opener, failed=failed)
+    payload = _fetch(RELEASES_URL, opener, failed)
+    try:
+        listed = json.loads(payload) if payload is not None else None
+    except ValueError:
+        return None
+    if not isinstance(listed, list):
+        return None
+    found = [_release_from(body) for body in listed if not _is_draft(body)]
+    readable = [
+        release for release in found
+        if release is not None and sort_key(release.version) is not None
+    ]
+    return max(readable, key=lambda release: sort_key(release.version), default=None)
+
+
+def _fetch(url: str, opener, failed: Callable[[str], None]) -> bytes | None:
+    fetch = opener if opener is not None else _read_release
+    try:
+        return fetch(url)
     except network_errors() as exc:
         log.note(f"Note: could not check for updates: {exc}")
         failed(why(exc))
         return None
 
-    try:
-        body = json.loads(payload)
-        tag = body["tag_name"]
-    except (ValueError, KeyError, TypeError):
-        return None
-    if not isinstance(tag, str) or not tag.lstrip("v"):
-        return None
 
+def _is_draft(body) -> bool:
+    return isinstance(body, dict) and body.get("draft") is True
+
+
+def _release_from(body) -> Release | None:
+    """One release as the API describes it, or None when it cannot be read."""
+    try:
+        version = _version_of(body["tag_name"], body.get("name"))
+        assets, digests = _files_of(body.get("assets") or [])
+    except (KeyError, TypeError, AttributeError):
+        return None
+    if version is None:
+        return None
+    return Release(version=version, assets=assets, digests=digests)
+
+
+def _version_of(tag, title) -> str | None:
+    """A stable release's number is its tag, `v1.16.0`. A nightly's tag is
+    its day, `nightly-20261213`, and its title ends with its number,
+    `snipux 1.17.0-nightly.20261213`."""
+    if not isinstance(tag, str):
+        return None
+    if not tag.startswith(_NIGHTLY_TAG_PREFIX):
+        return tag.lstrip("v") or None
+    words = title.split() if isinstance(title, str) else []
+    version = canonical(words[-1]) if words else None
+    return version if version is not None and is_nightly(version) else None
+
+
+def _files_of(entries) -> tuple[dict[str, str], dict[str, str]]:
     assets = {}
     digests = {}
-    for asset in body.get("assets") or []:
+    for asset in entries:
         try:
             assets[asset["name"]] = asset["browser_download_url"]
         except (KeyError, TypeError):
@@ -150,10 +185,10 @@ def fetch_latest_release(
         digest = asset.get("digest")
         if isinstance(digest, str):
             digests[asset["name"]] = digest
-    return Release(version=tag.lstrip("v"), assets=assets, digests=digests)
+    return assets, digests
 
 
-def _read_latest_release(url: str) -> bytes:
+def _read_release(url: str) -> bytes:
     headers = {"Accept": "application/vnd.github+json"}
     with open_url(url, _TIMEOUT_SECONDS, headers) as response:
         return response.read()
@@ -167,17 +202,25 @@ class UpdateCheck(QObject):
     the only thing needed from Qt is the signal, which marshals the result
     back to the thread this object lives in.
 
-    `finished` carries the newest `Release`, or None when the check could
-    not be made -- the same two outcomes `fetch_latest_release` has. It is a
+    `finished` carries the newest `Release` on `channel`, or None when the
+    check could not be made -- the same two outcomes `fetch_newest_release`
+    has. It is a
     `Release` and not just a version string because `AppController` reads
     `.version` and the download URLs off it.
     """
 
     finished = Signal(object)
 
-    def __init__(self, opener: Callable[[str], bytes] | None = None, parent=None):
+    def __init__(
+        self,
+        opener: Callable[[str], bytes] | None = None,
+        parent=None,
+        *,
+        channel: str = STABLE,
+    ):
         super().__init__(parent)
         self._opener = opener
+        self._channel = channel
         # Why there is no answer, where that is known. Set before `finished`
         # is emitted, read after it arrives.
         self.failure = ""
@@ -189,7 +232,7 @@ class UpdateCheck(QObject):
 
     def _run(self) -> None:
         self.finished.emit(
-            fetch_latest_release(self._opener, failed=self._on_failed)
+            fetch_newest_release(self._channel, self._opener, failed=self._on_failed)
         )
 
     def _on_failed(self, why: str) -> None:

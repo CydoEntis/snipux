@@ -43,115 +43,20 @@ jobs:
           name: dist
           path: dist/
 
-  linux_artifacts:
-    # After the release exists, and unable to stop it: this job builds the
-    # two Linux artifacts on a runner, and a release that is otherwise
+  packages:
+    # The .deb and AppImage, and the Windows exe and installer, built on
+    # runners by packages.yml -- the same builds nightly.yml makes. After the
+    # release exists, and unable to stop it: a release that is otherwise
     # complete must not be held back by a packaging step failing. A failure
-    # here leaves the wheel, the sdist and the GitHub release in place, with
-    # the .deb and the AppImage to add by hand or on a re-run.
+    # there leaves the wheel, the sdist and the GitHub release in place, with
+    # that platform's files to add by hand or on a re-run.
     needs: [build, github_release]
-    continue-on-error: true
     permissions:
       contents: write        # to attach the artifacts to the release
-    # 22.04, not ubuntu-latest, and deliberately: PyInstaller links whatever
-    # glibc the build machine has, and glibc is forward- but not
-    # backward-compatible. An artifact built on a newer runner refuses to
-    # start on the oldest release snipux claims to support (CLAUDE.md:
-    # Ubuntu 22.04+) with a bare "GLIBC_2.38 not found". Building on the
-    # floor is what makes one file work everywhere above it.
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      # Qt's own runtime libraries, needed at *build* time here rather than
-      # test time: PyInstaller can only bundle a library it can find, so
-      # anything missing on this runner is missing from the artifact and
-      # fails on the user's machine instead (build_bundle.sh preflights
-      # libxcb-cursor for exactly this reason).
-      - name: Install Qt's runtime libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libdbus-1-3 \
-                                  libpulse0 libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
-                                  libxcb-cursor0 libva2 libva-drm2
-
-      - name: Build the AppImage
-        run: ./packaging/linux/build_appimage.sh
-
-      - name: Build the .deb
-        run: ./packaging/linux/build_deb.sh
-
-      # A smoke test worth more than it looks: --list-backends builds the
-      # real capture and recording registries out of the real bundle, so the
-      # interpreter, PySide6 and the design assets all have to have resolved
-      # through sys._MEIPASS for it to print anything. A bundle missing any
-      # of them fails here rather than on the first person to download it.
-      # Offscreen because the runner has no display, the same way the suite
-      # runs (CLAUDE.md).
-      - name: Check the bundle runs
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: ./dist/snipux/snipux --list-backends
-
-      - name: Attach them to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload "$GITHUB_REF_NAME" dist/*.AppImage dist/*.deb             --clobber --repo "$GITHUB_REPOSITORY"
-
-  windows_artifacts:
-    # The same shape as linux_artifacts above: after the release exists, and
-    # unable to hold it back. These were built on a person's machine and
-    # uploaded by hand until now, which is the one step of a release that
-    # needed someone to be at a particular computer.
-    needs: [build, github_release]
-    continue-on-error: true
-    permissions:
-      contents: write
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      # Both artifacts in one go: build_installer.ps1 runs build.ps1 first,
-      # so what the installer carries is always what this tag produces --
-      # the onedir build in dist/snipux/, while dist/snipux.exe is the
-      # portable onefile one. Inno Setup is already on the GitHub Windows
-      # image.
-      - name: Build the exe and the installer
-        run: powershell -ExecutionPolicy Bypass -File packaging/windows/build_installer.ps1
-
-      # The same smoke test the Linux bundle gets: a build that cannot start
-      # should fail here rather than on the first person to download it.
-      # Both builds, since they are packed differently and either can break
-      # alone. The portable one installs itself to %LOCALAPPDATA%\snipux
-      # and runs the command from there, so this covers that too.
-      # Start-Process -Wait, because PowerShell does not wait for a
-      # windowed exe started bare, and so would never see it fail.
-      - name: Check the exes run
-        env:
-          QT_QPA_PLATFORM: offscreen
-        run: |
-          foreach ($exe in "dist/snipux.exe", "dist/snipux/snipux.exe") {
-            $p = Start-Process $exe -ArgumentList "--list-backends" -Wait -PassThru -NoNewWindow
-            if ($p.ExitCode -ne 0) { throw "$exe --list-backends exited $($p.ExitCode)" }
-          }
-
-      - name: Attach them to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
-          gh release upload "${{ github.ref_name }}" `
-            dist/snipux.exe "dist/snipux-setup-$version.exe" `
-            --clobber --repo "${{ github.repository }}"
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ github.ref_name }}
+      tolerate_failure: true
 
   pypi:
     needs: build
@@ -183,9 +88,16 @@ jobs:
         # does not make one, which is how the first run of this workflow
         # failed with "release not found" after PyPI had already accepted
         # the upload.
+        #
+        # The notes start from the last stable release, named outright: the
+        # nightly pre-releases (nightly.yml) are releases too, and notes that
+        # began at last night's build would leave out nearly everything.
         run: |
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber --repo "$GITHUB_REPOSITORY"
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes               --title "snipux ${GITHUB_REF_NAME#v}" --repo "$GITHUB_REPOSITORY"
+            previous="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases \
+                          --limit 1 --json tagName --jq '.[0].tagName // ""')"
+            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes               --title "snipux ${GITHUB_REF_NAME#v}" --repo "$GITHUB_REPOSITORY" \
+              ${previous:+--notes-start-tag "$previous"}
           fi

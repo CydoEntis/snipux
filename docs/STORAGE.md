@@ -128,7 +128,7 @@ card_corner                 replay_enabled              replay_keep
 replay_resolution           replay_frame_rate           replay_quality
 replay_sound                replay_monitor              replay_folder
 replay_after                replay_cleanup              replay_cleanup_days
-saved_replays               replay_shortcut
+saved_replays               replay_shortcut             update_channel
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -139,6 +139,11 @@ of range. Neither touches the clipboard, which is always PNG.
 first is the daily update check only; asking from the tray is unaffected. The
 second is the "Copied" and "Saved" notifications; errors and warnings are
 shown either way.
+
+`update_channel` is which updates are offered: `stable` (the default, and
+what anything else reads as) for stable releases only, or `nightly` for the
+nightly builds from `dev` as well, whichever is newest (docs/releasing.md,
+"Nightly builds").
 
 `card_corner` is where the card that confirms a capture shows: `bottom_right`
 (the default, and what anything unknown reads as), `bottom_left`, `top_right`,
