@@ -20,6 +20,8 @@ issue that shows a problem the current approach cannot handle.
 | Recordings             | `recording_folder` setting, default `~/Videos/snipux`    |
 | Recording in progress  | `snipux-recording-<uid>` in the system temp folder (`snipux-recording` on Windows, whose temp folder is already per user), mode 0700; `~/.cache/snipux/recording` where that name is somebody else's |
 | Recovered recordings   | `~/Videos/snipux/Recovered`                              |
+| Instant replay buffer  | `snipux-replay-<uid>` in the system temp folder (`snipux-replay` on Windows), mode 0700; `~/.cache/snipux/replay` where that name is somebody else's |
+| Saved replays          | `replay_folder` setting, default `Replays` in the recordings folder |
 | Linux desktop entries  | `$XDG_DATA_HOME/applications` (`snipux.desktop` and the editor's `snipux-editor.desktop`; `snipux-image-editor.desktop` and `snipux-video-editor.desktop`, which it replaced, are kept hidden where they already exist), `$XDG_CONFIG_HOME/autostart`, `$XDG_DATA_HOME/icons/hicolor` |
 | Windows shortcuts      | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` (`snipux.lnk`, `Snipux Editor.lnk`, + Startup) |
 | Windows Open with      | `HKCU\Software\Classes`: `Snipux.ImageEditor`, `Snipux.VideoEditor`, `Applications\<launcher>.exe`, and one value under each suffix's `OpenWithProgids` |
@@ -70,6 +72,23 @@ once they pass 256 KB, both can contain paths with the user's name in them,
 and "Report a problem" offers the end of each. Nothing else is logged, and
 neither file ever leaves the machine unless the user posts that report.
 
+The Instant replay buffer is never kept between runs. While Instant replay
+is on it holds the last minutes of the screen -- gpu-screen-recorder's own
+replay files, or 20-second pieces on GNOME and Windows, the oldest deleted as
+each new one is finished -- and a `saving-<n>/` folder for a save in
+progress, which is moved into the replays folder (or cut and exported there)
+and then deleted. The whole folder is deleted when Instant replay is turned
+off, when Snipux quits, and at every start in case a run was killed before it
+could. Its size is about what Settings estimates: the bitrate of the chosen
+quality and resolution times the length kept, plus one piece.
+
+A saved replay is an ordinary recording in the replays folder, named
+`Replay from <date> <time>`. Snipux remembers each one it saved in
+`saved_replays`; the tidy-up deletes only those, only in that folder, and
+only when "Delete old replays automatically" is on. It runs at start and once
+a day, moves what is older than the chosen age to the trash (or deletes it
+where there is none), and forgets entries whose file has gone.
+
 **Not stored anywhere:** the copy history -- the last 100 things snipux
 copied, and no more than 256 MB of pictures among them, oldest dropped
 first -- lives in memory only (`output.copy_history()`) and is gone when
@@ -105,7 +124,11 @@ camera_bubble_size          camera_mirror               language
 copy_on_save                check_updates               confirmations
 screenshot_format           jpeg_quality                recording_delay
 recording_microphone        recording_camera_last       recent_colours
-card_corner
+card_corner                 replay_enabled              replay_keep
+replay_resolution           replay_frame_rate           replay_quality
+replay_sound                replay_monitor              replay_folder
+replay_after                replay_cleanup              replay_cleanup_days
+saved_replays               replay_shortcut
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -163,6 +186,21 @@ returns `None` for off. `history_shortcut` is the same for the recents:
 both logs, then the folder if nothing else is in it. `hide-list.txt` stays (the
 user wrote it), and so do `pinned.json` and `pinned/` (the user asked for what
 is in them to be kept). Snips and recordings are never touched.
+
+`replay_enabled` is Instant replay on or off; missing is off, and nothing
+records until it is `true`. `replay_keep` is seconds, one of 30, 60, 180,
+300, 600, 900, 1800, 2700 or 3600 (1800 when missing or anything else).
+`replay_resolution` is `native`, `1080` (the default) or `720`;
+`replay_frame_rate` 30 (the default) or 60; `replay_quality` `low`, `medium`
+(the default) or `high`; `replay_sound` `off`, `system` (the default), `mic`
+or `both`; `replay_monitor` a screen's name, or empty for every screen where
+the recorder can record them all and the primary screen where it cannot. `replay_folder` is empty
+for the default, `Replays` in the recordings folder. `replay_after` is
+`save` (the default), `open` or `ask`. `replay_cleanup` is off unless stored
+`true`; `replay_cleanup_days` is 7, 30 (the default) or 90. `saved_replays`
+maps each replay Snipux saved, by full path, to the day it was saved
+(`YYYY-MM-DD`). `replay_shortcut` is the Save replay shortcut, empty (off)
+by default, like the other tool shortcuts.
 
 ### Rules
 

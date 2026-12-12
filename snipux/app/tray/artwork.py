@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QRectF, Qt
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
 from snipux import design
 
@@ -77,4 +77,26 @@ def build_recording_icon(icon: QIcon) -> QIcon:
     # CLAUDE.md.
     painter.end()
 
+    return QIcon(pixmap)
+
+
+def build_replay_icon(icon: QIcon) -> QIcon:
+    """The icon while Instant replay keeps the screen: a ring where a
+    recording has its dot -- the same red, so it reads as "the screen is
+    being recorded", and hollow, so it is not mistaken for a recording the
+    user started."""
+    pixmap = QPixmap(icon.pixmap(_TRAY_ICON_PIXMAP_SIZE, _TRAY_ICON_PIXMAP_SIZE))
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    ring = max(2.0, pixmap.width() * 0.09)
+    painter.setPen(QPen(design.color("DANGER_SOLID"), ring))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    diameter = pixmap.width() * 0.42
+    inset = ring / 2
+    painter.drawEllipse(QRectF(
+        pixmap.width() - diameter + inset, pixmap.height() - diameter + inset,
+        diameter - ring, diameter - ring,
+    ))
+    # Closed before the QIcon reads it, as above.
+    painter.end()
     return QIcon(pixmap)

@@ -11,6 +11,7 @@ from .hotkey import (
     HISTORY_HOTKEY_ID,
     MEASURE_HOTKEY_ID,
     RECORD_HOTKEY_ID,
+    REPLAY_HOTKEY_ID,
     SNIP_HOTKEY_ID,
     STEPS_HOTKEY_ID,
     TEXT_HOTKEY_ID,
@@ -26,6 +27,7 @@ _ID_AND_JOB = {
     setup_desktop.MEASURE: (MEASURE_HOTKEY_ID, tr("measure the screen")),
     setup_desktop.STEPS: (STEPS_HOTKEY_ID, tr("record steps")),
     setup_desktop.DRAW: (DRAW_HOTKEY_ID, tr("draw on the screen")),
+    setup_desktop.REPLAY: (REPLAY_HOTKEY_ID, tr("save an instant replay")),
 }
 
 

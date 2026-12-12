@@ -30,6 +30,8 @@ _GROUPS = (
          tr("A numbered picture at each click, for how-to guides."), _TRAY_ONLY),
         (setup_desktop.DRAW, tr("Draw on the live screen"),
          tr("Draw over everything. Press again, or Esc, to stop."), _TRAY_ONLY),
+        (setup_desktop.REPLAY, tr("Save replay"),
+         tr("Saves the last minutes, while Instant replay is on."), _TRAY_ONLY),
     )),
 )
 
@@ -51,6 +53,7 @@ class ShortcutsPage(Page):
         tr("Measure shortcut"),
         tr("Record steps shortcut"),
         tr("Draw on screen shortcut"),
+        tr("Save replay shortcut"),
         tr("Shortcut clashes"),
     )
 

@@ -110,6 +110,15 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Camera bubble: your camera in a round, movable bubble in the
       recording, mirrored, in three sizes (may be covered by other windows on
       Wayland, which chooses where it opens)
+- [x] `dev` Instant replay: keep the last 30 s to 60 min of the screen and
+      save it after the fact, from a shortcut or the tray, the whole screen
+      or cut to the window in front (gpu-screen-recorder's replay mode;
+      GNOME and Windows record 20-second pieces and join them with a system
+      ffmpeg). Off by default; untested on real hardware
+- [ ] `next` Voice commands: "Snipux, record that" to save an instant
+      replay and "Snipux, snip that" to take a snip, without touching a key.
+      Needs an on-device speech recogniser that adds no dependency; nothing
+      is built
 
 ## Desktop integration
 

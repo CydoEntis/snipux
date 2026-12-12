@@ -158,6 +158,7 @@ def _settle_in(controller: AppController) -> None:
         # stays resident shows it, never a controller a test builds.
         controller.show_tour_after_first_launch()
     controller.recover_leftover_takes()
+    controller.start_instant_replay()
     # Once a day, on the launch that becomes resident -- so at most one
     # request per day however many snips are taken, and none at all on a
     # day snipux is not opened. Says nothing unless there is something to
