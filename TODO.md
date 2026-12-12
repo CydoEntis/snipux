@@ -556,6 +556,38 @@ because each needs the tray app started:
   log says so, and the exe runs as it did before -- but that fallback has
   only been tested, not watched there.
 
+**Installing over an older Snipux that is still running.** Seen on a real
+Windows 11 PC on 2026-12-12: 1.6.1, pip-installed, was in the tray; `pip
+uninstall snipux` deleted its files with it still running; the 1.15.0
+installer's launch handed over to it and exited, nothing appeared, and the
+Start menu's snipux.lnk kept pointing at the deleted
+`...\Python314\Scripts\snipuxw.exe`. Now the installer runs `snipux.exe
+--repair-shortcuts` first, and a launch that finds an older resident asks it
+to quit and takes its place (`app/takeover.py`). Tested with the transport
+faked and over a Linux socket only; never run on Windows, nor through Inno.
+To watch it:
+
+1. `pip install snipux==1.6.1`, start it, check the tray icon; `pip
+   uninstall snipux` while it runs (the "could not remove" warning is
+   expected);
+2. run `snipux-setup-<new>.exe` with "Start Snipux" ticked: the 1.6.1 icon
+   goes and the new one appears within a few seconds, with no message;
+   `%LOCALAPPDATA%\snipux\snipux.log` and crash.log show nothing new from it;
+3. right-click Start menu > Snipux > Open file location, and the Startup
+   folder's snipux.lnk (`shell:startup`): both name
+   `%LOCALAPPDATA%\snipux\snipux.exe`, and so does an image's Open with >
+   Snipux editor;
+4. again from step 1, but untick "Start Snipux": the shortcuts are still
+   repointed, and starting Snipux from the Start menu replaces the 1.6.1;
+5. again with a silent install (`/VERYSILENT`): the same as step 2;
+6. with Startup switched off in Settings beforehand: no Startup entry
+   comes back, and the hotkeys are the ones chosen before;
+7. an older Snipux with an unsaved annotation open, so it will not quit:
+   the new launch says an older Snipux is still running, and nothing else
+   happens; quit the old one from its tray icon and start Snipux again;
+8. the same version already running, then Snipux from the Start menu: its
+   Settings open, as before.
+
 **The portable exe updating itself.** Built on Linux with the processes and
 the file locks faked, and never run on Windows. To watch it: set
 `SNIPUX_INSTALL_DIR` to a scratch folder, build `dist\snipux.exe` twice with

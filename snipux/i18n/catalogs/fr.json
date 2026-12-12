@@ -1348,5 +1348,6 @@
  "Arrowheads at both ends": "Pointes aux deux bouts",
  "Hex colour": "Couleur hexadécimale",
  "Pick a colour from the screen": "Prélever une couleur à l'écran",
- "Recent colour {colour}": "Couleur récente {colour}"
+ "Recent colour {colour}": "Couleur récente {colour}",
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "Un Snipux plus ancien est toujours en cours d'exécution et ne s'est pas fermé. Quittez-le depuis son icône dans la zone de notification, ou redémarrez l'ordinateur, puis relancez Snipux."
 }

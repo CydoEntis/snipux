@@ -1331,5 +1331,6 @@
  "Arrowheads at both ends": "双箭头",
  "Hex colour": "十六进制颜色",
  "Pick a colour from the screen": "从屏幕取色",
- "Recent colour {colour}": "最近使用的颜色 {colour}"
+ "Recent colour {colour}": "最近使用的颜色 {colour}",
+ "An older Snipux is still running and did not close. Quit it from its icon in the tray, or restart the computer, then start Snipux again.": "一个旧版 Snipux 仍在运行，且未能关闭。请从托盘中的图标退出它，或重启电脑，然后重新启动 Snipux。"
 }

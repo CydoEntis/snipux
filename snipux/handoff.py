@@ -118,6 +118,12 @@ ASK_TAKEN = b"F"
 ASK_CANCELLED = b"N"
 ASK_FAILED = b"E"
 ASK_END = b"\0"
+# Which version the resident is, asked by a launch that found it running: it
+# answers the ack, its version and `ASK_END`. One from before this hangs up on
+# the byte, as on any it does not know, and that is how a newer launch knows
+# it is older (`app.takeover`). Not S, R or T: 1.6.1 acted on any message that
+# only began with one of those.
+VERSION_REQUEST = b"W"
 ACKED_REQUESTS = (
     *EDITOR_REQUESTS.values(), ROUTED_OPEN_PREFIX, HISTORY_REQUEST, QUIT_REQUEST,
     *TOOL_REQUESTS.values(), COPY_REQUEST_PREFIX, ASK_REQUEST_PREFIX,

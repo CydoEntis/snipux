@@ -84,6 +84,9 @@ _ACTIONS = (
         f"The shortcut is {setup_desktop.DEFAULT_SHORTCUT} unless "
         "--shortcut says otherwise",
     ),
+    # What the Windows installer runs before it starts Snipux, so the Start
+    # menu names the copy it installed even when that start fails.
+    ("--repair-shortcuts", argparse.SUPPRESS),
     (
         "--remove",
         "undo everything --setup did -- the desktop/Start Menu entry, "

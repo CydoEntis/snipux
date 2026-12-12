@@ -73,6 +73,28 @@ def integration_target() -> str:
     return str(found) if found is not None else ""
 
 
+def repoint_now() -> int:
+    """`--repair-shortcuts`: point the desktop entries at this build, and
+    record that they do, as a launch that found them stale would.
+
+    The Windows installer runs it before starting the copy it installed. That
+    start is otherwise the only thing that repoints them, and it can fail: an
+    older snipux still running took the request and the new one exited, and
+    the Start menu kept naming a pip launcher that had been deleted.
+
+    Not `--setup`, which records nothing, so the next launch would write it
+    all again. And not the first launch's record either: that launch still
+    sets up, says so and opens the tour.
+    """
+    try:
+        if platform.current.install_desktop_integration() != 0:
+            return 1
+    except platform.UnimplementedPlatformError:
+        return 1
+    _record_integration(integration_target())
+    return 0
+
+
 def _record_integration(target: str) -> None:
     setup_desktop.save_integration_target(target)
     setup_desktop.save_integration_revision(setup_desktop.INTEGRATION_REVISION)

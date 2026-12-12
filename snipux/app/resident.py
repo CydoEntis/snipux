@@ -17,6 +17,7 @@ from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.looks import apply_accent
 from snipux.app.preloading import load_the_windows
 from snipux.app.registries import build_default_registry
+from snipux.app.takeover import hand_over_or_take_over
 from snipux.app.transport import Transport
 from snipux.capture import BackendRegistry
 from snipux.i18n.qt import install_qt_translator
@@ -181,7 +182,9 @@ def run_resident_app(
     If another instance is already running, asks it to show Settings instead
     of starting a second tray icon, and returns without an event loop of its
     own. Not a capture: this is someone opening the app, from the Start Menu
-    or a downloaded file, and `--snip` is how a snip is asked for.
+    or a downloaded file, and `--snip` is how a snip is asked for. An older
+    instance is asked to quit instead, and this one takes its place
+    (`takeover`).
     """
     if registry is None:
         registry = build_default_registry()
@@ -192,7 +195,8 @@ def run_resident_app(
     ensure_qapplication()
 
     if not transport.try_claim():
-        transport.send_settings_request()
-        return 0
+        finished = hand_over_or_take_over(transport)
+        if finished is not None:
+            return finished
 
     return become_resident(registry, transport)

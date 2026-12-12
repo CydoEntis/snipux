@@ -113,6 +113,14 @@ class Transport(ABC):
         """
 
     @abstractmethod
+    def ask_version(self) -> str | Delivery:
+        """The running snipux's version, as it says it. Otherwise
+        `Delivery.IGNORED` for one too old to be asked, which hangs up on the
+        question, `NO_ANSWER` for one too busy to say, and `UNREACHABLE` for
+        one already gone.
+        """
+
+    @abstractmethod
     def listen(
         self,
         on_snip_request: Callable[[], None],
