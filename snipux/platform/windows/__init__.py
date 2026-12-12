@@ -11,11 +11,14 @@ every OS, and the tests drive them there against fakes.
 from .console import reattach_console
 from .hotkey import HotkeyEventFilter
 from .launcher import windowless_launcher
+from .stdio import fill_in_standard_pipes, keep_children_off_stdout
 from .windows_platform import WindowsPlatform
 
 __all__ = [
     "HotkeyEventFilter",
     "WindowsPlatform",
+    "fill_in_standard_pipes",
+    "keep_children_off_stdout",
     "reattach_console",
     "windowless_launcher",
 ]

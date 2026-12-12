@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+
 from PySide6.QtCore import QCoreApplication, QRectF, QThread
 from PySide6.QtMultimedia import (
     QAudioInput,
@@ -20,7 +22,8 @@ from snipux.i18n import tr
 from . import stopping
 from ..backend import RecordingBackend
 from ..mp4 import mp4_is_finalised
-from ..options import AUDIO_MIC, AUDIO_OFF, AUDIO_SYSTEM
+from ..options import AUDIO_BOTH, AUDIO_MIC, AUDIO_OFF, AUDIO_SYSTEM
+from .apart import SoundsApart
 from .full_screen import FullScreenPipeline
 from .pipeline import Audio, Destination, Factories, Pipeline
 from .region import RegionPipeline
@@ -96,6 +99,7 @@ class WindowsRecorderBackend(RecordingBackend):
         finalised_check=None,
         finalise_timeout_seconds: float = 2.0,
         stop_timeout_seconds: float = 10.0,
+        ffmpeg_run=subprocess.run,
     ):
         self._factories = Factories(
             screen_capture=screen_capture_factory,
@@ -122,12 +126,11 @@ class WindowsRecorderBackend(RecordingBackend):
         # out of it now fails the recording rather than passing it off as
         # finished.
         self._stop_timeout_seconds = stop_timeout_seconds
-
-        # The recording in progress, if there is one.
+        # The recording in progress, if there is one; its sound, kept past
+        # its end for `take_warning`; and, where it has both, each alone.
         self._pipeline: Pipeline | None = None
-        # The last recording's, kept past its end for `take_warning`.
         self._system_sound: SystemSound | None = None
-
+        self._apart = SoundsApart(ffmpeg_run)
         # Failures reported *after* start() returned. Both pipelines
         # check this list once, immediately after record(), which catches
         # only what Qt reported synchronously -- and the encoder failure
@@ -147,6 +150,9 @@ class WindowsRecorderBackend(RecordingBackend):
     # actually does it.
     can_pause = True
 
+    # The two are mixed in `SystemSound`, and kept apart by `apart.py`.
+    mixes_sound = True
+
     def _media_format(self) -> QMediaFormat:
         """MPEG4/H264, explicitly -- not left to default-construct.
 
@@ -164,7 +170,7 @@ class WindowsRecorderBackend(RecordingBackend):
             media_format.setAudioCodec(QMediaFormat.AudioCodec.AAC)
         return media_format
 
-    def _build_audio(self) -> Audio:
+    def _build_audio(self, path: str) -> Audio:
         """What `audio_source` is recorded from.
 
         Raises rather than quietly recording without sound: the bar greys a
@@ -176,6 +182,8 @@ class WindowsRecorderBackend(RecordingBackend):
             return Audio()
         if self.audio_source == AUDIO_SYSTEM:
             return Audio(system=self._system_sound_factory())
+        if self.audio_source == AUDIO_BOTH:
+            return self._both_sounds(path)
         if self.audio_source != AUDIO_MIC:
             raise RuntimeError(
                 f"qt-native: cannot record {self.audio_source!r} audio on Windows"
@@ -187,19 +195,32 @@ class WindowsRecorderBackend(RecordingBackend):
             raise RuntimeError("qt-native: " + tr("no microphone to record from"))
         return Audio(microphone=audio_input)
 
+    def _both_sounds(self, path: str) -> Audio:
+        """The microphone heard beside the computer rather than handed to
+        the recorder, which takes one sound: `SystemSound` mixes the two."""
+        microphone = self.options.microphone
+        return Audio(system=self._system_sound_factory(
+            open_microphone=lambda: platform.current.open_microphone(microphone),
+            apart=self._apart.beside(path),
+        ))
+
     def start(self, rect: QRectF | None, path: str) -> str:
         """Returns `path` unchanged: unlike GNOME, `QMediaRecorder` writes
         exactly the file it is handed, so there is nothing to correct.
         """
         self._errors.clear()
-        pipeline = self._build_pipeline(rect, path)
-        pipeline.start()
+        try:
+            pipeline = self._build_pipeline(rect, path)
+            pipeline.start()
+        except Exception:
+            self._apart.drop()
+            raise
         self._pipeline = pipeline
         self._path = path
         return path
 
     def _build_pipeline(self, rect: QRectF | None, path: str) -> Pipeline:
-        audio = self._build_audio()
+        audio = self._build_audio(path)
         self._system_sound = audio.system
         destination = Destination(path, self._media_format())
         if rect is None:
@@ -211,7 +232,10 @@ class WindowsRecorderBackend(RecordingBackend):
         )
 
     def take_warning(self) -> str | None:
-        return None if self._system_sound is None else self._system_sound.take_warning()
+        warning = self._apart.take_warning()
+        if warning is not None or self._system_sound is None:
+            return warning
+        return self._system_sound.take_warning()
 
     def pause(self) -> bool:
         """Pause the recording in progress and report whether it actually
@@ -240,12 +264,15 @@ class WindowsRecorderBackend(RecordingBackend):
         written. Whatever else is wrong, a recording that failed must not
         end quietly.
         """
+        path = self._path
         self._tear_down(keep_file=True)
 
         if self._errors:
             failure = self._errors[0]
             self._errors = []
+            self._apart.drop()
             raise RuntimeError(f"qt-native: {failure}")
+        self._apart.put_in(path, self._system_sound)
 
     def discard(self) -> None:
         """End the recording to throw it away.
@@ -261,6 +288,7 @@ class WindowsRecorderBackend(RecordingBackend):
         """
         stopped = self._tear_down(keep_file=False)
         self._errors = []
+        self._apart.drop()
         if not stopped:
             raise RuntimeError(
                 "qt-native: the recorder still has the file open, so it "

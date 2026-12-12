@@ -39,7 +39,8 @@ class Destination:
 
 @dataclass(frozen=True)
 class Audio:
-    """What a recording's sound comes from: one of these, or neither."""
+    """What a recording's sound comes from: one of these, or neither. With
+    both sounds it is `system`, which mixes the microphone in itself."""
 
     microphone: Any = None
     system: SystemSound | None = None

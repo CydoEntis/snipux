@@ -6,13 +6,16 @@ import os
 import re
 import subprocess
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from snipux import ffmpeg
 from snipux.i18n import tr
 
+from .. import lost_sound
 from ..backend import RecordingPartsError
+from ..options import AUDIO_MIC, AUDIO_SYSTEM
+from .mux import sound_arguments
 from .pulse_audio import PulseAudioCapture
 
 # `ffmpeg -i`'s own report of a file's length, read without ffprobe, which
@@ -23,26 +26,30 @@ _DURATION = re.compile(r"Duration: (\d+):(\d+):(\d+(?:\.\d+)?)")
 @dataclass
 class Piece:
     """One stretch of a GNOME recording between a start or resume and the
-    next pause or stop: Shell's video file, when it began, and its sound."""
+    next pause or stop: Shell's video file, when it began, and its sound --
+    a capture for each source recorded, the computer's sound first."""
 
     video: str
     started_at: float
-    audio: PulseAudioCapture | None = None
+    sounds: list[PulseAudioCapture] = field(default_factory=list)
 
     @property
-    def has_sound(self) -> bool:
-        return (
-            self.audio is not None
-            and self.audio.started_at() is not None
-            and _written(self.audio.path)
-        )
+    def heard(self) -> list[PulseAudioCapture]:
+        """The captures that wrote sound and said when it began."""
+        return [
+            sound for sound in self.sounds
+            if sound.started_at() is not None and _written(sound.path)
+        ]
+
+    def heard_of(self, source: str) -> PulseAudioCapture | None:
+        return next((sound for sound in self.heard if sound.source == source), None)
 
 
 def parts_error(message: str, pieces: list[Piece]) -> RecordingPartsError:
     return RecordingPartsError(
         message,
         [piece.video for piece in pieces],
-        [piece.audio.path for piece in pieces if piece.audio is not None],
+        [sound.path for piece in pieces for sound in piece.sounds],
     )
 
 
@@ -61,7 +68,12 @@ class PieceJoin:
 
     def __init__(self, pieces: list[Piece], *, run, warn: Callable[[str], None]):
         self._pieces = pieces
-        self._sounding = [piece for piece in pieces if piece.has_sound]
+        # The sources any piece has sound of: the file has one track for
+        # one, and three for two (`mux.sound_arguments`).
+        self._sources = [
+            source for source in (AUDIO_SYSTEM, AUDIO_MIC)
+            if any(piece.heard_of(source) for piece in pieces)
+        ]
         self._run = run
         self._warn = warn
         self._binary = ""
@@ -107,29 +119,28 @@ class PieceJoin:
             if length is None:
                 raise RuntimeError(f"could not read the length of {piece.video}")
             expected += length
-            parts.append(self._with_sound(piece, length) if self._sounding else piece.video)
+            parts.append(self._with_sound(piece, length) if self._sources else piece.video)
         return expected, parts
 
     def _with_sound(self, piece: Piece, length: float) -> str:
         muxed = f"{piece.video}.av.webm"
         self._made.append(muxed)
-        if piece in self._sounding:
-            arguments = _mux_arguments(piece, piece.audio.started_at(), length, muxed)
-        else:
-            arguments = _silence_arguments(piece, length, muxed)
-        self._ffmpeg(arguments)
+        captures = [piece.heard_of(source) for source in self._sources]
+        self._ffmpeg(sound_arguments(piece.video, piece.started_at, captures, length, muxed))
         return muxed
 
     def _warn_of_missing_sound(self) -> None:
-        if all(piece.audio is None for piece in self._pieces):
+        asked = [sound.source for piece in self._pieces for sound in piece.sounds]
+        heard = [sound.source for piece in self._pieces for sound in piece.heard]
+        if len(heard) == len(asked):
             return
-        if len(self._sounding) == len(self._pieces):
-            return
-        self._warn(
-            tr("The sound could not be recorded, so the recording is silent.")
-            if not self._sounding else
-            tr("The sound of part of this recording could not be recorded.")
-        )
+        lost = [source for source in dict.fromkeys(asked) if source not in heard]
+        if not heard:
+            self._warn(tr("The sound could not be recorded, so the recording is silent."))
+        elif lost:
+            self._warn(lost_sound.none_of(lost[0]))
+        else:
+            self._warn(tr("The sound of part of this recording could not be recorded."))
 
     def _concatenated(self, parts: list[str]) -> str:
         final = self._pieces[0].video
@@ -139,9 +150,11 @@ class PieceJoin:
         Path(listing).write_text(
             "".join(f"file '{_concat_quoted(part)}'\n" for part in parts)
         )
-        self._ffmpeg(
-            ["-f", "concat", "-safe", "0", "-i", listing, "-c", "copy", joined]
-        )
+        # Every stream: left to choose, ffmpeg keeps one sound of three.
+        self._ffmpeg([
+            "-f", "concat", "-safe", "0", "-i", listing,
+            "-map", "0", "-c", "copy", joined,
+        ])
         return joined
 
     def _check_length(self, joined: str, expected: float) -> None:
@@ -166,10 +179,9 @@ class PieceJoin:
                 Path(piece.video).unlink(missing_ok=True)
             # Sound that could not be lined up is not in the result, so it is
             # left for the next launch to recover.
-            if piece.audio is not None and (
-                piece in self._sounding or not _written(piece.audio.path)
-            ):
-                Path(piece.audio.path).unlink(missing_ok=True)
+            for sound in piece.sounds:
+                if sound in piece.heard or not _written(sound.path):
+                    Path(sound.path).unlink(missing_ok=True)
 
     def _ffmpeg(self, arguments: list[str]) -> None:
         result = self._run(
@@ -197,36 +209,6 @@ def _written(path: str) -> bool:
         return Path(path).stat().st_size > 0
     except OSError:
         return False
-
-
-def _silence_arguments(piece: Piece, length: float, output: str) -> list[str]:
-    """The video as it is, with silence for its sound. The join copies
-    streams, and takes which ones there are from the first piece: one
-    piece without a track among others that have one lost the sound of
-    all of them, or the join."""
-    return [
-        "-i", piece.video, "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo",
-        "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
-        "-c:a", "libopus", "-b:a", "128k", "-t", f"{length:.3f}", output,
-    ]
-
-
-def _mux_arguments(
-    piece: Piece, audio_start: float, length: float, output: str
-) -> list[str]:
-    """The video as it is, with its sound lined up: trimmed by however
-    long it ran before the video started, or delayed by however long it
-    started after, and cut at the video's own `length` -- the sound
-    stops after the video does.
-    """
-    lead = piece.started_at - audio_start
-    audio_input = (
-        ["-ss", f"{lead:.3f}"] if lead >= 0 else ["-itsoffset", f"{-lead:.3f}"]
-    )
-    return [
-        "-i", piece.video, *audio_input, "-i", piece.audio.path,
-        "-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-t", f"{length:.3f}", output,
-    ]
 
 
 def _concat_quoted(path: str) -> str:

@@ -13,9 +13,18 @@ from snipux.i18n import tr
 from snipux.platform import packages
 
 from ..backend import RecordingBackend
+from ..options import AUDIO_BOTH, AUDIO_MIC, AUDIO_SYSTEM
 from .pieces import Piece, PieceJoin, parts_error
 from .pulse_audio import PulseAudioCapture
 from .shell import ShellScreencast
+
+# What is captured beside the picture for each choice, in the order a
+# recording with both has them as tracks (`player.tracks.SPLIT_LAYOUT`).
+_SOURCES = {
+    AUDIO_SYSTEM: (AUDIO_SYSTEM,),
+    AUDIO_MIC: (AUDIO_MIC,),
+    AUDIO_BOTH: (AUDIO_SYSTEM, AUDIO_MIC),
+}
 
 # How long Shell is waited for; shell.py says why there is a limit at all.
 _STOP_TIMEOUT_S = 15.0
@@ -34,9 +43,13 @@ class GnomeScreencastBackend(RecordingBackend):
     paused recording is **pieces**: pause stops Shell's screencast, resume
     starts another with the same area, and stop joins them into the file
     the first one wrote. Sound is recorded beside each piece and joined to
-    it the same way. A recording never paused and silent is one file,
-    untouched by ffmpeg, exactly as before.
+    it the same way -- with both sources, a capture of each, mixed at the
+    join into the first of three tracks. A recording never paused and
+    silent is one file, untouched by ffmpeg, exactly as before.
     """
+
+    # Two captures beside each piece, and the join mixes them.
+    mixes_sound = True
 
     def __init__(self, *, popen=subprocess.Popen, run=subprocess.run, clock=time.time):
         self._shell = ShellScreencast()
@@ -126,13 +139,13 @@ class GnomeScreencastBackend(RecordingBackend):
         trimmed off at the join, where sound that began after the video
         would leave a silent gap at the front.
         """
-        audio = self._start_audio(path)
+        sounds = self._start_sounds(path)
         try:
             written = self._shell.start(self._rect, path, self.options)
         except Exception:
-            self._drop_audio(audio)
+            self._drop_sounds(sounds)
             raise
-        self._pieces.append(Piece(written, self._clock(), audio))
+        self._pieces.append(Piece(written, self._clock(), sounds))
         return written
 
     def is_running(self) -> bool:
@@ -141,7 +154,7 @@ class GnomeScreencastBackend(RecordingBackend):
 
     def take_warning(self) -> str | None:
         piece = self._pieces[-1] if self._pieces else None
-        if piece is not None and piece.audio is not None and piece.audio.ended_early:
+        if piece is not None and any(sound.ended_early for sound in piece.sounds):
             self._warn_of_sound(
                 tr("The sound stopped being recorded. The video is still being recorded.")
             )
@@ -153,9 +166,12 @@ class GnomeScreencastBackend(RecordingBackend):
             self._warned_of_sound = True
             self._warning = warning
 
-    def _start_audio(self, path: str) -> PulseAudioCapture | None:
-        if self.audio_source not in PulseAudioCapture.DEVICES:
-            return None
+    def _start_sounds(self, path: str) -> list[PulseAudioCapture]:
+        """A capture of each source asked for, the computer's sound first;
+        one that will not start costs only itself."""
+        sources = _SOURCES.get(self.audio_source, ())
+        if not sources:
+            return []
         capabilities = ffmpeg.probe()
         if capabilities is None or not capabilities.records_sound:
             # The bar greys a source this cannot record, and the controller
@@ -163,27 +179,31 @@ class GnomeScreencastBackend(RecordingBackend):
             # so this is ffmpeg gone mid-session: a silent recording beats
             # none at all.
             self._warn_of_sound(tr("The sound cannot be recorded: ffmpeg is missing."))
-            return None
-        audio = PulseAudioCapture(
-            capabilities.binary,
-            self.audio_source,
-            f"{path}.audio{len(self._pieces) + 1}.mka",
-            popen=self._popen,
-            clock=self._clock,
-            microphone=self.options.microphone,
-        )
-        try:
-            audio.start()
-        except OSError as exc:
-            self._warn_of_sound(tr("The sound cannot be recorded: {problem}.", problem=exc))
-            return None
-        return audio
+            return []
+        started = []
+        for source in sources:
+            name = "" if len(sources) == 1 else f".{source}"
+            sound = PulseAudioCapture(
+                capabilities.binary,
+                source,
+                f"{path}.audio{len(self._pieces) + 1}{name}.mka",
+                popen=self._popen,
+                clock=self._clock,
+                microphone=self.options.microphone,
+            )
+            try:
+                sound.start()
+            except OSError as exc:
+                self._warn_of_sound(tr("The sound cannot be recorded: {problem}.", problem=exc))
+                continue
+            started.append(sound)
+        return started
 
     @staticmethod
-    def _drop_audio(audio: PulseAudioCapture | None) -> None:
-        if audio is not None:
-            audio.stop()
-            Path(audio.path).unlink(missing_ok=True)
+    def _drop_sounds(sounds: list[PulseAudioCapture]) -> None:
+        for sound in sounds:
+            sound.stop()
+            Path(sound.path).unlink(missing_ok=True)
 
     def stop(self) -> None:
         """End the recording, and join its pieces and sound into the file
@@ -205,7 +225,7 @@ class GnomeScreencastBackend(RecordingBackend):
             pieces, self._pieces = self._pieces, []
             raise parts_error(str(exc), pieces) from exc
         pieces, self._pieces = self._pieces, []
-        if len(pieces) == 1 and pieces[0].audio is None:
+        if len(pieces) == 1 and not pieces[0].sounds:
             return
         PieceJoin(pieces, run=self._run, warn=self._warn_of_sound).write()
 
@@ -235,8 +255,8 @@ class GnomeScreencastBackend(RecordingBackend):
             pieces, self._pieces = self._pieces, []
             for piece in pieces:
                 Path(piece.video).unlink(missing_ok=True)
-                if piece.audio is not None:
-                    Path(piece.audio.path).unlink(missing_ok=True)
+                for sound in piece.sounds:
+                    Path(sound.path).unlink(missing_ok=True)
 
     def _stop_piece(self, timeout: float = _STOP_TIMEOUT_S) -> None:
         """End the piece in progress, then its sound: it stops after the
@@ -244,5 +264,6 @@ class GnomeScreencastBackend(RecordingBackend):
         try:
             self._shell.stop(timeout)
         finally:
-            if self._pieces and self._pieces[-1].audio is not None:
-                self._pieces[-1].audio.stop()
+            if self._pieces:
+                for sound in self._pieces[-1].sounds:
+                    sound.stop()

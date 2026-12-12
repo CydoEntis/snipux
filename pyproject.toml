@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "snipux"
-version = "1.13.1"
+version = "1.14.0"
 description = "Snip, annotate and record your screen -- a Snipping Tool workalike for Linux and Windows."
 readme = "README.md"
 requires-python = ">=3.10"
@@ -110,6 +110,9 @@ snipuxw = "snipux.handoff:gui"
 # `-q` included -- SNX-84: a platform gap that only shows up with an extra
 # flag someone has to remember reads as full coverage.
 addopts = "-ra"
+# A test that hangs prints every thread's stack after this many seconds,
+# rather than holding a CI job silently until it is cancelled.
+faulthandler_timeout = 300
 
 [tool.setuptools.packages.find]
 # An explicit list ("snipux") silently drops subpackages added later --
