@@ -120,11 +120,10 @@ class TestChromeStaysOnTheSelectionsMonitor:
     def test_the_style_popup_stays_on_the_selections_monitor(self):
         overlay = self._overlay(QRect(300, 950, 600, 250))
         overlay.bar.select_tool("arrow")
-        overlay.tools.toggle_style()
 
-        popup = overlay.tools.popup.geometry()
+        popup = overlay.tool_options.panel.geometry()
 
-        assert overlay.tools.popup.isVisible()
+        assert overlay.tool_options.panel.isVisible()
         assert self._on_a_monitor(popup), f"popup at {popup} is on no monitor"
 
     def _drag(self, overlay, start: QPoint, end: QPoint) -> None:
@@ -357,10 +356,9 @@ class TestControlsLandOnTheCapturesMonitor:
         assert monitor.contains(capture), f"captured {capture}, not on {monitor}"
         # Each of these is placed by its own code path.
         overlay.bar.select_tool("pen")
-        overlay.tools.toggle_style()
         overlay.notices.say("save", "Saved")
         names = [name for name, _rect in self._chrome_on_screen(overlay)]
-        assert {"AnnotateRail", "StylePopup", "OverlayToast"} <= set(names), names
+        assert {"AnnotateRail", "ToolPopup", "OverlayToast"} <= set(names), names
         assert self._off(overlay, monitor, bar_on) == []
         # A family strip is placed by a path of its own too, and closes the
         # style popup as it opens -- one menu at a time -- so it is

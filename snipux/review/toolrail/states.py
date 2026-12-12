@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from ... import markedit, shapes
 from ...i18n import tr
+from ...popovers.options import Action, PopupState
 from . import sizes, spec
-from .state import Action, PopupState
 from .styles import EditorStyles
 
 
@@ -24,9 +24,9 @@ def tool_state(tool: str | None, styles: EditorStyles, *, has_marks: bool) -> Po
         mode, mode_value = "text", "label" if style.box else "plain"
     return PopupState(
         tool=tool,
-        shape=tool if tool in spec.SHAPES else None,
-        fill=style.fill,
-        both_heads=style.both_heads,
+        shapes=spec.SHAPES if tool in spec.SHAPES else (),
+        fill=style.fill if tool in ("rect", "ellipse") else None,
+        both_heads=style.both_heads if tool == "arrow" else None,
         mode=mode,
         mode_value=mode_value,
         colour=style.colour if tool in spec.COLOURED else None,

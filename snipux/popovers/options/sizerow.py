@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSlider, QWidget
 from ...winchrome import ui_font
 from . import panel
 from .preview import Preview
-from .spec import Size
+from .state import Size
 
 _SLIDER_CSS = (
     "QSlider { background: transparent; }"
@@ -68,4 +68,4 @@ class SizeRow(QWidget):
         self.slider.setToolTip(f"{size.label}  [ ]")
         self.slider.setAccessibleName(size.label)
         self.readout.setText(f"{value}%" if size.kind == "dim" else f"{value}px")
-        self.preview.show_size(size.kind, value, colour)
+        self.preview.show_size(size.kind, value * size.drawn, colour)

@@ -105,7 +105,7 @@ class TestThePopup:
         window._on_tool_requested(tool, False)
 
         state = window.styling.popover.state
-        assert (state.shape is not None) == shape
+        assert bool(state.shapes) == shape
         assert state.mode == mode
         assert (state.colour is not None) == colour
         assert (state.size and state.size.label) == size

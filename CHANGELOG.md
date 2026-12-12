@@ -5,6 +5,16 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- **A tool's options are always beside the snipping bar.** Pick a drawing
+  tool and its colour, size (with a preview) and, for shapes, the fill and
+  solid, dashed or dotted line sit right under the bar, pointing at the tool,
+  and stay there while you draw. They show for a rectangle or an arrow picked
+  from its row too, next to that row rather than in place of it. Blur has
+  Blur or Pixelate and a strength slider. Click the tool again, or press
+  **C**, to put them away. They are the same options the image editor has.
+
 ## 1.15.0 — 2026-12-12
 
 ### Added

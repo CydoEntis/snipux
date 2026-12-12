@@ -260,7 +260,6 @@ class TestTheOverlaysChrome:
         before = frame.image.copy()
         selection = QRect(300, 100, 250, 150)
         overlay.set_selection(selection)
-        overlay.tools.toggle_style()
 
         exported = overlay.delivery.rendered_image()
 

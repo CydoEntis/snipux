@@ -1,4 +1,4 @@
-"""The overlay's annotate rail, its menus and its style popup.
+"""The overlay's annotate rail, its menus, and what its options panel shows.
 
 Views only: `overlay.barhost`, `overlay.barmenus` and `overlay.tools` wire
 them to the snip.
@@ -6,8 +6,8 @@ them to the snip.
 
 from .menus import FamilyStrip, FinishMenu, MarkerStrip, MoreMenu
 from .rail import AnnotateRail
+from .options import PALETTE, options_for
 from .rows import rows_for
-from .stylepopup import StylePopup
 from .tools import MENU_SLOTS
 
 __all__ = [
@@ -17,6 +17,7 @@ __all__ = [
     "MENU_SLOTS",
     "MarkerStrip",
     "MoreMenu",
-    "StylePopup",
+    "PALETTE",
+    "options_for",
     "rows_for",
 ]

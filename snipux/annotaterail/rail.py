@@ -125,6 +125,13 @@ class AnnotateRail(DraggableChrome):
         """The tool `slot` arms: itself, or its family's last used."""
         return self._shown.get(slot, slot)
 
+    def button_for_tool(self, tool: str | None) -> RailButton | None:
+        """The button that arms `tool` as things stand, if one does."""
+        for slot, button in self._tool_buttons.items():
+            if self.slot_tool(slot) == tool:
+                return button
+        return None
+
     def pick_slot(self, slot: str) -> None:
         tool = self.slot_tool(slot)
         self.toolPicked.emit(tool)

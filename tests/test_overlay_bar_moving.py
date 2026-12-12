@@ -552,16 +552,18 @@ class TestTheBarWithNoRoomAnywhere:
 
         assert menu.isHidden()
 
-    def test_a_drag_closes_the_style_popup(self, monkeypatch):
+    def test_a_drag_takes_the_tools_options_along(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
         overlay.bar.select_tool("pen")
-        overlay.tools.toggle_style()
-        assert overlay.tools.popup.isVisible()
+        panel = overlay.tool_options.panel
+        assert panel.isVisible()
 
         _drag_bar(overlay.bar, QPointF(0, -400))
 
-        assert not overlay.popups.is_open
-        assert not tray_open(overlay)
+        rail = overlay.bar.geometry()
+        assert tray_open(overlay)
+        assert rail.left() <= panel.x() < rail.right()
+        assert panel.geometry().bottom() < rail.top() or panel.y() > rail.bottom()
 
     def test_a_press_that_goes_nowhere_leaves_a_menu_open(self, monkeypatch):
         overlay = self._whole(self._overlay(monkeypatch))
@@ -658,9 +660,8 @@ class TestADraggedBarClearsTheDock:
         assert bounds.contains(QRectF(overlay.menus.families["redact"].geometry()))
 
         overlay.bar.select_tool("pen")
-        overlay.tools.toggle_style()
-        assert overlay.tools.popup.isVisible()
-        assert bounds.contains(QRectF(overlay.tools.popup.geometry()))
+        assert overlay.tool_options.panel.isVisible()
+        assert bounds.contains(QRectF(overlay.tool_options.panel.geometry()))
 
 
 class TestTheBarWithNoRoomBesideTheSelection:
@@ -824,8 +825,7 @@ class TestTheBarWithNoRoomBesideTheSelection:
             overlay.menus.toggle_family(family)
             assert_inside(f"{family} menu", overlay.menus.families[family])
         overlay.bar.select_tool("pen")
-        overlay.tools.toggle_style()
-        assert_inside("style popup", overlay.tools.popup)
+        assert_inside("style popup", overlay.tool_options.panel)
         overlay.watermark.toggle_menu()
         assert_inside("watermark menu", overlay.watermark.menu)
 
@@ -1022,7 +1022,6 @@ class TestTheBarWithNoRoomBesideTheSelection:
         overlay = self._overlay(monkeypatch)
         self._take_whole(overlay, ABOVE_MAIN)
         overlay.bar.select_tool("pen")
-        overlay.tools.toggle_style()
         untouched = QImage(2560, 1440, QImage.Format.Format_RGB32)
         untouched.fill(BASE_COLOR)
 
