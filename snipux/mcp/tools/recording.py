@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..toolbox import Tool, ToolError, text_content
 from . import arguments as read
 from .machine import Machine
+from .recent import SHOWN_WITH_OPEN_IN_EDITOR
 from .recorder import AUDIO_CHOICES, Recorder
 from .targets import TARGET_PROPERTIES, chosen_area
 
@@ -29,7 +30,7 @@ _WHERE = (
 
 _FILE = (
     "The file goes where Snipux saves recordings, as an .mp4, or whatever this "
-    "system's recorder writes."
+    f"system's recorder writes. {SHOWN_WITH_OPEN_IN_EDITOR}"
 )
 
 
@@ -61,7 +62,7 @@ def recording_tools(machine: Machine, recorder: Recorder) -> list[Tool]:
         Tool(
             "stop_recording",
             "Stop the recording start_recording began, and reply with the path of "
-            "the video file and how long it is.",
+            f"the video file and how long it is. {SHOWN_WITH_OPEN_IN_EDITOR}",
             {"type": "object", "properties": {}, "additionalProperties": False},
             lambda arguments: [text_content(recorder.stop())],
         ),

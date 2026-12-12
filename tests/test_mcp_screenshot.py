@@ -30,7 +30,7 @@ class TestTheList:
         assert names == [
             "list_screens", "list_windows", "take_screenshot", "beautify_image",
             "annotate_image", "read_text", "start_recording", "stop_recording",
-            "record_screen",
+            "record_screen", "open_in_editor",
         ]
 
     def test_every_screen_position_says_which_space_it_is_in(self):

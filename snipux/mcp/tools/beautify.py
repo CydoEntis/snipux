@@ -12,6 +12,7 @@ from snipux.backdrop import GROUNDS, MOST_PADDING, MOST_ROUNDING, Backdrop, put_
 from ..toolbox import Tool, ToolError, text_content
 from . import arguments as read
 from . import pictures
+from .recent import SHOWN_WITH_OPEN_IN_EDITOR
 
 BACKDROP_PROPERTIES = {
     "background": {
@@ -92,7 +93,8 @@ BEAUTIFY_TOOL = Tool(
     "beautify_image",
     "Put a picture on a background to share it: room round it, rounded corners and "
     f"a shadow, the way Snipux's editor does. {_DEFAULTS_NOTE} Writes a new PNG "
-    "beside the original unless save_path says where, and shows it.",
+    "beside the original unless save_path says where, and shows it. "
+    f"{SHOWN_WITH_OPEN_IN_EDITOR}",
     {
         "type": "object",
         "properties": {

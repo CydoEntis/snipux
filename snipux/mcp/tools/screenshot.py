@@ -13,6 +13,7 @@ from . import pictures
 from .beautify import BEAUTIFY_PROPERTY, backdrop_for, backdrop_words
 from .machine import Machine
 from .notes import tell
+from .recent import SHOWN_WITH_OPEN_IN_EDITOR
 from .targets import TARGET_PROPERTIES, Area, chosen_area, describe
 
 
@@ -61,7 +62,8 @@ def screenshot_tool(machine: Machine) -> Tool:
         "logical pixels in virtual-desktop coordinates; the picture is in the "
         "screen's physical pixels, so on a scaled screen it is larger than the "
         "region by the screen's scale. Saved where Snipux saves snips unless "
-        "save_path says where. Replies with the picture and where it was saved.",
+        "save_path says where. Replies with the picture and where it was saved. "
+        f"{SHOWN_WITH_OPEN_IN_EDITOR}",
         {
             "type": "object",
             "properties": {

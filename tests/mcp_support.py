@@ -14,7 +14,7 @@ from PySide6.QtWidgets import QApplication
 
 from snipux.capture import BackendRegistry, CaptureBackend, Frame
 from snipux.capture import screens as capture_screens
-from snipux.mcp.tools import Machine, build_toolbox
+from snipux.mcp.tools import EditorDoor, Machine, build_toolbox
 from snipux.recording import RecorderRegistry, RecordingBackend
 
 
@@ -170,8 +170,16 @@ def call(toolbox, name: str, **arguments) -> dict:
     return toolbox.call(name, arguments)
 
 
-def tools(**fakes):
-    return build_toolbox(machine(**fakes))
+def _never(*_arguments):
+    raise AssertionError("a test reached a real Snipux")
+
+
+# Neither a running Snipux nor a new one, unless a test brings its own door.
+NO_DOOR = EditorDoor(send=_never, find_launcher=_never, start=_never)
+
+
+def tools(door=NO_DOOR, **fakes):
+    return build_toolbox(machine(**fakes), door)
 
 
 def picture_in(result: dict) -> QImage:

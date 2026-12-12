@@ -12,6 +12,7 @@ from . import pictures
 from .marks import (
     DASHES, DEFAULT_COLOUR, FILLS, HIGHLIGHT_COLOUR, MARK_TYPES, STRENGTH, build_marks,
 )
+from .recent import SHOWN_WITH_OPEN_IN_EDITOR
 
 
 def annotate_image(arguments: dict) -> list[dict]:
@@ -94,7 +95,8 @@ ANNOTATE_TOOL = Tool(
     "the picture's own pixels, from its top-left corner: for a screenshot from "
     "take_screenshot, the size it says it saved, not the scaled-down copy shown. "
     "Marks are drawn in the order given. Writes a new PNG beside the original "
-    "unless save_path says where, and shows it.",
+    "unless save_path says where, and shows it. "
+    f"{SHOWN_WITH_OPEN_IN_EDITOR}",
     {
         "type": "object",
         "properties": {

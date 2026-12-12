@@ -74,7 +74,7 @@ class TestConversation:
 
         assert [reply["id"] for reply in replies] == [1, 2, 3]
         assert replies[0]["result"]["serverInfo"]["name"] == "snipux"
-        assert len(replies[1]["result"]["tools"]) == 9
+        assert len(replies[1]["result"]["tools"]) == 10
 
     def test_a_line_that_is_not_json_is_answered_with_a_parse_error(self):
         replies = converse(tools(), b"{oops\n", _request(2, "ping"))
