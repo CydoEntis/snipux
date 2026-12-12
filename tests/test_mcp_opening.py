@@ -109,7 +109,7 @@ class TestStartingSnipux:
             setup_desktop, "find_console_script", lambda name="snipux": found[name]
         )
 
-        assert opening.launcher() == (["/opt/snipux/snipuxw"], Path("/opt/snipux"))
+        assert opening.launcher() == ([str(found["snipuxw"])], found["snipuxw"].parent)
 
     def test_from_a_checkout_it_is_this_python_running_the_package(self, monkeypatch):
         monkeypatch.setattr(setup_desktop, "find_console_script", lambda name="snipux": None)
