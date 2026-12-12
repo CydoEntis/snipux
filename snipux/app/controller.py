@@ -38,7 +38,7 @@ from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.app.steps.flow import StepsFlow
 from snipux.app.tools import Measuring, ScreenDrawing, TextCopy, ToolScreen
 from snipux.app.tour import Tour
-from snipux.app.transport import Transport
+from snipux.app.transport import SnipReply, Transport
 from snipux.app.tray.clicks import TrayClicks
 from snipux.app.tray.icon import TrayIcon
 from snipux.app.tray.menu import TrayMenu
@@ -49,6 +49,7 @@ from snipux.app.updating.install import UpdateInstaller
 from snipux.app.updating.restart import UpdateRestart
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry, GeometryProvider
+from snipux.history import Action
 from snipux.i18n import tr
 from snipux.recording import RecorderRegistry
 from snipux.resultcard import ResultCards
@@ -121,7 +122,7 @@ class AppController:
         self.saves_menu = RecentSavesMenu(self.menu, self.saves, self.copies_menu)
 
     def _build_shown_recents(self) -> None:
-        actions = EntryActions(
+        self.entry_actions = actions = EntryActions(
             self.copies, self.saves, self.editors, self.pins, self.notices
         )
         self.history = ShownRecents(self.tray, self.copies, self.saves, actions)
@@ -230,6 +231,8 @@ class AppController:
             self.quit,
             self.start_recording_capture,
             self.use_tool,
+            self.copy_path,
+            self.ask_for_snip,
         )
 
     # -- what a later launch asks for --
@@ -288,6 +291,24 @@ class AppController:
         if not self._is_snipping():
             self._close_tools()
             self.history.toggle()
+
+    def copy_path(self, path: Path) -> None:
+        """`snipux mcp`'s copy_to_clipboard: as Recents copies a saved file,
+        a picture as its pixels and a recording as the file. Here, not in
+        that process, because a clipboard on Linux dies with its owner."""
+        self.entry_actions.do(Action.COPY, path)
+
+    def ask_for_snip(self, asked_for: str, reply: SnipReply) -> None:
+        """`snipux mcp`'s ask_user_to_snip: a snip like any other, whose
+        picture also goes back to the AI tool that asked for it."""
+        if self._is_filming():
+            reply.failed(
+                "The user is recording the screen or taking a scrolling screenshot "
+                "with Snipux. Try again once they have finished."
+            )
+            return
+        self.captured.asked.wait(reply)
+        self._snip(asked_for=asked_for)
 
     def _close_tools(self) -> None:
         self.tool_screen.close()

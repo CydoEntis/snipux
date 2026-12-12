@@ -105,9 +105,22 @@ ROUTED_OPEN_PREFIX = b"P"
 # then history and quit, added. One from before them ignores those without a word, and an upgrade leaves
 # exactly that resident running -- the ack is how a launcher can tell.
 ACK = b"K"
+# What `snipux mcp` asks of the resident, which has the clipboard and the
+# overlay: a path to copy, and a snip for the user to take, behind the words
+# the AI tool asked it with. Nothing in this module sends either.
+COPY_REQUEST_PREFIX = b"C"
+ASK_REQUEST_PREFIX = b"A"
+# How the resident answers an ask, after its ack and once the snip is over:
+# the path of the picture taken, the user having closed the overlay without
+# one, or why it could not be taken, in a sentence -- each ended by a NUL,
+# which neither a path nor a sentence holds.
+ASK_TAKEN = b"F"
+ASK_CANCELLED = b"N"
+ASK_FAILED = b"E"
+ASK_END = b"\0"
 ACKED_REQUESTS = (
     *EDITOR_REQUESTS.values(), ROUTED_OPEN_PREFIX, HISTORY_REQUEST, QUIT_REQUEST,
-    *TOOL_REQUESTS.values(),
+    *TOOL_REQUESTS.values(), COPY_REQUEST_PREFIX, ASK_REQUEST_PREFIX,
 )
 
 # The two from when there were two editors stay, for the shortcuts and file

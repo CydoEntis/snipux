@@ -120,6 +120,27 @@ class HintHUD(BarChrome):
         painter.end()
 
 
+class AskedHUD(HintHUD):
+    """The hint bar's place, holding what an AI tool asked the user to show it
+    (`snipux mcp`'s ask_user_to_snip): its words as they were sent, in the
+    white a key name has, after a few of Snipux's own saying whose they are.
+    """
+
+    def __init__(self, asked_for: str, parent=None):
+        self._asked_for = asked_for
+        super().__init__(parent)
+
+    def _segments(self) -> list[tuple[str, bool]]:
+        return [(f"{tr('Your AI tool asks:')} ", False), (self._asked_for, True)]
+
+    def _segment_label(self, text: str, is_key: bool) -> QLabel:
+        # Words, not a key: the UI's own type, only whiter.
+        label = super()._segment_label(text, False)
+        if is_key:
+            label.setStyleSheet(f"color: {design.color('HUD_KEY').name()};")
+        return label
+
+
 # ---------------------------------------------------------------------------
 # Toast (SNX-45)
 # ---------------------------------------------------------------------------

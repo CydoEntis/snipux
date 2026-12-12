@@ -134,8 +134,10 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Crash log instead of a silent exit
 - [ ] `now` An MCP server, `snipux mcp`, so AI tools can take screenshots,
       record, read text, annotate and beautify, put what it makes on the
-      Recent list and open it in the editor ([MCP.md](MCP.md)). Not yet
-      tried on a real screen with a real AI tool, nor on Windows
+      Recent list and open it in the editor ([MCP.md](MCP.md)); ask the user to
+      snip something to show it, copy to the clipboard, and trim, cut the
+      silence out of and export recordings. Not yet tried on a real screen
+      with a real AI tool, nor on Windows
 - [ ] `dev` Report a problem (tray and Settings): a prefilled GitHub issue opened in
       the browser, crash log only if the user says yes; snipux sends nothing
 - [x] `done` Windows installer, shipped beside the portable exe rather than

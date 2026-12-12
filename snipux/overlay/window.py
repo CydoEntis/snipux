@@ -93,6 +93,7 @@ class OverlayWindow(QWidget):
         on_session_hide: Callable[[OverlayWindow], None] | None = None,
         on_session_restore: Callable[[OverlayWindow, Frame | None], Frame | None] | None = None,
         kind: str = design.tokens.KIND_DEFAULT,
+        asked_for: str = "",
     ):
         super().__init__(parent)
         self.desk = Desk(frame, monitor_geometries)
@@ -116,7 +117,7 @@ class OverlayWindow(QWidget):
         self.scrolling = Scrolling(self, on_scrolling_requested)
         self.webcam = WebcamPhoto(self, on_webcam_requested)
         self._add_parts()
-        self._add_chrome(hints_enabled, kind)
+        self._add_chrome(hints_enabled, kind, asked_for)
         # Last, once every piece of chrome exists to react to it. The bar
         # catches up in `showEvent`: this window is not visible yet.
         self.last_region.preselect()
@@ -140,7 +141,7 @@ class OverlayWindow(QWidget):
         self.chips = Chips(self)
         self.mode_badge = ModeBadge(self)
 
-    def _add_chrome(self, hints_enabled: bool, kind: str) -> None:
+    def _add_chrome(self, hints_enabled: bool, kind: str, asked_for: str) -> None:
         """In this order, which is the order the widgets stack in."""
         # The window itself can take keyboard focus -- the buttons over it
         # cannot (see CloseButton) -- so a label the text tool hides hands
@@ -165,7 +166,7 @@ class OverlayWindow(QWidget):
         self.watermark = Watermarking(self)
         self.choosing.connect_delay()
         self.bar_host.connect()
-        self.notices = Notices(self, hints_enabled)
+        self.notices = Notices(self, hints_enabled, asked_for)
         self.fade = ChromeFade(self)
         self.notices.place()
 

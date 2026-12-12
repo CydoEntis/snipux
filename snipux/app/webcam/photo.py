@@ -33,6 +33,10 @@ class WebcamPhotoFlow:
         self._feed = None
         self._frames = 0
 
+    @property
+    def is_running(self) -> bool:
+        return self._feed is not None
+
     def request(self) -> None:
         if self._feed is not None:
             return
@@ -53,3 +57,4 @@ class WebcamPhotoFlow:
     def _on_failed(self, sentence: str) -> None:
         self._feed = None
         self._notices.say(sentence)
+        self._captured.asked.failed(sentence)

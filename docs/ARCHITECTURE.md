@@ -89,7 +89,13 @@ the desktop once per screenshot and cuts the answer from that frame. What it
 writes goes on the Recent list through `config.add_recent_capture`, the call
 the app's saves make. It never shows a window: `open_in_editor` sends a file to
 the resident with the open request `snipux PATH` sends, or starts snipux
-detached with the path when there is no resident.
+detached with the path when there is no resident. What only the resident can
+do, it asks the resident for over the same socket, starting one when there is
+none: `copy_to_clipboard`, since a clipboard dies with its owner, and
+`ask_user_to_snip`, which is a snip in the resident's own overlay -- still one
+grab, selection on the frozen frame -- answered on the line it was asked on
+(`app/ask_line.py`). The recording tools drive the player's own `Edit`,
+`CuttingSilence` and exporters with no window (`mcp/tools/cutting.py`).
 
 ### Views report, the controller decides
 
