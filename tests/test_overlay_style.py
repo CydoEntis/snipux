@@ -1,4 +1,5 @@
-"""The style dot, its popover and the keys that do the same."""
+"""The style popover, the keys that style the tool in hand, and the tool a
+snip opens on. The overlay's options panel is test_overlay_tool_options.py."""
 
 from unittest.mock import Mock
 
@@ -8,13 +9,11 @@ from PySide6.QtGui import QColor
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QColorDialog, QLineEdit, QWidget
 
-from snipux import output as output_module, setup_desktop
-from snipux.annotaterail.rows import STRENGTHS, WIDTH_RANGE
-from snipux.config.colour import add_recent_colour, load_recent_colours
+from snipux import setup_desktop
+from snipux.annotaterail.rows import WIDTH_RANGE
 from snipux.rail.style import INK_COLOURS
 from snipux.design import tokens
-from snipux.shapes import Ellipse
-from snipux.marks import ToolStyle, ToolStyles, session_styles
+from snipux.marks import ToolStyle, ToolStyles
 from snipux.overlay import OverlayWindow
 from snipux.popovers import StylePopover, _CycleButton, _SwatchButton
 from snipux.toolbar import FloatingBar
@@ -31,17 +30,6 @@ def _close_to(colour: QColor, hex_colour: str, tolerance: int = 10) -> bool:
         abs(a - b) <= tolerance
         for a, b in zip(colour.getRgb()[:3], target.getRgb()[:3])
     )
-
-
-
-def _click_tool(overlay, tool: str) -> None:
-    """A click on the rail's button for `tool`, as the user makes it."""
-    slot = next(s for s in overlay.bar._tool_buttons if overlay.bar.slot_tool(s) == tool)
-    overlay.bar.pick_slot(slot)
-
-
-def _tray_open(overlay) -> bool:
-    return overlay.popups.current is overlay.tools.popup
 
 
 class TestStylePopoverSections:
@@ -513,198 +501,6 @@ class TestStyleShortcuts:
         QTest.keyClick(overlay, Qt.Key.Key_2)
 
         assert overlay.tools.styles.of("pen") == ToolStyles().of("pen")
-
-
-class TestStylePopupOnTheOverlay:
-    """The popup on the rail: where it opens, and that what it sets is what
-    the next mark is drawn with.
-    """
-
-    RECT_INK = INK_COLOURS[2][0]
-
-    def _open(self, tool):
-        overlay = _styled_overlay()
-        overlay.bar.select_tool(tool)
-        _click_tool(overlay, overlay.bar.active_tool)
-        return overlay, overlay.tools.popup
-
-    def _draw(self, overlay):
-        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(450, 250))
-        QTest.mouseMove(overlay, QPoint(600, 330))
-        QTest.mouseRelease(overlay, Qt.MouseButton.LeftButton, pos=QPoint(600, 330))
-        return overlay.ink.marks[-1]
-
-    @pytest.mark.parametrize(
-        "tool,rows",
-        [
-            ("pen", ["colour", "width"]),
-            ("highlighter", ["colour", "width", "snap"]),
-            ("arrow", ["colour", "width", "dash"]),
-            ("rect", ["colour", "width", "fill", "dash"]),
-            ("text", ["colour", "font", "textsize"]),
-            ("blur", ["strength"]),
-            ("stamp", ["colour"]),
-        ],
-    )
-    def test_each_tool_shows_its_own_rows(self, tool, rows):
-        _overlay, popup = self._open(tool)
-
-        assert list(popup.rows) == rows
-
-    def test_it_slides_out_beside_the_rail_and_never_over_it(self):
-        overlay, popup = self._open("rect")
-
-        rail = overlay.bar.geometry()
-        assert not popup.geometry().intersects(rail)
-
-    def test_it_stays_open_across_picks_and_keys(self):
-        overlay, popup = self._open("rect")
-
-        popup.rows["colour"].swatches[self.RECT_INK].click()
-        popup.rows["fill"].options["filled"].click()
-        popup.rows["width"].slider.setValue(12)
-        for key in (Qt.Key.Key_5, Qt.Key.Key_BracketRight, Qt.Key.Key_D):
-            QTest.keyClick(overlay, key)
-
-        assert overlay.popups.current is popup
-        assert _tray_open(overlay)
-
-    def test_what_it_shows_follows_each_key(self):
-        overlay, popup = self._open("pen")
-
-        QTest.keyClick(overlay, Qt.Key.Key_3)
-        QTest.keyClick(overlay, Qt.Key.Key_BracketRight)
-
-        size = overlay.tools.styles.of("pen").size
-        assert popup.rows["colour"].swatches[self.RECT_INK].selected
-        assert popup.rows["width"].slider.value() == size
-        assert popup.rows["width"].value.text() == f"{size}px"
-
-    def test_a_tools_style_survives_a_switch_to_another_and_back(self):
-        overlay, popup = self._open("rect")
-        popup.rows["colour"].swatches[self.RECT_INK].click()
-        popup.rows["width"].slider.setValue(14)
-        rect = overlay.tools.styles.of("rect")
-
-        QTest.keyClick(overlay, Qt.Key.Key_P)
-        QTest.keyClick(overlay, Qt.Key.Key_R)
-
-        assert overlay.tools.styles.of("rect") == rect
-        assert (rect.colour, rect.size) == (self.RECT_INK, 14)
-        assert overlay.markpick.style() == rect
-
-    def test_a_fill_and_line_pick_reach_the_next_mark_drawn(self):
-        overlay, popup = self._open("ellipse")
-        popup.rows["fill"].options["filled"].click()
-        popup.rows["dash"].options["dashed"].click()
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        mark = self._draw(overlay)
-
-        assert isinstance(mark, Ellipse)
-        assert (mark.fill, mark.dash) == ("filled", "dashed")
-        assert mark.colour == QColor(tokens.DEFAULT_STYLE["ellipse"]["color"])
-
-    def test_a_strength_reaches_the_next_redaction(self):
-        overlay, popup = self._open("blur")
-        popup.rows["strength"].options[STRENGTHS[-1]].click()
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert self._draw(overlay).strength == STRENGTHS[-1]
-
-    @pytest.mark.parametrize("key", [Qt.Key.Key_P, Qt.Key.Key_E])
-    def test_a_key_to_another_tool_closes_it(self, key):
-        overlay, _popup = self._open("blur")
-
-        QTest.keyClick(overlay, key)
-
-        assert not overlay.popups.is_open
-        assert not _tray_open(overlay)
-
-    def test_escape_closes_it_before_anything_else(self):
-        overlay, _popup = self._open("pen")
-
-        QTest.keyClick(overlay, Qt.Key.Key_Escape)
-
-        assert not overlay.popups.is_open
-        assert overlay.isVisible()
-
-    def test_it_hides_when_the_selection_is_cleared(self):
-        overlay, popup = self._open("pen")
-
-        overlay.set_selection(None)
-
-        assert not popup.isVisible()
-        assert not _tray_open(overlay)
-
-    def test_it_stays_down_while_the_overlay_itself_is_not_shown(self):
-        frame = make_frame(image_size=(200, 200), logical_size=(200, 200))
-        overlay = OverlayWindow(frame)
-        overlay.set_selection(QRect(50, 50, 50, 50))
-
-        overlay.tools.on_selected("pen")
-        overlay.tools.toggle_style()
-
-        assert overlay.tools.popup.isHidden()
-
-    def test_a_click_on_its_slider_leaves_the_keys_with_the_window(self):
-        overlay, popup = self._open("pen")
-        slider = popup.rows["width"].slider
-
-        QTest.mouseClick(
-            slider, Qt.MouseButton.LeftButton,
-            pos=QPoint(slider.width() - 3, slider.height() // 2),
-        )
-        QTest.keyClick(overlay, Qt.Key.Key_6)
-
-        assert overlay.focusWidget() is not slider
-        assert overlay.tools.styles.of("pen").colour == INK_COLOURS[5][0]
-
-    def test_a_custom_colour_is_used_and_offered_on_the_next_snip(self):
-        overlay, popup = self._open("pen")
-
-        popup.rows["colour"].add_button.click()
-        dialog = overlay.tools.colour_dialog
-        dialog.setCurrentColor(QColor("#123456"))
-        dialog.accept()
-
-        assert overlay.tools.styles.of("pen").colour == "#123456"
-        assert load_recent_colours() == ["#123456"]
-        assert overlay.tools.colour_dialog is None
-        assert overlay.popups.current is popup
-        assert popup.rows["colour"].swatches["#123456"].selected
-
-    def test_only_the_three_newest_custom_colours_are_kept(self):
-        for colour in ("#000001", "#000002", "#000003", "#000002", "#000004"):
-            add_recent_colour(colour)
-
-        assert load_recent_colours() == ["#000004", "#000002", "#000003"]
-
-    def test_the_popups_dropper_picks_and_comes_back(self, monkeypatch):
-        monkeypatch.setattr(output_module, "copy_text_to_clipboard", lambda text: None)
-        overlay, popup = self._open("pen")
-
-        popup.rows["colour"].dropper_button.click()
-        assert overlay.eyedropper.active
-        assert not overlay.popups.is_open
-        QTest.mousePress(overlay, Qt.MouseButton.LeftButton, pos=QPoint(450, 250))
-
-        assert not overlay.eyedropper.active
-        assert overlay.popups.current is popup
-        assert overlay.bar.active_tool == "pen"
-
-    def test_the_style_is_there_on_the_next_snip(self):
-        first = _styled_overlay()
-        first.bar.select_tool("pen")
-        QTest.keyClick(first, Qt.Key.Key_3)
-        first.close()
-
-        second = _styled_overlay()
-        second.bar.select_tool("pen")
-
-        assert second.tools.styles is session_styles
-        assert second.tools.styles.of("pen").colour == self.RECT_INK
-        assert second.markpick.style().colour == self.RECT_INK
 
 
 class TestTheOpeningTool:

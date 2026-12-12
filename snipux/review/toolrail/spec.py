@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-
 from PySide6.QtCore import Qt
 
 from ...design import tokens
 from ...i18n import tr
+from ...popovers.options import Palette, Size
 
 SELECT = tokens.SELECT_TOOL
 EYEDROPPER = "eyedropper"
@@ -29,26 +28,11 @@ MORE_COLOURS = (
     ("#ff9f43", tr("Orange")), ("#a78bfa", tr("Violet")), ("#5ad1e6", tr("Cyan")),
     ("#f472b6", tr("Pink")),
 )
+PALETTE = Palette(MAIN_COLOURS, MORE_COLOURS)
 DEFAULT_COLOUR = MAIN_COLOURS[0][0]
 RECENT_COLOURS = 4
 
 COLOURED = ("pen", "highlighter", *SHAPES, "step", "text", "callout", "stamp")
-
-
-@dataclass(frozen=True)
-class Size:
-    """A tool's one slider. `kind` says which of a style's or a mark's fields
-    it moves; the numbers are what the slider reads, in the picture's pixels
-    (percent for a spotlight's dim)."""
-
-    kind: str
-    label: str
-    low: int
-    high: int
-    default: int
-
-    def clamp(self, value: int) -> int:
-        return max(self.low, min(value, self.high))
 
 
 _THICKNESS = Size("stroke", tr("Thickness"), 1, 24, 4)

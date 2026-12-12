@@ -1,15 +1,12 @@
-"""The rail's two controls that are more than a glyph: the accent finish
-button with its arrow, and the colour dot."""
+"""The rail's control that is more than a glyph: the accent finish button
+with its arrow."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
-from snipux import design
 from snipux.i18n import tr
-from snipux.marks import ToolStyle
 from snipux.rail import RailButton, style
 
 # A destination -> its glyph.
@@ -39,7 +36,7 @@ class PrimaryAction(QWidget):
             "copy", tone="go", corners="left", icon_size=_ICON, parent=self
         )
         self.arrow = RailButton(
-            tip=tr("Other ways to finish"), tone="go", chevron="up",
+            tip=tr("Other ways to finish"), tone="go", chevron="right",
             width=style.Metric.COPY_ARROW_W, corners="right", parent=self,
         )
         self.button.clicked.connect(lambda: self.activated.emit(self.destination))
@@ -61,29 +58,3 @@ class PrimaryAction(QWidget):
 
     def mousePressEvent(self, event) -> None:
         event.accept()
-
-
-class StyleDot(RailButton):
-    """The colour in hand, which opens the style popup."""
-
-    def __init__(self, parent=None):
-        super().__init__(tip=tr("Colour and width"), key="C", parent=parent)
-        self.style = ToolStyle(
-            colour=style.INK_COLOURS[0][0], size=design.tokens.Metric.STROKE_DEFAULT
-        )
-
-    def set_style(self, tool_style: ToolStyle) -> None:
-        self.style = tool_style
-        self.update()
-
-    def paint_content(self, painter: QPainter, rect: QRectF, colour: QColor) -> None:
-        centre = rect.center()
-        painter.setPen(Qt.PenStyle.NoPen)
-        rings = (
-            (11, QColor(255, 255, 255, 46)),
-            (9.5, QColor(0, 0, 0, 128)),
-            (8, QColor(self.style.colour)),
-        )
-        for radius, fill in rings:
-            painter.setBrush(fill)
-            painter.drawEllipse(centre, radius, radius)

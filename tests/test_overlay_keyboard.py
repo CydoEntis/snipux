@@ -70,15 +70,17 @@ class TestKeyboardToolShortcuts:
 
         assert overlay.bar.active_tool == "callout"
 
-    def test_c_opens_the_colour_popup_and_closes_it_again(self):
+    def test_c_puts_the_tools_options_away_and_brings_them_back(self):
         overlay = self._overlay()
         overlay.show()
         overlay.bar.select_tool("pen")
+        assert overlay.tool_options.is_open
 
         QTest.keyClick(overlay, Qt.Key.Key_C)
-        assert overlay.popups.current is overlay.tools.popup
+        assert not overlay.tool_options.is_open
 
         QTest.keyClick(overlay, Qt.Key.Key_C)
+        assert overlay.tool_options.is_open
         assert not overlay.popups.is_open
 
     def test_e_finishes_in_edit(self, monkeypatch):

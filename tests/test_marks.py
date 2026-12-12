@@ -16,6 +16,9 @@ from PySide6.QtWidgets import QApplication
 from snipux import shapes
 from snipux.design import tokens
 from snipux.marks import (
+    OPACITY_RANGE,
+    PEN_OPACITY,
+    STEP_SIZE_RANGE,
     MarkStore,
     ToolStyle,
     ToolStyles,
@@ -575,6 +578,85 @@ class TestToolStyles:
         # set on one snip is still set on the next.
         assert isinstance(session_styles, ToolStyles)
         assert isinstance(session_styles.of("pen"), ToolStyle)
+
+
+class TestTheDrawersNewStyles:
+    """The pen's kind and opacity, a step's size and first number: set in
+    the drawer, kept for the session like the rest of a tool's style."""
+
+    def test_a_pen_starts_as_a_pen_fully_opaque_and_steps_start_at_one(self):
+        style = ToolStyles().of("pen")
+
+        assert (style.pen, style.opacity, style.step_start) == ("pen", 100, 1)
+
+    def test_opacity_and_step_size_stay_inside_their_ranges(self):
+        styles = ToolStyles()
+        faintest, solid = OPACITY_RANGE
+        smallest, biggest = STEP_SIZE_RANGE
+
+        assert styles.update("pen", opacity=0).opacity == faintest
+        assert styles.update("pen", opacity=400).opacity == solid
+        assert styles.update("step", step_size=1).step_size == smallest
+        assert styles.update("step", step_size=400).step_size == biggest
+        assert styles.update("step", step_start=-3).step_start == 1
+
+    def test_each_kind_of_pen_has_its_own_opacity(self):
+        assert PEN_OPACITY == {"pen": 100, "pencil": 85, "marker": 60}
+
+    def test_they_reach_the_mark_they_start(self):
+        mark = begin_stroke(
+            "pen", QPointF(0, 0), colour=QColor("#ffffff"), stroke_width=4,
+            pen="marker", opacity=60,
+        )
+
+        assert (mark.kind, mark.opacity) == ("marker", 0.6)
+
+    def test_an_arrow_takes_both_heads_and_a_spotlight_its_dim(self):
+        ink = dict(colour=QColor("#ffffff"), stroke_width=4)
+
+        arrow = begin_stroke("arrow", QPointF(0, 0), **ink, both_heads=True)
+        spotlight = begin_stroke("spotlight", QPointF(0, 0), **ink, dim=40)
+
+        assert arrow.both
+        assert spotlight.dim == pytest.approx(0.4)
+
+    def test_saved_settings_cannot_set_them_so_nothing_new_is_on_disk(self):
+        # `configure` reads the Settings window's saved defaults, which have
+        # no such keys; the drawer's own fields live only in the session.
+        styles = ToolStyles()
+
+        styles.configure(None, {"pen": {"opacity": 20, "pen": "marker"}})
+
+        assert (styles.of("pen").pen, styles.of("pen").opacity) == ("pen", 100)
+
+
+class TestRestack:
+    def test_to_front_and_back_and_undo(self):
+        store = MarkStore()
+        first, second, third = pen(0), pen(1), pen(2)
+        store.add_all([first, second, third])
+
+        assert store.restack(first, to_front=True)
+        assert list(store.marks) == [second, third, first]
+
+        assert store.restack(third, to_front=False)
+        assert list(store.marks) == [third, second, first]
+
+        store.undo()
+        assert list(store.marks) == [second, third, first]
+        store.undo()
+        assert list(store.marks) == [first, second, third]
+        store.redo()
+        assert list(store.marks) == [second, third, first]
+
+    def test_one_already_there_is_not_a_step(self):
+        store = MarkStore()
+        first, second = pen(0), pen(1)
+        store.add_all([first, second])
+
+        assert not store.restack(second, to_front=True)
+        store.undo()
+        assert list(store.marks) == []
 
 
 class TestSnapToText:

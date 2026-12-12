@@ -335,5 +335,5 @@ def click_tool(overlay, tool: str) -> None:
 
 
 def tray_open(overlay) -> bool:
-    """Whether the style tray is up under the rail."""
-    return overlay.popups.current is overlay.tools.popup
+    """Whether the tool's options are up beside the rail."""
+    return overlay.tool_options.is_open

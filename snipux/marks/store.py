@@ -160,6 +160,18 @@ class MarkStore(QObject):
         self._marks[index] = new
         self.changed.emit()
 
+    def restack(self, shape: Shape, *, to_front: bool) -> bool:
+        """Draw `shape` over every other mark, or under them, as one step.
+        False when it is not here or is there already."""
+        index = self.index_of(shape)
+        to = len(self._marks) - 1 if to_front else 0
+        if index < 0 or index == to:
+            return False
+        self._marks.insert(to, self._marks.pop(index))
+        self._history.record(MarkAction("restack", index, (to, shape)))
+        self.changed.emit()
+        return True
+
     def clear(self) -> bool:
         """Empty the list as a single undoable step. False if there was
         nothing to clear, so a caller knows whether to toast.

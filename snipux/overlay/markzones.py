@@ -52,7 +52,7 @@ def grabs(mark: shapes.Shape, pos: QPointF) -> bool:
     by the edge only, so their insides stay free to draw in."""
     if isinstance(mark, shapes.StepMarker):
         away = pos - mark.point
-        return math.hypot(away.x(), away.y()) <= mark.RADIUS + 3
+        return math.hypot(away.x(), away.y()) <= mark.diameter / 2 + 3
     if isinstance(mark, (shapes.Pen, shapes.Highlighter)):
         return _on_stroke(mark, pos)
     if isinstance(mark, (shapes.Line, shapes.Arrow)):

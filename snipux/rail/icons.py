@@ -78,6 +78,24 @@ PATHS = {
     "pause": "M8 5v14M16 5v14",
     "play": "M8 5l11 7-11 7z",
     "person": "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",
+    # the drawer under the annotate rail
+    "pencil": "M4.5 19.5l.9-4.1L15.6 5.2a2 2 0 0 1 2.9 2.9L8.3 18.3zM5.4 15.4l3 3M14 6.8l3 3"
+              "M4.5 19.5l1.6-.4",
+    "marker": "M8.5 15.5l7.4-7.4 3.2 3.2-7.4 7.4H8.5zM8.5 15.5L5 19h4.2l2.5-.3"
+              "M15.9 8.1l1.5-1.5a1.6 1.6 0 0 1 2.3 2.3l-1.5 1.5",
+    "cross": "M6 6l12 12M18 6L6 18",
+    "star": "M12 3.8l2.5 5.2 5.7.7-4.2 3.9 1.1 5.6L12 16.4l-5.1 2.8 1.1-5.6-4.2-3.9 5.7-.7z",
+    "stamps": "M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z",
+    "headOne": "M4 12h16M15 7l5 5-5 5",
+    "headBoth": "M4 12h16M15 7l5 5-5 5M9 7l-5 5 5 5",
+    "fillBox": "M5 7h14v10H5z",
+    "dash": "M4 12h16",
+    "blackout": "M4.2 6.2h15.6v11.6H4.2z",
+    "spotlight": "M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6z"
+                 "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
+    "duplicate": "M8.5 8.5h11v11h-11zM15.8 8.5V4.5h-11v11h4",
+    "toFront": "M5 9h10v10H5zM9 5h10v10",
+    "toBack": "M9 5h10v10H9zM5 9h10v10H5z",
 }
 
 
@@ -86,19 +104,23 @@ _WEIGHTS = {"more": 3.0, "pause": 2.0, "play": 2.0}
 
 
 def paint(
-    painter: QPainter, name: str, colour: QColor, rect: QRectF, *, weight: float = 1.75
+    painter: QPainter, name: str, colour: QColor, rect: QRectF, *,
+    weight: float = 1.75, dash: str = "", fill: float = 0.0,
 ) -> None:
     """Draw glyph `name` into `rect`. A name neither set has raises
-    `ValueError`."""
+    `ValueError`. `dash` is an SVG dash array for its stroke, and `fill` how
+    opaque its inside is painted."""
     path = PATHS.get(name)
     if path is None:
         design.paint_icon(painter, name, colour, rect)
         return
     weight = _WEIGHTS.get(name, weight)
+    dashed = f' stroke-dasharray="{dash}"' if dash else ""
     svg = (
-        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" '
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+        f'fill="{colour.name()}" fill-opacity="{fill}" '
         f'stroke="{colour.name()}" stroke-width="{weight}" stroke-linecap="round" '
-        f'stroke-linejoin="round"><path d="{path}"/></svg>'
+        f'stroke-linejoin="round"{dashed}><path d="{path}"/></svg>'
     )
     painter.save()
     painter.setOpacity(painter.opacity() * colour.alphaF())

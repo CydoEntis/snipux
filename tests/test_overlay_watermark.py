@@ -384,46 +384,47 @@ class TestWatermarkOverlayIntegration:
         overlay.bar.select_tool("rect")
         menu = _open_options(overlay)
 
-        overlay.bar.button("shapes").click()
-        assert overlay.menus.families["shapes"].isVisible()
+        overlay.tool_options.toggle_picker()
+        picker = overlay.tool_options.picker
+        assert picker.isVisible()
         assert not menu.isVisible()
 
         _open_options(overlay)
         assert menu.isVisible()
-        assert not overlay.menus.families["shapes"].isVisible()
+        assert not picker.isVisible()
 
-    def test_opening_it_closes_the_style_popover(self):
+    def test_opening_it_leaves_the_tools_options_out(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
-        assert overlay.tools.popup.isVisible()
+        overlay.bar.select_tool("pen")
+        assert overlay.tool_options.drawer.isVisible()
 
         menu = _open_options(overlay)
 
         assert menu.isVisible()
-        assert not overlay.tools.popup.isVisible()
+        assert overlay.tool_options.drawer.isVisible()
 
-    def test_opening_the_style_popover_closes_it(self):
+    def test_putting_the_tools_options_away_closes_it(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        QTest.mouseClick(overlay.bar._tool_buttons["pen"], Qt.MouseButton.LeftButton)
+        overlay.bar.select_tool("pen")
         menu = _open_options(overlay)
 
         click_tool(overlay, overlay.bar.active_tool)
 
-        assert overlay.tools.popup.isVisible()
+        assert not overlay.tool_options.drawer.isVisible()
         assert not menu.isVisible()
 
     def test_switching_it_closes_an_open_menu(self):
         setup_desktop.save_watermark_text("acme")
         overlay = self._overlay()
-        overlay.bar.select_tool("blur")
-        overlay.bar.button("redact").click()
-        assert overlay.menus.families["redact"].isVisible()
+        overlay.bar.select_tool("stamp")
+        overlay.menus.open("stamp")
+        assert overlay.menus.stamps.isVisible()
 
         _switch(overlay)
 
-        assert not overlay.menus.families["redact"].isVisible()
+        assert not overlay.menus.stamps.isVisible()
 
     def test_a_press_outside_closes_it_and_does_nothing_else(self):
         setup_desktop.save_watermark_text("acme")

@@ -46,6 +46,7 @@ from snipux.overlay.selectionpainting import SelectionPainter
 from snipux.overlay.session import Session
 from snipux.overlay.showing import Showing
 from snipux.overlay.switching import Switching
+from snipux.overlay.tooloptions import ToolOptions
 from snipux.overlay.tools import Tools
 from snipux.overlay.watermarking import Watermarking
 from snipux.overlay.webcamphoto import WebcamPhoto
@@ -160,6 +161,7 @@ class OverlayWindow(QWidget):
         self.bar.hide()
         self.bar_host = BarHost(self)
         self.tools = Tools(self)
+        self.tool_options = ToolOptions(self)
         self.chooser = Chooser(self)
         self.choosing = Choosing(self, kind)
         self.menus = BarMenus(self)

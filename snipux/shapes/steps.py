@@ -112,13 +112,14 @@ class StepMarker(Shape):
         return path.contains(point)
 
 
-def next_step_number(shapes: list[Shape]) -> int:
+def next_step_number(shapes: list[Shape], start: int = 1) -> int:
     """The number a newly placed `StepMarker` should get: one higher than
-    how many `StepMarker`s are already in `shapes`.
+    the highest already in `shapes`, and never under `start`.
 
     Callers (`Canvas.mousePressEvent` in editor) assign this once, at
     creation, and never touch `.number` again — see `StepMarker`'s own
     docstring for why that is what keeps surviving badges' numbers stable
     after an earlier one is deleted.
     """
-    return sum(1 for shape in shapes if isinstance(shape, StepMarker)) + 1
+    numbers = [shape.number for shape in shapes if isinstance(shape, StepMarker)]
+    return max(start, max(numbers, default=0) + 1)

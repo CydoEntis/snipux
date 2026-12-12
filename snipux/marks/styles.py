@@ -44,6 +44,18 @@ class ToolStyle:
     both_heads: bool = False
     step_size: int = tokens.Metric.STEP_D
     dim: int = 55
+    # A pen's: which kind it is (`shapes.PEN_KINDS`) and how opaque, in
+    # percent. Picking a kind sets its opacity (`PEN_OPACITY`).
+    pen: str = "pen"
+    opacity: int = 100
+    # The number the first step badge gets.
+    step_start: int = 1
+
+
+# The opacity each kind of pen starts at, in percent.
+PEN_OPACITY = {"pen": 100, "pencil": 85, "marker": 60}
+OPACITY_RANGE = (10, 100)
+STEP_SIZE_RANGE = (16, 56)
 
 
 def _clamped(value: int, bounds: tuple[int, int]) -> int:
@@ -130,6 +142,9 @@ class ToolStyles:
             size=_clamped(style.size, tokens.STROKE_RANGE),
             strength=_clamped(style.strength, tokens.STRENGTH_RANGE),
             text_size=_clamped(style.text_size, TEXT_SIZE_RANGE),
+            opacity=_clamped(style.opacity, OPACITY_RANGE),
+            step_size=_clamped(style.step_size, STEP_SIZE_RANGE),
+            step_start=max(1, style.step_start),
         )
         self._styles[tool] = style
         return style
@@ -138,6 +153,16 @@ class ToolStyles:
         """`mark`, just begun, with whatever of this style `begin_stroke` does
         not carry. None here: the overlay and the player draw all they have."""
         return mark
+
+    def stroke_style(self, tool: str | None) -> dict:
+        """What `begin_stroke` takes of `tool`'s style besides its colour:
+        both the overlay and the editor start their marks with all of it."""
+        style = self.of(tool)
+        return dict(
+            stroke_width=style.size, blur_strength=style.strength, fill=style.fill,
+            dash=style.dash, stamp=style.stamp, pen=style.pen, opacity=style.opacity,
+            both_heads=style.both_heads, dim=style.dim,
+        )
 
     def label_look(self, style: ToolStyle):
         """The label a new one takes its typeface, size and box from, or None

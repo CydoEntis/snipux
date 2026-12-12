@@ -37,10 +37,13 @@ class MenuHost(QObject):
         return self.current is not None
 
     def open(
-        self, menu: QWidget, button: QWidget, *, side: str = "up", align: str = "left"
+        self, menu: QWidget, button: QWidget, *, side: str = "up", align: str = "left",
+        area: QRect | None = None,
     ) -> None:
         """Put `menu` up on `side` ("up" or "down") of `button`, flipped where
-        that side has no room. `align` is "left", "center" or "right"."""
+        that side has no room. `align` is "left", "center" or "right";
+        `area`, host-local, is where it must fit: the whole host if not
+        given."""
         self.close()
         host = self.parent()
         menu.setParent(host)
@@ -49,7 +52,7 @@ class MenuHost(QObject):
         else:
             menu.adjustSize()
         anchor = QRect(button.mapTo(host, QPoint(0, 0)), button.size())
-        position, side = _place(anchor, menu.size(), host.rect(), side, align)
+        position, side = _place(anchor, menu.size(), area or host.rect(), side, align)
         if hasattr(menu, "tip_side"):
             menu.tip_side = "above" if side == "up" else "below"
         menu.move(position)
@@ -58,7 +61,7 @@ class MenuHost(QObject):
         self._menu = menu
         self._button = button if isinstance(button, RailButton) else None
         if self._button is not None:
-            self._button.set_open(True)
+            self._button.set_open(True, side)
         self._motion = motion.MENU_UP if side == "up" else motion.MENU_DOWN
         motion.appear(menu, self._motion)
         self.changed.emit()

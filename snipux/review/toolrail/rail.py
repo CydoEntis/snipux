@@ -6,7 +6,8 @@ from PySide6.QtCore import QPoint, QRect, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QWidget
 
 from ...i18n import tr
-from . import panel, spec
+from ...popovers.options import panel
+from . import spec
 
 
 class ToolRail(panel.Panel):

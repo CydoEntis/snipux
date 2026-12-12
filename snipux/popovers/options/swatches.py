@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QColorDialog, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout, QWidget
 
 from ...i18n import tr
-from . import panel, spec
+from . import panel
+from .state import Palette
 
 _BLACK = "#17181b"
 
@@ -49,11 +50,14 @@ class Swatch(QPushButton):
 class ColourRows(QWidget):
     colourPicked = Signal(str)
     eyedropRequested = Signal()
+    # Any colour at all: the window knows which picker will show over it.
+    customRequested = Signal()
     # The second row opened or shut, so the pop-up is another height.
     resized = Signal()
 
-    def __init__(self):
+    def __init__(self, palette: Palette):
         super().__init__()
+        self._palette = palette
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(8)
@@ -66,14 +70,13 @@ class ColourRows(QWidget):
         column.addWidget(self.extra)
         self.extra.hide()
         self._recent: tuple[str, ...] | None = None
-        self._colour = ""
 
     def _build_main(self) -> QWidget:
         main = QWidget()
         row = QHBoxLayout(main)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        for colour, name in spec.MAIN_COLOURS:
+        for colour, name in self._palette.main:
             row.addWidget(self._swatch(colour, name))
         self.more_button = panel.IconButton("plus", tr("More colours"), side=22, glyph=12)
         self.more_button.clicked.connect(self._toggle_extra)
@@ -93,21 +96,21 @@ class ColourRows(QWidget):
         return swatch
 
     def _fill_extra(self, recent: tuple[str, ...]) -> None:
-        main = {colour for colour, _name in spec.MAIN_COLOURS}
+        main = {colour for colour, _name in self._palette.main}
         while self._extra_row.count():
             widget = self._extra_row.takeAt(0).widget()
             if widget is not None:
                 self.swatches.pop(getattr(widget, "colour", None), None)
                 widget.hide()
                 widget.deleteLater()
-        named = dict(spec.MORE_COLOURS)
+        named = dict(self._palette.more)
         for colour in recent:
             named.setdefault(colour, tr("Picked {colour}", colour=colour))
         for colour, name in named.items():
             if colour not in main:
                 self._extra_row.addWidget(self._swatch(colour, name))
         custom = panel.IconButton("sliders", tr("Custom colour"), side=22, glyph=12)
-        custom.clicked.connect(self._choose_custom)
+        custom.clicked.connect(self.customRequested)
         self._extra_row.addWidget(custom)
         self._extra_row.addStretch(1)
 
@@ -115,7 +118,6 @@ class ColourRows(QWidget):
         if recent != self._recent:
             self._recent = recent
             self._fill_extra(recent)
-        self._colour = colour
         for each, swatch in self.swatches.items():
             swatch.set_selected(each.lower() == colour.lower())
 
@@ -123,9 +125,3 @@ class ColourRows(QWidget):
         self.extra.setVisible(self.extra.isHidden())
         self.more_button.set_on(not self.extra.isHidden())
         self.resized.emit()
-
-    def _choose_custom(self) -> None:
-        # An invalid colour is what Cancel returns.
-        chosen = QColorDialog.getColor(QColor(self._colour), self, tr("Custom colour"))
-        if chosen.isValid():
-            self.colourPicked.emit(chosen.name())

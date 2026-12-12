@@ -166,3 +166,32 @@ class TestHighlighterRestoresOpacity:
         painter.end()
 
         assert left_with == pytest.approx(0.5)
+
+
+class TestKindsOfPen:
+    def _drawn(self, kind: str, opacity: float = 1.0) -> QImage:
+        image = make_image(fill_color=BACKGROUND)
+        pen = Pen(
+            colour=QColor("#000000"), stroke_width=6,
+            points=[QPointF(10, 30), QPointF(60, 30), QPointF(90, 32)],
+            kind=kind, opacity=opacity,
+        )
+        return render(image, [pen])
+
+    def test_each_kind_draws_differently(self):
+        drawn = {kind: self._drawn(kind) for kind in ("pen", "pencil", "marker")}
+
+        assert drawn["pen"] != drawn["pencil"]
+        assert drawn["pen"] != drawn["marker"]
+
+    def test_the_pencil_is_thinner_and_the_marker_broader(self):
+        pen = Pen(colour=RED, stroke_width=6, points=[QPointF(0, 0)])
+
+        assert replace(pen, kind="pencil").drawn_width() < pen.drawn_width()
+        assert replace(pen, kind="marker").drawn_width() > pen.drawn_width()
+
+    def test_opacity_lets_the_background_through(self):
+        solid = self._drawn("pen").pixelColor(60, 30)
+        faint = self._drawn("pen", 0.5).pixelColor(60, 30)
+
+        assert solid.lightness() < faint.lightness() < QColor(BACKGROUND).lightness()
