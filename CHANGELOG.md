@@ -57,6 +57,12 @@ use it; the commit history has the detail.
   wheel, following your fingers instead of jumping a whole snip at a time,
   and settles on a snip when you stop. It gives a little at either end.
 
+### Fixed
+
+- The editor opens a recording straight away the first time, instead of
+  pausing while the video player starts up.
+- The editor's title bar shows the Snipux logo again.
+
 ## 1.16.0 — 2026-12-12
 
 ### Changed

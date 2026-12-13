@@ -15,7 +15,7 @@ from snipux.app.controller import AppController
 from snipux.app.crashlog import install_crash_log
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.looks import apply_accent
-from snipux.app.preloading import load_the_windows
+from snipux.app.preloading import load_the_windows, warm_the_player
 from snipux.app.registries import build_default_registry
 from snipux.app.takeover import hand_over_or_take_over
 from snipux.app.transport import Transport
@@ -172,6 +172,7 @@ def _settle_in(controller: AppController) -> None:
     # launch is not the one that pays for it.
     QTimer.singleShot(0, design.font_families)
     QTimer.singleShot(_PRELOAD_MS, load_the_windows)
+    QTimer.singleShot(_PRELOAD_MS, warm_the_player)
     # From the event loop: reaching it is what "it started" means.
     QTimer.singleShot(0, controller.confirm_update)
 
