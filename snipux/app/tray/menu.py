@@ -58,9 +58,14 @@ class TrayMenu:
             tr("On, keeping the last {length}", length=keeping) if on else tr("Off")
         )
         self.replay_save_action.setEnabled(on)
-        self.replay_toggle_action.setText(
-            tr("Turn off and delete the buffer") if on else tr("Turn on")
-        )
+        self._replay_on = on
+        self._show_replay_toggle()
+
+    def _show_replay_toggle(self) -> None:
+        if self._replay_on:
+            self.replay_toggle_action.setText(tr("Turn off and delete the buffer"))
+        else:
+            self.replay_toggle_action.setText(_badged(tr("Turn on"), "instant_replay"))
 
     def _add_captured(self) -> None:
         self.history_action = self.qt.addAction(tr("Show recents"))
@@ -85,9 +90,8 @@ class TrayMenu:
     def show_badges(self) -> None:
         """"Pro" in the shortcut's column of what a locked feature is
         reached from."""
-        badge = badge_text("record_steps")
-        text = tr("Make a how-to guide")
-        self.steps_action.setText(f"{text}\t{badge}" if badge else text)
+        self.steps_action.setText(_badged(tr("Make a how-to guide"), "record_steps"))
+        self._show_replay_toggle()
 
     def _offer_discard(self, offered: bool) -> None:
         self.discard_action.setVisible(offered)
@@ -121,3 +125,8 @@ class TrayMenu:
 
     def offer_update_check(self) -> None:
         self.update_action.setText(tr("Check for updates"))
+
+
+def _badged(text: str, feature: str) -> str:
+    badge = badge_text(feature)
+    return f"{text}\t{badge}" if badge else text

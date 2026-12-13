@@ -247,6 +247,73 @@ class TestTheAITool:
         assert box.call(name, {})["isError"] is True
 
 
+class TestInstantReplay:
+    def buffering(self, tmp_path):
+        from snipux import setup_desktop
+        from snipux.app.replay.buffering import Buffering
+        from snipux.app.replay.runner import BufferRunner
+
+        made = []
+        setup_desktop.save_replay_enabled(True)
+        buffering = Buffering(
+            lambda: None, Mock(), make_buffer=lambda _registry: made.append(True),
+            make_runner=lambda _off: BufferRunner(False),
+            folder=lambda: tmp_path / "buffer", empty=lambda: None,
+        )
+        return buffering, made
+
+    def test_locked_it_never_starts_and_says_nothing(self, tmp_path, enforced):
+        buffering, made = self.buffering(tmp_path)
+
+        buffering.apply_settings()
+
+        assert made == [] and not buffering.is_on
+        assert gate.showing() is None
+
+    def replay(self):
+        from snipux.app.replay import InstantReplay
+        from snipux.app.tray.icon import TrayIcon
+        from snipux.app.tray.menu import TrayMenu
+
+        replay = InstantReplay(
+            lambda: None, TrayIcon(), TrayMenu(), Mock(), None, None,
+            Mock(available=lambda: False), None, None,
+        )
+        replay.saving.save = Mock()
+        return replay
+
+    def test_turning_it_on_from_the_tray_shows_the_card(self, enforced):
+        from snipux import setup_desktop
+
+        setup_desktop.save_replay_enabled(False)
+        replay = self.replay()
+
+        replay.toggle()
+
+        assert not setup_desktop.load_replay_enabled()
+        assert _refused("Instant replay")
+
+    def test_saving_one_shows_it_too(self, enforced):
+        replay = self.replay()
+
+        replay.save()
+
+        replay.saving.save.assert_not_called()
+        assert _refused("Instant replay")
+
+    def test_off_saving_goes_on(self, no_network):
+        replay = self.replay()
+
+        replay.save()
+
+        replay.saving.save.assert_called_once()
+
+    def test_the_tray_says_pro(self, enforced):
+        from snipux.app.tray.menu import TrayMenu
+
+        assert TrayMenu().replay_toggle_action.text() == "Turn on\tPro"
+
+
 class TestTheResidentsChecks:
     def checks(self):
         from snipux.app.pro import ProChecks

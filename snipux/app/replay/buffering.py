@@ -14,6 +14,7 @@ from snipux.app.replay.folders import buffer_folder, empty_buffer_folders
 from snipux.app.replay.runner import BufferRunner, Then
 from snipux.app.replay.target import read_settings, target_for
 from snipux.i18n import tr
+from snipux.pro import is_unlocked
 from snipux.recording import RecorderRegistry
 from snipux.replay import ReplayBuffer, Snapshot, buffer_for
 
@@ -69,7 +70,9 @@ class Buffering(QObject):
             self.start()
 
     def start(self) -> None:
-        if self.buffer is not None:
+        # Quietly: this runs at login and on every settings change, and the
+        # card is for something the user just asked for.
+        if self.buffer is not None or not is_unlocked("instant_replay"):
             return
         buffer = self._make_buffer(self._recorders())
         if buffer is None or not buffer.is_available():

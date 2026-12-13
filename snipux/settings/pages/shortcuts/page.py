@@ -37,6 +37,10 @@ _GROUPS = (
 )
 
 
+# The Snipux Pro feature a shortcut starts, where it starts one.
+_PRO_ACTIONS = {setup_desktop.STEPS: "record_steps", setup_desktop.REPLAY: "instant_replay"}
+
+
 def _key(action: setup_desktop.ShortcutAction) -> str:
     return "shortcut" if action is setup_desktop.SNIP else f"{action.name}_shortcut"
 
@@ -68,7 +72,7 @@ class ShortcutsPage(Page):
 
     def _row(self, action, name: str, note: str, unset: str) -> ShortcutRow:
         # The snip shortcut is the one there is always one of.
-        badge = badge_text("record_steps") if action is setup_desktop.STEPS else ""
+        badge = badge_text(_PRO_ACTIONS.get(action, ""))
         row = ShortcutRow(name, note, unset=unset, clearable=action.optional, badge=badge)
         row.listening_started.connect(self._stop_listening)
         row.chosen.connect(lambda shortcut: self.choose(action, shortcut))

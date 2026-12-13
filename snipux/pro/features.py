@@ -10,8 +10,6 @@ from __future__ import annotations
 from ..i18n import tr
 
 PRO_FEATURES: dict[str, str] = {
-    # On its own branch (feat/instant-replay) until it lands; its gate is
-    # `gate.allow("instant_replay")` where it starts.
     "instant_replay": tr("Instant replay"),
     "ai_tool": tr("The AI tool"),
     "record_steps": tr("Record steps"),

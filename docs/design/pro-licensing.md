@@ -52,7 +52,7 @@ there**; nothing else changes, because every gate asks by id.
 | `speed_up` | `player/trimming.py` `mark_faster` (F, Faster from here), the Speed up effect, and a slow stretch set faster than 1x |
 | `hide_sensitive_recordings` | `player/hiding/adding.py` `HidingSensitive.start`. Hide sensitive on screenshots stays free |
 | `backdrop` | `review/backdropping.py`: the Backdrop button and its options; "Add a backdrop to every new capture" quietly does nothing while locked |
-| `instant_replay` | in the registry; the feature is on its own branch (see below) |
+| `instant_replay` | `app/replay/`: Turn on in the tray and Save replay show the card; the buffer itself (`Buffering.start`, at login or from Settings) quietly does not start while locked. Tray item, Settings toggle and shortcut row badged |
 
 A gate is one line where the feature starts:
 
@@ -68,10 +68,6 @@ card -- Buy Pro and Enter key -- and returns false. For a badge:
 `pro.badge_text(id)` ("Pro" or empty) for a menu row's shortcut column or a
 settings row's `badge=`; `pro.badges.attach_badge(button, id)` for a button;
 `pro.badges.paint_badge` for a widget that paints itself.
-
-Instant replay (feat/instant-replay) plugs in the same way: one
-`gate.allow("instant_replay")` where it is started, and a badge on whatever
-starts it.
 
 ## The key
 
