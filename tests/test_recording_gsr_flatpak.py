@@ -54,9 +54,11 @@ class TestWhichRecorder:
     def test_then_the_flatpaks_command_line_with_the_output_folder_shared(self):
         launcher = GsrLauncher(_only_flatpak, _installed)
 
-        assert launcher.prefix(Path("/tmp/snipux-recording-1000")) == [
+        folder = Path("/tmp/snipux-recording-1000")
+
+        assert launcher.prefix(folder) == [
             "/usr/bin/flatpak", "run", "--command=gpu-screen-recorder",
-            "--filesystem=/tmp/snipux-recording-1000", FLATPAK_ID,
+            f"--filesystem={folder}", FLATPAK_ID,
         ]
         assert launcher.is_flatpak()
 
