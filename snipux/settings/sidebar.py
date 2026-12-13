@@ -112,7 +112,7 @@ class Sidebar(QWidget):
         self.version_label = kit.description(version_line())
         self.version_label.setFont(ui_font(12, 400))
         column.addWidget(self.version_label)
-        self.report_button = kit.LinkButton(tr("Report a problem…"))
+        self.report_button = kit.LinkButton(tr("Send feedback…"))
         self.report_button.clicked.connect(self.report_requested)
         self.tour_button = kit.LinkButton(tr("How to use Snipux"))
         self.tour_button.clicked.connect(self.tour_requested)

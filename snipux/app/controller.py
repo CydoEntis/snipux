@@ -32,7 +32,7 @@ from snipux.app.replay import InstantReplay
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
 from snipux.app.webcam import WebcamPhotoFlow
-from snipux.app.settings_window import SettingsWindow, report_problem
+from snipux.app.settings_window import SettingsWindow, send_feedback
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.flow import SnipFlow
@@ -212,7 +212,7 @@ class AppController:
         self.menu.discard_action.triggered.connect(self.recording.discard)
         self.menu.update_action.triggered.connect(self.update_installer.on_menu_item)
         self.menu.tour_action.triggered.connect(self.show_tour)
-        self.menu.report_action.triggered.connect(report_problem)
+        self.menu.feedback_action.triggered.connect(send_feedback)
         self.menu.quit_action.triggered.connect(self.quit)
         self.tray.set_menu(self.menu.qt)
         self.tray.qt.activated.connect(self.clicks.on_activated)

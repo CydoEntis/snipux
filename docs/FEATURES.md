@@ -158,8 +158,13 @@ only once its scope, acceptance criteria and how to verify it are clear.
       snip something to show it, copy to the clipboard, and trim, cut the
       silence out of and export recordings. Not yet tried on a real screen
       with a real AI tool, nor on Windows
-- [ ] `dev` Report a problem (tray and Settings): a prefilled GitHub issue opened in
-      the browser, crash log only if the user says yes; snipux sends nothing
+- [ ] `dev` Send feedback (tray's Help and Settings): GitHub's bug form opened in
+      the browser with the version, OS, desktop and session filled in, logs
+      only if the user says yes; snipux sends nothing
+- [ ] `dev` Report this crash: the notice an unexpected error puts up opens the
+      same form with the end of the crash log in it
+- [ ] `dev` Issue forms on GitHub for a bug and for an idea, and Questions and
+      chat sent to Discussions
 - [x] `done` Windows installer, shipped beside the portable exe rather than
       instead of it (docs/releasing.md)
 - [ ] `next` `winget install snipux` -- the manifests render

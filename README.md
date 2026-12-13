@@ -586,9 +586,10 @@ Settings.
 
 If Snipux runs into an error it did not expect, it keeps running and writes the
 details to `~/.config/snipux/crash.log`, beside its settings. To tell us about
-it, pick **Report a problem...** in the tray menu or in Settings: it opens a
-GitHub issue in your browser with your versions filled in, and asks first
-before adding the log.
+it, click **Report this crash** on the notice that says so, or pick **Send
+feedback...** in the tray's Help menu or in Settings. Either opens a GitHub bug
+form in your browser with your version and system filled in; Send feedback
+asks first before adding the log. Nothing is sent until you post it.
 
 ## Command reference
 
@@ -671,9 +672,9 @@ the process exits.
 **Something stopped working partway through a snip.** Look in
 `~/.config/snipux/crash.log` (on Windows, `%USERPROFILE%\.config\snipux\crash.log`).
 Each unexpected error is written there once, with the version it happened in.
-**Report a problem...** in the tray menu or Settings opens a GitHub issue in
-your browser with your versions filled in, and offers to add the newest part of
-that log; nothing is posted until you post it.
+**Send feedback...** in the tray's Help menu or Settings opens a GitHub bug form
+in your browser with your version and system filled in, and offers to add the
+newest part of that log; nothing is posted until you post it.
 
 ## What hasn't been tested yet
 

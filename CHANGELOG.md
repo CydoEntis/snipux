@@ -50,9 +50,17 @@ use it; the commit history has the detail.
   give the video more room. The play controls and the Video and Effects rows
   always stay in view, and the rest of the rows scroll. Snipux remembers where
   you left it; double-click the line to show every row again.
+- **Report a crash in one click.** When Snipux runs into an error it did not
+  expect, the notice that says so now offers Report this crash. It opens a
+  bug form on GitHub in your browser, with your Snipux version, your system
+  and the end of the crash log filled in. Nothing is sent until you post it.
 
 ### Changed
 
+- **Report a problem is now Send feedback**, in the tray's Help menu and in
+  Settings. It opens GitHub's new bug form with your version and system
+  filled in, and the form links to one for ideas. As before, Snipux sends
+  nothing itself: you read it all in your browser first.
 - **New licence from this version on.** Snipux is now under the Functional
   Source License (FSL-1.1-MIT): free to use, change and study, for anything
   but selling it or making a product that competes with it. Each version
