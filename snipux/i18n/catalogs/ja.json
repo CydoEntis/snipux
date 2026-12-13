@@ -1470,5 +1470,7 @@
  "Standard recorder — ffmpeg found no graphics card encoder that works here": "標準の録画方式 — ffmpeg で使えるグラフィックカードのエンコーダーが見つかりません",
  "Without ffmpeg, Windows records about 30 frames a second.": "ffmpeg がない場合、Windows は毎秒約 30 フレームで録画します。",
  "The standard recorder takes about 30 frames a second.": "標準の録画方式は毎秒約 30 フレームで録画します。",
- "Recorder": "録画方式"
+ "Recorder": "録画方式",
+ "could not write the KDE {shortcut} to {path}: {problem}": "KDE の{shortcut}を {path} に書き込めませんでした: {problem}",
+ "{owner}'s “{action}”": "{owner} の「{action}」"
 }

@@ -1,6 +1,6 @@
 """What reaches past Snipux's own windows: seeing input in other programs, and
 keeping a pin or the result card on top of them. X11 allows both to anyone; on Wayland it takes
-the compositor, and only Hyprland's can be asked."""
+the compositor: Hyprland's is asked for both, KWin's only to place a window."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from . import input_watch, session
 from ..base.inputwatch import InputWatch
 from .hyprland import cards, ctl, pins
 from .hyprland.input_watch import HyprlandInputWatch
+from .kde import placing
 
 
 class OverOtherPrograms:
@@ -44,7 +45,11 @@ class OverOtherPrograms:
     def can_pin(self) -> bool:
         """A pin has to be placed where it was cut and stay on top. A Wayland
         client can ask for neither itself."""
-        return capture.detect_session_type() == "x11" or session.on_hyprland_wayland()
+        return (
+            capture.detect_session_type() == "x11"
+            or session.on_hyprland_wayland()
+            or session.on_kde_wayland()
+        )
 
     def pin_unavailable_reason(self) -> str:
         if self.can_pin():
@@ -52,6 +57,9 @@ class OverOtherPrograms:
         return tr("Wayland doesn't let an app place its own window or keep it on top.")
 
     def show_pin(self, widget, rect: QRect) -> None:
+        if session.on_kde_wayland():
+            placing.show_placed(widget, rect)
+            return
         if not session.on_hyprland_wayland():
             widget.show()
             return
@@ -63,9 +71,12 @@ class OverOtherPrograms:
             log.note("Note: Hyprland could not be asked to place the pin")
 
     def shows_result_card(self) -> bool:
-        return session.on_x11() or session.on_hyprland_wayland()
+        return session.on_x11() or session.on_hyprland_wayland() or session.on_kde_wayland()
 
     def show_result_card(self, widget, rect: QRect) -> bool:
+        if session.on_kde_wayland():
+            placing.show_placed(widget, rect)
+            return True
         if not session.on_hyprland_wayland():
             return super().show_result_card(widget, rect)
         if not cards.prepare(widget, rect, self._maximised.keep):

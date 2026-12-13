@@ -230,13 +230,14 @@ from .hyprland import (
     is_hyprland_session,
     unbind_hyprland_shortcut,
 )
+from .kde import find_kde_conflict, is_kde_session
 from .ico import render_ico
 from .icons import install_icons, remove_icons
 from .launcher import find_console_script
 from .remember import remember_shortcuts
 from .remove import run_remove
 from .reports import NOTE, Bound
-from .setup import run_setup
+from .setup import catch_up_kde, run_setup
 from .shortcut import (
     bind_linux_shortcut,
     linux_shortcut_is_set,

@@ -257,10 +257,12 @@ class TestWhereItCanBeDone:
         assert platform.Platform.scrolling_unavailable_reason(platform.current)
 
     @pytest.mark.parametrize(
-        "session, names", [("x11", {"qt-native"}), ("wayland", {"grim"})]
+        "session, names",
+        [("x11", {"qt-native"}), ("wayland", {"kwin-screenshot", "grim"})],
     )
     def test_only_these_go_unnoticed_on_linux(self, monkeypatch, session, names):
         # Never the portal or the shell helper: one asks, both may flash.
+        # KWin's is a D-Bus call and a pipe, and answers only on Plasma.
         monkeypatch.setattr(builders, "detect_session_type", lambda: session)
         registry = capture.build_linux_registry()
         assert len(registry) > 1

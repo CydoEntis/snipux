@@ -204,7 +204,11 @@ def _no_desktop_programs():
     the fixtures below, which check what a test left behind.
     """
     real_which = shutil.which
-    missing = {"gsettings", "hyprctl", "notify-send", "wl-copy", "xdg-open"}
+    missing = {
+        "gsettings", "hyprctl", "notify-send", "wl-copy", "xdg-open",
+        # KDE's cache of desktop entries, which setup rebuilds on Plasma.
+        "kbuildsycoca5", "kbuildsycoca6",
+    }
 
     def which(name, *rest, **named):
         return None if name in missing else real_which(name, *rest, **named)
@@ -214,6 +218,32 @@ def _no_desktop_programs():
         yield
     finally:
         shutil.which = real_which
+
+
+@pytest.fixture(autouse=True)
+def _not_on_plasma():
+    """Every test starts off KDE Plasma, whatever desk runs the suite: on one,
+    capture, the shortcuts and window mode would all take Plasma's routes. A
+    test of those says so by setting `XDG_CURRENT_DESKTOP` itself.
+
+    By hand rather than through `monkeypatch`, for `_no_desktop_programs`'
+    reason: asked for this early, it would be undone after fixtures that
+    expect it gone, `test_platform.py`'s reload among them.
+    """
+    names = ("KDE_FULL_SESSION", "KDE_SESSION_VERSION", "XDG_CURRENT_DESKTOP")
+    before = {name: os.environ.get(name) for name in names}
+    os.environ.pop("KDE_FULL_SESSION", None)
+    os.environ.pop("KDE_SESSION_VERSION", None)
+    if "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":"):
+        del os.environ["XDG_CURRENT_DESKTOP"]
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 @pytest.fixture(autouse=True)

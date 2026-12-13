@@ -17,7 +17,9 @@ from pathlib import Path
 
 from snipux.i18n import tr
 from snipux.recording import AUDIO_BOTH, AUDIO_MIC, AUDIO_SYSTEM, mp4_is_finalised
+from snipux.recording import gsr_launcher
 from snipux.recording.gpu_screen_recorder import GpuScreenRecorderBackend, region_argument
+from snipux.recording.gsr_launcher import GsrLauncher
 
 from .buffer import Joined, ReplayBuffer, ReplayError, ReplayTarget, Snapshot
 from .choices import ReplaySettings, output_size, video_kbps
@@ -44,7 +46,8 @@ class GsrReplayBuffer(ReplayBuffer):
         self, *, popen=subprocess.Popen, which=None, clock=time.monotonic, sleep=time.sleep
     ):
         self._recorder = GpuScreenRecorderBackend(which=which)
-        self._which = which or shutil.which
+        self._launcher = GsrLauncher(which or shutil.which)
+        self._flatpak = False
         self._popen = popen
         self._clock = clock
         self._sleep = sleep
@@ -66,11 +69,11 @@ class GsrReplayBuffer(ReplayBuffer):
         return self._recorder.unavailable_reason()
 
     def command(
-        self, binary: str, settings: ReplaySettings, target: ReplayTarget, folder: Path
+        self, launch: list[str], settings: ReplaySettings, target: ReplayTarget, folder: Path
     ) -> list[str]:
         size = output_size(settings.resolution, target.native_px)
         command = [
-            binary,
+            *launch,
             "-w", region_argument(target.rect),
             "-c", "mp4",
             "-r", str(settings.keep_seconds),
@@ -92,13 +95,14 @@ class GsrReplayBuffer(ReplayBuffer):
         return [*command, "-o", str(folder)]
 
     def start(self, settings: ReplaySettings, target: ReplayTarget, folder: Path) -> None:
-        binary = self._which("gpu-screen-recorder")
-        if binary is None:
+        launch = self._launcher.prefix(folder)
+        if launch is None:
             raise ReplayError(self.unavailable_reason() or "gpu-screen-recorder is missing")
         folder.mkdir(parents=True, exist_ok=True)
+        self._flatpak = self._launcher.is_flatpak()
         self._stderr = tempfile.TemporaryFile(mode="w+")
         self._process = self._popen(
-            self.command(binary, settings, target, folder),
+            self.command(launch, settings, target, folder),
             stdout=subprocess.DEVNULL, stderr=self._stderr, text=True,
         )
         self._folder, self._target, self._keep = folder, target, settings.keep_seconds
@@ -127,7 +131,7 @@ class GsrReplayBuffer(ReplayBuffer):
             raise ReplayError(tr("Instant replay is not running."))
         seconds = self.buffered_seconds()
         before = set(self._folder.glob("*.mp4"))
-        self._process.send_signal(_SAVE_SIGNAL)
+        gsr_launcher.send_signal(self._process, _SAVE_SIGNAL, self._flatpak)
         saved = self._wait_for_save(before)
         self._saves += 1
         kept = self._folder / f"saving-{self._saves}"
@@ -158,7 +162,7 @@ class GsrReplayBuffer(ReplayBuffer):
         self._forget()
         if process is None or process.poll() is not None:
             return
-        process.send_signal(_STOP_SIGNAL)
+        gsr_launcher.send_signal(process, _STOP_SIGNAL, self._flatpak)
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:

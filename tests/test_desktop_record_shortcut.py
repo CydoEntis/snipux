@@ -434,5 +434,6 @@ class TestAnUpgradeLeavesTheRecordShortcutToTheUser:
     def test_the_integration_revision_did_not_move_for_it(self):
         # A newer revision makes the next launch write something on its
         # own. The record shortcut is bound by saving Settings or running
-        # --setup, never by an update.
-        assert setup_desktop.INTEGRATION_REVISION == 4
+        # --setup, never by an update. 5 moved it for KDE Plasma, where no
+        # shortcut had ever been bound -- see `catch_up_kde`.
+        assert setup_desktop.INTEGRATION_REVISION == 5

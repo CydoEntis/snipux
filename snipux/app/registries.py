@@ -7,6 +7,7 @@ from snipux.capture import (
     BackendRegistry,
     GeometryProvider,
     HyprlandWindowGeometryProvider,
+    KWinWindowGeometryProvider,
     UnsupportedGeometryProvider,
     WindowsWindowGeometryProvider,
     X11WindowGeometryProvider,
@@ -40,6 +41,7 @@ def geometry_provider_classes() -> tuple[type, ...]:
     """
     return (
         HyprlandWindowGeometryProvider,
+        KWinWindowGeometryProvider,
         X11WindowGeometryProvider,
         XwininfoWindowGeometryProvider,
         WindowsWindowGeometryProvider,
@@ -50,14 +52,15 @@ def build_default_geometry_provider() -> GeometryProvider:
     """Construct the `GeometryProvider` the real app uses for window mode.
 
     Tried in order, the same way capture backends are: Hyprland IPC on its
-    Wayland session, then `wmctrl` first for
+    Wayland session, a KWin script on Plasma's, then `wmctrl` first for
     its curated window list, then `xwininfo` (x11-utils, which a GNOME
     session already has) so a stock Ubuntu without `wmctrl` still gets
     Window mode instead of silently falling back to Region, then
     `WindowsWindowGeometryProvider` (SNX-90), which answers unconditionally
     on `win32` since Windows has no "no client may enumerate other
-    windows" restriction to work around in the first place. Wayland, or a
-    machine with none of the above, gets `UnsupportedGeometryProvider` and
+    windows" restriction to work around in the first place. Any other
+    Wayland, or a machine with none of the above, gets
+    `UnsupportedGeometryProvider` and
     degrades to plain rectangle dragging exactly as it does without a
     provider at all. The choice is made here rather than in overlay so
     overlay never needs to import anything platform-specific — per

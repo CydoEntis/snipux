@@ -37,6 +37,14 @@ Linux and Windows, at full feature parity. macOS is out of scope for now.
   what we test against) is implemented today. Wayland is the primary session
   type and X11 must also work; the session type is detected at runtime,
   never assumed.
+- **KDE Plasma 6** (Wayland first, KWin 6.0-6.8; Bazzite and Fedora Kinoite
+  are the target; Plasma on X11 kept working) is supported alongside GNOME:
+  KWin's own screenshot service for the one grab, a KWin script for window
+  geometry and for placing a pin, the shortcuts as a desktop entry KDE's
+  shortcut service reads, and gpu-screen-recorder, the Flatpak's included,
+  for recording (docs/design/kde.md). **Tested only with faked D-Bus and
+  processes until it has been watched on a real Plasma desktop** -- TODO.md,
+  "Unwatched on a real KDE desktop", is the list.
 - **Windows** (10 2004+ / 11) is implemented and has been driven for real
   (SNX-85/86 and after). `snipux/platform/windows/` is a real
   implementation: desktop integration through COM `IShellLinkW`
@@ -71,14 +79,15 @@ snipux/
                 and open_in_editor hands a file to the resident. A process of its
                 own, never the resident, and it never shows a window
   platform/     the platform seam: base/ (the `Platform` ABC), linux/,
-                windows/ and hyprland/ by facility; darwin.py raises
+                windows/, and linux/'s hyprland/ and kde/ by facility; darwin.py raises
                 UnimplementedPlatformError. The one place `sys.platform` is
                 read and the one seam to fill in for a new OS -- see its
                 module docstring. OCR and the portable exe
                 (windows_portable/: installing and updating itself) live here
                 too
-  capture/      Frame, the backend registry, a file per backend, and
-                geometry/, which says where the windows on the desktop are
+  capture/      Frame, the backend registry, a file per backend (kwin.py is
+                Plasma's), and geometry/, which says where the windows on
+                the desktop are (kwin.py asks KWin through a script)
   recording/    its twin for video: options, registry, GPU Screen Recorder,
                 gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
                 whose sound/ is the computer's own sound
@@ -143,7 +152,8 @@ snipux/
                 kit/ is what its pages are built from, pages/ a package each
   config/       config.json: store.py is the one place that knows the folder,
                 and a file of accessors per area
-  setup_desktop/  Linux desktop entries, icons, autostart and shortcuts; its
+  setup_desktop/  Linux desktop entries, icons, autostart and shortcuts
+                (gnome.py, hyprland.py, kde/); its
                 `__init__` re-exports config, so `setup_desktop.load_x()` works
   output/       where a finished capture goes: clipboard and file writes,
                 below the views so none of them imports app

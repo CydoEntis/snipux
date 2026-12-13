@@ -16,14 +16,13 @@ backends it chooses between.
 
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from PySide6.QtCore import QMargins, QPoint, QRect, QSize, Qt, QUrl
 from PySide6.QtGui import QGuiApplication
 
-from snipux import __version__, capture, ffmpeg, log, recording, setup_desktop
+from snipux import __version__, capture, log, recording, setup_desktop
 from snipux.i18n import tr
 
 from . import (
@@ -35,7 +34,7 @@ from . import (
     session,
     x11,
 )
-from .. import linux_appimage, packages, tesseract_ocr
+from .. import linux_appimage, tesseract_ocr
 from ..base import ActionNotification, Platform
 from .hyprland import binds, own_windows, recording_windows
 from .hyprland.keep_maximised import MaximisedWindows
@@ -43,6 +42,7 @@ from .hyprland.monitors import Monitors
 from .hyprland.overlay_focus import OverlayFocus
 from .hyprland.overlay_rules import OverlayRules
 from .over_others import OverOtherPrograms
+from .recording_sound import RecordingSound
 
 # Type-only: the capture and recording packages import this package at their
 # top, so a name imported out of either here could still be undefined when
@@ -69,7 +69,7 @@ def _bind_optional(action: setup_desktop.ShortcutAction, shortcut: str | None) -
     return setup_desktop.bind_linux_shortcut(exec_path, shortcut, action=action)
 
 
-class LinuxPlatform(OverOtherPrograms, Platform):
+class LinuxPlatform(OverOtherPrograms, RecordingSound, Platform):
     def __init__(self):
         super().__init__()
         self._monitors = Monitors()
@@ -108,6 +108,7 @@ class LinuxPlatform(OverOtherPrograms, Platform):
             self.tool_shortcut_problems[tool] = _problem_in(said)
 
     def install_editor_integration(self) -> int:
+        setup_desktop.catch_up_kde()
         return setup_desktop.install_editor_entries()
 
     def remove_desktop_integration(self) -> int:
@@ -253,7 +254,9 @@ class LinuxPlatform(OverOtherPrograms, Platform):
         return available[0].extension if available else "mp4"
 
     def build_capture_registry(self) -> BackendRegistry:
-        return capture.build_linux_registry()
+        # KWin refusing a screenshot is answered by writing the entry it
+        # looks for -- see `setup_desktop.kde.screenshot_entry`.
+        return capture.build_linux_registry(setup_desktop.kde.screenshot_entry.grant)
 
     def build_recording_registry(self) -> RecorderRegistry:
         return recording.build_linux_registry()
@@ -356,23 +359,31 @@ class LinuxPlatform(OverOtherPrograms, Platform):
             self._overlays.set_blur_behind(widget, blurred)
 
     def prefetch_snip_state(self, screen_names: list[str], geometry_provider) -> None:
-        """Hyprland: have the four answers the overlay needs ready before
+        """Hyprland and Plasma: have the answers the overlay needs ready before
         the screenshot is back. Each is a ~4ms `hyprctl` spawn, and asked in
         turn after the screenshot three of them were ~15ms of waiting with nothing on
         screen; `grim` takes 55ms or more, so asked beside it they cost
         nothing. Each answer lands in the cache its ordinary caller reads."""
         try:
+            if session.on_kde_wayland():
+                self._prefetch_active_window(geometry_provider)
             if not session.on_hyprland_wayland():
                 return
             self._monitors.all()
             if self._overlays.ready:
                 self._overlays.install([n for n in screen_names if n])
-            active_window = getattr(geometry_provider, "active_window", None)
-            if callable(active_window):
-                active_window()
+            self._prefetch_active_window(geometry_provider)
             self._maximised.note()
         except Exception:  # noqa: BLE001 - a head start, never worth failing a snip for
             pass
+
+    @staticmethod
+    def _prefetch_active_window(geometry_provider) -> None:
+        """Asked beside the screenshot, so the answer is in the provider's
+        cache when the overlay asks: a KWin script or `hyprctl` spawn."""
+        active_window = getattr(geometry_provider, "active_window", None)
+        if callable(active_window):
+            active_window()
 
     def keep_others_maximised(self, widget) -> None:
         if session.on_hyprland_wayland():
@@ -449,33 +460,3 @@ class LinuxPlatform(OverOtherPrograms, Platform):
 
     def recognize_text(self, image) -> list:
         return tesseract_ocr.recognize(image)
-
-    def _records_with_gpu_screen_recorder(self) -> bool:
-        return (
-            capture.detect_session_type() == "wayland"
-            and shutil.which("gpu-screen-recorder") is not None
-        )
-
-
-    def records_audio(self) -> bool:
-        """Whether the selected Linux recording route can carry sound."""
-        if self._records_with_gpu_screen_recorder():
-            return True
-        capabilities = ffmpeg.probe()
-        return capabilities is not None and capabilities.records_sound
-
-    def audio_unavailable_reason(self) -> str:
-        if self._records_with_gpu_screen_recorder():
-            return ""
-        capabilities = ffmpeg.probe()
-        if capabilities is None:
-            return packages.with_ffmpeg_command(tr(
-                "Recording sound on Linux needs ffmpeg installed -- GNOME's "
-                "screen recorder has no audio of its own."
-            ))
-        if capabilities.records_sound:
-            return ""
-        return tr(
-            "This ffmpeg cannot record sound: it needs PulseAudio input and "
-            "the Opus encoder."
-        )

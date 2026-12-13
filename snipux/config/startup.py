@@ -57,7 +57,8 @@ def save_integration_target(target: str, config_dir: Path | None = None) -> bool
 # which the Start Menu hid them behind the Snipux entry; and the app icon
 # at every size is the bracket mark, so the installed icon is rewritten.
 # 4: one editor entry in place of the image editor's and the video editor's.
-INTEGRATION_REVISION = 4
+# 5: on KDE Plasma, the shortcuts and the entry KWin's screenshot looks for.
+INTEGRATION_REVISION = 5
 
 
 def load_integration_revision(config_dir: Path | None = None) -> int:

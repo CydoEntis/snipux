@@ -200,7 +200,8 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Linux: Ubuntu 22.04+, GNOME, Wayland and X11
 - [x] `done` Windows 10 2004+ / 11
 - [ ] `later` macOS -- out of scope for 1.0; the seam exists, and a port needs a real Mac for Screen Recording and Accessibility permissions
-- [ ] `later` Verified on other Linux desktops (KDE, Sway, Hyprland)
+- [ ] `now` KDE Plasma 6, Wayland and X11: KWin's screenshot service, window mode through a KWin script, the shortcuts in KDE's own shortcut service, gpu-screen-recorder including the Flatpak, pins placed by KWin -- tested only with fakes until watched (docs/design/kde.md)
+- [ ] `later` Verified on other Linux desktops (KDE on a real screen, Sway, Hyprland)
 
 ## Ideas
 

@@ -1489,5 +1489,7 @@
  "Standard recorder — ffmpeg found no graphics card encoder that works here": "Enregistreur standard — ffmpeg n'a trouvé ici aucun encodeur de carte graphique qui fonctionne",
  "Without ffmpeg, Windows records about 30 frames a second.": "Sans ffmpeg, Windows enregistre environ 30 images par seconde.",
  "The standard recorder takes about 30 frames a second.": "L'enregistreur standard prend environ 30 images par seconde.",
- "Recorder": "Enregistreur"
+ "Recorder": "Enregistreur",
+ "could not write the KDE {shortcut} to {path}: {problem}": "impossible d'écrire le {shortcut} KDE dans {path} : {problem}",
+ "{owner}'s “{action}”": "« {action} » de {owner}"
 }

@@ -28,6 +28,14 @@ use it; the commit history has the detail.
   newest work each night, shown as a version like `1.17.0-nightly.20261213`;
   these are untested previews. Switching back to Stable offers the newest
   stable release again, even though its number is lower.
+- **KDE Plasma support, on Wayland and X11.** On Plasma, Snipux now takes
+  its screenshot through KWin itself, with no prompt, and sharp on scaled
+  screens. Window and Active window work on Wayland. The shortcuts are set
+  up in KDE's own shortcut settings, where you can see and change them. A
+  pin stays where you cut it, on top. Recording works with
+  gpu-screen-recorder, including the Flatpak that Bazzite ships, and full
+  screen asks which screen only once. It is new and has not yet been tried
+  on a real Plasma desktop: if something misbehaves, please report it.
 - **Smoother recordings on Windows, when ffmpeg is installed.** If a system
   ffmpeg can use your graphics card (NVIDIA, AMD or Intel), recordings and
   instant replay are grabbed and encoded on the card: the frame rate you

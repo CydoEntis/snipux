@@ -1470,5 +1470,7 @@
  "Standard recorder — ffmpeg found no graphics card encoder that works here": "标准录制器 — ffmpeg 在这里没有找到可用的显卡编码器",
  "Without ffmpeg, Windows records about 30 frames a second.": "没有 ffmpeg 时，Windows 每秒大约录制 30 帧。",
  "The standard recorder takes about 30 frames a second.": "标准录制器每秒大约录制 30 帧。",
- "Recorder": "录制器"
+ "Recorder": "录制器",
+ "could not write the KDE {shortcut} to {path}: {problem}": "无法将 KDE {shortcut}写入 {path}：{problem}",
+ "{owner}'s “{action}”": "{owner} 的“{action}”"
 }
