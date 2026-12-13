@@ -15,9 +15,11 @@ Part 2 (on Windows it stays H.264, which Qt reaches through Media
 Foundation), GIF to snipux's own encoder, and trimmed WebM becomes a
 disabled row.
 
-snipux does not depend on ffmpeg, does not install it and does not require
-it. `system_ffmpeg()` looks for one, asks the binary what it can encode
-and caches the answer; everything works without it, one codec down.
+snipux does not require ffmpeg, though the Windows downloads and the
+AppImage carry an LGPL build of it (MP4 from that one is OpenH264, as it has
+no x264). `system_ffmpeg()` takes that one or one on the PATH, asks the
+binary what it can encode and caches the answer; everything works without
+it, one codec down.
 
 The reason it is worth reaching for: **the bundled FFmpeg cannot encode
 H.264 in software.** `libavcodec.so.61` as shipped with PyQt6 6.11 has

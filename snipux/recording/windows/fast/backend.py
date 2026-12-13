@@ -1,4 +1,4 @@
-"""The fast Windows recorder: the system ffmpeg grabbing the screen with
+"""The fast Windows recorder: snipux's ffmpeg grabbing the screen with
 Desktop Duplication and encoding it on the graphics card, nothing passing
 through Python but the sound.
 
@@ -17,7 +17,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QRectF
 
-from snipux import platform
+from snipux import ffmpeg, platform
 
 from ... import lost_sound
 from ..sound.wave_file import WaveFile
@@ -67,14 +67,15 @@ class FastWindowsRecorder(RecordingBackend):
         return "ffmpeg-ddagrab"
 
     def is_available(self) -> bool:
-        """Never waits: before the probe has answered, an ffmpeg on the PATH
-        is enough, and `start()` waits for the answer."""
+        """Never waits: before the probe has answered, an ffmpeg -- the one
+        this download carries, or one on the PATH -- is enough, and
+        `start()` waits for the answer."""
         if not platform.is_windows():
             return False
         found = probe.result()
         if found is None:
             probe.start()
-            return self._which("ffmpeg") is not None
+            return ffmpeg.find_binary(self._which) is not None
         return found.usable
 
     def unavailable_reason(self) -> str | None:
@@ -82,13 +83,13 @@ class FastWindowsRecorder(RecordingBackend):
             return None
         if not platform.is_windows():
             return "ffmpeg-ddagrab records on Windows only"
-        return "no system ffmpeg with a working graphics card encoder"
+        return "no ffmpeg with a working graphics card encoder"
 
     def start(self, rect: QRectF | None, path: str) -> str:
         probe.start()
         found = probe.result(_PROBE_SECONDS)
         if found is None or not found.usable:
-            raise RuntimeError("no system ffmpeg with a working graphics card encoder")
+            raise RuntimeError("no ffmpeg with a working graphics card encoder")
         grab = Grab(
             self._find_area(rect),
             frame_rate_for(self.options.frame_rate, rect),

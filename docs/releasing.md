@@ -224,6 +224,17 @@ under `build/venv-linux`); each then packages that same directory. Building
 both in a row builds the bundle twice, which is slower but keeps either
 script runnable on its own.
 
+**The AppImage and the Windows exes carry ffmpeg; the .deb recommends it.**
+`packaging/fetch_ffmpeg.py` downloads one pinned LGPL build from
+BtbN/FFmpeg-Builds, checks its SHA-256 and leaves the program, its licence
+and a note of where its source is in `build/ffmpeg*/`, with the archive kept
+beside it so a rebuild does not fetch it again. `build_appimage.sh` copies
+that into the AppDir's `usr/bin/_internal/ffmpeg/`; `build.ps1` fetches it
+before PyInstaller and the Windows spec carries it in both exes. Moving to a
+newer build is a change to that one file: the release, the version and both
+digests. Pin a month-end autobuild -- BtbN prunes the daily ones after a
+couple of weeks, and a pin to one would break every build once it went.
+
 **The bundle is onedir, not onefile, deliberately.** A onefile build unpacks
 all of Qt into `/tmp` before `main()` runs, on every launch — dead time
 between the keypress and the frozen screen, every single snip. The AppImage

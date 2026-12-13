@@ -9,12 +9,22 @@ from PySide6.QtCore import QRect
 
 from ...closeups.filter import view_filter
 from ...closeups.path import ViewPath
-from ..systemffmpeg import constant_rate_flag, graph_file_flag
+from ..systemffmpeg import constant_rate_flag, graph_file_flag, h264_encoder
 from .cuts import SeekedCuts
 from .ink import InkLayer, ink_graph
 
 # Windows takes 32,767 characters of command line, all told.
 LONGEST_GRAPH = 8000
+
+# MP4's picture, by the H.264 encoder there is (`systemffmpeg.h264_encoder`).
+_H264 = {
+    "libx264": ("-c:v", "libx264", "-preset", "veryfast", "-crf", "20"),
+    # The LGPL ffmpeg snipux's downloads carry has only this one. It has no
+    # CRF; held between these quantisers it aims at about what x264's 20
+    # does, and keeps its quality on a still screen instead of a bitrate.
+    "libopenh264": ("-c:v", "libopenh264", "-rc_mode", "quality",
+                    "-qmin", "18", "-qmax", "24"),
+}
 
 
 @dataclass(frozen=True)
@@ -28,12 +38,10 @@ class _Encoding:
 
 _ENCODINGS = {
     "mp4": _Encoding(
-        video=(
-            "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
-            # yuv420p rather than whatever the source was: it is the
-            # only chroma layout every browser and phone decodes.
-            "-pix_fmt", "yuv420p", "-movflags", "+faststart",
-        ),
+        # After the encoder (`_H264`): yuv420p rather than whatever the
+        # source was, as it is the only chroma layout every browser and
+        # phone decodes.
+        video=("-pix_fmt", "yuv420p", "-movflags", "+faststart"),
         sound=("-c:a", "aac", "-b:a", "128k"),
         # H.264 in yuv420p cannot encode an odd width or height, and
         # a snip is whatever rectangle was dragged -- the first real
@@ -149,7 +157,8 @@ class FfmpegCommand:
 
     def _encoding_arguments(self) -> list[str]:
         encoding = _ENCODINGS[self.format]
-        return [*encoding.video, *(("-an",) if self.muted else encoding.sound)]
+        codec = _H264[h264_encoder(self.binary)] if self.format == "mp4" else ()
+        return [*codec, *encoding.video, *(("-an",) if self.muted else encoding.sound)]
 
     def _rate_arguments(self) -> list[str]:
         if self.format == "gif":

@@ -23,7 +23,8 @@ use it; the commit history has the detail.
   deleted when you turn it off or quit. Old replays can be deleted
   automatically after 7, 30 or 90 days -- only the ones Snipux saved, and
   only if you switch that on. It needs a recent gpu-screen-recorder, or on
-  GNOME and Windows an ffmpeg installed on the system; Settings says which.
+  GNOME and Windows ffmpeg, which the Windows downloads and the AppImage
+  include; Settings says which.
 - **Nightly builds, for those who want to try what is coming.** Settings →
   General → Updates now has Stable and Nightly. Stable is the default and
   nothing changes for it. Nightly also offers the build made from the
@@ -59,6 +60,14 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Recording on Windows and from the AppImage no longer needs ffmpeg
+  installed separately.** The Windows installer, the portable exe and the
+  AppImage now come with their own, so the fast graphics-card recorder,
+  pausing, a recording's sound, instant replay and every export format work
+  out of the box. The .deb asks apt for your distribution's ffmpeg instead.
+  The downloads are bigger for it: about 45 MB more for the installer and
+  60 MB more for the portable exe and the AppImage. MP4s exported with the
+  included ffmpeg are written with OpenH264, as it leaves out x264.
 - **Report a problem is now Send feedback**, in the tray's Help menu and in
   Settings. It opens GitHub's new bug form with your version and system
   filled in, and the form links to one for ideas. As before, Snipux sends

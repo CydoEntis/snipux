@@ -14,8 +14,9 @@ ffmpeg to join them anyway.
 
 ## What it is
 
-`recording/windows/fast/`: wherever a system ffmpeg is found (the existing
-`snipux.ffmpeg.probe()`, never installed or required) **and** one of the
+`recording/windows/fast/`: wherever an ffmpeg is found (the existing
+`snipux.ffmpeg.probe()`: the one the installer and the portable exe carry,
+an LGPL BtbN build, else one on the PATH; never required) **and** one of the
 graphics card's own H.264 encoders really works, recordings and instant
 replay go through ffmpeg instead:
 
@@ -237,10 +238,12 @@ CSV list; `hwmap`'s `derive_device`; `vpp_qsv`'s `format` option;
 
 ## What to try first
 
-1. With no ffmpeg on the PATH: Settings says "Standard recorder"; recording
-   is exactly as before.
-2. Put a gyan.dev or BtbN ffmpeg 7 or 8 on the PATH, restart, open Settings
-   -> Recordings: within a few seconds it names the card.
+1. From a checkout with no ffmpeg on the PATH: Settings says "Standard
+   recorder"; recording is exactly as before.
+2. The installed or portable build, which carries its own ffmpeg in
+   `_internal\ffmpeg\` (or a checkout with a BtbN ffmpeg 7 or later on the
+   PATH): restart, open Settings -> Recordings, and within a few seconds it
+   names the card.
 3. Record ten seconds of a region at 60 with a clapping video and System
    sound: the file plays at 60 (`ffprobe`), lips and sound agree, the cursor
    is there; turn "Show the cursor" off and it is not.

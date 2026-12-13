@@ -1,4 +1,11 @@
-"""The system ffmpeg, as the Linux recorder uses it -- found, never required.
+"""The ffmpeg snipux runs, as the recorders use it -- found, never required.
+
+The Windows downloads and the AppImage carry their own, an LGPL build
+(packaging/fetch_ffmpeg.py), in an `ffmpeg` folder among the bundle's
+libraries; `find_binary()` prefers that one and otherwise takes the first on
+`PATH` -- a pip install, the .deb (which only recommends the distribution's)
+or a checkout. Where there is neither, everything below says so and a
+recording is what Qt alone can make.
 
 GNOME's screencast writes video only and cannot pause, so two things a
 Linux recording can do rest on a system ffmpeg: joining the pieces a paused
@@ -16,12 +23,42 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
+from pathlib import Path
+
+# The folder, among a bundle's libraries (`sys._MEIPASS`), that the packaging
+# puts ffmpeg in. packaging/windows/snipux.spec and
+# packaging/linux/build_appimage.sh spell it too.
+BUNDLED_FOLDER = "ffmpeg"
+# Either name, rather than asking which OS this is: the folder only ever
+# holds the one its download was built for.
+_NAMES = ("ffmpeg.exe", "ffmpeg")
+
+
+def find_binary(which=None, bundle: str | None = None) -> str | None:
+    """The ffmpeg to run: the one this download carries, else the first on
+    `PATH` (`which`, by default `shutil.which`), else None. `bundle` is the
+    bundle's library folder, by default this process's own."""
+    return bundled_binary(bundle) or (which or shutil.which)("ffmpeg")
+
+
+def bundled_binary(bundle: str | None = None) -> str | None:
+    """The ffmpeg this download carries, or None for a copy that carries
+    none (a checkout, a pip install, the .deb)."""
+    root = bundle if bundle is not None else getattr(sys, "_MEIPASS", None)
+    if root is None:
+        return None
+    for name in _NAMES:
+        candidate = Path(root) / BUNDLED_FOLDER / name
+        if candidate.is_file():
+            return str(candidate)
+    return None
 
 
 @dataclass(frozen=True)
 class Capabilities:
-    """What the system ffmpeg can do for a recording."""
+    """What snipux's ffmpeg can do for a recording."""
 
     binary: str
     # The `pulse` input device, which is how both the default output's
@@ -41,7 +78,7 @@ _probed: "Capabilities | None | object" = _UNPROBED
 
 
 def probe() -> Capabilities | None:
-    """The system ffmpeg's capabilities, or None where there is none.
+    """That ffmpeg's capabilities, or None where there is none.
 
     Probed once per process: two ~100ms subprocesses, and the answer cannot
     change while snipux runs. Never on the path a snip opens along -- the
@@ -51,7 +88,7 @@ def probe() -> Capabilities | None:
     if _probed is not _UNPROBED:
         return _probed
     _probed = None
-    binary = shutil.which("ffmpeg")
+    binary = find_binary()
     if binary is None:
         return None
     try:

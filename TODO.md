@@ -266,8 +266,9 @@ Built on 2026-12-12 (docs/design/fast-windows-recorder.md) and tested only
 against a faked ffmpeg: no card, no driver and no real ffmpeg has ever seen
 these command lines. Every line below is unwatched:
 
-1. **The probe.** With a gyan.dev or BtbN ffmpeg 7 or 8 on the PATH,
-   Settings -> Recordings names the card within a few seconds ("Fast
+1. **The probe.** With the ffmpeg the installer and the portable exe now
+   carry (an LGPL BtbN 9.1 build in `_internal\ffmpeg\`; check it is the
+   one used, not one on the PATH), Settings -> Recordings names the card within a few seconds ("Fast
    recorder: NVIDIA graphics card"); without one it says "Standard
    recorder". How long the probe takes, and whether its five-frame trials
    flash anything on screen.
