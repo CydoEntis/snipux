@@ -243,10 +243,28 @@ class WindowsPlatform(Platform):
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")
 
+    def prepare_recording(self) -> None:
+        """Which of the graphics card's encoders the system ffmpeg can use,
+        found on a thread of its own (`recording/windows/fast/probe.py`)."""
+        from snipux.recording.windows.fast import probe
+
+        probe.start()
+
+    def records_cursor(self) -> bool:
+        """True where the fast recorder will record: `ddagrab` draws the
+        pointer or not (`draw_mouse`). Never waits for the probe -- until it
+        has answered this is False, as for the Qt recorder."""
+        from snipux.recording.windows.fast import probe
+
+        probe.start()
+        found = probe.result()
+        return found is not None and found.usable
+
     def cursor_toggle_unavailable_reason(self) -> str:
-        """`records_cursor()` stays False here: `QScreenCapture` exposes no
-        cursor option of any kind, so there is nothing to wire a toggle to.
-        Whether the pointer appears is whatever Windows' own capture does.
+        """Why `records_cursor()` is False: the Qt recorder records here, and
+        `QScreenCapture` exposes no cursor option of any kind, so there is
+        nothing to wire a toggle to. Whether the pointer appears is whatever
+        Windows' own capture does.
         """
         return tr("Windows records whatever the capture shows")
 

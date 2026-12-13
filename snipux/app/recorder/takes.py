@@ -71,7 +71,13 @@ COPIED_FOLDER = "copied"
 DISCARDED_SUFFIX = ".discarded"
 # What joining a paused recording makes on the way. The pieces are still
 # there for as long as these are, so they are never worth recovering.
-_JOIN_LEFTOVERS = (".pieces.txt", ".av.webm", ".joined.webm")
+# The fast Windows recorder's are its lists, ffmpeg's progress and log, and
+# a join cut short.
+_JOIN_LEFTOVERS = (
+    ".pieces.txt", ".av.webm", ".joined.webm",
+    ".video.txt", ".sound0.txt", ".sound1.txt", ".sound2.txt",
+    ".progress.txt", ".log.txt", ".joining.mp4",
+)
 
 
 def recovered_folder() -> Path:

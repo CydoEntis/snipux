@@ -175,6 +175,11 @@ class Capabilities(ABC):
         """
         return False
 
+    def prepare_recording(self) -> None:
+        """Begin finding out, in the background, what this computer records
+        with, so the first recording need not wait for it. Returns at once;
+        nothing to find out by default."""
+
     def recording_extension(self) -> str:
         """The kind of file a recording is saved as here, without the dot."""
         return "mp4"

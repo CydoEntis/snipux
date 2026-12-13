@@ -20,12 +20,12 @@ def build_linux_registry() -> RecorderRegistry:
 
 
 def build_windows_registry() -> RecorderRegistry:
-    """The real Windows `RecorderRegistry`.
-
-    One backend today, mirroring `build_linux_registry()`'s shape.
-    """
+    """The real Windows `RecorderRegistry`: the fast recorder where a system
+    ffmpeg can encode on the graphics card, then Qt's, which always can."""
     from .windows import WindowsRecorderBackend
+    from .windows.fast import FastWindowsRecorder
 
     registry = RecorderRegistry()
+    registry.add(FastWindowsRecorder())
     registry.add(WindowsRecorderBackend())
     return registry

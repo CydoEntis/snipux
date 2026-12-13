@@ -19,7 +19,7 @@ from .feed import SoundFeed, audio_format
 from .listener import Listener
 from .mix import Mixer
 from .track import SoundTrack
-from .wave_file import WaveFile
+from .wave_file import WaveFeed, WaveFile
 
 # An output with no device behind it is given this long to come back before
 # anything is said, and a listener this far behind is as good as deaf.
@@ -36,6 +36,10 @@ def _default_output() -> SoundSource:
 
 def _buffer_input() -> QAudioBufferInput:
     return QAudioBufferInput(audio_format())
+
+
+def _writer(where):
+    return WaveFile(where) if isinstance(where, str) else where
 
 
 class _Heard:
@@ -69,6 +73,12 @@ class SystemSound:
     takes one sound; `apart` is where each is written alone besides, the
     computer's first, for the editor to take them apart (`windows/apart.py`).
 
+    Given `mix_into` -- something with `write`, `close` and `whole`, as a
+    `WaveFile` has -- the sound goes there rather than to Qt's recorder:
+    the fast recorder (`windows/fast/`) puts it in the video afterwards.
+    `source` is what the first device is, for what is said when it is lost.
+    `apart` may be paths or such writers.
+
     Nothing here raises for sound's sake: a recording goes on without it,
     and `take_warning` says so.
     """
@@ -80,15 +90,17 @@ class SystemSound:
         clock: Callable[[], float] = time.perf_counter,
         *,
         open_microphone: Callable[[], SoundSource] | None = None,
-        apart: tuple[str, str] | None = None,
+        apart: tuple | None = None,
+        mix_into=None,
+        source: str = AUDIO_SYSTEM,
     ):
-        self.buffer_input = input_factory()
+        self.buffer_input = input_factory() if mix_into is None else None
         self._clock = clock
-        self._feed = SoundFeed(self.buffer_input)
-        opens = [(AUDIO_SYSTEM, open_source)]
+        self._feed = SoundFeed(self.buffer_input) if mix_into is None else WaveFeed(mix_into)
+        opens = [(source, open_source)]
         if open_microphone is not None:
             opens.append((AUDIO_MIC, open_microphone))
-        self.apart = [WaveFile(path) for path in apart] if apart else []
+        self.apart = [_writer(each) for each in apart] if apart else []
         self._mixer = Mixer(len(opens), self._feed.write, self.apart)
         self._heard = [
             _Heard(source, opened, partial(self._mixer.add, index), clock)

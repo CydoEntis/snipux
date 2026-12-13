@@ -13,6 +13,16 @@ use it; the commit history has the detail.
   newest work each night, shown as a version like `1.17.0-nightly.20261213`;
   these are untested previews. Switching back to Stable offers the newest
   stable release again, even though its number is lower.
+- **Smoother recordings on Windows, when ffmpeg is installed.** If a system
+  ffmpeg can use your graphics card (NVIDIA, AMD or Intel), recordings and
+  instant replay are grabbed and encoded on the card: the frame rate you
+  choose is the one you get, 60 included, and "Show the cursor" works.
+  Settings → Recordings says which recorder will be used. Without ffmpeg
+  nothing changes, and Settings says that Windows then records about 30
+  frames a second. Not yet tried on a real PC.
+- **"Match the monitor" frame rate** for recordings and instant replay:
+  records at the refresh rate of the monitor you record.
+
 ### Changed
 
 - **New licence from this version on.** Snipux is now under the Functional

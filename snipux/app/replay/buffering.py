@@ -12,7 +12,7 @@ from snipux import setup_desktop
 from snipux.app.notices import Notices
 from snipux.app.replay.folders import buffer_folder, empty_buffer_folders
 from snipux.app.replay.runner import BufferRunner, Then
-from snipux.app.replay.target import read_settings, target_for
+from snipux.app.replay.target import at_monitor_rate, read_settings, target_for
 from snipux.i18n import tr
 from snipux.pro import is_unlocked
 from snipux.recording import RecorderRegistry
@@ -88,6 +88,7 @@ class Buffering(QObject):
         if target is None:
             self._refuse(tr("There is no screen to record."))
             return
+        settings = at_monitor_rate(settings, target)
         self.buffer, self.held = buffer, False
         self._runner = self._make_runner(buffer.off_thread)
         self._runner.run(partial(buffer.start, settings, target, folder), self._on_started)

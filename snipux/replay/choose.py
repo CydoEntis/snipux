@@ -17,6 +17,9 @@ from .buffer import ReplayBuffer
 from .gsr import GsrReplayBuffer
 from .segmented import SegmentedReplay
 
+# `recording.windows.fast.FastWindowsRecorder.name()`.
+FAST_WINDOWS_RECORDER = "ffmpeg-ddagrab"
+
 
 def system_ffmpeg() -> str | None:
     found = ffmpeg.probe()
@@ -43,6 +46,11 @@ def buffer_for(registry: RecorderRegistry | None) -> ReplayBuffer | None:
     backend = available[0]
     if isinstance(backend, GpuScreenRecorderBackend):
         return GsrReplayBuffer()
+    if backend.name() == FAST_WINDOWS_RECORDER:
+        # Imported here: it brings the Windows recorders with it.
+        from .fast_ring import FastReplay
+
+        return FastReplay()
     return SegmentedReplay(
         type(backend), ffmpeg=system_ffmpeg, no_ffmpeg_reason=no_ffmpeg_reason()
     )
