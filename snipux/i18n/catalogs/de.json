@@ -1491,5 +1491,9 @@
  "The standard recorder takes about 30 frames a second.": "Der Standardrekorder nimmt etwa 30 Bilder pro Sekunde auf.",
  "Recorder": "Rekorder",
  "could not write the KDE {shortcut} to {path}: {problem}": "das KDE-{shortcut} konnte nicht in {path} geschrieben werden: {problem}",
- "{owner}'s “{action}”": "„{action}“ von {owner}"
+ "{owner}'s “{action}”": "„{action}“ von {owner}",
+ "Fit": "Einpassen",
+ "Fit to the window (Ctrl+0)": "An das Fenster anpassen (Ctrl+0)",
+ "Actual size (Ctrl+1)": "Originalgröße (Ctrl+1)",
+ "Drag to resize the timeline. Double-click to reset it.": "Ziehen, um die Zeitleiste zu vergrößern oder zu verkleinern. Doppelklick setzt sie zurück."
 }

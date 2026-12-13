@@ -1472,5 +1472,9 @@
  "The standard recorder takes about 30 frames a second.": "標準の録画方式は毎秒約 30 フレームで録画します。",
  "Recorder": "録画方式",
  "could not write the KDE {shortcut} to {path}: {problem}": "KDE の{shortcut}を {path} に書き込めませんでした: {problem}",
- "{owner}'s “{action}”": "{owner} の「{action}」"
+ "{owner}'s “{action}”": "{owner} の「{action}」",
+ "Fit": "全体表示",
+ "Fit to the window (Ctrl+0)": "ウィンドウに合わせる (Ctrl+0)",
+ "Actual size (Ctrl+1)": "実際のサイズ (Ctrl+1)",
+ "Drag to resize the timeline. Double-click to reset it.": "ドラッグでタイムラインの高さを変更。ダブルクリックで元に戻します。"
 }

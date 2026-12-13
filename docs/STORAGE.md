@@ -135,7 +135,7 @@ replay_resolution           replay_frame_rate           replay_quality
 replay_sound                replay_monitor              replay_folder
 replay_after                replay_cleanup              replay_cleanup_days
 saved_replays               replay_shortcut             update_channel
-pro_licence
+pro_licence                 editor_timeline_height
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -151,6 +151,11 @@ shown either way.
 what anything else reads as) for stable releases only, or `nightly` for the
 nightly builds from `dev` as well, whichever is newest (docs/releasing.md,
 "Nightly builds").
+
+`editor_timeline_height` is how tall the video editor's rows of tracks were
+left by a drag of the divider over them, in logical pixels: a whole number of
+at least the Video and Effects rows' height. Missing, `null` or anything else
+shows every row. A double-click on the divider removes the choice (`null`).
 
 `card_corner` is where the card that confirms a capture shows: `bottom_right`
 (the default, and what anything unknown reads as), `bottom_left`, `top_right`,

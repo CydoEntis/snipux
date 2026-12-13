@@ -36,6 +36,7 @@ class ImageCanvas(PictureCanvas):
         self._tool = None
         self.crop.size = image.size()
         self.adopt(store)
+        self._rescaled()
 
     def document(self) -> QImage:
         return self._image
@@ -44,7 +45,7 @@ class ImageCanvas(PictureCanvas):
 
     def set_backdrop(self, backdrop: Backdrop | None) -> None:
         self.backdrop = backdrop
-        self.update()
+        self._rescaled()
 
     @property
     def finished_size(self) -> QSize:

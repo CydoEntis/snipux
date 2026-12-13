@@ -45,6 +45,11 @@ use it; the commit history has the detail.
   frames a second. Not yet tried on a real PC.
 - **"Match the monitor" frame rate** for recordings and instant replay:
   records at the refresh rate of the monitor you record.
+- **A divider between the video and the timeline.** In the video editor, drag
+  the line above the play button up to make the timeline taller or down to
+  give the video more room. The play controls and the Video and Effects rows
+  always stay in view, and the rest of the rows scroll. Snipux remembers where
+  you left it; double-click the line to show every row again.
 
 ### Changed
 
@@ -53,6 +58,12 @@ use it; the commit history has the detail.
   but selling it or making a product that competes with it. Each version
   becomes MIT two years after its release. 1.16.0 and every earlier version
   stay MIT.
+- **Pictures and recordings fit the editor.** A screenshot or a recording now
+  opens as large as the editor can show it whole -- a small one is no longer a
+  little box in the middle, and a big one is no longer cut off -- and keeps
+  fitting as you resize the window. The zoom box shows the real size (100% is
+  one pixel for one pixel) and has a Fit button. Click the percentage to see
+  it at 100% and click it again to fit it, or press Ctrl+1 and Ctrl+0.
 
 ## 1.16.0 — 2026-12-12
 

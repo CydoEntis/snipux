@@ -553,7 +553,8 @@ class TestABlurPreviewsAsItSaves:
                      start=QPointF(*start), end=QPointF(*end))
             )
         canvas = ImageCanvas(image, store)
-        canvas.resize(396, 296)                 # shown pixel for pixel
+        canvas.resize(396, 296)
+        canvas.set_zoom(100)                    # shown pixel for pixel
 
         shown = canvas.grab().toImage().scaled(396, 296)
         saved = canvas.rendered_image()

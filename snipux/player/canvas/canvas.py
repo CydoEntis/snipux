@@ -49,8 +49,9 @@ class VideoCanvas(PictureCanvas):
     def set_frame(self, image: QImage, at: float = 0.0) -> None:
         self._frame = image
         self._shown_at = at
-        if image is not None and not image.isNull():
+        if image is not None and not image.isNull() and image.size() != self.crop.size:
             self.crop.size = image.size()
+            self._rescaled()
         self._look()
 
     def follow(self, view_at: Callable[[float], QRectF | None]) -> None:
@@ -77,7 +78,7 @@ class VideoCanvas(PictureCanvas):
 
     def set_source_size(self, size: QSize) -> None:
         self.crop.size = size
-        self.update()
+        self._rescaled()
 
     def clear(self) -> None:
         """Back to no picture, ready for another file."""
