@@ -20,6 +20,8 @@ class Overlays:
         self._canvas = canvas
         self.zoom_badge = ZoomBadge(canvas)
         self.zoom_badge.zoomChanged.connect(canvas.set_zoom)
+        self.zoom_badge.fitRequested.connect(canvas.fit)
+        canvas.zoomShown.connect(self.zoom_badge.show_zoom)
         self.shelf = EffectsShelf(canvas)
 
     @property

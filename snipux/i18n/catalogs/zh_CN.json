@@ -1472,5 +1472,9 @@
  "The standard recorder takes about 30 frames a second.": "标准录制器每秒大约录制 30 帧。",
  "Recorder": "录制器",
  "could not write the KDE {shortcut} to {path}: {problem}": "无法将 KDE {shortcut}写入 {path}：{problem}",
- "{owner}'s “{action}”": "{owner} 的“{action}”"
+ "{owner}'s “{action}”": "{owner} 的“{action}”",
+ "Fit": "适应",
+ "Fit to the window (Ctrl+0)": "适应窗口 (Ctrl+0)",
+ "Actual size (Ctrl+1)": "实际大小 (Ctrl+1)",
+ "Drag to resize the timeline. Double-click to reset it.": "拖动以调整时间线的高度。双击可恢复。"
 }

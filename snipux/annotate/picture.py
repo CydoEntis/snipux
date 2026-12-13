@@ -30,6 +30,8 @@ class PictureCanvas(InkCanvas):
 
     # What floats over it is placed by hand.
     resized = Signal()
+    # How big the picture is shown now, as `zoom` and `fitted` say.
+    zoomShown = Signal(int, bool)
     # What is behind the picture: the workspace's gradient where this is None.
     flat_ground: str | None = None
 
@@ -41,8 +43,10 @@ class PictureCanvas(InkCanvas):
         styles: ToolStyles | None = None,
         crop_step: int = 1,
     ):
-        # First, for a resize can arrive before the rest is built.
-        self._zoom = 100
+        # First, for a resize can arrive before the rest is built. A zoom
+        # chosen by hand, in percent, or None while the picture is fitted.
+        self._zoom: int | None = None
+        self._said_zoom: tuple[int, bool] | None = None
         self._ceiling = self._floor = _MARGIN
         self.crop = Crop(step=crop_step)
         super().__init__(store, parent, styles=styles)
@@ -52,18 +56,39 @@ class PictureCanvas(InkCanvas):
 
     @property
     def zoom(self) -> int:
-        return self._zoom
+        """How big the picture is shown, in percent: 100 is one of its own
+        pixels to one logical pixel of this widget."""
+        return round(self.picture_scale() * 100)
+
+    @property
+    def fitted(self) -> bool:
+        """Whether the picture is sized to the canvas, and resized with it,
+        rather than shown at a zoom chosen by hand."""
+        return self._zoom is None
 
     def set_zoom(self, percent: int) -> None:
-        low, high, _step = tokens.WinMetric.ZOOM_STEPS
-        self._zoom = max(low, min(percent, high))
+        stops = tokens.WinMetric.ZOOM_STOPS
+        self._zoom = max(stops[0], min(percent, stops[-1]))
+        self._rescaled()
+
+    def fit(self) -> None:
+        self._zoom = None
+        self._rescaled()
+
+    def _rescaled(self) -> None:
+        """The picture may have changed size on screen: repaint it, and say
+        so where the zoom it reads as has changed."""
         self.update()
+        shown = (self.zoom, self.fitted)
+        if shown != self._said_zoom:
+            self._said_zoom = shown
+            self.zoomShown.emit(*shown)
 
     def set_clearance(self, above: float, below: float) -> None:
         """Keep the picture this far clear of the top and of the bottom, so
         that what is over the canvas covers none of it."""
         self._ceiling, self._floor = max(above, _MARGIN), max(below, _MARGIN)
-        self.update()
+        self._rescaled()
 
     @property
     def kept_size(self) -> QSize:
@@ -82,41 +107,46 @@ class PictureCanvas(InkCanvas):
     def forget_picture(self) -> None:
         """Back to none, ready for another."""
         self.drop_document()
-        self._zoom = 100
+        self._zoom = None
         self.crop.clear()
-        self.update()
+        self._rescaled()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        self._rescaled()
         self.resized.emit()
 
     def _on_crop_changed(self) -> None:
         if not self.crop.is_active():
             self.set_tool_cursor()
-        self.update()
+        self._rescaled()
 
     # -- geometry ----------------------------------------------------------
 
     def scale(self) -> float:
-        return self._fitted_scale()
+        return self.picture_scale()
 
     def _view(self) -> QRectF:
         """The part of the document that is on screen."""
         return QRectF(self.crop.view)
 
-    def _fitted_scale(self) -> float:
-        """The zoom percentage applies on top of a fit-to-canvas scale, so
-        100% means "as large as this window can show it" rather than 1:1."""
+    def picture_scale(self) -> float:
+        """The picture's own pixels -> this widget's logical pixels: the zoom
+        chosen by hand, or while there is none, the fit."""
+        return self.fit_scale() if self._zoom is None else self._zoom / 100
+
+    def fit_scale(self) -> float:
+        """What shows the part of the picture on screen whole, as large as
+        the room between the margins lets it be -- smaller than its own
+        pixels or larger -- up to `ZOOM_FIT_MAX`."""
         if self.crop.size.isEmpty():
             return 1.0
         view = self.crop.view
         room = 2 * self.room_around()
         available_w = max(1, self.width() - 2 * _MARGIN)
         available_h = max(1, self.height() - self._ceiling - self._floor)
-        fit = min(
-            available_w / (view.width() + room), available_h / (view.height() + room), 1.0
-        )
-        return fit * (self._zoom / 100)
+        fit = min(available_w / (view.width() + room), available_h / (view.height() + room))
+        return min(fit, tokens.WinMetric.ZOOM_FIT_MAX / 100)
 
     def room_around(self) -> int:
         """In the picture's pixels, what is kept clear on each side of it."""
@@ -126,7 +156,7 @@ class PictureCanvas(InkCanvas):
         """Where the picture is on the canvas: the part of it that shows."""
         if self.crop.size.isEmpty():
             return QRectF()
-        size = QSizeF(self.crop.view.size()) * self._fitted_scale()
+        size = QSizeF(self.crop.view.size()) * self.picture_scale()
         middle = (self.height() + self._ceiling - self._floor) / 2
         return QRectF(
             (self.width() - size.width()) / 2, middle - size.height() / 2,

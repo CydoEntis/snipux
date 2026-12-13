@@ -34,6 +34,7 @@ from .readouts import status_text, title_detail, unplayable_reason
 from .shortening import Shortening
 from .silence import CuttingSilence
 from .timeline import TimelinePanel
+from .timeline.split import PictureSplit
 from .trimming import Trimming
 from .trimsteps import TrimHistory
 from ..i18n import tr
@@ -106,17 +107,13 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self._empty.openRequested.connect(self.choose_file)
         self._pages.addWidget(self._empty)
 
-        self._editor = QWidget()
-        self._pages.addWidget(self._editor)
-        column = QVBoxLayout(self._editor)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(0)
-        column.addWidget(self.canvas, 1)
         self.overlays = Overlays(self.canvas)
         self.panel = TimelinePanel(self.state)
         self.transport = self.panel.transport
         self.rail = self.panel.rail
-        column.addWidget(self.panel)
+        # The picture over the timeline, with the divider between them.
+        self._editor = self.split = PictureSplit(self.canvas, self.panel)
+        self._pages.addWidget(self._editor)
 
     def _build_parts(self) -> None:
         self.playback = Playback(self.state, self.canvas, self)
@@ -252,7 +249,6 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self._store.reset()
         self.canvas.set_tool(None)
         self._bar.set_active_tool(None)
-        self.overlays.zoom_badge.set_zoom(100)
 
     def _start_probes(self) -> None:
         self.probes.start(self.edit, has_sound=self.playback.has_sound())

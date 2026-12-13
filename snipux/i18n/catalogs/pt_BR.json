@@ -1491,5 +1491,9 @@
  "The standard recorder takes about 30 frames a second.": "O gravador padrão capta cerca de 30 quadros por segundo.",
  "Recorder": "Gravador",
  "could not write the KDE {shortcut} to {path}: {problem}": "não foi possível gravar o {shortcut} do KDE em {path}: {problem}",
- "{owner}'s “{action}”": "“{action}” do {owner}"
+ "{owner}'s “{action}”": "“{action}” do {owner}",
+ "Fit": "Ajustar",
+ "Fit to the window (Ctrl+0)": "Ajustar à janela (Ctrl+0)",
+ "Actual size (Ctrl+1)": "Tamanho real (Ctrl+1)",
+ "Drag to resize the timeline. Double-click to reset it.": "Arraste para redimensionar a linha do tempo. Clique duas vezes para redefini-la."
 }

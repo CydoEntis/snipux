@@ -10,9 +10,10 @@ from ..i18n import tr
 from .fonts import mono_font
 
 
+
 class _ZoomStep(QLabel):
-    """One end of the zoom cluster -- the "−" or the "+" -- as a real hit
-    target.
+    """A part of the zoom cluster that does something when clicked -- the
+    "−", the percentage, the "+" and "Fit".
 
     A QLabel rather than a QPushButton so the cluster keeps the badge's
     flat look with no per-button chrome to override; the interactivity it
@@ -27,19 +28,26 @@ class _ZoomStep(QLabel):
         self.setFont(mono_font(11.5))
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._enabled_look = True
-        self._restyle()
+        self._colour = ""
+        self.set_enabled_look(True)
+
+    @property
+    def _enabled_look(self) -> bool:
+        return self._colour != tokens.Win.TEXT_FAINT
 
     def set_enabled_look(self, enabled: bool) -> None:
         """Dim at the end of the range, so a click that cannot do anything
         does not look like one that can."""
-        if enabled == self._enabled_look:
-            return
-        self._enabled_look = enabled
-        self._restyle()
+        self._show_in(tokens.Win.TEXT_SECONDARY if enabled else tokens.Win.TEXT_FAINT)
 
-    def _restyle(self) -> None:
-        colour = tokens.Win.TEXT_SECONDARY if self._enabled_look else tokens.Win.TEXT_FAINT
+    def set_on_look(self, on: bool) -> None:
+        """In the accent while it is what the canvas is doing."""
+        self._show_in(tokens.Color.ACCENT if on else tokens.Win.TEXT_SECONDARY)
+
+    def _show_in(self, colour: str) -> None:
+        if colour == self._colour:
+            return
+        self._colour = colour
         self.setStyleSheet(f"background: transparent; border: none; color: {colour};")
 
     def mousePressEvent(self, event) -> None:
@@ -52,29 +60,29 @@ class _ZoomStep(QLabel):
 
 
 class ZoomBadge(QWidget):
-    """An editor canvas's zoom cluster: minus / percentage / plus,
-    `WinMetric.ZOOM_STEPS` (60-160% in steps of 20).
+    """An editor canvas's zoom cluster: minus / percentage / plus / Fit.
 
-    This was a plain label -- the "−" and "+" were characters inside one
-    QLabel's text with nothing behind them. `ImageCanvas.set_zoom()` was
-    fully implemented, clamping to the same range and rescaling the marks
-    along with the image, and *nothing in the app ever called it*: the
-    control the handoff specifies as interactive read "100%" and did
-    nothing at any point in the window's life.
+    The percentage is the real one -- 100% is one of the picture's pixels
+    to one logical pixel -- fitted or not, so a fitted picture says how
+    big it really is. The minus and the plus go to the next of
+    `WinMetric.ZOOM_STOPS`, which has 100% among them. A click on the
+    percentage goes to 100% from the fit, and back to the fit from any
+    zoom chosen by hand.
 
-    Three children rather than one label hit-tested by x: the glyphs are
-    the hit targets, so they may as well *be* the widgets, and a mono
-    font's advance width stops being load-bearing for whether a click
-    lands.
+    The badge decides nothing: it asks (`zoomChanged`, `fitRequested`), and
+    shows what the canvas did (`show_zoom`), the canvas being the authority
+    on what a zoom clamped to and on what fitting means at its size.
     """
 
+    # A zoom chosen by hand, in percent.
     zoomChanged = Signal(int)
+    fitRequested = Signal()
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
-        low, high, step = tokens.WinMetric.ZOOM_STEPS
-        self._low, self._high, self._step = low, high, step
+        self._stops = tokens.WinMetric.ZOOM_STOPS
         self._zoom = 100
+        self._fitted = True
 
         # A plain QWidget paints no stylesheet background without this.
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
@@ -85,49 +93,65 @@ class ZoomBadge(QWidget):
             "QWidget#zoom { background: #1b1c20; border-radius: 8px;"
             " border: 1px solid rgba(255, 255, 255, 0.09); }"
         )
+        self._build_parts()
+        self._sync()
 
+    def _build_parts(self) -> None:
         self._minus = _ZoomStep("−", self)
         self._minus.setAccessibleName(tr("Zoom out"))
-        self._percent = QLabel(self)
-        self._percent.setFont(mono_font(11.5))
-        self._percent.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self._percent.setStyleSheet(
-            f"background: transparent; border: none; color: {tokens.Win.TEXT_SECONDARY};"
-        )
+        self._percent = _ZoomStep("", self)
         self._plus = _ZoomStep("+", self)
         self._plus.setAccessibleName(tr("Zoom in"))
+        self._fit = _ZoomStep(tr("Fit"), self)
+        self._fit.setToolTip(_fit_tip())
+        self._fit.setAccessibleName(_fit_tip())
 
         row = QHBoxLayout(self)
         row.setContentsMargins(11, 0, 11, 0)
         row.setSpacing(12)
-        row.addWidget(self._minus)
-        row.addWidget(self._percent)
-        row.addWidget(self._plus)
+        for part in (self._minus, self._percent, self._plus, self._fit):
+            row.addWidget(part)
 
-        self._minus.clicked.connect(lambda: self._nudge(-self._step))
-        self._plus.clicked.connect(lambda: self._nudge(self._step))
-        self._sync()
+        self._minus.clicked.connect(lambda: self._step(-1))
+        self._plus.clicked.connect(lambda: self._step(1))
+        self._percent.clicked.connect(self._toggle_actual_size)
+        self._fit.clicked.connect(self.fitRequested)
 
     @property
     def zoom(self) -> int:
         return self._zoom
 
-    def set_zoom(self, percent: int) -> None:
-        """Adopt `percent` without emitting -- for following the canvas,
-        which is the authority on what the zoom actually clamped to."""
-        self._zoom = max(self._low, min(percent, self._high))
+    @property
+    def fitted(self) -> bool:
+        return self._fitted
+
+    def show_zoom(self, percent: int, fitted: bool) -> None:
+        """Follow the canvas, without asking it for anything."""
+        self._zoom, self._fitted = percent, fitted
         self._sync()
 
-    def _nudge(self, delta: int) -> None:
-        target = max(self._low, min(self._zoom + delta, self._high))
-        if target == self._zoom:
-            return
-        self._zoom = target
-        self._sync()
-        self.zoomChanged.emit(target)
+    def _step(self, direction: int) -> None:
+        if direction > 0:
+            further = [stop for stop in self._stops if stop > self._zoom]
+        else:
+            further = [stop for stop in reversed(self._stops) if stop < self._zoom]
+        if further:
+            self.zoomChanged.emit(further[0])
+
+    def _toggle_actual_size(self) -> None:
+        if self._fitted:
+            self.zoomChanged.emit(100)
+        else:
+            self.fitRequested.emit()
 
     def _sync(self) -> None:
         self._percent.setText(f"{self._zoom}%")
-        self._minus.set_enabled_look(self._zoom > self._low)
-        self._plus.set_enabled_look(self._zoom < self._high)
+        self._percent.setToolTip(tr("Actual size (Ctrl+1)") if self._fitted else _fit_tip())
+        self._minus.set_enabled_look(self._zoom > self._stops[0])
+        self._plus.set_enabled_look(self._zoom < self._stops[-1])
+        self._fit.set_on_look(self._fitted)
         self.adjustSize()
+
+
+def _fit_tip() -> str:
+    return tr("Fit to the window (Ctrl+0)")

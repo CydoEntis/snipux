@@ -45,10 +45,11 @@ from snipux.winchrome import WinWindow
 class TestTheCanvas:
     def test_zoom_clamps_to_the_designs_range(self):
         canvas = VideoCanvas(MarkStore())
-        low, high, _step = tokens.PlayerMetric.ZOOM_STEPS
-        canvas.set_zoom(10)
+        stops = tokens.WinMetric.ZOOM_STOPS
+        low, high = stops[0], stops[-1]
+        canvas.set_zoom(1)
         assert canvas.zoom == low
-        canvas.set_zoom(500)
+        canvas.set_zoom(5000)
         assert canvas.zoom == high
 
     def test_a_frame_sets_the_source_size(self):

@@ -168,3 +168,27 @@ in seconds of the clip written (`player/speed.py` names both). Silence found is
 cut with the cuts above, so it is hatched, dragged and put back the same way.
 Cuts, stretches, silence and Reset are steps in the marks' undo history, so
 Ctrl+Z takes back whichever came last.
+
+## 12. The picture fits, and the timeline can be made shorter
+
+**Handoff:** a zoom cluster of 60–160% in 20s, and a fixed timeline.
+**Built:** the picture opens fitted to the room the canvas has, scaled up or
+down with its aspect kept and the same margin all round, and refits as the
+window or the split changes until a zoom is chosen by hand. The percentage is
+the real one (100% is one of the video's pixels to one logical pixel), the
+minus and the plus step through `WinMetric.ZOOM_STOPS` (10–800%, 100% among
+them), a **Fit** choice after the plus is lit while fitted, and a click on the
+percentage goes from the fit to 100% and back. Ctrl+0 fits and Ctrl+1 is 100%.
+The image editor's canvas is the same class and behaves the same.
+
+The recordings people make are every size, from a 262 × 204 snip of a button
+to a whole 4K monitor; a percentage of "as big as fits, but never larger than
+its own pixels" left the small ones as a box in an empty workspace and gave the
+number on the badge no meaning.
+
+Between the picture and the timeline is a divider (`timeline/divider.py`): a
+7px strip of the timeline's ground with its top edge and a short grip, the
+cursor a vertical resize. Dragging it sets how much of the rows of tracks
+shows; the transport and the Video and Effects rows always do, the rest scroll,
+and the picture is never squeezed below 120px. Where it was left is
+`editor_timeline_height` in config.json; a double-click shows every row again.

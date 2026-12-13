@@ -147,7 +147,9 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
 
         self._canvas.resized.connect(self._place_overlays)
         self._zoom_badge = ZoomBadge(self._canvas)
-        self._zoom_badge.zoomChanged.connect(self._on_zoom_changed)
+        self._zoom_badge.zoomChanged.connect(self._canvas.set_zoom)
+        self._zoom_badge.fitRequested.connect(self._canvas.fit)
+        self._canvas.zoomShown.connect(self._zoom_badge.show_zoom)
 
     def _build_footer_contents(self) -> None:
         self.footer_bar = footer = ReviewFooter(self)
@@ -239,16 +241,6 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         self._show_backdrop()
         self._show_size()
         self._refresh_status()
-
-    def _on_zoom_changed(self, percent: int) -> None:
-        self._canvas.set_zoom(percent)
-        self._show_zoom()
-
-    def _show_zoom(self) -> None:
-        # The canvas is the authority on what the zoom clamped to, so the
-        # badge follows it rather than the two keeping separate counts.
-        self._zoom_badge.set_zoom(self._canvas.zoom)
-        self._place_overlays()
 
     def _place_overlays(self) -> None:
         self._zoom_badge.adjustSize()
@@ -400,7 +392,6 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         self._name_document()
         self._show_image_page(True)
         self._bar.select_tool(tokens.SELECT_TOOL)
-        self._show_zoom()
         self._refresh_status()
 
     def _replace_store(self) -> None:
