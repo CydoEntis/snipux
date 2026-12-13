@@ -260,6 +260,44 @@ Custom Shortcuts in place of the Hyprland block.
 On Windows: steps 2 to 10. A layout with AltGr fires it on AltGr+R, as the
 note in Settings says.
 
+## The fast Windows recorder -- none of it has run on a real PC
+
+Built on 2026-12-12 (docs/design/fast-windows-recorder.md) and tested only
+against a faked ffmpeg: no card, no driver and no real ffmpeg has ever seen
+these command lines. Every line below is unwatched:
+
+1. **The probe.** With a gyan.dev or BtbN ffmpeg 7 or 8 on the PATH,
+   Settings -> Recordings names the card within a few seconds ("Fast
+   recorder: NVIDIA graphics card"); without one it says "Standard
+   recorder". How long the probe takes, and whether its five-frame trials
+   flash anything on screen.
+2. **Each vendor's chain.** NVENC straight off `ddagrab` is ffmpeg's own
+   example; AMF taking the BGRA D3D11 texture straight, and the QSV chain
+   `hwmap=derive_device=qsv,format=qsv,vpp_qsv=format=nv12`, are not known to
+   work. A failing trial falls back, so the symptom is only "Standard
+   recorder" or the next vendor named.
+3. **60 fps really.** `ffprobe` a recording at 60 and at Match the monitor
+   on a 144 Hz screen; watch Task Manager's GPU "Video Encode" graph and
+   the CPU while recording.
+4. **Regions and monitors.** A region on a second monitor left of the
+   primary, at 125 % and at 150 %: the one framed is the one recorded
+   (`dxgi_outputs.py`'s vtable slots are from the headers, never called). A
+   laptop with two graphics cards, and a monitor on the second card (it
+   should fall back to the Qt recorder).
+5. **The pointer.** "Show the cursor" is live with the fast recorder; on and
+   off both do what they say.
+6. **Stop and pause.** `q` finishes every file; a pause of ten seconds
+   leaves the two halves joined, no frozen frame, sound in step.
+7. **Sound in step.** Clap on a video with System, then Mic, then both: the
+   end-alignment is meant to leave it out by about a frame. Half an hour:
+   no drift. Both sounds: three tracks, and the editor splits them.
+8. **Instant replay.** One ffmpeg writing 20-second pieces, the oldest
+   going; save the last 30 s, save again, record something while it runs
+   and save after; Settings' smaller resolution on ffmpeg 8 (`scale_d3d11`)
+   and on 7 (records the monitor's own size).
+9. **Crash leftovers.** Kill snipux mid-recording: the next launch recovers
+   the piece and tidies the progress and log files.
+
 ## Windows: four jobs -- 1, 2 and 4 are done; 3 needs a human
 
 Written up from the Linux side on 2026-08-28 and worked on the Windows box
