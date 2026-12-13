@@ -174,6 +174,16 @@ only once its scope, acceptance criteria and how to verify it are clear.
       only run once it is on `dev`; not yet run for real
 - [x] `declined` Code signing -- recurring cost out of proportion for a free tool, for now (docs/releasing.md)
 
+## Snipux Pro
+
+- [ ] `dev` Snipux Pro: a key, bought through Lemon Squeezy, unlocks Instant
+      replay, the AI tool (`snipux mcp`), Record steps, zoom, cut silence and
+      speed-up in the recording editor, Hide sensitive in recordings, and
+      Backdrop. Everything else stays free, and there is no trial. Built and
+      behind a switch that is off, so nothing changes until launch
+      ([design/pro-licensing.md](design/pro-licensing.md)). Not yet tried
+      against the real Lemon Squeezy API
+
 ## Platforms
 
 - [x] `done` Linux: Ubuntu 22.04+, GNOME, Wayland and X11

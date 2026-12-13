@@ -12,6 +12,7 @@ from ..trimsteps import TrimHistory
 from .finding import Loudness, silences
 from .levels import LoudnessProbe
 from ...i18n import ntr, tr
+from ...pro import gate
 
 NO_SOUND = tr("This recording has no sound")
 
@@ -50,6 +51,8 @@ class CuttingSilence(QObject):
         return self._edit.path is not None and self._playback.has_sound()
 
     def run(self) -> None:
+        if not gate.allow("cut_silence"):
+            return
         path = self._edit.path
         if not self.has_sound():
             self.refused.emit(NO_SOUND)

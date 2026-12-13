@@ -5,6 +5,7 @@ from __future__ import annotations
 from .... import setup_desktop
 from ....design import tokens
 from ....i18n import tr
+from ....pro import badge_text
 from ... import kit
 from ...page import Page
 from . import choices
@@ -102,6 +103,7 @@ class ScreenshotsPage(Page):
             tr("Add a backdrop to every new capture"),
             tr("A capture that opens in the editor starts on the backdrop you used last."),
             setup_desktop.load_backdrop_always(self.config_dir),
+            badge=badge_text("backdrop"),
         )
         self.bind(self.backdrop_always, "backdrop_always")
         return self.backdrop_always

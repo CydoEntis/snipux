@@ -16,6 +16,7 @@ from .edit import Edit
 from .export import estimate_size_mb, system_ffmpeg
 from .exporting import Exporting
 from ..i18n import tr
+from ..pro import badge_text
 
 
 class PlayerMenus(QObject):
@@ -82,7 +83,8 @@ class PlayerMenus(QObject):
             tr("None were remembered. Settings → Recordings has the switch.")
         )
         return [
-            ("close-up", tr("Zoom in on clicks"), tr("Closer wherever you clicked"), "", clicked),
+            ("close-up", tr("Zoom in on clicks"), tr("Closer wherever you clicked"),
+             badge_text("close_ups"), clicked),
             ("clicks", tr("Show clicks"), tr("A ring round each one"), "", clicked),
             ("keys", tr("Show shortcuts"), tr("Such as Ctrl+S, as they were pressed"), "",
              pressed),

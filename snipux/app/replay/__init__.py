@@ -10,6 +10,7 @@ from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
 
 from snipux import setup_desktop
+from snipux.pro import gate
 from snipux.app.replay.buffering import Buffering
 from snipux.app.replay.card import ReplayCard
 from snipux.app.replay.folders import empty_buffer_folders
@@ -50,9 +51,12 @@ class InstantReplay:
             self.buffering.start()
 
     def save(self) -> None:
-        self.saving.save()
+        if gate.allow("instant_replay"):
+            self.saving.save()
 
     def toggle(self) -> None:
+        if not self.buffering.is_on and not gate.allow("instant_replay"):
+            return
         setup_desktop.save_replay_enabled(not self.buffering.is_on)
         self.buffering.apply_settings()
 

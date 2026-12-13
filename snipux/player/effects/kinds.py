@@ -30,6 +30,8 @@ KINDS = (
     Kind("zoom", tr("Zoom"), tr("Push in on part of it"), "#a78bfa", "zoom", 2.0, tr("Zoom")),
     Kind("hide", tr("Hide"), tr("Blur part of the frame"), "#5ad1e6", "blur", 2.5, tr("Hide")),
 )
+# The Snipux Pro feature each needs, where one does.
+PRO_KINDS = {"zoom": "close_ups", "speed": "speed_up"}
 # Any other mark, on the row only while it is selected, to say when it shows.
 _MARK = Kind("mark", tr("Mark"), "", "#b6e34d", "pen", 0.0, tr("Mark"))
 _BY_ID = {kind.id: kind for kind in (*KINDS, _MARK)}

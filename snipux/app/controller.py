@@ -16,6 +16,7 @@ from snipux.app.editors import EditorWindows
 from snipux.app.looks import apply_accent
 from snipux.app.notices import Notices
 from snipux.app.pins import Pins
+from snipux.app.pro import ProChecks
 from snipux.app.recents.actions import EntryActions
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
@@ -99,6 +100,7 @@ class AppController:
         self.settings = SettingsWindow(
             self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour
         )
+        self.pro = ProChecks(self.notices, lambda: self.settings.open(page="pro"))
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
         self._build_snipping(
             registry, Screens(monitor_geometries), geometry_provider,

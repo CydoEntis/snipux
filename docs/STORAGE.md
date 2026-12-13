@@ -129,6 +129,7 @@ replay_resolution           replay_frame_rate           replay_quality
 replay_sound                replay_monitor              replay_folder
 replay_after                replay_cleanup              replay_cleanup_days
 saved_replays               replay_shortcut             update_channel
+pro_licence
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -173,6 +174,19 @@ button turns back on. `camera_bubble_size` is `small`, `medium`, `large` or
 
 `recent_colours` is up to three custom inks picked in the overlay's style
 popup, newest first, each as `#rrggbb`.
+
+`pro_licence` is the Snipux Pro key this computer was activated with, and is
+written only while Pro is enforced (`snipux/pro/switch.py`; off today, so no
+config has one yet): `key`; `instance_id`, which Lemon Squeezy gave this
+computer; `computer`, the name it was activated under; `checked_at`, when
+Lemon Squeezy last answered a check, in seconds since the epoch; and `refused`,
+what it said the last time it said no (a key turned off or refunded), or empty.
+A key is asked about again 30 days after `checked_at`, in the background, and
+stays unlocked offline until 60 days after it. Deactivate in Settings → Pro
+empties it. It is the one secret-ish value in the file, kept as plainly as the
+rest of it: a key only unlocks features, and each one is good for 3
+computers. `snipux --remove` deletes it with the file without freeing the
+computer's place on the key; Deactivate first does that.
 
 `updating_to` is the version an update is about to start, written just before
 snipux restarts into it and emptied by whichever version comes up next: if it is

@@ -36,8 +36,9 @@ class SettingsWindow:
         self._on_show_tour = on_show_tour
         self.dialog: SettingsDialog | None = None
 
-    def open(self) -> None:
-        """Show the Settings window, or raise the one already open."""
+    def open(self, page: str = "") -> None:
+        """Show the Settings window, or raise the one already open; on
+        `page` where one is named."""
         if self.dialog is None or not self.dialog.isVisible():
             from snipux.settings import SettingsDialog
 
@@ -46,4 +47,6 @@ class SettingsWindow:
                 on_saved=self._on_saved, on_report_problem=report_problem,
                 on_show_tour=self._on_show_tour,
             )
+        if page in self.dialog.pages:
+            self.dialog.show_page(page)
         present(self.dialog)

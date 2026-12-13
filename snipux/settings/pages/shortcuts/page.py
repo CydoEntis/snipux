@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from .... import setup_desktop
 from ....i18n import tr
+from ....pro import badge_text
 from ... import kit
 from ...page import Page
 from . import clashes
@@ -34,6 +35,10 @@ _GROUPS = (
          tr("Saves the last minutes, while Instant replay is on."), _TRAY_ONLY),
     )),
 )
+
+
+# The Snipux Pro feature a shortcut starts, where it starts one.
+_PRO_ACTIONS = {setup_desktop.STEPS: "record_steps", setup_desktop.REPLAY: "instant_replay"}
 
 
 def _key(action: setup_desktop.ShortcutAction) -> str:
@@ -67,7 +72,8 @@ class ShortcutsPage(Page):
 
     def _row(self, action, name: str, note: str, unset: str) -> ShortcutRow:
         # The snip shortcut is the one there is always one of.
-        row = ShortcutRow(name, note, unset=unset, clearable=action.optional)
+        badge = badge_text(_PRO_ACTIONS.get(action, ""))
+        row = ShortcutRow(name, note, unset=unset, clearable=action.optional, badge=badge)
         row.listening_started.connect(self._stop_listening)
         row.chosen.connect(lambda shortcut: self.choose(action, shortcut))
         self.rows[action] = row

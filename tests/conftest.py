@@ -73,6 +73,10 @@ if sys.platform == "win32":
 # popups on the desktop even offscreen. Nowhere to connect to is what stops it.
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
 
+# Snipux Pro as it ships, whatever this shell has turned on: a test of the
+# locked side sets it for itself (tests/pro_support.py).
+os.environ.pop("SNIPUX_PRO_ENFORCE", None)
+
 import gc
 
 import pytest

@@ -8,6 +8,7 @@ from PySide6.QtGui import QGuiApplication
 
 from .... import platform, setup_desktop
 from ....i18n import tr
+from ....pro import badge_text
 from ....replay import ReplaySettings, buffer_for, estimate_bytes
 from ... import kit
 from .replaywords import (
@@ -42,6 +43,7 @@ class ReplayGroup:
         self.enabled = kit.ToggleRow(
             tr("Instant replay"), why_not or _NOTE,
             setup_desktop.load_replay_enabled(config_dir) and not why_not,
+            badge=badge_text("instant_replay"),
         )
         self.enabled.setEnabled(not why_not)
         self._build_controls(config_dir, buffer)
