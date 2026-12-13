@@ -377,3 +377,6 @@ class WindowsPlatform(Platform):
 
     def exclude_from_capture(self, widget) -> bool:
         return window_attributes.exclude_from_capture(widget)
+
+    def keep_on_top(self, widget) -> None:
+        window_attributes.keep_on_top(widget)

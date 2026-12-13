@@ -15,6 +15,11 @@ _WDA_NONE = 0x00000000
 
 _WDA_EXCLUDEFROMCAPTURE = 0x00000011
 
+# SetWindowPos: back in front of the other topmost windows, where it is,
+# at its size, and without being activated -- the game keeps the keyboard.
+_HWND_TOPMOST = -1
+_SWP_KEEP_ON_TOP = 0x0001 | 0x0002 | 0x0010 | 0x0200  # NOSIZE|NOMOVE|NOACTIVATE|NOOWNERZORDER
+
 # dwmapi.h's DWMWINDOWATTRIBUTE value for "never animate this window".
 _DWMWA_TRANSITIONS_FORCEDISABLED = 3
 
@@ -50,10 +55,10 @@ def exclude_from_capture(widget) -> bool:
     one platform that can genuinely keep its own chrome out of a
     recording rather than dodging around it.
 
-    The widget must already be shown: `winId()` realises the native
-    window, and an affinity set on one that is later recreated is lost
-    with it, so this is called at show time and again after any
-    reshow rather than once at construction.
+    `winId()` realises the native window, so this can be asked before
+    the widget is shown -- the recording bar asks first, since the answer
+    decides where it may go. An affinity set on a native window that is
+    later recreated is lost with it, so it is asked again after showing.
 
     Failure is a returned zero, not an exception -- an unsupported
     build, or a window the compositor will not accept it for -- so the
@@ -61,12 +66,7 @@ def exclude_from_capture(widget) -> bool:
     error the caller has to handle: placement still keeps the bar clear
     of the recorded area on its own, exactly as it must on Linux.
     """
-    try:
-        hwnd = int(widget.winId())
-    except (AttributeError, TypeError, RuntimeError):
-        # No native handle: never shown, or already destroyed. Nothing
-        # to mark, and nothing on screen to contaminate a recording.
-        return False
+    hwnd = _handle(widget)
     if not hwnd:
         return False
     # `c_void_p` for the HWND, the same way the capture backends hand window
@@ -77,3 +77,27 @@ def exclude_from_capture(widget) -> bool:
             ctypes.c_void_p(hwnd), ctypes.c_uint(_WDA_EXCLUDEFROMCAPTURE)
         )
     )
+
+
+def keep_on_top(widget) -> bool:
+    """`SetWindowPos(HWND_TOPMOST)` without activating: Qt's `raise_()`
+    activates, which would take the keyboard from the game being
+    recorded."""
+    hwnd = _handle(widget)
+    if not hwnd:
+        return False
+    return bool(
+        ctypes.windll.user32.SetWindowPos(
+            ctypes.c_void_p(hwnd), ctypes.c_void_p(_HWND_TOPMOST),
+            0, 0, 0, 0, ctypes.c_uint(_SWP_KEEP_ON_TOP),
+        )
+    )
+
+
+def _handle(widget) -> int:
+    """`widget`'s HWND, or 0 where it has none: destroyed, say. Nothing to
+    mark then, and nothing on screen to get into a recording."""
+    try:
+        return int(widget.winId())
+    except (AttributeError, TypeError, RuntimeError):
+        return 0

@@ -184,6 +184,14 @@ class WindowOperations:
         """
         return False
 
+    def keep_on_top(self, widget) -> None:
+        """Put an always-on-top `widget` back in front of other always-on-top
+        windows -- a borderless full-screen game can be one -- without
+        taking the keyboard. Called on each tick of a recording's bar.
+
+        Does nothing by default: a window manager keeps its own stacking.
+        """
+
     def shows_result_card(self) -> bool:
         """Whether the card that confirms a capture can be put in a corner of
         the screen without taking the keyboard. Where it cannot, a desktop
