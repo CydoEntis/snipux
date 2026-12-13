@@ -122,6 +122,47 @@ class TestWindowsKeepsItsOwnChromeOutOfARecording:
         assert darwin.DarwinPlatform().exclude_from_capture(_FakeNativeWidget(42)) is False
 
 
+class _FakeUser32Stacking:
+    """`SetWindowPos`, recorded."""
+
+    def __init__(self):
+        self.calls: list[tuple] = []
+
+    def SetWindowPos(self, hwnd, after, x, y, width, height, flags):
+        self.calls.append((hwnd.value, after.value, flags.value))
+        return 1
+
+
+class TestTheRecordingBarStaysInFront:
+    """A borderless full-screen game can be always-on-top as well, and the
+    last one activated is in front: the bar is put back each tick."""
+
+    def test_it_goes_back_to_the_top_without_taking_the_keyboard(self, monkeypatch):
+        user32 = _FakeUser32Stacking()
+        monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
+
+        windows.WindowsPlatform().keep_on_top(_FakeNativeWidget(42))
+
+        [(hwnd, after, flags)] = user32.calls
+        assert hwnd == 42
+        # HWND_TOPMOST, as a pointer-sized -1.
+        assert after == ctypes.c_void_p(-1).value
+        swp_noactivate, swp_nomove, swp_nosize = 0x0010, 0x0002, 0x0001
+        assert flags & swp_noactivate
+        assert flags & swp_nomove and flags & swp_nosize
+
+    def test_a_window_with_no_native_handle_is_left_alone(self, monkeypatch):
+        user32 = _FakeUser32Stacking()
+        monkeypatch.setattr(ctypes, "windll", SimpleNamespace(user32=user32), raising=False)
+
+        windows.WindowsPlatform().keep_on_top(_FakeNativeWidget(RuntimeError("deleted")))
+
+        assert user32.calls == []
+
+    def test_elsewhere_it_does_nothing(self):
+        assert linux.LinuxPlatform().keep_on_top(_FakeNativeWidget(42)) is None
+
+
 class _FakeUser32:
     """Just enough of user32 to watch what `take_foreground` does with it.
 
