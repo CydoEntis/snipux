@@ -44,8 +44,17 @@ class Notices:
         """`confirm`, with buttons where the desktop can show them, icon or
         no icon. Elsewhere it says `plainly`, and clicking that does what
         clicking the notification would."""
-        if not setup_desktop.load_confirmations():
-            return
+        if setup_desktop.load_confirmations():
+            self.say_with_actions(notification, plainly, on_action)
+
+    def say_with_actions(
+        self,
+        notification: platform.ActionNotification,
+        plainly: str,
+        on_action: Callable[[str], None],
+    ) -> None:
+        """`confirm_with_actions`, said whatever Settings says: for what
+        went wrong."""
 
         def balloon() -> None:
             self.say(plainly, notification.picture)

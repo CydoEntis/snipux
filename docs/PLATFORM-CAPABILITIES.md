@@ -21,14 +21,14 @@ and only for something the user just asked for.
 | Camera (`QMediaDevices`, `QCamera` -> `QVideoSink`, QtMultimedia) | the camera bubble in a recording | Only when the user picks a camera for recordings (off by default), and only from arming a recording to its end; the camera's own light shows then. The pictures go to the bubble on screen and nowhere else: they are in the video because the bubble is on the screen being recorded, and none is kept. The bubble is deliberately not kept out of captures. A camera that is missing, fails or sends nothing for 8 seconds (busy, or blocked in Windows' privacy settings) is said once, and the recording goes on without it. |
 | Microphone level (`QAudioSource`, QtMultimedia) | the meter on the recording bar | Only while a recording with Mic on is running, on the same device, and closed when it ends. A few samples are measured ten times a second and dropped; no sound is kept or written. Where it cannot be read the bars stay flat. Not under test: `tests/conftest.py` stubs the one function that opens it. |
 | Standard input and output | `snipux mcp`, which an AI tool the user set up starts and talks to (docs/MCP.md) | Nothing on screen. Each screenshot, recording and text reading is noted on standard error, which the AI tool keeps in its log. Only while that tool runs it; nothing is listening otherwise. Its `open_in_editor`, `copy_to_clipboard` and `ask_user_to_snip` use the resident's socket as `snipux FILE` does, or start snipux detached, with nothing on its pipes, when no resident answers. An ask keeps its connection open until the user's snip is over, up to 3 minutes. |
-| Default browser (`QDesktopServices.openUrl`) | Report a problem | Opens a prefilled GitHub new-issue page. Snipux makes no request itself; the user reads the report in the browser and posts it or not. The crash log goes in only if they say yes. |
+| Default browser (`QDesktopServices.openUrl`) | Send feedback, and Report this crash on the notice an unexpected error puts up | Opens GitHub's bug form (`.github/ISSUE_TEMPLATE/bug.yml`) with the version, the OS, the desktop and the session filled in. Snipux makes no request itself; the user reads the report in the browser and posts it or not. Send feedback adds the logs only if they say yes; Report this crash adds the end of `crash.log`, the one thing it was asked to report, and nothing else. |
 | System locale (`QLocale.system()`), Qt's `qtbase_<language>.qm` (`QTranslator`) | the language snipux speaks, when Settings says to follow the system; Qt's own words in it | Nothing: read once, at start. A locale snipux has no translation for is English. The `.qm` files ship with Qt; the bundles keep only the six languages snipux speaks. |
 
 **Not used anywhere:** telemetry, crash upload, accounts, location,
 keylogging. The camera only for the camera bubble, above. The only network is the GitHub row above: a daily check for a newer
 release, and a download only if the user clicks Update -- and the Lemon
-Squeezy row, only once Snipux Pro is switched on and a key is entered. Report a problem
-hands a URL to the browser and sends nothing from snipux. Nothing installs
+Squeezy row, only once Snipux Pro is switched on and a key is entered. Send feedback
+and Report this crash hand a URL to the browser and sends nothing from snipux. Nothing installs
 itself. The microphone is used only
 when the user picks Mic for a recording (to record it, and to draw its level),
 and what the computer plays is

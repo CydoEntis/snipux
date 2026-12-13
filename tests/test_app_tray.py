@@ -21,7 +21,7 @@ from app_support import (
     make_transport_state,
     qapp,
 )
-from snipux import log, platform, report, setup_desktop
+from snipux import log, platform, setup_desktop
 from snipux.app import resident
 from snipux.app.commands import main
 from snipux.app.controller import AppController
@@ -29,8 +29,24 @@ from snipux.app.tray import artwork
 from snipux.app.tray.artwork import load_app_icon
 from snipux.app.tray.clicks import TrayClicks
 from snipux.capture import BackendRegistry
+from snipux.feedback import about, form, opening
 from snipux.overlay import OverlayWindow
 from snipux.settings import SettingsDialog
+
+_COMPUTER = form.ThisComputer("1.0.0", form.OTHER_LINUX, form.WAYLAND, "Linux, Qt")
+
+
+def _opening_into(monkeypatch) -> list[str]:
+    opened = []
+    monkeypatch.setattr(
+        opening.QDesktopServices, "openUrl",
+        lambda url: not opened.append(bytes(url.toEncoded()).decode()),
+    )
+    monkeypatch.setattr(about, "this_computer", lambda: _COMPUTER)
+    # A controller built with no tray has already noted that in
+    # snipux.log, so there is a log to be asked about.
+    monkeypatch.setattr(opening, "ask_to_include_log", lambda: False)
+    return opened
 
 
 class TestLoadAppIcon:
@@ -234,36 +250,20 @@ class TestAppControllerTrayMenu:
             "Make a how-to guide",
             "Draw on the live screen",
         ]
-        assert rows(controller.menu.help) == ["How to use Snipux", "Report a problem..."]
+        assert rows(controller.menu.help) == ["How to use Snipux", "Send feedback..."]
 
-    def test_report_a_problem_opens_a_prefilled_issue(self, make_controller, monkeypatch):
-        opened = []
-        monkeypatch.setattr(
-            report.QDesktopServices, "openUrl",
-            lambda url: not opened.append(bytes(url.toEncoded()).decode()),
-        )
-        monkeypatch.setattr(report, "environment", lambda: "ENVIRONMENT")
-        # A controller built with no tray has already noted that in
-        # snipux.log, so there is a log to be asked about.
-        monkeypatch.setattr(report, "ask_to_include_log", lambda: False)
+    def test_send_feedback_opens_the_prefilled_bug_form(self, make_controller, monkeypatch):
+        opened = _opening_into(monkeypatch)
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
 
-        controller.menu.report_action.trigger()
+        controller.menu.feedback_action.trigger()
 
-        assert opened == [report.issue_url("ENVIRONMENT")]
+        assert opened == [form.bug_report_url(_COMPUTER)]
 
-    def test_settings_report_a_problem_opens_the_same_issue(self, make_controller, monkeypatch):
-        opened = []
-        monkeypatch.setattr(
-            report.QDesktopServices, "openUrl",
-            lambda url: not opened.append(bytes(url.toEncoded()).decode()),
-        )
-        monkeypatch.setattr(report, "environment", lambda: "ENVIRONMENT")
-        # A controller built with no tray has already noted that in
-        # snipux.log, so there is a log to be asked about.
-        monkeypatch.setattr(report, "ask_to_include_log", lambda: False)
+    def test_settings_send_feedback_opens_the_same_form(self, make_controller, monkeypatch):
+        opened = _opening_into(monkeypatch)
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
         )
@@ -274,7 +274,7 @@ class TestAppControllerTrayMenu:
         finally:
             controller.settings.dialog.close()
 
-        assert opened == [report.issue_url("ENVIRONMENT")]
+        assert opened == [form.bug_report_url(_COMPUTER)]
 
     def test_discard_action_starts_disabled(self, make_controller):
         controller = make_controller(

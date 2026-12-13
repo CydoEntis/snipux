@@ -73,7 +73,8 @@ snipux dealt with and would once only have printed -- a shortcut that could
 not be written, a snip that failed with no tray to say so -- one dated line
 each, written through `log.note()`. Both are cut back to their newest half
 once they pass 256 KB, both can contain paths with the user's name in them,
-and "Report a problem" offers the end of each. Nothing else is logged, and
+and Send feedback offers the end of each (Report this crash, on the
+notice an unexpected error puts up, adds the end of `crash.log` alone). Nothing else is logged, and
 neither file ever leaves the machine unless the user posts that report.
 
 The Instant replay buffer is never kept between runs. While Instant replay

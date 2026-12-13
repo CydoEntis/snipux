@@ -1,0 +1,20 @@
+name: Idea or feature request
+description: Something Snipux could do, or do better.
+title: "Idea: "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is your idea?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What would it help you do?
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Pictures
+      description: A sketch or a screenshot, if it helps.

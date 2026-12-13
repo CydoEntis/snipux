@@ -12,7 +12,8 @@ from PySide6.QtWidgets import QApplication
 
 from snipux import design, platform
 from snipux.app.controller import AppController
-from snipux.app.crashlog import install_crash_log
+from snipux.app.crash_notice import CrashNotice
+from snipux.app.crashlog import crash_log_path, install_crash_log
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.looks import apply_accent
 from snipux.app.preloading import load_the_windows, warm_the_player
@@ -106,7 +107,7 @@ def become_resident(
     # Before anything that is built in it.
     apply_accent()
     controller = AppController(registry, transport)
-    report.append(controller.notices.say)
+    report.append(CrashNotice(controller.notices, crash_log_path).tell)
     app.aboutToQuit.connect(controller.finish_recording_work)
     _settle_in(controller)
     _snip_or_warm_up(controller, start_capture_immediately, start_recording_immediately)

@@ -83,7 +83,8 @@ class TrayMenu:
         self.update_action = self.qt.addAction(tr("Check for updates"))
         self.help = self.qt.addMenu(tr("Help"))
         self.tour_action = self.help.addAction(tr("How to use Snipux"))
-        self.report_action = self.help.addAction(tr("Report a problem..."))
+        # Opens a GitHub form in the browser; snipux itself sends nothing.
+        self.feedback_action = self.help.addAction(tr("Send feedback..."))
         self.qt.addSeparator()
         self.quit_action = self.qt.addAction(tr("Quit"))
 

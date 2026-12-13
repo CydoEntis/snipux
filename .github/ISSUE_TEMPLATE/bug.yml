@@ -1,0 +1,76 @@
+name: Bug report
+description: Something in Snipux is broken or acts wrong.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. Short is fine.
+        Have an idea instead? Use the [idea form](https://github.com/CydoEntis/snipux/issues/new?template=idea.yml).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to make it happen
+      placeholder: |
+        1.
+        2.
+        3.
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+  - type: input
+    id: version
+    attributes:
+      label: Snipux version
+      description: Settings shows it, bottom left.
+      placeholder: "1.17.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: OS and desktop
+      options:
+        - Windows 11
+        - Windows 10
+        - Ubuntu/GNOME
+        - KDE Plasma
+        - Hyprland
+        - Other Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: session
+    attributes:
+      label: Session type
+      description: Linux only. On Windows, pick n.a.
+      options:
+        - Wayland
+        - X11
+        - n.a.
+  - type: input
+    id: system
+    attributes:
+      label: More about your computer
+      description: Snipux fills this in when you report from its menu.
+  - type: textarea
+    id: crash-log
+    attributes:
+      label: Crash log
+      description: |
+        From crash.log, beside Snipux's settings. Snipux fills this in when you ask it to.
+        It can hold file paths with your user name. Look it over before you post.
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots
+      description: Drag pictures or a short recording here, if they help.
