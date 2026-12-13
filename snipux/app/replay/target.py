@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Protocol
 
 from PySide6.QtCore import QRectF
@@ -9,6 +10,7 @@ from PySide6.QtGui import QGuiApplication
 
 from snipux import setup_desktop
 from snipux.config.recording import load_recording_microphone
+from snipux.recording.frame_rate import frame_rate_for
 from snipux.replay import ReplaySettings, ReplayTarget
 
 
@@ -30,6 +32,11 @@ def read_settings() -> ReplaySettings:
         draw_cursor=setup_desktop.load_recording_draw_cursor(),
         microphone=load_recording_microphone(),
     )
+
+
+def at_monitor_rate(settings: ReplaySettings, target: ReplayTarget) -> ReplaySettings:
+    """"Match the monitor" as the frame rate of the monitor recorded."""
+    return replace(settings, frame_rate=frame_rate_for(settings.frame_rate, target.rect))
 
 
 def target_for(

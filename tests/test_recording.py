@@ -403,10 +403,10 @@ class TestBuildLinuxRegistry:
 
 
 class TestBuildWindowsRegistry:
-    def test_registers_the_qt_native_backend(self):
+    def test_registers_the_fast_recorder_before_qt_native(self):
         registry = build_windows_registry()
 
-        assert [backend.name() for backend in registry] == ["qt-native"]
+        assert [backend.name() for backend in registry] == ["ffmpeg-ddagrab", "qt-native"]
 
 
 def _mp4_box(kind: bytes, payload: bytes = b"", *, wide: bool = False) -> bytes:

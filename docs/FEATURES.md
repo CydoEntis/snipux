@@ -94,11 +94,22 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11, Hyprland), with the clicks and shortcuts shown
 - [x] `dev` Hide sensitive in a recording: passwords, keys and card numbers blacked out while they are on screen (Windows; Linux with a system tesseract)
 - [x] `done` Frame rate, cursor and destination settings
+- [x] `dev` Fast recorder on Windows: where a system ffmpeg can encode on
+      the graphics card (NVIDIA, AMD or Intel, each tried for real), the
+      screen is grabbed with Desktop Duplication and encoded on the card --
+      the chosen frame rate (30, 60 or the monitor's own) and the pointer on
+      or off, for recordings and instant replay alike. Settings ->
+      Recordings says which recorder will record; without ffmpeg the Qt
+      recorder records as before, at about 30 frames a second. Untested on
+      a real PC (docs/design/fast-windows-recorder.md)
+- [x] `dev` "Match the monitor" frame rate for recordings and instant replay,
+      on every recorder
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
 - [x] `done` Pause and resume on Linux, with a system ffmpeg (#93)
 - [x] `done` Record the pointer, or not, from the chooser row as well as
-      Settings (Linux; Windows' recorder has no cursor option)
+      Settings (Linux, and Windows with the fast recorder; Windows' Qt
+      recorder has no cursor option)
 - [x] `done` Microphone audio in recordings (Windows)
 - [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg

@@ -2,8 +2,9 @@
 when asked.
 
 A backend, beside `recording/`: `buffer.py` says what a buffer is, `gsr.py`
-is gpu-screen-recorder's own replay mode, `segmented.py` short pieces from
-any other recorder, joined by `join.py`. `choices.py` is the settings and the
+is gpu-screen-recorder's own replay mode, `fast_ring.py` the fast Windows
+recorder's ffmpeg writing its own pieces (`ring_takes.py`), `segmented.py`
+short pieces from any other recorder, joined by `join.py`. `choices.py` is the settings and the
 disk they take; `crop.py` cuts a window out of the result. Knows nothing of
 config, the tray or any window: `app/replay/` drives it.
 """

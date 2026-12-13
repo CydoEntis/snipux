@@ -35,3 +35,11 @@ def not_apart() -> str:
         "The microphone and the computer's sound could not be saved as separate "
         "tracks, so the recording has them mixed."
     )
+
+
+def not_added() -> str:
+    """The sound was recorded but could not be put into the video."""
+    return tr(
+        "The sound could not be put into the recording, so it has none. "
+        "The video is not affected."
+    )

@@ -974,7 +974,6 @@
  "Record keys pressed": "キー操作を記録",
  "Frame rate": "フレーム レート",
  "Show the cursor": "カーソルを表示",
- "Windows measures its own rate instead and ignores this.": "Windows は独自に計測するため、この設定は使われません。",
  "Wayland doesn't let Snipux see clicks inside other apps.": "Wayland では他のアプリ内のクリックを検出できません。",
  "Wayland doesn't let Snipux see keys pressed in other apps.": "Wayland では他のアプリのキー入力を検出できません。",
  "Draws the mouse pointer into the video.": "動画にマウス ポインターを描きます。",
@@ -1460,5 +1459,16 @@
  "This computer is deactivated. Its place on your key is free.": "このコンピューターを無効化しました。キーの枠が 1 つ空きました。",
  "Snipux Pro is active on this computer. Thank you!": "このコンピューターで Snipux Pro が有効になりました。ありがとうございます！",
  "Activated, but Snipux could not save the key.": "有効化しましたが、Snipux はキーを保存できませんでした。",
- "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "有効化すると、キーとこのコンピューターの名前が Lemon Squeezy に送られます。キーの再確認は最大でも 30 日に 1 回です。それ以外は何も送りません。"
+ "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "有効化すると、キーとこのコンピューターの名前が Lemon Squeezy に送られます。キーの再確認は最大でも 30 日に 1 回です。それ以外は何も送りません。",
+ "The sound could not be put into the recording, so it has none. The video is not affected.": "音声を録画に入れられなかったため、録画には音声がありません。映像には影響ありません。",
+ "ffmpeg found no graphics card encoder that works here. Turn instant replay off and on again to use the standard recorder.": "ffmpeg で使えるグラフィックカードのエンコーダーが見つかりませんでした。標準の録画方式を使うには、インスタントリプレイをオフにしてからもう一度オンにしてください。",
+ "The fast recorder could not start: {problem}": "高速録画を開始できませんでした: {problem}",
+ "Match the monitor": "モニターに合わせる",
+ "Finding out which recorder to use…": "使う録画方式を確認しています…",
+ "Fast recorder: {card} graphics card": "高速録画: {card} グラフィックカード",
+ "Standard recorder — install ffmpeg for smoother 60 fps recordings": "標準の録画方式 — ffmpeg をインストールすると 60 fps でなめらかに録画できます",
+ "Standard recorder — ffmpeg found no graphics card encoder that works here": "標準の録画方式 — ffmpeg で使えるグラフィックカードのエンコーダーが見つかりません",
+ "Without ffmpeg, Windows records about 30 frames a second.": "ffmpeg がない場合、Windows は毎秒約 30 フレームで録画します。",
+ "The standard recorder takes about 30 frames a second.": "標準の録画方式は毎秒約 30 フレームで録画します。",
+ "Recorder": "録画方式"
 }

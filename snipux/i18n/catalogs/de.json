@@ -988,7 +988,6 @@
  "Record keys pressed": "Tasten erfassen",
  "Frame rate": "Bildrate",
  "Show the cursor": "Mauszeiger zeigen",
- "Windows measures its own rate instead and ignores this.": "Windows misst die Rate selbst und ignoriert dies.",
  "Wayland doesn't let Snipux see clicks inside other apps.": "Wayland zeigt Snipux keine Klicks in anderen Apps.",
  "Wayland doesn't let Snipux see keys pressed in other apps.": "Wayland zeigt Snipux keine Tasten in anderen Apps.",
  "Draws the mouse pointer into the video.": "Der Mauszeiger ist im Video zu sehen.",
@@ -1479,5 +1478,16 @@
  "This computer is deactivated. Its place on your key is free.": "Dieser Computer ist deaktiviert. Sein Platz auf Ihrem Schlüssel ist frei.",
  "Snipux Pro is active on this computer. Thank you!": "Snipux Pro ist auf diesem Computer aktiv. Danke!",
  "Activated, but Snipux could not save the key.": "Aktiviert, aber Snipux konnte den Schlüssel nicht speichern.",
- "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "Beim Aktivieren erhält Lemon Squeezy Ihren Schlüssel und den Namen dieses Computers; danach wird der Schlüssel höchstens alle 30 Tage erneut geprüft. Sonst wird nichts gesendet."
+ "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "Beim Aktivieren erhält Lemon Squeezy Ihren Schlüssel und den Namen dieses Computers; danach wird der Schlüssel höchstens alle 30 Tage erneut geprüft. Sonst wird nichts gesendet.",
+ "The sound could not be put into the recording, so it has none. The video is not affected.": "Der Ton konnte nicht in die Aufnahme eingefügt werden, sie hat daher keinen. Das Video ist nicht betroffen.",
+ "ffmpeg found no graphics card encoder that works here. Turn instant replay off and on again to use the standard recorder.": "ffmpeg hat hier keinen funktionierenden Grafikkarten-Encoder gefunden. Schalte die Sofortwiederholung aus und wieder ein, um den Standardrekorder zu verwenden.",
+ "The fast recorder could not start: {problem}": "Der schnelle Rekorder konnte nicht starten: {problem}",
+ "Match the monitor": "Wie der Monitor",
+ "Finding out which recorder to use…": "Es wird ermittelt, welcher Rekorder verwendet wird…",
+ "Fast recorder: {card} graphics card": "Schneller Rekorder: {card}-Grafikkarte",
+ "Standard recorder — install ffmpeg for smoother 60 fps recordings": "Standardrekorder — installiere ffmpeg für flüssigere Aufnahmen mit 60 fps",
+ "Standard recorder — ffmpeg found no graphics card encoder that works here": "Standardrekorder — ffmpeg hat hier keinen funktionierenden Grafikkarten-Encoder gefunden",
+ "Without ffmpeg, Windows records about 30 frames a second.": "Ohne ffmpeg nimmt Windows etwa 30 Bilder pro Sekunde auf.",
+ "The standard recorder takes about 30 frames a second.": "Der Standardrekorder nimmt etwa 30 Bilder pro Sekunde auf.",
+ "Recorder": "Rekorder"
 }
