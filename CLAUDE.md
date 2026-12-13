@@ -89,7 +89,7 @@ snipux/
                 Plasma's), and geometry/, which says where the windows on
                 the desktop are (kwin.py asks KWin through a script)
   recording/    its twin for video: options, registry, GPU Screen Recorder,
-                gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
+                gnome/ (D-Bus, pieces joined with ffmpeg), windows/,
                 whose sound/ is the computer's own sound
   replay/       Instant replay's buffers: gpu-screen-recorder's replay mode, or
                 the ordinary recorder in pieces joined with ffmpeg. Knows no
@@ -175,7 +175,7 @@ snipux/
                 (docs/design/pro-licensing.md)
   pin.py        a snip kept on top of everything else, where it was cut
   winchrome/    frameless title bar, footer and controls for ordinary windows
-  ffmpeg.py     the optional system ffmpeg: found if present, never required
+  ffmpeg.py     finding ffmpeg: the one the download carries, else PATH's
 tests/          pytest, mirroring the packages
 ```
 
@@ -243,11 +243,17 @@ has the long version.
 - **Dependencies are PySide6, jeepney and pytest.** PySide6 because it is
   LGPL: Qt stays a separate, replaceable library, so snipux's own licence
   is its own choice (`THIRD-PARTY-NOTICES.md`). Adding a fourth is a
-  decision worth raising in the ticket, not a detail. `ffmpeg` is the one *optional*
-  exception and is not a dependency: `player.system_ffmpeg()` uses one if the
-  system already has it, because Qt's bundled FFmpeg cannot encode H.264 in
-  software, and every export works without it one codec down. Never import it,
-  never require it, never install it. Notably: no numpy, no Pillow, no
+  decision worth raising in the ticket, not a detail. `ffmpeg` is a program
+  snipux runs, not a Python dependency, and snipux ships it rather than asking
+  people to install it: the Windows installer, the portable exe and the
+  AppImage carry one pinned LGPL build (`packaging/fetch_ffmpeg.py`, checked
+  by SHA-256), and the .deb recommends the distribution's. LGPL, never a GPL
+  build, so the downloads stay LGPL all through -- which costs x264, so MP4
+  is written with OpenH264 where x264 is missing. `snipux.ffmpeg.find_binary()`
+  takes the carried one first, then `PATH`. snipux must still **work without
+  it**: a pip install, a checkout or a .deb without it greys what needs it
+  and records with Qt, and every export works one codec down. Never import
+  it, never require it. Notably: no numpy, no Pillow, no
   OpenCV — Qt already does image work, and a screenshot tool that drags in a
   numerical stack has made a bad trade.
 - **Comments say why, not what.** A comment restating the line above it is

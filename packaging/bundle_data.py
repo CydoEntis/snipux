@@ -10,6 +10,8 @@ icon, or a `.desktop` template that isn't there, on someone else's machine.
 Two copies of that list is two chances to update only one of them. The
 third-party notice and the licence texts it names go in every bundle too,
 and `without` is how each spec leaves out the Qt files snipux never loads.
+`ffmpeg_datas` is the Windows spec's alone: the AppImage adds its ffmpeg
+after PyInstaller, so that the .deb, cut from the same bundle, carries none.
 
 A spec is `exec`'d rather than imported, so it has no `__file__` to import
 relative to -- each one puts this file's directory on `sys.path` using
@@ -59,6 +61,21 @@ def bundle_datas(repo_root: Path) -> list[tuple[str, str]]:
     datas.append((str(repo_root / "THIRD-PARTY-NOTICES.md"), "."))
     datas.append((str(repo_root / "LICENSES"), "LICENSES"))
     return datas
+
+
+# `snipux.ffmpeg.BUNDLED_FOLDER`, which a spec cannot import.
+FFMPEG_FOLDER = "ffmpeg"
+
+
+def ffmpeg_datas(fetched: Path) -> list[tuple[str, str]]:
+    """The ffmpeg packaging/fetch_ffmpeg.py left in `fetched`, with its
+    licence and source note, as the bundle's `ffmpeg/` folder -- or nothing,
+    for a build that did not fetch it, which then works as a download
+    without ffmpeg does. Data, not a binary: it is a program snipux starts,
+    with nothing in it for PyInstaller to follow."""
+    if not any((fetched / name).is_file() for name in ("ffmpeg.exe", "ffmpeg")):
+        return []
+    return [(str(fetched), FFMPEG_FOLDER)]
 
 
 def without(entries: list, unneeded: tuple[str, ...]) -> list:
