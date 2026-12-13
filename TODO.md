@@ -351,19 +351,75 @@ asserting the constant for exactly that reason. Failure is a returned
 zero rather than an exception, so the result is returned rather than
 assumed, and a widget with no native handle is left alone.
 
-`app.py` calls it on the recording bar after `show()` (it needs a realised
-native window) and on each of `RegionFrame`'s strips. **Callers still
-place chrome as if this did not exist**, which is the rule: it is an
-improvement on top of correct placement, never a replacement, because on
-every other platform it answers False.
+It is called on each of `RegionFrame`'s strips, and on the recording bar
+twice: once **before** it is shown (`BarHost.go_live`; `winId()` realises
+the native window) and again after. Elsewhere callers still place chrome
+as if this did not exist, because on every other platform it answers False.
 
-**What is not known:** whether Qt's `QScreenCapture` on Windows actually
-honours the affinity. `SetWindowDisplayAffinity` is a DWM-level request
-and the capture path here is Qt's own; nothing in this repo can answer
-that without a real desktop. Record a region with the bar deliberately
-overlapping it and look at the file. If it holds, the placement fallback
-in `_place_recording_hud` can go on Windows and the pill can stay
-top-centre -- see the pill-placement note above.
+**Since 2026-12-13 the bar leans on it.** Reported from the owner's PC:
+a full-screen recording of World of Warcraft (Windowed (Fullscreen)) with a
+second monitor above the primary had no Stop anywhere they were looking --
+the bar went to the other monitor, and on one monitor it is not shown at
+all. Now, where the affinity takes, the bar goes beside the region if
+there is room and otherwise top-centre of the *recorded* monitor, over
+what is filmed (`placement.place_over_recording`), and is never sent to
+another monitor or taken down. Each tick it is put back in front of other
+always-on-top windows without being activated
+(`Platform.keep_on_top`, `SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE)`),
+since a borderless game can be always-on-top too. Where the affinity
+refuses, today's placement stands. Both the record and the snip shortcut
+stop a running recording (`RecordingFlow.takes_snip_request`), and the
+notice shown when there is no bar now names the record shortcut.
+
+**What is not known, and now matters more:** whether the affinity holds
+for the recorders. `ddagrab` (Desktop Duplication) and Windows.Graphics.
+Capture are documented to honour `WDA_EXCLUDEFROMCAPTURE`; Qt's
+`QScreenCapture` is not known to. Whether `SetWindowDisplayAffinity`
+takes on a window that is realised but not yet shown is not known either
+(if not, the bar falls back to today's placement, no worse). To check:
+
+1. Record a whole monitor with the fast recorder and with the Qt one (no
+   ffmpeg on the PATH). The bar is at the top of that monitor; the file
+   does not show it. If the Qt recorder's file does show it, that recorder
+   must stop claiming the bar is kept out.
+2. The same over WoW in Windowed (Fullscreen): the bar stays above the game
+   through the whole recording, clicking in the game does not hide it, and
+   the game keeps the keyboard.
+3. Ctrl+Alt+R (or the snip shortcut) with the game focused stops it.
+
+### 2b · Window mode over a full-screen game took another window -- CAUSE NOT CONFIRMED
+
+Reported 2026-12-13 from the owner's PC (second monitor above the primary,
+negative y): Window mode, click on WoW in Windowed (Fullscreen) on the
+primary, and the recording was of "herdr", a window on the monitor above.
+A region of the same area recorded fine. Every recorder records exactly the
+rect the overlay hands it, and region and window picks go through the same
+recorder code (`fast/area.py`, `crop.screen_for_rect`), so the wrong thing
+was the **pick**: `WindowList.window_at` at the click returned a window
+behind the game whose centre is on the monitor above. Nothing here can say
+which of these did it without the real desktop, so all three are now
+handled (`capture/geometry/windows.py`, `win32_window.py`):
+
+- **The game was dropped as "larger than its monitor".** A window whose DWM
+  frame reaches even a pixel past its monitor was dropped, so the click fell
+  through to what lay behind. Now it is cut to its monitor
+  (`on_its_monitor`). Likeliest if WoW's frame is offset off the monitor.
+- **A click-through overlay in front of it.** Discord, Steam, NVIDIA and Xbox
+  overlays are layered, click-through, topmost windows. Now skipped
+  (`is_click_through`: `WS_EX_LAYERED | WS_EX_TRANSPARENT`), as Windows' own
+  hit-testing skips them.
+- **Snipux's own overlay.** Where monitors differ in scale it is a window per
+  monitor, each exactly its monitor's size and in front of everything, and
+  the hover list did not skip this process's windows (the browser and
+  active-window lookups did). Now it does, by PID. This one cannot explain
+  herdr on its own -- it would have given the whole primary -- but by the
+  code it made every Window-mode pick on a mixed-scale desk the whole
+  monitor (never seen: the development desk is all 100 %).
+
+To check on the PC: hover WoW in Window mode -- the outline is the game's
+monitor and the chip says "World of Warcraft", not "herdr"; record it and
+the file is the game. If the chip still says another name, note which, and
+whether WoW's monitor has a different scale from the other.
 
 ### 3 · Watch the flow end to end -- THE ONE THING LEFT
 

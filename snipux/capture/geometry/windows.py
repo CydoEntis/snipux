@@ -48,15 +48,15 @@ class WindowsWindowGeometryProvider(WindowList):
       class name (`is_shell_window`), since that is what actually
       identifies them -- there is no visibility flag or attribute that
       says "this is shell chrome, not an application".
-    * As a second, independent line of defense, a window whose rect is
-      larger than the monitor it sits on is never offered either
-      (`is_larger_than_its_monitor`) -- Progman/WorkerW would already
-      fail this (they span the whole virtual desktop, wider than any one
-      monitor), but this also catches anything else sized past its own
-      monitor without happening to be one of the four named shell
-      classes. A window exactly the size of the monitor it's on -- a
-      genuine full-screen window, e.g. a borderless game -- is not
-      "larger than" it and passes this check.
+    * A window larger than the monitor it sits on is offered as its part
+      of that monitor (`on_its_monitor`), so no pick is ever wider than
+      one monitor. It used to be dropped, and a full-screen game a little
+      larger than its monitor then let a click on it take the window
+      behind it instead.
+    * Snipux's own windows are never offered: on a desk whose monitors
+      differ in scale the overlay is a window per monitor, each exactly
+      its monitor's size. Nor are windows clicks pass through
+      (`is_click_through`), such as the overlays drawn over a game.
     """
 
     def is_available(self) -> bool:
@@ -72,10 +72,8 @@ class WindowsWindowGeometryProvider(WindowList):
         the first Chromium window it reaches is the one the user was
         looking at.
 
-        Windows belonging to this process are skipped by PID. The overlay
-        would usually be dropped anyway -- it spans the whole virtual
-        desktop, which `is_larger_than_its_monitor` already rejects -- but
-        "usually" is not a thing to rely on for correctness.
+        Windows belonging to this process are skipped by PID: the overlay
+        is in front of everything.
 
         The title is the window's, and on every Chromium browser that *is*
         the focused tab's title. It is returned unparsed: stripping the
@@ -138,11 +136,9 @@ class WindowsWindowGeometryProvider(WindowList):
         meant, where a greyed row with its reason is not. Hidden, minimised
         and cloaked windows are refused for `list_windows`' reasons.
 
-        `is_larger_than_its_monitor` is deliberately not applied. In the
-        hover list it guards against shell windows spanning the desktop,
-        which are refused by class here anyway, so all it could add is
-        refusing a window the user has sized past their monitor -- and the
-        overlay clips to the frame for that.
+        `on_its_monitor` is deliberately not applied: a window the user
+        has sized past their monitor is taken whole, and the overlay clips
+        it to the frame.
         """
         if not self.is_available():
             return None
@@ -183,6 +179,7 @@ class WindowsWindowGeometryProvider(WindowList):
             return []
         user32 = ctypes.windll.user32
         dwmapi = ctypes.windll.dwmapi
+        own_pid = ctypes.windll.kernel32.GetCurrentProcessId()
 
         windows: list[tuple[str, QRectF]] = []
         # Built once per enumeration, not per window: it walks every
@@ -190,7 +187,7 @@ class WindowsWindowGeometryProvider(WindowList):
         mapping = win32_screens.monitor_map()
 
         def visit(hwnd) -> bool:
-            rect = self._pickable_rect(user32, dwmapi, hwnd)
+            rect = self._pickable_rect(user32, dwmapi, own_pid, hwnd)
             if rect is not None:
                 # Converted here, at the one place a rect leaves this class.
                 windows.append((
@@ -203,18 +200,20 @@ class WindowsWindowGeometryProvider(WindowList):
         return windows
 
     @staticmethod
-    def _pickable_rect(user32, dwmapi, hwnd) -> "QRectF | None":
+    def _pickable_rect(user32, dwmapi, own_pid: int, hwnd) -> "QRectF | None":
         """`hwnd`'s frame in physical pixels, or None when it is nothing a
         user could mean by "window"."""
         if win32_window.is_hidden(user32, dwmapi, hwnd):
             return None
         if win32_window.is_shell_window(user32, hwnd):
             return None
+        if win32_window.process_id(user32, hwnd) == own_pid:
+            return None
+        if win32_window.is_click_through(user32, hwnd):
+            return None
         rect = win32_window.frame_bounds(dwmapi, user32, hwnd)
         if rect is None:
             return None
         # Physical against physical: it stays correct only while neither
         # side has been converted to logical pixels.
-        if win32_window.is_larger_than_its_monitor(user32, hwnd, rect):
-            return None
-        return rect
+        return win32_window.on_its_monitor(user32, hwnd, rect)
