@@ -849,7 +849,12 @@ class TestRecordingFrameRatePersistence:
 
         assert setup_desktop.load_recording_frame_rate(tmp_path) == 24
 
-    @pytest.mark.parametrize("stored", ['"fast"', "true", "0", "-30", "1e9", "1" + "0" * 40])
+    def test_match_the_monitor_is_kept(self, tmp_path):
+        setup_desktop.save_recording_frame_rate(0, tmp_path)
+
+        assert setup_desktop.load_recording_frame_rate(tmp_path) == 0
+
+    @pytest.mark.parametrize("stored", ['"fast"', "true", "-30", "1e9", "1" + "0" * 40])
     def test_what_is_not_a_frame_rate_falls_back_rather_than_being_trusted(
         self, tmp_path, stored
     ):

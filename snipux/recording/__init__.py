@@ -3,7 +3,9 @@
 `registry.py` tries a platform's backends in order; which ones a platform has
 is decided by the builders in `builders.py`. Linux tries
 `GpuScreenRecorderBackend` and `GnomeScreencastBackend` (`gnome/`); Windows
-registers `WindowsRecorderBackend` (`windows/`) behind the same platform seam.
+registers `FastWindowsRecorder` (`windows/fast/`, a system ffmpeg encoding on
+the graphics card) and then `WindowsRecorderBackend` (`windows/`) behind the
+same platform seam.
 
 Imported by the platform seam while this package is still loading (see
 docs/ARCHITECTURE.md, "Rules that are easy to break"): it may take this

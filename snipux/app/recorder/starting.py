@@ -19,6 +19,7 @@ from snipux.app.recorder.workers import RecorderStarter, wait_for
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.i18n import tr
 from snipux.recording import RecorderRegistry, RecordingError, RecordingOptions
+from snipux.recording.frame_rate import frame_rate_for
 
 
 class Starting:
@@ -146,7 +147,7 @@ class Starting:
         # Read here, per recording, and handed down: the recorders are
         # backends and do not read config themselves.
         options = RecordingOptions(
-            frame_rate=setup_desktop.load_recording_frame_rate(),
+            frame_rate=frame_rate_for(setup_desktop.load_recording_frame_rate(), rect),
             draw_cursor=setup_desktop.load_recording_draw_cursor(),
             microphone=self._audio.recordable_microphone(),
         )

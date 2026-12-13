@@ -15,7 +15,8 @@ KEEP_CHOICES = (30, 60, 180, 300, 600, 900, 1800, 2700, 3600)
 KEEP_DEFAULT = 1800
 RESOLUTIONS = ("native", "1080", "720")
 RESOLUTION_DEFAULT = "1080"
-FRAME_RATES = (30, 60)
+# 0 is "Match the monitor" (`recording.frame_rate.MATCH_MONITOR`).
+FRAME_RATES = (30, 60, 0)
 FRAME_RATE_DEFAULT = 30
 QUALITIES = ("low", "medium", "high")
 QUALITY_DEFAULT = "medium"

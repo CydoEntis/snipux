@@ -152,6 +152,25 @@ def _fresh_tool_styles():
 
 
 @pytest.fixture(autouse=True)
+def _no_real_ffmpeg_probe():
+    """The fast Windows recorder asks the system ffmpeg what it can do, on
+    a thread, the first time anything wonders. A test never runs a real
+    ffmpeg, so by default the answer is that there is none; a test that
+    wants another world starts the probe with a finder of its own.
+
+    Not through `monkeypatch`: asking for it here would set it up before a
+    test file's own fixtures, and so undo it after them."""
+    from snipux.recording.windows.fast import probe
+
+    real_finder = probe.default_finder
+    probe.reset()
+    probe.default_finder = lambda: probe.Found(None)
+    yield
+    probe.default_finder = real_finder
+    probe.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_motion():
     """The overlay's chrome is where it belongs the moment it is shown. A
     test of the motion itself turns it back on."""

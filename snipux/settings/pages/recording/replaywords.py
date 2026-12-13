@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ....config import replay as stored
 from ....i18n import tr
+from .capture import frame_rate_label
 
 
 def keep_options() -> list[tuple[int, str]]:
@@ -19,7 +20,7 @@ def resolution_options() -> list[tuple[str, str]]:
 
 
 def frame_rate_options() -> list[tuple[int, str]]:
-    return [(rate, str(rate)) for rate in stored.FRAME_RATES]
+    return [(rate, frame_rate_label(rate)) for rate in stored.FRAME_RATES]
 
 
 def quality_options() -> list[tuple[str, str]]:

@@ -28,18 +28,17 @@ def save_recording_after(after: str, config_dir: Path | None = None) -> bool:
 
 
 def load_recording_frame_rate(config_dir: Path | None = None) -> int:
-    """The frame rate a recording asks its backend for -- ticket 9's
-    Settings row, consumed today by `GnomeScreencastBackend`'s `framerate`
-    D-Bus option. `WindowsRecorderBackend` deliberately never calls this
-    (see its own docstring): its frames are written at the times they
-    were captured, not at a nominal rate.
+    """The frame rate a recording asks its backend for, or 0 for "Match the
+    monitor" (`recording.frame_rate.MATCH_MONITOR`), which the one starting
+    a recording turns into the monitor's refresh rate. The Qt recorder on
+    Windows takes what it is given and still records about 30 a second.
 
     Falls back to `tokens.RECORDING_FRAME_RATE_DEFAULT`, the same
     "nothing stored yet" shape as `load_filename_pattern`.
     """
     stored = store.read(config_dir).get("recording_frame_rate")
     is_rate = isinstance(stored, int) and not isinstance(stored, bool)
-    if is_rate and 0 < stored <= _FASTEST_FRAME_RATE:
+    if is_rate and 0 <= stored <= _FASTEST_FRAME_RATE:
         return stored
     return tokens.RECORDING_FRAME_RATE_DEFAULT
 

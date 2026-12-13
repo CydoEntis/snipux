@@ -59,7 +59,11 @@ it if the export fails or is cancelled.
 A recording moved to another disk is written as `.part` and renamed the same
 way. The working folder is tidied at every launch: what Copy put on the
 clipboard (its `copied/` folder), takes marked `.discarded`, empty files and
-the joiner's own files are deleted. Anything else there is a recording that
+the joiner's own files are deleted (the fast Windows recorder's among them:
+its `.video.txt` and `.sound<n>.txt` lists, ffmpeg's `.progress.txt` and
+`.log.txt`, and a `.joining.mp4` cut short; its `.piece<n>.mp4` pieces and
+the `.mix.wav`, `.system.wav` and `.mic.wav` beside them are kept, as they may
+be all there is of a recording). Anything else there is a recording that
 was never saved -- snipux died, or the save failed and nowhere else would
 take it -- and is moved to the recovered folder and announced. Nothing in it
 that could be the only copy of a recording is ever deleted.
@@ -75,7 +79,9 @@ neither file ever leaves the machine unless the user posts that report.
 The Instant replay buffer is never kept between runs. While Instant replay
 is on it holds the last minutes of the screen -- gpu-screen-recorder's own
 replay files, or 20-second pieces on GNOME and Windows, the oldest deleted as
-each new one is finished -- and a `saving-<n>/` folder for a save in
+each new one is finished (with the fast Windows recorder, ffmpeg's own pieces,
+their CSV list, 20-second WAVs of the sound and ffmpeg's progress and log
+files for the take running) -- and a `saving-<n>/` folder for a save in
 progress, which is moved into the replays folder (or cut and exported there)
 and then deleted. The whole folder is deleted when Instant replay is turned
 off, when Snipux quits, and at every start in case a run was killed before it
@@ -170,7 +176,11 @@ button turns back on. `camera_bubble_size` is `small`, `medium`, `large` or
 `recording_microphone` is the id of the microphone a recording listens to
 (on Linux the PulseAudio source name), or empty for the system's default.
 `recording_delay` is the countdown last chosen on the record bar: `No delay`,
-`3s`, `5s` or `10s`.
+`3s`, `5s` or `10s`. `recording_frame_rate` is the frame rate asked for, from
+1 to 240 (30 when missing), or 0 for "Match the monitor": the refresh rate of
+the monitor being recorded, worked out as each recording starts. Windows
+records it with the fast recorder; its Qt recorder takes about 30 a second
+whatever is stored.
 
 `recent_colours` is up to three custom inks picked in the overlay's style
 popup, newest first, each as `#rrggbb`.
@@ -210,7 +220,7 @@ is in them to be kept). Snips and recordings are never touched.
 records until it is `true`. `replay_keep` is seconds, one of 30, 60, 180,
 300, 600, 900, 1800, 2700 or 3600 (1800 when missing or anything else).
 `replay_resolution` is `native`, `1080` (the default) or `720`;
-`replay_frame_rate` 30 (the default) or 60; `replay_quality` `low`, `medium`
+`replay_frame_rate` 30 (the default), 60 or 0, which is "Match the monitor" (the recorded monitor's refresh rate, worked out when the replay starts); `replay_quality` `low`, `medium`
 (the default) or `high`; `replay_sound` `off`, `system` (the default), `mic`
 or `both`; `replay_monitor` a screen's name, or empty for every screen where
 the recorder can record them all and the primary screen where it cannot. `replay_folder` is empty

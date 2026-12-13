@@ -4,11 +4,15 @@ comes to."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
+from PySide6.QtCore import QRectF
 from PySide6.QtGui import QGuiApplication
 
 from .... import platform, setup_desktop
 from ....i18n import tr
 from ....pro import badge_text
+from ....recording.frame_rate import frame_rate_for
 from ....replay import ReplaySettings, buffer_for, estimate_bytes
 from ... import kit
 from .replaywords import (
@@ -91,7 +95,8 @@ class ReplayGroup:
         )
 
     def show_estimate(self) -> None:
-        estimate = estimate_bytes(self.settings(), _native_px(self.monitor.value() or ""))
+        settings = _at_monitor_rate(self.settings())
+        estimate = estimate_bytes(settings, _native_px(settings.monitor))
         self.estimate.set_description(tr(
             "About {size} while it runs, in a temporary folder that is deleted "
             "when it stops or Snipux quits.", size=size_text(estimate),
@@ -125,6 +130,14 @@ def _monitor_options(all_monitors: bool) -> list[tuple[str, str]]:
     if all_monitors or not screens:
         return [("", tr("All monitors")), *screens]
     return screens
+
+
+def _at_monitor_rate(settings: ReplaySettings) -> ReplaySettings:
+    """"Match the monitor" as the chosen monitor's rate, for the estimate."""
+    screens = QGuiApplication.screens()
+    named = [screen for screen in screens if screen.name() == settings.monitor] or screens[:1]
+    rect = QRectF(named[0].geometry()) if named else None
+    return replace(settings, frame_rate=frame_rate_for(settings.frame_rate, rect))
 
 
 def _native_px(monitor: str) -> tuple[int, int]:

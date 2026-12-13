@@ -143,19 +143,108 @@ class TestCapture:
 
         rate = page().capture.frame_rate
 
-        assert list(rate.buttons) == [15, 24, 30, 60]
+        assert list(rate.buttons) == [15, 24, 30, 60, 0]
         assert rate.value() == 15
 
-    def test_only_windows_is_told_it_ignores_the_rate(self, page, monkeypatch):
-        def words(built):
-            from PySide6.QtWidgets import QLabel
+    def test_match_the_monitor_is_offered_last_and_saved(self, page, tmp_path):
+        rate = page().capture.frame_rate
 
-            return " ".join(label.text() for label in built.findChildren(QLabel))
+        assert rate.buttons[0].text() == "Match the monitor"
+        rate.buttons[0].click()
 
-        assert "Windows" not in words(page())
+        assert _stored(tmp_path)["recording_frame_rate"] == 0
+
+    def test_linux_has_no_recorder_row(self, page):
+        built = page()
+
+        assert built.capture.recorder is None
+        assert "30 frames" not in built.capture.frame_rate_row.description.text()
+
+
+class TestWindowsRecorder:
+    """Which recorder will record, said without waiting for the probe."""
+
+    @pytest.fixture
+    def windows(self, monkeypatch):
         monkeypatch.setattr(platform, "is_windows", lambda: True)
-        assert "Windows measures its own rate" in words(page())
+        monkeypatch.setattr(
+            platform.current, "cursor_toggle_unavailable_reason", lambda: "Qt cannot"
+        )
 
+    def _answer(self, monkeypatch, found):
+        from snipux.recording.windows.fast import probe
+
+        monkeypatch.setattr(platform.current, "records_cursor", lambda: found.usable)
+        probe.start(lambda: found)
+        probe.result(5)
+
+    def test_while_it_is_finding_out_it_says_so(self, page, windows, monkeypatch):
+        from snipux.recording.windows.fast import probe
+
+        monkeypatch.setattr(probe, "result", lambda wait=0.0: None)
+        monkeypatch.setattr(probe, "start", lambda finder=None: None)
+
+        built = page()
+
+        assert "Finding out which recorder" in built.capture.recorder.row.description.text()
+
+    def test_a_working_card_is_named(self, page, windows, monkeypatch):
+        from snipux.recording.windows.fast import encoders, probe
+
+        self._answer(monkeypatch, probe.Found("ffmpeg", (encoders.NVENC,)))
+
+        built = page()
+
+        assert built.capture.recorder.row.description.text() == (
+            "Fast recorder: NVIDIA graphics card"
+        )
+        assert "30 frames" not in built.capture.frame_rate_row.description.text()
+        assert built.capture.cursor.isEnabled()
+
+    def test_without_ffmpeg_it_says_to_install_it_and_what_rate_to_expect(
+        self, page, windows, monkeypatch
+    ):
+        from snipux.recording.windows.fast import probe
+
+        self._answer(monkeypatch, probe.Found(None))
+
+        built = page()
+
+        assert "install ffmpeg" in built.capture.recorder.row.description.text()
+        assert "Without ffmpeg, Windows records about 30 frames" in (
+            built.capture.frame_rate_row.description.text()
+        )
+        assert not built.capture.cursor.isEnabled()
+        assert built.capture.cursor.description.text() == "Qt cannot"
+
+    def test_ffmpeg_with_no_working_encoder_is_said_too(self, page, windows, monkeypatch):
+        from snipux.recording.windows.fast import probe
+
+        self._answer(monkeypatch, probe.Found("ffmpeg"))
+
+        built = page()
+
+        assert "no graphics card encoder" in built.capture.recorder.row.description.text()
+        assert "about 30 frames" in built.capture.frame_rate_row.description.text()
+
+    def test_the_answer_arriving_later_updates_the_rows(self, page, windows, monkeypatch):
+        from snipux.recording.windows.fast import encoders, probe
+
+        answer = {"found": None}
+        monkeypatch.setattr(probe, "result", lambda wait=0.0: answer["found"])
+        monkeypatch.setattr(probe, "start", lambda finder=None: None)
+        monkeypatch.setattr(platform.current, "records_cursor", lambda: answer["found"] is not None)
+        built = page()
+        assert not built.capture.cursor.isEnabled()
+
+        answer["found"] = probe.Found("ffmpeg", (encoders.AMF,))
+        built.capture.recorder._check()
+
+        assert built.capture.recorder.row.description.text() == "Fast recorder: AMD graphics card"
+        assert built.capture.cursor.isEnabled()
+
+
+class TestCaptureCursor:
     def test_a_cursor_that_cannot_be_chosen_says_why(self, page, monkeypatch):
         monkeypatch.setattr(platform.current, "records_cursor", lambda: False)
         monkeypatch.setattr(
