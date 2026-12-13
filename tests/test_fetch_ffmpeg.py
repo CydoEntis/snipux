@@ -24,6 +24,9 @@ def _module():
         "fetch_ffmpeg", ROOT / "packaging" / "fetch_ffmpeg.py"
     )
     module = importlib.util.module_from_spec(spec)
+    # Before running it: on Python 3.12 a dataclass looks its own module up
+    # in sys.modules, and one loaded from a path is not there otherwise.
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 
