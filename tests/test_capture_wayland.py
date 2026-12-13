@@ -730,6 +730,7 @@ class TestWaylandRegistryOrdering:
         registry = build_wayland_registry()
 
         assert [backend.name() for backend in registry] == [
+            "kwin-screenshot",
             "grim",
             "portal",
             "gnome-shell-helper",

@@ -16,12 +16,16 @@ def jeepney():
     return jeepney
 
 
-def open_dbus_connection(bus: str = "SESSION"):
+def open_dbus_connection(bus: str = "SESSION", enable_fds: bool = False):
     """jeepney's blocking `open_dbus_connection`, imported on first use.
 
     Every caller goes through this one name -- which is the name the tests
-    replace to keep a real session bus out of them.
+    replace to keep a real session bus out of them. `enable_fds` only for a
+    call that hands a file descriptor over, as KWin's screenshot does; a
+    test's stand-in for one that does not can keep taking `bus` alone.
     """
     from jeepney.io.blocking import open_dbus_connection as open_connection
 
+    if enable_fds:
+        return open_connection(bus=bus, enable_fds=True)
     return open_connection(bus=bus)
