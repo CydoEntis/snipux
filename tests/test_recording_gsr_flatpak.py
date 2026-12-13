@@ -3,7 +3,7 @@ question on Wayland desktops other than Hyprland. Processes and `/proc` are
 faked; nothing is started."""
 
 import signal
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest.mock import Mock
 
 import pytest
