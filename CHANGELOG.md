@@ -5,6 +5,108 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.17.0 — 2026-12-13
+
+### Added
+
+- **Instant replay.** Turn it on in Settings, under Recordings, and Snipux
+  keeps the last minutes of your screen -- 30 seconds up to an hour, 30
+  minutes unless you change it -- so you can save something after it
+  happened. Press the Save replay shortcut, or use Instant replay in the tray
+  menu. It can just save the whole of it, save and open it in the editor, or
+  ask each time how much to keep and whether to cut it to the window that was
+  in front. The saved replay is an ordinary recording in its own Replays
+  folder, with a card that offers Edit, Show in folder and Delete (which can
+  be undone for a few seconds). Settings shows how much disk space it will
+  use, and how many replays are in the folder. It is off until you turn it
+  on, the tray icon wears a red ring while it runs, and what it keeps is
+  deleted when you turn it off or quit. Old replays can be deleted
+  automatically after 7, 30 or 90 days -- only the ones Snipux saved, and
+  only if you switch that on. It needs a recent gpu-screen-recorder, or on
+  GNOME and Windows ffmpeg, which the Windows downloads and the AppImage
+  include; Settings says which.
+- **Nightly builds, for those who want to try what is coming.** Settings →
+  General → Updates now has Stable and Nightly. Stable is the default and
+  nothing changes for it. Nightly also offers the build made from the
+  newest work each night, shown as a version like `1.17.0-nightly.20261213`;
+  these are untested previews. Switching back to Stable offers the newest
+  stable release again, even though its number is lower.
+- **KDE Plasma support, on Wayland and X11.** On Plasma, Snipux now takes
+  its screenshot through KWin itself, with no prompt, and sharp on scaled
+  screens. Window and Active window work on Wayland. The shortcuts are set
+  up in KDE's own shortcut settings, where you can see and change them. A
+  pin stays where you cut it, on top. Recording works with
+  gpu-screen-recorder, including the Flatpak that Bazzite ships, and full
+  screen asks which screen only once. It is new and has not yet been tried
+  on a real Plasma desktop: if something misbehaves, please report it.
+- **Smoother recordings on Windows, when ffmpeg is installed.** If a system
+  ffmpeg can use your graphics card (NVIDIA, AMD or Intel), recordings and
+  instant replay are grabbed and encoded on the card: the frame rate you
+  choose is the one you get, 60 included, and "Show the cursor" works.
+  Settings → Recordings says which recorder will be used. Without ffmpeg
+  nothing changes, and Settings says that Windows then records about 30
+  frames a second. Not yet tried on a real PC.
+- **"Match the monitor" frame rate** for recordings and instant replay:
+  records at the refresh rate of the monitor you record.
+- **A divider between the video and the timeline.** In the video editor, drag
+  the line above the play button up to make the timeline taller or down to
+  give the video more room. The play controls and the Video and Effects rows
+  always stay in view, and the rest of the rows scroll. Snipux remembers where
+  you left it; double-click the line to show every row again.
+- **Report a crash in one click.** When Snipux runs into an error it did not
+  expect, the notice that says so now offers Report this crash. It opens a
+  bug form on GitHub in your browser, with your Snipux version, your system
+  and the end of the crash log filled in. Nothing is sent until you post it.
+
+### Changed
+
+- **Recording on Windows and from the AppImage no longer needs ffmpeg
+  installed separately.** The Windows installer, the portable exe and the
+  AppImage now come with their own, so the fast graphics-card recorder,
+  pausing, a recording's sound, instant replay and every export format work
+  out of the box. The .deb asks apt for your distribution's ffmpeg instead.
+  The downloads are bigger for it: about 45 MB more for the installer and
+  60 MB more for the portable exe and the AppImage. MP4s exported with the
+  included ffmpeg are written with OpenH264, as it leaves out x264.
+- **Report a problem is now Send feedback**, in the tray's Help menu and in
+  Settings. It opens GitHub's new bug form with your version and system
+  filled in, and the form links to one for ideas. As before, Snipux sends
+  nothing itself: you read it all in your browser first.
+- **New licence from this version on.** Snipux is now under the Functional
+  Source License (FSL-1.1-MIT): free to use, change and study, for anything
+  but selling it or making a product that competes with it. Each version
+  becomes MIT two years after its release. 1.16.0 and every earlier version
+  stay MIT.
+- **Pictures and recordings fit the editor.** A screenshot or a recording now
+  opens as large as the editor can show it whole -- a small one is no longer a
+  little box in the middle, and a big one is no longer cut off -- and keeps
+  fitting as you resize the window. The zoom box shows the real size (100% is
+  one pixel for one pixel) and has a Fit button. Click the percentage to see
+  it at 100% and click it again to fit it, or press Ctrl+1 and Ctrl+0.
+- **Recents' clothesline scrolls smoothly** with a touchpad or a mouse
+  wheel, following your fingers instead of jumping a whole snip at a time,
+  and settles on a snip when you stop. It gives a little at either end.
+- **Ctrl+Alt+D draws on the screen** straight away, without opening the
+  tray first. If you already gave that key to another Snipux shortcut, or
+  turned the Draw on screen shortcut off, nothing changes. Change it or turn
+  it off in Settings → Shortcuts.
+
+### Fixed
+
+- The editor opens a recording straight away the first time, instead of
+  pausing while the video player starts up.
+- The editor's title bar shows the Snipux logo again.
+- On Windows, recording a whole screen -- a full-screen game, say -- keeps
+  the recording bar at the top of that screen, where you can press Stop. It
+  stays out of the video. Before, it went to another monitor or away
+  altogether.
+- When there is no bar, the notice now names your record shortcut. Pressing
+  it, or the snip shortcut, stops the recording.
+- On Windows, picking a window to record over a full-screen game picks the
+  game. Before, it could pick a window behind it, sometimes on another
+  monitor. Snipux's own screen and the see-through overlays some apps draw
+  over games are no longer offered as windows either.
+
 ## 1.16.0 — 2026-12-12
 
 ### Changed

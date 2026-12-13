@@ -23,6 +23,7 @@ doesn't exist in this handoff) -- rather than assuming a whole OS one way or
 the other.
 """
 
+import contextlib
 import os
 import shutil
 import sys
@@ -72,6 +73,10 @@ if sys.platform == "win32":
 # No test may reach the developer's own notifications: Qt's tray puts real
 # popups on the desktop even offscreen. Nowhere to connect to is what stops it.
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
+
+# Snipux Pro as it ships, whatever this shell has turned on: a test of the
+# locked side sets it for itself (tests/pro_support.py).
+os.environ.pop("SNIPUX_PRO_ENFORCE", None)
 
 import gc
 
@@ -148,6 +153,25 @@ def _fresh_tool_styles():
 
 
 @pytest.fixture(autouse=True)
+def _no_real_ffmpeg_probe():
+    """The fast Windows recorder asks the system ffmpeg what it can do, on
+    a thread, the first time anything wonders. A test never runs a real
+    ffmpeg, so by default the answer is that there is none; a test that
+    wants another world starts the probe with a finder of its own.
+
+    Not through `monkeypatch`: asking for it here would set it up before a
+    test file's own fixtures, and so undo it after them."""
+    from snipux.recording.windows.fast import probe
+
+    real_finder = probe.default_finder
+    probe.reset()
+    probe.default_finder = lambda: probe.Found(None)
+    yield
+    probe.default_finder = real_finder
+    probe.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_motion():
     """The overlay's chrome is where it belongs the moment it is shown. A
     test of the motion itself turns it back on."""
@@ -181,7 +205,11 @@ def _no_desktop_programs():
     the fixtures below, which check what a test left behind.
     """
     real_which = shutil.which
-    missing = {"gsettings", "hyprctl", "notify-send", "wl-copy", "xdg-open"}
+    missing = {
+        "gsettings", "hyprctl", "notify-send", "wl-copy", "xdg-open",
+        # KDE's cache of desktop entries, which setup rebuilds on Plasma.
+        "kbuildsycoca5", "kbuildsycoca6",
+    }
 
     def which(name, *rest, **named):
         return None if name in missing else real_which(name, *rest, **named)
@@ -191,6 +219,32 @@ def _no_desktop_programs():
         yield
     finally:
         shutil.which = real_which
+
+
+@pytest.fixture(autouse=True)
+def _not_on_plasma():
+    """Every test starts off KDE Plasma, whatever desk runs the suite: on one,
+    capture, the shortcuts and window mode would all take Plasma's routes. A
+    test of those says so by setting `XDG_CURRENT_DESKTOP` itself.
+
+    By hand rather than through `monkeypatch`, for `_no_desktop_programs`'
+    reason: asked for this early, it would be undone after fixtures that
+    expect it gone, `test_platform.py`'s reload among them.
+    """
+    names = ("KDE_FULL_SESSION", "KDE_SESSION_VERSION", "XDG_CURRENT_DESKTOP")
+    before = {name: os.environ.get(name) for name in names}
+    os.environ.pop("KDE_FULL_SESSION", None)
+    os.environ.pop("KDE_SESSION_VERSION", None)
+    if "kde" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":"):
+        del os.environ["XDG_CURRENT_DESKTOP"]
+    try:
+        yield
+    finally:
+        for name, value in before.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 @pytest.fixture(autouse=True)
@@ -223,9 +277,30 @@ def _no_system_ffmpeg():
     """
     ffmpeg._probed = None
     try:
-        yield
+        with _player_ffmpeg_never_answers():
+            yield
     finally:
         ffmpeg.reset()
+
+
+@contextlib.contextmanager
+def _player_ffmpeg_never_answers():
+    """The player's own questions (`systemffmpeg`: what it encodes with,
+    which flags its version takes) get no answer, as from a binary that
+    is not there. A test passes `binary="/usr/bin/ffmpeg"` to an export,
+    and a machine with one would otherwise answer with whatever it has."""
+    from snipux.player.export import systemffmpeg
+
+    cached = (systemffmpeg.system_ffmpeg, systemffmpeg._encoders,
+              systemffmpeg.constant_rate_flag, systemffmpeg.graph_file_flag)
+    real = systemffmpeg._asked
+    systemffmpeg._asked = lambda binary, question: ""
+    try:
+        yield
+    finally:
+        systemffmpeg._asked = real
+        for function in cached:
+            function.cache_clear()
 
 
 @pytest.fixture(autouse=True)

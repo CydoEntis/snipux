@@ -15,6 +15,7 @@ from snipux.app.steps.taking import StepTaker
 from snipux.app.windows import forget_when_closed, present, release_closed
 from snipux.capture import BackendRegistry, CaptureError
 from snipux.i18n import ntr, tr
+from snipux.pro import gate
 
 if TYPE_CHECKING:
     from snipux.flowbars import StepsBar
@@ -56,6 +57,8 @@ class StepsFlow:
             self._take_by_hand()
 
     def _start(self) -> None:
+        if not gate.allow("record_steps"):
+            return
         sees = self._clicks.start()
         self._show_bar()
         reason = platform.current.input_watch_unavailable_reason()

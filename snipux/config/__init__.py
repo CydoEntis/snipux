@@ -71,6 +71,7 @@ from .interface import (
     load_confirmations,
     load_editor_grid,
     load_editor_sidebar,
+    load_editor_timeline_height,
     load_hints_enabled,
     load_mode_badge,
     load_recents_style,
@@ -80,6 +81,7 @@ from .interface import (
     save_confirmations,
     save_editor_grid,
     save_editor_sidebar,
+    save_editor_timeline_height,
     save_hints_enabled,
     save_mode_badge,
     save_recents_style,
@@ -134,6 +136,33 @@ from .saving import (
     save_save_folder,
     save_screenshot_format,
 )
+from .replay import (
+    default_replay_folder,
+    load_replay_after,
+    load_replay_cleanup,
+    load_replay_cleanup_days,
+    load_replay_enabled,
+    load_replay_folder,
+    load_replay_frame_rate,
+    load_replay_keep,
+    load_replay_monitor,
+    load_replay_quality,
+    load_replay_resolution,
+    load_replay_sound,
+    load_saved_replays,
+    save_replay_after,
+    save_replay_cleanup,
+    save_replay_cleanup_days,
+    save_replay_enabled,
+    save_replay_folder,
+    save_replay_frame_rate,
+    save_replay_keep,
+    save_replay_monitor,
+    save_replay_quality,
+    save_replay_resolution,
+    save_replay_sound,
+    save_saved_replays,
+)
 from .shortcut import (
     DEFAULT_SHORTCUT,
     human_shortcut,
@@ -151,6 +180,7 @@ from .startup import (
     load_pip_notice_shown,
     load_setup_complete,
     load_tray_toggles,
+    load_update_channel,
     load_update_checked_on,
     load_updating_to,
     save_check_updates,
@@ -159,6 +189,7 @@ from .startup import (
     save_pip_notice_shown,
     save_setup_complete,
     save_tray_toggles,
+    save_update_channel,
     save_update_checked_on,
     save_updating_to,
 )
@@ -168,10 +199,12 @@ from .store import (
 from .tool_shortcuts import (
     load_draw_shortcut,
     load_measure_shortcut,
+    load_replay_shortcut,
     load_steps_shortcut,
     load_text_shortcut,
     save_draw_shortcut,
     save_measure_shortcut,
+    save_replay_shortcut,
     save_steps_shortcut,
     save_text_shortcut,
 )
@@ -207,4 +240,9 @@ from .watermark import (
     save_watermark_kind,
     save_watermark_text,
     watermark_folder,
+)
+from .pro import (
+    forget_pro_licence,
+    load_pro_licence,
+    save_pro_licence,
 )

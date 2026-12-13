@@ -42,9 +42,16 @@ class ToolBox:
     """`closers` run when the server stops: a recording still going is
     finished rather than left to a recorder nobody will ever stop."""
 
-    def __init__(self, tools: list[Tool], closers: list[Callable[[], None]] = ()):
+    def __init__(
+        self,
+        tools: list[Tool],
+        closers: list[Callable[[], None]] = (),
+        refusal: Callable[[], str] = lambda: "",
+    ):
         self._tools = {tool.name: tool for tool in tools}
         self._closers = list(closers)
+        # Why no tool may run just now, asked at every call; empty to go on.
+        self._refusal = refusal
 
     def specs(self) -> list[dict]:
         return [tool.spec() for tool in self._tools.values()]
@@ -54,6 +61,9 @@ class ToolBox:
 
     def call(self, name: str, arguments: dict) -> dict:
         tool = self._tools[name]
+        refusal = self._refusal()
+        if refusal:
+            return failed(refusal)
         try:
             _check_names(tool, arguments)
             content = tool.run(arguments)

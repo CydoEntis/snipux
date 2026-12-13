@@ -14,6 +14,7 @@ from snipux.recording import (
     AUDIO_BOTH, AUDIO_MIC, AUDIO_OFF, AUDIO_SYSTEM, RecordingBackend, RecordingError,
     RecordingOptions, RecordingPartsError,
 )
+from snipux.recording.frame_rate import frame_rate_for
 
 from ..toolbox import ToolError
 from .machine import Machine
@@ -53,7 +54,7 @@ class Recorder:
         registry = self._machine.recorders()
         path = self._new_path()
         try:
-            backend, written = registry.start(area.rect, str(path), audio, self._options(audio))
+            backend, written = registry.start(area.rect, str(path), audio, self._options(audio, area.rect))
         except RecordingError as exc:
             raise ToolError(f"The recording could not start: {exc}") from exc
         self._take = _Take(backend, Path(written), area, time.monotonic())
@@ -104,11 +105,11 @@ class Recorder:
             raise ToolError(f"There is nowhere to save a recording: {exc}") from exc
 
     @staticmethod
-    def _options(audio: str) -> RecordingOptions:
+    def _options(audio: str, rect) -> RecordingOptions:
         # Read for each recording, as the app does, so a change in Settings
         # counts from the next one.
         return RecordingOptions(
-            frame_rate=config.load_recording_frame_rate(),
+            frame_rate=frame_rate_for(config.load_recording_frame_rate(), rect),
             draw_cursor=config.load_recording_draw_cursor(),
             microphone=_microphone(audio),
         )

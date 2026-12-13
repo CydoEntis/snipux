@@ -23,7 +23,8 @@ class UpdateChecker:
         self._quiet = False
 
     def check(self, opener=None, *, quiet: bool = False) -> None:
-        """Ask GitHub whether there is a newer release, and say so.
+        """Ask GitHub whether there is a newer release on the channel
+        Settings names, and say so.
 
         Off the UI thread (`updates.UpdateCheck`), because this is a network
         request and the tray menu must not hang on a proxy that is not
@@ -45,7 +46,7 @@ class UpdateChecker:
         # QObject with a signal still to deliver is otherwise fair game for
         # the collector, and collecting it mid-emit is a crash rather than a
         # missed message.
-        check = updates.UpdateCheck(opener)
+        check = updates.UpdateCheck(opener, channel=setup_desktop.load_update_channel())
         check.finished.connect(lambda release: self.on_checked(release, quiet=self._quiet))
         self._check = check
         check.start()
@@ -90,7 +91,8 @@ class UpdateChecker:
                 self._status.show(stages.check_failed(why))
             return
         setup_desktop.save_update_checked_on(datetime.date.today().isoformat())
-        if not updates.is_newer(release.version, __version__):
+        channel = setup_desktop.load_update_channel()
+        if not updates.should_offer(release.version, __version__, channel):
             if not quiet:
                 self._status.show(stages.newest())
             return

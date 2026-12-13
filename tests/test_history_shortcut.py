@@ -242,7 +242,8 @@ class TestWhatTheFirstLaunchSays:
 
         assert (
             "Control+Alt+S starts a snip, Control+Alt+R a recording, "
-            "Control+Alt+H shows your recents and Control+Alt+C copies text."
+            "Control+Alt+H shows your recents, Control+Alt+C copies text and "
+            "Control+Alt+D draws on the screen."
         ) in said[0]
 
     def test_one_that_could_not_be_bound_is_named(self, said, monkeypatch):

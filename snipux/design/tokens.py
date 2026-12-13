@@ -529,7 +529,10 @@ class WinMetric:
     REVIEW_BAR_TOP    = 12        # the tools, under the top of the canvas
     REVIEW_BAR_GAP    = 14        # the picture, clear of what is over the canvas
     REVIEW_FOOTER_PAD = (13, 16)
-    ZOOM_STEPS        = (60, 160, 20)  # min, max, step
+    # Percent of the picture's own pixels, one to one logical pixel. The
+    # zoom box steps from one to the next; 100 is always one of them.
+    ZOOM_STOPS        = (10, 25, 50, 75, 100, 150, 200, 300, 400, 800)
+    ZOOM_FIT_MAX      = 400       # fitting a small picture blows it up no further
 
 
 # "After capture" — mutually exclusive, radio cards. (id, label, note)
@@ -611,6 +614,11 @@ RECENTS_STYLES = [
      tr("All of them at once, by day.")),
 ]
 
+# Which releases the update check offers: stable ones only, or the nightly
+# builds from `dev` as well (updates/channel.py).
+UPDATE_CHANNELS = ("stable", "nightly")
+UPDATE_CHANNEL_DEFAULT = "stable"
+
 TRAY_TOGGLES = [
     ("startup", tr("Start with the session"),
      tr("Sits in the tray so the shortcut works from login."), True),
@@ -641,6 +649,9 @@ RECORD_SHORTCUT_DEFAULT = "Control+Alt+R"
 HISTORY_SHORTCUT_DEFAULT = "Control+Alt+H"
 # Copying text off the screen, and measuring it.
 TEXT_SHORTCUT_DEFAULT = "Control+Alt+C"
+# Drawing on the live screen, which is wanted mid-call, with no time to open
+# the tray. D for draw.
+DRAW_SHORTCUT_DEFAULT = "Control+Alt+D"
 
 # Delay: the trigger's label when nothing is set, which is also the stored
 # value. It was "No delay" on the trigger and "Off" in `DELAYS`, so the
@@ -1143,7 +1154,6 @@ class PlayerMetric:
     FRAME_BORDER     = 1
     FRAME_RING       = 7           # rgba(255,255,255,.02)
     BADGE_INSET      = (16, 20)
-    ZOOM_STEPS       = (60, 160, 20)
     PLAY_OVERLAY_D   = 74          # centre play badge while paused
 
     # Timeline panel

@@ -27,3 +27,11 @@ def on_x11() -> bool:
         capture.detect_session_type() == "x11"
         and QGuiApplication.platformName() == "xcb"
     )
+
+
+def on_kde_wayland() -> bool:
+    return (
+        capture.detect_session_type() == "wayland"
+        and QGuiApplication.platformName() == "wayland"
+        and setup_desktop.is_kde_session()
+    )

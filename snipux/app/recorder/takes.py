@@ -15,7 +15,7 @@ from pathlib import Path
 
 from snipux import design, log, output, setup_desktop
 
-def _private_folder(folder: Path) -> bool:
+def private_folder(folder: Path) -> bool:
     """Make `folder` if need be, and say whether it is this user's alone.
 
     The shared temp folder is anyone's to write in, so a name in it that is
@@ -56,7 +56,7 @@ def recording_temp_dir() -> Path:
     refused: OSError | None = None
     for directory in candidates:
         try:
-            if _private_folder(directory):
+            if private_folder(directory):
                 return directory
         except OSError as exc:
             refused = exc
@@ -71,7 +71,13 @@ COPIED_FOLDER = "copied"
 DISCARDED_SUFFIX = ".discarded"
 # What joining a paused recording makes on the way. The pieces are still
 # there for as long as these are, so they are never worth recovering.
-_JOIN_LEFTOVERS = (".pieces.txt", ".av.webm", ".joined.webm")
+# The fast Windows recorder's are its lists, ffmpeg's progress and log, and
+# a join cut short.
+_JOIN_LEFTOVERS = (
+    ".pieces.txt", ".av.webm", ".joined.webm",
+    ".video.txt", ".sound0.txt", ".sound1.txt", ".sound2.txt",
+    ".progress.txt", ".log.txt", ".joining.mp4",
+)
 
 
 def recovered_folder() -> Path:

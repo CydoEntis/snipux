@@ -95,7 +95,9 @@ TEXT = _tool("text", "copy text shortcut", tr("copy text shortcut"))
 MEASURE = _tool("measure", "measure shortcut", tr("measure shortcut"))
 STEPS = _tool("steps", "steps shortcut", tr("steps shortcut"))
 DRAW = _tool("draw", "draw shortcut", tr("draw shortcut"))
-TOOLS = (TEXT, MEASURE, STEPS, DRAW)
+# Its flag is `--save-replay`.
+REPLAY = _tool("replay", "save replay shortcut", tr("save replay shortcut"))
+TOOLS = (TEXT, MEASURE, STEPS, DRAW, REPLAY)
 
 # In the order they are bound, so that a clash is the later one's to lose.
 ACTIONS = (SNIP, RECORD, HISTORY, *TOOLS)

@@ -12,10 +12,11 @@ from PySide6.QtWidgets import QApplication
 
 from snipux import design, platform
 from snipux.app.controller import AppController
-from snipux.app.crashlog import install_crash_log
+from snipux.app.crash_notice import CrashNotice
+from snipux.app.crashlog import crash_log_path, install_crash_log
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.looks import apply_accent
-from snipux.app.preloading import load_the_windows
+from snipux.app.preloading import load_the_windows, warm_the_player
 from snipux.app.registries import build_default_registry
 from snipux.app.takeover import hand_over_or_take_over
 from snipux.app.transport import Transport
@@ -106,7 +107,7 @@ def become_resident(
     # Before anything that is built in it.
     apply_accent()
     controller = AppController(registry, transport)
-    report.append(controller.notices.say)
+    report.append(CrashNotice(controller.notices, crash_log_path).tell)
     app.aboutToQuit.connect(controller.finish_recording_work)
     _settle_in(controller)
     _snip_or_warm_up(controller, start_capture_immediately, start_recording_immediately)
@@ -158,6 +159,9 @@ def _settle_in(controller: AppController) -> None:
         # stays resident shows it, never a controller a test builds.
         controller.show_tour_after_first_launch()
     controller.recover_leftover_takes()
+    # Before the replay starts, which may be about to record with it.
+    platform.current.prepare_recording()
+    controller.start_instant_replay()
     # Once a day, on the launch that becomes resident -- so at most one
     # request per day however many snips are taken, and none at all on a
     # day snipux is not opened. Says nothing unless there is something to
@@ -169,6 +173,7 @@ def _settle_in(controller: AppController) -> None:
     # launch is not the one that pays for it.
     QTimer.singleShot(0, design.font_families)
     QTimer.singleShot(_PRELOAD_MS, load_the_windows)
+    QTimer.singleShot(_PRELOAD_MS, warm_the_player)
     # From the event loop: reaching it is what "it started" means.
     QTimer.singleShot(0, controller.confirm_update)
 

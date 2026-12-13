@@ -16,6 +16,7 @@ from snipux.app.editors import EditorWindows
 from snipux.app.looks import apply_accent
 from snipux.app.notices import Notices
 from snipux.app.pins import Pins
+from snipux.app.pro import ProChecks
 from snipux.app.recents.actions import EntryActions
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.menus import RecentCopiesMenu, RecentSavesMenu
@@ -27,10 +28,11 @@ from snipux.app.recorder.placement import screen_for, usable_area_for
 from snipux.app.recorder.recovery import LeftoverTakes
 from snipux.app.recorder.takes import sweep_recording_temp_dir
 from snipux.app.registries import build_default_geometry_provider
+from snipux.app.replay import InstantReplay
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
 from snipux.app.webcam import WebcamPhotoFlow
-from snipux.app.settings_window import SettingsWindow, report_problem
+from snipux.app.settings_window import SettingsWindow, send_feedback
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.snip.captured import CapturedSnips
 from snipux.app.snip.flow import SnipFlow
@@ -98,6 +100,7 @@ class AppController:
         self.settings = SettingsWindow(
             self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour
         )
+        self.pro = ProChecks(self.notices, lambda: self.settings.open(page="pro"))
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
         self._build_snipping(
             registry, Screens(monitor_geometries), geometry_provider,
@@ -136,9 +139,9 @@ class AppController:
         disk_usage: Callable[[str], object],
     ) -> None:
         self.overlay = OpenOverlay()
+        self.recording_status = RecordingStatus(self.tray, self.menu)
         self.recording = RecordingFlow(
-            recorder_registry, screens, self.overlay,
-            RecordingStatus(self.tray, self.menu),
+            recorder_registry, screens, self.overlay, self.recording_status,
             self.notices, self.saves, self.editors,
             disk_usage=disk_usage, quit=self.quit,
         )
@@ -154,7 +157,16 @@ class AppController:
             registry, geometry_provider, screens, self.overlay, self.recording,
             self.scrolling, self.webcam, self.captured, self.pins, self.notices,
         )
+        self._build_replay(geometry_provider)
         self._build_tools(registry, screens)
+
+    def _build_replay(self, geometry_provider: GeometryProvider) -> None:
+        self.replay = InstantReplay(
+            lambda: self.recording.recorders, self.tray, self.menu, self.notices,
+            self.saves, self.editors, self.cards, self.entry_actions, geometry_provider,
+        )
+        self.recording.starting.before_backend = self.replay.hold
+        self.recording_status.on_ended = self.replay.release
 
     def _build_result_cards(self, screens: Screens) -> None:
         self._screens = screens
@@ -200,7 +212,7 @@ class AppController:
         self.menu.discard_action.triggered.connect(self.recording.discard)
         self.menu.update_action.triggered.connect(self.update_installer.on_menu_item)
         self.menu.tour_action.triggered.connect(self.show_tour)
-        self.menu.report_action.triggered.connect(report_problem)
+        self.menu.feedback_action.triggered.connect(send_feedback)
         self.menu.quit_action.triggered.connect(self.quit)
         self.tray.set_menu(self.menu.qt)
         self.tray.qt.activated.connect(self.clicks.on_activated)
@@ -258,6 +270,10 @@ class AppController:
 
     def use_tool(self, tool: str) -> None:
         """One of `handoff.TOOL_REQUESTS`."""
+        if tool == "replay":
+            # Nothing on screen is closed for it: the replay is of the screen.
+            self.replay.save()
+            return
         if self._is_snipping():
             return
         self.history.close()
@@ -345,6 +361,9 @@ class AppController:
     def recover_leftover_takes(self) -> None:
         self.leftover_takes.recover()
 
+    def start_instant_replay(self) -> None:
+        self.replay.begin()
+
     def check_for_updates_daily(self) -> None:
         self.update_checker.check_daily()
 
@@ -364,6 +383,7 @@ class AppController:
         the recording it is of is already safe."""
         self.recording.finish_work()
         self.editors.cancel_exports()
+        self.replay.shut_down()
 
     # -- what one piece needs to know of the others --
 
@@ -378,6 +398,7 @@ class AppController:
         # says so, which must not happen for every unrelated change.
         if name is None or name.endswith("shortcut"):
             self.shortcut.bind_if_changed()
+        self.replay.on_settings_saved(name)
 
     def _on_exported(self, written: str) -> None:
         """An export is a capture like any other: it goes in Recent, where

@@ -23,6 +23,7 @@ from .drawbar import DrawBar
 from .flowmenu import FlowMenu
 from .recordingbar import RecordingBar
 from .regionframe import RegionFrame
+from .replaybar import ReplayBar
 from .reopenguard import MenuReopenGuard
 from .scrollingbar import ScrollingBar
 from .stepsbar import StepsBar
@@ -34,6 +35,7 @@ __all__ = [
     "MenuReopenGuard",
     "RecordingBar",
     "RegionFrame",
+    "ReplayBar",
     "ScrollingBar",
     "StepsBar",
 ]

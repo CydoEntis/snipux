@@ -10,7 +10,9 @@ point. `CLAUDE.md` has the short version; this is the long one.
 - Everything platform-specific in one package, `snipux/platform/`, so a new
   OS is a port and not a rewrite.
 - Local by default. No accounts, no telemetry; the only network traffic is
-  a daily update check, and a download if the user chooses to update.
+  a daily update check, and a download if the user chooses to update --
+  and, once Snipux Pro is switched on, the check of a Pro key for someone
+  who entered one (`pro/`).
 - Three runtime dependencies: PySide6, jeepney, and the standard library.
   PySide6 because it is LGPL: Qt stays a separate, replaceable library,
   which leaves snipux free to choose its own licence.
@@ -179,7 +181,11 @@ not import it: a recorder is handed what it needs as
   the GitHub Releases API, at most once a day plus whenever the tray asks,
   and the release file itself only after the user clicks Update, or runs
   `snipux --update` from an AppImage. Nothing is installed without a
-  click.
+  click. The other is `pro/`, and only once Snipux Pro is switched on
+  (`pro.switch.ENFORCED`, off today) and someone enters a key: Lemon
+  Squeezy's License API is sent the key and the computer's name to
+  activate, the key and its instance id to check it -- at most once every
+  30 days, in the background, never at startup -- or to free it.
 - Pixels leave memory only when the user chooses Copy, Save, Pin or Record,
   or when an AI tool the user added `snipux mcp` to asks for a screenshot.
 - OCR (Hide sensitive) runs on the device. On Windows the image goes to a

@@ -4,17 +4,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Callable
 
-from snipux import log, report
+from snipux import log
 from snipux.app.crashlog import crash_log_path
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.windows import present
+from snipux.feedback.opening import send_feedback as open_feedback
 
 if TYPE_CHECKING:
     from snipux.settings import SettingsDialog
 
 
-def report_problem() -> None:
-    report.open_report(crash_log_path(), log.notes_path())
+def send_feedback() -> None:
+    open_feedback(crash_log_path(), log.notes_path())
 
 
 class SettingsWindow:
@@ -36,14 +37,17 @@ class SettingsWindow:
         self._on_show_tour = on_show_tour
         self.dialog: SettingsDialog | None = None
 
-    def open(self) -> None:
-        """Show the Settings window, or raise the one already open."""
+    def open(self, page: str = "") -> None:
+        """Show the Settings window, or raise the one already open; on
+        `page` where one is named."""
         if self.dialog is None or not self.dialog.isVisible():
             from snipux.settings import SettingsDialog
 
             self._shortcut.note_what_is_bound()
             self.dialog = SettingsDialog(
-                on_saved=self._on_saved, on_report_problem=report_problem,
+                on_saved=self._on_saved, on_report_problem=send_feedback,
                 on_show_tour=self._on_show_tour,
             )
+        if page in self.dialog.pages:
+            self.dialog.show_page(page)
         present(self.dialog)

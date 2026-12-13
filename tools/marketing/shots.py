@@ -44,8 +44,14 @@ def settle(ms: int = 150) -> None:
 
 def close_all() -> None:
     for widget in QApplication.topLevelWidgets():
-        if widget.isVisible():
-            widget.close()
+        if not widget.isVisible():
+            continue
+        # A shot leaves a trim unexported on purpose, and closing over one
+        # asks "Discard changes?" in a modal box nobody is there to answer.
+        discard = getattr(widget, "discard_unsaved_work", None)
+        if discard is not None:
+            discard()
+        widget.close()
     settle(50)
 
 

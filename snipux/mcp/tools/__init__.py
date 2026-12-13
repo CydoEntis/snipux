@@ -5,6 +5,8 @@ recording editor's own cutting and exporting."""
 
 from __future__ import annotations
 
+from ... import pro
+from ...pro import shop
 from ..toolbox import ToolBox
 from .annotate import ANNOTATE_TOOL
 from .beautify import BEAUTIFY_TOOL
@@ -43,7 +45,19 @@ def build_toolbox(
         copy_to_clipboard_tool(resident),
         open_in_editor_tool(door),
     ]
-    return ToolBox(tools, closers=[recorder.close])
+    return ToolBox(tools, closers=[recorder.close], refusal=needs_pro)
+
+
+def needs_pro() -> str:
+    """Listed either way, so a client can see what there would be; refused
+    at the call while Snipux Pro is enforced and not unlocked here."""
+    if pro.is_unlocked("ai_tool"):
+        return ""
+    return (
+        "The Snipux AI tool needs Snipux Pro, and this computer has no active "
+        f"Snipux Pro key. Tell the user: they can buy it at {shop.STORE_URL}, "
+        "then enter the key in Snipux, Settings > Pro."
+    )
 
 
 __all__ = ["Cutter", "EditorDoor", "Machine", "Resident", "build_toolbox"]

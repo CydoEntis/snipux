@@ -76,6 +76,21 @@ def save_editor_sidebar(shown: bool, config_dir: Path | None = None) -> bool:
     return store.write("editor_sidebar", bool(shown), config_dir)
 
 
+def load_editor_timeline_height(config_dir: Path | None = None) -> int | None:
+    """How tall the video editor's rows of tracks are kept, in logical
+    pixels, after a drag of the divider over them; None for all of them."""
+    stored = store.read(config_dir).get("editor_timeline_height")
+    if isinstance(stored, bool) or not isinstance(stored, int) or stored <= 0:
+        return None
+    return stored
+
+
+def save_editor_timeline_height(height: int | None, config_dir: Path | None = None) -> bool:
+    return store.write(
+        "editor_timeline_height", None if height is None else int(height), config_dir
+    )
+
+
 def load_editor_grid(config_dir: Path | None = None) -> bool:
     """Whether the editor's list of files is a grid of pictures."""
     return store.read(config_dir).get("editor_grid") is True

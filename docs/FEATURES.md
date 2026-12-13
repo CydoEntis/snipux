@@ -94,11 +94,22 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Zoom in on part of a recording: by hand, or wherever was clicked (Windows, X11, Hyprland), with the clicks and shortcuts shown
 - [x] `dev` Hide sensitive in a recording: passwords, keys and card numbers blacked out while they are on screen (Windows; Linux with a system tesseract)
 - [x] `done` Frame rate, cursor and destination settings
+- [x] `dev` Fast recorder on Windows: where a system ffmpeg can encode on
+      the graphics card (NVIDIA, AMD or Intel, each tried for real), the
+      screen is grabbed with Desktop Duplication and encoded on the card --
+      the chosen frame rate (30, 60 or the monitor's own) and the pointer on
+      or off, for recordings and instant replay alike. Settings ->
+      Recordings says which recorder will record; without ffmpeg the Qt
+      recorder records as before, at about 30 frames a second. Untested on
+      a real PC (docs/design/fast-windows-recorder.md)
+- [x] `dev` "Match the monitor" frame rate for recordings and instant replay,
+      on every recorder
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
 - [x] `done` Pause and resume on Linux, with a system ffmpeg (#93)
 - [x] `done` Record the pointer, or not, from the chooser row as well as
-      Settings (Linux; Windows' recorder has no cursor option)
+      Settings (Linux, and Windows with the fast recorder; Windows' Qt
+      recorder has no cursor option)
 - [x] `done` Microphone audio in recordings (Windows)
 - [x] `done` System sound in recordings (Windows), through WASAPI loopback
 - [x] `done` System sound and mic on Linux, with a system ffmpeg
@@ -110,6 +121,15 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `dev` Camera bubble: your camera in a round, movable bubble in the
       recording, mirrored, in three sizes (may be covered by other windows on
       Wayland, which chooses where it opens)
+- [x] `dev` Instant replay: keep the last 30 s to 60 min of the screen and
+      save it after the fact, from a shortcut or the tray, the whole screen
+      or cut to the window in front (gpu-screen-recorder's replay mode;
+      GNOME and Windows record 20-second pieces and join them with a system
+      ffmpeg). Off by default; untested on real hardware
+- [ ] `next` Voice commands: "Snipux, record that" to save an instant
+      replay and "Snipux, snip that" to take a snip, without touching a key.
+      Needs an on-device speech recogniser that adds no dependency; nothing
+      is built
 
 ## Desktop integration
 
@@ -119,7 +139,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
       nothing held; the clash check says what already has it
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
-- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring, recording steps and drawing on the screen (none by default)
+- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), drawing on the screen (Ctrl+Alt+D), measuring and recording steps (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
 - [x] `dev` Settings in six sections, with search and every change applied at once
 - [x] `dev` Seven languages: English, Spanish, Brazilian Portuguese, German, French,
@@ -138,8 +158,13 @@ only once its scope, acceptance criteria and how to verify it are clear.
       snip something to show it, copy to the clipboard, and trim, cut the
       silence out of and export recordings. Not yet tried on a real screen
       with a real AI tool, nor on Windows
-- [ ] `dev` Report a problem (tray and Settings): a prefilled GitHub issue opened in
-      the browser, crash log only if the user says yes; snipux sends nothing
+- [ ] `dev` Send feedback (tray's Help and Settings): GitHub's bug form opened in
+      the browser with the version, OS, desktop and session filled in, logs
+      only if the user says yes; snipux sends nothing
+- [ ] `dev` Report this crash: the notice an unexpected error puts up opens the
+      same form with the end of the crash log in it
+- [ ] `dev` Issue forms on GitHub for a bug and for an idea, and Questions and
+      chat sent to Discussions
 - [x] `done` Windows installer, shipped beside the portable exe rather than
       instead of it (docs/releasing.md)
 - [ ] `next` `winget install snipux` -- the manifests render
@@ -158,14 +183,30 @@ only once its scope, acceptance criteria and how to verify it are clear.
       item: the verified download waits for the old version to quit, installs
       itself, and puts the old one back if it does not start. Not yet watched
       on Windows (TODO.md)
+- [ ] `dev` Nightly builds: `dev` built every night into the same downloads
+      as a release and published as a pre-release, the newest seven kept
+      (docs/releasing.md). Settings -> General -> Updates: Stable (the
+      default) or Nightly, which offers whichever is newer. The workflow can
+      only run once it is on `dev`; not yet run for real
 - [x] `declined` Code signing -- recurring cost out of proportion for a free tool, for now (docs/releasing.md)
+
+## Snipux Pro
+
+- [ ] `dev` Snipux Pro: a key, bought through Lemon Squeezy, unlocks Instant
+      replay, the AI tool (`snipux mcp`), Record steps, zoom, cut silence and
+      speed-up in the recording editor, Hide sensitive in recordings, and
+      Backdrop. Everything else stays free, and there is no trial. Built and
+      behind a switch that is off, so nothing changes until launch
+      ([design/pro-licensing.md](design/pro-licensing.md)). Not yet tried
+      against the real Lemon Squeezy API
 
 ## Platforms
 
 - [x] `done` Linux: Ubuntu 22.04+, GNOME, Wayland and X11
 - [x] `done` Windows 10 2004+ / 11
 - [ ] `later` macOS -- out of scope for 1.0; the seam exists, and a port needs a real Mac for Screen Recording and Accessibility permissions
-- [ ] `later` Verified on other Linux desktops (KDE, Sway, Hyprland)
+- [ ] `now` KDE Plasma 6, Wayland and X11: KWin's screenshot service, window mode through a KWin script, the shortcuts in KDE's own shortcut service, gpu-screen-recorder including the Flatpak, pins placed by KWin -- tested only with fakes until watched (docs/design/kde.md)
+- [ ] `later` Verified on other Linux desktops (KDE on a real screen, Sway, Hyprland)
 
 ## Ideas
 

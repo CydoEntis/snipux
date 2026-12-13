@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..i18n import tr
-from . import gnome, hyprland
+from . import gnome, hyprland, kde
 from .actions import SNIP, ShortcutAction, load_action_shortcut, shortcut_clash
 from .reports import NOTE, Bound
 
@@ -35,6 +35,8 @@ def bind_linux_shortcut(
         return hyprland.bind_hyprland_shortcut(
             exec_path, shortcut, config_dir=hypr_config_dir, action=action
         )
+    if kde.is_kde_session():
+        return kde.bind_kde_shortcut(exec_path, shortcut, action=action)
     return gnome.bind_gnome_shortcut(exec_path, shortcut, action=action)
 
 
@@ -56,6 +58,8 @@ def linux_shortcut_is_set(
     """Whether the desktop has a binding of Snipux's for `action`."""
     if hyprland.is_hyprland_session():
         return hyprland.hyprland_shortcut_is_set(action, config_dir=hypr_config_dir)
+    if kde.is_kde_session():
+        return kde.kde_shortcut_is_set(action)
     return gnome.gnome_shortcut_is_set(action)
 
 
@@ -64,4 +68,6 @@ def unbind_linux_shortcut(
 ) -> str:
     if hyprland.is_hyprland_session():
         return hyprland.unbind_hyprland_shortcut(config_dir=hypr_config_dir, action=action)
+    if kde.is_kde_session():
+        return kde.unbind_kde_shortcut(action=action)
     return gnome.unbind_gnome_shortcut(action=action)

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.notices import Notices
-from snipux.app.recorder.bar import BarHost
+from snipux.app.recorder.bar import BarHost, stop_shortcut
 from snipux.app.recorder.camera import CameraBubbleHost
 from snipux.app.screens import Screens
 from snipux.flowbars import RegionFrame
@@ -138,7 +138,7 @@ class RecordingChrome:
         )
         self._notices.say(tr(
             "Recording. Press {shortcut} or use the tray to stop -- {why}.",
-            shortcut=setup_desktop.load_shortcut(), why=why,
+            shortcut=setup_desktop.human_shortcut(stop_shortcut()), why=why,
         ))
 
     def _wait_until_painted(self, rect: QRectF | None) -> None:

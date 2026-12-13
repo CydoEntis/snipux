@@ -28,6 +28,11 @@ There are four channels:
 Work lands on `dev`; `main` moves only when a release is cut, so `main` is
 always the last released version.
 
+Besides those, every night `dev` is built into the same downloads as a
+GitHub **pre-release** -- see [Nightly builds](#nightly-builds). Those are
+for the owner to try; nobody is offered one unless they have switched
+Settings -> General -> Updates to Nightly.
+
 ## Cutting a release
 
 ### 1. Merge `dev` into `main`
@@ -102,7 +107,9 @@ with the scripts below and `gh release upload` them, or re-run the job.
 6. builds the Windows exe and installer on a `windows-latest` runner,
    smoke-tests the exe the same way, and attaches both.
 
-Steps 5 and 6 are `continue-on-error` and run *after* the release exists, on
+Steps 5 and 6 are `.github/workflows/packages.yml`, a reusable workflow that
+`nightly.yml` calls too, so a nightly is built exactly the way a release is.
+For a release they are `continue-on-error` and run *after* the release exists, on
 purpose: a packaging step that fails must not hold back a release whose
 wheel, sdist and notes are already good. When one does fail, the release is
 complete apart from that platform's files -- build them with the scripts
@@ -111,6 +118,10 @@ below and `gh release upload` them, or re-run the job.
 PyPI refuses a second upload of a version number that has already been
 published, even if that upload was later deleted. A mistake after the tag
 means a new patch version, not a re-tag.
+
+The notes are generated from the last *stable* release, named outright
+(`--notes-start-tag`): the nightlies are releases too, and notes counted
+from last night's would leave out nearly everything.
 
 ### Publishing by hand (only if the workflow cannot)
 
@@ -125,6 +136,74 @@ The `rm -rf` matters: `python -m build` does not prune stale files from
 `dist/`. `twine` wants `__token__` as the username and a PyPI API token as
 the password -- set `TWINE_USERNAME`/`TWINE_PASSWORD` in the shell, and never
 write the token into a file in this repository.
+
+## Nightly builds
+
+`.github/workflows/nightly.yml` runs at 03:00 UTC every day, and whenever it
+is started by hand (Actions -> nightly -> Run workflow). It builds `dev`:
+
+1. **Plan.** It notes the commit `dev` is at, and stops -- green, having
+   done nothing -- if the newest nightly was built from that same commit.
+   Each nightly's notes say which commit that was.
+2. **Number it.** The next minor after the newest stable tag, as a PEP 440
+   development release: after `v1.16.0`, the build of 13 December 2026 is
+   `1.17.0.dev20261213`. That is the number in the wheel, in
+   `__version__`, and in every file name on the release, so the update
+   check finds a nightly's files exactly as it finds a release's. People
+   see it as **`1.17.0-nightly.20261213`** (`snipux/updates/versions.py`):
+   in Settings, the tray, the update window and a bug report. Both
+   spellings sort the same way: `1.16.0 < 1.17.0.dev20261213 < 1.17.0`.
+   The number is written into `pyproject.toml` and `snipux/__init__.py`
+   inside the build jobs only (`packaging/stamp_version.py`), never
+   committed. The `.deb` says `1.17.0~dev20261213`, so apt also counts it
+   as coming before 1.17.0.
+3. **Build** the wheel and sdist, then the AppImage, `.deb`, portable
+   `snipux.exe` and `snipux-setup-<version>.exe` with `packages.yml` -- the
+   same jobs a release uses, at the pinned commit.
+4. **Publish** it as a pre-release tagged `nightly-YYYYMMDD`, titled
+   `snipux 1.17.0-nightly.20261213`. Until then it is a *draft* under a
+   throwaway tag (`nightly-draft-<run id>`), which only people with write
+   access can see. It is published only once every file is on it, and
+   never as "latest" (GitHub will not make a pre-release latest anyway). A
+   run that fails or is cancelled deletes its draft, so a half-built
+   nightly is never visible and the stable release stays latest. A second
+   run on the same day replaces that day's nightly.
+5. **Prune.** Only the newest seven nightlies are kept; older ones are
+   deleted with their tags. Stable releases are never touched.
+
+A nightly is never uploaded to PyPI.
+
+**How the app picks one.** On the stable channel (the default) the update
+check asks for `releases/latest`, which never returns a pre-release, so
+nothing changed for anyone who has not opted in. On the nightly channel it
+asks for the list of releases instead and offers whichever is newest,
+nightly or stable. Either way it is one GET to the Releases API, once a day
+at most and when the tray asks. A nightly build switched back to the stable
+channel is offered the newest stable release even when its number is
+lower, which is the way back.
+
+**Running the first one.** After `nightly.yml` is on `dev`, run it once by
+hand: Actions -> nightly -> Run workflow (branch `dev`), or
+`gh workflow run nightly.yml --ref dev`. The schedule takes over from the
+next night. Scheduled workflows only run from the default branch, which
+is `dev`.
+
+### Cutting a stable release from a nightly
+
+When a nightly has been tried and is good, release *that* commit -- the one
+its notes name -- rather than whatever `dev` has moved on to since:
+
+1. If `dev` has not moved since, open the `dev` -> `main` pull request as
+   usual. If it has, push a branch at the nightly's commit
+   (`git push origin <sha>:refs/heads/release/1.17.0`) and open the pull
+   request from that branch instead.
+2. Bump the version to the nightly's own number without its `.dev` part --
+   `1.17.0` for `1.17.0.dev20261213` -- and carry on from [Cutting a
+   release](#cutting-a-release), step 2. A stable number lower than the
+   nightly's (`1.16.1` here) is not offered to anyone still on the nightly
+   channel, since their build counts as newer.
+3. Once the tag is pushed, the next nightly numbers itself after it
+   (`1.18.0.dev...`).
 
 ## Building the Linux artifacts
 
@@ -144,6 +223,17 @@ Windows. Both `source` `build_bundle.sh`, which is what actually produces
 under `build/venv-linux`); each then packages that same directory. Building
 both in a row builds the bundle twice, which is slower but keeps either
 script runnable on its own.
+
+**The AppImage and the Windows exes carry ffmpeg; the .deb recommends it.**
+`packaging/fetch_ffmpeg.py` downloads one pinned LGPL build from
+BtbN/FFmpeg-Builds, checks its SHA-256 and leaves the program, its licence
+and a note of where its source is in `build/ffmpeg*/`, with the archive kept
+beside it so a rebuild does not fetch it again. `build_appimage.sh` copies
+that into the AppDir's `usr/bin/_internal/ffmpeg/`; `build.ps1` fetches it
+before PyInstaller and the Windows spec carries it in both exes. Moving to a
+newer build is a change to that one file: the release, the version and both
+digests. Pin a month-end autobuild -- BtbN prunes the daily ones after a
+couple of weeks, and a pin to one would break every build once it went.
 
 **The bundle is onedir, not onefile, deliberately.** A onefile build unpacks
 all of Qt into `/tmp` before `main()` runs, on every launch — dead time

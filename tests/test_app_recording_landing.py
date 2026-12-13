@@ -770,7 +770,9 @@ class TestTheBarStaysUpAfterARecordingLands:
         _record(controller, None, "No delay", "save")
 
         assert any("stop" in m.lower() for m in messages), messages
-        assert any(setup_desktop.load_shortcut() in m for m in messages), messages
+        # The record shortcut where there is one; either stops it.
+        shortcut = setup_desktop.load_record_shortcut() or setup_desktop.load_shortcut()
+        assert any(shortcut in m for m in messages), messages
 
     def test_a_region_recording_says_no_such_thing(
         self, make_controller, monkeypatch, tmp_path

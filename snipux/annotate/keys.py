@@ -12,6 +12,7 @@ from ..design import tokens
 
 if TYPE_CHECKING:
     from .canvas import InkCanvas
+    from .picture import PictureCanvas
     from .tools import AnnotationTools
 
 _NONE = Qt.KeyboardModifier.NoModifier
@@ -23,6 +24,12 @@ _HISTORY = {
     (Qt.Key.Key_Z, _CONTROL): "undo",
     (Qt.Key.Key_Z, _CONTROL | _SHIFT): "redo",
     (Qt.Key.Key_Y, _CONTROL): "redo",
+}
+
+# Fit, and one of the picture's pixels to one of the screen's.
+_ZOOM = {
+    Qt.Key.Key_0: lambda canvas: canvas.fit(),
+    Qt.Key.Key_1: lambda canvas: canvas.set_zoom(100),
 }
 
 _STEPS = {
@@ -73,7 +80,16 @@ def _handle_document_key(window: AnnotationTools, event) -> bool:
     elif event.matches(QKeySequence.StandardKey.Save):
         window._save_document()
     else:
+        return _handle_zoom_key(window._canvas, event)
+    return True
+
+
+def _handle_zoom_key(canvas: PictureCanvas, event) -> bool:
+    zoom = _ZOOM.get(event.key())
+    modifiers = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+    if zoom is None or modifiers != _CONTROL:
         return False
+    zoom(canvas)
     return True
 
 

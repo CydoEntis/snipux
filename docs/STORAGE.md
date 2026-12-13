@@ -20,6 +20,8 @@ issue that shows a problem the current approach cannot handle.
 | Recordings             | `recording_folder` setting, default `~/Videos/snipux`    |
 | Recording in progress  | `snipux-recording-<uid>` in the system temp folder (`snipux-recording` on Windows, whose temp folder is already per user), mode 0700; `~/.cache/snipux/recording` where that name is somebody else's |
 | Recovered recordings   | `~/Videos/snipux/Recovered`                              |
+| Instant replay buffer  | `snipux-replay-<uid>` in the system temp folder (`snipux-replay` on Windows), mode 0700; `~/.cache/snipux/replay` where that name is somebody else's |
+| Saved replays          | `replay_folder` setting, default `Replays` in the recordings folder |
 | Linux desktop entries  | `$XDG_DATA_HOME/applications` (`snipux.desktop` and the editor's `snipux-editor.desktop`; `snipux-image-editor.desktop` and `snipux-video-editor.desktop`, which it replaced, are kept hidden where they already exist), `$XDG_CONFIG_HOME/autostart`, `$XDG_DATA_HOME/icons/hicolor` |
 | Windows shortcuts      | `%APPDATA%\Microsoft\Windows\Start Menu\Programs` (`snipux.lnk`, `Snipux Editor.lnk`, + Startup) |
 | Windows Open with      | `HKCU\Software\Classes`: `Snipux.ImageEditor`, `Snipux.VideoEditor`, `Applications\<launcher>.exe`, and one value under each suffix's `OpenWithProgids` |
@@ -57,7 +59,11 @@ it if the export fails or is cancelled.
 A recording moved to another disk is written as `.part` and renamed the same
 way. The working folder is tidied at every launch: what Copy put on the
 clipboard (its `copied/` folder), takes marked `.discarded`, empty files and
-the joiner's own files are deleted. Anything else there is a recording that
+the joiner's own files are deleted (the fast Windows recorder's among them:
+its `.video.txt` and `.sound<n>.txt` lists, ffmpeg's `.progress.txt` and
+`.log.txt`, and a `.joining.mp4` cut short; its `.piece<n>.mp4` pieces and
+the `.mix.wav`, `.system.wav` and `.mic.wav` beside them are kept, as they may
+be all there is of a recording). Anything else there is a recording that
 was never saved -- snipux died, or the save failed and nowhere else would
 take it -- and is moved to the recovered folder and announced. Nothing in it
 that could be the only copy of a recording is ever deleted.
@@ -67,8 +73,28 @@ snipux dealt with and would once only have printed -- a shortcut that could
 not be written, a snip that failed with no tray to say so -- one dated line
 each, written through `log.note()`. Both are cut back to their newest half
 once they pass 256 KB, both can contain paths with the user's name in them,
-and "Report a problem" offers the end of each. Nothing else is logged, and
+and Send feedback offers the end of each (Report this crash, on the
+notice an unexpected error puts up, adds the end of `crash.log` alone). Nothing else is logged, and
 neither file ever leaves the machine unless the user posts that report.
+
+The Instant replay buffer is never kept between runs. While Instant replay
+is on it holds the last minutes of the screen -- gpu-screen-recorder's own
+replay files, or 20-second pieces on GNOME and Windows, the oldest deleted as
+each new one is finished (with the fast Windows recorder, ffmpeg's own pieces,
+their CSV list, 20-second WAVs of the sound and ffmpeg's progress and log
+files for the take running) -- and a `saving-<n>/` folder for a save in
+progress, which is moved into the replays folder (or cut and exported there)
+and then deleted. The whole folder is deleted when Instant replay is turned
+off, when Snipux quits, and at every start in case a run was killed before it
+could. Its size is about what Settings estimates: the bitrate of the chosen
+quality and resolution times the length kept, plus one piece.
+
+A saved replay is an ordinary recording in the replays folder, named
+`Replay from <date> <time>`. Snipux remembers each one it saved in
+`saved_replays`; the tidy-up deletes only those, only in that folder, and
+only when "Delete old replays automatically" is on. It runs at start and once
+a day, moves what is older than the chosen age to the trash (or deletes it
+where there is none), and forgets entries whose file has gone.
 
 **Not stored anywhere:** the copy history -- the last 100 things snipux
 copied, and no more than 256 MB of pictures among them, oldest dropped
@@ -105,7 +131,12 @@ camera_bubble_size          camera_mirror               language
 copy_on_save                check_updates               confirmations
 screenshot_format           jpeg_quality                recording_delay
 recording_microphone        recording_camera_last       recent_colours
-card_corner
+card_corner                 replay_enabled              replay_keep
+replay_resolution           replay_frame_rate           replay_quality
+replay_sound                replay_monitor              replay_folder
+replay_after                replay_cleanup              replay_cleanup_days
+saved_replays               replay_shortcut             update_channel
+pro_licence                 editor_timeline_height
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -116,6 +147,16 @@ of range. Neither touches the clipboard, which is always PNG.
 first is the daily update check only; asking from the tray is unaffected. The
 second is the "Copied" and "Saved" notifications; errors and warnings are
 shown either way.
+
+`update_channel` is which updates are offered: `stable` (the default, and
+what anything else reads as) for stable releases only, or `nightly` for the
+nightly builds from `dev` as well, whichever is newest (docs/releasing.md,
+"Nightly builds").
+
+`editor_timeline_height` is how tall the video editor's rows of tracks were
+left by a drag of the divider over them, in logical pixels: a whole number of
+at least the Video and Effects rows' height. Missing, `null` or anything else
+shows every row. A double-click on the divider removes the choice (`null`).
 
 `card_corner` is where the card that confirms a capture shows: `bottom_right`
 (the default, and what anything unknown reads as), `bottom_left`, `top_right`,
@@ -141,10 +182,27 @@ button turns back on. `camera_bubble_size` is `small`, `medium`, `large` or
 `recording_microphone` is the id of the microphone a recording listens to
 (on Linux the PulseAudio source name), or empty for the system's default.
 `recording_delay` is the countdown last chosen on the record bar: `No delay`,
-`3s`, `5s` or `10s`.
+`3s`, `5s` or `10s`. `recording_frame_rate` is the frame rate asked for, from
+1 to 240 (30 when missing), or 0 for "Match the monitor": the refresh rate of
+the monitor being recorded, worked out as each recording starts. Windows
+records it with the fast recorder; its Qt recorder takes about 30 a second
+whatever is stored.
 
 `recent_colours` is up to three custom inks picked in the overlay's style
 popup, newest first, each as `#rrggbb`.
+
+`pro_licence` is the Snipux Pro key this computer was activated with, and is
+written only while Pro is enforced (`snipux/pro/switch.py`; off today, so no
+config has one yet): `key`; `instance_id`, which Lemon Squeezy gave this
+computer; `computer`, the name it was activated under; `checked_at`, when
+Lemon Squeezy last answered a check, in seconds since the epoch; and `refused`,
+what it said the last time it said no (a key turned off or refunded), or empty.
+A key is asked about again 30 days after `checked_at`, in the background, and
+stays unlocked offline until 60 days after it. Deactivate in Settings → Pro
+empties it. It is the one secret-ish value in the file, kept as plainly as the
+rest of it: a key only unlocks features, and each one is good for 3
+computers. `snipux --remove` deletes it with the file without freeing the
+computer's place on the key; Deactivate first does that.
 
 `updating_to` is the version an update is about to start, written just before
 snipux restarts into it and emptied by whichever version comes up next: if it is
@@ -157,12 +215,31 @@ rather than taking a key the user gave to snipping. An empty string (or
 `null`, or `off` or `none` written by hand) is the user turning it off, and is
 written rather than removed so that it stays off. `load_record_shortcut()`
 returns `None` for off. `history_shortcut` is the same for the recents:
-`Control+Alt+H`, unless either of the others holds it.
+`Control+Alt+H`, unless either of the others holds it. `text_shortcut` is the
+same again, `Control+Alt+C` unless one of those three holds it, and so is
+`draw_shortcut`: `Control+Alt+D`, unless any other Snipux shortcut holds it.
+`draw_shortcut` once had no default: a config.json without it now
+gets one, and one where it was turned off keeps it off.
 
 `snipux --remove` deletes `config.json`, `recents.json`, the watermark copy and
 both logs, then the folder if nothing else is in it. `hide-list.txt` stays (the
 user wrote it), and so do `pinned.json` and `pinned/` (the user asked for what
 is in them to be kept). Snips and recordings are never touched.
+
+`replay_enabled` is Instant replay on or off; missing is off, and nothing
+records until it is `true`. `replay_keep` is seconds, one of 30, 60, 180,
+300, 600, 900, 1800, 2700 or 3600 (1800 when missing or anything else).
+`replay_resolution` is `native`, `1080` (the default) or `720`;
+`replay_frame_rate` 30 (the default), 60 or 0, which is "Match the monitor" (the recorded monitor's refresh rate, worked out when the replay starts); `replay_quality` `low`, `medium`
+(the default) or `high`; `replay_sound` `off`, `system` (the default), `mic`
+or `both`; `replay_monitor` a screen's name, or empty for every screen where
+the recorder can record them all and the primary screen where it cannot. `replay_folder` is empty
+for the default, `Replays` in the recordings folder. `replay_after` is
+`save` (the default), `open` or `ask`. `replay_cleanup` is off unless stored
+`true`; `replay_cleanup_days` is 7, 30 (the default) or 90. `saved_replays`
+maps each replay Snipux saved, by full path, to the day it was saved
+(`YYYY-MM-DD`). `replay_shortcut` is the Save replay shortcut, empty (off)
+by default, like `measure_shortcut` and `steps_shortcut`.
 
 ### Rules
 

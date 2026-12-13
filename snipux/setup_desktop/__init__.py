@@ -6,6 +6,33 @@ is the one to replace in a test.
 """
 
 from ..config import (
+    default_replay_folder,
+    load_replay_after,
+    load_replay_cleanup,
+    load_replay_cleanup_days,
+    load_replay_enabled,
+    load_replay_folder,
+    load_replay_frame_rate,
+    load_replay_keep,
+    load_replay_monitor,
+    load_replay_quality,
+    load_replay_resolution,
+    load_replay_shortcut,
+    load_replay_sound,
+    load_saved_replays,
+    save_replay_after,
+    save_replay_cleanup,
+    save_replay_cleanup_days,
+    save_replay_enabled,
+    save_replay_folder,
+    save_replay_frame_rate,
+    save_replay_keep,
+    save_replay_monitor,
+    save_replay_quality,
+    save_replay_resolution,
+    save_replay_shortcut,
+    save_replay_sound,
+    save_saved_replays,
     load_capture_details,
     save_capture_detail,
     BAR_ON_OTHER_MONITOR,
@@ -45,6 +72,7 @@ from ..config import (
     load_default_tool,
     load_editor_grid,
     load_editor_sidebar,
+    load_editor_timeline_height,
     load_filename_pattern,
     load_hide_list,
     load_hide_sensitive,
@@ -92,6 +120,7 @@ from ..config import (
     load_text_shortcut,
     load_tool_defaults,
     load_tray_toggles,
+    load_update_channel,
     load_update_checked_on,
     load_updating_to,
     load_watermark_backing,
@@ -119,6 +148,7 @@ from ..config import (
     save_default_tool,
     save_editor_grid,
     save_editor_sidebar,
+    save_editor_timeline_height,
     save_filename_pattern,
     save_hide_list,
     save_hide_sensitive,
@@ -162,6 +192,7 @@ from ..config import (
     save_text_shortcut,
     save_tool_defaults,
     save_tray_toggles,
+    save_update_channel,
     save_update_checked_on,
     save_updating_to,
     save_watermark_backing,
@@ -180,6 +211,7 @@ from .actions import (
     HISTORY,
     MEASURE,
     RECORD,
+    REPLAY,
     SNIP,
     STEPS,
     TEXT,
@@ -200,13 +232,14 @@ from .hyprland import (
     is_hyprland_session,
     unbind_hyprland_shortcut,
 )
+from .kde import find_kde_conflict, is_kde_session
 from .ico import render_ico
 from .icons import install_icons, remove_icons
 from .launcher import find_console_script
 from .remember import remember_shortcuts
 from .remove import run_remove
 from .reports import NOTE, Bound
-from .setup import run_setup
+from .setup import catch_up_kde, run_setup
 from .shortcut import (
     bind_linux_shortcut,
     linux_shortcut_is_set,

@@ -66,6 +66,13 @@ try {
         python packaging/windows/build_icon.py
     }
 
+    # The LGPL ffmpeg both exes carry (snipux.spec), pinned and checked
+    # against its SHA-256 by the script. The 170 MB archive stays in build\
+    # so a second build here does not download it again.
+    Invoke-Checked "fetch_ffmpeg.py" {
+        python packaging/fetch_ffmpeg.py win64 build/ffmpeg
+    }
+
     # The exe cannot be overwritten while a previous build of it is
     # running -- a resident tray app holds its own image open -- and that
     # is the single most likely way this step fails, so say so rather than

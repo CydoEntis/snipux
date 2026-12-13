@@ -94,94 +94,6 @@ class TestStatusAndPath:
         ).footer_bar.folder_action.isEnabled()
 
 
-class TestZoomCluster:
-    """The canvas's top-right zoom control.
-
-    It shipped as a plain `Badge`: the "−" and "+" were characters inside
-    one QLabel's text with nothing behind them. `ImageCanvas.set_zoom()`
-    was fully implemented and *nothing in the app ever called it*, so the
-    control the handoff specifies as interactive (minus / percentage /
-    plus, 60-160% in steps of 20) read "100%" and did nothing for the
-    whole life of the window. These tests are about the picture actually
-    changing, not the number.
-    """
-
-    def test_clicking_plus_actually_enlarges_the_drawn_image(self):
-        window = ReviewWindow(make_image(400, 300))
-        window.resize(1000, 700)
-        before = window._canvas.document_rect().width()
-
-        QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
-
-        assert window._canvas.zoom == 120
-        assert window._canvas.document_rect().width() > before
-
-    def test_clicking_minus_actually_shrinks_the_drawn_image(self):
-        window = ReviewWindow(make_image(400, 300))
-        window.resize(1000, 700)
-        before = window._canvas.document_rect().width()
-
-        QTest.mouseClick(window._zoom_badge._minus, Qt.MouseButton.LeftButton)
-
-        assert window._canvas.zoom == 80
-        assert window._canvas.document_rect().width() < before
-
-    def test_it_steps_by_the_amount_the_design_specifies(self):
-        _low, _high, step = tokens.WinMetric.ZOOM_STEPS
-        window = ReviewWindow(make_image())
-        start = window._canvas.zoom
-
-        QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
-
-        assert window._canvas.zoom == start + step
-
-    def test_it_clamps_at_both_ends_of_the_designed_range(self):
-        low, high, _step = tokens.WinMetric.ZOOM_STEPS
-        window = ReviewWindow(make_image())
-
-        for _ in range(20):
-            QTest.mouseClick(window._zoom_badge._minus, Qt.MouseButton.LeftButton)
-        assert window._canvas.zoom == low
-
-        for _ in range(40):
-            QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
-        assert window._canvas.zoom == high
-
-    def test_the_percentage_follows_the_canvas(self):
-        window = ReviewWindow(make_image())
-
-        QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
-
-        assert window._zoom_badge._percent.text() == f"{window._canvas.zoom}%"
-
-    def test_each_end_dims_when_there_is_nowhere_further_to_go(self):
-        low, high, _step = tokens.WinMetric.ZOOM_STEPS
-        window = ReviewWindow(make_image())
-
-        for _ in range(20):
-            QTest.mouseClick(window._zoom_badge._minus, Qt.MouseButton.LeftButton)
-        assert window._zoom_badge._minus._enabled_look is False
-        assert window._zoom_badge._plus._enabled_look is True
-
-        for _ in range(40):
-            QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
-        assert window._zoom_badge._plus._enabled_look is False
-        assert window._zoom_badge._minus._enabled_look is True
-
-    def test_zooming_repaints_the_canvas_differently(self):
-        # The strongest form of the assertion: not "the number changed" but
-        # "the pixels did". A canvas that tracked zoom without redrawing
-        # would satisfy every test above and still look frozen.
-        window = ReviewWindow(make_image(200, 150))
-        window.resize(900, 700)
-        before = window._canvas.grab().toImage()
-
-        QTest.mouseClick(window._zoom_badge._plus, Qt.MouseButton.LeftButton)
-        after = window._canvas.grab().toImage()
-
-        assert before != after
-
-
 class TestTheTitleSaysHowBigItIs:
     def test_the_pictures_own_pixels(self):
         assert "1377 × 936" in ReviewWindow(make_image(1377, 936)).title_detail.text()
@@ -266,12 +178,13 @@ class TestImageCoordinates:
 
     def test_zoom_is_clamped_to_the_range_the_design_offers(self):
         canvas = self._canvas()
-        low, high, _step = tokens.WinMetric.ZOOM_STEPS
+        stops = tokens.WinMetric.ZOOM_STOPS
+        low, high = stops[0], stops[-1]
 
         canvas.set_zoom(5)
         assert canvas.zoom == low
 
-        canvas.set_zoom(500)
+        canvas.set_zoom(5000)
         assert canvas.zoom == high
 
 

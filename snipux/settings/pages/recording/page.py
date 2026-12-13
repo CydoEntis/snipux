@@ -10,6 +10,8 @@ from .camera import CameraGroup
 from .capture import CaptureGroup
 from .clickring import ClickRingGroup
 from .finish import FinishGroup
+from .replay import ReplayGroup, replay_buffer
+from .replaysaving import ReplaySavingGroup
 
 
 class RecordingPage(Page):
@@ -31,6 +33,11 @@ class RecordingPage(Page):
         tr("Mirror the camera"),
         tr("Recordings folder"),
         tr("Recording filename"),
+        tr("Instant replay"),
+        tr("Keep the last"),
+        tr("Save replays to"),
+        tr("When a replay is saved"),
+        tr("Delete old replays automatically"),
     )
 
     def build(self) -> None:
@@ -39,6 +46,8 @@ class RecordingPage(Page):
         self.click_ring = ClickRingGroup(self)
         self.camera = CameraGroup(self)
         self.saving = self._build_saving()
+        self.replay = ReplayGroup(self, replay_buffer())
+        self.replay_saving = ReplaySavingGroup(self)
 
     def _build_saving(self) -> kit.SavingBlock:
         block = kit.SavingBlock(
@@ -55,6 +64,10 @@ class RecordingPage(Page):
 
     def _show_extension(self, extension: str) -> None:
         self.saving.set_extension(extension)
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        self.replay_saving.refresh()
 
     def restyle(self) -> None:
         self.click_ring.restyle()

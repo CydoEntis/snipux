@@ -91,6 +91,24 @@ class WaveFile:
             pass
 
 
+class WaveFeed:
+    """What `SystemSound` hands its mix to when it goes to a file rather
+    than to Qt's recorder: `SoundFeed`'s three calls, over a writer."""
+
+    def __init__(self, writer):
+        self._writer = writer
+
+    def write(self, chunks: list[Chunk]) -> None:
+        for chunk in chunks:
+            self._writer.write(chunk)
+
+    def drain(self, _seconds: float) -> bool:
+        return True
+
+    def close(self) -> None:
+        self._writer.close()
+
+
 def _header(data_bytes: int) -> bytes:
     """RIFF, then the format -- 48 kHz stereo float -- then the data's
     size; the data follows."""

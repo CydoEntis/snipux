@@ -37,6 +37,14 @@ Linux and Windows, at full feature parity. macOS is out of scope for now.
   what we test against) is implemented today. Wayland is the primary session
   type and X11 must also work; the session type is detected at runtime,
   never assumed.
+- **KDE Plasma 6** (Wayland first, KWin 6.0-6.8; Bazzite and Fedora Kinoite
+  are the target; Plasma on X11 kept working) is supported alongside GNOME:
+  KWin's own screenshot service for the one grab, a KWin script for window
+  geometry and for placing a pin, the shortcuts as a desktop entry KDE's
+  shortcut service reads, and gpu-screen-recorder, the Flatpak's included,
+  for recording (docs/design/kde.md). **Tested only with faked D-Bus and
+  processes until it has been watched on a real Plasma desktop** -- TODO.md,
+  "Unwatched on a real KDE desktop", is the list.
 - **Windows** (10 2004+ / 11) is implemented and has been driven for real
   (SNX-85/86 and after). `snipux/platform/windows/` is a real
   implementation: desktop integration through COM `IShellLinkW`
@@ -61,7 +69,7 @@ PySide6, so keep platform-specific code confined to the `platform/` package
 snipux/
   app/          the CLI, the resident and its socket, the crash log, and
                 AppController, which wires controllers that own their state:
-                tray/, recents/, snip/, recorder/, scrolling/, updating/
+                tray/, recents/, snip/, recorder/, replay/, scrolling/, updating/
   handoff.py    forwards `snipux --snip` / `--record` / `--settings` to the running snipux
                 over its socket without loading Qt; anything else goes on to
                 app/entry.py's CLI
@@ -71,17 +79,21 @@ snipux/
                 and open_in_editor hands a file to the resident. A process of its
                 own, never the resident, and it never shows a window
   platform/     the platform seam: base/ (the `Platform` ABC), linux/,
-                windows/ and hyprland/ by facility; darwin.py raises
+                windows/, and linux/'s hyprland/ and kde/ by facility; darwin.py raises
                 UnimplementedPlatformError. The one place `sys.platform` is
                 read and the one seam to fill in for a new OS -- see its
                 module docstring. OCR and the portable exe
                 (windows_portable/: installing and updating itself) live here
                 too
-  capture/      Frame, the backend registry, a file per backend, and
-                geometry/, which says where the windows on the desktop are
+  capture/      Frame, the backend registry, a file per backend (kwin.py is
+                Plasma's), and geometry/, which says where the windows on
+                the desktop are (kwin.py asks KWin through a script)
   recording/    its twin for video: options, registry, GPU Screen Recorder,
-                gnome/ (D-Bus, pieces joined with a system ffmpeg), windows/,
+                gnome/ (D-Bus, pieces joined with ffmpeg), windows/,
                 whose sound/ is the computer's own sound
+  replay/       Instant replay's buffers: gpu-screen-recorder's replay mode, or
+                the ordinary recorder in pieces joined with ffmpeg. Knows no
+                widget and no config; app/replay/ runs and saves it
   dbus.py       jeepney, loaded only when something asks for a connection
   i18n/         every user-visible text goes through its `tr`/`ntr`; one JSON
                 catalog per language, and Qt's own words (docs/TRANSLATIONS.md)
@@ -140,7 +152,8 @@ snipux/
                 kit/ is what its pages are built from, pages/ a package each
   config/       config.json: store.py is the one place that knows the folder,
                 and a file of accessors per area
-  setup_desktop/  Linux desktop entries, icons, autostart and shortcuts; its
+  setup_desktop/  Linux desktop entries, icons, autostart and shortcuts
+                (gnome.py, hyprland.py, kde/); its
                 `__init__` re-exports config, so `setup_desktop.load_x()` works
   output/       where a finished capture goes: clipboard and file writes,
                 below the views so none of them imports app
@@ -149,11 +162,20 @@ snipux/
   updates/      the update check and the download behind it: one GET to the
                 GitHub Releases API, at most once a day plus whenever the
                 tray asks, and a second GET only if the user then clicks
-                Update. The only network snipux uses. Installing is never
-                automatic -- the check can only put a sentence in the tray
+                Update. Installing is never automatic -- the check can
+                only put a sentence in the tray. One of the two networks
+                snipux uses; `pro/` is the other
+  pro/          Snipux Pro: which features need a key (one registry), the
+                key this computer holds, and the card a locked feature shows.
+                Behind `pro.switch.ENFORCED`, which is off: until launch
+                everything is unlocked and it makes no request. Enforced,
+                and only once a key is entered, it is the second network
+                snipux uses -- Lemon Squeezy's License API, sent the key and
+                the computer's name, checked at most once every 30 days
+                (docs/design/pro-licensing.md)
   pin.py        a snip kept on top of everything else, where it was cut
   winchrome/    frameless title bar, footer and controls for ordinary windows
-  ffmpeg.py     the optional system ffmpeg: found if present, never required
+  ffmpeg.py     finding ffmpeg: the one the download carries, else PATH's
 tests/          pytest, mirroring the packages
 ```
 
@@ -221,11 +243,17 @@ has the long version.
 - **Dependencies are PySide6, jeepney and pytest.** PySide6 because it is
   LGPL: Qt stays a separate, replaceable library, so snipux's own licence
   is its own choice (`THIRD-PARTY-NOTICES.md`). Adding a fourth is a
-  decision worth raising in the ticket, not a detail. `ffmpeg` is the one *optional*
-  exception and is not a dependency: `player.system_ffmpeg()` uses one if the
-  system already has it, because Qt's bundled FFmpeg cannot encode H.264 in
-  software, and every export works without it one codec down. Never import it,
-  never require it, never install it. Notably: no numpy, no Pillow, no
+  decision worth raising in the ticket, not a detail. `ffmpeg` is a program
+  snipux runs, not a Python dependency, and snipux ships it rather than asking
+  people to install it: the Windows installer, the portable exe and the
+  AppImage carry one pinned LGPL build (`packaging/fetch_ffmpeg.py`, checked
+  by SHA-256), and the .deb recommends the distribution's. LGPL, never a GPL
+  build, so the downloads stay LGPL all through -- which costs x264, so MP4
+  is written with OpenH264 where x264 is missing. `snipux.ffmpeg.find_binary()`
+  takes the carried one first, then `PATH`. snipux must still **work without
+  it**: a pip install, a checkout or a .deb without it greys what needs it
+  and records with Qt, and every export works one codec down. Never import
+  it, never require it. Notably: no numpy, no Pillow, no
   OpenCV — Qt already does image work, and a screenshot tool that drags in a
   numerical stack has made a bad trade.
 - **Comments say why, not what.** A comment restating the line above it is

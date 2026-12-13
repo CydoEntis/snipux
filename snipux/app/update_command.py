@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from snipux import __version__, platform, updates
+from snipux import __version__, platform, setup_desktop, updates
 from snipux.platform import package
 
 
@@ -67,15 +67,16 @@ def _update_appimage(opener=None, temp_dir: Path | None = None) -> int:
     """
     try:
         release = _newest_release(opener)
-        if not updates.is_newer(release.version, __version__):
-            print(f"Snipux {__version__} is the newest version.")
+        channel = setup_desktop.load_update_channel()
+        if not updates.should_offer(release.version, __version__, channel):
+            print(f"Snipux {updates.shown(__version__)} is the newest version.")
             return 0
         _install_appimage(_download_appimage(release, opener, temp_dir))
     except _CannotUpdate as exc:
         print(exc)
         return 1
     print(
-        f"Updated to Snipux {release.version}. Quit Snipux from the tray and "
+        f"Updated to Snipux {updates.shown(release.version)}. Quit Snipux from the tray and "
         "open it again to start the new version."
     )
     return 0
@@ -83,7 +84,9 @@ def _update_appimage(opener=None, temp_dir: Path | None = None) -> int:
 
 def _newest_release(opener) -> updates.Release:
     reasons: list[str] = []
-    release = updates.fetch_latest_release(opener, failed=reasons.append)
+    release = updates.fetch_newest_release(
+        setup_desktop.load_update_channel(), opener, failed=reasons.append
+    )
     if release is None:
         why = reasons[0] if reasons else updates.OFFLINE
         raise _CannotUpdate(f"Could not check for updates. {why}")
@@ -97,17 +100,17 @@ def _download_appimage(
     url = release.asset(asset) if asset else None
     if url is None:
         raise _CannotUpdate(
-            f"Snipux {release.version} is available, but it has no AppImage "
+            f"Snipux {updates.shown(release.version)} is available, but it has no AppImage "
             "for this machine. "
             f"{platform.current.manual_update_hint(release.version)}"
         )
     sha256 = release.sha256(asset)
     if sha256 is None:
         raise _CannotUpdate(
-            f"Snipux {release.version} cannot be verified from here, so it "
+            f"Snipux {updates.shown(release.version)} cannot be verified from here, so it "
             "was not downloaded. Install it from the Releases page."
         )
-    print(f"Downloading Snipux {release.version}…")
+    print(f"Downloading Snipux {updates.shown(release.version)}…")
     updates.remove_old_downloads(temp_dir)
     destination = updates.new_download_dir(temp_dir) / asset
     reasons: list[str] = []

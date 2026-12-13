@@ -111,6 +111,13 @@ class TestOpeningFiles:
 
         assert window.title_label.text() == "first.png"
 
+    def test_the_title_bar_keeps_the_snipux_mark_beside_the_name(self, window, tmp_path):
+        window.open_path(make_clip(tmp_path))
+        row = window.title_bar.layout()
+
+        assert not window.title_mark.isHidden()
+        assert row.indexOf(window.name_edit) == row.indexOf(window.title_mark) + 1
+
     def test_a_file_that_is_open_is_shown_not_opened_again(self, window, tmp_path):
         first = make_shot(tmp_path, "first.png")
         window.open_path(first)

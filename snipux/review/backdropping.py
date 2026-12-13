@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent
 
+from ..pro import gate, is_unlocked
+from ..pro.badges import attach_badge
 from .backing import Backing
 
 
@@ -18,10 +20,14 @@ class Backdropping:
         self.backing.panelMoved.connect(self._place_overlays)
         self.footer_bar.backdrop_button.clicked.connect(self._toggle_backing)
         self.footer_bar.backdrop_caret.clicked.connect(self._toggle_backing_panel)
+        attach_badge(self.footer_bar.backdrop, "backdrop")
 
     def start_as_capture(self) -> None:
         """This picture was just taken: it starts on the backdrop, where the
-        user asked for that."""
+        user asked for that. Not while it is locked: the card is for a
+        click, never for a capture."""
+        if not is_unlocked("backdrop"):
+            return
         self.backing.start_as_capture()
         self._show_backdrop()
         self._show_size()
@@ -31,10 +37,14 @@ class Backdropping:
         self.footer_bar.show_backdrop(None if backdrop is None else backdrop.ground)
 
     def _toggle_backing(self) -> None:
+        if not self.backing.is_on and not gate.allow("backdrop", self):
+            return
         self._settle()
         self.backing.toggle()
 
     def _toggle_backing_panel(self) -> None:
+        if not gate.allow("backdrop", self):
+            return
         self._settle()
         self._close_bar_menus()
         self.backing.toggle_panel()

@@ -11,6 +11,7 @@ from .silence import NO_SOUND, CuttingSilence
 from .timeline import TimelinePanel
 from .trimming import Trimming
 from ..i18n import tr
+from ..pro import badge_text
 
 
 class Shortening(QObject):
@@ -49,12 +50,13 @@ class Shortening(QObject):
             ("in", tr("Start here"), "", "I", ""),
             ("out", tr("End here"), "", "O", ""),
             ("cut", tr("Cut from here"), tr("Then again where it ends"), "X", ""),
-            ("faster", tr("Faster from here"), tr("Then again where it ends"), "F", ""),
-            ("silence", tr("Cut silence"), tr("Every pause over 1.5 seconds, as cuts"), "",
-             no_sound),
+            ("faster", tr("Faster from here"), tr("Then again where it ends"),
+             badge_text("speed_up") or "F", ""),
+            ("silence", tr("Cut silence"), tr("Every pause over 1.5 seconds, as cuts"),
+             badge_text("cut_silence"), no_sound),
             ("hide", tr("Hide sensitive"),
-             tr("Black out passwords and keys on screen"), "",
-             self._hiding.unavailable_reason()),
+             tr("Black out passwords and keys on screen"),
+             badge_text("hide_sensitive_recordings"), self._hiding.unavailable_reason()),
         ]
         # Only for a recording some are known of.
         return rows + (self._menus.clicks_rows() if self._close_ups.taps else [])

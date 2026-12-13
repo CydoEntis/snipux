@@ -37,6 +37,13 @@ class RecordingBackend(ABC):
     # Whether it can record the microphone and the computer's sound at once.
     mixes_sound: bool = False
 
+    # Whether `rect=None` records every monitor, rather than one of them.
+    records_whole_desktop: bool = True
+
+    # Whether it acts on `RecordingOptions.video_size` and
+    # `video_bitrate_kbps`; one that does not picks its own.
+    takes_size_and_bitrate: bool = False
+
     def set_audio_source(self, source: str) -> None:
         # A recorder that takes one source gets the microphone: a voice
         # left out cannot be added afterwards.

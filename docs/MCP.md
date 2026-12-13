@@ -103,7 +103,8 @@ list and the recents next time you look.
 The three recording tools are the recording editor's own trim, Cut silence and
 Export, run without a window. Each writes a new file beside the recording
 ("take (trimmed).mp4") and never changes the recording itself, then replies
-with its path, length and size. Where ffmpeg is installed they use it, as the
+with its path, length and size. Where snipux has ffmpeg (its Windows
+downloads and the AppImage carry one) they use it, as the
 editor does; without it an MP4 and a GIF are still written, with what Qt can
 encode, while an M4A, or a WebM that has to be encoded, says it needs ffmpeg.
 A trimmed WebM is written as an MP4 then, and the reply says so.

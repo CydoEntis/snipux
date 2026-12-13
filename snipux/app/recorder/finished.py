@@ -45,11 +45,12 @@ class TakeCard:
         return self._cards.available()
 
     def show(
-        self, landed: Path, elapsed: str, *, copied: bool, near: QRectF | None
+        self, landed: Path, elapsed: str, *, copied: bool, near: QRectF | None,
+        title: str = "",
     ) -> bool:
         """`copied` says the file is a temporary one that the clipboard
         points at, so there is no folder worth showing."""
-        title = tr("Recording copied") if copied else tr("Recording saved")
+        title = title or (tr("Recording copied") if copied else tr("Recording saved"))
         picture = history.saved_thumbnail(landed)
         size = _picture_size(landed)
         content = CardContent(

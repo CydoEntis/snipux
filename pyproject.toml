@@ -4,11 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "snipux"
-version = "1.16.0"
+version = "1.17.0"
 description = "Snip, annotate and record your screen -- a Snipping Tool workalike for Linux and Windows."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "FSL-1.1-MIT" }
 authors = [
     { name = "Cody", email = "cydoentis@gmail.com" },
 ]
@@ -35,7 +35,7 @@ classifiers = [
     "Environment :: X11 Applications :: Qt",
     "Environment :: Win32 (MS Windows)",
     "Intended Audience :: End Users/Desktop",
-    "License :: OSI Approved :: MIT License",
+    "License :: Free To Use But Restricted",
     "Operating System :: POSIX :: Linux",
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python :: 3",

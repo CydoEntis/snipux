@@ -9,8 +9,9 @@ from typing import Sequence
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from .. import design
+from .. import __version__, design
 from ..i18n import tr
+from ..updates.versions import shown
 from ..winchrome import ui_font
 from ..winchrome.titlebar import title_bar_mark_pixmap
 from . import kit
@@ -111,7 +112,7 @@ class Sidebar(QWidget):
         self.version_label = kit.description(version_line())
         self.version_label.setFont(ui_font(12, 400))
         column.addWidget(self.version_label)
-        self.report_button = kit.LinkButton(tr("Report a problem…"))
+        self.report_button = kit.LinkButton(tr("Send feedback…"))
         self.report_button.clicked.connect(self.report_requested)
         self.tour_button = kit.LinkButton(tr("How to use Snipux"))
         self.tour_button.clicked.connect(self.tour_requested)
@@ -157,7 +158,8 @@ def _rule() -> QWidget:
 
 
 def version_line() -> str:
-    """`Snipux 0.8.2` for the sidebar's footer.
+    """`Snipux 0.8.2` for the sidebar's footer, or `Snipux
+    1.17.0-nightly.20261213` for a nightly build.
 
     `SNIPUX_DEMO=1` leaves the number out, so marketing screenshots do not
     date themselves.
@@ -169,5 +171,6 @@ def version_line() -> str:
     try:
         ours = version("snipux")
     except PackageNotFoundError:
-        ours = "dev"
-    return f"Snipux {ours}"
+        # A bundle carries no package metadata, only its own number.
+        ours = __version__
+    return f"Snipux {shown(ours)}"

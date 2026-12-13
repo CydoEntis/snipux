@@ -57,7 +57,8 @@ def save_integration_target(target: str, config_dir: Path | None = None) -> bool
 # which the Start Menu hid them behind the Snipux entry; and the app icon
 # at every size is the bracket mark, so the installed icon is rewritten.
 # 4: one editor entry in place of the image editor's and the video editor's.
-INTEGRATION_REVISION = 4
+# 5: on KDE Plasma, the shortcuts and the entry KWin's screenshot looks for.
+INTEGRATION_REVISION = 5
 
 
 def load_integration_revision(config_dir: Path | None = None) -> int:
@@ -81,6 +82,19 @@ def load_check_updates(config_dir: Path | None = None) -> bool:
 
 def save_check_updates(enabled: bool, config_dir: Path | None = None) -> bool:
     return store.write("check_updates", bool(enabled), config_dir)
+
+
+def load_update_channel(config_dir: Path | None = None) -> str:
+    """`stable`, or `nightly` for someone who has asked to be offered the
+    builds made from `dev` each night as well. Anything else reads as
+    stable: a value nobody wrote must not sign someone up for untested
+    builds."""
+    stored = store.read(config_dir).get("update_channel")
+    return stored if stored in tokens.UPDATE_CHANNELS else tokens.UPDATE_CHANNEL_DEFAULT
+
+
+def save_update_channel(channel: str, config_dir: Path | None = None) -> bool:
+    return store.write("update_channel", channel, config_dir)
 
 
 def load_update_checked_on(config_dir: Path | None = None) -> str:

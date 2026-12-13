@@ -14,12 +14,16 @@ USER_AGENT = "snipux-update-check"
 OFFLINE = tr("Try again when you are online.")
 
 
-def open_url(url: str, timeout: float, headers: dict[str, str] | None = None):
+def open_url(
+    url: str, timeout: float, headers: dict[str, str] | None = None, data: bytes | None = None
+):
+    """A GET, or a POST of `data`. The licence check (`pro`) posts through
+    this too, so both requests trust the same certificates."""
     import urllib.error
     import urllib.request
 
     request = urllib.request.Request(
-        url, headers={"User-Agent": USER_AGENT, **(headers or {})}
+        url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})}
     )
     try:
         return urllib.request.urlopen(request, timeout=timeout, context=_trust())

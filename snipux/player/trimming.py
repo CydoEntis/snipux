@@ -13,6 +13,7 @@ from .times import frame_at
 from .trim import TrimState
 from .trimsteps import TrimHistory
 from ..i18n import tr
+from ..pro import gate
 
 _MIN_RANGE_S = tokens.PlayerMetric.MIN_RANGE_S
 
@@ -90,6 +91,8 @@ class Trimming(QObject):
         timeline, that can be changed."""
         fps = self._trim.fps
         at = frame_at(self._canvas.shown_at, fps)
+        if self._faster_from is None and not gate.allow("speed_up", self._canvas):
+            return
         if self._faster_from is None:
             self._faster_from = at
             self._panel.rail.set_pending_stretch(at / fps)

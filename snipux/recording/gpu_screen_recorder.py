@@ -15,7 +15,9 @@ from PySide6.QtCore import QRectF
 
 from snipux.i18n import tr
 
+from . import gsr_launcher
 from .backend import RecordingBackend
+from .gsr_launcher import FLATPAK_ID, GsrLauncher
 from .mp4 import mp4_is_finalised
 from .options import AUDIO_BOTH, AUDIO_MIC, AUDIO_SYSTEM
 
@@ -35,6 +37,15 @@ def _linux_install_hint(package: str) -> str:
 # Windows' `signal` has no SIGUSR2, and this module is imported there too
 # (its tests run on the Windows runner with the platform faked).
 _GSR_PAUSE_SIGNAL = getattr(signal, "SIGUSR2", None)
+
+
+def region_argument(rect: QRectF) -> str:
+    """`-w`'s WxH+X+Y for `rect`, in compositor-logical coordinates."""
+    left = round(rect.left())
+    top = round(rect.top())
+    right = round(rect.left() + rect.width())
+    bottom = round(rect.top() + rect.height())
+    return f"{right - left}x{bottom - top}+{left}+{top}"
 
 
 class GpuScreenRecorderBackend(RecordingBackend):
@@ -67,8 +78,10 @@ class GpuScreenRecorderBackend(RecordingBackend):
         self._popen = popen
         self._run = run
         self._which = which or shutil.which
+        self._launcher = GsrLauncher(self._which)
         self._clock = clock
         self._process = None
+        self._flatpak = False
         self._path: str | None = None
         self._stderr = None
         self._paused = False
@@ -79,26 +92,29 @@ class GpuScreenRecorderBackend(RecordingBackend):
     def is_available(self) -> bool:
         return (
             os.environ.get("XDG_SESSION_TYPE", "").lower() == "wayland"
-            and self._which("gpu-screen-recorder") is not None
+            and self._launcher.found()
         )
 
     def unavailable_reason(self) -> str | None:
         if os.environ.get("XDG_SESSION_TYPE", "").lower() != "wayland":
             return "not a Wayland session"
-        if self._which("gpu-screen-recorder") is None:
+        if self._launcher.found():
+            return None
+        if self._which("flatpak") is not None:
+            # Bazzite and the other image-based desktops: a package is not
+            # what their users install, the Flatpak is.
             return tr(
                 "gpu-screen-recorder not found; install it with `{command}`",
-                command=_linux_install_hint("gpu-screen-recorder"),
+                command=f"flatpak install flathub {FLATPAK_ID}",
             )
-        return None
+        return tr(
+            "gpu-screen-recorder not found; install it with `{command}`",
+            command=_linux_install_hint("gpu-screen-recorder"),
+        )
 
     @staticmethod
     def _region(rect: QRectF) -> str:
-        left = round(rect.left())
-        top = round(rect.top())
-        right = round(rect.left() + rect.width())
-        bottom = round(rect.top() + rect.height())
-        return f"{right - left}x{bottom - top}+{left}+{top}"
+        return region_argument(rect)
 
     def _hyprland_focused_monitor(self) -> str | None:
         """The output Omarchy records for its full-screen action."""
@@ -126,18 +142,21 @@ class GpuScreenRecorderBackend(RecordingBackend):
             monitor = self._hyprland_focused_monitor()
             if monitor is not None:
                 return ["-w", monitor]
-            # Other Wayland compositors expose no common monitor geometry API.
-            return ["-w", "portal"]
+            # Other Wayland compositors expose no common monitor geometry
+            # API. The portal asks which screen; restoring its session is
+            # what makes it ask once, rather than at every recording.
+            return ["-w", "portal", "-restore-portal-session", "yes"]
         return ["-w", self._region(rect)]
 
     def start(self, rect: QRectF | None, path: str) -> str:
-        binary = self._which("gpu-screen-recorder")
-        if binary is None:
+        launch = self._launcher.prefix(Path(path).parent)
+        if launch is None:
             raise RuntimeError("gpu-screen-recorder disappeared from PATH")
         if self._process is not None:
             raise RuntimeError("gpu-screen-recorder: a recording is already running")
 
-        command = self._command(binary, rect, path)
+        self._flatpak = self._launcher.is_flatpak()
+        command = self._command(launch, rect, path)
         # AppController reserves the name as an empty tempfile. Removing that
         # placeholder lets file creation prove the recorder really started.
         Path(path).unlink(missing_ok=True)
@@ -149,7 +168,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
             text=True,
         )
         if not self._wait_for_file(process, path, stderr):
-            self._interrupt(process)
+            self._interrupt(process, self._flatpak)
             stderr.close()
             raise RuntimeError("gpu-screen-recorder did not create its output file")
         self._process = process
@@ -157,9 +176,9 @@ class GpuScreenRecorderBackend(RecordingBackend):
         self._stderr = stderr
         return path
 
-    def _command(self, binary: str, rect: QRectF | None, path: str) -> list[str]:
+    def _command(self, launch: list[str], rect: QRectF | None, path: str) -> list[str]:
         command = [
-            binary,
+            *launch,
             *self._target_arguments(rect),
             "-k", "auto",
             "-f", str(self.options.frame_rate),
@@ -207,8 +226,8 @@ class GpuScreenRecorderBackend(RecordingBackend):
         return False
 
     @staticmethod
-    def _interrupt(process) -> None:
-        process.send_signal(signal.SIGINT)
+    def _interrupt(process, flatpak: bool) -> None:
+        gsr_launcher.send_signal(process, signal.SIGINT, flatpak)
         try:
             process.wait(timeout=5)
         except subprocess.TimeoutExpired:
@@ -222,7 +241,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
         if _GSR_PAUSE_SIGNAL is None or process is None or process.poll() is not None:
             return False
         try:
-            process.send_signal(_GSR_PAUSE_SIGNAL)
+            gsr_launcher.send_signal(process, _GSR_PAUSE_SIGNAL, self._flatpak)
         except OSError:
             return False
         return True
@@ -287,7 +306,7 @@ class GpuScreenRecorderBackend(RecordingBackend):
                 )
                 + self._said(stderr)
             )
-        process.send_signal(signal.SIGINT)
+        gsr_launcher.send_signal(process, signal.SIGINT, self._flatpak)
         try:
             code = process.wait(timeout=5)
         except subprocess.TimeoutExpired:

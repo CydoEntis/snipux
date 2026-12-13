@@ -548,6 +548,11 @@ class TestComingUp:
 
 
 def test_the_release_attaches_the_file_it_asks_for():
-    workflow = Path(__file__).resolve().parent.parent / ".github/workflows/release.yml"
+    # release.yml and nightly.yml both build it through packages.yml.
+    workflows = Path(__file__).resolve().parent.parent / ".github/workflows"
 
-    assert f"dist/{windows_portable.ASSET_NAME} " in workflow.read_text(encoding="utf-8")
+    packages = (workflows / "packages.yml").read_text(encoding="utf-8")
+    assert f"dist/{windows_portable.ASSET_NAME} " in packages
+    for caller in ("release.yml", "nightly.yml"):
+        called = (workflows / caller).read_text(encoding="utf-8")
+        assert "uses: ./.github/workflows/packages.yml" in called

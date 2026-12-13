@@ -260,6 +260,45 @@ Custom Shortcuts in place of the Hyprland block.
 On Windows: steps 2 to 10. A layout with AltGr fires it on AltGr+R, as the
 note in Settings says.
 
+## The fast Windows recorder -- none of it has run on a real PC
+
+Built on 2026-12-12 (docs/design/fast-windows-recorder.md) and tested only
+against a faked ffmpeg: no card, no driver and no real ffmpeg has ever seen
+these command lines. Every line below is unwatched:
+
+1. **The probe.** With the ffmpeg the installer and the portable exe now
+   carry (an LGPL BtbN 9.1 build in `_internal\ffmpeg\`; check it is the
+   one used, not one on the PATH), Settings -> Recordings names the card within a few seconds ("Fast
+   recorder: NVIDIA graphics card"); without one it says "Standard
+   recorder". How long the probe takes, and whether its five-frame trials
+   flash anything on screen.
+2. **Each vendor's chain.** NVENC straight off `ddagrab` is ffmpeg's own
+   example; AMF taking the BGRA D3D11 texture straight, and the QSV chain
+   `hwmap=derive_device=qsv,format=qsv,vpp_qsv=format=nv12`, are not known to
+   work. A failing trial falls back, so the symptom is only "Standard
+   recorder" or the next vendor named.
+3. **60 fps really.** `ffprobe` a recording at 60 and at Match the monitor
+   on a 144 Hz screen; watch Task Manager's GPU "Video Encode" graph and
+   the CPU while recording.
+4. **Regions and monitors.** A region on a second monitor left of the
+   primary, at 125 % and at 150 %: the one framed is the one recorded
+   (`dxgi_outputs.py`'s vtable slots are from the headers, never called). A
+   laptop with two graphics cards, and a monitor on the second card (it
+   should fall back to the Qt recorder).
+5. **The pointer.** "Show the cursor" is live with the fast recorder; on and
+   off both do what they say.
+6. **Stop and pause.** `q` finishes every file; a pause of ten seconds
+   leaves the two halves joined, no frozen frame, sound in step.
+7. **Sound in step.** Clap on a video with System, then Mic, then both: the
+   end-alignment is meant to leave it out by about a frame. Half an hour:
+   no drift. Both sounds: three tracks, and the editor splits them.
+8. **Instant replay.** One ffmpeg writing 20-second pieces, the oldest
+   going; save the last 30 s, save again, record something while it runs
+   and save after; Settings' smaller resolution on ffmpeg 8 (`scale_d3d11`)
+   and on 7 (records the monitor's own size).
+9. **Crash leftovers.** Kill snipux mid-recording: the next launch recovers
+   the piece and tidies the progress and log files.
+
 ## Windows: four jobs -- 1, 2 and 4 are done; 3 needs a human
 
 Written up from the Linux side on 2026-08-28 and worked on the Windows box
@@ -313,19 +352,75 @@ asserting the constant for exactly that reason. Failure is a returned
 zero rather than an exception, so the result is returned rather than
 assumed, and a widget with no native handle is left alone.
 
-`app.py` calls it on the recording bar after `show()` (it needs a realised
-native window) and on each of `RegionFrame`'s strips. **Callers still
-place chrome as if this did not exist**, which is the rule: it is an
-improvement on top of correct placement, never a replacement, because on
-every other platform it answers False.
+It is called on each of `RegionFrame`'s strips, and on the recording bar
+twice: once **before** it is shown (`BarHost.go_live`; `winId()` realises
+the native window) and again after. Elsewhere callers still place chrome
+as if this did not exist, because on every other platform it answers False.
 
-**What is not known:** whether Qt's `QScreenCapture` on Windows actually
-honours the affinity. `SetWindowDisplayAffinity` is a DWM-level request
-and the capture path here is Qt's own; nothing in this repo can answer
-that without a real desktop. Record a region with the bar deliberately
-overlapping it and look at the file. If it holds, the placement fallback
-in `_place_recording_hud` can go on Windows and the pill can stay
-top-centre -- see the pill-placement note above.
+**Since 2026-12-13 the bar leans on it.** Reported from the owner's PC:
+a full-screen recording of World of Warcraft (Windowed (Fullscreen)) with a
+second monitor above the primary had no Stop anywhere they were looking --
+the bar went to the other monitor, and on one monitor it is not shown at
+all. Now, where the affinity takes, the bar goes beside the region if
+there is room and otherwise top-centre of the *recorded* monitor, over
+what is filmed (`placement.place_over_recording`), and is never sent to
+another monitor or taken down. Each tick it is put back in front of other
+always-on-top windows without being activated
+(`Platform.keep_on_top`, `SetWindowPos(HWND_TOPMOST, SWP_NOACTIVATE)`),
+since a borderless game can be always-on-top too. Where the affinity
+refuses, today's placement stands. Both the record and the snip shortcut
+stop a running recording (`RecordingFlow.takes_snip_request`), and the
+notice shown when there is no bar now names the record shortcut.
+
+**What is not known, and now matters more:** whether the affinity holds
+for the recorders. `ddagrab` (Desktop Duplication) and Windows.Graphics.
+Capture are documented to honour `WDA_EXCLUDEFROMCAPTURE`; Qt's
+`QScreenCapture` is not known to. Whether `SetWindowDisplayAffinity`
+takes on a window that is realised but not yet shown is not known either
+(if not, the bar falls back to today's placement, no worse). To check:
+
+1. Record a whole monitor with the fast recorder and with the Qt one (no
+   ffmpeg on the PATH). The bar is at the top of that monitor; the file
+   does not show it. If the Qt recorder's file does show it, that recorder
+   must stop claiming the bar is kept out.
+2. The same over WoW in Windowed (Fullscreen): the bar stays above the game
+   through the whole recording, clicking in the game does not hide it, and
+   the game keeps the keyboard.
+3. Ctrl+Alt+R (or the snip shortcut) with the game focused stops it.
+
+### 2b · Window mode over a full-screen game took another window -- CAUSE NOT CONFIRMED
+
+Reported 2026-12-13 from the owner's PC (second monitor above the primary,
+negative y): Window mode, click on WoW in Windowed (Fullscreen) on the
+primary, and the recording was of "herdr", a window on the monitor above.
+A region of the same area recorded fine. Every recorder records exactly the
+rect the overlay hands it, and region and window picks go through the same
+recorder code (`fast/area.py`, `crop.screen_for_rect`), so the wrong thing
+was the **pick**: `WindowList.window_at` at the click returned a window
+behind the game whose centre is on the monitor above. Nothing here can say
+which of these did it without the real desktop, so all three are now
+handled (`capture/geometry/windows.py`, `win32_window.py`):
+
+- **The game was dropped as "larger than its monitor".** A window whose DWM
+  frame reaches even a pixel past its monitor was dropped, so the click fell
+  through to what lay behind. Now it is cut to its monitor
+  (`on_its_monitor`). Likeliest if WoW's frame is offset off the monitor.
+- **A click-through overlay in front of it.** Discord, Steam, NVIDIA and Xbox
+  overlays are layered, click-through, topmost windows. Now skipped
+  (`is_click_through`: `WS_EX_LAYERED | WS_EX_TRANSPARENT`), as Windows' own
+  hit-testing skips them.
+- **Snipux's own overlay.** Where monitors differ in scale it is a window per
+  monitor, each exactly its monitor's size and in front of everything, and
+  the hover list did not skip this process's windows (the browser and
+  active-window lookups did). Now it does, by PID. This one cannot explain
+  herdr on its own -- it would have given the whole primary -- but by the
+  code it made every Window-mode pick on a mixed-scale desk the whole
+  monitor (never seen: the development desk is all 100 %).
+
+To check on the PC: hover WoW in Window mode -- the outline is the game's
+monitor and the chip says "World of Warcraft", not "herdr"; record it and
+the file is the game. If the chip still says another name, note which, and
+whether WoW's monitor has a different scale from the other.
 
 ### 3 · Watch the flow end to end -- THE ONE THING LEFT
 
@@ -527,6 +622,71 @@ there, 4.024s of video for 4.05s of wall clock. No settling delay is needed;
 Shell finalises before `StopScreencast()` returns.
 
 ## Still unwatched
+
+### Unwatched on a real KDE desktop
+
+KDE Plasma support (docs/design/kde.md) is tested only with a faked
+session bus and faked processes. Nothing has run on a real Plasma screen.
+Watch these on Bazzite (KWin 6.8) first, in this order. Each one names what
+to look for.
+
+1. **A snip.** `snipux --list-backends` should list `kwin-screenshot` first
+   and available. Snip on a single screen, then on a 100% screen beside a
+   150% one. Check:
+   - the frozen frame lines up with the desktop;
+   - a cut from the 150% screen is sharp;
+   - colours are right (KWin 6.8 sends RGBX8888).
+
+   On Plasma 6.0-6.7, delete `~/.local/share/applications/snipux-kwin-screenshot.desktop`
+   and snip. KWin should refuse once, Snipux should write the entry back,
+   and the second request should go through. If not, the log should name
+   the refusal and the portal should take the snip.
+2. **The shortcuts.** After the first launch, `~/.local/share/applications/snipux-shortcuts.desktop`
+   should exist, and System Settings → Shortcuts should list Snipux with
+   Snip, Record, Recents and Copy text. Ctrl+Alt+S should snip. Change it in
+   Snipux's Settings and check that the new keys work without logging out;
+   this depends on `setShortcutKeys`. Pick a key Spectacle holds and check
+   that Settings names it.
+3. **Window mode and Active window.** Hover windows and check:
+   - the outline fits each window's frame, including on a scaled screen;
+   - minimised windows and those on other desktops are skipped;
+   - Snipux's own windows are skipped.
+
+   The script runs through `org.kde.kwin.Scripting`. `journalctl --user -f`
+   shows KWin's complaints if `callDBus` or the `frameGeometry` read fails.
+4. **Recording with the Flatpak gpu-screen-recorder.**
+   - Region: polkit may ask for a password. The result should be playable,
+     and Stop should finalise it: SIGINT goes to the recorder inside the
+     sandbox, not to bubblewrap.
+   - Pause and resume.
+   - Full screen: KDE should ask which screen once, then not again.
+   - Instant replay: save one.
+   - Sound: System, Mic, both.
+5. **A pin and the result card.**
+   - The pin should land where it was cut and stay above other windows.
+   - The card should sit in its corner and not take the keyboard.
+   - Both go through a KWin script setting `frameGeometry` and `keepAbove`.
+     Assigning a plain object to `frameGeometry` is unverified on KWin 6.8,
+     whose type is `KWin::RectF`.
+6. **Plasma on X11.** Snip, window mode, the shortcuts (the same desktop
+   entry) and recording should all behave as they did before this work.
+7. **Not built yet:**
+   - Scrolling screenshots and clicks in recordings on Plasma Wayland. Both
+     need the bar and the frame placed through KWin, as the pin is.
+   - Greying Record beforehand when no recorder is installed. Today the
+     reason is said when the recording starts.
+
+**Instant replay (feat/instant-replay).** Built and tested only against
+fakes; not one replay has been recorded on a real screen. To watch:
+a recent gpu-screen-recorder with `-replay-storage disk` and `-r 3600` (older
+versions keep the replay in RAM or refuse it); that SIGUSR1 writes a file
+the folder watch sees and `mp4_is_finalised` accepts; GNOME's gap between
+20-second pieces (about half a second each); a Windows replay at 720p
+(whether `QMediaRecorder` scales to `setVideoResolution`); the focused-window
+crop with fractional scaling; the tray ring; and the notification with
+actions on GNOME. Voice commands ("Snipux, record that", "Snipux, snip
+that") come after, and are only an entry in docs/FEATURES.md.
+
 
 **Windows.** Done -- see the section above. `start()`'s returned-path
 contract is verified for real (`QMediaRecorder` honours the path it is

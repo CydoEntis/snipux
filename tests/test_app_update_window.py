@@ -52,7 +52,7 @@ class FakeCheck(QObject):
     finished = Signal(object)
     made: list = []
 
-    def __init__(self, opener=None):
+    def __init__(self, opener=None, channel=None):
         super().__init__()
         self.failure = ""
         FakeCheck.made.append(self)

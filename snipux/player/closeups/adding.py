@@ -15,6 +15,7 @@ from ..edit import Edit
 from . import fromtaps
 from .path import ViewPath
 from ...i18n import ntr, tr
+from ...pro import gate
 
 _HOLDS_S = 3.0
 # How long ago a click may have been for it to be what is meant by "here".
@@ -71,7 +72,7 @@ class AddingCloseUps(QObject):
     def add_here(self) -> None:
         """From the frame on screen, round what was just clicked or the
         middle of the picture, and selected: where and when are then dragged."""
-        if not self._canvas.has_picture():
+        if not self._canvas.has_picture() or not gate.allow("close_ups", self._canvas):
             return
         kept, duration = self._kept(), self._edit.trim.duration
         start = max(0.0, self._canvas.shown_at - 0.4 / self._edit.trim.fps)
@@ -92,6 +93,8 @@ class AddingCloseUps(QObject):
     # -- what was clicked and pressed ----------------------------------------
 
     def close_up_on_clicks(self) -> None:
+        if not gate.allow("close_ups", self._canvas):
+            return
         self._place(
             fromtaps.close_ups(self.taps, self._canvas.crop.whole)[: fromtaps.MOST],
             "close-up",

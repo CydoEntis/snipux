@@ -179,7 +179,8 @@ class FakeUser32Windows:
     the order given -- tests put them in the Z-order (topmost first) the
     real API would visit them in. `class_name` is optional and defaults to
     `""` (an ordinary application window, never one of
-    `win32_window.SHELL_CLASS_NAMES`).
+    `win32_window.SHELL_CLASS_NAMES`). `pid` defaults to `OTHER_PID`,
+    another process's, and `ex_style` to 0.
 
     `monitors` maps a `hwnd` to the `(left, top, right, bottom)` rect of
     the monitor it sits on (SNX-94's "larger than its own monitor" check)
@@ -189,6 +190,8 @@ class FakeUser32Windows:
     """
 
     _DEFAULT_MONITOR_RECT = (-1_000_000, -1_000_000, 1_000_000, 1_000_000)
+    OWN_PID = 1000
+    OTHER_PID = 2000
 
     def __init__(self, windows, monitors=None):
         self._windows = {w["hwnd"]: w for w in windows}
@@ -224,6 +227,15 @@ class FakeUser32Windows:
         class_name = self._windows[hwnd].get("class_name", "")
         buffer.value = class_name
         return len(class_name)
+
+    def GetWindowThreadProcessId(self, hwnd, pid_ref):
+        target = ctypes.cast(pid_ref, ctypes.POINTER(ctypes.c_uint32)).contents
+        target.value = self._windows[hwnd].get("pid", self.OTHER_PID)
+        return 1
+
+    def GetWindowLongW(self, hwnd, index):
+        assert index == win32_window.GWL_EXSTYLE
+        return self._windows[hwnd].get("ex_style", 0)
 
     def MonitorFromWindow(self, hwnd, _flags):
         # The real API returns an opaque HMONITOR; the hwnd itself is a
@@ -284,10 +296,11 @@ def patch_windows_geometry_dll(monkeypatch, user32, dwmapi):
     which is all `_list_windows_uncached`'s enum callback needs from it in
     a test that never actually crosses into real Win32 code.
     """
+    kernel32 = SimpleNamespace(GetCurrentProcessId=lambda: FakeUser32Windows.OWN_PID)
     monkeypatch.setattr(
         ctypes,
         "windll",
-        SimpleNamespace(user32=user32, dwmapi=dwmapi),
+        SimpleNamespace(user32=user32, dwmapi=dwmapi, kernel32=kernel32),
         raising=False,
     )
     monkeypatch.setattr(ctypes, "WINFUNCTYPE", ctypes.CFUNCTYPE, raising=False)

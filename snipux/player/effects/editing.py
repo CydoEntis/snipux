@@ -7,6 +7,7 @@ from PySide6.QtCore import QObject, Signal
 
 from ...design import tokens
 from ...i18n import tr
+from ...pro import gate
 from ..canvas import VideoCanvas
 from ..closeups.adding import AddingCloseUps
 from ..edit import Edit
@@ -14,7 +15,7 @@ from ..marktimes import MarkTimes
 from ..speed import Stretch
 from ..trimsteps import TrimHistory
 from . import adding
-from .kinds import kind_of
+from .kinds import PRO_KINDS, kind_of
 from .model import Segment, of_mark, segments
 from .moving import move_trims, moved
 
@@ -94,7 +95,7 @@ class Effects(QObject):
 
     def add(self, kind_id: str, at: float | None = None) -> None:
         """At the playhead, or round `at` where it was dropped there."""
-        if self._trim.duration <= 0:
+        if self._trim.duration <= 0 or not self._may_add(kind_id):
             return
         span = adding.new_span(
             self._trim, kind_id, self._trim.position if at is None else at,
@@ -110,6 +111,10 @@ class Effects(QObject):
             tr("{name} added at the playhead", name=name) if at is None
             else tr("{name} added", name=name)
         )
+
+    def _may_add(self, kind_id: str) -> bool:
+        feature = PRO_KINDS.get(kind_id)
+        return feature is None or gate.allow(feature, self._canvas)
 
     def _add_trim(self, kind_id: str, span: tuple[float, float]) -> bool:
         with self._history.step():
@@ -153,6 +158,8 @@ class Effects(QObject):
         """How fast the selected change of speed goes."""
         segment = self.selected
         if segment is None or segment.kind not in ("speed", "slow"):
+            return
+        if times > 1 and not self._may_add("speed"):
             return
         with self._history.step():
             self._trim.stretches[segment.index] = Stretch(segment.start, segment.end, times)

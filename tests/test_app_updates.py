@@ -345,7 +345,7 @@ class TestCheckingForUpdates:
                 def connect(_slot):
                     pass
 
-            def __init__(self, opener=None):
+            def __init__(self, opener=None, channel=None):
                 started.append(opener)
 
             def start(self):
@@ -366,7 +366,7 @@ class TestCheckingForUpdates:
         started = []
 
         class FakeCheck:
-            def __init__(self, opener=None):
+            def __init__(self, opener=None, channel=None):
                 started.append(opener)
 
             finished = None
@@ -426,7 +426,7 @@ class TestTheDailyCheck:
                 def connect(_slot):
                     pass
 
-            def __init__(self, opener=None):
+            def __init__(self, opener=None, channel=None):
                 started.append(opener)
 
             def start(self):

@@ -76,6 +76,31 @@ def place_recording_hud(
     return _on_another_screen(screen, geometries, rect, hud_size, margin)
 
 
+def place_over_recording(
+    rect: QRectF | None,
+    geometries: list[QRectF],
+    hud_size: QSize,
+    margin: float = 12.0,
+) -> QRect | None:
+    """Where the bar goes once the OS keeps it out of the recording
+    (`Platform.exclude_from_capture`): beside the region where there is
+    room, as ever, and otherwise top-centre of the recorded monitor, over
+    what is filmed.
+
+    Never on another monitor. The user is looking at what they record, and
+    a bar sent to the other screen during a full-screen game was reported
+    as no way to stop at all.
+    """
+    screen = screen_for(rect, geometries)
+    if screen is None:
+        return None
+    usable = usable_area_for(screen)
+    beside = _on_its_own_screen(rect, usable, hud_size, margin)
+    if beside:
+        return _whole(beside[0])
+    return _whole(_top_centre(usable, hud_size, margin, inset=margin))
+
+
 def _on_another_screen(
     screen: QRectF, geometries: list[QRectF], rect: QRectF | None,
     size: QSize, margin: float,

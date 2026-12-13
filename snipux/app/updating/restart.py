@@ -6,7 +6,7 @@ from typing import Callable
 
 from PySide6.QtWidgets import QWidget
 
-from snipux import log, platform, setup_desktop
+from snipux import log, platform, setup_desktop, updates
 from snipux.app.transport import ClaimError, Transport
 from snipux.app.updating import stages
 from snipux.app.updating.check import UpdateChecker
@@ -50,7 +50,7 @@ class UpdateRestart:
         # nothing can reach, beside the one just started.
         for window in self._windows():
             if window.isVisible() and not window.close():
-                said = platform.current.update_kept_waiting(version)
+                said = platform.current.update_kept_waiting(updates.shown(version))
                 self._status.show(stages.kept_waiting(said))
                 return
         self._transport.release()
@@ -81,7 +81,7 @@ class UpdateRestart:
         self._status.show(stages.needs_restart(tr(
             "Snipux {version} is installed but could not start on its "
             "own. Quit Snipux from the tray and open it again to use it.",
-            version=version,
+            version=updates.shown(version),
         )))
 
     def _listen_again(self) -> None:

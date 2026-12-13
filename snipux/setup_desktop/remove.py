@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from ..config import remove_own_files
-from . import xdg
+from . import kde, xdg
 from .actions import ACTIONS
 from .editorentries import remove_editor_entries
 from .entries import remove_entry
@@ -50,9 +50,18 @@ def run_remove(
 
     remove_entry(applications_dir, "desktop")
     remove_editor_entries(applications_dir)
+    _remove_kde_entries(applications_dir)
     remove_entry(autostart_dir or xdg.autostart_dir(), "autostart")
     remove_icons(hicolor_dir)
     for action in ACTIONS:
         print(unbind_linux_shortcut(hypr_config_dir=hypr_config_dir, action=action))
     remove_own_files(config_dir)
     return 0
+
+
+def _remove_kde_entries(applications_dir: Path) -> None:
+    """KDE's two, where setup wrote them: elsewhere there is nothing to say."""
+    if (applications_dir / kde.screenshot_entry.ENTRY).exists():
+        kde.screenshot_entry.remove(applications_dir)
+    if (applications_dir / kde.shortcut_entry.ENTRY).exists():
+        kde.remove_kde_shortcuts(applications_dir)

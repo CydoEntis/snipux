@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/CydoEntis/snipux/actions/workflows/ci.yml"><img alt="tests" src="https://github.com/CydoEntis/snipux/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <img alt="Linux and Windows" src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-green"></a>
+  <a href="LICENSE"><img alt="FSL-1.1-MIT licence" src="https://img.shields.io/badge/licence-FSL--1.1--MIT-blue"></a>
 </p>
 
 <p align="center">
@@ -50,8 +50,8 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Copy text from anywhere** — Ctrl+Alt+C and drag over it. Reads QR codes too.
 - **Record steps** — do it once, get a numbered how-to as a web page, PDF or
   picture.
-- **Draw on screen** — point something out on a call or in a recording with a
-  pen, highlighter, arrow or box that fades after a few seconds.
+- **Draw on screen** — Ctrl+Alt+D, then point something out on a call or in a
+  recording with a pen, highlighter, arrow or box that fades after a few seconds.
 - **Measure the screen**, put a picture on a **backdrop**, and **search, join,
   compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
@@ -65,7 +65,7 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Speaks your language** — English, Español, Português (Brasil), Deutsch,
   Français, 日本語 and 简体中文: the system's, or pick one in Settings → General.
 
-MIT licensed. Install it with the Windows installer, an AppImage or a
+Free to use, source available. Install it with the Windows installer, an AppImage or a
 `.deb` — see [Install](#install). What changed in
 each release is in [CHANGELOG.md](CHANGELOG.md).
 
@@ -258,7 +258,7 @@ running, this or the snip shortcut stops it.
 | Copy text | Ctrl+Alt+C | `snipux --copy-text` |
 | Measure | none | `snipux --measure` |
 | Record steps | none | `snipux --steps` |
-| Draw on screen | none | `snipux --draw` |
+| Draw on screen | Ctrl+Alt+D | `snipux --draw` |
 
 Change it in **Settings → Shortcuts**, or turn it off with the **×** beside it
 — recording is still one click away on the overlay. From a terminal:
@@ -425,8 +425,8 @@ that moves mid-recording; there's no window-following in the API to build it on.
 |---|---|---|---|
 | Backend | GNOME Shell D-Bus | `gpu-screen-recorder` | Qt `QScreenCapture` |
 | Container | WebM — GNOME Shell picks it | MP4 | MP4 |
-| Audio | System sound or mic with system `ffmpeg` | System sound or mic directly | System sound or mic |
-| Pause | Yes, with system `ffmpeg` to join pieces | Not yet | Yes |
+| Audio | System sound or mic with `ffmpeg` | System sound or mic directly | System sound or mic |
+| Pause | Yes, with `ffmpeg` to join pieces | Not yet | Yes |
 | Frame rate | Up to 30fps | Configured frame rate | ~30fps ceiling |
 
 On GNOME the route is `org.gnome.Shell.Screencast`; on Hyprland and other
@@ -517,12 +517,21 @@ throwing them away.
 
 ### About ffmpeg
 
-Snipux does not depend on `ffmpeg`, does not bundle it, and never installs it.
-But if one is already on your `PATH`, the player uses it — because Qt's bundled
-FFmpeg is an LGPL build with no software x264, so it cannot encode H.264 in
-software at all.
+The Windows installer, the portable exe and the AppImage come with their own
+`ffmpeg`, so there is nothing to install: recording on the graphics card,
+pausing, a recording's sound and every export format work out of the box.
+The `.deb` asks apt for your distribution's `ffmpeg` (a recommended package,
+so apt installs it unless you tell it not to). Installed with `pip`, Snipux
+uses an `ffmpeg` on your `PATH` if there is one.
 
-**With a system ffmpeg**, all four export formats work. **Without one**, MP4 and
+The one it carries is an LGPL build, which leaves out x264, so its MP4s are
+written with OpenH264 instead. It sits in `_internal/ffmpeg/` beside the
+executable, with its licence and where its source is
+(`THIRD-PARTY-NOTICES.md`), and it is used ahead of any on your `PATH`: to
+use a build of your own, put it there in its place.
+
+Snipux still works without any: **with ffmpeg**, all four export formats
+work. **Without one**, MP4 and
 GIF still work, sound included, and take a little longer. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
 Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
@@ -586,9 +595,10 @@ Settings.
 
 If Snipux runs into an error it did not expect, it keeps running and writes the
 details to `~/.config/snipux/crash.log`, beside its settings. To tell us about
-it, pick **Report a problem...** in the tray menu or in Settings: it opens a
-GitHub issue in your browser with your versions filled in, and asks first
-before adding the log.
+it, click **Report this crash** on the notice that says so, or pick **Send
+feedback...** in the tray's Help menu or in Settings. Either opens a GitHub bug
+form in your browser with your version and system filled in; Send feedback
+asks first before adding the log. Nothing is sent until you post it.
 
 ## Command reference
 
@@ -671,9 +681,9 @@ the process exits.
 **Something stopped working partway through a snip.** Look in
 `~/.config/snipux/crash.log` (on Windows, `%USERPROFILE%\.config\snipux\crash.log`).
 Each unexpected error is written there once, with the version it happened in.
-**Report a problem...** in the tray menu or Settings opens a GitHub issue in
-your browser with your versions filled in, and offers to add the newest part of
-that log; nothing is posted until you post it.
+**Send feedback...** in the tray's Help menu or Settings opens a GitHub bug form
+in your browser with your version and system filled in, and offers to add the
+newest part of that log; nothing is posted until you post it.
 
 ## What hasn't been tested yet
 
@@ -702,7 +712,8 @@ mystery.
 - **`python3-venv`** on Debian/Ubuntu if you use `packaging/install.sh`
 - **Ubuntu 22.04+** (Wayland or X11), **Arch/Omarchy with Hyprland**, or
   **Windows 10 2004+ / 11**
-- **`ffmpeg`** — genuinely optional, never installed. See
+- **`ffmpeg`** — included in the Windows downloads and the AppImage,
+  recommended by the `.deb`, optional with `pip`. See
   [About ffmpeg](#about-ffmpeg).
 - **`tesseract`** — genuinely optional, never installed. Hide sensitive on
   Linux uses it. See [About tesseract](#about-tesseract).
@@ -755,4 +766,15 @@ why a green test suite is weaker evidence in this codebase than you'd expect.
 
 ## Licence
 
-MIT — see [LICENSE](LICENSE).
+From 1.17.0 on, Snipux is under the
+[Functional Source License, Version 1.1, MIT Future License](LICENSE)
+(FSL-1.1-MIT). In plain words:
+
+- **Use it for anything except competing with it.** Using Snipux at home or at
+  work, changing it for yourself, studying the code and sending fixes are all
+  fine. Selling Snipux, or offering a product or service that copies it, is
+  not.
+- **Every version becomes MIT two years after it comes out.**
+- **Versions up to and including 1.16.0 stay MIT**, as they were released.
+
+The licence text is the authority; this summary is only a guide.

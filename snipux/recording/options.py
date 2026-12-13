@@ -33,3 +33,9 @@ class RecordingOptions:
     # The input device's id, as `platform.microphones` lists it, or "" for
     # the system's default.
     microphone: str = ""
+    # What an instant replay asks of a recorder that takes them
+    # (`RecordingBackend.takes_size_and_bitrate`): the video's size in pixels
+    # and its bitrate. A normal recording leaves both unset, and is made
+    # exactly as it always was.
+    video_size: tuple[int, int] | None = None
+    video_bitrate_kbps: int = 0

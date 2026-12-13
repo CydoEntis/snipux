@@ -8,12 +8,14 @@ they are handed to something that is a child of the overlay.
 from __future__ import annotations
 
 import shiboken6
-from PySide6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRectF, QSize, Signal
+from PySide6.QtCore import QEventLoop, QObject, QPoint, QPointF, QRect, QRectF, QSize, Signal
 from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.app.recorder.audio import AudioChoice
-from snipux.app.recorder.placement import place_recording_hud, screen_for
+from snipux.app.recorder.placement import (
+    place_over_recording, place_recording_hud, screen_for,
+)
 from snipux.app.recorder.state import ArmedRecording
 from snipux.app.screens import Screens
 from snipux.app.snip.open_overlay import OpenOverlay
@@ -21,6 +23,13 @@ from snipux.flowbars import RecordingBar
 from snipux.rail import motion, rail_position
 from snipux.recording import AUDIO_BOTH, AUDIO_MIC
 from snipux.recordrail import RecordRail
+
+
+def stop_shortcut() -> str:
+    """The shortcut to name for stopping a recording. Either one stops it
+    (`RecordingFlow.takes_snip_request`); the record shortcut is the one a
+    user thinks of, where they have one."""
+    return setup_desktop.load_record_shortcut() or setup_desktop.load_shortcut()
 
 
 class BarHost(QObject):
@@ -47,6 +56,9 @@ class BarHost(QObject):
         # True only when a whole-monitor recording's Hyprland bar was placed
         # on a different, therefore unrecorded, output.
         self.is_clear_of_full_screen = False
+        # True while the OS keeps the live bar out of the recording, so it
+        # may stand over what is filmed rather than beside it.
+        self.is_kept_out = False
         # The bar and geometry last handed to the compositor.
         self._placed: tuple | None = None
 
@@ -90,9 +102,7 @@ class BarHost(QObject):
         if self.rail is not None:
             self._region = rect
             return True
-        placement = place_recording_hud(
-            rect, self._screens.geometries(), self.widget.sizeHint()
-        )
+        placement = self._spot_for(rect, self.widget.sizeHint())
         if placement is None:
             return False
         self.anchor = QRectF(placement).center()
@@ -103,6 +113,10 @@ class BarHost(QObject):
             self._attach_rail()
         elif self.widget is not None and self.anchor is not None:
             self._centre_bar()
+            if self.widget.isVisible():
+                # A borderless full-screen game can be always-on-top too,
+                # and the last one activated is in front.
+                platform.current.keep_on_top(self.widget)
 
     def recorded_microphone(self) -> str | None:
         """The device being recorded, "" for the default, or None where no
@@ -118,14 +132,19 @@ class BarHost(QObject):
         few frames and there is always a visible Stop. Where snipux cannot
         place a window of its own (Wayland), the bar is only kept when the
         platform confirms it can place that exact window outside the
-        recorded area.
+        recorded area. Where the OS keeps it out of the recording
+        (Windows), it stays even where nothing beside the region is free.
         """
         self.close()
         places = platform.current.places_windows()
-        if rect is None and places:
-            # A whole screen has no "outside" for it: it would be filmed.
-            return
         bar = self._build_bar()
+        # Asked before it is placed, since the answer decides where it may
+        # go. Elsewhere this answers False and placement does the job.
+        self.is_kept_out = places and platform.current.exclude_from_capture(bar)
+        if rect is None and places and not self.is_kept_out:
+            # A whole screen has no "outside" for it: it would be filmed.
+            bar.deleteLater()
+            return
         if not self._stand(bar, rect if places else self._clear_of(rect)):
             bar.deleteLater()
             return
@@ -138,12 +157,10 @@ class BarHost(QObject):
         bar.raise_()
         QApplication.processEvents(QEventLoop.ProcessEventsFlag.ExcludeUserInputEvents)
         if rect is None:
-            # It was placed clear of the focused monitor, so a successful
-            # result is on another output.
+            # Placed clear of the focused monitor, so a successful result
+            # is on another output -- or kept out of the recording.
             self.is_clear_of_full_screen = True
-        # Windows can keep the bar out of the recording outright; elsewhere
-        # this answers False and the placement is what does the job. After
-        # show(), because it needs a realised native window.
+        # Again now it is shown, in case showing it made a new native window.
         platform.current.exclude_from_capture(bar)
 
     def close(self) -> None:
@@ -155,6 +172,7 @@ class BarHost(QObject):
             self.widget.close()
         self._widget = None
         self.anchor = None
+        self.is_kept_out = False
 
     def _drop_rail(self) -> None:
         overlay = self.widget.parentWidget()
@@ -204,8 +222,7 @@ class BarHost(QObject):
         bar.set_audio(self._audio.recordable())
         if not platform.current.records_audio():
             bar.set_audio_unavailable(platform.current.audio_unavailable_reason())
-        stop_key = setup_desktop.load_record_shortcut() or setup_desktop.load_shortcut()
-        bar.set_stop_key(stop_key.replace("Control", "Ctrl").replace("+", " "))
+        bar.set_stop_key(stop_shortcut().replace("Control", "Ctrl").replace("+", " "))
         bar.stopClicked.connect(self.stopClicked)
         bar.pauseClicked.connect(self.pauseClicked)
         bar.discardClicked.connect(self.discardClicked)
@@ -213,10 +230,9 @@ class BarHost(QObject):
         return bar
 
     def _stand(self, bar: RecordingBar, rect: QRectF | None) -> bool:
-        """Take `bar` as the one on screen, where it is clear of `rect`."""
-        placement = place_recording_hud(
-            rect, self._screens.geometries(), bar.sizeHint()
-        )
+        """Take `bar` as the one on screen, where it is clear of `rect` or,
+        kept out of the recording, over it."""
+        placement = self._spot_for(rect, bar.sizeHint())
         if placement is None:
             return False
         self._widget = bar
@@ -228,6 +244,10 @@ class BarHost(QObject):
         self.anchor = QRectF(placement).center()
         self.reposition()
         return True
+
+    def _spot_for(self, rect: QRectF | None, size: QSize) -> QRect | None:
+        place = place_over_recording if self.is_kept_out else place_recording_hud
+        return place(rect, self._screens.geometries(), size)
 
     def _clear_of(self, rect: QRectF | None) -> QRectF | None:
         """What a live bar must stay off: the region, or the monitor a

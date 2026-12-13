@@ -1,0 +1,235 @@
+# Each night, what is on `dev`, built into the same downloads a release has
+# and published as a GitHub pre-release tagged nightly-YYYYMMDD. For the
+# owner to try before a release is cut; anyone on the stable update channel
+# never sees one. docs/releasing.md, "Nightly builds", has the whole story.
+#
+# Never PyPI, and never "latest": a nightly is a pre-release from the moment
+# it is visible, and it becomes visible only once every file is on it. Until
+# then it is a draft under a throwaway tag, which nobody without write access
+# can see, and a run that fails deletes it.
+name: nightly
+
+on:
+  schedule:
+    - cron: "17 3 * * *"     # 03:17 UTC: GitHub drops many jobs set on the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time: two runs would race to publish and prune the same releases.
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    # Not on a fork, whose schedule would otherwise build and publish there.
+    if: github.repository == 'CydoEntis/snipux'
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.plan.outputs.build }}
+      sha: ${{ steps.plan.outputs.sha }}
+      version: ${{ steps.plan.outputs.version }}
+      shown: ${{ steps.plan.outputs.shown }}
+      tag: ${{ steps.plan.outputs.tag }}
+      draft: ${{ steps.plan.outputs.draft }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0       # every tag, to find the newest stable one
+
+      # The number is the next minor after the newest stable tag, as a
+      # PEP 440 development release: v1.16.0 -> 1.17.0.dev20261213, shown
+      # to people as 1.17.0-nightly.20261213 (snipux/updates/versions.py).
+      # The commit is pinned here, so a push to dev mid-run changes nothing.
+      - name: Decide whether there is anything new to build
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          stable="$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1)"
+          if [ -z "$stable" ]; then
+            echo "no stable v* tag to number the nightly after"
+            exit 1
+          fi
+          IFS=. read -r major minor _patch <<< "${stable#v}"
+          day="$(date -u +%Y%m%d)"
+          next="$major.$((minor + 1)).0"
+
+          # The newest nightly says in its notes which commit it was built
+          # from. The same commit again is nothing new: skip, successfully.
+          last="$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 100 \
+                    --json tagName --jq '[.[].tagName | select(test("^nightly-[0-9]{8}$"))] | sort | last // ""')"
+          built=""
+          if [ -n "$last" ]; then
+            built="$(gh release view "$last" --repo "$GITHUB_REPOSITORY" --json body --jq .body \
+                       | grep -oE '[0-9a-f]{40}' | head -n 1 || true)"
+          fi
+          echo "dev is at $sha; newest nightly is ${last:-none}, built from ${built:-nothing known}"
+          if [ "$built" = "$sha" ]; then
+            echo "Nothing new on dev since $last."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "build=true"
+            echo "sha=$sha"
+            echo "version=$next.dev$day"
+            echo "shown=$next-nightly.$day"
+            echo "tag=nightly-$day"
+            echo "draft=nightly-draft-$GITHUB_RUN_ID"
+          } >> "$GITHUB_OUTPUT"
+
+  draft:
+    needs: plan
+    if: needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # A draft makes no git tag, so nothing is visible until `publish`.
+      - name: Create the release as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ needs.plan.outputs.draft }}
+          SHA: ${{ needs.plan.outputs.sha }}
+          SHOWN: ${{ needs.plan.outputs.shown }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          notes="Built from dev at $SHA.
+
+          A nightly build of what is coming in the next release: untested, and
+          not for general use. The stable release is at
+          https://github.com/$GITHUB_REPOSITORY/releases/latest.
+
+          Version: $VERSION"
+          gh release create "$DRAFT" --repo "$GITHUB_REPOSITORY" --draft --prerelease \
+            --target "$SHA" --title "snipux $SHOWN" --notes "$notes"
+
+  wheel:
+    needs: [plan, draft]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Stamp the version
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: python packaging/stamp_version.py "$VERSION"
+
+      # The same two files a stable release carries, for the release only:
+      # there is no PyPI job here, and there never should be.
+      - name: Build the wheel and sdist
+        run: |
+          python -m pip install build
+          python -m build
+
+      - name: Attach them to the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ needs.plan.outputs.draft }}
+        run: gh release upload "$DRAFT" dist/* --clobber --repo "$GITHUB_REPOSITORY"
+
+  packages:
+    needs: [plan, draft]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/packages.yml
+    with:
+      tag: ${{ needs.plan.outputs.draft }}
+      version: ${{ needs.plan.outputs.version }}
+      ref: ${{ needs.plan.outputs.sha }}
+      tolerate_failure: false
+
+  publish:
+    needs: [plan, wheel, packages]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRAFT: ${{ needs.plan.outputs.draft }}
+      TAG: ${{ needs.plan.outputs.tag }}
+      SHA: ${{ needs.plan.outputs.sha }}
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      # The names the update check looks for (docs/releasing.md), so a
+      # nightly missing one is never published to be offered and fail.
+      - name: Check every download is on the draft
+        run: |
+          set -euo pipefail
+          names="$(gh release view "$DRAFT" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          echo "$names"
+          for want in "snipux.exe" "snipux-setup-$VERSION.exe" "Snipux-$VERSION-x86_64.AppImage" \
+                      "snipux_${VERSION}_amd64.deb"; do
+            grep -qxF "$want" <<< "$names" || { echo "missing $want"; exit 1; }
+          done
+          grep -qE '\.whl$' <<< "$names" || { echo "missing the wheel"; exit 1; }
+          grep -qE '\.tar\.gz$' <<< "$names" || { echo "missing the sdist"; exit 1; }
+
+      # A second run on the same day replaces that day's nightly.
+      - name: Make room for today's tag
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+          fi
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" >/dev/null 2>&1 || true
+
+      # One call: the tag is made at the pinned commit as the draft becomes a
+      # pre-release, and it is never "latest" (GitHub refuses that for a
+      # pre-release anyway).
+      - name: Publish it as a pre-release
+        run: |
+          gh release edit "$DRAFT" --repo "$GITHUB_REPOSITORY" --tag "$TAG" --target "$SHA" \
+            --draft=false --prerelease --latest=false
+
+  prune:
+    # The newest seven nightlies stay, and so does every stable release.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete older nightlies and their tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 200 \
+              --json tagName --jq '.[].tagName | select(test("^nightly-[0-9]{8}$"))' \
+            | sort -r | tail -n +8 \
+            | while read -r tag; do
+                echo "deleting $tag"
+                gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag
+              done
+
+  cleanup:
+    # A run that failed or was cancelled leaves nothing behind: the draft and
+    # whatever was attached to it go. Nothing was ever visible.
+    needs: [plan, draft, wheel, packages, publish]
+    if: (failure() || cancelled()) && needs.plan.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Delete the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRAFT: ${{ needs.plan.outputs.draft }}
+        run: |
+          drafted="$(gh release view "$DRAFT" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$drafted" = "true" ]; then
+            gh release delete "$DRAFT" --repo "$GITHUB_REPOSITORY" --yes
+          fi
