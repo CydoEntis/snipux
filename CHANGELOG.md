@@ -85,6 +85,16 @@ use it; the commit history has the detail.
 - The editor opens a recording straight away the first time, instead of
   pausing while the video player starts up.
 - The editor's title bar shows the Snipux logo again.
+- On Windows, recording a whole screen -- a full-screen game, say -- keeps
+  the recording bar at the top of that screen, where you can press Stop. It
+  stays out of the video. Before, it went to another monitor or away
+  altogether.
+- When there is no bar, the notice now names your record shortcut. Pressing
+  it, or the snip shortcut, stops the recording.
+- On Windows, picking a window to record over a full-screen game picks the
+  game. Before, it could pick a window behind it, sometimes on another
+  monitor. Snipux's own screen and the see-through overlays some apps draw
+  over games are no longer offered as windows either.
 
 ## 1.16.0 — 2026-12-12
 

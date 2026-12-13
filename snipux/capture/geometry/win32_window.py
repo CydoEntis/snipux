@@ -11,6 +11,10 @@ from ..win32_structs import RECT, MonitorInfo
 DWMWA_CLOAKED = 14
 DWMWA_EXTENDED_FRAME_BOUNDS = 9
 MONITOR_DEFAULTTONEAREST = 2
+GWL_EXSTYLE = -20
+WS_EX_TRANSPARENT = 0x00000020
+WS_EX_LAYERED = 0x00080000
+_CLICK_THROUGH = WS_EX_LAYERED | WS_EX_TRANSPARENT
 
 # Win32 class names of the shell's own chrome -- Progman and WorkerW
 # host the desktop wallpaper/icons (WorkerW is created alongside
@@ -71,14 +75,22 @@ def is_shell_window(user32, hwnd) -> bool:
     return buffer.value in SHELL_CLASS_NAMES
 
 
+def is_click_through(user32, hwnd) -> bool:
+    """Whether clicks pass through `hwnd` to whatever is behind it: the
+    overlay a game launcher, chat app or graphics driver lays over a
+    full-screen game, say. Windows' own hit-testing looks through these,
+    so a click on one is a click on what is under it."""
+    return user32.GetWindowLongW(hwnd, GWL_EXSTYLE) & _CLICK_THROUGH == _CLICK_THROUGH
+
+
 def monitor_rect(user32, hwnd) -> QRectF | None:
     """The rect (absolute logical coordinates, same space as
     `frame_bounds`) of the monitor `hwnd` sits on -- `MONITOR_DEFAULTTONEAREST` so a window straddling two monitors, or one
     whose reported position is briefly off every monitor mid-move,
     still gets an answer instead of none at all. `None` only when
     Windows itself can't answer (no monitors, or a stale handle),
-    which `is_larger_than_its_monitor` treats as "can't tell, so
-    don't drop the window for it".
+    which `on_its_monitor` treats as "can't tell, so leave the window
+    as it is".
     """
     hmonitor = user32.MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST)
     if not hmonitor:
@@ -95,21 +107,24 @@ def monitor_rect(user32, hwnd) -> QRectF | None:
     return QRectF(monitor.left, monitor.top, width, height)
 
 
-def is_larger_than_its_monitor(user32, hwnd, rect: QRectF) -> bool:
-    """True when `rect` doesn't fit within the monitor `hwnd` sits on.
+def on_its_monitor(user32, hwnd, rect: QRectF) -> QRectF | None:
+    """`rect`, cut to the monitor `hwnd` sits on where it is larger than
+    that monitor; None where nothing of it is on it.
 
-    A defense in depth alongside `is_shell_window`, not a duplicate
-    of it: Progman/WorkerW would already fail this (they span the
-    whole virtual desktop), but this also catches anything else
-    sized past its own monitor without being one of the four named
-    shell classes. Strictly greater-than, so a window exactly the
-    size of the monitor it's on -- a genuine full-screen window -- is
-    never dropped by this check.
+    Cut rather than dropped. A full-screen window can be larger than its
+    monitor -- a frame pushed off its edges -- and dropping it made a
+    click on it take whatever window lay behind, which could be on, and
+    recorded from, another monitor. A window spanning the whole desktop
+    still never comes back wider than one monitor: the shell's own are
+    refused by class first (`is_shell_window`).
     """
     monitor = monitor_rect(user32, hwnd)
     if monitor is None:
-        return False
-    return rect.width() > monitor.width() or rect.height() > monitor.height()
+        return rect
+    if rect.width() <= monitor.width() and rect.height() <= monitor.height():
+        return rect
+    clipped = rect.intersected(monitor)
+    return None if clipped.isEmpty() else clipped
 
 
 def frame_bounds(dwmapi, user32, hwnd) -> QRectF | None:

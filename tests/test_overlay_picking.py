@@ -80,6 +80,17 @@ class _FakeWindowsUser32:
         buffer.value = "SomeAppWindow"
         return len(buffer.value)
 
+    def GetWindowThreadProcessId(self, hwnd, pid_ref):
+        # Another process's: snipux's own windows are never offered.
+        ctypes.cast(pid_ref, ctypes.POINTER(ctypes.c_uint32)).contents.value = 2000
+        return 1
+
+    def GetWindowLongW(self, hwnd, index):
+        return 0
+
+    def GetForegroundWindow(self):
+        return 0
+
     def MonitorFromWindow(self, hwnd, _flags):
         return hwnd
 
@@ -296,6 +307,9 @@ class TestCaptureModeWindowIntegration:
             SimpleNamespace(
                 user32=_FakeWindowsUser32(),
                 dwmapi=_FakeWindowsDwmapi(bounds=(30, 90, 80, 140)),
+                kernel32=SimpleNamespace(
+                    GetCurrentProcessId=lambda: 1000, OpenProcess=lambda *args: 0
+                ),
             ),
             raising=False,
         )

@@ -157,12 +157,12 @@ class TestWindowsWindowGeometryProvider:
 
         assert [title for title, _rect in windows] == ["Notepad"]
 
-    def test_list_windows_drops_a_window_larger_than_its_monitor(self, monkeypatch):
+    def test_list_windows_cuts_a_window_larger_than_its_monitor_to_it(self, monkeypatch):
         # SNX-94: probing empty desktop returned a rect the size of the
         # whole virtual desktop (every monitor combined), as though it
-        # were a window -- this is the generic, class-name-independent
-        # guard against exactly that, in case something other than
-        # Progman/WorkerW is ever sized past its own monitor.
+        # were a window. The shell's own are refused by class; anything
+        # else sized past its monitor comes back as its part of that
+        # monitor, never wider than one.
         monkeypatch.setattr(sys, "platform", "win32")
         user32 = FakeUser32Windows(
             [{"hwnd": 1, "visible": True, "iconic": False, "class_name": "",
@@ -174,7 +174,7 @@ class TestWindowsWindowGeometryProvider:
 
         windows = WindowsWindowGeometryProvider().list_windows()
 
-        assert windows == []
+        assert windows == [("Spans every monitor", QRectF(0, 0, 1920, 1080))]
 
     def test_list_windows_keeps_a_genuine_full_screen_window(self, monkeypatch):
         # The counterpart to the previous test: a window exactly the size
