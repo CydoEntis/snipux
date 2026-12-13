@@ -23,6 +23,7 @@ doesn't exist in this handoff) -- rather than assuming a whole OS one way or
 the other.
 """
 
+import contextlib
 import os
 import shutil
 import sys
@@ -276,9 +277,30 @@ def _no_system_ffmpeg():
     """
     ffmpeg._probed = None
     try:
-        yield
+        with _player_ffmpeg_never_answers():
+            yield
     finally:
         ffmpeg.reset()
+
+
+@contextlib.contextmanager
+def _player_ffmpeg_never_answers():
+    """The player's own questions (`systemffmpeg`: what it encodes with,
+    which flags its version takes) get no answer, as from a binary that
+    is not there. A test passes `binary="/usr/bin/ffmpeg"` to an export,
+    and a machine with one would otherwise answer with whatever it has."""
+    from snipux.player.export import systemffmpeg
+
+    cached = (systemffmpeg.system_ffmpeg, systemffmpeg._encoders,
+              systemffmpeg.constant_rate_flag, systemffmpeg.graph_file_flag)
+    real = systemffmpeg._asked
+    systemffmpeg._asked = lambda binary, question: ""
+    try:
+        yield
+    finally:
+        systemffmpeg._asked = real
+        for function in cached:
+            function.cache_clear()
 
 
 @pytest.fixture(autouse=True)

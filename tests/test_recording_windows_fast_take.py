@@ -189,7 +189,7 @@ class TestStarting:
         _found()
         ffmpeg = FakeFfmpeg()
 
-        with pytest.raises(RuntimeError, match="no system ffmpeg"):
+        with pytest.raises(RuntimeError, match="no ffmpeg with a working"):
             _recorder(ffmpeg).start(None, str(tmp_path / "r.mp4"))
         assert ffmpeg.launched == []
 

@@ -1,38 +1,61 @@
-"""The system ffmpeg, if there is one that can encode what the menu offers.
+"""snipux's ffmpeg, if there is one that can encode what the menu offers.
 
-snipux does not depend on ffmpeg and never requires it. It *uses* one if the
-system already has it, because the difference is large and visible: with it,
-"Export MP4" is real H.264 that plays in a browser, and GIF and trimmed WebM
-become possible at all. Without it everything still works, one codec down.
-Detected at runtime, verified by asking the binary what it can encode, and
-cached -- never assumed from its presence on PATH, since a minimal build may
-carry none of the encoders that matter.
+snipux works without ffmpeg. It *uses* one -- the one its download carries,
+else one on the system (`snipux.ffmpeg.find_binary`) -- because the
+difference is large and visible: with it, "Export MP4" is real H.264 that
+plays in a browser, and GIF and trimmed WebM become possible at all.
+Without it everything still works, one codec down. Detected at runtime,
+verified by asking the binary what it can encode, and cached -- never
+assumed from its presence, since a minimal build may carry none of the
+encoders that matter.
 """
 
 from __future__ import annotations
 
 import functools
 import re
-import shutil
 import subprocess
 
-_FFMPEG_NEEDS = ("libx264", "libvpx-vp9", "gif")
+from snipux import ffmpeg
+
+# Software H.264, best first. x264 is GPL, so the LGPL ffmpeg snipux's
+# downloads carry has only Cisco's OpenH264; a distribution's usually has
+# both.
+H264_ENCODERS = ("libx264", "libopenh264")
+_FFMPEG_NEEDS = ("libvpx-vp9", "gif")
 
 
 @functools.lru_cache(maxsize=None)
 def system_ffmpeg() -> str | None:
-    """Path to a system ffmpeg that can encode what the menu offers, or None.
+    """Path to an ffmpeg that can encode what the menu offers, or None.
 
     Probed once per process. `-encoders` is a ~100ms subprocess and the
     answer cannot change while snipux runs, so paying for it lazily on the
     first export or menu open costs nothing at startup.
     """
-    binary = shutil.which("ffmpeg")
+    binary = ffmpeg.find_binary()
     if binary is None:
         return None
     # A binary that will not answer is a binary we will not rely on.
-    listing = _asked(binary, "-encoders")
+    listing = _encoders(binary)
+    if _h264_in(listing) is None:
+        return None
     return binary if all(f" {name} " in listing for name in _FFMPEG_NEEDS) else None
+
+
+def h264_encoder(binary: str) -> str:
+    """The software H.264 encoder `binary` has, best first: x264 where it
+    cannot say, as every ffmpeg that is not an LGPL build has it."""
+    return _h264_in(_encoders(binary)) or H264_ENCODERS[0]
+
+
+def _h264_in(listing: str) -> str | None:
+    return next((name for name in H264_ENCODERS if f" {name} " in listing), None)
+
+
+@functools.lru_cache(maxsize=None)
+def _encoders(binary: str) -> str:
+    return _asked(binary, "-encoders")
 
 
 def _asked(binary: str, question: str) -> str:

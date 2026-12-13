@@ -96,6 +96,24 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: ./dist/snipux/snipux --list-backends
 
+      # The AppImage carries the pinned LGPL ffmpeg, with its licence and
+      # where its source is (packaging/fetch_ffmpeg.py); the .deb, cut from
+      # the same bundle, only recommends the distribution's.
+      - name: Check only the AppImage carries ffmpeg
+        run: |
+          set -euo pipefail
+          carried=build/AppDir/usr/bin/_internal/ffmpeg
+          "$carried/ffmpeg" -hide_banner -version >/dev/null
+          test -f "$carried/LICENSE.txt"
+          test -f "$carried/SOURCE.txt"
+          # grep without -q: one that stops reading early fails dpkg-deb
+          # with SIGPIPE, which pipefail would read as no match.
+          if dpkg-deb -c dist/*.deb | grep '/_internal/ffmpeg/' >/dev/null; then
+            echo "the .deb carries ffmpeg; it should only recommend it"
+            exit 1
+          fi
+          dpkg-deb -f dist/*.deb Recommends | grep -w ffmpeg
+
       - name: Attach them to the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -149,6 +167,21 @@ jobs:
           foreach ($exe in "dist/snipux.exe", "dist/snipux/snipux.exe") {
             $p = Start-Process $exe -ArgumentList "--list-backends" -Wait -PassThru -NoNewWindow
             if ($p.ExitCode -ne 0) { throw "$exe --list-backends exited $($p.ExitCode)" }
+          }
+
+      # Both carry the pinned LGPL ffmpeg, with its licence and where its
+      # source is (packaging/fetch_ffmpeg.py): the installer's in the onedir
+      # tree, the portable one in what its first run, just above, installed
+      # in %LOCALAPPDATA%\snipux.
+      - name: Check the exes carry ffmpeg
+        run: |
+          foreach ($dir in "dist/snipux/_internal/ffmpeg", "$env:LOCALAPPDATA/snipux/_internal/ffmpeg") {
+            foreach ($name in "ffmpeg.exe", "LICENSE.txt", "SOURCE.txt") {
+              if (-not (Test-Path "$dir/$name")) { throw "$dir/$name is missing" }
+            }
+            $said = & "$dir/ffmpeg.exe" -hide_banner -version
+            if ($LASTEXITCODE -ne 0) { throw "$dir/ffmpeg.exe exited $LASTEXITCODE" }
+            Write-Host $said[0]
           }
 
       # The installer is named with the version it was built at: the

@@ -30,6 +30,13 @@ Or, with no venv at all (this is what Tugboat does):
 uv run --no-project --with-requirements requirements.txt python -m pytest -q
 ```
 
+From a checkout, snipux records and exports with an `ffmpeg` on `PATH` if
+there is one, and without one if not. The Windows downloads and the
+AppImage carry their own (`packaging/fetch_ffmpeg.py`, found by
+`snipux.ffmpeg.find_binary()` ahead of `PATH`); building them downloads that
+pinned build, which is the one network fetch a build makes besides pip and
+appimagetool.
+
 Linux CI also needs Qt's system libraries: `libegl1 libgl1
 libxkbcommon-x11-0 libdbus-1-3 libpulse0 libgstreamer1.0-0
 libgstreamer-plugins-base1.0-0 libva2 libva-drm2` (see `.github/workflows/ci.yml`).

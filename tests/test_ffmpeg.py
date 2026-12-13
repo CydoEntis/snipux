@@ -77,3 +77,52 @@ def test_it_is_probed_once_per_process(probing):
     ffmpeg.probe()
 
     assert run.call_count == 2  # -devices and -encoders, once each
+
+
+class TestWhichFfmpeg:
+    """The one a download carries comes first, then the PATH's."""
+
+    @staticmethod
+    def _carried(bundle, name="ffmpeg.exe"):
+        folder = bundle / ffmpeg.BUNDLED_FOLDER
+        folder.mkdir(parents=True)
+        (folder / name).write_bytes(b"MZ")
+        return str(folder / name)
+
+    def test_the_bundles_own_comes_before_the_paths(self, tmp_path):
+        carried = self._carried(tmp_path)
+
+        assert ffmpeg.find_binary(lambda name: "/usr/bin/ffmpeg", str(tmp_path)) == carried
+
+    def test_the_linux_name_is_found_too(self, tmp_path):
+        carried = self._carried(tmp_path, "ffmpeg")
+
+        assert ffmpeg.find_binary(lambda name: None, str(tmp_path)) == carried
+
+    def test_a_bundle_without_one_falls_back_to_the_path(self, tmp_path):
+        (tmp_path / ffmpeg.BUNDLED_FOLDER).mkdir()
+
+        assert ffmpeg.find_binary(lambda name: "/usr/bin/ffmpeg", str(tmp_path)) == "/usr/bin/ffmpeg"
+
+    def test_neither_is_none(self, tmp_path):
+        assert ffmpeg.find_binary(lambda name: None, str(tmp_path)) is None
+
+    def test_a_copy_that_is_not_a_bundle_asks_the_path(self, monkeypatch):
+        monkeypatch.delattr(ffmpeg.sys, "_MEIPASS", raising=False)
+
+        assert ffmpeg.bundled_binary() is None
+        assert ffmpeg.find_binary(lambda name: "/usr/bin/ffmpeg") == "/usr/bin/ffmpeg"
+
+    def test_the_bundle_is_this_processs_own_by_default(self, monkeypatch, tmp_path):
+        carried = self._carried(tmp_path)
+        monkeypatch.setattr(ffmpeg.sys, "_MEIPASS", str(tmp_path), raising=False)
+
+        assert ffmpeg.find_binary(lambda name: None) == carried
+
+    def test_the_probe_asks_the_carried_one(self, probing, monkeypatch, tmp_path):
+        carried = self._carried(tmp_path)
+        monkeypatch.setattr(ffmpeg.sys, "_MEIPASS", str(tmp_path), raising=False)
+        _listings, run = probing
+
+        assert ffmpeg.probe().binary == carried
+        assert all(call.args[0][0] == carried for call in run.call_args_list)

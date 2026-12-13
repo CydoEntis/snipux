@@ -425,8 +425,8 @@ that moves mid-recording; there's no window-following in the API to build it on.
 |---|---|---|---|
 | Backend | GNOME Shell D-Bus | `gpu-screen-recorder` | Qt `QScreenCapture` |
 | Container | WebM — GNOME Shell picks it | MP4 | MP4 |
-| Audio | System sound or mic with system `ffmpeg` | System sound or mic directly | System sound or mic |
-| Pause | Yes, with system `ffmpeg` to join pieces | Not yet | Yes |
+| Audio | System sound or mic with `ffmpeg` | System sound or mic directly | System sound or mic |
+| Pause | Yes, with `ffmpeg` to join pieces | Not yet | Yes |
 | Frame rate | Up to 30fps | Configured frame rate | ~30fps ceiling |
 
 On GNOME the route is `org.gnome.Shell.Screencast`; on Hyprland and other
@@ -517,12 +517,21 @@ throwing them away.
 
 ### About ffmpeg
 
-Snipux does not depend on `ffmpeg`, does not bundle it, and never installs it.
-But if one is already on your `PATH`, the player uses it — because Qt's bundled
-FFmpeg is an LGPL build with no software x264, so it cannot encode H.264 in
-software at all.
+The Windows installer, the portable exe and the AppImage come with their own
+`ffmpeg`, so there is nothing to install: recording on the graphics card,
+pausing, a recording's sound and every export format work out of the box.
+The `.deb` asks apt for your distribution's `ffmpeg` (a recommended package,
+so apt installs it unless you tell it not to). Installed with `pip`, Snipux
+uses an `ffmpeg` on your `PATH` if there is one.
 
-**With a system ffmpeg**, all four export formats work. **Without one**, MP4 and
+The one it carries is an LGPL build, which leaves out x264, so its MP4s are
+written with OpenH264 instead. It sits in `_internal/ffmpeg/` beside the
+executable, with its licence and where its source is
+(`THIRD-PARTY-NOTICES.md`), and it is used ahead of any on your `PATH`: to
+use a build of your own, put it there in its place.
+
+Snipux still works without any: **with ffmpeg**, all four export formats
+work. **Without one**, MP4 and
 GIF still work, sound included, and take a little longer. On Windows the MP4 is H.264 all the same; on Linux it is MPEG-4
 Part 2, and the row says so. Only a trimmed WebM greys out, with its reason.
 
@@ -703,7 +712,8 @@ mystery.
 - **`python3-venv`** on Debian/Ubuntu if you use `packaging/install.sh`
 - **Ubuntu 22.04+** (Wayland or X11), **Arch/Omarchy with Hyprland**, or
   **Windows 10 2004+ / 11**
-- **`ffmpeg`** — genuinely optional, never installed. See
+- **`ffmpeg`** — included in the Windows downloads and the AppImage,
+  recommended by the `.deb`, optional with `pip`. See
   [About ffmpeg](#about-ffmpeg).
 - **`tesseract`** — genuinely optional, never installed. Hide sensitive on
   Linux uses it. See [About tesseract](#about-tesseract).

@@ -55,6 +55,37 @@ if find "$APPDIR/usr/bin" -type f \( \
     exit 1
 fi
 
+# The AppImage carries its own ffmpeg, an LGPL build pinned and checked
+# against its SHA-256 by fetch_ffmpeg.py, so pausing, a recording's sound and
+# every export work without one installed. Added here rather than through
+# the spec: the .deb is cut from the same bundle and only recommends the
+# distribution's ffmpeg. `_internal/ffmpeg/` is where
+# snipux.ffmpeg.bundled_binary() looks: the bundle's libraries, sys._MEIPASS.
+# Its own folder in build/, and the archive kept beside it, so a rebuild
+# does not download it again. Linked statically against glibc 2.28, below
+# the 22.04 floor this whole bundle is built for.
+case "$APPIMAGE_ARCH" in
+    x86_64) FFMPEG_TARGET="linux64" ;;
+    *)
+        echo "error: no pinned ffmpeg build for $APPIMAGE_ARCH." >&2
+        echo "Add one to packaging/fetch_ffmpeg.py before building." >&2
+        exit 1
+        ;;
+esac
+FFMPEG_FETCHED="$REPO_ROOT/build/ffmpeg-$FFMPEG_TARGET"
+python3 "$REPO_ROOT/packaging/fetch_ffmpeg.py" "$FFMPEG_TARGET" "$FFMPEG_FETCHED"
+if [ ! -d "$APPDIR/usr/bin/_internal" ]; then
+    echo "error: the bundle has no _internal/ folder for ffmpeg to go in." >&2
+    echo "PyInstaller's layout has changed; see snipux.ffmpeg.bundled_binary()." >&2
+    exit 1
+fi
+mkdir -p "$APPDIR/usr/bin/_internal/ffmpeg"
+cp -a "$FFMPEG_FETCHED/." "$APPDIR/usr/bin/_internal/ffmpeg/"
+"$APPDIR/usr/bin/_internal/ffmpeg/ffmpeg" -hide_banner -version >/dev/null || {
+    echo "error: the AppImage's ffmpeg does not run on this machine." >&2
+    exit 1
+}
+
 # AppRun is what the mounted image executes. `readlink -f` because $0 here is
 # the mount point AppRun was invoked through, and the bundle beside it has to
 # be found relative to the real path, not through whatever symlink chain the

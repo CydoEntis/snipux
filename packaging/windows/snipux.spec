@@ -54,7 +54,12 @@ _SNIPUX_DIR = _REPO_ROOT / "snipux"
 # and an asset that reaches one bundle but not the other fails on a user's
 # machine rather than at build time.
 sys.path.insert(0, str(_PACKAGING_DIR))
-from bundle_data import bundle_datas, without, without_qt_translations  # noqa: E402
+from bundle_data import (  # noqa: E402
+    bundle_datas,
+    ffmpeg_datas,
+    without,
+    without_qt_translations,
+)
 
 # build.ps1 writes this from setup_desktop.render_ico() before invoking
 # PyInstaller, the same vendored PNGs install_icons()/_write_icon() already
@@ -64,13 +69,20 @@ from bundle_data import bundle_datas, without, without_qt_translations  # noqa: 
 # executable, just with a generic icon.
 _icon_path = _REPO_ROOT / "build" / "snipux.ico"
 
+# The LGPL ffmpeg build.ps1 fetches (packaging/fetch_ffmpeg.py), so the
+# installer and the portable exe can record and export without one being
+# installed. Both builds carry it in _internal\ffmpeg\, where
+# snipux.ffmpeg.bundled_binary() looks; the portable exe's first run copies
+# it there with the rest of _internal.
+_ffmpeg_dir = _REPO_ROOT / "build" / "ffmpeg"
+
 block_cipher = None
 
 a = Analysis(
     [str(_SNIPUX_DIR / "__main__.py")],
     pathex=[str(_REPO_ROOT)],
     binaries=[],
-    datas=bundle_datas(_REPO_ROOT),
+    datas=bundle_datas(_REPO_ROOT) + ffmpeg_datas(_ffmpeg_dir),
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

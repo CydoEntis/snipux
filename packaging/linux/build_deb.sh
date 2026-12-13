@@ -101,6 +101,8 @@ done
 # aborts on launch" into "apt tells you what it is fetching".
 # Recommends: apt installs these too unless told not to, and snipux runs
 # without them -- text recognition and some recording features are greyed.
+# ffmpeg is recommended, never carried: unlike the AppImage, which brings its
+# own (build_appimage.sh), a .deb has a distribution to get it from.
 # Version: a nightly's `.dev` becomes `~dev`, which is how dpkg is told it
 # comes before the release of the same number (apt would otherwise refuse
 # to go from 1.17.0.dev20261213 to 1.17.0 as a downgrade). A stable
