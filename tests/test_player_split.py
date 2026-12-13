@@ -145,12 +145,14 @@ class TestTheDivider:
     def test_it_paints_as_a_line_and_a_grip(self, windows, tmp_path):
         window = _open(windows, tmp_path)
         divider = window.split.divider
+        # The grab is in device pixels, which a scaled screen makes more of.
         image = divider.grab().toImage()
-        middle = divider.rect().center()
+        middle = image.width() // 2
 
-        grip = image.pixelColor(middle.x(), middle.y() + 1)
-        ground = image.pixelColor(4, middle.y() + 1)
-        assert grip.lightness() > ground.lightness()
+        def lightest(x):
+            return max(image.pixelColor(x, y).lightness() for y in range(image.height()))
+
+        assert lightest(middle) > lightest(4)
 
 
 def test_junk_in_the_config_is_every_row():
