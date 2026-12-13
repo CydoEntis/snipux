@@ -7,6 +7,21 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **Instant replay.** Turn it on in Settings, under Recordings, and Snipux
+  keeps the last minutes of your screen -- 30 seconds up to an hour, 30
+  minutes unless you change it -- so you can save something after it
+  happened. Press the Save replay shortcut, or use Instant replay in the tray
+  menu. It can just save the whole of it, save and open it in the editor, or
+  ask each time how much to keep and whether to cut it to the window that was
+  in front. The saved replay is an ordinary recording in its own Replays
+  folder, with a card that offers Edit, Show in folder and Delete (which can
+  be undone for a few seconds). Settings shows how much disk space it will
+  use, and how many replays are in the folder. It is off until you turn it
+  on, the tray icon wears a red ring while it runs, and what it keeps is
+  deleted when you turn it off or quit. Old replays can be deleted
+  automatically after 7, 30 or 90 days -- only the ones Snipux saved, and
+  only if you switch that on. It needs a recent gpu-screen-recorder, or on
+  GNOME and Windows an ffmpeg installed on the system; Settings says which.
 - **Nightly builds, for those who want to try what is coming.** Settings →
   General → Updates now has Stable and Nightly. Stable is the default and
   nothing changes for it. Nightly also offers the build made from the
@@ -44,21 +59,6 @@ use it; the commit history has the detail.
 
 ### Added
 
-- **Instant replay.** Turn it on in Settings, under Recordings, and Snipux
-  keeps the last minutes of your screen -- 30 seconds up to an hour, 30
-  minutes unless you change it -- so you can save something after it
-  happened. Press the Save replay shortcut, or use Instant replay in the tray
-  menu. It can just save the whole of it, save and open it in the editor, or
-  ask each time how much to keep and whether to cut it to the window that was
-  in front. The saved replay is an ordinary recording in its own Replays
-  folder, with a card that offers Edit, Show in folder and Delete (which can
-  be undone for a few seconds). Settings shows how much disk space it will
-  use, and how many replays are in the folder. It is off until you turn it
-  on, the tray icon wears a red ring while it runs, and what it keeps is
-  deleted when you turn it off or quit. Old replays can be deleted
-  automatically after 7, 30 or 90 days -- only the ones Snipux saved, and
-  only if you switch that on. It needs a recent gpu-screen-recorder, or on
-  GNOME and Windows an ffmpeg installed on the system; Settings says which.
 - **Pen, pencil and marker.** The pen draws as a pen, a thin slightly rough
   pencil or a broad flat translucent marker, with an opacity slider; the bar's
   pen button shows which.
