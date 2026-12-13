@@ -21,3 +21,18 @@ def load_the_windows() -> None:
     import snipux.scrolling.joining  # noqa: F401
     import snipux.settings  # noqa: F401
     import snipux.tour  # noqa: F401
+
+
+def warm_the_player() -> None:
+    """Start Qt's media backend once while nobody is waiting on it.
+
+    The first media player a process makes loads the backend and asks the
+    system for its audio devices: most of a second here, longer on Windows,
+    and every recording the editor opens makes one. Made and thrown away
+    now, the editor's first player costs what every later one does.
+    """
+    from PySide6.QtMultimedia import QAudioOutput, QMediaPlayer
+
+    player = QMediaPlayer()
+    player.setAudioOutput(QAudioOutput(player))
+    player.deleteLater()

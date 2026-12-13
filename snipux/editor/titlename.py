@@ -1,17 +1,14 @@
-"""The title bar's file: a mark saying what kind it is, and its name, which
-can be typed over to rename it."""
+"""The title bar's file name, which can be typed over to rename it."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPen
-from PySide6.QtWidgets import QLineEdit, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QFontMetrics
+from PySide6.QtWidgets import QLineEdit
 
 from ..i18n import tr
 from ..winchrome import ui_font
 
-_IMAGE = "#b6e34d"
-_RECORDING = "#a78bfa"
 _MOST_W = 460
 _CSS = (
     "QLineEdit { background: transparent; border: 1px solid transparent;"
@@ -19,24 +16,6 @@ _CSS = (
     "QLineEdit:hover:!read-only { border-color: rgba(255, 255, 255, 0.12); }"
     "QLineEdit:focus:!read-only { border-color: #b6e34d; background: #0b0c0e; }"
 )
-
-
-class TypeMark(QWidget):
-    def __init__(self):
-        super().__init__()
-        self.recording = False
-        self.setFixedSize(14, 14)
-
-    def show_kind(self, recording: bool) -> None:
-        self.recording = recording
-        self.update()
-
-    def paintEvent(self, event) -> None:
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(QColor(_RECORDING if self.recording else _IMAGE), 2))
-        painter.drawRoundedRect(QRectF(1.5, 1.5, 11, 11), 3, 3)
-        painter.end()
 
 
 class NameEdit(QLineEdit):

@@ -23,7 +23,7 @@ from . import renaming
 from .files import FILE_FILTER, Page, Unopenable, open_page, same_file, saved_captures
 from .metrics import PAGE_MIN_W, SIDEBAR_W, WINDOW_MIN_H
 from .sidebar import Sidebar
-from .titlename import NameEdit, TypeMark
+from .titlename import NameEdit
 from ..i18n import ntr, tr
 
 _SIDE = "#131417"
@@ -78,14 +78,10 @@ class EditorWindow(WinWindow):
         self.sidebar_button = TitleBarButton("panel")
         self.sidebar_button.clicked.connect(self._toggle_sidebar)
         row.insertWidget(0, self.sidebar_button)
-        # In place of the app's mark and the plain title.
-        self.type_mark = TypeMark()
+        # After the app's mark, in place of the plain title.
         self.name_edit = NameEdit()
         self.name_edit.renamed.connect(self._rename_current)
-        at = row.indexOf(self.title_mark)
-        row.insertWidget(at, self.type_mark)
-        row.insertWidget(at + 1, self.name_edit)
-        self.title_mark.hide()
+        row.insertWidget(row.indexOf(self.title_mark) + 1, self.name_edit)
         self.title_label.hide()
         self.title_detail.setFont(ui_font(12, 400))
 
@@ -278,8 +274,6 @@ class EditorWindow(WinWindow):
         title = page.windowTitle() if page is not None else "Snipux"
         self.set_title(title)
         self.set_detail(page.title_detail.text() if page is not None else "")
-        self.type_mark.setVisible(page is not None)
-        self.type_mark.show_kind(isinstance(page, PlayerWindow))
         self.name_edit.show_name(
             title, renamable=page is not None and renaming.can_rename(page)
         )

@@ -54,6 +54,12 @@ use it; the commit history has the detail.
   becomes MIT two years after its release. 1.16.0 and every earlier version
   stay MIT.
 
+### Fixed
+
+- The editor opens a recording straight away the first time, instead of
+  pausing while the video player starts up.
+- The editor's title bar shows the Snipux logo again.
+
 ## 1.16.0 — 2026-12-12
 
 ### Changed
