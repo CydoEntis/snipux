@@ -68,7 +68,7 @@ def _buffer(tmp_path, monkeypatch, *, dies=False):
 class TestTheCommand:
     def _command(self, **settings):
         return GsrReplayBuffer(which=lambda n: None).command(
-            "gsr", ReplaySettings(**settings), _TARGET, Path("/buffer")
+            ["gsr"], ReplaySettings(**settings), _TARGET, Path("/buffer")
         )
 
     def test_replay_mode_on_disk_in_the_buffer_folder(self):
@@ -162,7 +162,7 @@ class TestANormalRecordingIsUnchanged:
         backend = GpuScreenRecorderBackend(which=lambda n: "/usr/bin/gsr")
         backend.set_options(RecordingOptions())
 
-        command = backend._command("gsr", QRectF(0, 0, 100, 100), "/out.mp4")
+        command = backend._command(["gsr"], QRectF(0, 0, 100, 100), "/out.mp4")
 
         assert "-s" not in command and "-bm" not in command and "-r" not in command
 
