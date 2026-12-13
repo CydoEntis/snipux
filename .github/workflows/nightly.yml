@@ -11,7 +11,7 @@ name: nightly
 
 on:
   schedule:
-    - cron: "0 3 * * *"      # 03:00 UTC
+    - cron: "17 3 * * *"     # 03:17 UTC: GitHub drops many jobs set on the hour
   workflow_dispatch:
 
 permissions:
