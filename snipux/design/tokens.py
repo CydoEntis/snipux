@@ -646,6 +646,9 @@ RECORD_SHORTCUT_DEFAULT = "Control+Alt+R"
 HISTORY_SHORTCUT_DEFAULT = "Control+Alt+H"
 # Copying text off the screen, and measuring it.
 TEXT_SHORTCUT_DEFAULT = "Control+Alt+C"
+# Drawing on the live screen, which is wanted mid-call, with no time to open
+# the tray. D for draw.
+DRAW_SHORTCUT_DEFAULT = "Control+Alt+D"
 
 # Delay: the trigger's label when nothing is set, which is also the stored
 # value. It was "No delay" on the trigger and "Off" in `DELAYS`, so the

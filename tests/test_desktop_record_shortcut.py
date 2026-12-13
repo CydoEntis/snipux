@@ -279,6 +279,7 @@ class TestRunSetupWithARecordShortcut:
     def _no_other_shortcut(self, tmp_path):
         setup_desktop.save_history_shortcut(None, tmp_path / "config")
         setup_desktop.save_text_shortcut(None, tmp_path / "config")
+        setup_desktop.save_draw_shortcut(None, tmp_path / "config")
 
     @pytest.fixture
     def bound(self, monkeypatch):

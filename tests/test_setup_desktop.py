@@ -342,6 +342,7 @@ class TestRunSetupWithAShortcut:
             ("record", "Control+Alt+R"),
             ("history", "Control+Alt+H"),
             ("text", "Control+Alt+C"),
+            ("draw", "Control+Alt+D"),
         ]
         assert setup_desktop.load_shortcut(tmp_path / "config") == "Super+Shift+X"
 

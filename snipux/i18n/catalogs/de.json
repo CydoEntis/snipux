@@ -23,6 +23,7 @@
  "{shortcut} a recording": "{shortcut} startet eine Aufnahme",
  "{shortcut} shows your recents": "{shortcut} zeigt den Verlauf",
  "{shortcut} copies text": "{shortcut} kopiert Text",
+ "{shortcut} draws on the screen": "{shortcut} zeichnet auf dem Bildschirm",
  "Snipux can't start: it could not listen at {place}.": "Snipux kann nicht starten: Es konnte nicht an {place} lauschen.",
  "Check that {folder} exists, can be written to, and has a short path: a socket's full path must fit in 107 bytes. Snipux uses $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not.": "Prüfen Sie, ob {folder} existiert, beschreibbar ist und einen kurzen Pfad hat: Der vollständige Pfad eines Sockets muss in 107 Bytes passen. Snipux nutzt dafür $TMPDIR, wenn es gesetzt ist, sonst $XDG_RUNTIME_DIR.",
  "Copied to clipboard": "In die Zwischenablage kopiert",

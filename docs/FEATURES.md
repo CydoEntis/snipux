@@ -139,7 +139,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
       nothing held; the clash check says what already has it
 - [x] `done` Record shortcut (Ctrl+Alt+R): the overlay opened on Record; rebindable, or off
 - [x] `done` Recents shortcut (Ctrl+Alt+H): opens it and puts it away; rebindable, or off
-- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), measuring, recording steps and drawing on the screen (none by default)
+- [x] `dev` Shortcuts for copying text (Ctrl+Alt+C), drawing on the screen (Ctrl+Alt+D), measuring and recording steps (none by default)
 - [x] `dev` Accent colour: one of several, or the desktop's own
 - [x] `dev` Settings in six sections, with search and every change applied at once
 - [x] `dev` Seven languages: English, Spanish, Brazilian Portuguese, German, French,

@@ -209,7 +209,11 @@ rather than taking a key the user gave to snipping. An empty string (or
 `null`, or `off` or `none` written by hand) is the user turning it off, and is
 written rather than removed so that it stays off. `load_record_shortcut()`
 returns `None` for off. `history_shortcut` is the same for the recents:
-`Control+Alt+H`, unless either of the others holds it.
+`Control+Alt+H`, unless either of the others holds it. `text_shortcut` is the
+same again, `Control+Alt+C` unless one of those three holds it, and so is
+`draw_shortcut`: `Control+Alt+D`, unless any other Snipux shortcut holds it.
+`draw_shortcut` once had no default: a config.json without it now
+gets one, and one where it was turned off keeps it off.
 
 `snipux --remove` deletes `config.json`, `recents.json`, the watermark copy and
 both logs, then the folder if nothing else is in it. `hide-list.txt` stays (the
@@ -229,7 +233,7 @@ for the default, `Replays` in the recordings folder. `replay_after` is
 `true`; `replay_cleanup_days` is 7, 30 (the default) or 90. `saved_replays`
 maps each replay Snipux saved, by full path, to the day it was saved
 (`YYYY-MM-DD`). `replay_shortcut` is the Save replay shortcut, empty (off)
-by default, like the other tool shortcuts.
+by default, like `measure_shortcut` and `steps_shortcut`.
 
 ### Rules
 

@@ -56,6 +56,10 @@ use it; the commit history has the detail.
 - **Recents' clothesline scrolls smoothly** with a touchpad or a mouse
   wheel, following your fingers instead of jumping a whole snip at a time,
   and settles on a snip when you stop. It gives a little at either end.
+- **Ctrl+Alt+D draws on the screen** straight away, without opening the
+  tray first. If you already gave that key to another Snipux shortcut, or
+  turned the Draw on screen shortcut off, nothing changes. Change it or turn
+  it off in Settings → Shortcuts.
 
 ### Fixed
 

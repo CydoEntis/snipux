@@ -131,9 +131,21 @@ def _optional_jobs() -> list[str]:
         jobs.append(tr(
             "{shortcut} shows your recents", shortcut=setup_desktop.human_shortcut(history)
         ))
+    return jobs + _tool_jobs()
+
+
+def _tool_jobs() -> list[str]:
+    """What each tool shortcut that has a default, and works, does."""
+    problems = _tool_problems()
     text = setup_desktop.load_text_shortcut()
-    if text is not None and _tool_problems()[setup_desktop.TEXT.label] is None:
+    draw = setup_desktop.load_draw_shortcut()
+    jobs = []
+    if text is not None and problems[setup_desktop.TEXT.label] is None:
         jobs.append(tr("{shortcut} copies text", shortcut=setup_desktop.human_shortcut(text)))
+    if draw is not None and problems[setup_desktop.DRAW.label] is None:
+        jobs.append(tr(
+            "{shortcut} draws on the screen", shortcut=setup_desktop.human_shortcut(draw)
+        ))
     return jobs
 
 
