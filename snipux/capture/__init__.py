@@ -14,6 +14,7 @@ from .frame import Frame
 from .geometry import (
     GeometryProvider,
     HyprlandWindowGeometryProvider,
+    KWinWindowGeometryProvider,
     UnsupportedGeometryProvider,
     WindowsWindowGeometryProvider,
     X11WindowGeometryProvider,
@@ -34,6 +35,7 @@ __all__ = [
     "Frame",
     "GeometryProvider",
     "HyprlandWindowGeometryProvider",
+    "KWinWindowGeometryProvider",
     "UnsupportedGeometryProvider",
     "UnsupportedPlatformBackend",
     "WindowsWindowGeometryProvider",
