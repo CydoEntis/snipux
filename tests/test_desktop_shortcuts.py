@@ -493,4 +493,5 @@ class TestHyprlandShortcut:
             (Path("/opt/snipux"), "Control+Alt+R", tmp_path / "hypr", "record"),
             (Path("/opt/snipux"), "Control+Alt+H", tmp_path / "hypr", "history"),
             (Path("/opt/snipux"), "Control+Alt+C", tmp_path / "hypr", "text"),
+            (Path("/opt/snipux"), "Control+Alt+D", tmp_path / "hypr", "draw"),
         ]

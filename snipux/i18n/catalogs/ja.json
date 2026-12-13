@@ -23,6 +23,7 @@
  "{shortcut} a recording": "{shortcut} で録画",
  "{shortcut} shows your recents": "{shortcut} で最近の項目を表示",
  "{shortcut} copies text": "{shortcut} でテキストをコピー",
+ "{shortcut} draws on the screen": "{shortcut} で画面に描画",
  "Snipux can't start: it could not listen at {place}.": "Snipux を起動できません: {place} で待ち受けできませんでした。",
  "Check that {folder} exists, can be written to, and has a short path: a socket's full path must fit in 107 bytes. Snipux uses $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not.": "{folder} が存在し、書き込み可能で、パスが短いことを確認してください。ソケットのフル パスは 107 バイト以内である必要があります。Snipux は $TMPDIR が設定されていればそれを、設定されていなければ $XDG_RUNTIME_DIR を使います。",
  "Copied to clipboard": "クリップボードにコピーしました",

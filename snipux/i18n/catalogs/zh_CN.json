@@ -23,6 +23,7 @@
  "{shortcut} a recording": "{shortcut} 录屏",
  "{shortcut} shows your recents": "{shortcut} 显示最近项目",
  "{shortcut} copies text": "{shortcut} 复制文字",
+ "{shortcut} draws on the screen": "{shortcut} 在屏幕上绘图",
  "Snipux can't start: it could not listen at {place}.": "Snipux 无法启动：无法在 {place} 监听。",
  "Check that {folder} exists, can be written to, and has a short path: a socket's full path must fit in 107 bytes. Snipux uses $TMPDIR for this when it is set, and $XDG_RUNTIME_DIR when not.": "请检查 {folder} 是否存在、可写入且路径较短：套接字的完整路径不能超过 107 字节。如果设置了 $TMPDIR，Snipux 会使用它，否则使用 $XDG_RUNTIME_DIR。",
  "Copied to clipboard": "已复制到剪贴板",
