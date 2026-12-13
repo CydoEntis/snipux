@@ -64,6 +64,15 @@ use it; the commit history has the detail.
   fitting as you resize the window. The zoom box shows the real size (100% is
   one pixel for one pixel) and has a Fit button. Click the percentage to see
   it at 100% and click it again to fit it, or press Ctrl+1 and Ctrl+0.
+- **Recents' clothesline scrolls smoothly** with a touchpad or a mouse
+  wheel, following your fingers instead of jumping a whole snip at a time,
+  and settles on a snip when you stop. It gives a little at either end.
+
+### Fixed
+
+- The editor opens a recording straight away the first time, instead of
+  pausing while the video player starts up.
+- The editor's title bar shows the Snipux logo again.
 
 ## 1.16.0 — 2026-12-12
 
