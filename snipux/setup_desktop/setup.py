@@ -19,8 +19,8 @@ from typing import Callable
 
 from .. import log
 from ..config import is_shortcut_off, load_shortcut, load_tray_toggles
-from . import xdg
-from .actions import HISTORY, RECORD, TOOLS, ShortcutAction, load_action_shortcut
+from . import kde, xdg
+from .actions import ACTIONS, HISTORY, RECORD, TOOLS, ShortcutAction, load_action_shortcut
 from .autostart import render_autostart_entry
 from .editorentries import write_editor_entries
 from .entries import render_desktop_entry, write_entry
@@ -103,6 +103,8 @@ def _write_entries(
     autostart_dir = autostart_dir or xdg.autostart_dir()
     write_entry(applications_dir, render_desktop_entry(exec_path), exec_path, "desktop")
     write_editor_entries(applications_dir, exec_path)
+    if kde.is_kde_session():
+        kde.screenshot_entry.write(applications_dir)
     if load_tray_toggles(config_dir)["startup"]:
         write_entry(autostart_dir, render_autostart_entry(exec_path), exec_path, "autostart")
     else:
@@ -153,3 +155,20 @@ def _said(report: str) -> str:
     else:
         log.note(report)
     return report
+
+
+def catch_up_kde() -> None:
+    """What an upgrade from a Snipux that knew nothing of Plasma is missing
+    there: KWin's screenshot entry, and each shortcut that is on but not
+    bound -- which on Plasma was all of them. One that is bound is left as
+    it is; one the user turned off stays off."""
+    if not kde.is_kde_session():
+        return
+    kde.screenshot_entry.write()
+    exec_path = find_console_script()
+    if exec_path is None:
+        return
+    for action in ACTIONS:
+        wanted = load_action_shortcut(action)
+        if wanted is not None and not linux_shortcut_is_set(action):
+            _said(bind_linux_shortcut(exec_path, wanted, action=action))

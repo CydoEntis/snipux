@@ -1460,5 +1460,7 @@
  "This computer is deactivated. Its place on your key is free.": "このコンピューターを無効化しました。キーの枠が 1 つ空きました。",
  "Snipux Pro is active on this computer. Thank you!": "このコンピューターで Snipux Pro が有効になりました。ありがとうございます！",
  "Activated, but Snipux could not save the key.": "有効化しましたが、Snipux はキーを保存できませんでした。",
- "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "有効化すると、キーとこのコンピューターの名前が Lemon Squeezy に送られます。キーの再確認は最大でも 30 日に 1 回です。それ以外は何も送りません。"
+ "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "有効化すると、キーとこのコンピューターの名前が Lemon Squeezy に送られます。キーの再確認は最大でも 30 日に 1 回です。それ以外は何も送りません。",
+ "could not write the KDE {shortcut} to {path}: {problem}": "KDE の{shortcut}を {path} に書き込めませんでした: {problem}",
+ "{owner}'s “{action}”": "{owner} の「{action}」"
 }

@@ -1460,5 +1460,7 @@
  "This computer is deactivated. Its place on your key is free.": "这台电脑已停用，你的密钥空出了一个名额。",
  "Snipux Pro is active on this computer. Thank you!": "Snipux Pro 已在这台电脑上激活。谢谢！",
  "Activated, but Snipux could not save the key.": "已激活，但 Snipux 无法保存该密钥。",
- "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "激活时会将你的密钥和这台电脑的名称发送给 Lemon Squeezy，之后最多每 30 天验证一次密钥。不会发送其他任何内容。"
+ "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "激活时会将你的密钥和这台电脑的名称发送给 Lemon Squeezy，之后最多每 30 天验证一次密钥。不会发送其他任何内容。",
+ "could not write the KDE {shortcut} to {path}: {problem}": "无法将 KDE {shortcut}写入 {path}：{problem}",
+ "{owner}'s “{action}”": "{owner} 的“{action}”"
 }

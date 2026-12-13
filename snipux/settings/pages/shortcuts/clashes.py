@@ -1,7 +1,8 @@
 """Whether a combination is already somebody else's.
 
 Snipux's own shortcuts come first, then whatever this desktop can be asked:
-Hyprland's live bindings and its config, GNOME's settings, or on Windows
+Hyprland's live bindings and its config, GNOME's settings, KDE's shortcut
+service, or on Windows
 whether it will let the combination be registered. Only Windows' answer, and
 one key doing two jobs, stop a shortcut being saved; the rest is a warning.
 """
@@ -19,6 +20,7 @@ WARN = "warn"
 UNSET = "unset"
 
 HYPRLAND = "Hyprland"
+KDE = "KDE Plasma"
 GNOME = "GNOME"
 WINDOWS = "Windows"
 
@@ -42,7 +44,9 @@ class Status:
 def desktop() -> str:
     if HotkeyEventFilter.is_available():
         return WINDOWS
-    return HYPRLAND if setup_desktop.is_hyprland_session() else GNOME
+    if setup_desktop.is_hyprland_session():
+        return HYPRLAND
+    return KDE if setup_desktop.is_kde_session() else GNOME
 
 
 def _comparable(shortcut: str) -> tuple[frozenset[str], str]:
@@ -102,6 +106,8 @@ class Checker:
         if self.desktop == GNOME:
             found = setup_desktop.find_shortcut_conflicts_named(shortcut)
             return found[0][1] if found else None
+        if self.desktop == KDE:
+            return setup_desktop.find_kde_conflict(shortcut)
         wanted = _comparable(shortcut)
         for keys, what in self._live:
             if keys == wanted:

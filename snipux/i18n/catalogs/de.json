@@ -1479,5 +1479,7 @@
  "This computer is deactivated. Its place on your key is free.": "Dieser Computer ist deaktiviert. Sein Platz auf Ihrem Schlüssel ist frei.",
  "Snipux Pro is active on this computer. Thank you!": "Snipux Pro ist auf diesem Computer aktiv. Danke!",
  "Activated, but Snipux could not save the key.": "Aktiviert, aber Snipux konnte den Schlüssel nicht speichern.",
- "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "Beim Aktivieren erhält Lemon Squeezy Ihren Schlüssel und den Namen dieses Computers; danach wird der Schlüssel höchstens alle 30 Tage erneut geprüft. Sonst wird nichts gesendet."
+ "Activating sends Lemon Squeezy your key and this computer's name, and the key is checked again at most once every 30 days. Nothing else is sent.": "Beim Aktivieren erhält Lemon Squeezy Ihren Schlüssel und den Namen dieses Computers; danach wird der Schlüssel höchstens alle 30 Tage erneut geprüft. Sonst wird nichts gesendet.",
+ "could not write the KDE {shortcut} to {path}: {problem}": "das KDE-{shortcut} konnte nicht in {path} geschrieben werden: {problem}",
+ "{owner}'s “{action}”": "„{action}“ von {owner}"
 }
