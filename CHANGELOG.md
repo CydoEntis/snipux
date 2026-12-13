@@ -5,6 +5,8 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+## 1.17.0 — 2026-12-13
+
 ### Added
 
 - **Instant replay.** Turn it on in Settings, under Recordings, and Snipux
