@@ -528,6 +528,59 @@ Shell finalises before `StopScreencast()` returns.
 
 ## Still unwatched
 
+### Unwatched on a real KDE desktop
+
+KDE Plasma support (docs/design/kde.md) is tested only with a faked
+session bus and faked processes. Nothing has run on a real Plasma screen.
+Watch these on Bazzite (KWin 6.8) first, in this order. Each one names what
+to look for.
+
+1. **A snip.** `snipux --list-backends` should list `kwin-screenshot` first
+   and available. Snip on a single screen, then on a 100% screen beside a
+   150% one. Check:
+   - the frozen frame lines up with the desktop;
+   - a cut from the 150% screen is sharp;
+   - colours are right (KWin 6.8 sends RGBX8888).
+
+   On Plasma 6.0-6.7, delete `~/.local/share/applications/snipux-kwin-screenshot.desktop`
+   and snip. KWin should refuse once, Snipux should write the entry back,
+   and the second request should go through. If not, the log should name
+   the refusal and the portal should take the snip.
+2. **The shortcuts.** After the first launch, `~/.local/share/applications/snipux-shortcuts.desktop`
+   should exist, and System Settings → Shortcuts should list Snipux with
+   Snip, Record, Recents and Copy text. Ctrl+Alt+S should snip. Change it in
+   Snipux's Settings and check that the new keys work without logging out;
+   this depends on `setShortcutKeys`. Pick a key Spectacle holds and check
+   that Settings names it.
+3. **Window mode and Active window.** Hover windows and check:
+   - the outline fits each window's frame, including on a scaled screen;
+   - minimised windows and those on other desktops are skipped;
+   - Snipux's own windows are skipped.
+
+   The script runs through `org.kde.kwin.Scripting`. `journalctl --user -f`
+   shows KWin's complaints if `callDBus` or the `frameGeometry` read fails.
+4. **Recording with the Flatpak gpu-screen-recorder.**
+   - Region: polkit may ask for a password. The result should be playable,
+     and Stop should finalise it: SIGINT goes to the recorder inside the
+     sandbox, not to bubblewrap.
+   - Pause and resume.
+   - Full screen: KDE should ask which screen once, then not again.
+   - Instant replay: save one.
+   - Sound: System, Mic, both.
+5. **A pin and the result card.**
+   - The pin should land where it was cut and stay above other windows.
+   - The card should sit in its corner and not take the keyboard.
+   - Both go through a KWin script setting `frameGeometry` and `keepAbove`.
+     Assigning a plain object to `frameGeometry` is unverified on KWin 6.8,
+     whose type is `KWin::RectF`.
+6. **Plasma on X11.** Snip, window mode, the shortcuts (the same desktop
+   entry) and recording should all behave as they did before this work.
+7. **Not built yet:**
+   - Scrolling screenshots and clicks in recordings on Plasma Wayland. Both
+     need the bar and the frame placed through KWin, as the pin is.
+   - Greying Record beforehand when no recorder is installed. Today the
+     reason is said when the recording starts.
+
 **Instant replay (feat/instant-replay).** Built and tested only against
 fakes; not one replay has been recorded on a real screen. To watch:
 a recent gpu-screen-recorder with `-replay-storage disk` and `-r 3600` (older
