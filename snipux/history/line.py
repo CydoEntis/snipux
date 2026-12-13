@@ -23,14 +23,15 @@ from .metrics import (
 from .rail import Rail
 from .rope import paint_rope
 from .sway import Sway
+from .wheeling import Wheeling
 
 # Degrees. Much more and a wide card's corners swing out of its widget.
 _PUT_UP, _PULLED = 1.2, 0.8
-_NOTCH = 120        # one click of a wheel, in eighths of a degree
 
 
 class Line(Rail):
-    """Cards along a rope, moved along a whole card at a time."""
+    """Cards along a rope. A wheel or touchpad moves it as it turns; it
+    always comes to rest with a card at the left."""
 
     SCRIM_ALPHA = SCRIM_ALPHA
 
@@ -38,13 +39,14 @@ class Line(Rail):
         super().__init__(context, parent)
         # Which card is at the left.
         self.first = 0
-        self._turned = 0
         self._sway = Sway(self)
         self._sway.swung.connect(self._swing)
         self._dropping = Dropping(self)
         self._dropping.moved.connect(self._arrange)
         self._glide = Glide(self)
         self._glide.moved.connect(self._arrange)
+        self._wheeling = Wheeling(self)
+        self._wheeling.settled.connect(self.scroll_to)
         self._falling = Falling(self)
         self.left_arrow = round_button("left", tr("Earlier"), self)
         self.left_arrow.clicked.connect(self._on_left)
@@ -82,17 +84,23 @@ class Line(Rail):
 
     def scroll_to(self, first: int, *, glide: bool = True) -> None:
         """So that card `first` is at the left, or as near as the end allows."""
-        was = self.first
-        self.first = max(0, min(first, self._last_first()))
-        there = self.first * metrics_for(self.size()).step
+        self._wheeling.stop()
+        first = max(0, min(first, self._last_first()))
+        there = first * metrics_for(self.size()).step
         if glide and self.isVisible():
             self._glide.to(there)
         else:
             self._glide.jump(there)
-        if self.first != was and self.isVisible():
-            self._sway.start(-_PULLED if self.first > was else _PULLED)
-        self._place_arrows()
+        self._come_to(first)
         self.scrolled.emit()
+
+    def _come_to(self, first: int) -> None:
+        """Card `first` at the left, or nearest it, as far as the counts and
+        the arrows go."""
+        if first != self.first and self.isVisible():
+            self._sway.start(-_PULLED if first > self.first else _PULLED)
+        self.first = first
+        self._place_arrows()
 
     def _reveal(self, card: HungCard) -> None:
         place = self.cards.index(card)
@@ -140,13 +148,13 @@ class Line(Rail):
     # -- events ------------------------------------------------------------
 
     def wheelEvent(self, event: QWheelEvent) -> None:
-        turned = event.angleDelta()
-        # Added up, so that a touchpad's small steps move it a card per notch.
-        self._turned += turned.y() or turned.x()
-        cards = int(self._turned / _NOTCH)
-        if cards:
-            self._turned -= cards * _NOTCH
-            self.scroll_to(self.first - cards)
+        step = metrics_for(self.size()).step
+        aim = self._wheeling.turn(event, self._glide.at, step, self._last_first() * step)
+        self._glide.follow(aim)
+        nearest = max(0, min(round(aim / step), self._last_first()))
+        if nearest != self.first:
+            self._come_to(nearest)
+            self.scrolled.emit()
         event.accept()
 
     def showEvent(self, event) -> None:

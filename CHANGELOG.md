@@ -53,6 +53,9 @@ use it; the commit history has the detail.
   but selling it or making a product that competes with it. Each version
   becomes MIT two years after its release. 1.16.0 and every earlier version
   stay MIT.
+- **Recents' clothesline scrolls smoothly** with a touchpad or a mouse
+  wheel, following your fingers instead of jumping a whole snip at a time,
+  and settles on a snip when you stop. It gives a little at either end.
 
 ## 1.16.0 — 2026-12-12
 
