@@ -132,8 +132,9 @@ class TestOpenedWhenAsked:
 
     def test_settings_opens_it(self, controller):
         controller.open_settings()
-        button = controller.settings.dialog.sidebar.tour_button
-        assert not button.isHidden()
+        row = controller.settings.dialog.pages["help"].tour_row
+        assert not row.isHidden()
+        button = row.control
 
         button.click()
 

@@ -54,8 +54,8 @@ def tour_pages(shortcuts: Mapping[str, str | None]) -> list[Page]:
         Page(
             "check", tr("You're set"),
             tr(
-                "Snipux waits in the tray until you need it. "
-                "See this tour again from the tray menu or Settings."
+                "Snipux waits in the tray until you need it. Settings, under "
+                "Help, has a short lesson on everything else, and this tour again."
             ),
         ),
     ]

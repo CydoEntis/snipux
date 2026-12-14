@@ -50,9 +50,9 @@ def _stored(window) -> dict:
 
 
 class TestPages:
-    def test_the_six_are_in_order(self, window):
+    def test_the_seven_are_in_order(self, window):
         assert list(window.sidebar.buttons) == [
-            "general", "shortcuts", "screenshots", "recording", "markup", "privacy",
+            "general", "shortcuts", "screenshots", "recording", "markup", "privacy", "help",
         ]
 
     def test_opens_on_general(self, window):
@@ -245,21 +245,44 @@ def test_no_text_in_the_window_names_a_ticket(window):
     assert [text for text in texts if re.search(r"\b[A-Z]{2,6}-\d+\b", text)] == []
 
 
-class TestFooter:
-    def test_report_and_tour_are_offered_only_with_someone_to_tell(self, tmp_path):
+class TestHelpRows:
+    def test_each_is_offered_only_with_someone_to_tell(self, tmp_path):
         bare = SettingsWindow(config_dir=tmp_path)
         asked = []
         wired = SettingsWindow(
             config_dir=tmp_path,
             on_report_problem=lambda: asked.append("report"),
             on_show_tour=lambda: asked.append("tour"),
+            on_check_updates=lambda: asked.append("update"),
         )
+        for window in (bare, wired):
+            window.show_page("help")
 
-        wired.sidebar.report_button.click()
-        wired.sidebar.tour_button.click()
+        for row in ("feedback_row", "tour_row", "update_row"):
+            getattr(wired.pages["help"], row).control.click()
 
-        assert bare.sidebar.report_button.isHidden() and bare.sidebar.tour_button.isHidden()
-        assert asked == ["report", "tour"]
+        for row in ("feedback_row", "tour_row", "update_row"):
+            assert getattr(bare.pages["help"], row).isHidden()
+        assert asked == ["report", "tour", "update"]
+
+    def test_a_lesson_opens_in_the_tour_window(self, tmp_path):
+        from snipux.lessons import LESSONS
+
+        window = SettingsWindow(config_dir=tmp_path)
+        page = window.pages["help"]
+
+        page.lesson_buttons[LESSONS[0].identifier].click()
+
+        assert page.lesson_window.windowTitle() == LESSONS[0].title
+        assert len(page.lesson_window.pages) == len(LESSONS[0].pages())
+        page.lesson_window.close()
+
+    def test_every_lesson_has_pages_with_words(self):
+        from snipux.lessons import LESSONS
+
+        for lesson in LESSONS:
+            pages = lesson.pages()
+            assert pages and all(p.title and p.text and p.icon for p in pages)
 
 
 class TestWhatTheAppDoesAboutIt:
@@ -290,11 +313,3 @@ class TestWhatTheAppDoesAboutIt:
 
     def test_anything_else_touches_neither(self):
         assert self._asked("filename_pattern") == []
-
-
-def test_the_sidebar_offers_a_check_for_updates(tmp_path):
-    asked = []
-    window = SettingsWindow(config_dir=tmp_path, on_check_updates=lambda: asked.append(1))
-    window.sidebar.update_button.click()
-    assert asked == [1]
-    assert SettingsWindow(config_dir=tmp_path).sidebar.update_button.isHidden()

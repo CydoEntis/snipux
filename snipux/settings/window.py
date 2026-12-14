@@ -59,9 +59,6 @@ class SettingsWindow(WinWindow):
         self._kinds = shown_pages()
         self.sidebar = Sidebar(
             [(page.identifier, page.name, page.icon) for page in self._kinds],
-            can_report=on_report_problem is not None,
-            can_tour=on_show_tour is not None,
-            can_update=on_check_updates is not None,
         )
         # `WinWindow` gives the body an unscoped "transparent", which beats
         # the window's sheet for every widget under it.
@@ -103,12 +100,17 @@ class SettingsWindow(WinWindow):
         self.sidebar.page_chosen.connect(self.show_page)
         self.sidebar.search_changed.connect(self._search)
         self.sidebar.search_submitted.connect(self.results.open_first)
-        if on_report_problem is not None:
-            self.sidebar.report_requested.connect(on_report_problem)
-        if on_show_tour is not None:
-            self.sidebar.tour_requested.connect(on_show_tour)
-        if on_check_updates is not None:
-            self.sidebar.update_requested.connect(on_check_updates)
+        help_page = self.pages["help"]
+        # A row with nobody to hand its click to is hidden, not shown doing
+        # nothing.
+        for row, signal, callback in (
+            (help_page.tour_row, help_page.tour_requested, on_show_tour),
+            (help_page.update_row, help_page.update_requested, on_check_updates),
+            (help_page.feedback_row, help_page.report_requested, on_report_problem),
+        ):
+            row.setVisible(callback is not None)
+            if callback is not None:
+                signal.connect(callback)
 
     def show_page(self, identifier: str) -> None:
         """Open a page from its top, leaving any search."""

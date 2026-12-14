@@ -70,14 +70,8 @@ class Sidebar(QWidget):
     page_chosen = Signal(str)
     search_changed = Signal(str)
     search_submitted = Signal()
-    report_requested = Signal()
-    tour_requested = Signal()
-    update_requested = Signal()
 
-    def __init__(
-        self, pages: Sequence[tuple[str, str, str]], *,
-        can_report: bool, can_tour: bool, can_update: bool = False,
-    ):
+    def __init__(self, pages: Sequence[tuple[str, str, str]]):
         super().__init__()
         self.search = SearchBox()
         self.search.textChanged.connect(self.search_changed)
@@ -97,7 +91,7 @@ class Sidebar(QWidget):
         footer = QVBoxLayout()
         footer.setContentsMargins(6, 0, 6, 0)
         footer.setSpacing(2)
-        self._add_footer(footer, can_report, can_tour, can_update)
+        self._add_footer(footer)
         column.addLayout(footer)
         # The design's width, unless a page's name needs more, as a longer
         # language's can.
@@ -112,24 +106,7 @@ class Sidebar(QWidget):
             self.buttons[identifier] = row
             column.addWidget(row)
 
-    def _add_footer(
-        self, column: QVBoxLayout, can_report: bool, can_tour: bool, can_update: bool
-    ) -> None:
-        """The three things you can do, then which version this is. A link
-        is hidden with nobody to hand its click to, rather than shown doing
-        nothing."""
-        links = (
-            ("tour_button", tr("How to use Snipux"), self.tour_requested, can_tour),
-            ("update_button", tr("Check for updates"), self.update_requested, can_update),
-            ("report_button", tr("Send feedback…"), self.report_requested, can_report),
-        )
-        for name, text, signal, wanted in links:
-            button = kit.LinkButton(text)
-            button.clicked.connect(signal)
-            button.setVisible(wanted)
-            setattr(self, name, button)
-            column.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
-        column.addSpacing(6)
+    def _add_footer(self, column: QVBoxLayout) -> None:
         self.version_label = kit.description(version_line())
         self.version_label.setFont(ui_font(11, 400))
         column.addWidget(self.version_label)
