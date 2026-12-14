@@ -7,6 +7,7 @@ use it; the commit history has the detail.
 
 ### Added
 
+- **An AI tools page in Settings.** Shows the exact command that connects Claude Code, Claude Desktop, Cursor and other AI tools to Snipux, for the install you are running, with a Copy button on each.
 - **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools, plus the intro tour again, Check for updates and Send feedback. They used to be stacked at the bottom of the sidebar, which now only shows the version.
 
 ### Changed

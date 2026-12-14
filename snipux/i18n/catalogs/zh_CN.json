@@ -1549,5 +1549,22 @@
  "Tell us what went wrong, or what is missing.": "告诉我们哪里出了问题，或缺少什么。",
  "Open form": "打开表单",
  "Show me": "给我看看",
- "Snipux waits in the tray until you need it. Settings, under Help, has a short lesson on everything else, and this tour again.": "Snipux 会在托盘中待命，随时为你所用。在“设置”的“帮助”中，有其他所有功能的简短课程，也可再次查看此导览。"
+ "Snipux waits in the tray until you need it. Settings, under Help, has a short lesson on everything else, and this tour again.": "Snipux 会在托盘中待命，随时为你所用。在“设置”的“帮助”中，有其他所有功能的简短课程，也可再次查看此导览。",
+ "Copied": "已复制",
+ "AI tools": "AI 工具",
+ "Let Claude, Cursor and other AI tools use Snipux.": "让 Claude、Cursor 等 AI 工具使用 Snipux。",
+ "Take screenshots, ask you to snip something to show it, record the screen and trim it, read text off the screen, annotate and beautify pictures, copy them to your clipboard, and open them in the Snipux editor.": "截取屏幕、请你框选要展示的内容、录屏并裁剪、读取屏幕上的文字、为图片添加标注和美化、复制到剪贴板，以及在 Snipux 编辑器中打开。",
+ "The AI sees your screen when it asks for a screenshot, so add Snipux only to a tool you trust. Snipux sends nothing anywhere itself, and when the AI asks you to snip, nothing reaches it unless you take the snip.": "AI 请求截图时会看到你的屏幕，因此只应把 Snipux 添加到你信任的工具。Snipux 自己不会发送任何内容；AI 请你截取时，只有你完成截取，它才会收到内容。",
+ "MCP server": "MCP 服务器",
+ "Claude Code": "Claude Code",
+ "Claude Desktop and Cursor": "Claude Desktop 和 Cursor",
+ "Connect an AI tool": "连接 AI 工具",
+ "What it can do": "它能做什么",
+ "Read the full guide": "阅读完整指南",
+ "The command": "命令",
+ "What an AI tool runs. It is the full path, because they do not search PATH.": "AI 工具运行的命令。这是完整路径，因为 AI 工具不会在 PATH 中查找。",
+ "Run this once in a terminal.": "在终端中运行一次即可。",
+ "Claude Desktop, Cursor and others": "Claude Desktop、Cursor 等",
+ "Add it to the tool's mcpServers settings, then restart the tool. Claude Desktop: Settings, Developer, Edit Config. Cursor: ~/.cursor/mcp.json.": "把它添加到该工具的 mcpServers 设置中，然后重启该工具。Claude Desktop：Settings、Developer、Edit Config。Cursor：~/.cursor/mcp.json。",
+ "Nothing is switched on by installing Snipux. An AI tool can use it only after you add it to that tool's settings.": "安装 Snipux 不会启用任何功能。AI 工具只有在你把它添加到其设置后才能使用。"
 }

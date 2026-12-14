@@ -1,6 +1,7 @@
 """The pages, in the sidebar's order. A package each, so that a page is
 changed without touching another."""
 
+from .ai import AiToolsPage
 from .general import GeneralPage
 from .help import HelpPage
 from .markup import MarkupPage
@@ -12,7 +13,7 @@ from .shortcuts import ShortcutsPage
 
 PAGES = (
     GeneralPage, ShortcutsPage, ScreenshotsPage, RecordingPage, MarkupPage, PrivacyPage,
-    HelpPage, ProPage,
+    AiToolsPage, HelpPage, ProPage,
 )
 
 
