@@ -355,9 +355,13 @@ class TestHyprlandRecordShortcut:
         nc = tmp_path / "bin" / "nc"
         nc.parent.mkdir()
         nc.write_text("#!/bin/sh\nexit 1\n")
+        # Else a real socat in /usr/bin reaches a snipux running on this machine.
+        socat = nc.parent / "socat"
+        socat.write_text("#!/bin/sh\nexit 1\n")
         appimage = tmp_path / "Snipux.AppImage"
         appimage.write_text(f'#!/bin/sh\necho "appimage $*" >> {said}\n')
         nc.chmod(0o755)
+        socat.chmod(0o755)
         appimage.chmod(0o755)
 
         subprocess.run(

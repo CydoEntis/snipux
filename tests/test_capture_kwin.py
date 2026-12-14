@@ -13,6 +13,7 @@ from jeepney import HeaderFields
 from snipux import dbus, log
 from snipux.capture import screens as capture_screens
 from snipux.capture.builders import build_wayland_registry
+from snipux.capture.grim import GrimBackend
 from snipux.capture.kwin import KWinRefused, KWinScreenShotBackend
 from snipux.capture.portal import PortalScreenshotBackend
 
@@ -178,6 +179,8 @@ class TestARefusal:
         _connect(monkeypatch, _refusal)
         monkeypatch.setattr(log, "note", lambda *_a, **_kw: None)
         monkeypatch.setattr(PortalScreenshotBackend, "capture", lambda self: make_frame())
+        # grim, where it is installed, would answer before the portal does.
+        monkeypatch.setattr(GrimBackend, "is_available", lambda self: False)
 
         frame = build_wayland_registry(lambda: False).capture()
 
