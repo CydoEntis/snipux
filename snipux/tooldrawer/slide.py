@@ -8,6 +8,7 @@ under it.
 
 from __future__ import annotations
 
+import shiboken6
 from PySide6.QtCore import QEasingCurve, QObject, QPoint, QPointF, QVariantAnimation
 from PySide6.QtWidgets import QGraphicsOpacityEffect, QWidget
 
@@ -83,13 +84,17 @@ class Slide(QObject):
         self._share = float(share)
         tucked = round(self._offset * (1.0 - self._share))
         self._widget.move(self._open_at + QPoint(0, tucked))
+        if self._effect is not None and not shiboken6.isValid(self._effect):
+            # The chrome's own fade replaced it, and Qt deleted it with that.
+            self._effect = None
         if self._effect is not None:
             # Seen sooner than it is out: the design's fade is the shorter.
             self._effect.setOpacity(min(1.0, self._share * 1.3))
 
     def _done(self) -> None:
         widget = self._widget
-        if self._effect is not None and widget.graphicsEffect() is self._effect:
+        if (self._effect is not None and shiboken6.isValid(self._effect)
+                and widget.graphicsEffect() is self._effect):
             widget.setGraphicsEffect(None)
         self._effect = None
         if not self.opening:

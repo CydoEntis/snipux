@@ -43,6 +43,7 @@ class SettingsWindow(WinWindow):
         on_saved: Callable[[str], None] | None = None,
         on_report_problem: Callable[[], None] | None = None,
         on_show_tour: Callable[[], None] | None = None,
+        on_check_updates: Callable[[], None] | None = None,
     ):
         super().__init__(
             tr("Snipux Settings"), size=_fitting_the_screen(), parent=parent, show_footer=False
@@ -58,14 +59,12 @@ class SettingsWindow(WinWindow):
         self._kinds = shown_pages()
         self.sidebar = Sidebar(
             [(page.identifier, page.name, page.icon) for page in self._kinds],
-            can_report=on_report_problem is not None,
-            can_tour=on_show_tour is not None,
         )
         # `WinWindow` gives the body an unscoped "transparent", which beats
         # the window's sheet for every widget under it.
         self.body.setStyleSheet("")
         self._build_body()
-        self._connect_sidebar(on_report_problem, on_show_tour)
+        self._connect_sidebar(on_report_problem, on_show_tour, on_check_updates)
         self.restyle()
         self.show_page(self._kinds[0].identifier)
         QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
@@ -97,14 +96,21 @@ class SettingsWindow(WinWindow):
         pane.addWidget(self.status)
         row.addLayout(pane, 1)
 
-    def _connect_sidebar(self, on_report_problem, on_show_tour) -> None:
+    def _connect_sidebar(self, on_report_problem, on_show_tour, on_check_updates) -> None:
         self.sidebar.page_chosen.connect(self.show_page)
         self.sidebar.search_changed.connect(self._search)
         self.sidebar.search_submitted.connect(self.results.open_first)
-        if on_report_problem is not None:
-            self.sidebar.report_requested.connect(on_report_problem)
-        if on_show_tour is not None:
-            self.sidebar.tour_requested.connect(on_show_tour)
+        help_page = self.pages["help"]
+        # A row with nobody to hand its click to is hidden, not shown doing
+        # nothing.
+        for row, signal, callback in (
+            (help_page.tour_row, help_page.tour_requested, on_show_tour),
+            (help_page.update_row, help_page.update_requested, on_check_updates),
+            (help_page.feedback_row, help_page.report_requested, on_report_problem),
+        ):
+            row.setVisible(callback is not None)
+            if callback is not None:
+                signal.connect(callback)
 
     def show_page(self, identifier: str) -> None:
         """Open a page from its top, leaving any search."""

@@ -20,8 +20,8 @@ _HEIGHT = 452
 
 
 class TourWindow(WinWindow):
-    def __init__(self, pages: list[Page]):
-        super().__init__(tr("Welcome to Snipux"), size=(_WIDTH, _HEIGHT))
+    def __init__(self, pages: list[Page], heading: str = ""):
+        super().__init__(heading or tr("Welcome to Snipux"), size=(_WIDTH, _HEIGHT))
         self.pages = pages
         self.index = 0
         # One size, and over in half a minute: nothing to maximise or put away.

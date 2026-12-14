@@ -70,10 +70,8 @@ class Sidebar(QWidget):
     page_chosen = Signal(str)
     search_changed = Signal(str)
     search_submitted = Signal()
-    report_requested = Signal()
-    tour_requested = Signal()
 
-    def __init__(self, pages: Sequence[tuple[str, str, str]], *, can_report: bool, can_tour: bool):
+    def __init__(self, pages: Sequence[tuple[str, str, str]]):
         super().__init__()
         self.search = SearchBox()
         self.search.textChanged.connect(self.search_changed)
@@ -93,7 +91,7 @@ class Sidebar(QWidget):
         footer = QVBoxLayout()
         footer.setContentsMargins(6, 0, 6, 0)
         footer.setSpacing(2)
-        self._add_footer(footer, can_report, can_tour)
+        self._add_footer(footer)
         column.addLayout(footer)
         # The design's width, unless a page's name needs more, as a longer
         # language's can.
@@ -108,20 +106,10 @@ class Sidebar(QWidget):
             self.buttons[identifier] = row
             column.addWidget(row)
 
-    def _add_footer(self, column: QVBoxLayout, can_report: bool, can_tour: bool) -> None:
+    def _add_footer(self, column: QVBoxLayout) -> None:
         self.version_label = kit.description(version_line())
-        self.version_label.setFont(ui_font(12, 400))
+        self.version_label.setFont(ui_font(11, 400))
         column.addWidget(self.version_label)
-        self.report_button = kit.LinkButton(tr("Send feedback…"))
-        self.report_button.clicked.connect(self.report_requested)
-        self.tour_button = kit.LinkButton(tr("How to use Snipux"))
-        self.tour_button.clicked.connect(self.tour_requested)
-        # Hidden with nobody to hand the click to, rather than shown doing
-        # nothing.
-        self.report_button.setVisible(can_report)
-        self.tour_button.setVisible(can_tour)
-        for button in (self.report_button, self.tour_button):
-            column.addWidget(button, 0, Qt.AlignmentFlag.AlignLeft)
 
     def set_current(self, identifier: str | None) -> None:
         """Highlight one page's row, or none while searching."""

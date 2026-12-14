@@ -5,6 +5,14 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools, plus the intro tour again, Check for updates and Send feedback. They used to be stacked at the bottom of the sidebar, which now only shows the version.
+
+### Fixed
+
+- The tool drawer no longer ends in a crash notice when it slides while the bar fades.
+
 ## 1.17.0 — 2026-12-13
 
 ### Added
