@@ -1568,5 +1568,22 @@
  "Tell us what went wrong, or what is missing.": "Conte o que deu errado ou o que falta.",
  "Open form": "Abrir formulário",
  "Show me": "Mostre-me",
- "Snipux waits in the tray until you need it. Settings, under Help, has a short lesson on everything else, and this tour again.": "O Snipux espera na bandeja até você precisar dele. Nas Configurações, em Ajuda, há uma lição curta sobre todo o resto e este tour de novo."
+ "Snipux waits in the tray until you need it. Settings, under Help, has a short lesson on everything else, and this tour again.": "O Snipux espera na bandeja até você precisar dele. Nas Configurações, em Ajuda, há uma lição curta sobre todo o resto e este tour de novo.",
+ "Copied": "Copiado",
+ "AI tools": "Ferramentas de IA",
+ "Let Claude, Cursor and other AI tools use Snipux.": "Deixe o Claude, o Cursor e outras ferramentas de IA usarem o Snipux.",
+ "Take screenshots, ask you to snip something to show it, record the screen and trim it, read text off the screen, annotate and beautify pictures, copy them to your clipboard, and open them in the Snipux editor.": "Tirar capturas de tela, pedir que você recorte algo para mostrar, gravar a tela e cortar a gravação, ler o texto da tela, anotar e embelezar imagens, copiá-las para a área de transferência e abri-las no editor do Snipux.",
+ "The AI sees your screen when it asks for a screenshot, so add Snipux only to a tool you trust. Snipux sends nothing anywhere itself, and when the AI asks you to snip, nothing reaches it unless you take the snip.": "A IA vê sua tela quando pede uma captura, então adicione o Snipux apenas a uma ferramenta em que você confia. O Snipux não envia nada por conta própria e, quando a IA pede um recorte, nada chega a ela a menos que você o faça.",
+ "MCP server": "Servidor MCP",
+ "Claude Code": "Claude Code",
+ "Claude Desktop and Cursor": "Claude Desktop e Cursor",
+ "Connect an AI tool": "Conectar uma ferramenta de IA",
+ "What it can do": "O que ela pode fazer",
+ "Read the full guide": "Ler o guia completo",
+ "The command": "O comando",
+ "What an AI tool runs. It is the full path, because they do not search PATH.": "O que uma ferramenta de IA executa. É o caminho completo, porque elas não procuram no PATH.",
+ "Run this once in a terminal.": "Execute uma vez em um terminal.",
+ "Claude Desktop, Cursor and others": "Claude Desktop, Cursor e outras",
+ "Add it to the tool's mcpServers settings, then restart the tool. Claude Desktop: Settings, Developer, Edit Config. Cursor: ~/.cursor/mcp.json.": "Adicione na seção mcpServers da ferramenta e reinicie-a. Claude Desktop: Settings, Developer, Edit Config. Cursor: ~/.cursor/mcp.json.",
+ "Nothing is switched on by installing Snipux. An AI tool can use it only after you add it to that tool's settings.": "Instalar o Snipux não ativa nada. Uma ferramenta de IA só pode usá-lo depois que você o adicionar às configurações dela."
 }
