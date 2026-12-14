@@ -270,7 +270,7 @@ class TestAppControllerTrayMenu:
         controller.open_settings()
 
         try:
-            controller.settings.dialog.sidebar.report_button.click()
+            controller.settings.dialog.pages["help"].feedback_row.control.click()
         finally:
             controller.settings.dialog.close()
 

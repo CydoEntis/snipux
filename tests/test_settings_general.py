@@ -216,3 +216,4 @@ def test_there_is_no_corner_to_pick_where_there_is_no_card(build, monkeypatch):
     monkeypatch.setattr(platform.current, "shows_result_card", lambda: False)
 
     assert build().card_corner.isHidden()
+

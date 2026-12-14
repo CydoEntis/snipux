@@ -2,6 +2,7 @@
 changed without touching another."""
 
 from .general import GeneralPage
+from .help import HelpPage
 from .markup import MarkupPage
 from .privacy import PrivacyPage
 from .pro import ProPage
@@ -11,7 +12,7 @@ from .shortcuts import ShortcutsPage
 
 PAGES = (
     GeneralPage, ShortcutsPage, ScreenshotsPage, RecordingPage, MarkupPage, PrivacyPage,
-    ProPage,
+    HelpPage, ProPage,
 )
 
 
