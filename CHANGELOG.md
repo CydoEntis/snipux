@@ -5,6 +5,10 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Changed
+
+- The bars around a selection now fade in on the spot instead of drifting in from a few pixels away, which read as a wobble.
+
 ## 1.17.0 — 2026-12-13
 
 ### Added

@@ -41,8 +41,8 @@ class Motion:
     origin: tuple[float, float] = (0.5, 0.5)
 
 
-DROP = Motion(200, dy=6)                                    # the top bar
-RISE = Motion(200, dy=6)                                    # a rail
+DROP = Motion(120)                                          # the top bar: a fade
+RISE = Motion(120)                                          # a rail: a fade
 SLIDE = Motion(250, dx=16)                                  # the result card
 MENU_UP = Motion(180, dy=6, scale=0.97, origin=(0.0, 1.0))  # a menu above
 MENU_DOWN = Motion(180, dy=-6, scale=0.97, origin=(0.0, 0.0))
