@@ -98,7 +98,8 @@ class AppController:
         self.shortcut = CaptureShortcut(self.notices)
         self.tour = Tour(is_busy=self._is_snipping)
         self.settings = SettingsWindow(
-            self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour
+            self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour,
+            on_check_updates=lambda: self.update_installer.on_menu_item(),
         )
         self.pro = ProChecks(self.notices, lambda: self.settings.open(page="pro"))
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)

@@ -5,6 +5,14 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+### Added
+
+- **Check for updates in Settings.** The bottom of the sidebar now lists How to use Snipux, Check for updates and Send feedback, with the version under them.
+
+### Fixed
+
+- The tool drawer no longer ends in a crash notice when it slides while the bar fades.
+
 ## 1.17.0 — 2026-12-13
 
 ### Added

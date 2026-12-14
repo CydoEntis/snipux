@@ -31,10 +31,12 @@ class SettingsWindow:
         shortcut: CaptureShortcut,
         on_saved: Callable[[str], None],
         on_show_tour: Callable[[], None] | None = None,
+        on_check_updates: Callable[[], None] | None = None,
     ):
         self._shortcut = shortcut
         self._on_saved = on_saved
         self._on_show_tour = on_show_tour
+        self._on_check_updates = on_check_updates
         self.dialog: SettingsDialog | None = None
 
     def open(self, page: str = "") -> None:
@@ -47,6 +49,7 @@ class SettingsWindow:
             self.dialog = SettingsDialog(
                 on_saved=self._on_saved, on_report_problem=send_feedback,
                 on_show_tour=self._on_show_tour,
+                on_check_updates=self._on_check_updates,
             )
         if page in self.dialog.pages:
             self.dialog.show_page(page)

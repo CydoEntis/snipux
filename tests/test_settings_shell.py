@@ -290,3 +290,11 @@ class TestWhatTheAppDoesAboutIt:
 
     def test_anything_else_touches_neither(self):
         assert self._asked("filename_pattern") == []
+
+
+def test_the_sidebar_offers_a_check_for_updates(tmp_path):
+    asked = []
+    window = SettingsWindow(config_dir=tmp_path, on_check_updates=lambda: asked.append(1))
+    window.sidebar.update_button.click()
+    assert asked == [1]
+    assert SettingsWindow(config_dir=tmp_path).sidebar.update_button.isHidden()
