@@ -7,7 +7,9 @@ import os
 from typing import Sequence
 
 from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
+)
 
 from .. import __version__, design
 from ..i18n import tr
@@ -83,8 +85,7 @@ class Sidebar(QWidget):
         column.addSpacing(14)
         column.addWidget(self.search)
         column.addSpacing(14)
-        self._add_pages(column, pages)
-        column.addStretch()
+        column.addWidget(self._add_pages(pages), 1)
         column.addSpacing(8)
         column.addWidget(_rule())
         column.addSpacing(10)
@@ -98,13 +99,32 @@ class Sidebar(QWidget):
         widest = max(button.sizeHint().width() for button in self.buttons.values())
         self.setFixedWidth(max(palette.SIDEBAR_W, widest + 2 * _PAD_H))
 
-    def _add_pages(self, column: QVBoxLayout, pages) -> None:
+    def _add_pages(self, pages) -> QScrollArea:
+        """In a scroll area, so a short window scrolls the rows rather than
+        squeezing the brand and the footer to make room for them."""
         self.buttons: dict[str, _NavRow] = {}
+        rows = QWidget()
+        rows.setObjectName("navrows")
+        column = QVBoxLayout(rows)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
         for identifier, name, icon_name in pages:
             row = _NavRow(name, icon_name)
             row.clicked.connect(lambda _on=False, chosen=identifier: self.page_chosen.emit(chosen))
             self.buttons[identifier] = row
             column.addWidget(row)
+        column.addStretch()
+        scroll = QScrollArea()
+        scroll.setWidget(rows)
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setMinimumHeight(60)
+        scroll.setStyleSheet(
+            "QScrollArea, #navrows { background: transparent; border: none; }"
+        )
+        scroll.viewport().setAutoFillBackground(False)
+        return scroll
 
     def _add_footer(self, column: QVBoxLayout) -> None:
         self.version_label = kit.description(version_line())
