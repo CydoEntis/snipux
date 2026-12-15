@@ -14,6 +14,7 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Check for updates is in Settings, General**, right under the Stable and Nightly switch, with the version you have. It used to be under Help.
 - The bars around a selection now fade in on the spot instead of drifting in from a few pixels away, which read as a wobble.
 
 ### Fixed
