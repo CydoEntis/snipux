@@ -190,6 +190,17 @@ installed, as every copy it makes is: without `wl-copy`, a desktop may refuse a
 copy made while no Snipux window has the keyboard. On Windows the clipboard
 keeps what was copied after its program ends, so this is only for the list.
 
+### With no screen
+
+An AI app run over SSH, or anywhere else with no desktop, starts `snipux mcp`
+where Qt finds no screen to open, and Qt ends the whole process before it can
+answer. On Linux that is a session with neither `DISPLAY` nor
+`WAYLAND_DISPLAY`. There Snipux starts Qt offscreen instead, still lists every
+tool, and the ones that look at the screen -- screenshots, recording, listing
+screens and windows, and reading text off the screen -- reply that there is no
+screen here. Annotating, beautifying, reading a file's text, trimming and
+exporting go on working. A `QT_QPA_PLATFORM` set by hand is taken at its word.
+
 ### Windows
 
 The installed `snipux.exe` is a windowed program, so that the tray app never

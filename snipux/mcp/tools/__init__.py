@@ -20,6 +20,7 @@ from .reading import read_text_tool
 from .recorder import Recorder
 from .recording import recording_tools
 from .resident import Resident
+from .screenless import without_a_screen
 from .screenshot import screenshot_tool
 from .showme import ask_user_to_snip_tool
 
@@ -29,7 +30,11 @@ def build_toolbox(
     door: EditorDoor | None = None,
     resident: Resident | None = None,
     cutter: Cutter | None = None,
+    *,
+    screen: bool = True,
 ) -> ToolBox:
+    """`screen` is False where this process has no screen to see, and the
+    tools that need one refuse with a sentence that says so."""
     machine = machine if machine is not None else Machine()
     resident = resident if resident is not None else Resident()
     recorder = Recorder(machine)
@@ -45,6 +50,8 @@ def build_toolbox(
         copy_to_clipboard_tool(resident),
         open_in_editor_tool(door),
     ]
+    if not screen:
+        tools = [without_a_screen(tool) for tool in tools]
     return ToolBox(tools, closers=[recorder.close], refusal=needs_pro)
 
 

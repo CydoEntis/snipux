@@ -166,6 +166,11 @@ class DesktopOperations(ABC):
         """The desktop's own accent colour, `#rrggbb`, where it has one."""
         return None
 
+    def has_screen(self) -> bool:
+        """Whether this process was started where there is a screen to
+        reach. False on Linux over SSH, say, where Qt aborts on start."""
+        return True
+
     def set_app_identity(self) -> None:
         """Tell the OS this process is Snipux, before any window exists.
 

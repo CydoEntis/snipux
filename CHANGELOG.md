@@ -18,6 +18,7 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- The AI tool no longer crashes without a word when the AI app runs with no screen, such as over SSH. It says it cannot see a screen there, and still works on pictures and recordings already saved.
 - The tool drawer no longer ends in a crash notice when it slides while the bar fades.
 
 ## 1.17.0 — 2026-12-13

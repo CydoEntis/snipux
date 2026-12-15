@@ -10,6 +10,7 @@ stdin on a thread of its own, so the loop is free while it waits.
 
 from __future__ import annotations
 
+import os
 import signal
 import sys
 from typing import BinaryIO
@@ -44,8 +45,11 @@ def run() -> int:
     except OSError as exc:
         print(f"snipux mcp: {exc}", file=sys.stderr)
         return 1
-    application = _application()
-    session = serve(source, out, build_toolbox())
+    # A Qt platform asked for by name brings what screen it has: the
+    # headless suite's offscreen one, say.
+    screen = bool(os.environ.get("QT_QPA_PLATFORM")) or platform.current.has_screen()
+    application = _application(screen)
+    session = serve(source, out, build_toolbox(screen=screen))
     session.finished.connect(application.quit)
     _quit_on_terminate(application)
     print(f"snipux mcp {__version__}: ready", file=sys.stderr, flush=True)
@@ -57,9 +61,16 @@ def run() -> int:
         session.close()
 
 
-def _application() -> QApplication:
+def _application(screen: bool) -> QApplication:
     application = QApplication.instance()
     if application is None:
+        if not screen:
+            # Qt aborts the whole process when it finds no screen to open,
+            # before a word has reached the client. Without one, Snipux can
+            # still work on files.
+            os.environ["QT_QPA_PLATFORM"] = "offscreen"
+            print("snipux mcp: no screen here; only files can be worked on",
+                  file=sys.stderr, flush=True)
         platform.current.set_app_identity()
         application = QApplication(sys.argv[:1])
     # It shows no window, and nothing closing is a reason to stop.
