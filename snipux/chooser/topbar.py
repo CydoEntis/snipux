@@ -117,13 +117,18 @@ class ChooserRow(Surface):
     def record(self) -> RailButton:
         return self.kind_switch.record
 
-    def show_choices(self, kind: str, glyph: str, mode: str, delay: str) -> None:
+    def show_choices(
+        self, kind: str, glyph: str, mode: str, delay: str, *, instant: bool = False,
+    ) -> None:
         self.kind_switch.set_kind(kind)
         label = tokens.mode_label(mode)
         if delay != tokens.DELAY_DEFAULT:
-            # The delay lives in the dropdown, and one that is set has to be
+            # The delay lives in Settings, and one that is set has to be
             # seen without opening it.
             label = f"{label} · {delay}"
+        if instant:
+            # Letting go finishes the snip, which is no surprise if it says so.
+            label = f"{label} · {tr('Instant')}"
         self.area.set_icon(glyph, style.colour("label"))
         self.area.set_label(label)
         self.fit()
