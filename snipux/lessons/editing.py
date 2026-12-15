@@ -1,59 +1,47 @@
-"""The lessons about what is done to a picture after it is taken."""
+"""The lessons about the editor and the tools for the live screen."""
 
 from __future__ import annotations
 
+from typing import Mapping
+
 from snipux.i18n import tr
-from snipux.tour import Page
+from snipux.tour.pages import key_caps
+
+from .model import DRAW_KEYS, EDITOR, TEXT_KEYS, Scene, Step
 
 
-def mark_up() -> list[Page]:
+def beautify(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("pen", tr("Draw on the picture"), tr(
-            "After you drag a selection, a bar of tools appears beside it. Pick "
-            "the pen, highlighter, rectangle, ellipse, line or arrow and draw "
-            "straight on the picture. The highlighter snaps to lines of text."
-        )),
-        Page("text", tr("Add words and numbers"), tr(
-            "Text types a label. Numbered steps count things off in order. A "
-            "callout is a box with a tail that points at something, and stamps "
-            "add a check, a cross, a star or a badge such as NEW or FIXED."
-        )),
-        Page("sliders", tr("Change how a mark looks"), tr(
-            "Every tool keeps its own colour, fill, and solid, dashed or dotted "
-            "line. In the editor you can also select a mark afterwards to move "
-            "it, resize it, restyle it or retype it."
-        )),
-        Page("check", tr("Undo, then finish"), tr(
-            "Undo and redo work the same in a snip and in the editor. When it "
-            "looks right, copy it, save it, or do both at once."
-        )),
+        Step(tr("Open the editor"), tr(
+            "Choose Open editor in the tray menu, then drop a picture on it or "
+            "pick a recent one. Edit, beside Copy on a fresh snip, opens it too."
+        ), Scene("tray", "editor"), action=EDITOR),
+        Step(tr("Add a backdrop"), tr(
+            "Press Backdrop under the picture. It sits on a background with "
+            "round corners and a shadow, ready to share. Crop and mark up from "
+            "the bar at the side."
+        ), Scene("editor", "backdrop", "backdrop"), action=EDITOR),
     ]
 
 
-def pin() -> list[Page]:
+def screen_tools(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("pin", tr("Keep it where it was cut"), tr(
-            "Pin a snip and it stays on top of every other window, exactly "
-            "where you cut it. Handy for a reference you want to read while you "
-            "work in something else."
-        )),
-        Page("layers", tr("Pin from Recents too"), tr(
-            "Open your recents and float any earlier copy or save on the "
-            "screen the same way. Unpin it when you are done with it."
-        )),
-    ]
-
-
-def beautify() -> list[Page]:
-    return [
-        Page("crop", tr("Open anything in the editor"), tr(
-            "Choose Open editor in the tray menu, drop an image on it, or open "
-            "a file with Snipux. Crop it, mark it up and save it, the same as a "
-            "fresh snip."
-        )),
-        Page("image", tr("Put it on a backdrop"), tr(
-            "Backdrop sets the picture on a background with round corners and a "
-            "shadow, ready to share. Turn on the option to add it to every new "
-            "capture."
-        )),
+        Step(tr("Measure anything"), tr(
+            "In the tray menu, choose Tools, then Screen ruler. Hover to see how "
+            "big something is, drag to measure a distance, and click to copy it."
+        ), Scene("tray", "measure", "ruler"), action="measure"),
+        Step(tr("Draw on the live screen"), tr(
+            "Draw over whatever is showing, for a call or a recording. Marks "
+            "fade like a laser pointer, or stay until you clear them."
+        ), Scene("tray", "draw", "draw"), key_caps(keys.get(DRAW_KEYS)), "draw"),
+        Step(tr("Copy text off the screen"), tr(
+            "Choose Copy text from the screen, then drag a box round any words "
+            "you can see, even in a picture, or round a QR code. Paste them "
+            "anywhere."
+        ), Scene("tray", "text", "text"), key_caps(keys.get(TEXT_KEYS)), "text"),
+        Step(tr("Make a how-to guide"), tr(
+            "Choose Make a how-to guide, then click through what you are "
+            "showing. Snipux takes a numbered picture at each click, and you "
+            "save them as one guide."
+        ), Scene("tray", "steps", "guide"), action="steps"),
     ]

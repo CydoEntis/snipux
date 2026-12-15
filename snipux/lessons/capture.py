@@ -1,63 +1,92 @@
-"""The lessons about taking a picture of something special."""
+"""The lessons about taking and marking up a picture."""
 
 from __future__ import annotations
 
+from typing import Mapping
+
 from snipux.i18n import tr
-from snipux.tour import Page
+from snipux.tour.pages import key_caps
+
+from .model import PAGE_PREFIX, SNIP, SNIP_KEYS, Scene, Step
 
 
-def hide_private() -> list[Page]:
+def drag_a_box(keys: Mapping[str, str | None]) -> Step:
+    return Step(
+        tr("Drag around what you want"),
+        tr(
+            "Press the snip shortcut, or choose Snip in the tray menu. The "
+            "screen freezes: drag a box around the part you want, and the "
+            "rest dims."
+        ),
+        Scene("select"), key_caps(keys.get(SNIP_KEYS)), SNIP,
+    )
+
+
+def mark_up(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("blackout", tr("Blur, pixelate or black out"), tr(
-            "Blur, Pixelate and Redact in the snip's tool bar cover whatever "
-            "you drag over. Use them on a name, a face or an address before "
-            "you share."
-        )),
-        Page("eyeOff", tr("Let Snipux find them"), tr(
-            "Turn on Hide sensitive before you snip, and passwords, keys and "
-            "card numbers it can read in the picture are blacked out for you. "
-            "It needs Windows, or tesseract installed on Linux."
-        )),
-        Page("keyboard", tr("Add your own words"), tr(
+        drag_a_box(keys),
+        Step(tr("Pick a tool and draw"), tr(
+            "The bar under the box has the tools. Pick one, like the arrow, and "
+            "drag on the picture. Shapes, numbers and blur each hold a few: "
+            "choose one in the drawer that slides out."
+        ), Scene("rail", "arrow", "arrow"), action=SNIP),
+        Step(tr("Number things in order"), tr(
+            "Numbers puts 1, 2, 3 wherever you click, to show the order to do "
+            "things in. Text types a label, and stamps add a check, a cross or "
+            "a star."
+        ), Scene("rail", "step", "numbers"), action=SNIP),
+        Step(tr("Copy it, or finish another way"), tr(
+            "Copy puts it on the clipboard, ready to paste anywhere. The arrow "
+            "beside it saves it, opens it in the editor or pins it instead. "
+            "Ctrl+Z takes back the last mark."
+        ), Scene("finish", "copy", "copied"), ("Ctrl", "C"), SNIP),
+    ]
+
+
+def hide_private(keys: Mapping[str, str | None]) -> list[Step]:
+    return [
+        Step(tr("Blur what you drag over"), tr(
+            "Pick Blur on the bar and drag over a name, a face or an address. "
+            "Press B to switch between blur, pixelate, black out and spotlight."
+        ), Scene("rail", "blur", "blur"), ("B",), SNIP),
+        Step(tr("Let Snipux find secrets"), tr(
+            "Turn on Hide sensitive in the bar at the top before you drag. "
+            "Passwords, keys and card numbers it can read are blacked out for "
+            "you. It needs Windows, or tesseract installed on Linux."
+        ), Scene("chooser", "hide", "secrets"), action=SNIP),
+        Step(tr("Add words of your own"), tr(
             "Settings, under Privacy, takes words, field names and patterns "
-            "of your own that are always hidden."
-        )),
+            "that are always hidden, like a project's code name."
+        ), Scene("settings", "words", "typed"), action=PAGE_PREFIX + "privacy"),
     ]
 
 
-def scrolling_screenshot() -> list[Page]:
+def scrolling_screenshot(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("scroll", tr("Choose Scroll"), tr(
-            "Pick Scroll in the capture mode, then drag around the part of the "
-            "screen that scrolls: a long page, a chat, a document."
-        )),
-        Page("select", tr("Scroll it yourself"), tr(
-            "Scroll down slowly while Snipux watches. You scroll, so it works "
-            "in any program. If you go too fast it asks you to scroll back a "
-            "little."
-        )),
-        Page("check", tr("One tall picture"), tr(
-            "When you stop, the pieces are joined into a single picture that "
-            "opens like any other snip. It scrolls down, not sideways, and is "
-            "not on every desktop yet."
-        )),
+        Step(tr("Choose Scroll"), tr(
+            "Start a snip, open the menu in the bar at the top and pick Scroll, "
+            "or just press Shift+S."
+        ), Scene("modes", "scroll"), ("Shift", "S"), SNIP),
+        Step(tr("Drag around what scrolls"), tr(
+            "Drag a box around the part that scrolls, such as a web page, a "
+            "chat or a document. Leave out anything that stays still."
+        ), Scene("select", effect="page"), action=SNIP),
+        Step(tr("Scroll slowly, then press Done"), tr(
+            "Scroll down with the wheel while Snipux watches. Too fast and it "
+            "asks you to go back a little. Press Done and the pieces become "
+            "one tall picture."
+        ), Scene("scrolling", "done"), action=SNIP),
     ]
 
 
-def screen_tools() -> list[Page]:
+def pin(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("zoom", tr("Measure the screen"), tr(
-            "Choose Screen ruler in the tray menu. Hover to see how big "
-            "something is, drag to measure a distance, and click to copy it."
-        )),
-        Page("pen", tr("Draw on the live screen"), tr(
-            "Draw with a pen, highlighter, arrow, box or ellipse right over "
-            "what is on screen, for a call or a recording. Marks fade like a "
-            "laser pointer, or stay until you clear them."
-        )),
-        Page("step", tr("Make a how-to guide"), tr(
-            "Choose Make a how-to guide in the tray menu, then click through "
-            "what you are showing. Snipux takes a numbered picture at each "
-            "click, and you save the result as a guide."
-        )),
+        Step(tr("Choose Pin"), tr(
+            "Snip something, then open the arrow beside Copy and choose Pin."
+        ), Scene("finish", "pin", "pinned"), action=SNIP),
+        Step(tr("It stays on top"), tr(
+            "The picture floats over every window, right where you cut it. "
+            "Drag it anywhere. Press Esc or its close button when you are done. "
+            "Recents can pin an earlier snip too."
+        ), Scene("pin"), action=SNIP),
     ]

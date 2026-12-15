@@ -1,9 +1,13 @@
 """Short lessons on the features past the everyday ones the tour shows.
 
-Words only, no widgets: Settings' Help page lists them and opens one in the
-tour's own window, so a lesson is a title and a few `tour.Page`s.
+Settings' Help page lists them. Each step is a few words and a picture that
+acts the step out: a pointer working the app's real bars and menus, drawn
+from the widgets themselves (`stage`), so the picture is always the app as
+it is, in the user's language and accent. Try it hands the step's `action`
+back for `app` to start the real thing.
 """
 
-from .topics import LESSONS, Lesson
+from .model import Lesson, Scene, Step
+from .topics import LESSONS
 
-__all__ = ["LESSONS", "Lesson"]
+__all__ = ["LESSONS", "Lesson", "Scene", "Step"]

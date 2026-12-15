@@ -265,7 +265,7 @@ class TestHelpRows:
             assert getattr(bare.pages["help"], row).isHidden()
         assert asked == ["report", "tour", "update"]
 
-    def test_a_lesson_opens_in_the_tour_window(self, tmp_path):
+    def test_a_lesson_opens_in_its_own_window(self, tmp_path):
         from snipux.lessons import LESSONS
 
         window = SettingsWindow(config_dir=tmp_path)
@@ -274,15 +274,34 @@ class TestHelpRows:
         page.lesson_buttons[LESSONS[0].identifier].click()
 
         assert page.lesson_window.windowTitle() == LESSONS[0].title
-        assert len(page.lesson_window.pages) == len(LESSONS[0].pages())
+        assert len(page.lesson_window.steps) == len(LESSONS[0].steps({}))
         page.lesson_window.close()
 
-    def test_every_lesson_has_pages_with_words(self):
+    def test_a_lessons_settings_step_opens_that_page(self, tmp_path):
         from snipux.lessons import LESSONS
 
-        for lesson in LESSONS:
-            pages = lesson.pages()
-            assert pages and all(p.title and p.text and p.icon for p in pages)
+        window = SettingsWindow(config_dir=tmp_path)
+        page = window.pages["help"]
+        replay = next(lesson for lesson in LESSONS if lesson.identifier == "replay")
+        page.open_lesson(replay)
+
+        page.lesson_window.try_it()
+
+        assert window.current_page == "recording"
+
+    def test_any_other_try_it_goes_to_the_app(self, tmp_path, qapp):
+        from PySide6.QtTest import QTest
+
+        from snipux.lessons import LESSONS
+
+        tried = []
+        window = SettingsWindow(config_dir=tmp_path, on_try_lesson=tried.append)
+        window.pages["help"].open_lesson(LESSONS[0])
+
+        window.pages["help"].lesson_window.try_it()
+        QTest.qWait(400)
+
+        assert tried == ["snip"]
 
 
 class TestWhatTheAppDoesAboutIt:

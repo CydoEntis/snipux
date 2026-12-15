@@ -44,6 +44,7 @@ class SettingsWindow(WinWindow):
         on_report_problem: Callable[[], None] | None = None,
         on_show_tour: Callable[[], None] | None = None,
         on_check_updates: Callable[[], None] | None = None,
+        on_try_lesson: Callable[[str], None] | None = None,
     ):
         super().__init__(
             tr("Snipux Settings"), size=_fitting_the_screen(), parent=parent, show_footer=False
@@ -65,6 +66,7 @@ class SettingsWindow(WinWindow):
         self.body.setStyleSheet("")
         self._build_body()
         self._connect_sidebar(on_report_problem, on_show_tour, on_check_updates)
+        self._connect_lessons(on_try_lesson)
         self.restyle()
         self.show_page(self._kinds[0].identifier)
         QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
@@ -111,6 +113,18 @@ class SettingsWindow(WinWindow):
             row.setVisible(callback is not None)
             if callback is not None:
                 signal.connect(callback)
+
+    def _connect_lessons(self, on_try_lesson: Callable[[str], None] | None) -> None:
+        help_page = self.pages["help"]
+        help_page.page_requested.connect(self._open_from_lesson)
+        if on_try_lesson is not None:
+            help_page.try_requested.connect(on_try_lesson)
+
+    def _open_from_lesson(self, identifier: str) -> None:
+        if identifier in self.pages:
+            self.show_page(identifier)
+            self.raise_()
+            self.activateWindow()
 
     def show_page(self, identifier: str) -> None:
         """Open a page from its top, leaving any search."""
