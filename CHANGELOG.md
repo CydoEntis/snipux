@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+- **Instant snips are back on the capture bar.** The mode dropdown has a
+  Then column again: Finish right away, Annotate first or Open in Edit.
+  Your pick sticks for the next snip, the same as changing it in Settings,
+  and the bar says Instant while letting go finishes the snip.
+
 ### Added
 
 - **An AI tools page in Settings.** Shows the exact command that connects Claude Code, Claude Desktop, Cursor and other AI tools to Snipux, for the install you are running, with a Copy button on each.

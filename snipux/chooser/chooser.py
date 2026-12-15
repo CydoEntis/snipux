@@ -51,6 +51,10 @@ class Chooser(QWidget):
     cancelled = Signal()
     kindChanged = Signal(str)
     afterChanged = Signal(str)
+    # A pick from the dropdown's Then column: "instant", "annotate" or
+    # "review". The host turns it into a destination, which it alone can
+    # because "annotate" depends on Settings.
+    stepPicked = Signal(str)
     delayChanged = Signal(str)
     reuseLastRegionChanged = Signal(bool)
     hideSensitiveChanged = Signal(bool)
@@ -260,6 +264,7 @@ class Chooser(QWidget):
         if after == self.after:
             return
         self._choices.after = after
+        self._refresh()
         self.afterChanged.emit(after)
 
     def set_delay(self, delay: str) -> None:
@@ -366,6 +371,7 @@ class Chooser(QWidget):
             self._menu.deleteLater()
         menu = CaptureMenu(self._choices)
         menu.modePicked.connect(self._on_mode_picked)
+        menu.stepPicked.connect(self._on_step_picked)
         self._menu = menu
         self._popups.open(menu, self.row.area, side="down", align="center")
 
@@ -379,6 +385,10 @@ class Chooser(QWidget):
     def _on_mode_picked(self, mode: str) -> None:
         self._close_menu()
         self.set_mode(mode)
+
+    def _on_step_picked(self, step: str) -> None:
+        self._close_menu()
+        self.stepPicked.emit(step)
 
     def _on_hide_toggled(self, on: bool) -> None:
         self._choices.hide_sensitive = on
@@ -405,7 +415,10 @@ class Chooser(QWidget):
 
     def _refresh(self) -> None:
         choices = self._choices
-        self.row.show_choices(choices.kind, choices.glyph, choices.mode, choices.delay)
+        self.row.show_choices(
+            choices.kind, choices.glyph, choices.mode, choices.delay,
+            instant=choices.kind == "stills" and choices.after == "instant",
+        )
         self._sync_hide_button()
         self._layout()
 

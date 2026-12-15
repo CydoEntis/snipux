@@ -1625,5 +1625,7 @@
  "Read the text on my screen": "画面の文字を読んで",
  "Put my last screenshot on a nice background": "最後のスクリーンショットをきれいな背景に載せて",
  "Click one to copy it, then paste it into your AI app.": "クリックするとコピーされます。AI アプリに貼り付けてください。",
- "Copied. Paste it into your AI app.": "コピーしました。AI アプリに貼り付けてください。"
+ "Copied. Paste it into your AI app.": "コピーしました。AI アプリに貼り付けてください。",
+ "Then": "撮影後",
+ "Instant": "即時"
 }
