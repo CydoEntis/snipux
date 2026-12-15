@@ -57,6 +57,11 @@ def accent() -> str:
     return tokens.Color.ACCENT
 
 
+def accent_ink() -> str:
+    """Text on the accent, dark or light as the accent needs."""
+    return tokens.Color.ACCENT_FG
+
+
 def faded(colour: str, opacity: float = DISABLED_OPACITY) -> str:
     """`colour` as a stylesheet rgba(), for what is disabled."""
     parts = QColor(colour)

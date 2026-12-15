@@ -32,6 +32,7 @@ from snipux.app.replay import InstantReplay
 from snipux.app.screens import Screens
 from snipux.app.scrolling.flow import ScrollFlow
 from snipux.app.webcam import WebcamPhotoFlow
+from snipux.lessons import model as lesson
 from snipux.app.settings_window import SettingsWindow, send_feedback
 from snipux.app.shortcut import CaptureShortcut
 from snipux.app.snip.captured import CapturedSnips
@@ -100,6 +101,7 @@ class AppController:
         self.settings = SettingsWindow(
             self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour,
             on_check_updates=lambda: self.update_installer.on_menu_item(),
+            on_try_lesson=self.try_from_lesson,
         )
         self.pro = ProChecks(self.notices, lambda: self.settings.open(page="pro"))
         self.leftover_takes = LeftoverTakes(self.notices, leftovers)
@@ -284,6 +286,18 @@ class AppController:
             # Its own request again is what puts it away.
             self.drawing.close()
         self._tools[tool]()
+
+    def try_from_lesson(self, action: str) -> None:
+        """A lesson's Try it: one of `lessons.model`'s actions."""
+        starts = {
+            lesson.SNIP: self.start_capture,
+            lesson.RECORD: self.start_recording_capture,
+            lesson.EDITOR: self.open_editor,
+        }
+        if action in starts:
+            starts[action]()
+        elif action in lesson.TOOLS:
+            self.use_tool(action)
 
     def open_settings(self) -> None:
         self.settings.open()

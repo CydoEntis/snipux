@@ -25,6 +25,12 @@ def startup_dir() -> Path:
     return start_menu_dir() / "Startup"
 
 
+def roaming_app_data_dir() -> Path:
+    """`%APPDATA%`, where an app keeps the settings that follow a person
+    from one computer to the next, or its fallback when unset."""
+    return Path(os.environ.get("APPDATA", str(Path.home() / "AppData" / "Roaming")))
+
+
 def local_app_data_dir() -> Path:
     """`%LOCALAPPDATA%`, or its fallback when unset -- the one place this
     package reads that environment variable, shared by `icon_path()` and

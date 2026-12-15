@@ -32,7 +32,7 @@ from .. import windows_ocr, windows_portable
 from ..base import Platform, UnimplementedPlatformError, UpdateError
 from ..base.inputwatch import InputWatch
 from ..base.sound import SoundSource
-from .folders import portable_exe_path
+from .folders import portable_exe_path, roaming_app_data_dir
 from .hotkeys import Hotkeys
 from .shell_link import APP_USER_MODEL_ID
 
@@ -242,6 +242,9 @@ class WindowsPlatform(Platform):
 
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")
+
+    def app_settings_folder(self) -> Path:
+        return roaming_app_data_dir()
 
     def prepare_recording(self) -> None:
         """Which of the graphics card's encoders the system ffmpeg can use,

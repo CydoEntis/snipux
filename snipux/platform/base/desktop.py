@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -144,6 +145,12 @@ class DesktopOperations(ABC):
         otherwise.
         """
 
+    def app_settings_folder(self) -> Path:
+        """The folder desktop apps keep their settings in, one folder each:
+        where another program's settings are found, such as Claude
+        Desktop's. XDG's by default."""
+        return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+
     def offer_file(self, mime: "QMimeData", name: str, content: bytes) -> None:
         """Have a drag's `mime` carry `content` as a file called `name`, with
         nothing written to disk. Nothing where that cannot be done: what is
@@ -158,6 +165,11 @@ class DesktopOperations(ABC):
     def desktop_accent(self) -> str | None:
         """The desktop's own accent colour, `#rrggbb`, where it has one."""
         return None
+
+    def has_screen(self) -> bool:
+        """Whether this process was started where there is a screen to
+        reach. False on Linux over SSH, say, where Qt aborts on start."""
+        return True
 
     def set_app_identity(self) -> None:
         """Tell the OS this process is Snipux, before any window exists.

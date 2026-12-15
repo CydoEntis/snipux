@@ -1,16 +1,21 @@
-"""The AI tools page: how to connect `snipux mcp` to an AI tool."""
+"""The AI tools page: what an AI app can do with Snipux, connecting one in
+a click or by hand, and what it can and cannot see."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QUrl
 from PySide6.QtGui import QDesktopServices
-from PySide6.QtWidgets import QHBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
 from ....i18n import tr
 from ... import kit
 from ...page import Page
 from . import command
-from .copyblock import CopyBlock
+from .apps import known_apps
+from .features import features_card
+from .panel import AppPanel
+from .prompts import Prompts
+from .status import MISSING
 
 DOCS_URL = "https://snipux.com/docs/ai-tools"
 
@@ -18,70 +23,90 @@ DOCS_URL = "https://snipux.com/docs/ai-tools"
 class AiToolsPage(Page):
     identifier = "ai"
     name = tr("AI tools")
-    summary = tr("Let Claude, Cursor and other AI tools use Snipux.")
+    summary = tr("Let Claude, Cursor and other AI apps use Snipux.")
     icon = "sparkle"
     search = (
         tr("MCP server"),
         tr("Claude Code"),
-        tr("Claude Desktop and Cursor"),
-        tr("Connect an AI tool"),
+        tr("Claude Desktop"),
+        tr("Cursor"),
+        tr("Connect an AI app"),
     )
 
     def build(self) -> None:
-        path = command.launcher()
-        self.blocks = {
-            "command": CopyBlock(
-                tr("The command"),
-                tr("What an AI tool runs. It is the full path, because they do not search PATH."),
-                command.command_line(path),
-            ),
-            "claude_code": CopyBlock(
-                tr("Claude Code"),
-                tr("Run this once in a terminal."),
-                command.claude_code_line(path),
-            ),
-            "config": CopyBlock(
-                tr("Claude Desktop, Cursor and others"),
-                tr(
-                    "Add it to the tool's mcpServers settings, then restart the tool. "
-                    "Claude Desktop: Settings, Developer, Edit Config. Cursor: ~/.cursor/mcp.json."
-                ),
-                command.config_json(path),
-            ),
-        }
-        self.section(
-            tr("Connect an AI tool"),
-            kit.description(tr(
-                "Nothing is switched on by installing Snipux. An AI tool can use it only "
-                "after you add it to that tool's settings."
-            )),
-            *[kit.Card(block) for block in self.blocks.values()],
+        launch = command.launcher()
+        self.section(tr("What it is"), self._intro())
+        self.panels = {app.identifier: AppPanel(app, launch) for app in known_apps(launch)}
+        self.chooser = kit.Segmented(
+            [(key, panel.app.name) for key, panel in self.panels.items()],
+            self._first_choice(), name=tr("AI app"),
         )
-        self.section(tr("What it can do"), kit.description(_can_do()))
+        self.chooser.changed.connect(self.show_app)
+        self.section(tr("Connect an AI app"), _left(self.chooser), self._panels())
+        self.section(tr("What it can do"), features_card())
         self.section(tr("Privacy"), kit.description(_privacy()), self._guide_row())
+        self.show_app(self.chooser.value())
+
+    def _intro(self) -> QWidget:
+        self.prompts = Prompts()
+        holder = QWidget()
+        column = QVBoxLayout(holder)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(14)
+        column.addWidget(kit.description(tr(
+            "Connect Snipux to an AI app such as Claude or Cursor, and it can take "
+            "screenshots, ask you to snip what you mean, record the screen and read "
+            "the text on it. Nothing changes until you connect one. Then just ask, "
+            "for example:"
+        )))
+        column.addWidget(self.prompts)
+        return holder
+
+    def _panels(self) -> QWidget:
+        holder = QWidget()
+        column = QVBoxLayout(holder)
+        column.setContentsMargins(0, 0, 0, 0)
+        for panel in self.panels.values():
+            column.addWidget(panel)
+        return holder
+
+    def _first_choice(self) -> str:
+        """The first app on this computer, so the panel opened is one that
+        can be connected."""
+        for key, panel in self.panels.items():
+            if panel.app.connector is not None and panel.status() != MISSING:
+                return key
+        return next(iter(self.panels))
+
+    def show_app(self, key: str) -> None:
+        for name, panel in self.panels.items():
+            panel.setVisible(name == key)
+            if name == key:
+                panel.refresh()
+
+    def showEvent(self, event) -> None:
+        # Connected or not may have changed in the app itself since.
+        super().showEvent(event)
+        self.panels[self.chooser.value()].refresh()
 
     def _guide_row(self) -> QWidget:
         button = kit.Button(tr("Read the full guide"))
         button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOCS_URL)))
-        row = QWidget()
-        line = QHBoxLayout(row)
-        line.setContentsMargins(0, 0, 0, 0)
-        line.addWidget(button)
-        line.addStretch()
-        return row
+        return _left(button)
 
 
-def _can_do() -> str:
-    return tr(
-        "Take screenshots, ask you to snip something to show it, record the screen "
-        "and trim it, read text off the screen, annotate and beautify pictures, "
-        "copy them to your clipboard, and open them in the Snipux editor."
-    )
+def _left(widget: QWidget) -> QWidget:
+    row = QWidget()
+    line = QHBoxLayout(row)
+    line.setContentsMargins(0, 0, 0, 0)
+    line.addWidget(widget)
+    line.addStretch()
+    return row
 
 
 def _privacy() -> str:
     return tr(
-        "The AI sees your screen when it asks for a screenshot, so add Snipux only "
-        "to a tool you trust. Snipux sends nothing anywhere itself, and when the AI "
-        "asks you to snip, nothing reaches it unless you take the snip."
+        "The AI sees your screen only when it takes a screenshot, or when you take "
+        "a snip for it, so connect Snipux only to an app you trust. Snipux itself "
+        "sends nothing anywhere."
     )

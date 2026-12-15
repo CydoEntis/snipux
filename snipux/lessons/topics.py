@@ -1,25 +1,13 @@
-"""Every lesson: what it is called, and its pages."""
+"""Every lesson: what it is called, and its steps."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from typing import Callable
-
 from snipux.i18n import tr
-from snipux.tour import Page
 
-from .capture import hide_private, scrolling_screenshot, screen_tools
-from .editing import beautify, mark_up, pin
+from .capture import hide_private, mark_up, pin, scrolling_screenshot
+from .editing import beautify, screen_tools
+from .model import Lesson
 from .recording import instant_replay, record_and_trim
-
-
-@dataclass(frozen=True)
-class Lesson:
-    identifier: str
-    icon: str
-    title: str
-    summary: str
-    pages: Callable[[], list[Page]]
 
 
 def _lessons() -> tuple[Lesson, ...]:

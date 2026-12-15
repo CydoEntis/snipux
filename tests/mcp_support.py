@@ -181,8 +181,8 @@ NO_RESIDENT = Resident(transport=_never, find_launcher=_never, start=_never, wai
 NO_CUTTER = Cutter(read=_never, exporter=_never, ffmpeg=_never)
 
 
-def tools(door=NO_DOOR, resident=NO_RESIDENT, cutter=NO_CUTTER, **fakes):
-    return build_toolbox(machine(**fakes), door, resident, cutter)
+def tools(door=NO_DOOR, resident=NO_RESIDENT, cutter=NO_CUTTER, screen=True, **fakes):
+    return build_toolbox(machine(**fakes), door, resident, cutter, screen=screen)
 
 
 def picture_in(result: dict) -> QImage:

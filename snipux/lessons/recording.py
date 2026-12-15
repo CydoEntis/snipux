@@ -2,41 +2,47 @@
 
 from __future__ import annotations
 
+from typing import Mapping
+
 from snipux.i18n import tr
-from snipux.tour import Page
+from snipux.tour.pages import key_caps
+
+from .model import PAGE_PREFIX, RECORD, RECORD_KEYS, REPLAY_KEYS, Scene, Step
 
 
-def record_and_trim() -> list[Page]:
+def record_and_trim(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("record", tr("Start a recording"), tr(
-            "Start a snip and pick Screen recording at the top, then choose "
-            "the area, a window or the whole screen. Stop it from the tray "
-            "when you are done."
-        )),
-        Page("scissors", tr("Cut it down"), tr(
-            "The player opens the recording. Trim the ends, cut pieces out of "
-            "the middle, play stretches 2×, 4× or 8× faster, or cut every long "
-            "pause at once."
-        )),
-        Page("zoom", tr("Show what matters"), tr(
-            "Zoom in on part of the picture, by hand or wherever you clicked, "
-            "and blur or hide anything private for as long as it is on screen."
-        )),
-        Page("save", tr("Export it"), tr(
-            "Export as MP4, WebM or GIF, or save a single frame as a picture."
-        )),
+        Step(tr("Switch to Record"), tr(
+            "Press the record shortcut. Or start a snip and click Record at "
+            "the top, or press R."
+        ), Scene("chooser", "record"), key_caps(keys.get(RECORD_KEYS)), RECORD),
+        Step(tr("Choose the area, then Record"), tr(
+            "Drag a box, or click a window. The bar under it turns the "
+            "microphone, the computer's sound and the webcam on or off. Press "
+            "Record, or Enter, to start."
+        ), Scene("select", "record", "record"), ("Enter",), RECORD),
+        Step(tr("Stop when you are done"), tr(
+            "A small bar shows the time. Pause takes a break; Stop finishes "
+            "the recording, and it is copied, saved or opened, whichever you "
+            "chose on the bar."
+        ), Scene("recording", "stop"), action=RECORD),
+        Step(tr("Trim it and export"), tr(
+            "In the editor, drag either end of the timeline in to cut the start "
+            "and the end. Then export it as MP4, WebM or GIF."
+        ), Scene("player", "export", "trim"), action=RECORD),
     ]
 
 
-def instant_replay() -> list[Page]:
+def instant_replay(keys: Mapping[str, str | None]) -> list[Step]:
     return [
-        Page("timer", tr("It is already recording"), tr(
-            "Turn on Instant replay in Settings, under Recordings, and Snipux "
-            "keeps the last stretch of your screen, from 30 seconds to an hour."
-        )),
-        Page("save", tr("Save it after the fact"), tr(
-            "When something worth keeping has just happened, use the Save "
-            "replay shortcut or the tray menu. The last minutes are saved, and "
-            "you can trim them straight away."
-        )),
+        Step(tr("Turn it on"), tr(
+            "Turn on Instant replay in Settings, under Recordings. Snipux then "
+            "keeps the last stretch of your screen, from 30 seconds to an hour, "
+            "without saving anything."
+        ), Scene("settings", "replay", "toggle"), action=PAGE_PREFIX + "recording"),
+        Step(tr("Save what just happened"), tr(
+            "Press the Save replay shortcut, or choose it in the tray menu "
+            "under Instant replay. Pick how much to keep, then press Save."
+        ), Scene("replay", "save"), key_caps(keys.get(REPLAY_KEYS)),
+            PAGE_PREFIX + "recording"),
     ]

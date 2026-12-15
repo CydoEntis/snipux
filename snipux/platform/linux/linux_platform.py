@@ -16,6 +16,7 @@ backends it chooses between.
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -325,6 +326,9 @@ class LinuxPlatform(OverOtherPrograms, RecordingSound, Platform):
     # Hyprland reports as the window class and every dock and switcher
     # looks the icon up by; it has to be the installed `snipux.desktop`.
     APP_ID = "snipux"
+
+    def has_screen(self) -> bool:
+        return bool(os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"))
 
     def set_app_identity(self) -> None:
         """Name the process after its desktop entry.

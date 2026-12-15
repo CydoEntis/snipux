@@ -3,14 +3,20 @@ few things that are about Snipux itself."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 
 from .... import __version__, updates
 from ....i18n import tr
-from ....lessons import LESSONS, Lesson
-from ....tour import TourWindow
+from ....lessons import Lesson, model
+from ....lessons.topics import LESSONS
+from ....lessons.window import LessonWindow
 from ... import kit
 from ...page import Page
+from .keys import bound_keys
+
+# Long enough for the lesson's window to be gone from the screen before a
+# snip freezes it.
+_GONE_MS = 250
 
 
 class HelpPage(Page):
@@ -27,9 +33,13 @@ class HelpPage(Page):
     tour_requested = Signal()
     update_requested = Signal()
     report_requested = Signal()
+    # A lesson's Try it: one of `lessons.model`'s actions for `app` to start.
+    try_requested = Signal(str)
+    # A lesson's Try it that is a page of these Settings.
+    page_requested = Signal(str)
 
     def build(self) -> None:
-        self.lesson_window: TourWindow | None = None
+        self.lesson_window: LessonWindow | None = None
         self.tour_row = self._tour_row()
         self.update_row = self._update_row()
         self.feedback_row = self._feedback_row()
@@ -74,10 +84,17 @@ class HelpPage(Page):
         return kit.SettingRow(lesson.title, lesson.summary, button)
 
     def open_lesson(self, lesson: Lesson) -> None:
-        """In the tour's own window, so the one that is open is replaced."""
+        """One lesson open at a time: another replaces it."""
         if self.lesson_window is not None:
             self.lesson_window.close()
-        self.lesson_window = TourWindow(lesson.pages(), heading=lesson.title)
+        self.lesson_window = LessonWindow(lesson, lesson.steps(bound_keys(self.config_dir)))
+        self.lesson_window.tried.connect(self._tried)
         self.lesson_window.show()
         self.lesson_window.raise_()
         self.lesson_window.activateWindow()
+
+    def _tried(self, action: str) -> None:
+        if action.startswith(model.PAGE_PREFIX):
+            self.page_requested.emit(action.removeprefix(model.PAGE_PREFIX))
+            return
+        QTimer.singleShot(_GONE_MS, lambda: self.try_requested.emit(action))

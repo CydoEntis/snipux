@@ -32,11 +32,13 @@ class SettingsWindow:
         on_saved: Callable[[str], None],
         on_show_tour: Callable[[], None] | None = None,
         on_check_updates: Callable[[], None] | None = None,
+        on_try_lesson: Callable[[str], None] | None = None,
     ):
         self._shortcut = shortcut
         self._on_saved = on_saved
         self._on_show_tour = on_show_tour
         self._on_check_updates = on_check_updates
+        self._on_try_lesson = on_try_lesson
         self.dialog: SettingsDialog | None = None
 
     def open(self, page: str = "") -> None:
@@ -50,6 +52,7 @@ class SettingsWindow:
                 on_saved=self._on_saved, on_report_problem=send_feedback,
                 on_show_tour=self._on_show_tour,
                 on_check_updates=self._on_check_updates,
+                on_try_lesson=self._on_try_lesson,
             )
         if page in self.dialog.pages:
             self.dialog.show_page(page)
