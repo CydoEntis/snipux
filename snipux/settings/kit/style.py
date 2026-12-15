@@ -7,6 +7,8 @@ window when the accent changes.
 
 from __future__ import annotations
 
+from PySide6.QtGui import QColor
+
 from ...winchrome import scrollbar_style
 from . import palette as p
 
@@ -44,6 +46,18 @@ def _buttons() -> str:
     QPushButton[kit="button"]:disabled, QPushButton[kit="chip"]:disabled {{
         color: {p.faded(p.TEXT)}; background: {p.faded(p.BG_CONTROL)};
         border-color: {p.faded(p.LINE_CONTROL)}; }}
+    QPushButton[kit="primary"] {{ background: {p.accent()}; color: {p.accent_ink()};
+        border: 1px solid {p.accent()}; border-radius: {p.CONTROL_RADIUS}px;
+        padding: 0 16px; font-weight: 600; }}
+    QPushButton[kit="primary"]:hover {{ background: {_lighter(p.accent())}; }}
+    QPushButton[kit="primary"]:disabled {{ background: {p.faded(p.accent(), 0.3)};
+        border-color: transparent; color: {p.faded(p.accent_ink(), 0.6)}; }}
+    QPushButton[kit="primary"][ring="true"] {{ border: 2px solid {p.TEXT_STRONG}; }}
+    QPushButton[kit="ghost"] {{ background: transparent; color: {p.TEXT_2};
+        border: 2px solid transparent; border-radius: {p.SEGMENT_RADIUS}px;
+        padding: 0 8px; }}
+    QPushButton[kit="ghost"]:hover {{ background: {p.BG_CHIP}; color: {p.TEXT}; }}
+    QPushButton[kit="ghost"][ring="true"] {{ {ring} }}
     QPushButton[kit="icon"] {{ background: transparent; border: none;
         border-radius: {p.CONTROL_RADIUS}px; }}
     QPushButton[kit="icon"]:hover {{ background: {p.BG_CHIP}; }}
@@ -60,6 +74,10 @@ def _buttons() -> str:
     QPushButton[kit="icon"][ring="true"], QPushButton[kit="link"][ring="true"],
     QPushButton[kit="nav"][ring="true"] {{ {ring} }}
     """
+
+
+def _lighter(colour: str) -> str:
+    return QColor(colour).lighter(112).name()
 
 
 def _segments() -> str:

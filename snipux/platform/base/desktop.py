@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -143,6 +144,12 @@ class DesktopOperations(ABC):
         """Where a snip should be saved when the user hasn't chosen
         otherwise.
         """
+
+    def app_settings_folder(self) -> Path:
+        """The folder desktop apps keep their settings in, one folder each:
+        where another program's settings are found, such as Claude
+        Desktop's. XDG's by default."""
+        return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
 
     def offer_file(self, mime: "QMimeData", name: str, content: bytes) -> None:
         """Have a drag's `mime` carry `content` as a file called `name`, with

@@ -10,6 +10,12 @@ for you, the same way Snipux does when you use it yourself.
 Nothing is switched on by installing Snipux. An AI tool can do this only after
 you add `snipux mcp` to its settings, and only while that tool is running it.
 
+The quickest way is Settings → AI tools: its Connect button adds Snipux to
+Claude Code (through `claude mcp add --scope user`), Claude Desktop or Cursor
+(their JSON file, keeping the old one as `.bak` and never touching one that is
+not valid JSON), with the command for the copy of Snipux you are running.
+The rest of this section is the same by hand.
+
 ## Adding it
 
 The command is `snipux mcp`, with the full path to Snipux where the AI tool
@@ -21,7 +27,7 @@ does not look in your `PATH`:
 | `install.sh` (AppImage)     | `~/.local/bin/snipux mcp`                 |
 | `.deb`                      | `/usr/bin/snipux mcp`                     |
 | An AppImage you downloaded  | `/path/to/Snipux-<version>-x86_64.AppImage mcp` |
-| A source checkout           | `python -m snipux mcp`, run in the checkout |
+| A source checkout           | `python -m snipux mcp`, with the checkout on `PYTHONPATH` |
 
 Write the path out in full: an AI tool does not expand `~` or `%LOCALAPPDATA%`.
 On Windows that is `C:\Users\<you>\AppData\Local\snipux\snipux.exe`.
