@@ -19,10 +19,11 @@ class _KitButton(KeyboardFocus, QPushButton):
 
 
 class Button(_KitButton):
-    """The neutral button. `small` is the one that fits a heading line."""
+    """The neutral button. `small` is the one that fits a heading line;
+    `primary` is filled with the accent, for the one thing a card is for."""
 
-    def __init__(self, text: str, *, small: bool = False, name: str = ""):
-        super().__init__(text, "button")
+    def __init__(self, text: str, *, small: bool = False, name: str = "", primary: bool = False):
+        super().__init__(text, "primary" if primary else "button")
         self.setFont(ui_font(12 if small else 13, 500))
         self.setFixedHeight(30 if small else palette.CONTROL_H)
         if name:

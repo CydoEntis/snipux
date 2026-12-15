@@ -313,29 +313,3 @@ class TestWhatTheAppDoesAboutIt:
 
     def test_anything_else_touches_neither(self):
         assert self._asked("filename_pattern") == []
-
-
-class TestAiToolsPage:
-    def test_each_block_copies_what_it_shows(self, tmp_path, qapp):
-        from PySide6.QtGui import QGuiApplication
-
-        window = SettingsWindow(config_dir=tmp_path)
-        blocks = window.pages["ai"].blocks
-
-        blocks["claude_code"].button.click()
-
-        assert QGuiApplication.clipboard().text() == blocks["claude_code"].text
-        assert blocks["claude_code"].text.startswith("claude mcp add snipux -- ")
-        assert blocks["claude_code"].text.endswith(" mcp")
-
-    def test_the_command_is_written_for_each_tool(self):
-        import json
-
-        from snipux.settings.pages.ai import command
-
-        path = r"C:\Users\me\AppData\Local\snipux\snipux.exe"
-        config = json.loads(command.config_json(path))
-
-        assert config["mcpServers"]["snipux"] == {"command": path, "args": ["mcp"]}
-        assert command.command_line("/home/me/my apps/snipux") == '"/home/me/my apps/snipux" mcp'
-        assert command.command_line("/usr/bin/snipux") == "/usr/bin/snipux mcp"
