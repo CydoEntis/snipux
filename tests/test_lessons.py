@@ -7,7 +7,8 @@ import pytest
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QApplication
 
-from snipux.lessons import LESSONS, model
+from snipux.lessons import model
+from snipux.lessons.topics import LESSONS
 from snipux.lessons.stage import Stage
 from snipux.lessons.stage.scenes import KINDS, view_of
 from snipux.lessons.window import LessonWindow

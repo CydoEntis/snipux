@@ -7,7 +7,8 @@ from PySide6.QtCore import QTimer, Signal
 
 from .... import __version__, updates
 from ....i18n import tr
-from ....lessons import LESSONS, Lesson, model
+from ....lessons import Lesson, model
+from ....lessons.topics import LESSONS
 from ....lessons.window import LessonWindow
 from ... import kit
 from ...page import Page

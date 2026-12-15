@@ -266,7 +266,7 @@ class TestHelpRows:
         assert asked == ["report", "tour", "update"]
 
     def test_a_lesson_opens_in_its_own_window(self, tmp_path):
-        from snipux.lessons import LESSONS
+        from snipux.lessons.topics import LESSONS
 
         window = SettingsWindow(config_dir=tmp_path)
         page = window.pages["help"]
@@ -278,7 +278,7 @@ class TestHelpRows:
         page.lesson_window.close()
 
     def test_a_lessons_settings_step_opens_that_page(self, tmp_path):
-        from snipux.lessons import LESSONS
+        from snipux.lessons.topics import LESSONS
 
         window = SettingsWindow(config_dir=tmp_path)
         page = window.pages["help"]
@@ -292,7 +292,7 @@ class TestHelpRows:
     def test_any_other_try_it_goes_to_the_app(self, tmp_path, qapp):
         from PySide6.QtTest import QTest
 
-        from snipux.lessons import LESSONS
+        from snipux.lessons.topics import LESSONS
 
         tried = []
         window = SettingsWindow(config_dir=tmp_path, on_try_lesson=tried.append)
