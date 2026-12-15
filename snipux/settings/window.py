@@ -102,12 +102,12 @@ class SettingsWindow(WinWindow):
         self.sidebar.page_chosen.connect(self.show_page)
         self.sidebar.search_changed.connect(self._search)
         self.sidebar.search_submitted.connect(self.results.open_first)
-        help_page = self.pages["help"]
+        help_page, general = self.pages["help"], self.pages["general"]
         # A row with nobody to hand its click to is hidden, not shown doing
         # nothing.
         for row, signal, callback in (
             (help_page.tour_row, help_page.tour_requested, on_show_tour),
-            (help_page.update_row, help_page.update_requested, on_check_updates),
+            (general.update_row, general.update_requested, on_check_updates),
             (help_page.feedback_row, help_page.report_requested, on_report_problem),
         ):
             row.setVisible(callback is not None)

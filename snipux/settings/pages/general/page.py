@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Signal
+
 from .... import setup_desktop
 from ....design import tokens
 from ....i18n import ENGLISH, LANGUAGES, SYSTEM, tr
 from ... import kit
 from ...page import Page
-from .channel import channel_row
+from .channel import channel_row, check_row
 from .corner import corner_row
 from .recents import recents_cards
 from .startup import StartupCard
@@ -26,10 +28,13 @@ class GeneralPage(Page):
         tr("Where the capture card shows"),
         tr("Check for updates automatically"),
         tr("Updates: stable or nightly"),
+        tr("Check for updates"),
         tr("Recents: clothesline, stack or grid"),
         tr("Accent colour"),
         tr("Language"),
     )
+
+    update_requested = Signal()
 
     def build(self) -> None:
         self.startup = StartupCard(self)
@@ -52,8 +57,10 @@ class GeneralPage(Page):
             setup_desktop.load_check_updates(self.config_dir),
         )
         self.bind(self.check_updates, "check_updates")
+        self.update_row = check_row(self)
         return kit.Card(
-            self.confirmations, self.card_corner, self.check_updates, channel_row(self)
+            self.confirmations, self.card_corner, self.check_updates,
+            channel_row(self), self.update_row,
         )
 
     def _build_recents(self) -> None:

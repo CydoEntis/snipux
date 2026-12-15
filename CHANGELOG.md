@@ -7,10 +7,8 @@ use it; the commit history has the detail.
 
 ### Added
 
-- **An AI tools page in Settings.** Shows the exact command that connects Claude Code, Claude Desktop, Cursor and other AI tools to Snipux, for the install you are running, with a Copy button on each.
-- **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools. Each step plays itself out on Snipux's real bars and menus, with a pointer showing exactly what to click, your own shortcut keys under the words, and a Try it now button that starts the real thing. The page also has the intro tour again, Check for updates and Send feedback, which used to be stacked at the bottom of the sidebar, which now only shows the version.
+- **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools. Each step plays itself out on Snipux's real bars and menus, with a pointer showing exactly what to click, your own shortcut keys under the words, and a Try it now button that starts the real thing. The page also has the intro tour again and Send feedback. Check for updates is now in General, right under the Stable and Nightly switch; these used to be stacked at the bottom of the sidebar, which now only shows the version.
 - **An AI tools page in Settings.** Connects Snipux to Claude Code, Claude Desktop or Cursor with one click, says whether each is connected, and can disconnect it again. Any other AI app gets numbered steps with the exact command and settings for the copy of Snipux you are running, ready to copy. It also says what an AI app can do with Snipux, with example requests to copy.
-- **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools, plus the intro tour again, Check for updates and Send feedback. They used to be stacked at the bottom of the sidebar, which now only shows the version.
 
 ### Changed
 

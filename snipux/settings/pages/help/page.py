@@ -1,11 +1,10 @@
-"""The Help page: the intro tour again, a lesson on each feature, and the
-few things that are about Snipux itself."""
+"""The Help page: the intro tour again, a lesson on each feature, and
+somewhere to send feedback. Updates are on General, beside the channel."""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QTimer, Signal
 
-from .... import __version__, updates
 from ....i18n import tr
 from ....lessons import Lesson, model
 from ....lessons.topics import LESSONS
@@ -27,11 +26,9 @@ class HelpPage(Page):
     search = (
         tr("How to use Snipux"),
         tr("Lessons"),
-        tr("Check for updates"),
         tr("Send feedback…"),
     )
     tour_requested = Signal()
-    update_requested = Signal()
     report_requested = Signal()
     # A lesson's Try it: one of `lessons.model`'s actions for `app` to start.
     try_requested = Signal(str)
@@ -41,27 +38,19 @@ class HelpPage(Page):
     def build(self) -> None:
         self.lesson_window: LessonWindow | None = None
         self.tour_row = self._tour_row()
-        self.update_row = self._update_row()
         self.feedback_row = self._feedback_row()
         self.section(tr("Getting started"), kit.Card(self.tour_row))
         self.lesson_buttons: dict[str, kit.Button] = {}
         self.section(
             tr("Lessons"), kit.Card(*[self._lesson_row(lesson) for lesson in LESSONS])
         )
-        self.section(tr("About Snipux"), kit.Card(self.update_row, self.feedback_row))
+        self.section(tr("About Snipux"), kit.Card(self.feedback_row))
 
     def _tour_row(self) -> kit.SettingRow:
         return self._action_row(
             tr("How to use Snipux"),
             tr("The short tour of everyday shortcuts, from the start."),
             tr("Show the tour"), self.tour_requested,
-        )
-
-    def _update_row(self) -> kit.SettingRow:
-        return self._action_row(
-            tr("Check for updates"),
-            tr("You have {version}.", version=updates.shown(__version__)),
-            tr("Check now"), self.update_requested,
         )
 
     def _feedback_row(self) -> kit.SettingRow:

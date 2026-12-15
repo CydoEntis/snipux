@@ -255,14 +255,15 @@ class TestHelpRows:
             on_show_tour=lambda: asked.append("tour"),
             on_check_updates=lambda: asked.append("update"),
         )
+        rows = [("help", "feedback_row"), ("help", "tour_row"), ("general", "update_row")]
         for window in (bare, wired):
             window.show_page("help")
 
-        for row in ("feedback_row", "tour_row", "update_row"):
-            getattr(wired.pages["help"], row).control.click()
+        for page, row in rows:
+            getattr(wired.pages[page], row).control.click()
 
-        for row in ("feedback_row", "tour_row", "update_row"):
-            assert getattr(bare.pages["help"], row).isHidden()
+        for page, row in rows:
+            assert getattr(bare.pages[page], row).isHidden()
         assert asked == ["report", "tour", "update"]
 
     def test_a_lesson_opens_in_its_own_window(self, tmp_path):

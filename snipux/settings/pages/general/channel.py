@@ -1,8 +1,9 @@
-"""Which updates are offered: stable releases, or the nightly builds too."""
+"""Which updates are offered, stable releases or the nightly builds too, and
+a check for one now."""
 
 from __future__ import annotations
 
-from .... import setup_desktop
+from .... import __version__, setup_desktop, updates
 from ....design import tokens
 from ....i18n import tr
 from ... import kit
@@ -21,4 +22,15 @@ def channel_row(page: Page) -> kit.SettingRow:
         tr("Updates"),
         tr("Nightly builds are untested previews of the next version."),
         page.update_channel,
+    )
+
+
+def check_row(page: Page) -> kit.SettingRow:
+    """Hidden by the window when nothing is there to do the check."""
+    button = kit.Button(tr("Check now"))
+    button.clicked.connect(page.update_requested)
+    return kit.SettingRow(
+        tr("Check for updates"),
+        tr("You have {version}.", version=updates.shown(__version__)),
+        button,
     )
