@@ -107,6 +107,11 @@ class DarwinPlatform(Platform):
     def default_save_folder(self) -> Path:
         raise UnimplementedPlatformError(_PLATFORM_NAME, "default_save_folder")
 
+    def app_settings_folder(self) -> Path:
+        # A fact about macOS rather than something to set up, so it can
+        # answer before the rest of this class does.
+        return Path.home() / "Library" / "Application Support"
+
     def build_capture_registry(self) -> BackendRegistry:
         registry = capture.BackendRegistry()
         registry.add(capture.UnsupportedPlatformBackend(_PLATFORM_NAME))
