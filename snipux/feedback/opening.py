@@ -1,10 +1,10 @@
-"""Opening a prefilled bug form in the user's browser.
+"""Opening the feedback page, filled in, in the user's browser.
 
 The newest part of `crash.log`, and of `snipux.log` (the failures snipux
 handled and noted, see log.py), can hold file paths with the user's name
 in them. Send feedback asks before adding them. Report this crash adds
 only the crash log, because that is what the user just asked to report;
-either way the browser shows all of it before anything is posted.
+either way the browser shows all of it before anything is sent.
 """
 
 from __future__ import annotations
@@ -20,20 +20,23 @@ from snipux.i18n import tr
 
 
 def send_feedback(crash_log_path: Path, notes_path: Path | None = None) -> str:
-    """Ask about the logs if there are any, then open the bug form.
+    """Ask about the logs if there are any, then open the feedback page.
     Returns the URL it opened."""
     crash_log = read_log(crash_log_path)
     notes = read_log(notes_path) if notes_path is not None else ""
     if (crash_log or notes) and not ask_to_include_log():
         crash_log = notes = ""
-    return open_in_browser(form.bug_report_url(about.this_computer(), crash_log, notes))
+    return open_in_browser(form.feedback_url(about.this_computer(), crash_log, notes))
 
 
 def report_crash(crash_log_path: Path) -> str:
-    """Open the bug form with the end of the crash log in it: the version,
-    the OS and the log, nothing else. Returns the URL it opened."""
+    """Open the feedback page as a bug report, with the end of the crash
+    log in it: the version, the OS and the log, nothing else. Returns the
+    URL it opened."""
     crash_log = read_log(crash_log_path)
-    return open_in_browser(form.bug_report_url(about.this_computer(), crash_log))
+    return open_in_browser(
+        form.feedback_url(about.this_computer(), crash_log, kind=form.BUG)
+    )
 
 
 def read_log(path: Path) -> str:
@@ -52,7 +55,7 @@ def ask_to_include_log() -> bool:
         tr(
             "Add the most recent part of Snipux's error log to the report?\n\n"
             "It can contain file paths that include your user name. You will see "
-            "the whole report in your browser before anything is posted."
+            "the whole report in your browser before anything is sent."
         ),
         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
         QMessageBox.StandardButton.No,
@@ -76,6 +79,6 @@ def tell_the_link_was_copied() -> None:
         tr(
             "Snipux could not open your browser.\n\n"
             "The report's link is on your clipboard: paste it into a browser to "
-            "see the report and post it."
+            "see the report and send it."
         ),
     )

@@ -6,11 +6,11 @@ from PySide6.QtWidgets import QApplication
 
 from snipux.feedback import about, form, opening
 
-_COMPUTER = form.ThisComputer("1.17.0", form.GNOME, form.WAYLAND, "Linux, Qt")
+_COMPUTER = form.ThisComputer("1.17.0", "linux", "Linux, Qt")
 
 
 def _log_field(url: str) -> str:
-    return parse_qs(urlparse(url).query).get("crash-log", [""])[0]
+    return parse_qs(urlparse(url).fragment).get("log", [""])[0]
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -40,6 +40,11 @@ def logs(tmp_path):
 
 
 class TestSendFeedback:
+    def test_it_leaves_the_kind_to_the_person(self, tmp_path, opened):
+        url = opening.send_feedback(tmp_path / "crash.log")
+
+        assert "kind" not in parse_qs(urlparse(url).fragment)
+
     def test_yes_includes_both_logs(self, logs, opened, monkeypatch):
         monkeypatch.setattr(opening, "ask_to_include_log", lambda: True)
 
@@ -54,14 +59,14 @@ class TestSendFeedback:
 
         url = opening.send_feedback(logs / "crash.log", logs / "snipux.log")
 
-        assert opened == [url] == [form.bug_report_url(_COMPUTER)]
+        assert opened == [url] == [form.feedback_url(_COMPUTER)]
 
     def test_no_log_opens_without_asking(self, tmp_path, opened, monkeypatch):
         monkeypatch.setattr(opening, "ask_to_include_log", lambda: pytest.fail("asked"))
 
         url = opening.send_feedback(tmp_path / "crash.log")
 
-        assert opened == [url] == [form.bug_report_url(_COMPUTER)]
+        assert opened == [url] == [form.feedback_url(_COMPUTER)]
 
     def test_an_empty_log_opens_without_asking(self, tmp_path, opened, monkeypatch):
         (tmp_path / "crash.log").write_text("\n  \n", encoding="utf-8")
@@ -85,12 +90,14 @@ class TestSendFeedback:
 
 
 class TestReportCrash:
-    def test_it_opens_the_form_with_the_crash_log_without_asking(self, logs, opened, monkeypatch):
+    def test_it_opens_a_bug_report_with_the_crash_log_without_asking(self, logs, opened, monkeypatch):
         monkeypatch.setattr(opening, "ask_to_include_log", lambda: pytest.fail("asked"))
 
         url = opening.report_crash(logs / "crash.log")
 
-        assert opened == [url] == [form.bug_report_url(_COMPUTER, "--- boom\nValueError\n")]
+        assert opened == [url] == [
+            form.feedback_url(_COMPUTER, "--- boom\nValueError\n", kind=form.BUG)
+        ]
 
     def test_it_never_adds_snipux_log(self, logs, opened):
         url = opening.report_crash(logs / "crash.log")
@@ -106,10 +113,10 @@ class TestReportCrash:
         assert len(url) <= form.URL_BUDGET
         assert _log_field(url).endswith("entry 2999\nZeroDivisionError\n")
 
-    def test_with_no_log_it_still_opens_the_form(self, tmp_path, opened):
+    def test_with_no_log_it_still_opens_the_page(self, tmp_path, opened):
         url = opening.report_crash(tmp_path / "crash.log")
 
-        assert opened == [url] == [form.bug_report_url(_COMPUTER)]
+        assert opened == [url] == [form.feedback_url(_COMPUTER, kind=form.BUG)]
 
 
 def test_with_no_browser_the_link_is_on_the_clipboard(tmp_path, monkeypatch):

@@ -33,7 +33,7 @@ from snipux.feedback import about, form, opening
 from snipux.overlay import OverlayWindow
 from snipux.settings import SettingsDialog
 
-_COMPUTER = form.ThisComputer("1.0.0", form.OTHER_LINUX, form.WAYLAND, "Linux, Qt")
+_COMPUTER = form.ThisComputer("1.0.0", "linux", "Linux, Qt")
 
 
 def _opening_into(monkeypatch) -> list[str]:
@@ -252,7 +252,7 @@ class TestAppControllerTrayMenu:
         ]
         assert rows(controller.menu.help) == ["How to use Snipux", "Send feedback..."]
 
-    def test_send_feedback_opens_the_prefilled_bug_form(self, make_controller, monkeypatch):
+    def test_send_feedback_opens_the_prefilled_feedback_page(self, make_controller, monkeypatch):
         opened = _opening_into(monkeypatch)
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
@@ -260,9 +260,9 @@ class TestAppControllerTrayMenu:
 
         controller.menu.feedback_action.trigger()
 
-        assert opened == [form.bug_report_url(_COMPUTER)]
+        assert opened == [form.feedback_url(_COMPUTER)]
 
-    def test_settings_send_feedback_opens_the_same_form(self, make_controller, monkeypatch):
+    def test_settings_send_feedback_opens_the_same_page(self, make_controller, monkeypatch):
         opened = _opening_into(monkeypatch)
         controller = make_controller(
             BackendRegistry(), FakeTransport(make_transport_state()), monitor_geometries=[]
@@ -274,7 +274,7 @@ class TestAppControllerTrayMenu:
         finally:
             controller.settings.dialog.close()
 
-        assert opened == [form.bug_report_url(_COMPUTER)]
+        assert opened == [form.feedback_url(_COMPUTER)]
 
     def test_discard_action_starts_disabled(self, make_controller):
         controller = make_controller(
