@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from snipux import output, platform
 from snipux.app import first_launch
+from snipux.app.daily_count import DailyCount
 from snipux.app.editors import EditorWindows
 from snipux.app.looks import apply_accent
 from snipux.app.notices import Notices
@@ -202,6 +203,7 @@ class AppController:
             restart=self.update_restart.restart,
         )
         self.update_status.accepted.connect(self.update_installer.on_offer)
+        self.daily_count = DailyCount()
 
     def _answer_the_tray(self) -> None:
         self.menu.snip_action.triggered.connect(self.start_capture)
@@ -381,6 +383,9 @@ class AppController:
 
     def check_for_updates_daily(self) -> None:
         self.update_checker.check_daily()
+
+    def count_usage_daily(self) -> None:
+        self.daily_count.start()
 
     def confirm_update(self) -> None:
         arrival.confirm(self.update_status)

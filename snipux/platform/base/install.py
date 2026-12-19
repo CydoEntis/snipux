@@ -93,6 +93,15 @@ class InstallOperations:
         """
         return None
 
+    def build_kind(self) -> str:
+        """How this copy was installed, in the one word the daily count
+        sends (`snipux.usage`): `installer`, `portable`, `appimage`, `deb`,
+        `pip` or `other`. The default knows only the copies Python runs.
+        """
+        if not getattr(sys, "frozen", False) and package.is_pip_install():
+            return "pip"
+        return "other"
+
     def install_update(self, downloaded: "Path") -> bool:
         """Apply the file `update_asset_name` named, and say whether it is
         going ahead. Called only after the user has clicked Update.

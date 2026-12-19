@@ -167,6 +167,9 @@ def _settle_in(controller: AppController) -> None:
     # day snipux is not opened. Says nothing unless there is something to
     # say (`check_for_updates_daily`).
     controller.check_for_updates_daily()
+    # The same once a day, but snipux stays resident for days, so it
+    # looks again every hour (`DailyCount`).
+    controller.count_usage_daily()
     controller.warm_recent_thumbnails()
     # Reading the system font list is ~120ms on Windows and the first
     # overlay needs it. Once the loop is idle, so the first snip after

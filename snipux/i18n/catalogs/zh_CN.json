@@ -1057,6 +1057,8 @@
  "Copied and saved to {file}": "已复制并保存到 {file}",
  "Copied and Saved notifications": "复制和保存通知",
  "Check for updates automatically": "自动检查更新",
+ "Count me as a user": "将我计为用户",
+ "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "Snipux 每天一次告诉 snipux.com 它的版本、更新渠道、操作系统和安装方式。不发送其他任何内容。",
  "Notifications and updates": "通知和更新",
  "Says when a capture was copied or saved. Errors show either way.": "截图或录屏复制、保存后提示。错误始终会显示。",
  "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "每天向 GitHub 查询一次。关闭后，托盘中的“检查更新”仍然可用。",

@@ -1057,6 +1057,8 @@
  "Copied and saved to {file}": "コピーして {file} に保存しました",
  "Copied and Saved notifications": "コピー・保存の通知",
  "Check for updates automatically": "更新を自動で確認",
+ "Count me as a user": "ユーザーとしてカウントする",
+ "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "1 日 1 回、Snipux はバージョン、更新チャンネル、OS、インストール方法を snipux.com に伝えます。それ以外は送りません。",
  "Notifications and updates": "通知と更新",
  "Says when a capture was copied or saved. Errors show either way.": "キャプチャをコピーまたは保存したら知らせます。エラーは常に表示されます。",
  "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "1 日 1 回 GitHub に確認します。オフでも、トレイの「更新を確認」は使えます。",

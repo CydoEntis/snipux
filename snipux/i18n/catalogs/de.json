@@ -1072,6 +1072,8 @@
  "Copied and saved to {file}": "Kopiert und gespeichert in {file}",
  "Copied and Saved notifications": "Benachrichtigungen bei Kopieren und Speichern",
  "Check for updates automatically": "Automatisch nach Updates suchen",
+ "Count me as a user": "Mich als Nutzer zählen",
+ "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "Einmal am Tag teilt Snipux snipux.com seine Version, den Update-Kanal, das Betriebssystem und die Installationsart mit. Sonst nichts.",
  "Notifications and updates": "Benachrichtigungen und Updates",
  "Says when a capture was copied or saved. Errors show either way.": "Meldet, wenn eine Aufnahme kopiert oder gespeichert wurde. Fehler werden immer angezeigt.",
  "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Fragt einmal am Tag bei GitHub nach. Aus: „Nach Updates suchen“ im Tray funktioniert weiterhin.",
