@@ -163,16 +163,24 @@ snipux/
                 GitHub Releases API, at most once a day plus whenever the
                 tray asks, and a second GET only if the user then clicks
                 Update. Installing is never automatic -- the check can
-                only put a sentence in the tray. One of the two networks
-                snipux uses; `pro/` is the other
+                only put a sentence in the tray. One of the three networks
+                snipux uses; `usage/` and `pro/` are the others
   pro/          Snipux Pro: which features need a key (one registry), the
                 key this computer holds, and the card a locked feature shows.
                 Behind `pro.switch.ENFORCED`, which is off: until launch
                 everything is unlocked and it makes no request. Enforced,
-                and only once a key is entered, it is the second network
+                and only once a key is entered, it is the third network
                 snipux uses -- Lemon Squeezy's License API, sent the key and
                 the computer's name, checked at most once every 30 days
                 (docs/design/pro-licensing.md)
+  usage/        the daily count: one GET a day to snipux.com naming the
+                version, the OS, the update channel and how snipux was
+                installed, and nothing else. Settings can switch it off;
+                app/daily_count.py decides when. One of the three networks
+                snipux uses
+  feedback/     Send feedback and Report this crash: the feedback page on
+                snipux.com, opened in the browser with what snipux knows in
+                the URL's fragment. Snipux itself sends nothing
   pin.py        a snip kept on top of everything else, where it was cut
   winchrome/    frameless title bar, footer and controls for ordinary windows
   ffmpeg.py     finding ffmpeg: the one the download carries, else PATH's

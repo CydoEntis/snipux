@@ -201,8 +201,13 @@ Nothing installs itself. To stop the daily check, turn off **Check for updates
 automatically** in Settings → General.
 
 A `.deb` is updated by installing the newer one over it, and Snipux says which
-file. Those requests are the only times Snipux touches the network, and nothing
-about your machine is sent with them.
+file.
+
+Once a day Snipux also tells snipux.com that it is in use: one request naming
+its version, whether it is Windows or Linux, the update channel and how it was
+installed. Nothing else -- no ID, no file names, nothing about you. Turn off
+**Count me as a user** in Settings → General to stop it. Those requests are the
+only times Snipux touches the network.
 
 ### Installed with pip before?
 
@@ -596,9 +601,10 @@ Settings.
 If Snipux runs into an error it did not expect, it keeps running and writes the
 details to `~/.config/snipux/crash.log`, beside its settings. To tell us about
 it, click **Report this crash** on the notice that says so, or pick **Send
-feedback...** in the tray's Help menu or in Settings. Either opens a GitHub bug
-form in your browser with your version and system filled in; Send feedback
-asks first before adding the log. Nothing is sent until you post it.
+feedback...** in the tray's Help menu or in Settings. Either opens the feedback
+page on snipux.com in your browser with your version and system filled in, and
+no GitHub account is needed; Send feedback asks first before adding the log.
+Nothing is sent until you send it.
 
 ## Command reference
 
@@ -681,9 +687,9 @@ the process exits.
 **Something stopped working partway through a snip.** Look in
 `~/.config/snipux/crash.log` (on Windows, `%USERPROFILE%\.config\snipux\crash.log`).
 Each unexpected error is written there once, with the version it happened in.
-**Send feedback...** in the tray's Help menu or Settings opens a GitHub bug form
-in your browser with your version and system filled in, and offers to add the
-newest part of that log; nothing is posted until you post it.
+**Send feedback...** in the tray's Help menu or Settings opens the feedback page
+on snipux.com in your browser with your version and system filled in, and offers
+to add the newest part of that log; nothing is sent until you send it.
 
 ## What hasn't been tested yet
 
