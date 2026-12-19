@@ -5,6 +5,11 @@ use it; the commit history has the detail.
 
 ## Unreleased
 
+- **Instant snips are back on the capture bar.** The mode dropdown has a
+  Then column again: Finish right away, Annotate first or Open in Edit.
+  Your pick sticks for the next snip, the same as changing it in Settings,
+  and the bar says Instant while letting go finishes the snip.
+
 ### Added
 
 - **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools. Each step plays itself out on Snipux's real bars and menus, with a pointer showing exactly what to click, your own shortcut keys under the words, and a Try it now button that starts the real thing. The page also has the intro tour again and Send feedback. Check for updates is now in General, right under the Stable and Nightly switch; these used to be stacked at the bottom of the sidebar, which now only shows the version.
@@ -12,6 +17,8 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Send feedback and Report this crash no longer need a GitHub account.** They open the feedback page on snipux.com, with your version and system already filled in. What Snipux fills in stays in your browser until you press send.
+- **Snipux now counts its users.** Once a day it tells snipux.com its version, whether it is on Windows or Linux, its update channel and how it was installed -- nothing else, and nothing about you. Turn off Count me as a user in Settings, General, to stop it.
 - The bars around a selection now fade in on the spot instead of drifting in from a few pixels away, which read as a wobble.
 
 ### Fixed

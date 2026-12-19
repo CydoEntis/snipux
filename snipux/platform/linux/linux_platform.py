@@ -209,6 +209,9 @@ class LinuxPlatform(OverOtherPrograms, RecordingSound, Platform):
             return None
         return linux_appimage.asset_name(version)
 
+    def build_kind(self) -> str:
+        return linux_appimage.build_kind() or super().build_kind()
+
     def install_update(self, downloaded: Path) -> bool:
         """Put the downloaded AppImage where the running one is, keeping
         the old one beside it as `<name>.<version>.bak`.

@@ -53,13 +53,26 @@ class Choosing(OverlayPart):
         chooser.cancelled.connect(self.window.cancel)
 
     def _seed_destination(self) -> None:
-        """What is picked here is for this snip only: the stored values are
-        Settings' to change."""
+        """Seeded from Settings. A pick from the dropdown's Then column is
+        written back, so it is what the next snip opens on too."""
         chooser = self.window.chooser
         chooser.set_after(setup_desktop.load_after_capture())
         chooser.set_record_after_default(setup_desktop.load_recording_after())
         # The bar comes back over a selection, with the rail up.
         chooser.afterChanged.connect(self.window.destinations.sync_face)
+        chooser.stepPicked.connect(self._on_step_picked)
+
+    def _on_step_picked(self, step: str) -> None:
+        window = self.window
+        after = _destination(step)
+        setup_desktop.save_after_capture(after)
+        window.chooser.set_after(after)
+        window.bar_host.sync()
+        window.update()
+        # Picked over a region already framed: that is the region to finish.
+        framed = window.selection.rect is not None and not window.picking.window_armed
+        if after == "instant" and framed:
+            window.delivery.finish_instantly()
 
     def _seed_availability(self) -> None:
         window, chooser = self.window, self.window.chooser
@@ -194,3 +207,14 @@ class Choosing(OverlayPart):
             window.recording.stand_down()
             window.set_selection(None)
         window.picking.select_mode(mode)
+
+
+def _destination(step: str) -> str:
+    """A Then pick as the stored `after_capture`. Annotating keeps the
+    button Settings has waiting on the bar: Save where it finishes by
+    saving, Copy otherwise."""
+    if step != "annotate":
+        return step
+    stored = setup_desktop.load_after_capture()
+    saves = stored == "save" or (stored == "instant" and setup_desktop.load_instant_saves())
+    return "save" if saves else "edit"

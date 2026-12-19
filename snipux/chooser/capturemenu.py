@@ -1,5 +1,6 @@
-"""The capture dropdown: the modes, and Hide sensitive. The delay and the
-after-selection choice live in Settings, which seeds them for each snip."""
+"""The capture dropdown: the modes, and on the screenshot side what happens
+once a region is let go of. The delay lives in Settings, which seeds it for
+each snip."""
 
 from __future__ import annotations
 
@@ -29,14 +30,35 @@ def _columns() -> list[tuple[str, tuple[str, ...]]]:
     ]
 
 
+# What can happen once a region is let go of, as Settings words it. "annotate"
+# is `edit` or `save`: which button waits on the bar is Settings' to say.
+def _steps() -> list[tuple[str, str, str, str]]:
+    return [
+        ("instant", "copy", tr("Finish right away"),
+         tr("No overlay, no toolbar. The snip goes straight out.")),
+        ("annotate", "pen", tr("Annotate first"),
+         tr("The frozen frame stays up with the drawing tools on it.")),
+        ("review", "show", tr("Open in Edit"),
+         tr("A separate window to look it over. It annotates too.")),
+    ]
+
+
+def step_of(after: str) -> str:
+    """The step a stills destination is."""
+    return "annotate" if after in ("edit", "save") else after
+
+
 class CaptureMenu(Menu):
     """Built fresh each time it opens, from the choices as they stand."""
 
     modePicked = Signal(str)
+    # "instant", "annotate" or "review".
+    stepPicked = Signal(str)
 
     def __init__(self, choices: Choices, parent=None):
         super().__init__(parent)
         self.rows = {}
+        self.step_rows: dict[str, MenuRow] = {}
         self._add_modes(choices)
 
     def _add_modes(self, choices: Choices) -> None:
@@ -48,6 +70,9 @@ class CaptureMenu(Menu):
         for caption, values in _columns():
             column = self._column(caption, [specs[v] for v in values], choices, block)
             layout.addWidget(column, alignment=Qt.AlignmentFlag.AlignTop)
+        if choices.kind == "stills":
+            steps = self._steps_column(choices, block)
+            layout.addWidget(steps, alignment=Qt.AlignmentFlag.AlignTop)
         self.row.addWidget(block, alignment=Qt.AlignmentFlag.AlignHCenter)
 
     def _column(self, caption: str, specs, choices: Choices, parent: QWidget) -> QWidget:
@@ -69,8 +94,27 @@ class CaptureMenu(Menu):
             self.rows[spec.value] = row
         return column
 
+    def _steps_column(self, choices: Choices, parent: QWidget) -> QWidget:
+        column = QWidget(parent)
+        layout = QVBoxLayout(column)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(1)
+        layout.addWidget(_caption(tr("Then"), "muted", column, indent=_PAD, centred=True))
+        chosen = step_of(choices.after)
+        for step, glyph, label, tip in _steps():
+            row = MenuRow(label, icon=glyph, checked=step == chosen, parent=column)
+            row.value = step
+            row.setToolTip(tip)
+            row.clicked.connect(self._on_step_clicked)
+            layout.addWidget(row)
+            self.step_rows[step] = row
+        return column
+
     def _on_mode_clicked(self) -> None:
         self.modePicked.emit(self.sender().value)
+
+    def _on_step_clicked(self) -> None:
+        self.stepPicked.emit(self.sender().value)
 
 
 def _caption(

@@ -1,40 +1,33 @@
-"""The new-issue links for the issue forms in `.github/ISSUE_TEMPLATE/`.
+"""The address of the feedback page on snipux.com, filled in.
 
-Pure: it builds strings and sends nothing. GitHub fills a form's field in
-from the query parameter named after that field's `id`, so the names here
-must match the ids in `bug.yml`.
+Pure: it builds strings and sends nothing. What Snipux knows goes in the
+address's fragment, after `#`, never in its query: a browser does not send
+the fragment to the server, so the version, the system line and the log
+stay in the browser until the person sends the form. The page reads them
+with `URLSearchParams`, so they are encoded the way a form is (a space is
+`+`).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
-from urllib.parse import quote, urlencode
+from urllib.parse import quote_plus, urlencode
 
-NEW_ISSUE_URL = "https://github.com/CydoEntis/snipux/issues/new"
-BUG_FORM = "bug.yml"
-IDEA_FORM = "idea.yml"
+FEEDBACK_URL = "https://snipux.com/feedback"
 
-# GitHub answers a longer new-issue URL with an error page, and some
-# browsers truncate well before the 32 KB they nominally allow.
+# Some browsers cut a long address short well before the 32 KB they
+# nominally allow, and with no browser it goes on the clipboard whole.
 URL_BUDGET = 6000
 
-# `bug.yml`'s field ids.
-VERSION = "version"
+# The fragment's fields, as the page reads them.
+VERSION = "v"
 OS = "os"
-SESSION = "session"
 SYSTEM = "system"
-CRASH_LOG = "crash-log"
+KIND = "kind"
+LOG = "log"
 
-# `bug.yml`'s OS and session choices, spelt exactly as there.
-WINDOWS_11 = "Windows 11"
-WINDOWS_10 = "Windows 10"
-GNOME = "Ubuntu/GNOME"
-KDE_PLASMA = "KDE Plasma"
-HYPRLAND = "Hyprland"
-OTHER_LINUX = "Other Linux"
-WAYLAND = "Wayland"
-X11 = "X11"
-NO_SESSION = "n.a."
+# A crash report is a bug. Send feedback leaves the kind to the person.
+BUG = "bug"
 
 # Between the crash log and snipux.log in the one log field.
 NOTES_HEADING = "=== snipux.log ===\n"
@@ -45,35 +38,29 @@ _NOTES_SHARE = 3
 
 @dataclass(frozen=True)
 class ThisComputer:
-    """What a bug report always has to ask for. `os` and `session` are one
-    of the form's choices, or empty when none fits."""
+    """What a report always has to ask for. `os` is `windows` or `linux`."""
 
     version: str
     os: str
-    session: str
     system: str
 
 
-def bug_report_url(
-    computer: ThisComputer, crash_log: str = "", notes: str = "",
-    budget: int = URL_BUDGET,
+def feedback_url(
+    computer: ThisComputer, crash_log: str = "", notes: str = "", *,
+    kind: str = "", budget: int = URL_BUDGET,
 ) -> str:
-    """The bug form, filled in with `computer` and as much of the end of
-    `crash_log`, then of `notes`, as still fits in `budget` characters."""
+    """The feedback page, filled in with `computer`, `kind`, and as much of
+    the end of `crash_log`, then of `notes`, as still fits in `budget`
+    characters."""
     fields = {
-        "template": BUG_FORM, VERSION: computer.version, OS: computer.os,
-        SESSION: computer.session, SYSTEM: computer.system,
+        VERSION: computer.version, OS: computer.os, SYSTEM: computer.system, KIND: kind,
     }
     fields = {name: value for name, value in fields.items() if value}
-    room = budget - len(_url(fields)) - len(f"&{CRASH_LOG}=")
+    room = budget - len(_url(fields)) - len(f"&{LOG}=")
     log = _log_field(crash_log, notes, room)
     if log:
-        fields[CRASH_LOG] = log
+        fields[LOG] = log
     return _url(fields)
-
-
-def idea_url() -> str:
-    return _url({"template": IDEA_FORM})
 
 
 def _log_field(crash_log: str, notes: str, room: int) -> str:
@@ -105,8 +92,8 @@ def log_tail(text: str, room: int) -> str:
 
 
 def _encoded_len(text: str) -> int:
-    return len(quote(text, safe=""))
+    return len(quote_plus(text, safe=""))
 
 
 def _url(fields: dict[str, str]) -> str:
-    return NEW_ISSUE_URL + "?" + urlencode(fields, quote_via=quote)
+    return FEEDBACK_URL + "#" + urlencode(fields)

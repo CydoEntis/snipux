@@ -3,8 +3,8 @@
 The crash log keeps the process alive and calls this once per distinct
 failure. The notice says what went wrong and offers Report this crash, a
 button where the desktop shows them and a click on the balloon where it
-does not. Reporting only opens the bug form in the browser; nothing is
-sent until the user posts it there.
+does not. Reporting only opens the feedback page in the browser; nothing is
+sent until the user sends it there.
 """
 
 from __future__ import annotations

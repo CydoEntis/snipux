@@ -738,8 +738,8 @@
  "Some of the microphone's sound could not be recorded. The video is not affected.": "Une partie du son du microphone n'a pas pu être enregistrée. La vidéo n'est pas touchée.",
  "The microphone and the computer's sound could not be saved as separate tracks, so the recording has them mixed.": "Le microphone et le son de l'ordinateur n'ont pas pu être enregistrés en pistes séparées : l'enregistrement les contient mélangés.",
  "Send feedback": "Envoyer un avis",
- "Add the most recent part of Snipux's error log to the report?\n\nIt can contain file paths that include your user name. You will see the whole report in your browser before anything is posted.": "Ajouter la partie la plus récente du journal d'erreurs de Snipux au rapport ?\n\nIl peut contenir des chemins de fichiers avec votre nom d'utilisateur. Vous verrez le rapport complet dans votre navigateur avant toute publication.",
- "Snipux could not open your browser.\n\nThe report's link is on your clipboard: paste it into a browser to see the report and post it.": "Snipux n'a pas pu ouvrir votre navigateur.\n\nLe lien du rapport est dans le presse-papiers : collez-le dans un navigateur pour voir le rapport et le publier.",
+ "Add the most recent part of Snipux's error log to the report?\n\nIt can contain file paths that include your user name. You will see the whole report in your browser before anything is sent.": "Ajouter la partie la plus récente du journal d'erreurs de Snipux au rapport ?\n\nIl peut contenir des chemins de fichiers avec votre nom d'utilisateur. Vous verrez le rapport complet dans votre navigateur avant tout envoi.",
+ "Snipux could not open your browser.\n\nThe report's link is on your clipboard: paste it into a browser to see the report and send it.": "Snipux n'a pas pu ouvrir votre navigateur.\n\nLe lien du rapport est dans le presse-papiers : collez-le dans un navigateur pour voir le rapport et l'envoyer.",
  "Corners": "Coins",
  "Remove": "Retirer",
  "Shadow": "Ombre",
@@ -1072,6 +1072,8 @@
  "Copied and saved to {file}": "Copié et enregistré dans {file}",
  "Copied and Saved notifications": "Notifications de copie et d’enregistrement",
  "Check for updates automatically": "Rechercher les mises à jour automatiquement",
+ "Count me as a user": "Me compter comme utilisateur",
+ "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "Une fois par jour, Snipux indique à snipux.com sa version, son canal de mises à jour, le système d'exploitation et la façon dont il a été installé. Rien d'autre.",
  "Notifications and updates": "Notifications et mises à jour",
  "Says when a capture was copied or saved. Errors show either way.": "Signale qu’une capture a été copiée ou enregistrée. Les erreurs s’affichent toujours.",
  "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Interroge GitHub une fois par jour. Désactivé, « Rechercher des mises à jour » dans la zone de notification fonctionne toujours.",
@@ -1644,5 +1646,7 @@
  "Read the text on my screen": "Lis le texte sur mon écran",
  "Put my last screenshot on a nice background": "Mets ma dernière capture sur un joli fond",
  "Click one to copy it, then paste it into your AI app.": "Cliquez sur l'un d'eux pour le copier, puis collez-le dans votre appli d'IA.",
- "Copied. Paste it into your AI app.": "Copié. Collez-le dans votre appli d'IA."
+ "Copied. Paste it into your AI app.": "Copié. Collez-le dans votre appli d'IA.",
+ "Then": "Ensuite",
+ "Instant": "Instantané"
 }

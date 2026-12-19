@@ -136,7 +136,8 @@ replay_resolution           replay_frame_rate           replay_quality
 replay_sound                replay_monitor              replay_folder
 replay_after                replay_cleanup              replay_cleanup_days
 saved_replays               replay_shortcut             update_channel
-pro_licence                 editor_timeline_height
+pro_licence                 editor_timeline_height      count_usage
+usage_counted_on
 ```
 
 `screenshot_format` is what a screenshot is saved as: `png` (the default) or
@@ -147,6 +148,12 @@ of range. Neither touches the clipboard, which is always PNG.
 first is the daily update check only; asking from the tray is unaffected. The
 second is the "Copied" and "Saved" notifications; errors and warnings are
 shown either way.
+
+`count_usage` is Settings' "Count me as a user": on unless stored `false`.
+On, snipux sends one GET a day to `https://snipux.com/api/ping` naming its
+version, the OS, `update_channel` and how it was installed (`snipux/usage/`).
+`usage_counted_on` is the day, as `YYYY-MM-DD`, that request last had a 2xx
+answer; a day with no answer is tried again an hour later.
 
 `update_channel` is which updates are offered: `stable` (the default, and
 what anything else reads as) for stable releases only, or `nightly` for the
