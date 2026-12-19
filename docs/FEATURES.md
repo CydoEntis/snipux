@@ -158,11 +158,15 @@ only once its scope, acceptance criteria and how to verify it are clear.
       snip something to show it, copy to the clipboard, and trim, cut the
       silence out of and export recordings. Not yet tried on a real screen
       with a real AI tool, nor on Windows
-- [ ] `dev` Send feedback (tray's Help and Settings): GitHub's bug form opened in
-      the browser with the version, OS, desktop and session filled in, logs
-      only if the user says yes; snipux sends nothing
+- [ ] `dev` Send feedback (tray's Help and Settings): the feedback page on
+      snipux.com opened in the browser with the version, OS and system filled
+      in (in the URL's fragment, so no server log holds them), logs only if
+      the user says yes; snipux sends nothing, and no GitHub account is needed
 - [ ] `dev` Report this crash: the notice an unexpected error puts up opens the
-      same form with the end of the crash log in it
+      same page as a bug report, with the end of the crash log in it
+- [ ] `dev` A daily count of the people using snipux: one GET a day to
+      snipux.com naming the version, OS, update channel and kind of install,
+      nothing else; Settings → General, "Count me as a user", on by default
 - [ ] `dev` Issue forms on GitHub for a bug and for an idea, and Questions and
       chat sent to Discussions
 - [x] `done` Windows installer, shipped beside the portable exe rather than

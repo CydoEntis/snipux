@@ -182,7 +182,7 @@ class TestAppearance:
 
 
 class TestNotificationsAndUpdates:
-    @pytest.mark.parametrize("row", ["confirmations", "check_updates"])
+    @pytest.mark.parametrize("row", ["confirmations", "check_updates", "count_usage"])
     def test_on_until_switched_off(self, build, tmp_path, row):
         page = build()
         assert getattr(page, row).value() is True

@@ -172,6 +172,24 @@ def _no_real_ffmpeg_probe():
 
 
 @pytest.fixture(autouse=True)
+def _no_usage_count_sent():
+    """No test counts itself at snipux.com: a resident a test starts sends
+    the daily count (`snipux.usage`), so by default it fails as if offline.
+    A test of the count passes an opener of its own.
+
+    Restored by hand for the reason `_no_real_ffmpeg_probe` gives."""
+    from snipux.usage import ping
+
+    def offline(url):
+        raise OSError("tests never reach the network")
+
+    real_opener = ping.default_opener
+    ping.default_opener = offline
+    yield
+    ping.default_opener = real_opener
+
+
+@pytest.fixture(autouse=True)
 def _no_motion():
     """The overlay's chrome is where it belongs the moment it is shown. A
     test of the motion itself turns it back on."""

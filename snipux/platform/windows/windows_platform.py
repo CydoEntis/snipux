@@ -277,6 +277,9 @@ class WindowsPlatform(Platform):
     def update_asset_name(self, version: str) -> str | None:
         return updates.update_asset_name(version)
 
+    def build_kind(self) -> str:
+        return updates.build_kind() or super().build_kind()
+
     def install_update(self, downloaded: Path) -> bool:
         """The portable exe replaces itself with nothing running, so its
         update is only kept here: `relaunch_after_update` starts it."""

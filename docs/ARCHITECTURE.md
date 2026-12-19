@@ -9,10 +9,12 @@ point. `CLAUDE.md` has the short version; this is the long one.
   macOS, from one PySide6 codebase.
 - Everything platform-specific in one package, `snipux/platform/`, so a new
   OS is a port and not a rewrite.
-- Local by default. No accounts, no telemetry; the only network traffic is
-  a daily update check, and a download if the user chooses to update --
-  and, once Snipux Pro is switched on, the check of a Pro key for someone
-  who entered one (`pro/`).
+- Local by default. No accounts; the only network traffic is a daily
+  update check, a download if the user chooses to update, and a daily count
+  to snipux.com that names the version, the OS, the update channel and the
+  kind of install and nothing else (`usage/`; both daily requests can be
+  switched off) -- and, once Snipux Pro is switched on, the check of a Pro
+  key for someone who entered one (`pro/`).
 - Three runtime dependencies: PySide6, jeepney, and the standard library.
   PySide6 because it is LGPL: Qt stays a separate, replaceable library,
   which leaves snipux free to choose its own licence.

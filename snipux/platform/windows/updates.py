@@ -38,6 +38,14 @@ def update_asset_name(version: str) -> str | None:
     return None
 
 
+def build_kind() -> str | None:
+    """`installer` or `portable` for the two Windows builds, None for a
+    copy Python runs."""
+    if not getattr(sys, "frozen", False):
+        return None
+    return "installer" if _installed_by_the_installer() else "portable"
+
+
 def install_update(downloaded: Path) -> bool:
     """Run the downloaded installer without its wizard and let it replace
     this process's own exe.

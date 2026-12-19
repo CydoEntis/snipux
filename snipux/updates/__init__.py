@@ -2,7 +2,8 @@
 
 Two requests at most, both to GitHub and both public: one asking what the
 newest release is, and -- only if the user then clicks Update -- one
-downloading the file for this kind of build.
+downloading the file for this kind of build. (The app's other requests are
+the daily count, `snipux.usage`, and the Pro key check, `snipux.pro`.)
 
 What is downloaded gets run, silently, so it is checked first: the Releases
 API publishes a SHA-256 for every file (`digest`), the check already has

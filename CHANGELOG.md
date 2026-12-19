@@ -19,6 +19,8 @@ use it; the commit history has the detail.
 
 ### Changed
 
+- **Send feedback and Report this crash no longer need a GitHub account.** They open the feedback page on snipux.com, with your version and system already filled in. What Snipux fills in stays in your browser until you press send.
+- **Snipux now counts its users.** Once a day it tells snipux.com its version, whether it is on Windows or Linux, its update channel and how it was installed -- nothing else, and nothing about you. Turn off Count me as a user in Settings, General, to stop it.
 - The bars around a selection now fade in on the spot instead of drifting in from a few pixels away, which read as a wobble.
 
 ### Fixed

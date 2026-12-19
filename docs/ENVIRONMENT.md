@@ -3,7 +3,10 @@
 snipux needs **no secrets and no API keys**. Its only network requests are
 the daily update check (which Settings can switch off) and, if the user
 chooses to update, the download of that release -- both unauthenticated, to a public API.
-The second, once Snipux Pro is switched on (`snipux/pro/switch.py`, off
+The second is the daily count (`snipux/usage/`, which Settings can switch
+off too): one unauthenticated GET a day to snipux.com naming the version, the
+OS, the update channel and how snipux was installed.
+The third, once Snipux Pro is switched on (`snipux/pro/switch.py`, off
 today) and only for someone who enters a key, is Lemon Squeezy's License
 API, which needs no API key either: activating sends the key and the
 computer's name, and the key is checked again at most once every 30 days.

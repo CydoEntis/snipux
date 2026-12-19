@@ -26,6 +26,7 @@ class GeneralPage(Page):
         tr("Where the capture card shows"),
         tr("Check for updates automatically"),
         tr("Updates: stable or nightly"),
+        tr("Count me as a user"),
         tr("Recents: clothesline, stack or grid"),
         tr("Accent colour"),
         tr("Language"),
@@ -53,8 +54,21 @@ class GeneralPage(Page):
         )
         self.bind(self.check_updates, "check_updates")
         return kit.Card(
-            self.confirmations, self.card_corner, self.check_updates, channel_row(self)
+            self.confirmations, self.card_corner, self.check_updates, channel_row(self),
+            self._count_usage_row(),
         )
+
+    def _count_usage_row(self) -> kit.ToggleRow:
+        self.count_usage = kit.ToggleRow(
+            tr("Count me as a user"),
+            tr(
+                "Once a day, Snipux tells snipux.com its version, update channel, "
+                "OS and how it was installed. Nothing else."
+            ),
+            setup_desktop.load_count_usage(self.config_dir),
+        )
+        self.bind(self.count_usage, "count_usage")
+        return self.count_usage
 
     def _build_recents(self) -> None:
         intro = kit.description(

@@ -238,6 +238,15 @@ def relaunch(appimage: Path, launcher: Callable | None = None) -> bool:
     return True
 
 
+def build_kind() -> str | None:
+    """`appimage` or `deb` for the two Linux builds that carry their own
+    Python, None for a copy Python runs."""
+    if running_appimage() is not None:
+        return "appimage"
+    # Frozen and not an AppImage is the .deb, as in `manual_update_hint`.
+    return "deb" if getattr(sys, "frozen", False) else None
+
+
 def manual_update_hint(version: str) -> str:
     """How someone updates this install by hand, in one sentence -- for an
     install snipux cannot update itself, and the right command differs for
