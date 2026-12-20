@@ -282,7 +282,10 @@ def clip_hide_sensitive(stage: Stage, out: Path) -> list[Path]:
     drag(reel, overlay, QPointF(chat.left() - 16, chat.top() - 16),
          QPointF(chat.right() + 16, chat.bottom() + 16), 1.5)
     reel.hold(0.8)
-    click_widget(reel, overlay.bar.hide_button, overlay, 1.0)
+    click_widget(reel, overlay.bar.more_button, overlay, 1.0)
+    settle(150)
+    reel.hold(0.4)
+    click_widget(reel, overlay.menus.more.sensitive_row, overlay, 0.7)
     reel.move(QPointF(1300, 560), 0.8)
     reel.hold(3.0)
     close_all()
@@ -323,7 +326,7 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
         reel.hold(1 / FPS)
     frame = with_widget(recording_desktop(8.0, region, red), live)
     reel.source = lambda: frame
-    reel.move(centre_in(live._action, live) + QPointF(live.geometry().topLeft()), 0.6)
+    reel.move(centre_in(live.stop_button, live) + QPointF(live.geometry().topLeft()), 0.6)
     reel.click()
     reel.hold(0.3)
     live.close()
@@ -333,13 +336,13 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
     reel.source = lambda: on_desktop(compose(window), scene)
     reel.hold(0.5)
     canvas_origin = player_origin(window, scene)
-    for at, button in ((1.6, window.panel.mark_in_button), (10.2, window.panel.mark_out_button)):
+    # Trim with I and O, as the player's keys do it.
+    for at, letter, mark in ((1.6, "I", window.trimming.mark_in), (10.2, "O", window.trimming.mark_out)):
         seek(window, at)
         reel.hold(0.3)
-        reel.move(canvas_origin + centre_in(button, window), 0.7)
-        reel.click()
-        button.clicked.emit()
-        reel.hold(0.6)
+        mark()
+        reel.keys([letter], 0.9)
+        reel.hold(0.4)
     export = window.footer_bar.export_button
     reel.move(canvas_origin + QPointF(export.mapTo(window, QPoint(export.width() // 3, export.height() // 2))), 0.8)
     reel.click()
