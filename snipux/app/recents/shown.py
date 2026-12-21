@@ -68,11 +68,12 @@ class ShownRecents:
         if self.overlay is not None:
             self.overlay.close()
 
-    def refresh(self) -> None:
+    def refresh(self, *, falls: bool = False) -> None:
+        """`falls`: something was deleted, and is seen to go."""
         if self.overlay is not None:
             copied, saved, pinned = self._lists()
             self.overlay.refresh(
-                copied, saved, pinned, setup_desktop.load_capture_details()
+                copied, saved, pinned, setup_desktop.load_capture_details(), falls=falls
             )
 
     def _lists(self) -> tuple[list, list[Path], list]:
@@ -122,7 +123,8 @@ class ShownRecents:
         if done.close:
             self.close()
             return
-        self.refresh()
+        # Only a delete can be undone.
+        self.refresh(falls=done.undoable)
         if done.select is not None:
             self._used = (done.select, datetime.now())
             self.overlay.select(done.select)

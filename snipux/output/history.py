@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import datetime
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterator
 
 from PySide6.QtGui import QImage
 
@@ -127,6 +128,19 @@ def set_copy_history_listener(listener: Callable[[], None] | None) -> None:
     old one should not leave the old one still being called."""
     global _copy_history_listener
     _copy_history_listener = listener
+
+
+@contextmanager
+def told_once() -> Iterator[None]:
+    """Several changes that are one to whoever listens: told after the last.
+    Told in between, an open Recents would show an item gone that is not."""
+    global _copy_history_listener
+    listener, _copy_history_listener = _copy_history_listener, None
+    try:
+        yield
+    finally:
+        _copy_history_listener = listener
+        _notify_copy_history()
 
 
 def remember(

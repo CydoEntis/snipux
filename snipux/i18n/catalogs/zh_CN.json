@@ -1119,7 +1119,6 @@
  "Bold": "粗体",
  "Unpinned": "已取消固定",
  "Pinned — kept until you unpin it": "已固定，取消固定前会一直保留",
- "Copied again": "已再次复制",
  "Deleted": "已删除",
  "Restored": "已恢复",
  "Could not unpin: {problem}": "无法取消固定：{problem}",

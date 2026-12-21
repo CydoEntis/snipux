@@ -105,7 +105,7 @@ class EntryActions(QObject):
                 output.copy_file_to_clipboard(entry)
             else:
                 output.copy_image_to_clipboard(image, saved_as=entry)
-        return Done(said=tr("Copied again"))
+        return Done(said=tr("Copied"))
 
     def _edit(self, entry: Entry) -> Done:
         path = history.file_of(entry)
@@ -158,8 +158,7 @@ class EntryActions(QObject):
         # The copy and the file are one capture from here on.
         if entry.pin_id:
             self.pinned.saved(entry, path)
-        else:
-            output.describe_copy(entry, saved_as=path)
+        output.describe_copy(entry, saved_as=path)
         self._saves.describe(path, window=entry.window)
         self._saves.add(path)
         self.said.emit(_saved_to(path.parent))

@@ -235,7 +235,7 @@ class TestAppControllerClothesline:
         overlay.acted.emit(Action.COPY, path)
 
         assert qapp.clipboard().image().pixel(0, 0) == 0xFF00FF00
-        assert overlay.isVisible() and overlay.toast.text == "Copied again"
+        assert overlay.isVisible() and overlay.toast.text == "Copied"
         # The file and the copy of it are one capture.
         assert len(overlay.rail.cards) == 1
 

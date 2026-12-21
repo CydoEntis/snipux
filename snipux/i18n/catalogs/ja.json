@@ -1119,7 +1119,6 @@
  "Bold": "太字",
  "Unpinned": "固定を解除しました",
  "Pinned — kept until you unpin it": "固定しました。解除するまで保持されます",
- "Copied again": "もう一度コピーしました",
  "Deleted": "削除しました",
  "Restored": "元に戻しました",
  "Could not unpin: {problem}": "固定を解除できませんでした: {problem}",

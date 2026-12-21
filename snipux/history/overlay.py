@@ -19,7 +19,7 @@ from .browsing import Browsing
 from .card import Context
 from .chrome import Chrome
 from .dragging import drag_out
-from .entries import Entry, is_recording
+from .entries import Entry, as_listed, is_recording
 from .grid import Grid
 from .loading import Thumbnails
 from .making import Making
@@ -159,23 +159,33 @@ class RecentsOverlay(QWidget):
         saved: list[Path],
         pinned: list[Entry] | None = None,
         details: Mapping[Path, tuple[str, str]] | None = None,
+        *,
+        falls: bool = False,
     ) -> None:
+        """`falls`: something was thrown away, and is seen to go."""
         place = self._place()
         self.browsing.fill(copied, saved, pinned or [], details or {})
         self.making.keep_only(self.browsing.all)
-        self._show_matching(falls=True)
+        selected = as_listed(self.rail.selected, self.browsing.all)
+        # Its file is newer than it was, and so may be elsewhere among them.
+        has_moved = selected != self.rail.selected
+        self.rail.selected = selected
+        self._show_matching(falls=falls)
+        if has_moved:
+            self.rail.reveal_selected()
         if place is not None:
             self._after_looking_at(place)
 
     def _after_looking_at(self, place: int) -> None:
         """What was being looked at may be gone: then it is the next one along."""
         shown = self.rail.entries
+        looked_at = as_listed(self.viewer.entry, shown)
         if not shown:
             self.back()
-        elif self.viewer.entry not in shown:
+        elif looked_at not in shown:
             self.look_at(shown[min(place, len(shown) - 1)])
         else:
-            self.look_at(self.viewer.entry)
+            self.look_at(looked_at)
 
     def _show_matching(self, *, falls: bool) -> None:
         found = self.browsing.found()
@@ -201,7 +211,7 @@ class RecentsOverlay(QWidget):
             self.rail.select(self.rail.cards[0].entry)
 
     def select(self, entry: Entry) -> None:
-        self.rail.select(entry)
+        self.rail.select(as_listed(entry, self.browsing.all))
 
     def say(self, text: str, *, undo: bool = False) -> None:
         self.toast.say(text, undo_ms=_UNDO_MS if undo else 0)
