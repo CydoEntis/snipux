@@ -45,6 +45,15 @@ def everything(
     )
 
 
+def as_listed(entry: Entry | None, entries: list[Entry]) -> Entry | None:
+    """`entry` as it is in `entries`: a copy that has since been saved is
+    there as its file."""
+    if entry in entries:
+        return entry
+    saved_as = getattr(entry, "saved_as", None)
+    return saved_as if saved_as in entries else entry
+
+
 def taken_at(entry: Entry) -> datetime.datetime:
     if isinstance(entry, output.CopiedItem):
         return entry.copied_at

@@ -74,14 +74,14 @@ class TestFallingOff:
         overlay.show()
         first, *rest = [card.entry for card in overlay.rail.cards]
 
-        overlay.refresh(rest, [])
+        overlay.refresh(rest, [], falls=True)
 
         assert overlay.rail._falling.count == 1
         assert not overlay.grab().isNull()
 
     def test_nothing_else_does(self, overlay):
         overlay.show()
-        overlay.refresh([card.entry for card in overlay.rail.cards], [])
+        overlay.refresh([card.entry for card in overlay.rail.cards][1:], [])
         overlay.resize(1000, 700)
 
         assert overlay.rail._falling.count == 0
@@ -99,7 +99,7 @@ class TestFallingOff:
 
     def test_putting_it_away_stops_it(self, overlay):
         overlay.show()
-        overlay.refresh(words("another"), [])
+        overlay.refresh(words("another"), [], falls=True)
         overlay.rail.hide()
 
         assert overlay.rail._falling.count == 0

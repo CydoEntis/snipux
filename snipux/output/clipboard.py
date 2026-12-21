@@ -8,7 +8,7 @@ from pathlib import Path
 from PySide6.QtCore import QBuffer, QIODevice, QMimeData, QUrl
 from PySide6.QtGui import QGuiApplication, QImage
 
-from .history import CopiedItem, keep_as_newest, remember
+from .history import CopiedItem, keep_as_newest, remember, told_once
 from .wlcopy import keep_after_quit
 
 
@@ -124,12 +124,13 @@ def recopy(item: CopiedItem) -> None:
     """Put a history entry back on the clipboard, which also moves it to
     the top of the history -- it is now the newest thing copied. It keeps the
     time it was first taken at."""
-    if item.kind == "image":
-        copy_image_to_clipboard(item.value, saved_as=item.saved_as, pin_id=item.pin_id)
-    elif item.kind == "text":
-        copy_text_to_clipboard(item.value, pin_id=item.pin_id)
-    else:
-        copy_file_to_clipboard(item.value, pin_id=item.pin_id)
-    # A pinned one is on the list of pins already, not on this one.
-    if not item.pin_id:
-        keep_as_newest(item)
+    with told_once():
+        if item.kind == "image":
+            copy_image_to_clipboard(item.value, saved_as=item.saved_as, pin_id=item.pin_id)
+        elif item.kind == "text":
+            copy_text_to_clipboard(item.value, pin_id=item.pin_id)
+        else:
+            copy_file_to_clipboard(item.value, pin_id=item.pin_id)
+        # A pinned one is on the list of pins already, not on this one.
+        if not item.pin_id:
+            keep_as_newest(item)

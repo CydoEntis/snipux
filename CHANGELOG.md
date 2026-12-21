@@ -25,6 +25,8 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- Copying or saving something in Recents no longer makes cards fall off the clothesline. The card stays selected and a short message says "Copied", or where it was saved; only something you delete falls.
+- Copying an older picture in Recents no longer jumps to the one beside it, which in the big preview meant looking at a different picture from the one just copied.
 - The AI tool no longer crashes without a word when the AI app runs with no screen, such as over SSH. It says it cannot see a screen there, and still works on pictures and recordings already saved.
 - The tool drawer no longer ends in a crash notice when it slides while the bar fades.
 
