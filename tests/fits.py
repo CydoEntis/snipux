@@ -86,7 +86,10 @@ def _settings(folder: Path) -> Iterator[str]:
     window.show()
     for identifier in window.pages:
         window.show_page(identifier)
-        QApplication.processEvents()
+        # A page is made as it is opened: it is given its width in the first
+        # turn, and its wrapped rows their height in the next.
+        for _turn in range(3):
+            QApplication.processEvents()
         yield from _problems(window, f"settings page {identifier}")
     window.close()
 
