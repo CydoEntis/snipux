@@ -45,8 +45,15 @@ def test_one_that_is_up_or_drawn_is_left_alone(window):
     assert window.seen == []
 
 
-def test_it_is_not_waited_for_for_ever(window):
+def test_it_is_not_waited_for_for_ever(window, monkeypatch):
+    monkeypatch.setattr(windows, "_EMPTY_FOR_MS", 100)
     windows.present(window)
-    QTest.qWait(windows._EMPTY_FOR_MS + 200)
+    QTest.qWait(300)
 
     assert window.seen[-1] == 1
+
+
+def test_a_slow_page_is_waited_for_longer_than_it_may_take():
+    from snipux.webui import skin
+
+    assert windows._EMPTY_FOR_MS > skin._PATIENCE_MS
