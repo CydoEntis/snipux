@@ -3,6 +3,8 @@ deleted: only what is deleted falls, and the rest stay where they are."""
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from PySide6.QtWidgets import QApplication
 
@@ -34,7 +36,9 @@ def overlay(make_controller, tmp_path):
     )
     setup_desktop.save_save_folder(tmp_path)
     output.copy_text_to_clipboard("oldest")
+    _let_the_clock_move()
     output.copy_image_to_clipboard(make_image())
+    _let_the_clock_move()
     output.copy_text_to_clipboard("newest")
     controller.open_history()
     overlay = controller.history.overlay
@@ -43,6 +47,12 @@ def overlay(make_controller, tmp_path):
     overlay.select(_picture())
     yield overlay
     controller.history.close()
+
+
+def _let_the_clock_move() -> None:
+    """Windows' clock moves every 16 ms, and copies of one moment have no
+    order of their own."""
+    time.sleep(0.02)
 
 
 def _picture() -> output.CopiedItem:
