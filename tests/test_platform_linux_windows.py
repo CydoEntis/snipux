@@ -21,6 +21,12 @@ from snipux.platform.linux.hyprland.overlay_rules import overlay_rule_code
 from platform_fakes import FakeScreen, linux_platform
 
 
+@pytest.fixture(autouse=True)
+def _windows_leaves_it_to_qt(monkeypatch):
+    """These screens are not among the ones Windows has."""
+    monkeypatch.setattr(windows.work_area, "taken_by_the_taskbar", lambda screen: None)
+
+
 class TestReservedTop:
     """How much of a monitor's top edge the desktop's own chrome owns.
 

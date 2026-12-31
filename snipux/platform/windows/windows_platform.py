@@ -6,6 +6,7 @@ import ctypes
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from PySide6.QtCore import QMargins, QRect
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtMultimedia import QMediaDevices
 
@@ -28,6 +29,7 @@ from . import (
     stable_copy,
     updates,
     window_attributes,
+    work_area,
 )
 from .. import windows_ocr, windows_portable
 from ..base import Platform, UnimplementedPlatformError, UpdateError
@@ -381,6 +383,19 @@ class WindowsPlatform(Platform):
 
     def recognize_text(self, image) -> list:
         return windows_ocr.recognize(image)
+
+    def reserved_margins(self, screen) -> QMargins:
+        margins = work_area.taken_by_the_taskbar(screen)
+        return super().reserved_margins(screen) if margins is None else margins
+
+    def show_result_card(self, widget, rect: QRect) -> bool:
+        """The taskbar is always on top as well, and a monitor of another
+        scale can move a window as it is shown."""
+        shown = super().show_result_card(widget, rect)
+        if widget.geometry() != rect:
+            widget.setGeometry(rect)
+        window_attributes.keep_on_top(widget)
+        return shown
 
     def exclude_from_capture(self, widget) -> bool:
         return window_attributes.exclude_from_capture(widget)
