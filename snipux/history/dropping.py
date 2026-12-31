@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEasingCurve, QObject, QVariantAnimation, Signal
 
-_MS = 620               # for each to land
-_BETWEEN_MS = 55        # before the next lets go
+_MS = 220               # for each to land
+_BETWEEN_MS = 12        # before the next lets go
 # The rest come down with the last of these: nobody waits for the thirtieth.
 _IN_TURN = 10
 
@@ -15,7 +15,7 @@ class Dropping(QObject):
 
     def __init__(self, parent: QObject | None = None):
         super().__init__(parent)
-        self._curve = QEasingCurve(QEasingCurve.Type.OutBounce)
+        self._curve = QEasingCurve(QEasingCurve.Type.OutCubic)
         whole = _MS + _IN_TURN * _BETWEEN_MS
         self._animation = QVariantAnimation(self)
         self._animation.setDuration(whole)

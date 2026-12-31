@@ -32,9 +32,9 @@ class ReviewFooter:
         window.footer_left.addWidget(self.status)
         self._build_backdrop()
         # Only a window of its own has this: the editor has the one Open….
-        self.open_button = footer_button(tr("Open…"))
+        self.open_button = footer_button(tr("Open…"), icon="folder")
         self.open_button.setToolTip(tr("Open another file in this window (Ctrl+O)"))
-        self.copy_button = footer_button(tr("Copy"))
+        self.copy_button = footer_button(tr("Copy"), icon="copy")
         self.copy_button.setToolTip(tr("Copy the picture, with what is drawn on it (Ctrl+C)"))
         self._build_save(window)
         for widget in (self.backdrop, self.open_button, self.copy_button, self.save):
@@ -50,7 +50,7 @@ class ReviewFooter:
         self.backdrop.show_ground(None)
 
     def _build_save(self, window: WinWindow) -> None:
-        self.save = SplitButton(tr("Save"), tr("More ways to save"), "accent")
+        self.save = SplitButton(tr("Save"), tr("More ways to save"), "accent", "save")
         self.save_button = self.save.main
         self.save_caret = self.save.caret
         self.save_button.setToolTip(tr("Save the picture, with what is drawn on it (Ctrl+S)"))
@@ -63,6 +63,7 @@ class ReviewFooter:
         self.save_menu.addActions(
             [self.save_as_action, self.copy_path_action, self.folder_action]
         )
+        self.save.menu = self.save_menu
         self.save_caret.clicked.connect(self._open_save_menu)
 
     def _open_save_menu(self) -> None:

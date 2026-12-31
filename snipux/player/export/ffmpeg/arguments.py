@@ -18,12 +18,24 @@ LONGEST_GRAPH = 8000
 
 # MP4's picture, by the H.264 encoder there is (`systemffmpeg.h264_encoder`).
 _H264 = {
-    "libx264": ("-c:v", "libx264", "-preset", "veryfast", "-crf", "20"),
+    "libx264": ("-c:v", "libx264", "-preset", "veryfast"),
     # The LGPL ffmpeg snipux's downloads carry has only this one. It has no
     # CRF; held between these quantisers it aims at about what x264's 20
     # does, and keeps its quality on a still screen instead of a bitrate.
-    "libopenh264": ("-c:v", "libopenh264", "-rc_mode", "quality",
-                    "-qmin", "18", "-qmax", "24"),
+    "libopenh264": ("-c:v", "libopenh264", "-rc_mode", "quality"),
+}
+# How much of the picture is kept, by the encoder and by what Settings says.
+_KEPT = {
+    "libx264": {
+        "best": ("-crf", "15"), "balanced": ("-crf", "20"), "small": ("-crf", "27"),
+    },
+    "libopenh264": {
+        "best": ("-qmin", "10", "-qmax", "18"), "balanced": ("-qmin", "18", "-qmax", "24"),
+        "small": ("-qmin", "26", "-qmax", "34"),
+    },
+    "libvpx-vp9": {
+        "best": ("-crf", "24"), "balanced": ("-crf", "32"), "small": ("-crf", "40"),
+    },
 }
 
 
@@ -52,7 +64,7 @@ _ENCODINGS = {
     ),
     "webm": _Encoding(
         video=(
-            "-c:v", "libvpx-vp9", "-crf", "32", "-b:v", "0",
+            "-c:v", "libvpx-vp9", "-b:v", "0",
             # VP9 is slow by default; `good`/4 is the usual
             # sane-quality-in-finite-time pairing for a short clip.
             "-row-mt", "1", "-deadline", "good", "-cpu-used", "4",
@@ -104,6 +116,7 @@ class FfmpegCommand:
     # The recording's separate tracks as one sound, and the label it ends
     # on, where they have been edited: ahead of anything cut or speeded.
     mix: tuple[str, str] | None = None
+    quality: str = "balanced"
 
     def arguments(self) -> list[str]:
         if self.format == "m4a":
@@ -157,7 +170,12 @@ class FfmpegCommand:
 
     def _encoding_arguments(self) -> list[str]:
         encoding = _ENCODINGS[self.format]
-        codec = _H264[h264_encoder(self.binary)] if self.format == "mp4" else ()
+        codec = ()
+        if self.format == "mp4":
+            encoder = h264_encoder(self.binary)
+            codec = (*_H264[encoder], *_KEPT[encoder][self.quality])
+        elif self.format == "webm":
+            codec = _KEPT["libvpx-vp9"][self.quality]
         return [*codec, *encoding.video, *(("-an",) if self.muted else encoding.sound)]
 
     def _rate_arguments(self) -> list[str]:

@@ -30,12 +30,14 @@ def allow(feature: str, parent: QWidget | None = None) -> bool:
 
 def show_card(feature: str, parent: QWidget | None = None):
     global _card
+    from ..webui import dress
     from .card import LockedCard
 
     if showing() is not None:
         _card.close()
     window = parent.window() if parent is not None else None
     _card = LockedCard(feature, _enter_key, window)
+    dress(_card, "locked", window_has_the_keys=True)
     _card.show()
     _card.raise_()
     _card.activateWindow()

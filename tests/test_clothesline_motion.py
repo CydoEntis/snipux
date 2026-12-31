@@ -43,7 +43,7 @@ class TestDroppingOn:
         dropping._animation.setCurrentTime(0)
         assert [dropping.up(n) for n in range(3)] == [1, 1, 1]
 
-        dropping._animation.setCurrentTime(620)
+        dropping._animation.setCurrentTime(220)
         assert dropping.up(0) == 0 < dropping.up(5)
 
         dropping._animation.setCurrentTime(dropping._animation.duration())

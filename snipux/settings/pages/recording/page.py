@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import QTimer
+
 from .... import setup_desktop
 from ....i18n import tr
 from ... import kit
@@ -14,11 +16,14 @@ from .replay import ReplayGroup, replay_buffer
 from .replaysaving import ReplaySavingGroup
 
 
+_LOOK_AFTER_MS = 150
+
+
 class RecordingPage(Page):
     identifier = "recording"
     name = tr("Recordings")
     summary = tr("What gets captured, and what happens when you stop.")
-    icon = "record"
+    icon = "filmCamera"
     search = (
         tr("When a recording finishes"),
         tr("Trim editor"),
@@ -28,6 +33,7 @@ class RecordingPage(Page):
         tr("Record clicks"),
         tr("Record keys pressed"),
         tr("Click ring"),
+        tr("Webcam"),
         tr("Camera in recordings"),
         tr("Camera size"),
         tr("Mirror the camera"),
@@ -41,10 +47,15 @@ class RecordingPage(Page):
     )
 
     def build(self) -> None:
+        # Once the page is up, which finding the cameras would hold back.
+        self._look_soon = QTimer(self)
+        self._look_soon.setSingleShot(True)
+        self._look_soon.setInterval(_LOOK_AFTER_MS)
+        self._look_soon.timeout.connect(lambda: self.camera.look())
         self.finish = FinishGroup(self, self._show_extension)
         self.capture = CaptureGroup(self)
-        self.click_ring = ClickRingGroup(self)
         self.camera = CameraGroup(self)
+        self.click_ring = ClickRingGroup(self)
         self.saving = self._build_saving()
         self.replay = ReplayGroup(self, replay_buffer())
         self.replay_saving = ReplaySavingGroup(self)
@@ -68,6 +79,7 @@ class RecordingPage(Page):
     def showEvent(self, event) -> None:
         super().showEvent(event)
         self.replay_saving.refresh()
+        self._look_soon.start()
 
     def restyle(self) -> None:
         self.click_ring.restyle()

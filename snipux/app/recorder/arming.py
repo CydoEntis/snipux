@@ -67,7 +67,7 @@ class Arming:
             # the shortcut sails through the guard against a second overlay
             # and lands here. Overwriting what is in flight would strand it.
             self._notices.say(tr(
-                "Snipux is already recording, or about to start -- finish that "
+                "Snipux is already recording, or about to start — finish that "
                 "recording before starting another."
             ))
             return False
@@ -134,7 +134,7 @@ class Arming:
         self._countdown.stop()
         _release(armed)
         self._live.take_down()
-        self._notices.say(tr("Recording cancelled."))
+        self._notices.say(tr("Recording canceled."))
 
     def stop_count(self) -> None:
         """Esc during the count: back to the rail, still armed."""

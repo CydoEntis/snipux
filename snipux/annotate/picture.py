@@ -14,7 +14,7 @@ from .crop import Crop
 from .workspace import paint_workspace
 
 # Between the picture and the edges of the canvas, where nothing is in the way.
-_MARGIN = 32
+MARGIN = 32
 
 
 class PictureCanvas(InkCanvas):
@@ -47,7 +47,7 @@ class PictureCanvas(InkCanvas):
         # chosen by hand, in percent, or None while the picture is fitted.
         self._zoom: int | None = None
         self._said_zoom: tuple[int, bool] | None = None
-        self._ceiling = self._floor = _MARGIN
+        self._ceiling = self._floor = MARGIN
         self.crop = Crop(step=crop_step)
         super().__init__(store, parent, styles=styles)
         self.crop.changed.connect(self._on_crop_changed)
@@ -87,7 +87,7 @@ class PictureCanvas(InkCanvas):
     def set_clearance(self, above: float, below: float) -> None:
         """Keep the picture this far clear of the top and of the bottom, so
         that what is over the canvas covers none of it."""
-        self._ceiling, self._floor = max(above, _MARGIN), max(below, _MARGIN)
+        self._ceiling, self._floor = max(above, MARGIN), max(below, MARGIN)
         self._rescaled()
 
     @property
@@ -143,7 +143,7 @@ class PictureCanvas(InkCanvas):
             return 1.0
         view = self.crop.view
         room = 2 * self.room_around()
-        available_w = max(1, self.width() - 2 * _MARGIN)
+        available_w = max(1, self.width() - 2 * MARGIN)
         available_h = max(1, self.height() - self._ceiling - self._floor)
         fit = min(available_w / (view.width() + room), available_h / (view.height() + room))
         return min(fit, tokens.WinMetric.ZOOM_FIT_MAX / 100)

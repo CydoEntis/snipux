@@ -33,6 +33,7 @@ class Mp4Exporter(DecodedExport):
         state: TrimState,
         *,
         muted: bool,
+        quality: str = "balanced",
         marks: list[Shape] = (),
         crop: QRect | None = None,
         views: ViewPath | None = None,
@@ -44,7 +45,7 @@ class Mp4Exporter(DecodedExport):
         self._path = source
         self._muted = muted
         self._last_us = -1
-        self._recorder = Mp4Recorder(self._part, self)
+        self._recorder = Mp4Recorder(self._part, self, quality=quality)
         self._recorder.started.connect(self._on_recording)
         self._recorder.drained.connect(self._on_drained)
         self._recorder.closed.connect(self._on_closed)
@@ -110,6 +111,7 @@ class Mp4Exporter(DecodedExport):
 
     def _on_drained(self) -> None:
         self._source.keep_pace()
+        self._tell()
         # Only once every frame is in, and all of the sound. Stopping with
         # frames still queued left them out, and the end of the clip with
         # them.

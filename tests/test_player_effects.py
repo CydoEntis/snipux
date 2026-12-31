@@ -231,5 +231,5 @@ class TestTheFooter:
         rows = [row[0] for row in window.menus.menu._rows]
         window.menus.menu.chosen.emit("folder")
 
-        assert rows == ["mp4", "gif", "webm", "m4a", "frame", "folder"]
+        assert rows == ["mp4", "gif", "webm", "m4a", "frame", "quiet", "folder"]
         assert opened

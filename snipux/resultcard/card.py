@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-from functools import partial
+from typing import Callable
 
 from PySide6 import QtGui
-from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QAccessible, QImage, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
@@ -13,13 +13,15 @@ from snipux.rail import style
 
 from . import look
 from .buttons import ActionButton, ActionRow, Dismiss
-from .content import CardAction, CardContent
+from .content import Answer, CardAction, CardContent
 from .life import Life
 from .parts import Thumbnail
 from .words import Detail, Title
 
 SHOWN_MS = 5000
 AFTER_DONE_MS = 2500
+# For the pressed button to be seen before the card goes.
+_HELD_MS = 60
 _BAR_H = 2
 _BAR_OPACITY = 0.55
 
@@ -38,6 +40,7 @@ class ResultCard(QWidget):
         self.life.ticked.connect(self._repaint_bar)
         self._content: CardContent | None = None
         self._closed = False
+        self.failed = False
         self._build()
         self.show_content(content)
 
@@ -62,6 +65,15 @@ class ResultCard(QWidget):
         self.dismiss.hide()
 
     @property
+    def content(self) -> CardContent | None:
+        """What it says; None once it has nothing left to do."""
+        return self._content
+
+    def action(self, icon: str) -> CardAction | None:
+        button = self.actions.button_for(icon)
+        return None if button is None else button.action
+
+    @property
     def buttons(self) -> list[ActionButton]:
         return self.actions.buttons
 
@@ -75,24 +87,39 @@ class ResultCard(QWidget):
             content.picture, content.duration,
             opens=content.on_open is not None, drags=content.drag is not None,
         )
-        buttons, compact = [], []
-        for action in content.actions:
-            button = ActionButton(action.icon, action.label)
-            button.clicked.connect(partial(self._run, action))
-            buttons.append(button)
-            if action.icon_only:
-                compact.append(button)
-        self.actions.fill(buttons, compact)
+        self.failed = content.failed
+        self.actions.fill(content.actions, self._run)
         self.setAccessibleName(content.spoken or content.title)
         self.life.start(SHOWN_MS)
         if self.isVisible():
             self.announce()
 
-    def done(self, title: str) -> None:
-        """There is nothing left to do with it: say what happened, and go
+    def answer(self, icon: str, answer: Answer) -> None:
+        """Say in the button with `icon` what became of pressing it, and go
         shortly."""
+        button = self.actions.button_for(icon)
+        if button is not None:
+            button.give(answer)
+        self.life.start(AFTER_DONE_MS)
+
+    def leave_for(self, icon: str, what: Callable[[], None]) -> None:
+        """Do `what`, which takes the user elsewhere, and go. The button with
+        `icon` is seen held down meanwhile."""
+        self.life.stop()
+        button = self.actions.button_for(icon)
+        if button is not None:
+            button.give(Answer.BUSY)
+        what()
+        QTimer.singleShot(_HELD_MS, self, self.close)
+
+    def done(self, title: str, icon: str = "") -> None:
+        """There is nothing left to do with it: say what happened, in the
+        button with `icon` too, and go shortly."""
         self.title.set_text(title)
-        self.actions.clear()
+        pressed = self.actions.button_for(icon)
+        if pressed is not None:
+            pressed.give(Answer.DONE)
+        self.actions.rest_except(pressed)
         self._content = None
         self.thumbnail.show_picture(
             self.thumbnail.picture, self.thumbnail.duration, opens=False, drags=False
@@ -118,14 +145,14 @@ class ResultCard(QWidget):
         if not self._closed:
             self.life.release()
 
-    def _run(self, action: CardAction) -> None:
-        action.run(self)
+    def _run(self, button: ActionButton) -> None:
+        if button.answer in (Answer.NONE, Answer.FAILED):
+            button.action.run(self)
 
     def _open(self) -> None:
         content = self._content
         if content is not None and content.on_open is not None:
-            content.on_open()
-            self.close()
+            self.leave_for("edit", content.on_open)
 
     def _drag(self) -> None:
         content = self._content

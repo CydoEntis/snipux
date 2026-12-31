@@ -54,6 +54,9 @@ class SettingsWindow(WinWindow):
         # its buttons. The window keeps its title for the desktop.
         self.title_label.hide()
         self.title_mark.hide()
+        self._is_dressed = False
+        # Whether the widgets under the page wait for their look.
+        self._is_behind = False
         self._on_saved = on_saved
         self.writer = Writer(config_dir, self)
         self.writer.saved.connect(self._saved)
@@ -67,7 +70,6 @@ class SettingsWindow(WinWindow):
         self._build_body()
         self._connect_sidebar(on_report_problem, on_show_tour, on_check_updates)
         self._connect_lessons(on_try_lesson)
-        self.restyle()
         self.show_page(self._kinds[0].identifier)
         QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
 
@@ -150,8 +152,29 @@ class SettingsWindow(WinWindow):
         if self._on_saved is not None:
             self._on_saved(name)
         if name == "accent":
-            self.restyle()
+            self._wear_accent()
         self.status.show_saved()
+
+    def showEvent(self, event) -> None:
+        super().showEvent(event)
+        if not self._is_dressed:
+            self._is_dressed = True
+            self._wear_accent()
+
+    def _wear_accent(self) -> None:
+        """Restyling every widget takes a quarter of a second, and nobody
+        sees them while the page is drawn over them: that waits until
+        somebody does."""
+        skin = getattr(self, "entis", None)
+        if skin is None or skin.isHidden():
+            self.restyle()
+            return
+        for page in self.pages.values():
+            page.restyle()
+        self.update()
+        if not self._is_behind:
+            self._is_behind = True
+            skin.fell_back.connect(lambda: self.restyle())
 
     def restyle(self) -> None:
         """Draw everything in the accent as it is now."""

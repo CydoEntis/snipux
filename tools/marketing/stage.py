@@ -16,6 +16,8 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+from tools import throwaway
+
 # The offscreen plugin's screen, in physical pixels, and the scale it runs
 # at: a 1600x1000 logical desktop rendered at 2x.
 SCREEN_PX = (3200, 2000)
@@ -62,6 +64,7 @@ def configure_environment() -> Stage:
         # (see tests/conftest.py).
         os.environ["QT_QPA_FONTDIR"] = r"C:\Windows\Fonts"
     os.environ["SNIPUX_DEMO"] = "1"
+    throwaway.use()
     # Qt's FFmpeg media backend prints every file it opens, temp path and all.
     os.environ["QT_LOGGING_RULES"] = "qt.multimedia*=false"
     os.environ["QT_FFMPEG_DEBUG"] = "0"

@@ -47,6 +47,11 @@ class DecodedExport(Export):
         self._views = views
         self._kept = KeptRange.of(state)
         self._stop_requested = False
+        # How many frames were handed over, how far into what is kept the
+        # last of them is, and how far it has been said to be.
+        self._handed_over = 0
+        self._reached = 0.0
+        self._told = 0.0
         self._source = FrameSource(
             source, self._kept,
             behind=self._behind, wants=self._wants,
@@ -87,10 +92,21 @@ class DecodedExport(Export):
         while source.pending and not self._done:
             position, image = source.pending.pop(0)
             if self._write(position, image):
-                done = self._kept.offset(position) / self._kept.length
-                self.progressed.emit(min(1.0, done))
+                self._handed_over += 1
+                self._reached = min(1.0, self._kept.offset(position) / self._kept.length)
+                self._tell()
         if source.ended and not source.pending:
             self._stop()
+
+    def _tell(self) -> None:
+        """How much is in the file. Said of what is only handed over, it
+        stood at 78% for as long as two hundred frames took to go in."""
+        if self._done or not self._handed_over:
+            return
+        there = self._reached * (1 - self._behind() / self._handed_over)
+        if there > self._told:
+            self._told = there
+            self.progressed.emit(there)
 
     def _inked(self, image: QImage, position: float) -> QImage:
         """The frame from `position` with the marks on it that are on then,

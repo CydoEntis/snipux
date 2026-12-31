@@ -12,19 +12,48 @@ use it; the commit history has the detail.
 
 ### Added
 
-- **An AI tools page in Settings.** Shows the exact command that connects Claude Code, Claude Desktop, Cursor and other AI tools to Snipux, for the install you are running, with a Copy button on each.
+- **A new look.** The whole of Snipux is drawn with Entis now: Settings, the image and video editors, the bars and menus around a capture, Recents, the tour, the lessons and every question it asks. Everything is where it was and does what it did. If anything looks wrong, start Snipux with `SNIPUX_UI=qt` to get the old look. What draws it is started when you take a snip or open a window, never while Snipux only waits, so your shortcut is as quick as it was.
+- **The video editor says more.** The speed is a menu, a fill or a line style is picked in one press, and an export shows how far it is.
+- **Steps of a how-to guide are dragged into place**, and a dot in the tour or a lesson takes you straight to its step.
+- **Pictures in Recents can be zoomed** with the wheel or a double click.
 - **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools. Each step plays itself out on Snipux's real bars and menus, with a pointer showing exactly what to click, your own shortcut keys under the words, and a Try it now button that starts the real thing. The page also has the intro tour again, Check for updates and Send feedback, which used to be stacked at the bottom of the sidebar, which now only shows the version.
 - **An AI tools page in Settings.** Connects Snipux to Claude Code, Claude Desktop or Cursor with one click, says whether each is connected, and can disconnect it again. Any other AI app gets numbered steps with the exact command and settings for the copy of Snipux you are running, ready to copy. It also says what an AI app can do with Snipux, with example requests to copy.
-- **A Help page in Settings.** Short lessons on marking up, hiding private details, scrolling screenshots, recording and trimming, instant replay, pins, backdrops and the screen tools, plus the intro tour again, Check for updates and Send feedback. They used to be stacked at the bottom of the sidebar, which now only shows the version.
 
 ### Changed
 
+- **A notification answers when you press it.** Copy and Save turn into a tick with Copied and Saved, without the button changing size. A save that did not work says so in the same place, and pressing it again tries again. Edit stays held down until the editor is on its way, and then the notification leaves. Notifications come in from and go out to the side you chose for them, and the others move up. With less motion asked for, of Windows too, they simply change.
+- **Export asks where to.** It opens your system's own save window with a name, a folder and the type filled in, and exports there. The arrow beside it has Export without asking, and Settings, Editor has a switch to never be asked. A recording you did not change can be saved under another name too.
+- **The footer says what is so.** Opened from, Original untouched in, or Exported to, with Show in Folder. A file that was only opened is no longer called saved.
+- **A window shows once there is something in it.** Settings and the others no longer come up empty and fill in afterwards.
+- **A recording opens without stutter.** Its film strip and its sound are read beside the window.
+- **Recents rolls out.** The line comes across the screen from its side with the pictures already pegged to it, which swing a little as it stops, and is rolled up again when you close it. With less motion asked for it is simply there.
+- **A button to see a capture large.** First on every card in Recents, beside Copy and Save. Space and a double click still do it too.
+- **A word too short to hide is said in a plain sentence**, which slides open under the field, and no message has a double dash in it any more.
+- **The editor has settings.** The gear over the list of files slides them in over the editor, with no second window and no flash: the format and quality of an export, one folder for all of them or beside each recording, what their names end in, what happens afterwards, and list or grid. The keys of the video editor are there too.
+- **Messages show where you like.** Settings, Editor has a small picture of a window: pick a corner or an edge, and Saved, Copied and the rest show there, in the editor, Recents and Settings.
+- **An export is easier to follow.** A wider bar with the percent, how long is left and Cancel, and a button that says Exporting. When nothing was changed it says that the file is already finished, with Show in Folder.
+- **The footer names the folder, not the whole path.** Point at it for the path; press it to open the folder, choose another or copy the path.
+- **The top of the editor's file list is one slim row.** Showing only images or only videos comes once there are a dozen files.
+- **More icons.** Remove, Reset, Copy, Export, Save, Choose and the rows of the menus have one. In Settings the icons move as you point at them: the camera takes a picture, the reels of the film camera turn, the scissors cut and the pen writes.
+- **Snipux's own icon takes your accent color**, in its windows, the tray and the taskbar while it runs.
+- **Your own list of things to hide holds hundreds.** Words, field names and patterns each have an Add button, a count, a search, newest first or A to Z, and a list that scrolls. Paste many at once, tick several to remove them together, undo a removal, or bring a list in from a file and save it out again.
+- **Settings is redesigned.** A calm sidebar with the search on top, smaller switches, and rows that line up. Shortcuts show real key caps, a filename is built from parts you add and take away, the watermark shows on light and dark while you set it, and Privacy and AI tools are laid out anew.
+- **Picking an accent color is instant**, and Settings and the editors open sooner: neither waits any more for cameras to be found or for the pictures of old files.
+- **The webcam has its own section in Settings, Recordings.** Which camera, how big, its shape and whether it is mirrored.
+- **The editors say where your file goes.** The footer shows the file you are about to write, how far an export is, with Cancel, and a message with Show in Folder once it is saved. The zoom control moved off the picture into the bar under it.
+- **The editor's file list stays put.** The list and the grid are the same width and one glides into the other. The button that hid it is gone.
+- The title bar of the editors has the file's name in the middle, with its size, frame rate and length beside it.
 - **Send feedback and Report this crash no longer need a GitHub account.** They open the feedback page on snipux.com, with your version and system already filled in. What Snipux fills in stays in your browser until you press send.
 - **Snipux now counts its users.** Once a day it tells snipux.com its version, whether it is on Windows or Linux, its update channel and how it was installed -- nothing else, and nothing about you. Turn off Count me as a user in Settings, General, to stop it.
 - The bars around a selection now fade in on the spot instead of drifting in from a few pixels away, which read as a wobble.
 
 ### Fixed
 
+- A field with a mistake in it is marked once, around the field. A second box no longer stands around the word you typed, and nothing is called too short while you are still typing.
+- **The window no longer freezes while you export.** Without ffmpeg, every frame was made by the window itself, which left it dead for a minute or more and never showed the progress. Exports now run beside it: the button answers at once, the footer counts up with the time left and a Cancel, and the window stays usable. They use a tenth of the memory too.
+- **A recording opens on its picture.** The film strip and the waveform are read after the first picture is up, not in front of it.
+- A recording that starts black no longer has a black picture in the editor's list and in Recents, and old recordings get a picture there too.
+- What Recents says while it is empty can be read whatever is on the screen behind it.
 - Copying or saving something in Recents no longer makes cards fall off the clothesline. The card stays selected and a short message says "Copied", or where it was saved; only something you delete falls.
 - Copying an older picture in Recents no longer jumps to the one beside it, which in the big preview meant looking at a different picture from the one just copied.
 - The AI tool no longer crashes without a word when the AI app runs with no screen, such as over SSH. It says it cannot see a screen there, and still works on pictures and recordings already saved.

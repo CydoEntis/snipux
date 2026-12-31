@@ -523,9 +523,9 @@ class TestAppControllerLandingRecordingAsGif:
     ):
         monkeypatch.setattr(player, "system_ffmpeg", lambda: None)
         monkeypatch.setattr(
-            player, "GifExporter",
-            lambda source, destination, state: _FakeFfmpegExporter(
-                source, destination, state, "gif", muted=True, binary=""
+            player, "ApartExport",
+            lambda job: _FakeFfmpegExporter(
+                job.source, job.destination, job.state, job.format_id, muted=True, binary=""
             ),
         )
         controller, temp_path = self._start_a_gif_recording(

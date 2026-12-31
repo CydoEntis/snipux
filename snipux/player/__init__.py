@@ -30,13 +30,14 @@ Those are two different promises and the greyed-out waveform is making the
 first one, so the export path must honour it.
 """
 
-from .export import FfmpegExporter, GifExporter, system_ffmpeg
+from .export import ApartExport, FfmpegExporter, Job, system_ffmpeg
 from .trim import TrimState
 from .window import PlayerWindow
 
 __all__ = [
+    "ApartExport",
     "FfmpegExporter",
-    "GifExporter",
+    "Job",
     "PlayerWindow",
     "TrimState",
     "system_ffmpeg",

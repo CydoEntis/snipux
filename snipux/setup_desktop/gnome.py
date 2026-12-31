@@ -116,11 +116,11 @@ def bind_gnome_shortcut(
         return unbind_gnome_shortcut(action=action)
     by_hand = _by_hand(shortcut)
     if shutil.which("gsettings") is None:
-        return NOTE + tr("gsettings not found -- {by_hand}", by_hand=by_hand)
+        return NOTE + tr("gsettings not found — {by_hand}", by_hand=by_hand)
     current = _read_keybindings()
     if current is None:
         return NOTE + tr(
-            "could not read GNOME's custom-keybindings list -- {by_hand}", by_hand=by_hand
+            "could not read GNOME's custom-keybindings list — {by_hand}", by_hand=by_hand
         )
     refusal = _refusal(shortcut, action)
     if refusal is not None:
@@ -135,7 +135,7 @@ def bind_gnome_shortcut(
         ("set", slot_schema, "binding", to_gsettings(shortcut)),
     ):
         return NOTE + tr(
-            "setting the GNOME {shortcut} failed -- {by_hand}",
+            "setting the GNOME {shortcut} failed — {by_hand}",
             shortcut=action.label, by_hand=by_hand,
         )
     return Bound(tr(
@@ -221,20 +221,20 @@ def unbind_gnome_shortcut(*, action: ShortcutAction = SNIP) -> str:
     """
     if shutil.which("gsettings") is None:
         return NOTE + tr(
-            "gsettings not found -- nothing to remove for the Snipux {shortcut}.",
+            "gsettings not found — nothing to remove for the Snipux {shortcut}.",
             shortcut=action.label,
         )
 
     current = _read_keybindings()
     if current is None:
         return NOTE + tr(
-            "could not read GNOME's custom-keybindings list -- cannot "
+            "could not read GNOME's custom-keybindings list — cannot "
             "remove the Snipux {shortcut} automatically. See "
             "docs/gnome-shortcut.md to remove it by hand.",
             shortcut=action.label,
         )
     if f"'{action.gnome_slot}'" not in current:
-        return tr("The Snipux {shortcut} was not set -- nothing to remove.", shortcut=action.label)
+        return tr("The Snipux {shortcut} was not set — nothing to remove.", shortcut=action.label)
 
     if not _gsettings(
         ("set", MEDIA_KEYS_SCHEMA, "custom-keybindings", remove_slot(current, action.gnome_slot)),

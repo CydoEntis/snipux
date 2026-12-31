@@ -1019,7 +1019,7 @@ class TestAFileEditedByHand:
 
     KEYS = (
         "after_capture", "bar_position", "default_ink", "default_tool",
-        "editor_sidebar", "filename_pattern", "hide_sensitive",
+        "filename_pattern", "hide_sensitive",
         "hints_enabled", "instant_saves", "integration_revision",
         "integration_target", "last_region", "last_stamp", "last_tool", "recent_captures",
         "recording_after", "recording_audio", "recording_clicks", "recording_draw_cursor",

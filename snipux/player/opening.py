@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 from .. import setup_desktop
 from ..annotate import FooterStatus
 from ..design import tokens
-from ..winchrome import EmptyState, open_filter
+from ..winchrome import EmptyState, asking, open_filter
 from .edit import Edit
 from .exporting import Exporting
 from ..i18n import tr
@@ -74,7 +74,7 @@ class Opening(QObject):
         if self._exporting.busy:
             self._status.say(tr("Wait for the export to finish first"), ok=False)
         elif not path.is_file() or not is_recording(path):
-            QMessageBox.warning(
+            asking.warning(
                 self._window,
                 tr("Could not open recording"),
                 tr(
@@ -100,7 +100,7 @@ class Opening(QObject):
                 tr("This recording has edits that have not been exported. Discard them?"),
             )
         )
-        answer = QMessageBox.question(
+        answer = asking.question(
             self._window, title, question,
             _DISCARD | QMessageBox.StandardButton.Cancel,
         )

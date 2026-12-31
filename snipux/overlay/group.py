@@ -14,6 +14,7 @@ from typing import Callable
 from PySide6.QtCore import QRectF
 
 from snipux.capture import Frame
+from snipux.overlay.dressing import dress_chrome
 from snipux.overlay.monitors import MonitorGone, screen_for_geometry
 from snipux.overlay.window import OverlayWindow
 
@@ -55,6 +56,7 @@ class OverlayGroup:
         self._active = overlay
         for member in self._members:
             member.session.set_active(member is overlay)
+            dress_chrome(member)
         # Map the initially active surface last so it receives keyboard
         # focus. Every surface stays mapped to the same QScreen for the
         # whole session.

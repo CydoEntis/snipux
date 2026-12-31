@@ -51,9 +51,10 @@ classifiers = [
 dependencies = [
     # >=6.8: QVideoFrameInput (SNX-118's Windows region-recording path) is
     # a Qt 6.8 addition -- see requirements.txt for the same floor, and for
-    # why these two rather than the `PySide6` package.
+    # why these rather than the `PySide6` package.
     "PySide6-Essentials>=6.8",
     "PySide6-Addons>=6.8",
+    "PySide6-WebEngine>=6.12",
     # Unconditional, deliberately, even though jeepney only *does* anything
     # on Linux (it is the D-Bus client behind the portal and GNOME Shell
     # backends). capture.py imports it at module top level and app.py
@@ -140,3 +141,6 @@ include = ["snipux", "snipux.*"]
 # The translations, one JSON file per language, read at runtime by
 # i18n/catalog.py -- never imported, so they need declaring like the icons.
 "snipux.i18n" = ["catalogs/*.json"]
+# The interface, one built page loaded by webui/pages.py. Its source is kept
+# in a private repository (docs/design/entis/architecture.md).
+"snipux.webui" = ["page/*.html"]

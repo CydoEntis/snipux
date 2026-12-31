@@ -58,7 +58,7 @@ def _colour(mark: dict, default: str = DEFAULT_COLOUR) -> QColor:
     value = mark.get("color", default)
     colour = QColor(value) if isinstance(value, str) else QColor()
     if not colour.isValid():
-        raise ToolError(f"'color' must be a colour such as '#ef4444' or 'red', not {value!r}.")
+        raise ToolError(f"'color' must be a color such as '#ef4444' or 'red', not {value!r}.")
     return colour
 
 

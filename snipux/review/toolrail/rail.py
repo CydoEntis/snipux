@@ -49,7 +49,7 @@ class ToolRail(panel.Panel):
     def _build_actions(self, row: QHBoxLayout) -> None:
         self._divide(row)
         self.eyedropper_button = panel.IconButton(
-            "eyedropper", tr("Pick a colour from the picture") + "  I"
+            "eyedropper", tr("Pick a color from the picture") + "  I"
         )
         self.eyedropper_button.clicked.connect(
             lambda: self.toolRequested.emit(spec.EYEDROPPER, True)

@@ -42,3 +42,16 @@ def test_warming_the_player_makes_one_and_throws_it_away(monkeypatch):
     (player,) = made
     assert player.output.parent is player
     assert player.deleted
+
+
+@pytest.mark.parametrize("is_new", [True, False])
+def test_the_bars_are_only_drawn_ahead_where_they_never_were(monkeypatch, is_new):
+    import snipux.webui
+
+    woken = []
+    monkeypatch.setattr(snipux.webui, "is_new_here", lambda: is_new)
+    monkeypatch.setattr(snipux.webui, "wake", lambda: woken.append(True))
+
+    preloading.draw_the_first_bar_ahead()
+
+    assert woken == ([True] if is_new else [])

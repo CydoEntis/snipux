@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, QPoint, QRectF, QTimer, Signal
 from PySide6.QtGui import QGuiApplication, QScreen
 
 from snipux.flowbars import DrawBar
+from snipux.webui import paint_with_entis
 
 from .brush import LIVE_TOOLS, Brush
 from .canvas import DrawCanvas
@@ -53,6 +54,7 @@ class LiveDrawing(QObject):
 
     def _build_bar(self) -> None:
         self.bar = DrawBar(LIVE_TOOLS, self.home)
+        paint_with_entis(self.bar, looks_the_same=True)
         self.bar.adjustSize()
         self.bar.show_tool(self.brush.tool)
         self.bar.show_colour(self.brush.colour)

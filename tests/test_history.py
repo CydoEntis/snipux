@@ -3,7 +3,8 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtGui import QImage
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QApplication
 
 from snipux import history
@@ -136,3 +137,20 @@ class TestSavedThumbnail:
 
         assert history.saved_thumbnail(video) is None
         assert history.saved_thumbnail(tmp_path / "gone.png") is None
+
+
+class TestAPictureWithNothingInIt:
+    def _black(self, spot: int = 0) -> QImage:
+        image = QImage(320, 180, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.black)
+        if spot:
+            painter = QPainter(image)
+            painter.fillRect(20, 20, spot, spot, Qt.GlobalColor.white)
+            painter.end()
+        return image
+
+    def test_a_black_one_is(self):
+        assert history.is_blank(self._black())
+
+    def test_a_dark_one_with_something_in_it_is_not(self):
+        assert not history.is_blank(self._black(spot=60))

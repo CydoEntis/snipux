@@ -9,6 +9,7 @@ from PySide6.QtGui import QImage, QMouseEvent, QPainter
 from PySide6.QtWidgets import QWidget
 
 from ...annotate import PictureCanvas
+from ...annotate.picture import MARGIN
 from ...marks import MarkStore
 from ...shapes import CloseUp, Shape
 from . import paint
@@ -35,6 +36,8 @@ class VideoCanvas(PictureCanvas):
     def __init__(self, store: MarkStore, parent: QWidget | None = None):
         # First, for a resize can arrive before the rest is built.
         self._frame: QImage | None = None
+        # A small copy of the recording, seen until there is a frame.
+        self._meanwhile: QImage | None = None
         # When in the file that frame is from, in seconds.
         self._shown_at = 0.0
         self._paused = True
@@ -53,6 +56,10 @@ class VideoCanvas(PictureCanvas):
             self.crop.size = image.size()
             self._rescaled()
         self._look()
+
+    def show_meanwhile(self, picture: QImage | None) -> None:
+        self._meanwhile = picture
+        self.update()
 
     def follow(self, view_at: Callable[[float], QRectF | None]) -> None:
         self._view_at = view_at
@@ -156,9 +163,24 @@ class VideoCanvas(PictureCanvas):
 
     # -- paint ----------------------------------------------------------
 
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        if self._meanwhile is None or not self.picture_rect().isEmpty():
+            return
+        # How big the recording is has not been read yet; what shape, it shows.
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        paint.fitted(painter, self._room(), self._meanwhile)
+        painter.end()
+
+    def _room(self) -> QRectF:
+        return QRectF(self.rect()).adjusted(MARGIN, self._ceiling, -MARGIN, -self._floor)
+
     def paint_picture(self, painter: QPainter, rect: QRectF) -> None:
         if self.has_picture():
             super().paint_picture(painter, rect)
+        elif self._meanwhile is not None:
+            painter.drawImage(rect, self._meanwhile)
         else:
             paint.no_picture(painter, rect)
 

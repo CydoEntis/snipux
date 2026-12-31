@@ -137,7 +137,7 @@ class RecordingChrome:
             else tr("this desktop won't let Snipux keep a bar out of the recording")
         )
         self._notices.say(tr(
-            "Recording. Press {shortcut} or use the tray to stop -- {why}.",
+            "Recording. Press {shortcut} or use the tray to stop — {why}.",
             shortcut=setup_desktop.human_shortcut(stop_shortcut()), why=why,
         ))
 

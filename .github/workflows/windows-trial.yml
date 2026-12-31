@@ -1,0 +1,125 @@
+# The app as somebody would run it from a checkout, on Windows: the suite, and
+# the real windows with what they cost, beside the same with SNIPUX_UI=qt.
+# Only ever started by hand, because Windows minutes count double.
+name: windows trial
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Run the test suite
+        type: boolean
+        default: true
+      app:
+        description: Run and measure the app
+        type: boolean
+        default: true
+      real:
+        description: Open, export and look back at real recordings
+        type: boolean
+        default: true
+      opening:
+        description: Only open recordings, several times over
+        type: boolean
+        default: false
+      turns:
+        description: How many times; with none it only says why it stands still
+        type: string
+        default: "3"
+      against:
+        description: The commit to do the same with, turn about on one machine
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    if: inputs.suite
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt pytest-xdist
+      - run: python -m pytest -q -n 4
+
+  app:
+    if: inputs.app
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt psutil
+      - run: python -m tools.speed.compare --out trial --runs 3
+      - run: ./tools/try_check.ps1
+        if: always()
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial
+          path: trial
+          retention-days: 7
+
+  # Without ffmpeg as well: a checkout has none, and Qt then does the work.
+  real:
+    if: inputs.real
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt psutil
+      - run: python packaging/fetch_ffmpeg.py win64 ffmpeg-here
+      - run: python -m tools.speed.real --out real --ffmpeg ffmpeg-here/ffmpeg.exe
+        env: { SNIPUX_TRIAL: "1" }
+        timeout-minutes: 8
+        continue-on-error: true
+      - run: python -m tools.speed.real --out real --ffmpeg ffmpeg-here/ffmpeg.exe --parts editor --without
+        env: { SNIPUX_TRIAL: "1" }
+        timeout-minutes: 8
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real
+          path: real
+          retention-days: 7
+
+  # Two runners are further apart than two versions of Snipux are.
+  opening:
+    if: inputs.opening
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        if: inputs.against
+        with: { ref: "${{ inputs.against }}", path: before }
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt psutil
+      - run: python packaging/fetch_ffmpeg.py win64 ffmpeg-here
+      - run: ./tools/speed/opening.sh
+        shell: bash
+        env: { SNIPUX_TRIAL: "1", TURNS: "${{ inputs.turns }}" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: opening
+          path: opening
+          retention-days: 7

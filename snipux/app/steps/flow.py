@@ -16,6 +16,7 @@ from snipux.app.windows import forget_when_closed, present, release_closed
 from snipux.capture import BackendRegistry, CaptureError
 from snipux.i18n import ntr, tr
 from snipux.pro import gate
+from snipux.webui import paint_with_entis, undress
 
 if TYPE_CHECKING:
     from snipux.flowbars import StepsBar
@@ -68,6 +69,7 @@ class StepsFlow:
         from snipux.flowbars import StepsBar
 
         self.bar = StepsBar()
+        paint_with_entis(self.bar, looks_the_same=True)
         self.bar.finishClicked.connect(self.finish)
         self.bar.takeClicked.connect(self._take_by_hand)
         self.bar.undoClicked.connect(self._undo)
@@ -146,11 +148,13 @@ class StepsFlow:
 
     def _open(self, steps: list) -> None:
         from snipux.guide import Guide, GuideWindow
+        from snipux.webui import dress
 
         if not steps:
             self._notices.say(tr("No steps were taken."))
             return
         window = GuideWindow(Guide(steps=steps), setup_desktop.load_save_folder())
+        dress(window, "guide")
         window.copied.connect(self._on_copied)
         window.saved.connect(self._on_saved)
         forget_when_closed(window, self._forget)
@@ -167,4 +171,5 @@ class StepsFlow:
     def _forget(self, window: GuideWindow) -> None:
         if window in self.windows:
             self.windows.remove(window)
+            undress(window)
             release_closed()

@@ -25,6 +25,7 @@ from snipux.overlay.sensitivecheck import (
     recognize_for_check,
 )
 from snipux.shapes import Redact
+from snipux.winchrome import asking
 from snipux.worker import start_thread
 
 
@@ -98,7 +99,7 @@ class Hiding(OverlayPart):
                 "Snipux could not check this snip for sensitive text: {reason}.\n\n"
                 "Nothing in it has been hidden. Copy it anyway?", reason=reason,
             )
-        answer = QMessageBox.warning(
+        answer = asking.warning(
             self.window,
             tr("Sensitive text was not hidden"),
             question,

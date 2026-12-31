@@ -7,6 +7,7 @@ from typing import Callable
 from PySide6.QtCore import QRectF
 
 from snipux.capture import Frame
+from snipux.overlay.dressing import dress_chrome
 from snipux.overlay.group import OverlayGroup
 from snipux.overlay import monitors
 from snipux.overlay.window import OverlayWindow
@@ -40,6 +41,7 @@ def open_overlay(
     primary = primary_geometry(frame, monitor_geometries)
     if not wants_a_window_per_screen(frame, monitor_geometries, wayland):
         overlay = OverlayWindow(frame, on_dismissed=on_dismissed, **arguments)
+        dress_chrome(overlay)
         overlay.show_on_screen(monitors.screen_for_geometry(primary) if wayland else None)
         return overlay
 

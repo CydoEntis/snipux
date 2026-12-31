@@ -5,6 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QWidget
 
+from ... import design
 from ...annotate import RowButton
 from ...i18n import tr
 from ...winchrome import ui_font
@@ -97,6 +98,7 @@ class ContextBar(QWidget):
 
 def _remove_button() -> QPushButton:
     button = QPushButton(tr("Remove"))
+    button.setIcon(design.icon("trash", "#ff9b91"))
     button.setFont(ui_font(12, 500))
     button.setCursor(Qt.CursorShape.PointingHandCursor)
     button.setFocusPolicy(Qt.FocusPolicy.NoFocus)

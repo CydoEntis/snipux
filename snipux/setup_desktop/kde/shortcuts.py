@@ -85,7 +85,7 @@ def unbind_kde_shortcut(
     path = _entry_path(applications_dir)
     keys = read_keys(path)
     if action.name not in keys:
-        return tr("The Snipux {shortcut} was not set -- nothing to remove.", shortcut=action.label)
+        return tr("The Snipux {shortcut} was not set — nothing to remove.", shortcut=action.label)
     keys.pop(action.name)
     exec_path = find_console_script()
     if keys and exec_path is not None:

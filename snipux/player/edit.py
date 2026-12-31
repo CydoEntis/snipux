@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
+from .. import setup_desktop
 from ..annotate.crop import Crop
 from ..design import tokens
 from ..marks import MarkStore
@@ -109,13 +110,14 @@ class Edit(QObject):
         stem = self._export_stem(format_id)
         if label:
             stem = f"{stem} ({label})"
-        candidate = self.path.with_name(stem + suffix)
+        folder = setup_desktop.load_export_folder() or self.path.parent
+        candidate = folder / (stem + suffix)
         index = 2
         # Never the recording itself. An untrimmed MP4 export of an MP4
         # recording used to be handed its own path back, and ffmpeg refuses
         # to write the file it is reading ("Error opening output files").
         while candidate.exists() or candidate == self.path:
-            candidate = self.path.with_name(f"{stem} {index}{suffix}")
+            candidate = folder / f"{stem} {index}{suffix}"
             index += 1
         return candidate
 
@@ -128,6 +130,9 @@ class Edit(QObject):
         stem = self.path.stem
         if format_id == "frame":
             return stem
+        ending = setup_desktop.load_export_ending()
+        if ending:
+            return f"{stem}{ending}" if ending[0] in " -_(." else f"{stem} {ending}"
         if self.is_drawn_on:
             return f"{stem} (edited)"
         return f"{stem} (trimmed)" if self.trim.trimmed else stem

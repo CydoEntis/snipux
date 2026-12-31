@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtWidgets import QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QWidget
 
 from .. import design
 from ..winchrome import ui_font
@@ -21,8 +21,11 @@ _TONES = {
 }
 
 
-def footer_button(text: str, tone: str = "plain") -> QPushButton:
+def footer_button(text: str, tone: str = "plain", icon: str = "") -> QPushButton:
     button = QPushButton(text)
+    if icon:
+        button.setIcon(design.icon(icon, _TONES[tone][2]))
+        button.setIconSize(QSize(14, 14))
     button.setFont(ui_font(12.5, 600 if tone == "accent" else 500))
     button.setFixedHeight(_HEIGHT)
     button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -35,9 +38,9 @@ def footer_button(text: str, tone: str = "plain") -> QPushButton:
 class SplitButton(QWidget):
     """`main` does the thing; `caret` opens what else there is."""
 
-    def __init__(self, text: str, caret_tip: str, tone: str = "plain"):
+    def __init__(self, text: str, caret_tip: str, tone: str = "plain", icon: str = ""):
         super().__init__()
-        self.main = footer_button(text, tone)
+        self.main = footer_button(text, tone, icon)
         self.caret = footer_button("", tone)
         self.caret.setFixedWidth(28)
         self.caret.setIconSize(QSize(12, 12))
@@ -49,6 +52,8 @@ class SplitButton(QWidget):
         row.addWidget(self.main)
         row.addWidget(self.caret)
         self.tone = ""
+        # What the caret opens, where that is a plain menu.
+        self.menu: QMenu | None = None
         self.set_tone(tone)
 
     def set_tone(self, tone: str) -> None:

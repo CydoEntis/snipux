@@ -14,7 +14,7 @@ from ...kit import palette
 _ICON = 18
 
 
-def _features() -> list[tuple[str, str, str]]:
+def features() -> list[tuple[str, str, str]]:
     return [
         ("camera", tr("Take screenshots"),
          tr("The whole desktop, one screen, one window or an area.")),
@@ -36,7 +36,7 @@ def _features() -> list[tuple[str, str, str]]:
 
 
 def features_card() -> kit.Card:
-    return kit.Card(*[_feature(*feature) for feature in _features()])
+    return kit.Card(*[_feature(*feature) for feature in features()])
 
 
 def _feature(icon: str, name: str, note: str) -> QWidget:

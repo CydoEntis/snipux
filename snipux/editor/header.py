@@ -46,6 +46,8 @@ class StripHeader(QWidget):
         row.addSpacing(3)
         self.open_button = _icon_button("plus", tr("Open a screenshot or a recording (Ctrl+O)"))
         row.addWidget(self.open_button)
+        self.settings_button = _icon_button("cog", tr("Editor settings"))
+        row.addWidget(self.settings_button)
 
     def show_choices(self, filtered: str, view: str) -> None:
         for name, button in self.filters.items():
@@ -53,6 +55,7 @@ class StripHeader(QWidget):
         for name, button in self.views.items():
             _dress(button, name == view, "0")
         _dress(self.open_button, False, "0")
+        _dress(self.settings_button, False, "0")
 
 
 def _button(text: str) -> QPushButton:

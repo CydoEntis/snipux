@@ -101,6 +101,12 @@ class WindowOperations:
         wherever a frameless window is left alone.
         """
 
+    def give_back_memory(self) -> None:
+        """Called a moment after a window drawn by a page has closed, which
+        frees tens of megabytes in small pieces. The default leaves them to
+        the system's own allocator.
+        """
+
     def toggle_maximised(self, widget) -> bool:
         """Maximise or restore `widget` where Qt's own `showMaximized()`
         is not listened to, and say whether this did it. False -- the

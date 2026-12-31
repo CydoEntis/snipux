@@ -33,6 +33,6 @@ class Measuring:
 
     def _say_tolerance(self, tolerance: int) -> None:
         self._screen.desk.say(
-            tr("Stops at any change of colour") if tolerance == 0
-            else tr("Lets colours differ by {tolerance}", tolerance=tolerance)
+            tr("Stops at any change of color") if tolerance == 0
+            else tr("Lets colors differ by {tolerance}", tolerance=tolerance)
         )

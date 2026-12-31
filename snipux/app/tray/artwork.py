@@ -6,12 +6,29 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
 
 from snipux import design
+from snipux.design import tokens
+from snipux.design.mark import render_mark
 
 # design.PACKAGE_DIR (SNX-96) rather than a second Path(__file__)-based
 # guess: it already knows the difference between a source checkout/pip
 # install and a PyInstaller bundle, and this logo ships inside the bundle
 # the same way the rest of design/ does.
 _LOGO_DIR = design.PACKAGE_DIR / "design" / "logo"
+# The files are in this accent.
+_OF_THE_FILES = tokens.Color.ACCENT
+# What a tray, a title bar, a taskbar and Alt+Tab ask for.
+_SIZES = (16, 24, 32, 48, 64, 128)
+
+
+def app_icon() -> QIcon:
+    """The icon in the accent the user has chosen."""
+    accent = tokens.Color.ACCENT
+    if accent == _OF_THE_FILES:
+        return load_app_icon()
+    icon = QIcon()
+    for size in _SIZES:
+        icon.addPixmap(QPixmap.fromImage(render_mark(size, QColor(accent))))
+    return icon
 
 
 def load_app_icon() -> QIcon:

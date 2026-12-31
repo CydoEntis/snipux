@@ -1,11 +1,12 @@
-"""A line at the bottom saying what was just done, with Undo where it can be."""
+"""A line at the edge chosen in Settings, saying what was just done, with Undo where it can be."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRectF, QTimer, Signal
+from PySide6.QtCore import QEasingCurve, QPoint, QPropertyAnimation, QRect, QRectF, QTimer, Signal
 from PySide6.QtGui import QMouseEvent, QPainter
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QWidget
 
+from .. import setup_desktop
 from ..design import tokens
 from ..i18n import tr
 from ..winchrome import ui_font
@@ -38,11 +39,13 @@ class Toast(QWidget):
         self._slide = QPropertyAnimation(self, b"pos", self)
         self._slide.setDuration(_SLIDE_MS)
         self._slide.setEasingCurve(QEasingCurve.Type.OutCubic)
-        self._middle, self._bottom = 0, 0
+        self._room = QRect()
+        self._place_name = setup_desktop.load_toast_place()
         self.hide()
 
     def say(self, text: str, *, undo_ms: int = 0) -> None:
         """`undo_ms`: how long Undo is offered for, where it is."""
+        self._place_name = setup_desktop.load_toast_place()
         self.label.setText(text)
         self.undo_button.setVisible(undo_ms > 0)
         self.show()
@@ -57,8 +60,14 @@ class Toast(QWidget):
     def text(self) -> str:
         return "" if self.isHidden() else self.label.text()
 
-    def keep_to(self, middle: int, bottom: int) -> None:
-        self._middle, self._bottom = middle, bottom
+    @property
+    def side(self) -> str:
+        """The edge it keeps to: "left", "right" or "centre"."""
+        return self._place_name.partition("_")[2]
+
+    def keep_in(self, room: QRect) -> None:
+        """What it may stand at the edges of."""
+        self._room = room
         if not self.isHidden():
             self._slide.stop()
             self._place()
@@ -66,7 +75,13 @@ class Toast(QWidget):
     def _place(self) -> None:
         self.layout().activate()
         self.adjustSize()
-        self.move(self._middle - self.width() // 2, self._bottom - self.height())
+        room = self._room
+        left = {
+            "left": room.left(),
+            "right": room.left() + room.width() - self.width(),
+        }.get(self.side, room.center().x() + 1 - self.width() // 2)
+        at_top = self._place_name.startswith("top")
+        self.move(left, room.top() if at_top else room.top() + room.height() - self.height())
 
     def _on_undo(self) -> None:
         self.hide()

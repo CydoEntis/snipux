@@ -22,7 +22,7 @@ PEG_W, PEG_H = 14, 34
 PEG_ABOVE = 22              # how far a peg stands up from its card's top
 CARD_BELOW_ROPE = 10        # a card's top, below where its peg meets the rope
 SWING_ROOM = 24             # room round a hung card for it to tilt in
-GLIDE_MS = 400
+GLIDE_MS = 240
 ARROW = 44
 ARROW_EDGE = 20
 
@@ -61,6 +61,8 @@ BAR_TOP = 18
 SEARCH_W, SEARCH_H = 320, 32
 TOAST_BOTTOM = 64
 TOAST_ABOVE_PICKED = 118
+TOAST_TOP = 82              # under the top bar
+TOAST_SIDE = 24
 TOAST_MS = 1800
 HINT_BOTTOM = 16
 
@@ -68,7 +70,7 @@ HINT_BOTTOM = 16
 PREVIEW_MAX_W = 980
 PREVIEW_SHARE = 0.82
 PREVIEW_MIN_W = 640         # what its row of buttons needs
-PREVIEW_POP_MS = 200
+PREVIEW_POP_MS = 140
 VIEW_MARGIN = 72
 VIEW_GAP = 18
 

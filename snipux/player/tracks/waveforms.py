@@ -10,9 +10,9 @@ from __future__ import annotations
 from array import array
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QObject, Signal
 
-from ... import hostenv
+from ..reading import Reading
 from .model import Track
 
 _SAMPLE_RATE = 8000
@@ -25,10 +25,10 @@ def bucketed(raw: bytes, bars: int) -> list[float]:
         return []
     samples = array("f", raw)
     step = max(1, len(samples) // bars)
-    peaks = [
-        max((abs(value) for value in samples[start:start + step]), default=0.0)
-        for start in range(0, step * bars, step)
-    ]
+    # The extremes of each stretch are found in C: minutes of sound are
+    # millions of samples.
+    stretches = (samples[start:start + step] for start in range(0, step * bars, step))
+    peaks = [max(max(each), -min(each)) if each else 0.0 for each in stretches]
     loudest = max(peaks)
     return [peak / loudest for peak in peaks] if loudest > 0 else []
 
@@ -48,21 +48,20 @@ class TrackWaveforms(QObject):
     def __init__(self, binary: str, path: Path, tracks: list[Track], bars: int,
                  parent: QObject | None = None):
         super().__init__(parent)
-        self._bars = bars
-        self._processes: dict[str, QProcess] = {}
-        for track in tracks:
-            process = QProcess(self)
-            hostenv.apply_to_qprocess(process)
-            process.finished.connect(lambda *_, kind=track.kind: self._done(kind))
-            self._processes[track.kind] = process
-            process.start(binary, arguments(path, track))
+        self._readings = [
+            Reading(
+                [[binary, *arguments(path, track)]],
+                lambda wrote, kind=track.kind: (kind, bucketed(wrote[0], bars)),
+            )
+            for track in tracks
+        ]
+        for reading in self._readings:
+            reading.done.connect(self._on_read)
+            reading.start()
 
-    def _done(self, kind: str) -> None:
-        process = self._processes[kind]
-        self.ready.emit(kind, bucketed(bytes(process.readAllStandardOutput()), self._bars))
+    def _on_read(self, heard: tuple[str, list]) -> None:
+        self.ready.emit(*heard)
 
     def drop(self) -> None:
-        for process in self._processes.values():
-            process.blockSignals(True)
-            process.kill()
-        self._processes.clear()
+        for reading in self._readings:
+            reading.drop()

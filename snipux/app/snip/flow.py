@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QGuiApplication
 
-from snipux import design, platform, setup_desktop
+from snipux import design, platform, setup_desktop, webui
 from snipux.app.notices import Notices
 from snipux.app.pins import Pins
 from snipux.app.recorder.flow import RecordingFlow

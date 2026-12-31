@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+import tempfile
 from pathlib import Path
 from typing import Collection
 
-from .. import log
+from .. import log, trial
 
 
 def default_config_dir() -> Path:
@@ -15,7 +16,19 @@ def default_config_dir() -> Path:
     `config_dir=None` goes through, and the one the tests and the marketing
     shots point somewhere else.
     """
-    return Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "snipux"
+    folder = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config")))
+    return _checked(folder / ("snipux-trial" if trial.is_on() else "snipux"))
+
+
+def _checked(folder: Path) -> Path:
+    """`folder`, or an error where only a temporary one will do: the tests and
+    the tools that take pictures say so with `SNIPUX_THROWAWAY=1`, and have
+    once written their own settings over somebody's."""
+    if os.environ.get("SNIPUX_THROWAWAY") == "1":
+        temporary = Path(tempfile.gettempdir()).resolve()
+        if temporary not in folder.resolve().parents:
+            raise RuntimeError(f"{folder} is somebody's own settings, not a throwaway folder")
+    return folder
 
 
 def config_path(config_dir: Path | None = None) -> Path:
@@ -27,7 +40,7 @@ def config_path(config_dir: Path | None = None) -> Path:
     """
     if config_dir is None:
         config_dir = default_config_dir()
-    return config_dir / "config.json"
+    return _checked(config_dir) / "config.json"
 
 
 def read(config_dir: Path | None = None) -> dict:

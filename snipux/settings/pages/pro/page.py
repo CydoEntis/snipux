@@ -20,7 +20,7 @@ class ProPage(Page):
     name = tr("Pro")
     summary = tr("Your Snipux Pro key, and the computers it is used on.")
     icon = "sparkle"
-    search = (tr("Licence key"), tr("Activate"), tr("Deactivate"), tr("Buy Pro"))
+    search = (tr("License key"), tr("Activate"), tr("Deactivate"), tr("Buy Pro"))
 
     @classmethod
     def is_shown(cls) -> bool:
@@ -46,12 +46,12 @@ class ProPage(Page):
         self.refresh()
 
     def _key_row(self) -> kit.SettingRow:
-        self.key_field = kit.TextField(mono=True, placeholder=tr("Licence key"))
+        self.key_field = kit.TextField(mono=True, placeholder=tr("License key"))
         self.key_field.returnPressed.connect(self._activate)
         self.activate_button = kit.Button(tr("Activate"))
         self.activate_button.clicked.connect(self._activate)
         self.key_row = kit.SettingRow(
-            tr("Licence key"), tr("From the receipt Lemon Squeezy sent you."),
+            tr("License key"), tr("From the receipt Lemon Squeezy sent you."),
             _side_by_side(self.key_field, self.activate_button),
         )
         return self.key_row

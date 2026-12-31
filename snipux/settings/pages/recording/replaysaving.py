@@ -44,8 +44,8 @@ class ReplaySavingGroup:
         self.refresh()
 
     def _build_folder_row(self) -> kit.SettingRow:
-        self.open_button = kit.Button(tr("Open folder"), small=True)
-        self.change_button = kit.Button(tr("Change…"), small=True)
+        self.open_button = kit.Button(tr("Open folder"), small=True, icon="folder")
+        self.change_button = kit.Button(tr("Change…"), small=True, icon="pen")
         self.open_button.clicked.connect(self._open_folder)
         self.change_button.clicked.connect(self._change_folder)
         buttons = QWidget()

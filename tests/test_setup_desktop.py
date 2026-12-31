@@ -536,13 +536,6 @@ class TestEditorEntries:
 
         assert (tmp_path / "share" / "icons" / "hicolor" / "256x256" / "apps" / "snipux.png").is_file()
 
-    def test_the_file_list_is_shown_until_it_is_hidden(self, tmp_path):
-        assert setup_desktop.load_editor_sidebar(tmp_path) is True
-
-        setup_desktop.save_editor_sidebar(False, tmp_path)
-
-        assert setup_desktop.load_editor_sidebar(tmp_path) is False
-
     def test_remove_deletes_it_and_the_ones_it_replaced(self, tmp_path):
         applications_dir = self._setup(tmp_path)
         for filename in setup_desktop.RETIRED_EDITOR_ENTRIES:

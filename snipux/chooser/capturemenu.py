@@ -14,8 +14,10 @@ from snipux.rail import Menu, MenuRow, style
 from .choices import Choices
 from .modes import mode_rows
 
-_PAD = 8
-_COLUMN_GAP = 14
+# To where a row's name starts: after its check and its glyph.
+_TO_NAME = 60
+_COLUMN_GAP = 10
+_ROUND = 10
 
 
 def _columns() -> list[tuple[str, tuple[str, ...]]]:
@@ -56,7 +58,7 @@ class CaptureMenu(Menu):
     stepPicked = Signal(str)
 
     def __init__(self, choices: Choices, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, padding=_ROUND)
         self.rows = {}
         self.step_rows: dict[str, MenuRow] = {}
         self._add_modes(choices)
@@ -80,7 +82,7 @@ class CaptureMenu(Menu):
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        layout.addWidget(_caption(caption, "muted", column, indent=_PAD, centred=True))
+        layout.addWidget(_caption(caption, "muted", column))
         for spec in specs:
             row = MenuRow(
                 spec.label, icon=spec.glyph,
@@ -99,7 +101,7 @@ class CaptureMenu(Menu):
         layout = QVBoxLayout(column)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        layout.addWidget(_caption(tr("Then"), "muted", column, indent=_PAD, centred=True))
+        layout.addWidget(_caption(tr("Then"), "muted", column))
         chosen = step_of(choices.after)
         for step, glyph, label, tip in _steps():
             row = MenuRow(label, icon=glyph, checked=step == chosen, parent=column)
@@ -117,15 +119,11 @@ class CaptureMenu(Menu):
         self.stepPicked.emit(self.sender().value)
 
 
-def _caption(
-    text: str, colour: str, parent: QWidget, *, indent: int = 0, centred: bool = False,
-) -> QLabel:
+def _caption(text: str, colour: str, parent: QWidget) -> QLabel:
+    """Over the names of its rows, in line with them."""
     label = QLabel(text, parent)
     label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
-    label.setFont(style.font(12 if colour == "muted" else 13, 400))
+    label.setFont(style.font(12, 400))
     label.setStyleSheet(f"color: {style.colour(colour).name()};")
-    label.setContentsMargins(indent, 0, 0, 0)
-    label.setWordWrap(bool(indent) and not centred)
-    if centred:
-        label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    label.setContentsMargins(_TO_NAME, 2, 0, 4)
     return label

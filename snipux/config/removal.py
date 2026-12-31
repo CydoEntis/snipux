@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .interface import bar_pictures_folder
 from .store import config_path
 from .watermark import load_watermark_image_name, watermark_folder
 
@@ -38,6 +39,8 @@ def remove_own_files(config_dir: Path | None = None) -> None:
         paths.append(kept / name)
     if forget_shortcut(config_dir):
         print(f"Removed {config_path(config_dir)}.")
+    pictures = bar_pictures_folder(config_dir)
+    paths += pictures.glob("*.png")
     # Not the pins: what the user pinned is kept, as their hide list is.
     paths.append(folder / "recents.json")
     for path in [*paths, folder / "crash.log", folder / "snipux.log"]:
@@ -50,7 +53,7 @@ def remove_own_files(config_dir: Path | None = None) -> None:
             print(f"Note: could not remove {path}: {exc}")
         else:
             print(f"Removed {path}.")
-    for emptied in (kept, folder):
+    for emptied in (kept, pictures, folder):
         try:
             emptied.rmdir()
         except OSError:

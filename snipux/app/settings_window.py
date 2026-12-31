@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Callable
 from snipux import log
 from snipux.app.crashlog import crash_log_path
 from snipux.app.shortcut import CaptureShortcut
-from snipux.app.windows import present
+from snipux.app.windows import present, release_closed
 from snipux.feedback.opening import send_feedback as open_feedback
 
 if TYPE_CHECKING:
@@ -46,6 +46,7 @@ class SettingsWindow:
         `page` where one is named."""
         if self.dialog is None or not self.dialog.isVisible():
             from snipux.settings import SettingsDialog
+            from snipux.webui import dress
 
             self._shortcut.note_what_is_bound()
             self.dialog = SettingsDialog(
@@ -54,6 +55,15 @@ class SettingsWindow:
                 on_check_updates=self._on_check_updates,
                 on_try_lesson=self._on_try_lesson,
             )
+            dress(self.dialog, "settings")
+            self.dialog.closed.connect(self._forget)
         if page in self.dialog.pages:
             self.dialog.show_page(page)
         present(self.dialog)
+
+    def _forget(self) -> None:
+        from snipux.webui import undress
+
+        undress(self.dialog)
+        self.dialog = None
+        release_closed()

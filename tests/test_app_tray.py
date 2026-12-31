@@ -27,6 +27,7 @@ from snipux.app.commands import main
 from snipux.app.controller import AppController
 from snipux.app.tray import artwork
 from snipux.app.tray.artwork import load_app_icon
+from snipux.design import tokens
 from snipux.app.tray.clicks import TrayClicks
 from snipux.capture import BackendRegistry
 from snipux.feedback import about, form, opening
@@ -637,3 +638,23 @@ class TestNoSystemTray:
         assert "failing" in out
         assert "capture failed" in out
         assert show_message_calls == []
+
+
+def test_the_icon_follows_the_accent():
+    from PySide6.QtWidgets import QApplication
+
+    from snipux.app.tray.icon import TrayIcon
+    from snipux.design import theme
+
+    tray = TrayIcon()
+    try:
+        theme.apply("#3366ff")
+        accent = tokens.Color.ACCENT
+        tray.follow_accent()
+
+        drawn = tray.qt.icon().pixmap(64, 64).toImage()
+        assert drawn.pixelColor(drawn.width() // 6, drawn.height() // 8).name() == accent
+        assert not QApplication.instance().windowIcon().isNull()
+    finally:
+        theme.apply(None)
+        tray.follow_accent()

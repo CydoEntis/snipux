@@ -34,6 +34,16 @@ class AiToolsPage(Page):
     )
 
     def build(self) -> None:
+        self.lead = tr(
+            "Connect Snipux to an AI app such as Claude or Cursor, and it can take "
+            "screenshots, ask you to snip what you mean, record the screen and read "
+            "the text on it. Nothing changes until you connect one."
+        )
+        self.names = {
+            "connect": tr("Connect an AI app"), "ask": tr("Then just ask"),
+            "can": tr("What it can do"), "privacy": tr("Privacy"),
+            "byHand": tr("Set it up by hand"),
+        }
         launch = command.launcher()
         self.section(tr("What it is"), self._intro())
         self.panels = {app.identifier: AppPanel(app, launch) for app in known_apps(launch)}
@@ -42,9 +52,9 @@ class AiToolsPage(Page):
             self._first_choice(), name=tr("AI app"),
         )
         self.chooser.changed.connect(self.show_app)
-        self.section(tr("Connect an AI app"), _left(self.chooser), self._panels())
-        self.section(tr("What it can do"), features_card())
-        self.section(tr("Privacy"), kit.description(_privacy()), self._guide_row())
+        self.section(self.names["connect"], _left(self.chooser), self._panels())
+        self.section(self.names["can"], features_card())
+        self.section(self.names["privacy"], kit.description(privacy()), self._guide_row())
         self.show_app(self.chooser.value())
 
     def _intro(self) -> QWidget:
@@ -53,12 +63,7 @@ class AiToolsPage(Page):
         column = QVBoxLayout(holder)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(14)
-        column.addWidget(kit.description(tr(
-            "Connect Snipux to an AI app such as Claude or Cursor, and it can take "
-            "screenshots, ask you to snip what you mean, record the screen and read "
-            "the text on it. Nothing changes until you connect one. Then just ask, "
-            "for example:"
-        )))
+        column.addWidget(kit.description(self.lead))
         column.addWidget(self.prompts)
         return holder
 
@@ -81,18 +86,18 @@ class AiToolsPage(Page):
     def show_app(self, key: str) -> None:
         for name, panel in self.panels.items():
             panel.setVisible(name == key)
-            if name == key:
-                panel.refresh()
+            panel.refresh()
 
     def showEvent(self, event) -> None:
         # Connected or not may have changed in the app itself since.
         super().showEvent(event)
-        self.panels[self.chooser.value()].refresh()
+        for panel in self.panels.values():
+            panel.refresh()
 
     def _guide_row(self) -> QWidget:
-        button = kit.Button(tr("Read the full guide"))
-        button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOCS_URL)))
-        return _left(button)
+        self.guide_button = kit.Button(tr("Read the full guide"))
+        self.guide_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOCS_URL)))
+        return _left(self.guide_button)
 
 
 def _left(widget: QWidget) -> QWidget:
@@ -104,7 +109,7 @@ def _left(widget: QWidget) -> QWidget:
     return row
 
 
-def _privacy() -> str:
+def privacy() -> str:
     return tr(
         "The AI sees your screen only when it takes a screenshot, or when you take "
         "a snip for it, so connect Snipux only to an app you trust. Snipux itself "

@@ -11,6 +11,7 @@ from snipux import platform
 from snipux.app.recorder.placement import place_recording_hud, screen_for, usable_area_for
 from snipux.app.screens import Screens
 from snipux.flowbars import RegionFrame, ScrollingBar
+from snipux.webui import paint_with_entis
 
 # Between the region and its outline, so that no rounding on a scaled
 # display puts an edge of it into the picture.
@@ -34,6 +35,7 @@ class ScrollChrome(QObject):
         """False where no bar can be kept out of the picture: there would be
         nothing to end it with, and nothing to say it is going too fast."""
         bar = ScrollingBar(self._messages)
+        paint_with_entis(bar, looks_the_same=True)
         spot = place_recording_hud(region, self._screens.geometries(), bar.sizeHint())
         stood = self._stand_beside(bar, spot) if spot else self._stand_inside(bar, region)
         if not stood:

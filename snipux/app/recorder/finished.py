@@ -19,7 +19,7 @@ from snipux.app.recorder.placement import screen_for, usable_area_for
 from snipux.app.screens import Screens
 from snipux.history.poster import Posters
 from snipux.i18n import tr
-from snipux.resultcard import CardAction, CardContent, ResultCard, ResultCards
+from snipux.resultcard import Answer, CardAction, CardContent, ResultCard, ResultCards
 
 
 _DISCARDED_MS = 1700
@@ -79,7 +79,7 @@ class TakeCard:
         return self._cards.show(content) is not None
 
     def _actions(self, landed: Path, copied: bool) -> tuple[CardAction, ...]:
-        actions = [CardAction("copy", tr("Copy file"), partial(self._copy, landed))]
+        actions = [CardAction("copy", tr("Copy file"), partial(self._copy, landed), done=tr("Copied"))]
         if not copied:
             actions.append(CardAction(
                 "folder", tr("Open folder"), partial(self._show_folder, landed)
@@ -99,11 +99,11 @@ class TakeCard:
 
     def _copy(self, landed: Path, card: ResultCard) -> None:
         output.copy_file_to_clipboard(landed)
-        card.close()
+        card.answer("copy", Answer.DONE)
 
     def _show_folder(self, landed: Path, card: ResultCard) -> None:
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(landed.parent)))
-        card.close()
+        folder = QUrl.fromLocalFile(str(landed.parent))
+        card.leave_for("folder", partial(QDesktopServices.openUrl, folder))
 
     def _discard(self, landed: Path, card: ResultCard) -> None:
         # Windows will not delete a file the poster's player has open.
@@ -115,7 +115,7 @@ class TakeCard:
             self._notices.say(tr("Could not discard the recording: {error}", error=exc))
             card.close()
             return
-        card.done(tr("Discarded"))
+        card.done(tr("Discarded"), "trash")
 
     def _find_a_picture(self, landed: Path, elapsed: str, card: ResultCard) -> None:
         """A recording's first frame takes a moment to decode, and its size

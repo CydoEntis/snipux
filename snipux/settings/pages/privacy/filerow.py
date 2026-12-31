@@ -20,15 +20,13 @@ class FileRow(QWidget):
         super().__init__()
         words = QVBoxLayout()
         words.setSpacing(4)
-        words.addWidget(
-            kit.description(
-                tr("Kept as plain text, so you can edit it by hand or copy it to "
-                   "another machine.")
-            )
+        self.note = kit.description(
+            tr("Kept as plain text, so you can edit it by hand or copy it to another machine.")
         )
+        words.addWidget(self.note)
         self.path = _path_label(str(path))
         words.addWidget(self.path)
-        self.open_button = kit.Button(tr("Open file"))
+        self.open_button = kit.Button(tr("Open file"), icon="pen")
         row = QHBoxLayout(self)
         row.setContentsMargins(
             palette.ROW_PAD_H, palette.ROW_PAD_V, palette.ROW_PAD_H, palette.ROW_PAD_V

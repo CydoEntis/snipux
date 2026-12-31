@@ -467,7 +467,7 @@ class TestPortalScreenshotBackend:
     @pytest.mark.parametrize(
         "response_code,expected_text",
         [
-            (1, "cancelled"),
+            (1, "canceled"),
             (2, "response code 2"),
             (3, "response code 3"),
         ],

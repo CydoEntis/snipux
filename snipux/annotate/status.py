@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QSize, Qt, QTimer, Signal
@@ -21,20 +22,48 @@ _ICON_GAP = 7
 _REPORT_MS = 4000
 
 
+@dataclass(frozen=True)
+class Outcome:
+    path: Path
+    # What the folder is to the file: "Exported to", "Opened from".
+    word: str
+    written: bool
+    changed: str
+    # What picking another place is called; "" where there is none to pick.
+    move: str
+
+
 class FooterStatus(QWidget):
     # What was said in passing has been up long enough.
     expired = Signal()
     # Where the file is, clicked.
     pathClicked = Signal()
+    # What is going on is to stop.
+    stopClicked = Signal()
+    # Files are to go somewhere else from now on.
+    folderChangeWanted = Signal()
 
     def __init__(self, room: Callable[[], int], *, inline: bool = False):
         """`room` is how wide the footer has room for the two lines to be.
         `inline` is the image editor's: one line, a dot, then the path."""
         super().__init__()
         self._room = room
-        self._inline = inline
+        self.is_inline = inline
         self._path: Path | None = None
         self._message = ""
+        self.is_good = True
+        # How far what is going on has come, in percent, while something is.
+        self.progress: int | None = None
+        self.can_stop = False
+        # And how long it will still take, in words.
+        self.left = ""
+        # Where the picture is, or will be written.
+        self.outcome: Outcome | None = None
+        # What was last said in passing, how many times something was, and
+        # the file it was about.
+        self.reported = ""
+        self.reports = 0
+        self.reported_file: Path | None = None
         self.setStyleSheet("background: transparent;")
         if inline:
             row = self._build_state_row()
@@ -69,7 +98,7 @@ class FooterStatus(QWidget):
         self.path_label = button = QPushButton()
         button.setFlat(True)
         button.setCursor(Qt.CursorShape.PointingHandCursor)
-        button.setFont(ui_font(12, 400) if self._inline else mono_font(11.5))
+        button.setFont(ui_font(12, 400) if self.is_inline else mono_font(11.5))
         button.setStyleSheet(
             f"QPushButton {{ border: none; background: transparent; text-align: left;"
             f" color: {tokens.Win.TEXT_MUTED}; padding: 0; }}"
@@ -88,11 +117,19 @@ class FooterStatus(QWidget):
 
     def say_plainly(self, message: str) -> None:
         """Neither good nor bad."""
+        self.progress = None
+        self.outcome = None
         self._show(message, tokens.Win.TEXT_MUTED)
         self._icon.hide()
 
-    def say(self, message: str, *, ok: bool) -> None:
-        if self._inline:
+    def say(
+        self, message: str, *, ok: bool, progress: int | None = None, can_stop: bool = False,
+        left: str = "",
+    ) -> None:
+        self.is_good, self.progress, self.can_stop = ok, progress, can_stop
+        self.left = left
+        self.outcome = None
+        if self.is_inline:
             self._show(message, tokens.Win.TEXT_MUTED)
             self._icon.setPixmap(_dot("#6f747c" if ok else "#b6e34d"))
         else:
@@ -112,11 +149,24 @@ class FooterStatus(QWidget):
         self.label.setToolTip(message)
         self._fit_label()
 
-    def report(self, message: str, *, ok: bool) -> None:
+    def stands(
+        self, path: Path, *, word: str, written: bool = False, changed: str = "",
+        move: str = "",
+    ) -> None:
+        """Beside what is said: where the file at `path` is or would go, as
+        `word` has it. `written` is one that this window wrote, and `changed`
+        what is still to go into one."""
+        self.outcome = Outcome(path, word, written, changed, move)
+
+    def report(self, message: str, *, ok: bool, file: Path | None = None) -> None:
         """Say something in passing. A refusal stays until there is
-        something else to say."""
+        something else to say. `file` is one that has just been written."""
+        outcome = self.outcome
         self.say(message, ok=ok)
         if ok:
+            self.outcome = outcome
+            self.reported, self.reported_file = message, file
+            self.reports += 1
             QTimer.singleShot(_REPORT_MS, self._on_report_over)
 
     def _on_report_over(self) -> None:
@@ -135,7 +185,7 @@ class FooterStatus(QWidget):
         # it in the tooltip: in French or German a message runs a third
         # longer, and was cut off at the edge of the label mid-word.
         room = self._room() - _ICON - _ICON_GAP
-        if self._inline:
+        if self.is_inline:
             room //= 2
         metrics = QFontMetrics(self.label.font())
         self.label.setText(metrics.elidedText(self._message, Qt.TextElideMode.ElideRight, room))
@@ -158,11 +208,11 @@ class FooterStatus(QWidget):
         full = output.display_path(self._path) if self._path is not None else ""
         metrics = QFontMetrics(self.path_label.font())
         room = self._room()
-        if self._inline:
+        if self.is_inline:
             room -= self.label.minimumWidth() + _ICON + 3 * _ICON_GAP
         text = metrics.elidedText(full, Qt.TextElideMode.ElideLeft, max(0, room))
         self.path_label.setText(text)
-        if self._inline:
+        if self.is_inline:
             self.path_label.setFixedWidth(metrics.horizontalAdvance(text) + 4)
         self.path_label.setToolTip(full)
 

@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
 from snipux.rail import motion
+from snipux.webui import paint_with_entis
 
 from .card import ResultCard
 from .content import CardContent
@@ -63,6 +64,7 @@ class ResultCards:
         if deck is None:
             return None
         card = ResultCard(content)
+        paint_with_entis(card)
         card.closed.connect(partial(self._forget, card))
         self.cards.append(card)
         while len(self.cards) > MOST:

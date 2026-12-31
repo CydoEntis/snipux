@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Callable
 from PySide6.QtCore import QTimer
 
 from snipux import platform, setup_desktop
-from snipux.app.windows import present
+from snipux.app.windows import present, release_closed
 
 if TYPE_CHECKING:
     from snipux.tour import TourWindow
@@ -55,9 +55,19 @@ class Tour:
         """Show it from the first page, or raise the one already open."""
         if self.window is None or not self.window.isVisible():
             from snipux.tour import TourWindow, tour_pages
+            from snipux.webui import dress
 
             self.window = TourWindow(tour_pages(bound_shortcuts()))
+            dress(self.window, "walk", window_has_the_keys=True)
+            self.window.closed.connect(self._forget)
         present(self.window)
+
+    def _forget(self) -> None:
+        from snipux.webui import undress
+
+        undress(self.window)
+        self.window = None
+        release_closed()
 
     def open_after_first_launch(self) -> None:
         QTimer.singleShot(_FIRST_LAUNCH_MS, self._open_when_free)

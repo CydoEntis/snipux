@@ -37,11 +37,11 @@ class ToolDefaultsGroup(QObject):
         }
         for tool, row in self.rows.items():
             row.changed.connect(lambda section, value, t=tool: self._edit(t, section, value))
-        self.reset = kit.Button(tr("Reset all"), small=True, name=tr("Reset all tools"))
+        self.reset = kit.Button(tr("Reset all"), small=True, name=tr("Reset all tools", icon="undo"))
         self.reset.clicked.connect(lambda _on=False: self._reset())
         self._load()
         page.section(
-            tr("Per-tool defaults"), kit.Card(_header(), *self.rows.values()),
+            tr("Per-tool defaults"), kit.Card(ToolHead(), *self.rows.values()),
             trailing=self.reset,
         )
 
@@ -84,13 +84,16 @@ class ToolDefaultsGroup(QObject):
         self.page.save("tool_defaults", {})
 
 
-def _header() -> QWidget:
-    header = QWidget()
-    grid = columns(header)
-    for column, text in enumerate((tr("Tool"), tr("Colour"), tr("Size"))):
-        label = QLabel(text.upper())
-        label.setProperty("kit", "section")
-        label.setFont(ui_font(12, 600))
-        label.setAccessibleName(text)
-        grid.addWidget(cell(label), 0, column)
-    return header
+class ToolHead(QWidget):
+    """What the columns are."""
+
+    def __init__(self):
+        super().__init__()
+        self.names = (tr("Tool"), tr("Color"), tr("Size"))
+        grid = columns(self)
+        for column, text in enumerate(self.names):
+            label = QLabel(text.upper())
+            label.setProperty("kit", "section")
+            label.setFont(ui_font(12, 600))
+            label.setAccessibleName(text)
+            grid.addWidget(cell(label), 0, column)

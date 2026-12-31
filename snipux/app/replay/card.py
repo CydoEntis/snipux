@@ -32,8 +32,7 @@ class ReplayCard(TakeCard):
         )
 
     def _edit(self, landed: Path, card: ResultCard) -> None:
-        self._open(landed)
-        card.close()
+        card.leave_for("edit", partial(self._open, landed))
 
     def delete(self, landed: Path, card: ResultCard) -> None:
         """Off the list and the card at once; the file goes to the trash
@@ -49,4 +48,4 @@ class ReplayCard(TakeCard):
 
     def _undo(self, card: ResultCard) -> None:
         restored = self._entries.undo().select is not None
-        card.done(tr("Restored") if restored else tr("It was already deleted"))
+        card.done(tr("Restored") if restored else tr("It was already deleted"), "undo")

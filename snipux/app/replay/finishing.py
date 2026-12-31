@@ -34,7 +34,7 @@ def _system_ffmpeg() -> str | None:
 def make_exporter(source: Path, destination: Path, state, crop: QRect | None, footage):
     """The editor's choice of exporter (`Exporting._make_exporter`) for an
     edit that is a trim and a crop and nothing else."""
-    from snipux.player.export import FfmpegExporter, Mp4Exporter
+    from snipux.player.export import ApartExport, FfmpegExporter, Job
 
     binary = _system_ffmpeg()
     if binary is not None:
@@ -43,7 +43,9 @@ def make_exporter(source: Path, destination: Path, state, crop: QRect | None, fo
             muted=False, binary=binary, fps=state.fps, size=footage.size,
             has_sound=footage.has_sound, crop=crop,
         )
-    return Mp4Exporter(source, destination, state, muted=False, crop=crop)
+    return ApartExport(
+        Job(source, destination, state, destination.suffix.lstrip("."), edit={"crop": crop})
+    )
 
 
 class ReplayFinisher:

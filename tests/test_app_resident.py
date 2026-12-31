@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRectF
+from PySide6.QtCore import QCoreApplication, QEvent, QObject, QRectF, SIGNAL
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon
 
 from app_support import (
@@ -355,14 +355,12 @@ class TestTheQuitTimeUnbindDoesNotOutliveItsTest:
     each test; without that, the next test to quit the application ran the
     real unbind -- which on a Hyprland desk rewrote the developer's own
     bindings.
+
+    Counted, not emitted: Qt's web engine closes down on this signal, and a
+    test that used it in the same process would take the run down.
     """
 
     def test_a_later_quit_does_not_run_it(self, make_controller, monkeypatch):
-        ran = []
-        monkeypatch.setattr(
-            type(platform.current), "unbind_shortcut",
-            lambda self: ran.append(1) or "", raising=False,
-        )
         monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
         monkeypatch.setattr(platform.current, "bind_shortcut", lambda shortcut=None: "")
@@ -370,15 +368,20 @@ class TestTheQuitTimeUnbindDoesNotOutliveItsTest:
             type(platform.current), "registered_shortcut", "Control+Alt+S", raising=False
         )
         controller = make_controller(BackendRegistry(), FakeTransport(make_transport_state()))
-        controller.install_hotkey_listener()
 
-        QApplication.instance().aboutToQuit.emit()
-        assert ran == [1], "the listener connects it; that is what must be undone"
+        def waiting():
+            return QApplication.instance().receivers(SIGNAL("aboutToQuit()"))
+
+        disconnect_quit_time_unbind()
+        controller.install_hotkey_listener()
+        listening = waiting()
 
         disconnect_quit_time_unbind()   # what conftest does after every test
-        QApplication.instance().aboutToQuit.emit()
+        undone = waiting()
+        disconnect_quit_time_unbind()
 
-        assert ran == [1]
+        assert undone < listening, "the listener connects it; that is what must be undone"
+        assert waiting() == undone, "nothing of it may be left"
 
 
 class TestWindowsHotkeyIntegration:
@@ -445,7 +448,7 @@ class TestWindowsHotkeyIntegration:
         monkeypatch.setattr(HotkeyEventFilter, "is_available", staticmethod(lambda: True))
         monkeypatch.setattr(QApplication, "installNativeEventFilter", lambda self, f: None)
         clash_message = (
-            "Control+Alt+S is already in use by another application -- "
+            "Control+Alt+S is already in use by another application — "
             "snipux cannot use it too."
         )
         monkeypatch.setattr(

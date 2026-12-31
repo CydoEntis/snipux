@@ -11,6 +11,7 @@ import re
 from PySide6.QtCore import QEvent, QRectF
 from PySide6.QtGui import QColor
 
+from ... import setup_desktop
 from ...annotate import AnnotationTools
 from ...i18n import tr
 from . import spec
@@ -95,7 +96,7 @@ class EditorTools(AnnotationTools):
             return
         self._before_picking = (self._bar.active_tool, self._canvas.selected)
         self._bar.select_tool(spec.EYEDROPPER)
-        self._show_toast("eyedropper", tr("Click the picture to pick a colour"))
+        self._show_toast("eyedropper", tr("Click the picture to pick a color"))
 
     def _on_colour_picked(self, colour: str) -> None:
         tool, mark = self._before_picking
@@ -192,7 +193,9 @@ class EditorTools(AnnotationTools):
             if not widget.isHidden():
                 floor = min(floor, widget.geometry().top())
         area.setBottom(floor)
-        self._toast.show_message(icon_name, text, area)
+        self._toast.show_message(
+            icon_name, text, area, place=setup_desktop.load_toast_place()
+        )
         self._toast.raise_()
 
     # -- input -----------------------------------------------------------------

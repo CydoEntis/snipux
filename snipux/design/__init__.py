@@ -75,6 +75,7 @@ _FONT_DIR = _DESIGN_DIR / "fonts"
 # the result is shared. Pixmaps must not outlive the application, so the
 # cache empties itself on the way out.
 _ICON_CACHE: dict[tuple[str, int], QIcon] = {}
+_ICON_NAMES: dict[int, str] = {}
 _icon_cache_cleanup_connected = False
 
 
@@ -82,6 +83,7 @@ def clear_caches() -> None:
     """Forget cached icons and the resolved fonts. For shutdown, and for
     tests that change what a lookup would find."""
     _ICON_CACHE.clear()
+    _ICON_NAMES.clear()
     _FONT_CACHE.clear()
 
 
@@ -115,6 +117,7 @@ def icon(name: str, color: QColor | str) -> QIcon:
     painter.end()
 
     result = QIcon(pixmap)
+    _ICON_NAMES[result.cacheKey()] = name
     global _icon_cache_cleanup_connected
     application = QCoreApplication.instance()
     if application is not None and not _icon_cache_cleanup_connected:
@@ -122,6 +125,12 @@ def icon(name: str, color: QColor | str) -> QIcon:
         _icon_cache_cleanup_connected = True
     _ICON_CACHE[key] = result
     return result
+
+
+def icon_name(made: QIcon) -> str:
+    """Which design icon `made` is, for something that draws them itself, or
+    "" when it did not come from `icon()`."""
+    return _ICON_NAMES.get(made.cacheKey(), "")
 
 
 def paint_icon(painter: QPainter, name: str, color: QColor | str, rect: QRectF) -> None:

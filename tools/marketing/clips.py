@@ -343,7 +343,7 @@ def clip_record(stage: Stage, out: Path) -> list[Path]:
     export = window.footer_bar.export_button
     reel.move(canvas_origin + QPointF(export.mapTo(window, QPoint(export.width() // 3, export.height() // 2))), 0.8)
     reel.click()
-    window.exporting.run()
+    window.exporting.run(ask=False)
     reel.hold(1.8)
     close_all()
     return encoder.close()

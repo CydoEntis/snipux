@@ -16,7 +16,7 @@ class ScreenshotsPage(Page):
     identifier = "screenshots"
     name = tr("Screenshots")
     summary = tr("What happens once you've dragged a region, and where snips are saved.")
-    icon = "brackets"
+    icon = "camera"
     search = (
         tr("After you select a region"),
         tr("Wait before taking the snip"),

@@ -7,6 +7,7 @@ from PySide6.QtCore import QEvent, QObject, QRectF
 from snipux.rail import motion
 from snipux.shapes import Text
 from snipux.textbar import TextBar, text_bar_position
+from snipux.webui import paint_with_entis
 
 
 class TextBarHost(QObject):
@@ -72,6 +73,7 @@ class TextBarHost(QObject):
         if self.bar is None:
             window = self.parent()
             self.bar = TextBar(window.popups, window)
+            paint_with_entis(self.bar)
             self.bar.styleChanged.connect(
                 lambda changes: self._markpick.set_style(**changes)
             )

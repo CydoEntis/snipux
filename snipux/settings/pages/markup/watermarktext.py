@@ -48,7 +48,7 @@ class WatermarkText(QWidget):
         self.colour = ColourSwatches(
             tokens.WATERMARK_SWATCHES,
             setup_desktop.load_watermark_color(config_dir),
-            tr("Watermark colour"),
+            tr("Watermark color"),
         )
         self.font_choice = _font_choice(setup_desktop.load_watermark_font(config_dir))
         self.backing = _FlatToggleRow(
@@ -61,7 +61,7 @@ class WatermarkText(QWidget):
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(14)
         column.addWidget(_labelled(tr("Text"), self.field))
-        column.addWidget(_labelled(tr("Colour"), self.colour))
+        column.addWidget(_labelled(tr("Color"), self.colour))
         column.addWidget(_labelled(tr("Font"), self.font_choice))
         column.addWidget(self.backing)
 

@@ -16,6 +16,7 @@ backends it chooses between.
 
 from __future__ import annotations
 
+import ctypes
 import os
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
@@ -107,6 +108,13 @@ class LinuxPlatform(OverOtherPrograms, RecordingSound, Platform):
         self.history_shortcut_problem = _problem_in(history_report)
         for tool, said in zip(setup_desktop.TOOLS, tool_reports):
             self.tool_shortcut_problems[tool] = _problem_in(said)
+
+    def give_back_memory(self) -> None:
+        # glibc keeps what was freed for itself: 65 MB after one window.
+        try:
+            ctypes.CDLL(None).malloc_trim(0)
+        except AttributeError:
+            pass  # another C library, which has no such thing
 
     def install_editor_integration(self) -> int:
         setup_desktop.catch_up_kde()

@@ -17,6 +17,7 @@ from PySide6.QtWidgets import QMessageBox
 
 from snipux.feedback import about, form
 from snipux.i18n import tr
+from snipux.winchrome import asking
 
 
 def send_feedback(crash_log_path: Path, notes_path: Path | None = None) -> str:
@@ -49,7 +50,7 @@ def read_log(path: Path) -> str:
 
 
 def ask_to_include_log() -> bool:
-    answer = QMessageBox.question(
+    answer = asking.question(
         None,
         tr("Send feedback"),
         tr(
@@ -73,7 +74,7 @@ def open_in_browser(url: str) -> str:
 
 
 def tell_the_link_was_copied() -> None:
-    QMessageBox.information(
+    asking.information(
         None,
         tr("Send feedback"),
         tr(

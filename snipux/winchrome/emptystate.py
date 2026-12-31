@@ -19,8 +19,8 @@ def open_filter(label: str, suffixes: tuple[str, ...]) -> str:
 
 
 class _DropZone(QWidget):
-    """The card in an empty editor: a dashed outline that turns accent, over
-    a faint accent wash, while a file hovers over the window.
+    """The card in an empty editor: an accent outline over a faint
+    accent wash while a file hovers over the window.
     """
 
     RADIUS = 14
@@ -38,13 +38,10 @@ class _DropZone(QWidget):
             wash.setAlphaF(0.06)
             edge = QColor(tokens.Color.ACCENT)
         else:
-            wash = QColor(tokens.Win.CHROME_BG)
-            wash.setAlphaF(0.55)
-            edge = QColor(tokens.Win.CONTROL_BORDER_HOVER)
+            wash = QColor(Qt.GlobalColor.transparent)
+            edge = wash
         painter.setBrush(wash)
-        pen = QPen(edge, 1.5)
-        pen.setDashPattern([5, 4])
-        painter.setPen(pen)
+        painter.setPen(QPen(edge, 1.5) if self.active else Qt.PenStyle.NoPen)
         painter.drawRoundedRect(rect, self.RADIUS, self.RADIUS)
         painter.end()
 
@@ -62,7 +59,8 @@ class EmptyState(QWidget):
 
     openRequested = Signal()
 
-    _CARD_W = 400
+    _CARD_W = 440
+    _PAD = 32
     _ICON = 30
     _ICON_WELL = 60
 
@@ -90,7 +88,7 @@ class EmptyState(QWidget):
     def _fill_card(self, well: QLabel) -> None:
         centred = Qt.AlignmentFlag.AlignHCenter
         column = QVBoxLayout(self.card)
-        column.setContentsMargins(32, 34, 32, 30)
+        column.setContentsMargins(self._PAD, 34, self._PAD, 30)
         column.setSpacing(0)
         column.setAlignment(centred)
         column.addWidget(well, 0, centred)
@@ -124,6 +122,10 @@ class EmptyState(QWidget):
         label.setWordWrap(True)
         label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         label.setStyleSheet(f"color: {colour}; background: transparent;")
+        # Centred in its column a label that wraps is given one line's room,
+        # and a heading that needs two lost the top of both.
+        label.setFixedWidth(EmptyState._CARD_W - 2 * EmptyState._PAD)
+        label.setMinimumHeight(label.heightForWidth(label.width()))
         return label
 
     @property

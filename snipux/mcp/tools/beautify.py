@@ -19,7 +19,7 @@ BACKDROP_PROPERTIES = {
         "type": "string",
         "enum": list(GROUNDS),
         "description": (
-            "What the picture sits on: a colour or gradient by name, 'picture' for the "
+            "What the picture sits on: a color or gradient by name, 'picture' for the "
             "picture itself blurred, or 'none' for see-through."
         ),
     },

@@ -11,6 +11,7 @@ from PySide6.QtGui import QFontMetricsF, QPainter, QPen
 from PySide6.QtWidgets import QWidget
 
 from . import style
+from .screens import screen_of
 
 _PAD_H, _PAD_V, _KEY_GAP = 8, 4, 8
 _NAME = "snipux-rail-tip"
@@ -127,7 +128,7 @@ def _position(button: QWidget, tip: Tip) -> QPoint:
     the tip's own coordinates."""
     gap = style.Metric.TIP_GAP
     if tip.isWindow():
-        area = button.screen().availableGeometry()
+        area = screen_of(button).availableGeometry()
         anchor = QRect(button.mapToGlobal(QPoint(0, 0)), button.size())
     else:
         area = tip.parentWidget().rect()

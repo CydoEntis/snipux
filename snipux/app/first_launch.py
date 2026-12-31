@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Callable
 
-from snipux import platform, setup_desktop
+from snipux import platform, setup_desktop, trial
 from snipux.i18n import tr
 from snipux.i18n.qt import listed
 
@@ -30,6 +30,9 @@ def set_up_once(say: Callable[[str], None]) -> bool:
     version they installed. `--setup` stays the explicit way to redo it by
     hand, and `--remove` deletes the config file both records live in.
     """
+    if trial.is_on():
+        # What starts Snipux on this computer goes on being the other one.
+        return False
     if setup_desktop.load_setup_complete():
         _repoint_if_stale(say)
         return False

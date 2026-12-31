@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QWheelEvent
 from PySide6.QtWidgets import QWidget
 
@@ -35,8 +35,12 @@ class Line(Rail):
 
     SCRIM_ALPHA = SCRIM_ALPHA
 
+    # Rolled up, by the page that was asked to with `is_leaving`.
+    left = Signal()
+
     def __init__(self, context: Context, parent: QWidget):
         super().__init__(context, parent)
+        self.is_leaving = False
         # Which card is at the left.
         self.first = 0
         self._sway = Sway(self)

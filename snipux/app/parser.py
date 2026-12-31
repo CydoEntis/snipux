@@ -140,6 +140,11 @@ _HISTORY_SHORTCUT_HELP = (
 # `snipux mcp`: a command rather than a flag, as AI tools' own setup lines
 # spell such servers. `app.entry` takes it before argparse sees anything.
 MCP_COMMAND = "mcp"
+# A bundle starting itself to draw the bars (`webui.studio`). Not in `--help`:
+# nobody else has a use for it.
+STUDIO_FLAG = "--studio"
+# And starting itself to write an export (`player.export.apart`).
+EXPORT_FLAG = "--export-apart"
 
 _EPILOG = (
     f"snipux {MCP_COMMAND}: serve the Model Context Protocol on standard input "

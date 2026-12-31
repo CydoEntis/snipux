@@ -546,7 +546,7 @@ class WinMetric:
 # between is where the editing happens, so that is what this asks.
 AFTER_CAPTURE = [
     ("instant", tr("Capture and finish"),
-     tr("Straight to the clipboard the moment the selection is made -- no "
+     tr("Straight to the clipboard the moment the selection is made — no "
         "overlay, no toolbar, nothing to dismiss.")),
     ("edit", tr("Capture and annotate"),
      tr("The frozen frame stays up with the tools on it. Copy or save when "
@@ -681,7 +681,7 @@ CHOOSER_AFTER_NOTE = {
 # because someone deciding whether to trust it needs to know what it looks
 # for -- and, by omission, what it does not.
 HIDE_SENSITIVE_HINT = {
-    True: tr("Blacks out passwords, keys, cards and personal info -- click to turn off"),
+    True: tr("Blacks out passwords, keys, cards and personal info — click to turn off"),
     False: tr("Black out passwords, keys, cards and personal info"),
 }
 
@@ -697,7 +697,7 @@ MODE_NEXT_STEP = {
     "Scroll":        tr("Drag around the part that scrolls, then scroll it"),
     # LAST_REGION_MODE, below. Seen when the row is reopened over the
     # region it restored, or opens on it.
-    "Last region":   tr("Your last capture's rectangle -- drag to frame another"),
+    "Last region":   tr("Your last capture's rectangle — drag to frame another"),
 }
 
 # Mode shortcuts. Live whenever the chooser is on screen, armed or not.
@@ -705,8 +705,8 @@ MODE_NEXT_STEP = {
 # has room the menu row does not, so the caveat the note only gestures at
 # gets said properly here.
 RECORD_MODE_NEXT_STEP = {
-    "Window": tr("Click a window to frame it -- moving it later will not follow"),
-    "Active window": tr("Frames the window you are in -- moving it later will not follow"),
+    "Window": tr("Click a window to frame it — moving it later will not follow"),
+    "Active window": tr("Frames the window you are in — moving it later will not follow"),
 }
 
 # S and R are the top bar's Screenshot/Record switch, L is Last region and
@@ -775,8 +775,8 @@ DESTINATION_WORDING = {
     "instant": {
         "stills": (tr("Copy"), tr("Image on the clipboard, paste anywhere."),
                    tr("Copied to clipboard")),
-        "record": (tr("Copy file"), tr("File reference -- paste into a chat or folder."),
-                   tr("File copied -- paste into a chat or folder")),
+        "record": (tr("Copy file"), tr("File reference — paste into a chat or folder."),
+                   tr("File copied — paste into a chat or folder")),
     },
     "save": {
         "stills": (tr("Save"), tr("Straight to your snips folder."), tr("Saved to")),
@@ -846,11 +846,11 @@ RECORDING_AFTER = [
      tr("The finished video is moved into your recordings folder, under the "
         "filename pattern below.")),
     ("open", tr("Open in the player"),
-     tr("Saved as above, then opened in the trim editor -- play it back, cut "
+     tr("Saved as above, then opened in the trim editor — play it back, cut "
         "the dead air off either end and export.")),
     ("gif", tr("Save as a GIF"),
      tr("Converts the finished recording and saves it as a GIF, under the "
-        "filename pattern below. Silent, loops -- big above ~10 seconds.")),
+        "filename pattern below. Silent, loops — big above ~10 seconds.")),
 ]
 
 # The ready bar's destination chip, beside Record: what Stop will do with
@@ -1105,7 +1105,7 @@ class FlowColor:
 # opens a menu it cannot act on is the failure the handoff names elsewhere,
 # and silently dropping the options is the same lie told quietly.
 AUDIO_SOURCES = [
-    ("system", "speaker", tr("System"), tr("Desktop output -- what you hear")),
+    ("system", "speaker", tr("System"), tr("Desktop output — what you hear")),
     ("mic",    "mic",     tr("Mic"),    tr("Default input device")),
     ("off",    "mute",    tr("Muted"),  tr("No audio track at all")),
 ]
@@ -1119,8 +1119,8 @@ AUDIO_DEFAULT = "off"
 STAGES = {
     "choose":   (tr("Choose"), tr("pick a mode, then drag a region")),
     "recArmed": (tr("Ready to record"),
-                 tr("Reframe now -- you cannot resize once it is rolling")),
-    "count":    (tr("Counting down"), tr("Recording starts -- Esc to stop")),
+                 tr("Reframe now — you cannot resize once it is rolling")),
+    "count":    (tr("Counting down"), tr("Recording starts — Esc to stop")),
     "live":     (tr("Recording"), tr("This bar sits outside the recorded frame")),
     "done":     (tr("Finished"), tr("Trim and export in the player")),
 }
@@ -1891,7 +1891,7 @@ WATERMARK_IMAGE_UNREADABLE = tr("Watermark image can't be read — choose it aga
 # What a watermark can be, as the Settings page offers it: (kind, label, note).
 WATERMARK_KINDS = [
     ("text", tr("Text"),
-     tr("A line of text, in the colour and font below.")),
+     tr("A line of text, in the color and font below.")),
     ("image", tr("Image"),
      tr("A logo or any picture, drawn as it is. A PNG keeps its transparency.")),
 ]

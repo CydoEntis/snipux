@@ -20,12 +20,12 @@ class PlayerFooter:
         self.status = FooterStatus(window.footer_text_width, inline=True)
         window.footer_left.addWidget(self.status)
         # Only a window of its own has this: the editor has the one Open….
-        self.open_button = footer_button(tr("Open…"))
+        self.open_button = footer_button(tr("Open…"), icon="folder")
         self.open_button.setToolTip(tr("Open another file in this window (Ctrl+O)"))
-        self.copy_button = footer_button(tr("Copy"))
+        self.copy_button = footer_button(tr("Copy"), icon="copy")
         self.copy_button.setToolTip(
             tr(
-                "Copies the file (Ctrl+C) -- pastes into a chat or folder, "
+                "Copies the file (Ctrl+C) — pastes into a chat or folder, "
                 "not an image editor. An unexported edit is exported first."
             )
         )

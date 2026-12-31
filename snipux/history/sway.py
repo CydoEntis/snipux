@@ -6,7 +6,7 @@ import math
 
 from PySide6.QtCore import QObject, QVariantAnimation, Signal
 
-_MS = 1100
+_MS = 700
 _SWINGS = 2.5
 
 

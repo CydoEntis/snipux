@@ -114,6 +114,8 @@ class TestTheRecordShortcutIsBoundWithTheSnipOne:
         self, make_controller, monkeypatch
     ):
         monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(platform.current, "shortcut_problem", None)
+        monkeypatch.setattr(platform.current, "record_shortcut_problem", None)
         monkeypatch.setattr(
             platform.current, "install_desktop_integration", lambda **kwargs: 0
         )
@@ -131,6 +133,8 @@ class TestTheRecordShortcutIsBoundWithTheSnipOne:
     ):
         setup_desktop.save_record_shortcut(None)
         monkeypatch.setattr(setup_desktop, "load_setup_complete", lambda cd=None: False)
+        monkeypatch.setattr(platform.current, "shortcut_problem", None)
+        monkeypatch.setattr(platform.current, "record_shortcut_problem", None)
         monkeypatch.setattr(
             platform.current, "install_desktop_integration", lambda **kwargs: 0
         )
@@ -295,7 +299,7 @@ class TestWindowsRecordHotkeyIntegration:
 
     def test_a_clash_at_startup_is_reported(self, make_controller, monkeypatch):
         clash = (
-            "Control+Alt+R is already in use by another application -- "
+            "Control+Alt+R is already in use by another application — "
             "Snipux cannot use it to start a recording."
         )
         _controller, _calls, messages = self._install(

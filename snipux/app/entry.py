@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from snipux import hostenv, platform
 from snipux.app.commands import main
-from snipux.app.parser import MCP_COMMAND
+from snipux.app.parser import EXPORT_FLAG, MCP_COMMAND, STUDIO_FLAG
 from snipux.app.resident import run_resident_app
 from snipux.app.transport import ClaimError
 from snipux.platform.windows import reattach_console
@@ -65,6 +65,10 @@ def _dispatch(*, may_relaunch: bool) -> int:
     arguments = sys.argv[1:]
     if arguments == [MCP_COMMAND]:
         return _serve_mcp()
+    if arguments[:1] == [STUDIO_FLAG]:
+        return _draw_for_the_resident(arguments[1])
+    if arguments == [EXPORT_FLAG]:
+        return _export_for_the_editor()
     # Ahead of the console on purpose: see the Windows implementation.
     handed_off = platform.current.hand_off_to_stable_install(arguments)
     if handed_off is not None:
@@ -99,6 +103,21 @@ def _serve_mcp() -> int:
     from snipux.mcp import run
 
     return run()
+
+
+def _export_for_the_editor() -> int:
+    """The editor's own helper, which writes one export."""
+    from snipux.player.export.apart.writing import run
+
+    return run()
+
+
+def _draw_for_the_resident(name: str) -> int:
+    """The resident's own helper, which draws its bars. Ahead of everything
+    that would make a Snipux of its own of it."""
+    from snipux.webui.studio.helper import run
+
+    return run(name)
 
 
 def _say_snipux_cannot_start(message: str) -> None:

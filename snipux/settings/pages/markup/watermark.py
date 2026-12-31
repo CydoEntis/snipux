@@ -30,8 +30,9 @@ _SIDE_BY_SIDE_W = 540
 
 
 class _Columns(QWidget):
-    def __init__(self, left: QWidget, right: QWidget):
+    def __init__(self, group: WatermarkGroup, left: QWidget, right: QWidget):
         super().__init__()
+        self.group = group
         self._line = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
         self._line.setContentsMargins(0, 0, 0, 0)
         self._line.setSpacing(20)
@@ -65,7 +66,7 @@ class WatermarkGroup(QObject):
         self.kind.changed.connect(lambda _kind: self._show_kind())
         self.text.restyled.connect(self.preview.refresh)
         self.image.restyled.connect(self.preview.refresh)
-        card = kit.Card(_Columns(self._fields(), self.preview), padding=(18, 18))
+        card = kit.Card(_Columns(self, self._fields(), self.preview), padding=(18, 18))
         self._show_kind()
         page.section(tr("Watermark"), card)
 

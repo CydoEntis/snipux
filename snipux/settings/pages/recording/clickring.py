@@ -13,7 +13,7 @@ class ClickRingGroup:
         self.colour = kit.Swatches(
             _colours(),
             setup_desktop.load_click_ring_colour(page.config_dir),
-            tr("Click ring colour"),
+            tr("Click ring color"),
             small=True,
         )
         self.size = kit.Segmented(
@@ -25,7 +25,7 @@ class ClickRingGroup:
         page.bind(self.size, "click_ring_size")
         page.section(tr("Click ring"), kit.Card(
             kit.SettingRow(
-                tr("Click ring colour"), tr("For rings added in the editor."), self.colour
+                tr("Click ring color"), tr("For rings added in the editor."), self.colour
             ),
             kit.SettingRow(tr("Click ring size"), "", self.size),
         ))

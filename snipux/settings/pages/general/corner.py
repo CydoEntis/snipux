@@ -6,12 +6,13 @@ from .... import platform, setup_desktop
 from ....i18n import tr
 from ... import kit
 from ...page import Page
+from ..messages import place_names
 
 
 def corner_row(page: Page) -> kit.SettingRow:
     """Greyed while the notifications are off, and absent where the desktop
     shows its own notification instead of a card."""
-    names = _names()
+    names = place_names()
     chosen = setup_desktop.load_card_corner(page.config_dir)
     page.corner = kit.CornerPicker(
         list(names.items()), chosen, tr("Where the capture card shows")
@@ -28,14 +29,3 @@ def corner_row(page: Page) -> kit.SettingRow:
 
 def _note(place: str) -> str:
     return tr("On the monitor you captured. Now: {place}.", place=place)
-
-
-def _names() -> dict[str, str]:
-    return {
-        "bottom_right": tr("Bottom right"),
-        "bottom_left": tr("Bottom left"),
-        "top_right": tr("Top right"),
-        "top_left": tr("Top left"),
-        "bottom_centre": tr("Bottom centre"),
-        "top_centre": tr("Top centre"),
-    }

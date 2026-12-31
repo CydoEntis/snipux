@@ -56,16 +56,15 @@ class WatermarkPreview(QWidget):
         for tile in self.tiles:
             column.addWidget(tile)
         metric = tokens.WatermarkMetric
-        column.addWidget(
-            kit.description(
-                tr(
-                    "Sized to the snip: {share}% of its shorter side, {low}–{high} px "
-                    "tall. Opacity is set from the stills bar.",
-                    share=round(metric.MARK_H_SHARE * 100),
-                    low=metric.MARK_H_MIN, high=metric.MARK_H_MAX,
-                )
+        self.note = kit.description(
+            tr(
+                "Sized to the snip: {share}% of its shorter side, {low}–{high} px "
+                "tall. Opacity is set from the stills bar.",
+                share=round(metric.MARK_H_SHARE * 100),
+                low=metric.MARK_H_MIN, high=metric.MARK_H_MAX,
             )
         )
+        column.addWidget(self.note)
         column.addStretch()
 
     def refresh(self) -> None:

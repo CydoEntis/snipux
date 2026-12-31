@@ -59,6 +59,8 @@ jobs:
           IFS=. read -r major minor _patch <<< "${stable#v}"
           day="$(date -u +%Y%m%d)"
           next="$major.$((minor + 1)).0"
+          # What follows the last 1.x is 2.0, not another 1.x.
+          if [ "$major" = 1 ]; then next="2.0.0"; fi
 
           # The newest nightly says in its notes which commit it was built
           # from. The same commit again is nothing new: skip, successfully.

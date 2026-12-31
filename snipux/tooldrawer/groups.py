@@ -279,7 +279,7 @@ class ColourChip(_Row):
 
     def __init__(self, group: Colour, parent=None):
         super().__init__(parent)
-        self.button = _ChipButton(Choice("picker", tr("Colour")), parent=self)
+        self.button = _ChipButton(Choice("picker", tr("Color")), parent=self)
         self.button.clicked.connect(lambda: self.picked.emit("picker", None))
         self._row.addWidget(self.button)
         self.show_group(group)

@@ -13,6 +13,7 @@ from snipux.app.openable import editor_for
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.windows import present, release_closed
 from snipux.i18n import tr
+from snipux.webui import dress, undress
 
 # Imported where they are used: the editors are a third of Snipux, and nothing
 # needs them before the tray is up. `app.preloading` loads them once it is.
@@ -30,6 +31,8 @@ class EditorWindows(QObject):
     """
 
     exported = Signal(str)
+    settingsWanted = Signal()
+    settingSaved = Signal(str)
 
     def __init__(self, saves: RecentSaves, notices: Notices):
         super().__init__()
@@ -50,6 +53,7 @@ class EditorWindows(QObject):
     def open_player(self, path: Path) -> None:
         from snipux.player import PlayerWindow
 
+        self._window()
         self.show_page(PlayerWindow(path))
 
     def open_path(self, path: Path) -> None:
@@ -84,9 +88,15 @@ class EditorWindows(QObject):
         """
         from snipux.review import ReviewWindow
 
+        # Before the picture is read: what draws the window is another
+        # process, and starts meanwhile.
+        is_new = self.window is None
+        self._window()
         reader = QImageReader(str(path))
         image = reader.read()
         if image.isNull():
+            if is_new:
+                self.window.close()
             self._notices.warn(tr(
                 "Could not open {name}: {reason}", name=path.name, reason=reader.errorString()
             ))
@@ -107,6 +117,11 @@ class EditorWindows(QObject):
         page = ReviewWindow(image.copy(), saved_path=None)
         page.mark_unsaved()
         self.show_page(page)
+
+    def follow_settings(self) -> None:
+        """Something was changed in Settings."""
+        if self.window is not None:
+            self.window.follow_settings()
 
     def refresh_recent(self) -> None:
         if self.window is not None:
@@ -142,12 +157,16 @@ class EditorWindows(QObject):
             from snipux.editor import EditorWindow
 
             window = EditorWindow(recent=self._saves.existing)
+            dress(window, "editor", window_has_the_keys=True)
             window.exported.connect(self.exported)
             window.pageClosed.connect(release_closed)
+            window.settingsWanted.connect(self.settingsWanted)
+            window.settingSaved.connect(self.settingSaved)
             window.closed.connect(self._forget)
             self.window = window
         return self.window
 
     def _forget(self) -> None:
+        undress(self.window)
         self.window = None
         release_closed()

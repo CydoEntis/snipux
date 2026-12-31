@@ -5,20 +5,21 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget,
 )
 
 from .. import history, setup_desktop
 from ..design import tokens
+from ..history.poster import Posters
 from ..player import PlayerWindow
 from ..winchrome import ui_font
 from . import describing
 from .files import Page, is_recording, same_file
 from .header import ALL, VIDEOS, StripHeader
 from .metrics import (
-    GRID_GAP, GRID_TILE_W, SIDEBAR_GRID_W, SIDEBAR_PAD, SIDEBAR_W, TILE_W,
+    GRID_GAP, GRID_TILE_W, SIDEBAR_PAD, SIDEBAR_W, TILE_W,
 )
 from .tile import FileTile
 from ..i18n import tr
@@ -26,14 +27,17 @@ from ..i18n import tr
 
 # Recents keeps a hundred; a column of them is for the last few.
 _RECENT_TILES = 20
+# A picture for each recording in it waits until the window is up and what was
+# asked for is open.
+_POSTERS_AFTER_MS = 1500
+# Smaller is a cell of the filmstrip, too coarse for Recents to show large.
+_WORTH_KEEPING_W = 320
 
 
 class Sidebar(QWidget):
     pagePicked = Signal(object)
     pageCloseRequested = Signal(object)
     recentPicked = Signal(object)
-    # The grid is wider than the list.
-    widthChanged = Signal()
 
     def __init__(self, recent: Callable[[], list[Path]]):
         super().__init__()
@@ -42,8 +46,12 @@ class Sidebar(QWidget):
         self.page_tiles: dict[Page, FileTile] = {}
         self.recent_tiles: dict[Path, FileTile] = {}
         self.filtered = ALL
+        # Read, or being read, by a thread of `_warmup`.
+        self._fetched: set[Path] = set()
+        self._warmup: history.ThumbnailWarmup | None = None
         self.view = "grid" if setup_desktop.load_editor_grid() else "list"
         self.setStyleSheet("background: transparent;")
+        self.setFixedWidth(SIDEBAR_W)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(0)
@@ -54,6 +62,12 @@ class Sidebar(QWidget):
         column.addWidget(self.header)
         column.addWidget(self._build_scroll(), 1)
         self._show_view()
+        self._posters = Posters(self)
+        self._posters.made.connect(self._show_pictures)
+        self._soon = QTimer(self)
+        self._soon.setSingleShot(True)
+        self._soon.setInterval(_POSTERS_AFTER_MS)
+        self._soon.timeout.connect(self._ask_for_posters)
 
     def _build_scroll(self) -> QScrollArea:
         self._scroll = QScrollArea()
@@ -81,10 +95,8 @@ class Sidebar(QWidget):
         for tile in self.page_tiles.values():
             tile.set_grid(view == "grid")
         self.rebuild(self._pages)
-        self.widthChanged.emit()
 
     def _show_view(self) -> None:
-        self.setFixedWidth(SIDEBAR_GRID_W if self.view == "grid" else SIDEBAR_W)
         self.header.show_choices(self.filtered, self.view)
 
     def _wanted(self, recording: bool) -> bool:
@@ -131,6 +143,7 @@ class Sidebar(QWidget):
         for path in recent[:_RECENT_TILES]:
             self.recent_tiles[path] = self._tile_for_recent(path)
         self._add_section(column, tr("Recent"), list(self.recent_tiles.values()))
+        self._fetch_pictures()
 
     def _add_section(self, column: QVBoxLayout, title: str, tiles: list[FileTile]) -> None:
         if not tiles:
@@ -185,7 +198,7 @@ class Sidebar(QWidget):
             path.name,
             describing.note(describing.when_saved(path), duration),
             path=path,
-            image=history.saved_thumbnail(path),
+            image=history.cached_thumbnail(path),
             recording=recording,
             duration=duration,
             grid=self.view == "grid",
@@ -255,9 +268,46 @@ class Sidebar(QWidget):
         if frame is None or tile is None:
             return
         tile.set_thumbnail(frame)
-        if page.document_path is not None:
+        if page.document_path is not None and frame.width() >= _WORTH_KEEPING_W:
             # So the recording has a face in Recent once it is closed.
             history.remember_thumbnail(page.document_path, frame)
+
+    # -- pictures for the recent ones --------------------------------------
+
+    def _without_picture(self, *, recordings: bool) -> list[Path]:
+        return [
+            path for path, tile in self.recent_tiles.items()
+            if tile.recording == recordings and not tile.has_picture
+        ]
+
+    def _fetch_pictures(self) -> None:
+        """Not while the strip is built: a PNG of a 4K screen takes 70 ms to
+        read, and there are twenty before the window can be shown."""
+        images = [
+            path for path in self._without_picture(recordings=False)
+            if path not in self._fetched
+        ]
+        self._fetched.update(images)
+        if images:
+            self._warmup = history.ThumbnailWarmup(images)
+            self._warmup.finished.connect(self._show_pictures)
+            self._warmup.start()
+        if self._without_picture(recordings=True):
+            self._soon.start()
+
+    def _ask_for_posters(self) -> None:
+        if self.isVisible():
+            self._posters.make(self._without_picture(recordings=True))
+
+    def _show_pictures(self) -> None:
+        for path, tile in self.recent_tiles.items():
+            if not tile.has_picture:
+                tile.set_thumbnail(history.cached_thumbnail(path))
+        self.window().update()
+
+    def hideEvent(self, event) -> None:
+        self._posters.stop()
+        super().hideEvent(event)
 
 
 def _heading(title: str, count: int, width: int) -> QWidget:

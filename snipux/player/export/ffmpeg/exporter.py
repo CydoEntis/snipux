@@ -6,7 +6,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QProcess, QRect, QSize
 
-from .... import hostenv
+from .... import hostenv, platform
 from ....design import tokens
 from ....shapes import Shape
 from ...closeups.path import ViewPath
@@ -83,6 +83,7 @@ class FfmpegExporter(Export):
         crop: QRect | None = None,
         views: ViewPath | None = None,
         tracks: list[Track] | None = None,
+        quality: str = "balanced",
         parent: QObject | None = None,
     ):
         super().__init__(destination, parent)
@@ -105,6 +106,7 @@ class FfmpegExporter(Export):
             views=views,
             graph_file=self._part.with_name(f"{self._part.stem}.graph.txt"),
             mix=mix,
+            quality=quality,
         )
         self._process: QProcess | None = None
         self._diagnosis = Diagnosis()
@@ -127,7 +129,12 @@ class FfmpegExporter(Export):
         self._process.readyReadStandardError.connect(self._read_errors)
         self._process.finished.connect(self._on_finished)
         self._process.errorOccurred.connect(self._on_error)
+        # Every core at full, it would have the window it was started from wait.
+        self._process.started.connect(self._give_way)
         self._process.start(self._command.binary, self.arguments())
+
+    def _give_way(self) -> None:
+        platform.current.give_way(self._process.processId())
 
     def _write_ink(self) -> None:
         """Each layer of ink as a PNG, for ffmpeg to lay over the video.

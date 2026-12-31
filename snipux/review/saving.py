@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtGui import QImage, QImageWriter
 
 from .. import output, setup_desktop
+from ..annotate import FooterStatus
 from ..i18n import tr
 
 _OPAQUE_FORMATS = ("jpg", "jpeg", "jfif", "bmp", "ppm")
@@ -74,3 +75,15 @@ def suggested_path(saved: Path | None) -> Path:
     if saved is not None and saved.suffix.lower() in (".png", *output.JPEG_SUFFIXES):
         return saved
     return setup_desktop.load_save_folder() / f"snip.{setup_desktop.load_screenshot_format()}"
+
+
+def say_where(
+    status: FooterStatus, path: Path | None, changed: str, *, is_written: bool
+) -> None:
+    """`is_written` says that this window wrote the file at `path`, which is
+    more than there being one."""
+    word = tr("Saved in") if is_written else tr("Opened from")
+    status.stands(
+        path or suggested_path(None), word=tr("Saves to") if changed else word,
+        written=is_written and not changed, changed=changed, move=tr("Save As…"),
+    )

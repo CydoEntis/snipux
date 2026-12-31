@@ -12,6 +12,7 @@ from PySide6.QtGui import QCursor, QGuiApplication
 
 from snipux import platform
 from snipux.app.replay.lengths import length_choices
+from snipux.webui import paint_with_entis
 
 # Between the pointer and the bar.
 _GAP = 16
@@ -44,6 +45,7 @@ class ReplayChooser:
         self._choice = Choice(lengths[-1][0])
         self._then = then
         self.bar = ReplayBar(lengths, window_why_not)
+        paint_with_entis(self.bar, looks_the_same=True)
         self.bar.lengthChosen.connect(self._length)
         self.bar.windowChosen.connect(self._window)
         self.bar.saveClicked.connect(lambda: self._end(self._choice))

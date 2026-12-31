@@ -27,7 +27,7 @@ from review_support import (
 )
 
 from snipux import output as output_module
-from snipux import shapes
+from snipux import setup_desktop, shapes
 from snipux.design import tokens
 from snipux.marks import MarkStore
 from snipux.review import ReviewWindow
@@ -205,7 +205,8 @@ class TestCopyConfirms:
 
         window.save_as(tmp_path / "shot.png")
 
-        assert "Saved to" in window._toast._text_label.text()
+        assert "Saved to" in window.status.reported
+        assert window.status.reported_file == tmp_path / "shot.png"
 
 
 class TestToastClearsTheBar:
@@ -220,6 +221,7 @@ class TestToastClearsTheBar:
         return window
 
     def test_it_uses_the_canvas_floor(self):
+        setup_desktop.save_toast_place("bottom_centre")
         window = self._window()
 
         window.copy()
@@ -344,3 +346,17 @@ class TestClosingAsksBeforeDroppingInk:
         window.close()
 
         assert not window.isVisible()
+
+
+class TestTheFooterSaysWhatIsSo:
+    def test_opened_changed_and_saved(self, tmp_path):
+        path = tmp_path / "shot.png"
+        make_image(100, 100).save(str(path))
+        window = ReviewWindow(make_image(100, 100), saved_path=path)
+        assert window.status.outcome.word == "Opened from"
+
+        window._on_edited()
+        assert window.status.outcome.word == "Saves to"
+
+        window.save()
+        assert (window.status.outcome.word, window.status.outcome.written) == ("Saved in", True)

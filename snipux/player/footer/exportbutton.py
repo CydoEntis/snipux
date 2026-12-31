@@ -24,7 +24,9 @@ class SplitExportButton(SplitButton):
 
     def __init__(self):
         super().__init__(tr("Export {format}", format=_FACES["mp4"]), tr("More ways to export"),
-                         "accent")
+                         "accent", "save")
+        self._format = "mp4"
+        self._busy = False
         self.main.clicked.connect(self.triggered)
         self.caret.clicked.connect(self.menu_requested)
 
@@ -34,4 +36,16 @@ class SplitExportButton(SplitButton):
 
     def set_format(self, format_id: str) -> None:
         if format_id in _FACES:
-            self.main.setText(tr("Export {format}", format=_FACES[format_id]))
+            self._format = format_id
+        self._show()
+
+    def show_busy(self, busy: bool) -> None:
+        """One export at a time: the button says there is one."""
+        self._busy = busy
+        self.main.setEnabled(not busy)
+        self.caret.setEnabled(not busy)
+        self._show()
+
+    def _show(self) -> None:
+        said = tr("Exporting…") if self._busy else tr("Export {format}", format=_FACES[self._format])
+        self.main.setText(said)

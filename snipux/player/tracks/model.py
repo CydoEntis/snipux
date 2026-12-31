@@ -45,6 +45,11 @@ class Track:
                 self.shift, self.start, self.end)
 
 
+def whole_sound(duration: float) -> Track:
+    """The recording's sound as it plays, which is its first."""
+    return Track(SPLIT_LAYOUT[0], 0, end=duration)
+
+
 class SoundTracks:
     """The microphone and the computer's sound, as the recording has them."""
 

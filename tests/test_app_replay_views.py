@@ -194,7 +194,7 @@ class _Card:
     def show_content(self, content):
         self.shown = content
 
-    def done(self, title):
+    def done(self, title, icon=""):
         self.finished = title
 
 
