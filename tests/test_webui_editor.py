@@ -92,6 +92,18 @@ class TestAPicture:
         assert page._bar.active_tool == "rect"
         assert {"shapeRow", "colourRow", "sizeRow"} <= {row["kind"] for row in options["rows"]}
 
+    def test_every_tool_tells_what_it_offers(self, window, page):
+        mirror = Mirror(window)
+        modes = []
+        for tool in _over(mirror)["rail"]["groups"][0]:
+            mirror.act(tool["id"], "press", None)
+            options = _over(mirror).get("toolOptions", {"rows": []})
+            modes += [row for row in options["rows"] if row["kind"] == "modeRow"]
+
+        assert modes
+        for row in modes:
+            assert row["value"] in [choice["value"] for choice in row["choices"]]
+
     def test_a_colour_of_the_options_is_the_next_marks(self, window, page):
         page._on_tool_requested("rect", True)
         mirror = Mirror(window)
