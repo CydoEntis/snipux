@@ -240,7 +240,8 @@ class TestLookingAndMaking:
         overlay, mirror = put_up("clothesline")
         overlay.look_at(overlay.rail.entries[1])
         first = mirror.describe()["looking"]
-        assert first["size"] == [320, 200]
+        ratio = overlay.devicePixelRatioF()
+        assert first["size"] == [round(320 / ratio), round(200 / ratio)]
 
         mirror.act(first["after"]["id"], "press", None)
         assert mirror.describe()["looking"]["place"] == 2

@@ -451,7 +451,8 @@ class TestCuttingOutTheMiddle:
         window.exporting.run()
 
         assert _FakeExporter.made == []
-        assert "nothing to export" in window.status.label.text()
+        # The label itself is cut to fit, sooner where the font is wider.
+        assert "nothing to export" in window.status.label.toolTip()
 
 
 class TestCropping:

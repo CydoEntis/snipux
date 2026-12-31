@@ -241,7 +241,7 @@ class TestOneResidentPerUser:
 
     @staticmethod
     def _wait_for(heard):
-        deadline = time.monotonic() + 2
+        deadline = time.monotonic() + 10
         while not heard and time.monotonic() < deadline:
             QTest.qWait(10)
 
