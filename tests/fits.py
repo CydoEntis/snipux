@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Callable, Iterator
 
 ROOT = Path(__file__).resolve().parent.parent
+_SETTLES_IN = 60
 
 
 def _problems(top, where: str) -> Iterator[str]:
@@ -86,12 +87,22 @@ def _settings(folder: Path) -> Iterator[str]:
     window.show()
     for identifier in window.pages:
         window.show_page(identifier)
-        # A page is made as it is opened: it is given its width in the first
-        # turn, and its wrapped rows their height in the next.
-        for _turn in range(3):
-            QApplication.processEvents()
-        yield from _problems(window, f"settings page {identifier}")
+        QApplication.processEvents()
+        yield from _once_settled(window, f"settings page {identifier}")
     window.close()
+
+
+def _once_settled(window, where: str) -> list[str]:
+    """A page is made as it is opened, and what it has to look up, as which
+    recorder there is, comes a moment later: its rows then grow again."""
+    from PySide6.QtTest import QTest
+
+    for _turn in range(_SETTLES_IN):
+        problems = list(_problems(window, where))
+        if not problems:
+            break
+        QTest.qWait(50)
+    return problems
 
 
 def _tour(folder: Path) -> Iterator[str]:
