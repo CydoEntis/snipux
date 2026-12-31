@@ -1,4 +1,4 @@
-"""What goes into a recording: its frame rate, the pointer, and input."""
+"""What goes into a recording: the mouse, its frame rate, and input."""
 
 from __future__ import annotations
 
@@ -36,9 +36,9 @@ class CaptureGroup:
         page.bind(self.cursor, "recording_draw_cursor")
         page.bind(self.clicks, "recording_clicks")
         page.bind(self.keys, "recording_keys")
-        rows = [self.frame_rate_row, self.cursor, self.clicks, self.keys]
+        rows = [self.cursor, self.frame_rate_row, self.clicks, self.keys]
         if self.recorder is not None:
-            rows.insert(0, self.recorder.row)
+            rows.insert(1, self.recorder.row)
         page.section(tr("Capture"), kit.Card(*rows))
 
     def _build_frame_rate(self) -> kit.Segmented:
@@ -52,7 +52,7 @@ class CaptureGroup:
 
     def _build_cursor(self) -> kit.ToggleRow:
         row = kit.ToggleRow(
-            tr("Show the cursor"), "",
+            tr("Record the mouse"), "",
             setup_desktop.load_recording_draw_cursor(self._config_dir),
         )
         self._show_cursor_choice(row)

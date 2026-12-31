@@ -241,7 +241,7 @@ def place_record_rail(overlay, region: QRectF):
 
     rail = RecordRail(overlay)
     rail.set_system(True)
-    rail.set_cursor(True)
+    rail.set_mouse(True)
     rail.set_delay(tokens.DELAYS[0])
     position, side = rail_position(region, QRectF(overlay.placement.bounds()), rail.size())
     rail.set_side(side)

@@ -204,7 +204,7 @@ Settings -> Recordings -> Capture, on Windows only: a "Recorder" row says
 "Fast recorder: NVIDIA graphics card" (or AMD, Intel), or "Standard recorder
 — install ffmpeg for smoother 60 fps recordings", or that ffmpeg found no
 encoder that works. It watches the probe with a timer and never waits for it.
-"Show the cursor" is live where the fast recorder will record (`draw_mouse`)
+"Record the mouse" is live where the fast recorder will record (`draw_mouse`)
 and greyed with the old reason on the Qt fallback.
 
 ## What was checked, and what was not
@@ -246,7 +246,7 @@ CSV list; `hwmap`'s `derive_device`; `vpp_qsv`'s `format` option;
    names the card.
 3. Record ten seconds of a region at 60 with a clapping video and System
    sound: the file plays at 60 (`ffprobe`), lips and sound agree, the cursor
-   is there; turn "Show the cursor" off and it is not.
+   is there; turn "Record the mouse" off and it is not.
 4. Pause for ten seconds and resume: two halves, in step, no frozen frame.
 5. A second monitor, left of the primary and at 125 % or 150 %: the region
    recorded is the one framed.

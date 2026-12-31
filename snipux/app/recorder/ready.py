@@ -16,7 +16,7 @@ from snipux.recordrail import RecordRail
 
 
 class ReadyControls:
-    """Sound, camera and cursor are remembered; delay is too, and the ending
+    """Sound, camera and mouse are remembered; delay is too, and the ending
     is for this recording alone."""
 
     def __init__(
@@ -40,7 +40,7 @@ class ReadyControls:
         rail.micToggled.connect(self.toggle_mic)
         rail.systemClicked.connect(self.toggle_system)
         rail.cameraToggled.connect(self.toggle_camera)
-        rail.cursorClicked.connect(self.toggle_cursor)
+        rail.mouseClicked.connect(self.toggle_mouse)
         self.sync()
 
     def sync(self) -> None:
@@ -53,7 +53,11 @@ class ReadyControls:
             bool(chosen),
             tr("Camera: {camera}", camera=self.camera.label()) if chosen else tr("Webcam off"),
         )
-        rail.set_cursor(setup_desktop.load_recording_draw_cursor())
+        system = platform.current
+        rail.set_mouse(
+            setup_desktop.load_recording_draw_cursor(),
+            "" if system.records_cursor() else system.cursor_toggle_unavailable_reason(),
+        )
         if self._state.armed is not None:
             rail.set_delay(self._state.armed.delay)
             rail.set_destination(ending_label(self._state.armed.after))
@@ -85,11 +89,16 @@ class ReadyControls:
         self.camera.choose(camera_id)
         self._show_bubble()
 
-    def toggle_cursor(self) -> None:
-        shown = not setup_desktop.load_recording_draw_cursor()
-        setup_desktop.save_recording_draw_cursor(shown)
-        if self._overlay.window is not None:
-            self._overlay.window.chooser.set_record_cursor(shown)
+    def toggle_mouse(self) -> None:
+        on = not setup_desktop.load_recording_draw_cursor()
+        setup_desktop.save_recording_draw_cursor(on)
+        window = self._overlay.window
+        if window is not None:
+            window.chooser.set_record_cursor(on)
+            # It is kept for every recording to come, so it is said.
+            window.notices.say("select", tr("The mouse will be recorded") if on else tr(
+                "The mouse will not be recorded until you turn it back on"
+            ))
         self.sync()
 
     def _show_bubble(self) -> None:

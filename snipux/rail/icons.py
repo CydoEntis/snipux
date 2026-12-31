@@ -13,6 +13,7 @@ _CIRCLE = "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z"
 _CAMERA = "M3 7h12v10H3zM15 10l6-3v10l-6-3"
 _MIC = "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"
 _SPEAKER = "M4 9h4l5-4v14l-5-4H4z"
+_POINTER = "M5 3l14 7-6 2-2 6z"
 _BRACKETS = "M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"
 
 PATHS = {
@@ -73,7 +74,9 @@ PATHS = {
     "micOff": _MIC + "M3 3l18 18",
     "speaker": _SPEAKER + "M17 9a4 4 0 0 1 0 6M19.5 6.5a8 8 0 0 1 0 11",
     "speakerOff": _SPEAKER + "M17 9l5 6M22 9l-5 6",
-    "cursor": "M5 3l14 7-6 2-2 6z",
+    "mouse": _POINTER,
+    # The other way from the rest: along the arrow the stroke is lost in it.
+    "mouseOff": _POINTER + "M21 3L3 21",
     "timer": "M12 9v4l2.5 1.5M9 2h6M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16z",
     "pause": "M8 5v14M16 5v14",
     "play": "M8 5l11 7-11 7z",

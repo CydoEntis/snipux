@@ -107,7 +107,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [x] `done` Land a recording as GIF without opening the player
 - [x] `done` Pause and resume (Windows)
 - [x] `done` Pause and resume on Linux, with a system ffmpeg (#93)
-- [x] `done` Record the pointer, or not, from the chooser row as well as
+- [x] `done` Record the mouse, or not, from the record bar as well as
       Settings (Linux, and Windows with the fast recorder; Windows' Qt
       recorder has no cursor option)
 - [x] `done` Microphone audio in recordings (Windows)
