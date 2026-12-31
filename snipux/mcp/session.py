@@ -3,12 +3,17 @@
 from __future__ import annotations
 
 import sys
+import threading
 from collections import deque
 from typing import BinaryIO
 
 from PySide6.QtCore import QObject, Signal
 
 from .protocol import ProtocolError, Server, decode, encode, error_reply, is_tool_call
+
+# For the reading thread to return once it has said the input is over. It has
+# nothing left to do by then, so this is only not to hang should it.
+_LAST_WORD_S = 5
 
 
 class Session(QObject):
@@ -27,6 +32,8 @@ class Session(QObject):
 
     def __init__(self, server: Server, out: BinaryIO):
         super().__init__()
+        # The thread the lines come from, where there is one.
+        self.reading: threading.Thread | None = None
         self._server = server
         self._out = out
         self._held: deque[dict] = deque()
@@ -54,6 +61,9 @@ class Session(QObject):
 
     def close(self) -> None:
         self._server.close()
+        # Still blocked on the client, it is safe to leave behind.
+        if self.reading is not None and self._input_ended:
+            self.reading.join(_LAST_WORD_S)
 
     def _answer(self, message: dict) -> None:
         calling = is_tool_call(message)

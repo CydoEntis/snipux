@@ -245,6 +245,18 @@ class TestWindowsRecorder:
 
 
 class TestCaptureCursor:
+    def test_the_mouse_is_the_first_thing_asked_and_on(self, page):
+        built = page()
+
+        first = built.capture.cursor.parentWidget().layout().itemAt(0).widget()
+        assert first is built.capture.cursor
+        assert first.toggle.accessibleName() == "Record the mouse"
+        assert built.capture.cursor.toggle.isChecked()
+
+    @pytest.mark.parametrize("asked", ["mouse", "cursor", "pointer"])
+    def test_it_is_found_by_any_of_its_names(self, page, asked):
+        assert any(asked in text.lower() for text in type(page()).search)
+
     def test_a_cursor_that_cannot_be_chosen_says_why(self, page, monkeypatch):
         monkeypatch.setattr(platform.current, "records_cursor", lambda: False)
         monkeypatch.setattr(

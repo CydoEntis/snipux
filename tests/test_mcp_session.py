@@ -15,7 +15,7 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QEventLoop
 
 from mcp_support import qapp, tools  # noqa: F401 - qapp is an autouse fixture
-from snipux.mcp import serve
+from snipux.mcp import serve, streams
 from snipux.mcp.toolbox import Tool, ToolBox, text_content
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -114,6 +114,37 @@ class TestConversation:
         assert finished
         assert out.getvalue() == b""
         assert closed == [True]
+
+    def test_the_reading_thread_is_done_before_the_process_ends(self, monkeypatch):
+        """Left inside its last emit, it took Python down on Windows."""
+        pump = streams._pump
+
+        def slow_to_return(source, reader):
+            pump(source, reader)
+            time.sleep(0.3)
+
+        monkeypatch.setattr(streams, "_pump", slow_to_return)
+        session = serve(io.BytesIO(b""), io.BytesIO(), ToolBox([SLOW]))
+        finished = []
+        session.finished.connect(lambda: finished.append(True))
+        _run_events_until(lambda: finished, 10)
+        assert session.reading.is_alive()
+
+        session.close()
+
+        assert not session.reading.is_alive()
+
+    def test_a_client_that_is_still_there_does_not_hold_up_the_end(self):
+        reads, writes = os.pipe()
+        with open(reads, "rb") as source, open(writes, "wb"):
+            session = serve(source, io.BytesIO(), ToolBox([SLOW]))
+            began = time.monotonic()
+
+            session.close()
+
+            assert time.monotonic() - began < 1
+            assert session.reading.is_alive()
+        session.reading.join(5)
 
 
 def _environment(tmp_path) -> dict:

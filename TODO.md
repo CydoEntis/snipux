@@ -285,7 +285,7 @@ these command lines. Every line below is unwatched:
    (`dxgi_outputs.py`'s vtable slots are from the headers, never called). A
    laptop with two graphics cards, and a monitor on the second card (it
    should fall back to the Qt recorder).
-5. **The pointer.** "Show the cursor" is live with the fast recorder; on and
+5. **The pointer.** "Record the mouse" is live with the fast recorder; on and
    off both do what they say.
 6. **Stop and pause.** `q` finishes every file; a pause of ten seconds
    leaves the two halves joined, no frozen frame, sound in step.

@@ -18,8 +18,8 @@ def record_and_trim(keys: Mapping[str, str | None]) -> list[Step]:
         ), Scene("chooser", "record"), key_caps(keys.get(RECORD_KEYS)), RECORD),
         Step(tr("Choose the area, then Record"), tr(
             "Drag a box, or click a window. The bar under it turns the "
-            "microphone, the computer's sound and the webcam on or off. Press "
-            "Record, or Enter, to start."
+            "microphone, the computer's sound, the webcam and the mouse on or "
+            "off. Press Record, or Enter, to start."
         ), Scene("select", "record", "record"), ("Enter",), RECORD),
         Step(tr("Stop when you are done"), tr(
             "A small bar shows the time. Pause takes a break; Stop finishes "

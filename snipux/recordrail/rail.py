@@ -15,7 +15,7 @@ _PILL_GAP = 2
 
 
 class RecordRail(Surface):
-    """Mic, system audio, webcam, cursor, start delay and Record. It reports
+    """Mic, system audio, webcam, mouse, start delay and Record. It reports
     what was asked for and shows what it is told.
 
     A click on the microphone, the webcam or the delay asks for its menu;
@@ -32,7 +32,7 @@ class RecordRail(Surface):
     systemClicked = Signal()
     cameraToggled = Signal()
     cameraMenuClicked = Signal()
-    cursorClicked = Signal()
+    mouseClicked = Signal()
     delayClicked = Signal()
     destinationClicked = Signal()
     stillsRequested = Signal()
@@ -49,7 +49,8 @@ class RecordRail(Surface):
         self.mic = self.add(RailButton("micOff", tr("Mic off"), "M", menu=True))
         self.system = self.add(RailButton("speakerOff", tr("System audio off"), "A"))
         self.camera = self.add(RailButton("videoOff", tr("Webcam off"), "W", menu=True))
-        self.cursor_button = self.add(RailButton("cursor"))
+        # With its word: an arrow alone was not found by the one who made it.
+        self.mouse = self.add(RailButton("mouse", tr("Mouse is recorded"), "P", label=tr("Mouse")))
         self.delay = self.add(RailButton("timer", tr("Start delay"), menu=True))
         self.add_gap(style.Metric.GROUP_GAP + _PILL_GAP)
         self._build_ending()
@@ -76,7 +77,7 @@ class RecordRail(Surface):
             (self.mic, self.micMenuClicked),
             (self.system, self.systemClicked),
             (self.camera, self.cameraMenuClicked),
-            (self.cursor_button, self.cursorClicked),
+            (self.mouse, self.mouseClicked),
             (self.delay, self.delayClicked),
             (self.destination_arrow, self.destinationClicked),
         ):
@@ -107,9 +108,10 @@ class RecordRail(Surface):
         self.camera.set_on(on)
         _set_switch(self.camera, on, ("video", "videoOff"), tip, "W", "")
 
-    def set_cursor(self, shown: bool) -> None:
-        self.cursor_button.set_off(not shown)
-        self.cursor_button.set_tip(tr("Cursor shown") if shown else tr("Cursor hidden"))
+    def set_mouse(self, on: bool, reason: str = "") -> None:
+        """`reason` is why this computer leaves no choice."""
+        tip = tr("Mouse is recorded") if on else tr("Mouse is not recorded")
+        _set_switch(self.mouse, on, ("mouse", "mouseOff"), tip, "P", reason)
 
     def set_delay(self, delay: str) -> None:
         """One of `tokens.DELAYS`, the first of which is none."""
@@ -149,11 +151,12 @@ class RecordRail(Surface):
         self.resize(self.sizeHint())
 
     def key(self, key: int) -> bool:
-        """M, A, W and S, the rail's own keys. Says whether it took `key`."""
+        """M, A, W, P and S, the rail's own keys. Says whether it took `key`."""
         actions = {
             Qt.Key.Key_M: (self.mic, self.micToggled),
             Qt.Key.Key_A: (self.system, self.systemClicked),
             Qt.Key.Key_W: (self.camera, self.cameraToggled),
+            Qt.Key.Key_P: (self.mouse, self.mouseClicked),
             Qt.Key.Key_S: (None, self.stillsRequested),
         }
         if key not in actions or self._state != self.READY:

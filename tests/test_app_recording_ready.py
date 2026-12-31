@@ -678,32 +678,57 @@ class TestTheRailPicksTheEnding:
         again, _backend = _controller(make_controller, monkeypatch)
         assert _armed(again).delay.badge == "5"
 
-    def test_the_cursor_switch_is_remembered(self, make_controller, monkeypatch):
+    @pytest.fixture
+    def _mouse_can_be_chosen(self, monkeypatch):
+        # Not so on a Windows without the fast recorder.
+        monkeypatch.setattr(platform.current, "records_cursor", lambda: True)
+
+    @pytest.mark.usefixtures("_mouse_can_be_chosen")
+    def test_the_mouse_switch_is_remembered_and_says_so(self, make_controller, monkeypatch):
         controller, backend = _controller(make_controller, monkeypatch)
         rail = _armed(controller)
-        assert not rail.cursor_button.is_off
+        assert (rail.mouse.label, rail.mouse.icon_name) == ("Mouse", "mouse")
+        assert rail.mouse.tip_text == "Mouse is recorded"
 
-        rail.cursor_button.click()
+        rail.mouse.click()
 
-        assert rail.cursor_button.is_off
+        assert rail.mouse.is_off and rail.mouse.icon_name == "mouseOff"
+        assert rail.mouse.tip_text == "Mouse is not recorded"
+        toast = controller.overlay.window.notices.toast
+        assert toast.isVisible()
+        assert "will not be recorded until you turn it back on" in toast._text_label.text()
         assert setup_desktop.load_recording_draw_cursor() is False
         assert controller.overlay.window.chooser.record_cursor is False
         rail.record.click()
         assert backend.options.draw_cursor is False
 
-    def test_a_hidden_cursor_can_be_shown_again(self, make_controller, monkeypatch):
+    @pytest.mark.usefixtures("_mouse_can_be_chosen")
+    def test_a_mouse_left_out_can_be_recorded_again(self, make_controller, monkeypatch):
         setup_desktop.save_recording_draw_cursor(False)
         controller, backend = _controller(make_controller, monkeypatch)
-        rail = _armed(controller)
-        assert rail.cursor_button.is_off
+        rail = _committed(controller)
+        assert rail.mouse.is_off
 
-        QTest.mouseClick(rail.cursor_button, Qt.MouseButton.LeftButton)
+        QTest.keyClick(controller.overlay.window, Qt.Key.Key_P)
 
-        assert not rail.cursor_button.is_off
+        assert not rail.mouse.is_off
         assert setup_desktop.load_recording_draw_cursor() is True
         assert controller.overlay.window.chooser.record_cursor is True
         rail.record.click()
         assert backend.options.draw_cursor is True
+
+    def test_where_there_is_no_choice_the_switch_says_why(self, make_controller, monkeypatch):
+        monkeypatch.setattr(platform.current, "records_cursor", lambda: False)
+        monkeypatch.setattr(
+            platform.current, "cursor_toggle_unavailable_reason", lambda: "No say here"
+        )
+        controller, _backend = _controller(make_controller, monkeypatch)
+        rail = _committed(controller)
+
+        QTest.keyClick(controller.overlay.window, Qt.Key.Key_P)
+
+        assert not rail.mouse.isEnabled() and rail.mouse.tip_text == "No say here"
+        assert setup_desktop.load_recording_draw_cursor() is True
 
 
 class TestTheRailFollowsTheRegion:

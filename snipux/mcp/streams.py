@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from typing import BinaryIO, Callable
 
 from PySide6.QtCore import QObject, Signal
@@ -59,15 +60,16 @@ class LineReader(QObject):
 
 def read_lines(
     source: BinaryIO, on_line: Callable[[bytes], None], on_end: Callable[[], None]
-) -> LineReader:
+) -> threading.Thread:
     """Read `source` a line at a time on a thread of its own. `on_line` and
     `on_end` should be methods of a QObject living on the UI thread: that is
-    what makes Qt queue the calls there."""
+    what makes Qt queue the calls there. Wait for the thread it returns before
+    the process ends, once `on_end` was called: `ended` arrives while the
+    thread is still inside `emit`, and Python taken down there crashes it."""
     reader = LineReader()
     reader.line_read.connect(on_line)
     reader.ended.connect(on_end)
-    start_thread(reader, lambda: _pump(source, reader), "snipux-mcp-stdin")
-    return reader
+    return start_thread(reader, lambda: _pump(source, reader), "snipux-mcp-stdin")
 
 
 def _pump(source: BinaryIO, reader: LineReader) -> None:

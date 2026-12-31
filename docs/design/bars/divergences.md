@@ -844,3 +844,9 @@ Windows: `QScreenCapture` has no cursor option, so the Settings switch there
 moved, saved, and changed nothing about the recording. A control that
 silently does nothing reads as the application being broken; a greyed one
 carrying a sentence reads as the limit it is.
+
+**Since:** the switch is the record bar's, and it was lost there too, as an
+arrow with no word among five glyphs. It now carries its word, "Mouse",
+alone: the others are known on sight, and words on all of them make the bar
+half as wide again. Off, it is crossed out as the microphone is, and the
+overlay says that it stays off. Its key is P, M being the microphone's.

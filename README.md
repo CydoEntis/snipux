@@ -55,8 +55,8 @@ free, on Linux too — and a slightly better one back on Windows.
 - **Measure the screen**, put a picture on a **backdrop**, and **search, join,
   compare and drag out** what you recently copied and saved.
 - **Watermark** — stamp text or an image in a corner of every capture.
-- **Keep the pointer out of a recording** — or in it, decided on the same row
-  you pick the region on *(Linux; Windows' recorder has no cursor option)*.
+- **Keep the mouse out of a recording** — or in it, with the Mouse button beside
+  Record or in Settings *(on Windows with ffmpeg and a graphics card encoder)*.
 - **Two shortcuts** — Ctrl+Alt+S to snip and Ctrl+Alt+R to record, on both
   platforms. Change either, or turn the second one off.
 - **For AI tools** — `snipux mcp` lets Claude Code, Claude Desktop, Cursor and
@@ -411,7 +411,7 @@ Window and Full screen all record.
 
 Committing a selection **arms** a recording rather than starting one, so you can
 still reframe it with the handles. A row under it switches the microphone (`M`),
-the computer's sound (`A`), the webcam (`W`), the pointer and a 3s / 5s / 10s
+the computer's sound (`A`), the webcam (`W`), the mouse (`P`) and a 3s / 5s / 10s
 delay, and ends in **Record** (`Enter`). A delay counts down inside the region;
 `Esc` goes back. While it records, a small bar shows the time and the
 microphone's level, with Pause, Stop and Discard.
