@@ -38,10 +38,12 @@ class ModeRow(QWidget):
         self._row.setSpacing(2)
         self.buttons = {}
         self._mode: str | None = None
+        self.current: str | None = None
 
     def show_choices(self, mode: str, current: str) -> None:
         if mode != self._mode:
             self._build(mode)
+        self.current = current
         for value, button in self.buttons.items():
             on = value == current
             panel.style_button(
