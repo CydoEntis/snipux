@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QSizeF, Qt
 
+from snipux.design import tokens
 from tests.chooser_support import click, every_mode_available, hosted_chooser, open_menu
 # Fixtures: pytest finds them by name in the module that uses them.
 from tests.chooser_support import _no_windows_left_behind, qapp  # noqa: F401
@@ -48,6 +49,17 @@ class TestTheModeRows:
 
         assert not row.isEnabled()
         assert row.key == ""
+
+    @pytest.mark.parametrize("mode", ["Scroll", "Browser", "Webcam"])
+    def test_one_that_cannot_be_recorded_says_so_under_the_mouse(self, mode):
+        _host, chooser = hosted_chooser()
+        every_mode_available(chooser)
+        chooser.set_kind("record")
+
+        row = open_menu(chooser).rows[mode]
+
+        assert not row.isEnabled()
+        assert row.toolTip() == tokens.RECORD_DISABLED_MODES[mode]
 
     def test_the_dropdown_drops_down_centred_under_the_mode_button(self):
         host, chooser = hosted_chooser()

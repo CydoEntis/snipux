@@ -60,7 +60,7 @@ def mode_rows(choices: Choices) -> list[RowSpec]:
         rows.append(
             RowSpec(
                 mode, glyph, tokens.mode_label(mode), reason or _aside(mode, choices),
-                tooltip=notes[mode], disabled=reason is not None,
+                tooltip=reason or notes[mode], disabled=reason is not None,
             )
         )
     return rows
