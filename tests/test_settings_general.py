@@ -201,7 +201,7 @@ def test_the_card_corner_is_picked_and_saved(build, tmp_path):
     page.corner.buttons["top_centre"].click()
 
     assert setup_desktop.load_card_corner(tmp_path) == "top_centre"
-    assert "Top centre" in page.card_corner.description.text()
+    assert "Top center" in page.card_corner.description.text()
 
 
 def test_the_corner_is_greyed_with_the_notifications_off(build):

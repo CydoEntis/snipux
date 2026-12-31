@@ -141,7 +141,7 @@ class _FakeExporter(QObject):
     def __init__(
         self, source, destination, state, format_id,
         *, muted, binary, fps, marks=(), size=None, has_sound=True, crop=None, views=None,
-        tracks=None, parent=None,
+        tracks=None, quality="balanced", parent=None,
     ):
         super().__init__(parent)
         self.marks, self.size = list(marks), size
@@ -149,7 +149,7 @@ class _FakeExporter(QObject):
         self.format_id, self.muted = format_id, muted
         self.range = (state.start, state.end)
         self.gaps, self.crop, self.views = state.gaps, crop, views
-        self.tracks = tracks
+        self.tracks, self.quality = tracks, quality
         type(self).made.append(self)
 
     def start(self) -> None:
@@ -167,6 +167,14 @@ class _FakeExporter(QObject):
         self.cancelled = True
 
 
+def _made_apart(job, parent=None):
+    """Stands in for `ApartExport`: no other process is started."""
+    return _FakeExporter(
+        job.source, job.destination, job.state, job.format_id,
+        muted=job.muted, binary="", fps=30, quality=job.quality, parent=parent, **job.edit,
+    )
+
+
 def _system_ffmpeg_is(monkeypatch, binary) -> None:
     """For everything that asks."""
     for asker in (exporting_module, menus, formats):
@@ -181,6 +189,7 @@ def exporting(monkeypatch):
     _FakeExporter.slow = False
     _system_ffmpeg_is(monkeypatch, "/usr/bin/ffmpeg")
     monkeypatch.setattr(exporting_module, "FfmpegExporter", _FakeExporter)
+    monkeypatch.setattr(exporting_module, "ApartExport", _made_apart)
     copied = []
     monkeypatch.setattr(output, "copy_file_to_clipboard", copied.append)
     return copied

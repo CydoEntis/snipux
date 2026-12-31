@@ -137,16 +137,32 @@ class TimelineRail(QWidget):
     # -- dragging -------------------------------------------------------
 
     def begin_drag(self, kind: str, global_pos: QPointF) -> None:
-        self._drag = kind
+        self.take(kind)
         self.drag_to(global_pos)
 
+    def take(self, kind: str) -> None:
+        """Take hold of an end of the trim ("in", "out") or the playhead
+        ("now"), which moves with the next `drag_to_time`."""
+        self._drag = kind
+
+    def take_effect(self, segment: Segment, grip: str, seconds: float) -> None:
+        self._drag = "effect"
+        self.effect_pressed.emit(segment, grip, seconds)
+
+    def take_track(self, track: Track, grip: str, seconds: float) -> None:
+        self._drag = "track"
+        self.track_pressed.emit(track, grip, seconds)
+
     def drag_to(self, global_pos: QPointF) -> None:
-        if self._drag is None:
-            return
         # Against the rail, always -- never against whatever widget the
         # press landed on. See RailHandle's docstring.
         local_x = self.mapFromGlobal(global_pos.toPoint()).x()
-        self._DRAGS[self._drag](self, self.geo.time_at(local_x))
+        self.drag_to_time(self.geo.time_at(local_x))
+
+    def drag_to_time(self, seconds: float) -> None:
+        if self._drag is None:
+            return
+        self._DRAGS[self._drag](self, seconds)
         self.sync()
 
     def end_drag(self) -> None:
@@ -187,11 +203,9 @@ class TimelineRail(QWidget):
         hit = self.effects.at(position)
         sound = self.sounds.at(position) if hit is None else None
         if hit is not None:
-            self._drag = "effect"
-            self.effect_pressed.emit(*hit, self.geo.time_at(position.x()))
+            self.take_effect(*hit, self.geo.time_at(position.x()))
         elif sound is not None:
-            self._drag = "track"
-            self.track_pressed.emit(*sound, self.geo.time_at(position.x()))
+            self.take_track(*sound, self.geo.time_at(position.x()))
         else:
             self.begin_drag("now", event.globalPosition())
         event.accept()

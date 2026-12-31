@@ -66,16 +66,6 @@ def save_mode_badge(spot: str, config_dir: Path | None = None) -> bool:
     return store.write("mode_badge", spot, config_dir)
 
 
-def load_editor_sidebar(config_dir: Path | None = None) -> bool:
-    """Whether the editor window shows its list of files. On unless the
-    user has hidden it."""
-    return store.read(config_dir).get("editor_sidebar") is not False
-
-
-def save_editor_sidebar(shown: bool, config_dir: Path | None = None) -> bool:
-    return store.write("editor_sidebar", bool(shown), config_dir)
-
-
 def load_editor_timeline_height(config_dir: Path | None = None) -> int | None:
     """How tall the video editor's rows of tracks are kept, in logical
     pixels, after a drag of the divider over them; None for all of them."""
@@ -205,3 +195,9 @@ def save_bar_position(position: BarPosition, config_dir: Path | None = None) -> 
         raise ValueError(f"bar monitor must be one of {_BAR_MONITORS}, not {monitor!r}")
     x, y = (max(0.0, min(float(value), 1.0)) for value in spot)
     return store.write("bar_position", {"monitor": monitor, "spot": [x, y]}, config_dir)
+
+
+def bar_pictures_folder(config_dir: Path | None = None) -> Path:
+    """What the bars looked like last time (`webui.remembered`). Snipux draws
+    them again when they are gone."""
+    return store.config_path(config_dir).parent / "bar-pictures"

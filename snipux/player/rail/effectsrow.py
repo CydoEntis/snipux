@@ -60,18 +60,20 @@ class EffectsRow:
             rect = self._layout.span_rect(start, end, m.EFFECTS)
             _pill(painter, rect, kind, kind_of(kind).label, selected=False, dashed=True)
 
+    @property
+    def hint(self) -> str:
+        """What the row says while it is empty."""
+        if self.shelf_open:
+            return tr("Drag an effect from the shelf onto this row, or click one to add it "
+                      "at the playhead")
+        return tr("No effects yet. Press + or Effects to add cuts, speed, zoom or blur")
+
     def _paint_hint(self, painter: QPainter) -> None:
-        text = (
-            tr("Drag an effect from the shelf onto this row, or click one to add it "
-               "at the playhead")
-            if self.shelf_open
-            else tr("No effects yet. Press + or Effects to add cuts, speed, zoom or blur")
-        )
         painter.setFont(ui_font(11, 400))
         painter.setPen(QColor(m.EMPTY_FG))
         rect = self._layout.row(m.EFFECTS).adjusted(10, 0, -10, 0)
         text = painter.fontMetrics().elidedText(
-            text, Qt.TextElideMode.ElideRight, int(rect.width())
+            self.hint, Qt.TextElideMode.ElideRight, int(rect.width())
         )
         painter.drawText(rect, int(_MIDDLE | Qt.AlignmentFlag.AlignLeft), text)
 

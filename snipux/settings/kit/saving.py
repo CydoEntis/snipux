@@ -37,14 +37,14 @@ class SavingBlock(Card):
         filename_label: str = "",
     ):
         super().__init__()
-        self._extension = extension
+        self.extension = extension
         self._dialog_title = dialog_title
         folder_label = folder_label or tr("Folder")
         filename_label = filename_label or tr("Filename")
         self.folder = TextField(str(folder), mono=True, name=folder_label)
         self.filename = TextField(pattern, mono=True, name=filename_label)
         self.preview = preview()
-        self.choose = Button(tr("Choose…"))
+        self.choose = Button(tr("Choose…"), icon="folder")
         self.choose.setAccessibleName(
             tr("Choose the {folder}", folder=folder_label.lower())
         )
@@ -80,7 +80,7 @@ class SavingBlock(Card):
 
     def set_extension(self, extension: str) -> None:
         """Without the dot: "png", "mp4", "gif"."""
-        self._extension = extension
+        self.extension = extension
         self._refresh()
 
     def _choose_folder(self) -> None:
@@ -105,7 +105,7 @@ class SavingBlock(Card):
             return
         self.preview.setText(
             setup_desktop.preview_filename(
-                self.folder.text(), self.filename.text(), extension=self._extension
+                self.folder.text(), self.filename.text(), extension=self.extension
             )
         )
 

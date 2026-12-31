@@ -151,8 +151,8 @@ def _text_complaints(line: str) -> list[str]:
     if len(line) < least:
         return [
             tr(
-                "{entry} is too short -- {least} characters or "
-                "more, or it will black out ordinary text",
+                "{entry} is too short. Use {least} characters or more, "
+                "or ordinary text would be blacked out too.",
                 entry=repr(line), least=least,
             )
         ]
@@ -168,7 +168,9 @@ def _pattern_complaints(line: str) -> list[str]:
     except re.error as exc:
         return [tr("{entry} is not a valid pattern: {problem}", entry=repr(line), problem=exc)]
     if compiled.match(""):
-        return [tr("{entry} matches everywhere -- it accepts empty text", entry=repr(line))]
+        return [
+            tr("{entry} would match everywhere, because it accepts empty text.", entry=repr(line))
+        ]
     return []
 
 

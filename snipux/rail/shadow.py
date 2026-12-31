@@ -95,3 +95,11 @@ def cast(target: QWidget, radius: int) -> None:
     # Through a lambda: connected straight to the method, PySide looks the slot
     # up on the follower while both are being torn down, and can fail to.
     target.destroyed.connect(lambda *_: follower.drop())
+
+
+def take_away(target: QWidget) -> None:
+    """Undo `cast`, for a target that is drawn flat."""
+    for follower in target.children():
+        if isinstance(follower, _Follower):
+            target.removeEventFilter(follower)
+            follower.drop()

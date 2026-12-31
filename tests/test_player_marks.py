@@ -27,7 +27,6 @@ from player_support import (
 from snipux.design import tokens
 from snipux.player.rail import metrics
 from snipux.player import TrimState
-from snipux.player import exporting as exporting_module
 from snipux.player.export import Mp4Exporter
 from snipux.player.export.ffmpeg.ink import ink_graph, ink_layers
 from snipux.shapes import Blackout, Blur, Rectangle, Spotlight
@@ -186,19 +185,7 @@ class TestDrawingOnARecording:
 
     @pytest.mark.parametrize("tool_format", ["mp4", "gif"])
     def test_without_ffmpeg_the_marks_go_too(self, window, monkeypatch, tool_format):
-        class _Own(_FakeExporter):
-            def __init__(
-                self, source, destination, state, *, marks, muted=True, crop=None, views=None,
-                parent=None,
-            ):
-                super().__init__(
-                    source, destination, state, tool_format, muted=muted,
-                    binary="", fps=30, marks=marks, parent=parent,
-                )
-
         _system_ffmpeg_is(monkeypatch, None)
-        monkeypatch.setattr(exporting_module, "Mp4Exporter", _Own)
-        monkeypatch.setattr(exporting_module, "GifExporter", _Own)
         window.exporting.format = tool_format
         mark = _mark(Rectangle)
         window._store.add(mark)

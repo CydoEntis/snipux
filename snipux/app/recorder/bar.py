@@ -23,6 +23,7 @@ from snipux.flowbars import RecordingBar
 from snipux.rail import motion, rail_position
 from snipux.recording import AUDIO_BOTH, AUDIO_MIC
 from snipux.recordrail import RecordRail
+from snipux.webui import paint_with_entis
 
 
 def stop_shortcut() -> str:
@@ -81,6 +82,7 @@ class BarHost(QObject):
         if overlay is None or not overlay.isVisible():
             return
         rail = RecordRail(overlay)
+        paint_with_entis(rail, looks_the_same=True)
         rail.startClicked.connect(self.startClicked)
         rail.countStopped.connect(self.countStopped)
         rail.stillsRequested.connect(overlay.switching.to_stills)
@@ -219,6 +221,7 @@ class BarHost(QObject):
     def _build_bar(self) -> RecordingBar:
         """The live bar, neither shown nor placed."""
         bar = RecordingBar()
+        paint_with_entis(bar)
         bar.set_audio(self._audio.recordable())
         if not platform.current.records_audio():
             bar.set_audio_unavailable(platform.current.audio_unavailable_reason())

@@ -32,10 +32,12 @@ import os
 import socket
 import sys
 
+from snipux import trial
+
 # A Unix socket's path has to fit in `sun_path`: 108 bytes on Linux, 104 on
 # macOS, the terminating NUL included.
 _SUN_PATH_MAX = 100
-_BASE_NAME = "snipux-resident"
+_BASE_NAME = "snipux-trial" if trial.is_on() else "snipux-resident"
 
 
 def _server_name() -> str:

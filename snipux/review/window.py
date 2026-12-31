@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
 from .. import output, setup_desktop
 from ..design import tokens
 from ..marks import MarkStore
-from ..winchrome import EmptyState, WinWindow, ZoomBadge, open_filter
+from ..winchrome import EmptyState, WinWindow, ZoomBadge, asking, open_filter
 from . import saving
 from .backdropping import Backdropping
 from .canvas import ImageCanvas
@@ -98,6 +98,7 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         self._has_image = image is not None
         self._image = image if image is not None else _no_image()
         self._saved_path = saved_path
+        self._is_written = False
         self._dirty = False
         self._store = MarkStore(self)
         self._build_body()
@@ -156,6 +157,7 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         self.status = footer.status
         footer.status.pathClicked.connect(self.show_in_folder)
         footer.status.expired.connect(self._refresh_status)
+        footer.status.folderChangeWanted.connect(self._choose_save_path)
         footer.open_button.clicked.connect(self.choose_file)
         footer.folder_action.triggered.connect(self.show_in_folder)
         footer.copy_path_action.triggered.connect(self.copy_path)
@@ -230,8 +232,18 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
             status.say(tr("Saved"), ok=True)
         else:
             status.say_plainly(tr("Copied to the clipboard — not saved to disk."))
+        if self._has_image:
+            self._say_where()
         status.show_path(self._saved_path if self._has_image else None)
         self.documentChanged.emit()
+
+    def _say_where(self) -> None:
+        path, changed = self._saved_path, ""
+        if self._dirty:
+            changed = tr("Unsaved changes")
+        elif path is None:
+            changed = tr("Not saved yet")
+        saving.say_where(self.status, path, changed, is_written=self._is_written)
 
     def _on_edited(self) -> None:
         """Any change to the ink or the crop makes the window dirty -- the
@@ -343,11 +355,14 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
             )
             return None
         self._saved_path = path
+        self._is_written = True
         self._dirty = False
         self._offer()
         self.set_title(path.name)
         self._refresh_status()
-        self._show_toast("save", tr("Saved to {path}", path=output.display_path(path)))
+        self.status.report(
+            tr("Saved to {path}", path=output.display_path(path)), ok=True, file=path
+        )
         return path
 
     def show_in_folder(self) -> None:
@@ -376,7 +391,7 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         reader = QImageReader(str(path))
         image = reader.read()
         if image.isNull():
-            QMessageBox.warning(
+            asking.warning(
                 self, tr("Could not open image"), f"{path.name}: {reader.errorString()}"
             )
             return
@@ -385,6 +400,7 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         self._show_backdrop()
         self._image = image
         self._saved_path = path
+        self._is_written = False
         self._dirty = False
         self._replace_store()
         self._canvas.set_image(image, self._store)
@@ -422,7 +438,7 @@ class ReviewWindow(Backdropping, EditorTools, WinWindow):
         over an edited-but-unsaved pane, asked here before a dropped file
         overwrites this window's unsaved ink.
         """
-        answer = QMessageBox.question(
+        answer = asking.question(
             self,
             tr("Discard changes?"),
             tr("This snip has been edited but not saved. Discard the changes?"),

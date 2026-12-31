@@ -7,16 +7,18 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QCoreApplication, Qt, QTimer
 from PySide6.QtWidgets import QApplication
 
-from snipux import design, platform
+from snipux import design, platform, trial
 from snipux.app.controller import AppController
 from snipux.app.crash_notice import CrashNotice
 from snipux.app.crashlog import crash_log_path, install_crash_log
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.looks import apply_accent
-from snipux.app.preloading import load_the_windows, warm_the_player
+from snipux.app.preloading import (
+    ask_about_ffmpeg, draw_the_first_bar_ahead, load_the_windows, warm_the_player,
+)
 from snipux.app.registries import build_default_registry
 from snipux.app.takeover import hand_over_or_take_over
 from snipux.app.transport import Transport
@@ -63,6 +65,9 @@ def ensure_qapplication() -> QApplication:
     app = QApplication.instance()
     if app is None:
         platform.current.set_app_identity()
+        # Qt WebEngine, which draws the windows, is loaded long after this
+        # and refuses to start without it.
+        QCoreApplication.setAttribute(Qt.ApplicationAttribute.AA_ShareOpenGLContexts)
         app = QApplication(sys.argv)
         style_message_boxes(app)
         install_qt_translator()
@@ -166,10 +171,12 @@ def _settle_in(controller: AppController) -> None:
     # request per day however many snips are taken, and none at all on a
     # day snipux is not opened. Says nothing unless there is something to
     # say (`check_for_updates_daily`).
-    controller.check_for_updates_daily()
+    if not trial.is_on():
+        controller.check_for_updates_daily()
     # The same once a day, but snipux stays resident for days, so it
     # looks again every hour (`DailyCount`).
-    controller.count_usage_daily()
+    if not trial.is_on():
+        controller.count_usage_daily()
     controller.warm_recent_thumbnails()
     # Reading the system font list is ~120ms on Windows and the first
     # overlay needs it. Once the loop is idle, so the first snip after
@@ -177,6 +184,8 @@ def _settle_in(controller: AppController) -> None:
     QTimer.singleShot(0, design.font_families)
     QTimer.singleShot(_PRELOAD_MS, load_the_windows)
     QTimer.singleShot(_PRELOAD_MS, warm_the_player)
+    QTimer.singleShot(_PRELOAD_MS, ask_about_ffmpeg)
+    QTimer.singleShot(_PRELOAD_MS, draw_the_first_bar_ahead)
     # From the event loop: reaching it is what "it started" means.
     QTimer.singleShot(0, controller.confirm_update)
 

@@ -169,7 +169,7 @@ class PortalScreenshotBackend(CaptureBackend):
             # the right next step, so say that rather than the generic
             # "did not succeed".
             raise RuntimeError("portal: " + tr(
-                "screenshot request was cancelled — press the "
+                "screenshot request was canceled — press the "
                 "shortcut again and approve the permission prompt"
             ))
         if response_code != 0:

@@ -2,6 +2,7 @@
 changed without touching another."""
 
 from .ai import AiToolsPage
+from .editing import EditingPage
 from .general import GeneralPage
 from .help import HelpPage
 from .markup import MarkupPage
@@ -12,8 +13,8 @@ from .screenshots import ScreenshotsPage
 from .shortcuts import ShortcutsPage
 
 PAGES = (
-    GeneralPage, ShortcutsPage, ScreenshotsPage, RecordingPage, MarkupPage, PrivacyPage,
-    AiToolsPage, HelpPage, ProPage,
+    GeneralPage, ShortcutsPage, ScreenshotsPage, RecordingPage, EditingPage, MarkupPage,
+    PrivacyPage, AiToolsPage, HelpPage, ProPage,
 )
 
 

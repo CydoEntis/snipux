@@ -227,7 +227,7 @@ class StylePopover(BarChrome):
         # than raising or returning None, so isValid() is the "did the user
         # choose something" check.
         colour = QColorDialog.getColor(
-            QColor(self._styles.of(self._tool).colour), self, tr("Custom colour")
+            QColor(self._styles.of(self._tool).colour), self, tr("Custom color")
         )
         if colour.isValid():
             self._apply(colour=colour.name())

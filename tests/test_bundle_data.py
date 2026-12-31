@@ -53,3 +53,14 @@ def test_the_catalogs_are_bundled():
     datas = _bundle_data().bundle_datas(ROOT)
 
     assert (str(ROOT / "snipux" / "i18n" / "catalogs"), "snipux/i18n/catalogs") in datas
+
+
+def test_the_interface_and_what_draws_it_are_bundled():
+    folder = "PySide6/Qt/translations/"
+    pak = (folder + "qtwebengine_locales/en-US.pak", "x", "DATA")
+    other = (folder + "qtwebengine_locales/de.pak", "x", "DATA")
+
+    datas = _bundle_data().bundle_datas(ROOT)
+
+    assert (str(ROOT / "snipux" / "webui" / "page"), "snipux/webui/page") in datas
+    assert _bundle_data().without_qt_translations([pak, other], folder) == [pak]

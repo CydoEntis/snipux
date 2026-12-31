@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Mapping
 
 import shiboken6
-from PySide6.QtCore import QRect, Qt, Signal
+from PySide6.QtCore import QRect, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QRegion
 from PySide6.QtWidgets import QStackedLayout, QWidget
 
@@ -21,6 +21,7 @@ from .chrome import Chrome
 from .dragging import drag_out
 from .entries import Entry, as_listed, is_recording
 from .grid import Grid
+from .line import Line
 from .loading import Thumbnails
 from .making import Making
 from .metrics import PREVIEW_ALPHA, SCRIM
@@ -32,6 +33,9 @@ from .viewer import Viewer
 from .views import VIEWS, other_view
 
 _UNDO_MS = 4000
+# By when it is gone, whatever became of the page. Well over the 260 it
+# takes: a slow machine is late to begin.
+_ROLLED_UP_MS = 1000
 
 
 class RecentsOverlay(QWidget):
@@ -87,7 +91,7 @@ class RecentsOverlay(QWidget):
         self.search.wanted.connect(self.browsing.search)
         self.search.left.connect(self._to_the_cards)
         self.topbar.view_chosen.connect(self.show_view)
-        self.topbar.close_asked.connect(self.close)
+        self.topbar.close_asked.connect(self.roll_up)
         self.toast.undo_asked.connect(self.undo_asked)
         self._pages = QStackedLayout(self)
         self.rail = self._make_view(self.view)
@@ -336,7 +340,19 @@ class RecentsOverlay(QWidget):
             self.search.clear()
             self.setFocus()
         else:
+            self.roll_up()
+
+    def roll_up(self) -> None:
+        """Close it as it came. At once where nothing draws that, and for
+        whoever cannot wait: something else is opening."""
+        skin = getattr(self, "entis", None)
+        if not isinstance(self.rail, Line) or skin is None or not skin.is_drawing:
             self.close()
+        elif not self.rail.is_leaving:
+            self.rail.is_leaving = True
+            self.rail.left.connect(self.close)
+            QTimer.singleShot(_ROLLED_UP_MS, self, self.close)
+            skin.refresh()
 
     # -- dragging one out --------------------------------------------------
 
@@ -422,7 +438,7 @@ class RecentsOverlay(QWidget):
             if self.isActiveWindow():
                 self._was_active = True
             elif self._was_active and not self._is_aside:
-                self.close()
+                self.roll_up()
         super().changeEvent(event)
 
     def closeEvent(self, event) -> None:

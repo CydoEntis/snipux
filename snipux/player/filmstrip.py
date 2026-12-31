@@ -9,14 +9,16 @@ from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QMediaPlayer, QVideoSink
 
 from ..design import tokens
+from ..history import is_blank
+from .rail.film import Film
 
 # What a filmstrip cell can show at most: the rail's whole height, and a
 # sixteenth of a window as wide as a 4K screen.
-_THUMBNAIL_BOX = QSize(240, tokens.PlayerMetric.RAIL_H)
+THUMBNAIL_BOX = QSize(240, tokens.PlayerMetric.RAIL_H)
 
 
 def thumbnail(image: QImage) -> QImage:
-    """`image` shrunk to cover `_THUMBNAIL_BOX`, in memory of its own.
+    """`image` shrunk to cover `THUMBNAIL_BOX`, in memory of its own.
 
     A decoded frame is the size of the recording -- 14MB for a 2560x1440
     monitor -- and the rail draws it 44 pixels tall. Sixteen were copied
@@ -32,7 +34,7 @@ def thumbnail(image: QImage) -> QImage:
     stretched back up. A frame that does not cover it already is copied as
     it is.
     """
-    box = _THUMBNAIL_BOX
+    box = THUMBNAIL_BOX
     if image.width() <= box.width() or image.height() <= box.height():
         return image.copy()
     return image.scaled(
@@ -40,6 +42,17 @@ def thumbnail(image: QImage) -> QImage:
         Qt.AspectRatioMode.KeepAspectRatioByExpanding,
         Qt.TransformationMode.SmoothTransformation,
     )
+
+
+def picture_of(frame: QImage | None, film: Film) -> QImage | None:
+    """What a recording is recognised by."""
+    if frame is None or not is_blank(frame):
+        return frame
+    for _index, cell in sorted(film.thumbnails.items()):
+        seen = cell.toImage()
+        if not is_blank(seen):
+            return seen
+    return frame
 
 
 class FilmstripProbe(QObject):

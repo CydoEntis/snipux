@@ -61,7 +61,7 @@ _MARK_SCHEMA = {
         "text": _property("string", "The words of a text or callout mark."),
         "color": _property(
             "string",
-            f"'#rrggbb' or a colour name. Default {DEFAULT_COLOUR} (red); a "
+            f"'#rrggbb' or a color name. Default {DEFAULT_COLOUR} (red); a "
             f"highlight's is {HIGHLIGHT_COLOUR} (yellow).",
         ),
         "size": _property(

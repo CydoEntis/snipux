@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import os
 from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QFileDialog
 
-from .. import output
+from .. import output, setup_desktop
 from ..annotate import FooterStatus
 from ..annotate.crop import CropMode
 from ..design import tokens
@@ -16,15 +18,18 @@ from .closeups.adding import AddingCloseUps
 from .edit import Edit
 from .hiding import HidingSensitive
 from .export import (
+    ApartExport,
+    CopyExport,
     FfmpegExporter,
-    GifExporter,
-    Mp4Exporter,
+    Job,
     export_availability,
     export_frame,
     system_ffmpeg,
 )
-from .export.base import Export
+from .export.base import Export, free_path
+from .pace import Pace
 from .playback import Playback
+from .saving import ask_where, format_of, offered
 from .tracks import Track
 from ..i18n import tr
 
@@ -38,6 +43,10 @@ class Exporting(QObject):
     starting = Signal()
     # One has been written, whether or not it is what is on screen.
     written = Signal()
+    # Whether one is running.
+    busyChanged = Signal(bool)
+    # Settings has its folder opened after each.
+    folderWanted = Signal()
 
     def __init__(
         self,
@@ -58,7 +67,8 @@ class Exporting(QObject):
         self._status = status
         self._close_ups = close_ups
         self._hiding = hiding
-        self.format = tokens.EXPORT_DEFAULT
+        self.format = _usual_format()
+        status.folderChangeWanted.connect(self.choose_folder)
         self.busy = False
         self.exporter: Export | None = None
         # What the export running writes.
@@ -70,6 +80,27 @@ class Exporting(QObject):
         self._copy_when_exported = False
         # The one sound being written alone, while one is.
         self._solo: Track | None = None
+        self._pace = Pace()
+        # The path picked in the system's window, for the export running,
+        # and the folder it was in for the next one to start from.
+        self._agreed: Path | None = None
+        self._last_folder: Path | None = None
+
+    def follow_settings(self) -> None:
+        """What the button writes and where, as Settings has it now."""
+        self.format = _usual_format()
+        if not self.busy:
+            self.written.emit()
+
+    def choose_folder(self) -> None:
+        """For this export and the ones after it."""
+        chosen = QFileDialog.getExistingDirectory(
+            self._canvas.window(), tr("Save exports to"),
+            str(self._edit.destination(self.format).parent),
+        )
+        if chosen:
+            setup_desktop.save_export_folder(chosen)
+            self.follow_settings()
 
     # -- what can be written ------------------------------------------------
 
@@ -101,11 +132,12 @@ class Exporting(QObject):
 
     # -- one export ----------------------------------------------------------
 
-    def export_as(self, format_id: str) -> None:
-        """Once, as something other than what the button writes."""
+    def export_as(self, format_id: str, *, ask: bool | None = None) -> None:
+        """Once, as something other than what the button writes, or with
+        `ask` against what Settings says of asking where to."""
         usual, self.format = self.format, format_id
         try:
-            self.run()
+            self.run(ask=ask)
         finally:
             self.format = usual
 
@@ -117,7 +149,7 @@ class Exporting(QObject):
         finally:
             self._solo = None
 
-    def run(self) -> None:
+    def run(self, *, ask: bool | None = None) -> None:
         self.starting.emit()
         if self.busy:
             return
@@ -126,27 +158,69 @@ class Exporting(QObject):
         if refusal:
             self.forget_copy()
             self._status.report(refusal, ok=False)
-        elif self.format == "frame":
-            self._write_frame()
+            return
+        asks = setup_desktop.load_ask_where_to_export() if ask is None else ask
+        # Copy wants a file to hand over, not a place for it.
+        if asks and not self._copy_when_exported:
+            self._write_where_asked()
         elif self._edit.is_the_recording_already(self.format):
             # Nothing to change, so nothing to write: re-encoding would
             # cost time and a generation of quality to produce the clip
             # that is already on disk. True with or without ffmpeg.
             self._edit.mark_saved()
             self._status.report(
-                tr("No edits to export — it is already {name}", name=self._edit.path.name),
-                ok=True,
+                tr("Nothing was changed, so {name} is already finished", name=self._edit.path.name),
+                ok=True, file=self._edit.path,
             )
         else:
-            self._start()
+            self._write_where_usual()
+
+    def _write_where_usual(self) -> None:
+        self._agreed = None
+        destination = self._suggested()
+        if self._make_folder(destination.parent):
+            self._write(destination)
+
+    def _write_where_asked(self) -> None:
+        suggested = self._suggested()
+        folder = self._last_folder or suggested.parent
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            folder = self._edit.path.parent
+        chosen = ask_where(
+            self._canvas.window(), free_path(folder / suggested.name),
+            offered(self.format, self.unavailable()),
+        )
+        if chosen is None:
+            return
+        if chosen == self._edit.path:
+            why = tr("That is the recording itself. Give the export a name of its own")
+            self._status.report(why, ok=False)
+            return
+        self._agreed, self._last_folder = chosen, chosen.parent
+        usual, self.format = self.format, format_of(chosen, self.format)
+        try:
+            self._write(chosen)
+        finally:
+            self.format = usual
+
+    def _suggested(self) -> Path:
+        label = self._solo.kind if self._solo is not None else ""
+        return self._edit.destination(self.format, label)
+
+    def _write(self, destination: Path) -> None:
+        if self.format == "frame":
+            self._write_frame(destination)
+        else:
+            self._start(destination)
 
     def _settle(self) -> None:
         """Whatever is half done to the edit is part of it."""
         self._canvas.labels.commit()
         self._crop_mode.apply()
 
-    def _write_frame(self) -> None:
-        destination = self._edit.destination(self.format)
+    def _write_frame(self, destination: Path) -> None:
         try:
             written = export_frame(self._canvas.marked_frame(), destination)
         except (ValueError, OSError) as error:
@@ -159,40 +233,51 @@ class Exporting(QObject):
         self.forget_copy()
         self._announce(written)
 
-    def _start(self) -> None:
+    def _start(self, destination: Path) -> None:
+        self._pace = Pace()
         self._say_progress(0)
-        label = self._solo.kind if self._solo is not None else ""
-        self.exporter = self._make_exporter(self._edit.destination(self.format, label))
+        self.exporter = self._make_exporter(destination)
         self.exporter.progressed.connect(self._on_progress)
         self.exporter.finished.connect(self.finish)
         self.exporter.failed.connect(self.fail)
         self.busy = True
         self._writing = self.format
         self._exported_edit = self._edit.now()
+        self.busyChanged.emit(True)
         self.exporter.start()
+
+    def _make_folder(self, folder: Path) -> bool:
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+        except OSError as error:
+            self.forget_copy()
+            why = tr("Could not use the folder {folder}: {error}", folder=folder, error=error.strerror)
+            self._status.report(why, ok=False)
+            return False
+        return True
 
     def _make_exporter(self, destination: Path) -> Export:
         edit = self._edit
+        if edit.is_the_recording_already(self.format):
+            return CopyExport(edit.path, destination, self)
         common = {
             "marks": list(edit.store.marks), "crop": edit.crop.kept,
-            "views": self._close_ups.path(), "parent": self,
+            "views": self._close_ups.path(),
         }
+        quality = setup_desktop.load_export_quality()
         binary = system_ffmpeg()
-        tracks = self._tracks_to_mix()
-        if tracks:
-            common["tracks"] = tracks
         if binary is not None:
             return FfmpegExporter(
                 edit.path, destination, edit.trim, self.format,
                 muted=edit.muted, binary=binary, fps=edit.trim.fps,
                 size=self._canvas.source_size, has_sound=self._playback.has_sound(),
-                **common,
+                tracks=self._tracks_to_mix(), quality=quality, parent=self, **common,
             )
-        if self.format == "gif":
-            return GifExporter(edit.path, destination, edit.trim, **common)
-        return Mp4Exporter(
-            edit.path, destination, edit.trim, muted=edit.muted, **common
+        job = Job(
+            edit.path, destination, edit.trim, self.format, muted=edit.muted, edit=common,
+            quality=quality,
         )
+        return ApartExport(job, self)
 
     def _tracks_to_mix(self) -> list[Track] | None:
         """The sounds to rebuild the recording's from: the one written
@@ -206,19 +291,37 @@ class Exporting(QObject):
     # -- what it reports -----------------------------------------------------
 
     def _on_progress(self, fraction: float) -> None:
-        if self.busy:
-            self._say_progress(int(fraction * 100))
+        percent = int(fraction * 100)
+        # Told of it for every frame, and each time it is said is work.
+        if self.busy and self._pace.is_news(percent):
+            self._say_progress(percent, self._pace.left(fraction))
 
-    def _say_progress(self, percent: int) -> None:
-        self._status.say(tr("Exporting… {percent}%", percent=percent), ok=True)
+    def _say_progress(self, percent: int, left: str = "") -> None:
+        self._status.say(
+            tr("Exporting… {percent}%", percent=percent), ok=True, progress=percent,
+            can_stop=True, left=left,
+        )
 
     def fail(self, why: str) -> None:
         self._end()
         self.forget_copy()
         self._status.report(why, ok=False)
 
+    def _put_over(self, written: str) -> str:
+        """In place of the file it was agreed to replace, which an exporter
+        leaves alone. One that is in use stays, and this its own name."""
+        agreed = self._agreed
+        if agreed is None or Path(written) == agreed or Path(written).suffix != agreed.suffix:
+            return written
+        try:
+            os.replace(written, agreed)
+        except OSError:
+            return written
+        return str(agreed)
+
     def finish(self, written: str) -> None:
         self._end()
+        written = self._put_over(written)
         copy, self._copy_when_exported = self._copy_when_exported, False
         # Edited since, what is on screen is a trim that exists nowhere but
         # in this window.
@@ -237,19 +340,23 @@ class Exporting(QObject):
             return
         self._edit.mark_saved(path)
         self._announce(written)
-        if copy:
+        after = setup_desktop.load_after_export()
+        if after == "folder":
+            self.folderWanted.emit()
+        if copy or after == "copy":
             output.copy_file_to_clipboard(path)
             self._status.report(tr("Saved and copied {name}", name=path.name), ok=True)
 
     def _announce(self, written: str, said: str = "") -> None:
         self.written.emit()
         said = said or tr("Saved to {name}", name=Path(written).name)
-        self._status.report(said, ok=True)
+        self._status.report(said, ok=True, file=Path(written))
         self.exported.emit(written)
 
     def _end(self) -> None:
         self.busy = False
         self.exporter = None
+        self.busyChanged.emit(False)
 
     def cancel(self) -> None:
         exporter = self.exporter
@@ -292,3 +399,10 @@ class Exporting(QObject):
         target = self._edit.shown_path
         output.copy_file_to_clipboard(target)
         self._status.report(tr("Copied {name}", name=target.name), ok=True)
+
+
+def _usual_format() -> str:
+    wanted = setup_desktop.load_export_format()
+    # A WebM is not to be had without ffmpeg.
+    can = wanted != "webm" or system_ffmpeg() is not None
+    return wanted if can else tokens.EXPORT_DEFAULT

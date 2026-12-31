@@ -3,11 +3,19 @@ the bar for picked ones and the toast. Where each goes for the view showing."""
 
 from __future__ import annotations
 
+from PySide6.QtCore import QRect
 from PySide6.QtWidgets import QWidget
 
 from .combining import PickedBar
 from .hint import Hint
-from .metrics import STACK_FOOT_H, TOAST_ABOVE_PICKED, TOAST_BOTTOM
+from .metrics import (
+    STACK_FOOT_H,
+    STACK_PAD,
+    TOAST_ABOVE_PICKED,
+    TOAST_BOTTOM,
+    TOAST_SIDE,
+    TOAST_TOP,
+)
 from .rail import Rail
 from .search import SearchBox
 from .stack import Stack
@@ -68,6 +76,11 @@ class Chrome:
         if stack is not None:
             stack.covered = self.bar.height() if picking else 0
         lift = TOAST_ABOVE_PICKED if picking else TOAST_BOTTOM
-        self.toast.keep_to(middle, bottom - lift)
+        across = strip if stack is not None else room
+        side = STACK_PAD if stack is not None else TOAST_SIDE
+        top = across.y() + TOAST_TOP
+        self.toast.keep_in(
+            QRect(across.x() + side, top, across.width() - 2 * side, bottom - lift - top)
+        )
         for widget in (self.topbar, self.hint, self.bar, self.toast):
             widget.raise_()

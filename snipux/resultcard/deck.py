@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, QRectF, Qt
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
 from PySide6.QtGui import QRegion
 from PySide6.QtWidgets import QWidget
 
@@ -14,9 +14,8 @@ from .card import ResultCard
 MOST = 3
 EDGE = 24           # between a card and the edges of the usable area
 STACK_GAP = 10
-_IN_MS, _OUT_MS = 240, 180
-_RISE = 12
-_SLIDE = 16
+_IN_MS, _OUT_MS, _MOVE_MS = 260, 200, 280
+_SLIDE = EDGE        # as far as there is room beside a card
 
 
 class Deck(QWidget):
@@ -40,6 +39,8 @@ class Deck(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.corner = corner
         self.cards: list[ResultCard] = []
+        # Where each belongs, which one on its way there is not yet.
+        self._places: dict[ResultCard, QPoint] = {}
         # Where it was asked to be, which Wayland does not report back.
         self.placed = QRect()
         self.resize(look.WIDTH + 2 * EDGE, _height())
@@ -61,15 +62,18 @@ class Deck(QWidget):
 
     def hold(self, cards: list[ResultCard]) -> None:
         """Show these, oldest first."""
+        one_left = len(cards) < len(self.cards)
         self.cards = list(cards)
         for card in self.cards:
             if card.parentWidget() is not self:
                 card.setParent(self)
-        self._arrange()
+        self._arrange(one_left)
 
     def enter(self, card: ResultCard) -> None:
-        """Bring the newest in from the edge it sits by."""
-        motion.appear(card, self.entrance())
+        """Bring the newest in from the edge it sits by. One that has yet to
+        be drawn comes in once it is (`webui.painted`)."""
+        card.comes_in = self.entrance()
+        motion.appear(card, card.comes_in)
         card.announce()
 
     def leave(self, card: ResultCard) -> None:
@@ -84,23 +88,30 @@ class Deck(QWidget):
             card.let_go()
             card.setParent(None)
         self.cards = []
+        self._places = {}
 
     def entrance(self) -> motion.Motion:
-        return motion.Motion(_IN_MS, dy=-_RISE if self.at_top else _RISE, scale=0.98)
+        return self._by_the_edge(_IN_MS)
 
     def exit(self) -> motion.Motion:
-        """Back towards the nearest edge of the screen."""
-        if self.corner.endswith("right"):
-            return motion.Motion(_OUT_MS, dx=_SLIDE)
-        if self.corner.endswith("left"):
-            return motion.Motion(_OUT_MS, dx=-_SLIDE)
-        return motion.Motion(_OUT_MS, dy=-_SLIDE if self.at_top else _SLIDE)
+        return self._by_the_edge(_OUT_MS)
 
-    def _arrange(self) -> None:
+    def _by_the_edge(self, ms: int) -> motion.Motion:
+        """Between its place and the nearest edge of the screen."""
+        if self.corner.endswith("right"):
+            return motion.Motion(ms, dx=_SLIDE)
+        if self.corner.endswith("left"):
+            return motion.Motion(ms, dx=-_SLIDE)
+        return motion.Motion(ms, dy=-_SLIDE if self.at_top else _SLIDE)
+
+    def _arrange(self, one_left: bool) -> None:
         tall = look.height()
+        self._places = {}
         for place, card in enumerate(reversed(self.cards)):
             away = EDGE + place * (tall + STACK_GAP)
-            card.move(EDGE, away if self.at_top else self.height() - away - tall)
+            at = QPoint(EDGE, away if self.at_top else self.height() - away - tall)
+            self._places[card] = at
+            motion.glide(card, at, _MOVE_MS, gently=one_left)
             card.show()
         self._take_clicks_on_cards_only()
         self.update()
@@ -111,7 +122,7 @@ class Deck(QWidget):
             return
         region = QRegion()
         for card in self.cards:
-            region = region.united(card.geometry())
+            region = region.united(QRect(self._places[card], card.size()))
         # The window's mask, which only limits input. An empty region would
         # mean no mask at all.
         handle.setMask(region if not region.isEmpty() else QRegion(0, 0, 1, 1))

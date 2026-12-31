@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from snipux import log, setup_desktop
 from snipux.i18n import tr
-from snipux.app.tray.artwork import build_recording_icon, build_replay_icon, load_app_icon
+from snipux.app.tray.artwork import app_icon, build_recording_icon, build_replay_icon
 
 # How often to look for a tray that was not there at startup. A panel
 # can also be restarted at any time, so this never gives up; the check
@@ -42,20 +42,31 @@ class TrayIcon:
         self._balloon_timer.setInterval(_BALLOON_MS)
         self._balloon_timer.timeout.connect(self._show_or_hide)
 
-        icon = load_app_icon()
+        icon = app_icon()
         # Set here, not left to whatever an individual window might set for
         # itself, so every window this process ever shows -- and the window
         # switcher/taskbar entry for it -- carries the real icon from the
         # moment the app has a QApplication at all.
         QApplication.instance().setWindowIcon(icon)
-        self._idle_artwork = icon
-        self._recording_artwork = build_recording_icon(icon)
-        self._replay_artwork = build_replay_icon(icon)
+        self._hold(icon)
         self._recording = False
         self._buffering = False
         self.qt = QSystemTrayIcon(icon)
         self._on_balloon_click: Callable[[], None] | None = None
         self.qt.messageClicked.connect(self._balloon_clicked)
+
+    def _hold(self, icon: QIcon) -> None:
+        self._idle_artwork = icon
+        self._recording_artwork = build_recording_icon(icon)
+        self._replay_artwork = build_replay_icon(icon)
+
+    def follow_accent(self) -> None:
+        """The accent has changed, and the icon with it. A shortcut on the
+        taskbar or in the Start menu keeps the one that is in its file."""
+        icon = app_icon()
+        QApplication.instance().setWindowIcon(icon)
+        self._hold(icon)
+        self.qt.setIcon(self._recording_artwork if self._recording else self._artwork_at_rest())
 
     @property
     def shown(self) -> bool:

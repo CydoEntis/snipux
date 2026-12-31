@@ -8,7 +8,7 @@ as it is; splitting one off is what makes the export rebuild the sound from
 the separate tracks.
 """
 
-from .model import SPLIT_LAYOUT, SoundTracks, Track
+from .model import SPLIT_LAYOUT, SoundTracks, Track, whole_sound
 from .probe import audio_track_count
 
-__all__ = ["SPLIT_LAYOUT", "SoundTracks", "Track", "audio_track_count"]
+__all__ = ["SPLIT_LAYOUT", "SoundTracks", "Track", "audio_track_count", "whole_sound"]

@@ -10,6 +10,7 @@ from PySide6.QtCore import QRectF, QTimer
 from snipux import platform
 from snipux.app.snip.open_overlay import OpenOverlay
 from snipux.flowbars import CountdownNumeral
+from snipux.webui import paint_with_entis
 
 
 class Countdown:
@@ -86,7 +87,7 @@ class Countdown:
                 return
             bounds = overlay.placement.bounds()
             if not self._has_numeral():
-                self._numeral = CountdownNumeral(overlay)
+                self._numeral = _numeral_over(overlay)
             self._numeral.set_seconds(self._remaining)
             self._numeral.show_centered_on(bounds)
             return
@@ -95,7 +96,7 @@ class Countdown:
         if overlay is None and not platform.current.places_windows():
             return
         if not self._has_numeral():
-            self._numeral = CountdownNumeral(overlay)
+            self._numeral = _numeral_over(overlay)
         self._numeral.set_seconds(self._remaining)
         self._centre_on(rect)
 
@@ -108,3 +109,9 @@ class Countdown:
         if overlay is not None:
             rect = QRectF(overlay.to_local_point(rect.topLeft()), rect.size())
         self._numeral.show_centered_on(rect)
+
+
+def _numeral_over(overlay) -> CountdownNumeral:
+    numeral = CountdownNumeral(overlay)
+    paint_with_entis(numeral)
+    return numeral

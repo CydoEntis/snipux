@@ -8,6 +8,7 @@ it closes as the toast goes up.
 from __future__ import annotations
 
 import datetime
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
 from typing import Callable
@@ -20,7 +21,7 @@ from snipux.app.editors import EditorWindows
 from snipux.app.notices import Notices
 from snipux.app.recents.saves import RecentSaves, gone
 from snipux.i18n import tr
-from snipux.resultcard import CardAction, CardContent, ResultCard, ResultCards
+from snipux.resultcard import Answer, CardAction, CardContent, ResultCard, ResultCards
 
 _OPEN = "open"
 _EDIT = "edit"
@@ -95,8 +96,10 @@ class SnipAnnouncement:
             picture,
             detail=" · ".join(filter(None, (_pixels(kept.size()), window))),
             actions=(
-                CardAction("save", tr("Save"), partial(self._save_from_card, kept)),
-                CardAction("edit", tr("Edit"), partial(_then_close, edit)),
+                CardAction(
+                    "save", tr("Save"), partial(self._save_from_card, kept), done=tr("Saved")
+                ),
+                _edit_action(edit),
             ),
             on_open=edit,
             drag=partial(history.drag_out, item),
@@ -104,47 +107,65 @@ class SnipAnnouncement:
         )
 
     def _saved_card(
-        self, picture: QImage, size: QSize, path: Path, copied: bool
+        self, picture: QImage, size: QSize, path: Path, copied: bool,
+        answered: CardAction | None = None,
     ) -> CardContent:
         """A copied one has its folder to offer; one that was only saved has
-        yet to be copied."""
+        yet to be copied. `answered` is the button that made it so, which
+        stays, with the folder after the others."""
         title = tr("Copied and saved") if copied else tr("Saved")
         edit = partial(self._edit, None, path)
-        if copied:
-            first = CardAction("folder", tr("Open folder"), partial(_open_folder, path))
+        folder = CardAction(
+            "folder", tr("Open folder"), partial(_open_folder, path),
+            icon_only=answered is not None,
+        )
+        copy = CardAction(
+            "copy", tr("Copy"), partial(self._copy_from_card, picture, path), done=tr("Copied")
+        )
+        if answered is not None:
+            actions = (answered, _edit_action(edit), folder)
         else:
-            first = CardAction(
-                "copy", tr("Copy"), partial(self._copy_from_card, picture, path)
-            )
+            actions = (folder if copied else copy, _edit_action(edit))
         return CardContent(
             title,
             picture,
             detail=_from_home(path),
-            actions=(first, CardAction("edit", tr("Edit"), partial(_then_close, edit))),
+            actions=actions,
             on_open=edit,
             drag=partial(history.drag_out, path),
             spoken=_spoken(title, size),
         )
 
     def _save_from_card(self, image: QImage, card: ResultCard) -> None:
-        def saved(path: Path | None) -> None:
+        pressed = card.action("save")
+
+        def saved(path: Path | None, error: OSError | None) -> None:
             if path is None:
-                card.close()
-            else:
-                card.show_content(
-                    self._saved_card(_thumbnail(image), image.size(), path, True)
-                )
+                card.show_content(replace(
+                    card.content, title=tr("Could not save"), detail=error.strerror or str(error), failed=True,
+                    actions=_with(card.content.actions, pressed, Answer.FAILED), spoken="",
+                ))
+                return
+            card.show_content(self._saved_card(
+                _thumbnail(image), image.size(), path, True,
+                replace(pressed, answer=Answer.DONE),
+            ))
 
         self._save(image, saved)
 
     def _copy_from_card(self, picture: QImage, path: Path, card: ResultCard) -> None:
+        pressed = card.action("copy")
         image = QImage(str(path))
         if image.isNull():
-            self._notices.say(gone(path))
-            card.close()
+            card.show_content(replace(
+                card.content, title=tr("Could not copy"), detail=gone(path), failed=True,
+                actions=_with(card.content.actions, pressed, Answer.FAILED), spoken="",
+            ))
             return
         output.copy_image_to_clipboard(image, saved_as=path)
-        card.show_content(self._saved_card(picture, image.size(), path, True))
+        card.show_content(self._saved_card(
+            picture, image.size(), path, True, replace(pressed, answer=Answer.DONE)
+        ))
 
     def _notification(
         self, image: QImage, path: Path | None, copied: bool
@@ -178,22 +199,23 @@ class SnipAnnouncement:
         else:
             self._editors.open_picture(image)
 
-    def _say_saved(self, path: Path | None) -> None:
-        if path is not None:
+    def _say_saved(self, path: Path | None, error: OSError | None) -> None:
+        if path is None:
+            self._notices.warn(tr("Could not save: {problem}", problem=error))
+        else:
             self._notices.confirm(tr("Saved to {file}", file=_short(path)))
 
-    def _save(self, image: QImage, then: Callable[[Path | None], None]) -> None:
-        """Write `image` into the save folder, and tell `then` where, or None
-        once the user has been told why not."""
+    def _save(self, image: QImage, then: Callable[[Path | None, OSError | None], None]) -> None:
+        """Write `image` into the save folder, and tell `then` where, or why
+        not."""
 
         def written(path: Path | None, error: OSError | None) -> None:
             if error is not None:
-                self._notices.warn(tr("Could not save: {problem}", problem=error))
-                then(None)
+                then(None, error)
                 return
             history.remember_thumbnail(path, image)
             self._saves.add(path)
-            then(path)
+            then(path, None)
 
         try:
             output.save_image_later(
@@ -203,14 +225,22 @@ class SnipAnnouncement:
             written(None, problem)
 
 
-def _then_close(do: Callable[[], None], card: ResultCard) -> None:
-    do()
-    card.close()
+def _edit_action(edit: Callable[[], None]) -> CardAction:
+    return CardAction("edit", tr("Edit"), lambda card: card.leave_for("edit", edit))
+
+
+def _with(
+    actions: tuple[CardAction, ...], pressed: CardAction, answer: Answer
+) -> tuple[CardAction, ...]:
+    return tuple(
+        replace(each, answer=answer if each.icon == pressed.icon else each.answer)
+        for each in actions
+    )
 
 
 def _open_folder(path: Path, card: ResultCard) -> None:
-    QDesktopServices.openUrl(QUrl.fromLocalFile(str(path.parent)))
-    card.close()
+    folder = QUrl.fromLocalFile(str(path.parent))
+    card.leave_for("folder", partial(QDesktopServices.openUrl, folder))
 
 
 def _pixels(size: QSize) -> str:

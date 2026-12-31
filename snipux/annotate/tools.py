@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QEvent, QRectF
 
-from .. import output
+from .. import output, setup_desktop
 from ..design import tokens
 from ..overlaychrome import Toast
 from ..toolbar import FloatingBar
@@ -203,7 +203,9 @@ class AnnotationTools:
         what is at the bottom of it and of an open menu."""
         area = QRectF(self._canvas.rect())
         area.setBottom(self._tools_floor())
-        self._toast.show_message(icon_name, text, area)
+        self._toast.show_message(
+            icon_name, text, area, place=setup_desktop.load_toast_place()
+        )
         self._toast.raise_()
 
     # -- input -----------------------------------------------------------------

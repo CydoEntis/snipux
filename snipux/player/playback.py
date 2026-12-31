@@ -12,9 +12,6 @@ from .canvas import VideoCanvas
 from .times import frame_at, mid_frame_ms
 from .trim import TrimState
 
-# What the speed chip goes through, one press at a time.
-_SPEEDS = ("1", "1.5", "2", "0.5")
-
 
 class Playback(QObject):
     """Owns the one `QMediaPlayer` the user actually watches (the probes and
@@ -33,6 +30,9 @@ class Playback(QObject):
     # The first frame of a recording is on screen.
     pictureReady = Signal()
     failed = Signal(str)
+
+    # What the speed chip goes through, one press at a time.
+    SPEEDS = ("1", "1.5", "2", "0.5")
 
     def __init__(
         self, trim: TrimState, canvas: VideoCanvas, parent: QObject | None = None
@@ -199,8 +199,8 @@ class Playback(QObject):
         self.stateChanged.emit()
 
     def cycle_speed(self) -> None:
-        at = _SPEEDS.index(self.speed) if self.speed in _SPEEDS else -1
-        self.set_speed(_SPEEDS[(at + 1) % len(_SPEEDS)])
+        at = self.SPEEDS.index(self.speed) if self.speed in self.SPEEDS else -1
+        self.set_speed(self.SPEEDS[(at + 1) % len(self.SPEEDS)])
 
     def set_speed(self, speed: str) -> None:
         self.speed = speed

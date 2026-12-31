@@ -47,7 +47,7 @@ is also what still recognises a frozen build as its own launcher.
 
 from __future__ import annotations
 
-from snipux import setup_desktop
+from snipux import setup_desktop, trial
 
 from . import editor_entry, launcher
 from .editor_entry import remove_editor_shortcuts
@@ -156,6 +156,9 @@ def starts_at_login() -> bool:
 
 
 def set_start_at_login(enabled: bool) -> bool:
+    if trial.is_on():
+        # The entry is the installed Snipux's.
+        return False
     lnk = startup_dir() / "snipux.lnk"
     if not enabled:
         return remove_shortcut(lnk, "Startup")

@@ -46,7 +46,7 @@ class ColourSwatches(QWidget):
         if inherit:
             self._options.insert(0, (None, inherit, EACH_TOOLS_OWN))
         self.swatches = kit.Swatches(self._with_custom(value), value, name, small=True)
-        self.custom = kit.Button(tr("Custom…"), small=True)
+        self.custom = kit.Button(tr("Custom…"), small=True, icon="eyedropper")
         self.custom.clicked.connect(lambda _on=False: self.choose())
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)

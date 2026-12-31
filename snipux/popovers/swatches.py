@@ -114,7 +114,7 @@ class _CustomColorButton(QPushButton):
         _fit_to_the_colour_row(self)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setMouseTracking(True)
-        self.setToolTip(tr("Custom colour"))
+        self.setToolTip(tr("Custom color"))
         self.setFlat(True)
         border = design.bar_color("CUSTOM_BORDER")
         # One border in one state, so a stylesheet can draw it.

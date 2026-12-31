@@ -59,6 +59,7 @@ class CropBar(BarChrome):
         self.aspectPicked.emit(aspect)
 
     def show_aspect(self, aspect: float | None) -> None:
+        self.aspect = aspect
         for shape, button in self.shape_buttons.items():
             _dress(button, _PICKED if shape == aspect else _QUIET)
 

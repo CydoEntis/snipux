@@ -294,7 +294,9 @@ class TestCamera:
     def test_lists_every_camera_there_is(self, page, monkeypatch):
         plug_in(monkeypatch, FRONT, USB)
 
-        dropdown = page().camera.camera
+        group = page().camera
+        group.look()
+        dropdown = group.camera
 
         values = [dropdown.itemData(i) for i in range(dropdown.count())]
         assert values == ["", FRONT.id, USB.id]
@@ -305,7 +307,11 @@ class TestCamera:
         plug_in(monkeypatch, FRONT)
         setup_desktop.save_recording_camera(USB.id, tmp_path)
 
-        dropdown = page().camera.camera
+        group = page().camera
+        dropdown = group.camera
+        assert dropdown.value() == USB.id
+
+        group.look()
 
         assert dropdown.value() == USB.id
         assert dropdown.currentText() == "Not connected"
@@ -313,6 +319,7 @@ class TestCamera:
     def test_what_is_chosen_here_is_saved(self, page, tmp_path, monkeypatch):
         plug_in(monkeypatch, FRONT)
         group = page().camera
+        group.look()
 
         group.camera.setCurrentIndex(1)
         group.camera.activated.emit(1)

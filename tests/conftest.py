@@ -74,6 +74,10 @@ if sys.platform == "win32":
 # popups on the desktop even offscreen. Nowhere to connect to is what stops it.
 os.environ["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/nonexistent/snipux-tests"
 
+# Settings anywhere but in a temporary folder are an error from here on: see
+# `config.store`.
+os.environ["SNIPUX_THROWAWAY"] = "1"
+
 # Snipux Pro as it ships, whatever this shell has turned on: a test of the
 # locked side sets it for itself (tests/pro_support.py).
 os.environ.pop("SNIPUX_PRO_ENFORCE", None)
@@ -95,6 +99,8 @@ from snipux.marks import session_styles
 from snipux.review.toolrail import editor_styles
 from snipux import platform as snipux_platform
 from snipux.platform import Platform, linux, packages, tesseract_ocr
+from snipux.webui.studio import studio
+from snipux.winchrome import asking
 
 
 @pytest.fixture(autouse=True, scope="session")
@@ -885,3 +891,40 @@ def pytest_sessionfinish(session, exitstatus):
 
     if QGuiApplication.instance() is not None:
         QGuiApplication.clipboard().clear()
+
+
+@pytest.fixture(autouse=True)
+def everything_is_drawn_by_qt():
+    """No test starts Chromium by opening a window or putting up a bar: the
+    widgets under the page are what is tested. Those of the page itself run in
+    a process of their own.
+
+    Its own patch, as the one below."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("SNIPUX_UI", "qt")
+        patch.setattr(studio.Studio, "is_hopeless", True)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def questions_are_qts_own():
+    """A test answers a question by patching QMessageBox. Drawn by the page,
+    it would wait for a click that never comes.
+
+    Its own patch: with `monkeypatch`, every test's patches would outlive the
+    fixtures of its file."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(asking.webui, "is_available", lambda: False)
+        yield
+
+
+@pytest.fixture(autouse=True)
+def the_place_offered_for_an_export_is_taken():
+    """The system's window would wait for an answer that never comes.
+
+    Its own patch, as the one above."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(
+            "snipux.player.exporting.ask_where", lambda _window, suggested, _formats: suggested
+        )
+        yield

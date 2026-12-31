@@ -198,6 +198,9 @@ class Toast(BarChrome):
         self._text_label.setStyleSheet(f"color: {design.color('TOAST_FG').name()};")
         layout.addWidget(self._text_label)
 
+        self.icon_name = ""
+        # How many times it has said something: twice the same is twice.
+        self.said = 0
         # Single-shot, restarted (not re-created) by every show_message
         # call -- QTimer.start() on an already-running timer resets its
         # remaining time, which is exactly the spec's "restarts the timer"
@@ -209,9 +212,11 @@ class Toast(BarChrome):
 
         self.hide()
 
-    def show_message(self, icon_name: str, text: str, bounds: QRectF) -> None:
-        """Show `text` next to `icon_name`'s glyph, positioned at the
-        bottom centre of `bounds`, and (re)start the `TOAST_MS`
+    def show_message(
+        self, icon_name: str, text: str, bounds: QRectF, *, place: str = "bottom_centre"
+    ) -> None:
+        """Show `text` next to `icon_name`'s glyph, positioned at
+        `place` in `bounds` (one of `config.TOAST_PLACES`), and (re)start the `TOAST_MS`
         auto-dismiss timer.
 
         Updates this same widget's content rather than creating a new one
@@ -232,10 +237,17 @@ class Toast(BarChrome):
         )
         self._icon_label.setPixmap(pixmap)
         self._text_label.setText(text)
+        self.icon_name = icon_name
+        self.said += 1
 
         size = self.sizeHint()
-        left = bounds.left() + (bounds.width() - size.width()) / 2
+        edge, side = place.split("_")
+        spare = bounds.width() - size.width()
+        margin = min(metric.TOAST_BOTTOM, spare / 2)
+        left = bounds.left() + {"left": margin, "right": spare - margin}.get(side, spare / 2)
         top = bounds.bottom() - metric.TOAST_BOTTOM - size.height()
+        if edge == "top":
+            top = bounds.top() + metric.TOAST_BOTTOM
         self.setGeometry(round(left), round(top), size.width(), size.height())
 
         self.show()

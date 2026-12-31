@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QFileDialog, QLabel, QMessageBox, QScrollArea, QVB
 
 from ..design import tokens
 from ..i18n import ntr, tr
-from ..winchrome import AccentButton, SecondaryButton, WinWindow, ui_font
+from ..winchrome import AccentButton, SecondaryButton, WinWindow, asking, ui_font
 from . import document
 from .fields import line_field
 from .steprow import StepRow
@@ -122,7 +122,7 @@ class GuideWindow(WinWindow):
         try:
             document.write(self.guide, path)
         except OSError as problem:
-            QMessageBox.warning(
+            asking.warning(
                 self, "Snipux", tr("Could not save the guide: {problem}", problem=problem)
             )
             return False
@@ -146,7 +146,7 @@ class GuideWindow(WinWindow):
         if self._is_saved or not self.guide.steps:
             return True
         button = QMessageBox.StandardButton
-        answer = QMessageBox.question(
+        answer = asking.question(
             self, "Snipux", tr("Save this guide before closing it?"),
             button.Save | button.Discard | button.Cancel, button.Save,
         )

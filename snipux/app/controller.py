@@ -227,6 +227,8 @@ class AppController:
         self.saves.changed.connect(self.saves_menu.rebuild)
         self.saves_menu.rebuilt.connect(self.editors.refresh_recent)
         self.editors.exported.connect(self._on_exported)
+        self.editors.settingsWanted.connect(self.open_editor_settings)
+        self.editors.settingSaved.connect(self._on_settings_saved)
         self.menu.qt.aboutToShow.connect(self.saves_menu.rebuild)
         # A copy can come from the overlay, a review window or a pin, none
         # of which go through this controller, so output tells us
@@ -303,6 +305,9 @@ class AppController:
 
     def open_settings(self) -> None:
         self.settings.open()
+
+    def open_editor_settings(self) -> None:
+        self.settings.open(page="editing")
 
     def show_tour(self) -> None:
         self.tour.open()
@@ -411,6 +416,8 @@ class AppController:
         """Settings wrote `name`; None is anything at all."""
         if name in (None, "accent"):
             apply_accent()
+            self.tray.follow_accent()
+        self.editors.follow_settings()
         if name in (None, "tray_toggles"):
             self.tray.apply_settings()
             self.saves_menu.rebuild()

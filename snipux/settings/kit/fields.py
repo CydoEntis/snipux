@@ -52,10 +52,15 @@ class Dropdown(KeyboardFocus, QComboBox):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAccessibleName(name)
+        self.offer(options, value)
+        self.activated.connect(lambda _index: self.changed.emit(self.value()))
+
+    def offer(self, options: Sequence[tuple], value) -> None:
+        """These instead of what there was. Nothing has been `changed`."""
+        self.clear()
         for option, text in options:
             self.addItem(text, option)
         self.set_value(value)
-        self.activated.connect(lambda _index: self.changed.emit(self.value()))
 
     def value(self):
         return self.currentData()

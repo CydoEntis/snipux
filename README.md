@@ -783,4 +783,8 @@ From 1.17.0 on, Snipux is under the
 - **Every version becomes MIT two years after it comes out.**
 - **Versions up to and including 1.16.0 stay MIT**, as they were released.
 
+- **The interface is the exception.** `snipux/webui/page/index.html` is built
+  with Entis, which has its own terms: see
+  [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
 The licence text is the authority; this summary is only a guide.

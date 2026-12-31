@@ -236,7 +236,7 @@ class TestGnomeRecordShortcut:
     def test_removing_one_that_was_never_set_says_so(self, store):
         message = setup_desktop.unbind_gnome_shortcut(action=setup_desktop.RECORD)
 
-        assert message == "The Snipux record shortcut was not set -- nothing to remove."
+        assert message == "The Snipux record shortcut was not set — nothing to remove."
         assert not any(call[1] == "set" for call in store.calls)
 
     def test_off_removes_the_slot(self, store):

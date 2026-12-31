@@ -28,7 +28,6 @@ from player_support import (
 from snipux import output
 from snipux.design import tokens
 from snipux.marks import MarkStore
-from snipux.player import exporting as exporting_module
 from snipux.player.canvas import VideoCanvas
 from snipux.annotate import RowButton
 from snipux.annotate.crop import Crop, CropBar, CropMode
@@ -405,7 +404,7 @@ class TestAnEditReachesAFile:
         # What the footer falls back to once the short-lived message goes.
         window._sync_chrome()
 
-        assert window.status.label.text() == "Saved to clip (trimmed).mp4"
+        assert window.status.label.text() == "Exported to clip (trimmed).mp4"
         assert "clip (trimmed).mp4" in window.status.path_label.toolTip()
 
         # A further edit is a different clip, and that file is not it.
@@ -463,7 +462,7 @@ class TestAnEditReachesAFile:
     def test_a_gif_is_written_as_a_gif(self, windows, tmp_path, exporting):
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
-        window.menus.choose_format("gif")
+        window.exporting.format = "gif"
 
         window.exporting.run()
 
@@ -475,7 +474,7 @@ class TestAnEditReachesAFile:
     ):
         source = _recording(tmp_path, "clip.mp4")
         window = windows(source)
-        window.menus.choose_format("webm")
+        window.exporting.format = "webm"
 
         window.exporting.run()
 
@@ -487,7 +486,7 @@ class TestAnEditReachesAFile:
     ):
         _system_ffmpeg_is(monkeypatch, None)
         window = windows(_recording(tmp_path, "clip.mp4"))
-        window.menus.choose_format("webm")
+        window.exporting.format = "webm"
 
         window.exporting.run()
 
@@ -503,7 +502,7 @@ class TestAnEditReachesAFile:
         source = _recording(tmp_path, "clip.mp4")
         window = windows(source)
 
-        window.exporting.run()
+        window.exporting.run(ask=False)
 
         assert _FakeExporter.made == []
         assert list(tmp_path.iterdir()) == [source]
@@ -603,27 +602,15 @@ class TestAnEditReachesAFile:
     def test_without_ffmpeg_a_gif_is_written_by_snipux_itself(
         self, windows, tmp_path, exporting, monkeypatch
     ):
-        made = []
-
-        class _Gif(_FakeExporter):
-            def __init__(
-                self, source, destination, state, *, marks, crop, views, parent=None
-            ):
-                super().__init__(
-                    source, destination, state, "gif",
-                    muted=True, binary="", fps=15, marks=marks, parent=parent,
-                )
-                made.append(destination.suffix)
-
         _system_ffmpeg_is(monkeypatch, None)
-        monkeypatch.setattr(exporting_module, "GifExporter", _Gif)
         window = windows(_recording(tmp_path, "clip.mp4"))
         _trim(window)
         window.exporting.format = "gif"
 
         window.exporting.run()
 
-        assert made == [".gif"]
+        (made,) = _FakeExporter.made
+        assert (made.format_id, made.destination.suffix) == ("gif", ".gif")
 
     def test_closing_over_an_unexported_trim_asks_first(
         self, windows, tmp_path, exporting

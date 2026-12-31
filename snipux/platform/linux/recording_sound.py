@@ -32,7 +32,7 @@ class RecordingSound:
         capabilities = ffmpeg.probe()
         if capabilities is None:
             return packages.with_ffmpeg_command(tr(
-                "Recording sound on Linux needs ffmpeg installed -- GNOME's "
+                "Recording sound on Linux needs ffmpeg installed — GNOME's "
                 "screen recorder has no audio of its own."
             ))
         if capabilities.records_sound:

@@ -113,7 +113,7 @@ class RailStyling:
 
     def choose_custom(self) -> None:
         current = self.popover.state.colour or spec.DEFAULT_COLOUR
-        chosen = QColorDialog.getColor(QColor(current), self._canvas, tr("Custom colour"))
+        chosen = QColorDialog.getColor(QColor(current), self._canvas, tr("Custom color"))
         # An invalid colour is what Cancel returns.
         if chosen.isValid():
             self.pick_colour(chosen.name())

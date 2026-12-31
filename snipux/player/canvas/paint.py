@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtCore import QPointF, QRectF, QSize, QSizeF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPen
 
 from ... import design
 from ...annotate.colours import rgba
@@ -15,6 +15,13 @@ _C = tokens.PlayerColor
 
 def no_picture(painter: QPainter, rect: QRectF) -> None:
     painter.fillRect(rect, QColor("#101216"))
+
+
+def fitted(painter: QPainter, room: QRectF, picture: QImage) -> None:
+    size = QSizeF(picture.size()).scaled(room.size(), Qt.AspectRatioMode.KeepAspectRatio)
+    place = QRectF(QPointF(), size)
+    place.moveCenter(room.center())
+    painter.drawImage(place, picture)
 
 
 def close_ups(painter: QPainter, rects: list[QRectF]) -> None:

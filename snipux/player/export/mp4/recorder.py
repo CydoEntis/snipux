@@ -21,6 +21,10 @@ from ....i18n import tr
 
 # How long the recorder is given to close an exported file.
 FINISH_TIMEOUT_S = 30.0
+# What Settings says, where that is not the recorder's own middle.
+_QUALITIES = {
+    "best": QMediaRecorder.Quality.VeryHighQuality, "small": QMediaRecorder.Quality.LowQuality,
+}
 
 
 class Mp4Recorder(QObject):
@@ -34,9 +38,10 @@ class Mp4Recorder(QObject):
     closed = Signal()
     failed = Signal(str)
 
-    def __init__(self, part: Path, parent: QObject | None = None):
+    def __init__(self, part: Path, parent: QObject | None = None, *, quality: str = "balanced"):
         super().__init__(parent)
         self._part = part
+        self._quality = quality
         # Where the recorder actually wrote.
         self.written = part
         self.recorder: QMediaRecorder | None = None
@@ -62,6 +67,8 @@ class Mp4Recorder(QObject):
         media_format = QMediaFormat(QMediaFormat.FileFormat.MPEG4)
         media_format.setVideoCodec(QMediaFormat.VideoCodec.H264)
         self.recorder.setMediaFormat(media_format)
+        if self._quality in _QUALITIES:
+            self.recorder.setQuality(_QUALITIES[self._quality])
         self.recorder.setOutputLocation(QUrl.fromLocalFile(str(self._part)))
         self._session.setRecorder(self.recorder)
         # `errorOccurred` and `recorderStateChanged` could not be connected

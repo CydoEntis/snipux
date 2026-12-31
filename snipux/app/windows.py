@@ -11,6 +11,9 @@ from PySide6.QtWidgets import QWidget
 
 from snipux import platform
 
+# By when a window is seen, whatever is in it.
+_EMPTY_FOR_MS = 1500
+
 
 def release_closed() -> None:
     """Free a closed pin, review window or player now, not whenever the
@@ -48,8 +51,27 @@ def forget_when_closed(window: QWidget, forget: Callable[[QWidget], None]) -> No
 
 
 def present(window: QWidget) -> None:
-    """Show `window` in front, with the keyboard."""
+    """Show `window` in front, with the keyboard, and with something in it."""
+    _wait_until_drawn(window)
     window.show()
     window.raise_()
     window.activateWindow()
     platform.current.take_keyboard_focus(window)
+
+
+def _wait_until_drawn(window: QWidget) -> None:
+    """A page draws nothing for a window that is not up, and an empty frame
+    that fills later flashes: until then it is up and cannot be seen."""
+    skin = getattr(window, "entis", None)
+    if skin is None or skin.is_seen or window.isVisible():
+        return
+    window.setWindowOpacity(0)
+
+    def show() -> None:
+        window.setWindowOpacity(1)
+
+    skin.drawn.connect(show)
+    # The window's own timer: it may be closed by then.
+    patience = QTimer(window, singleShot=True, interval=_EMPTY_FOR_MS)
+    patience.timeout.connect(show)
+    patience.start()

@@ -8,7 +8,7 @@ from collections.abc import Callable
 from PySide6.QtCore import QObject, QRect, Signal
 from PySide6.QtWidgets import QWidget
 
-from .. import platform
+from .. import platform, setup_desktop
 from ..design import tokens
 from ..flowbars import FlowMenu, MenuReopenGuard
 from .closeups.adding import AddingCloseUps
@@ -21,8 +21,6 @@ from ..pro import badge_text
 
 class PlayerMenus(QObject):
     """One open at a time."""
-
-    formatChosen = Signal()
 
     def __init__(
         self,
@@ -45,6 +43,8 @@ class PlayerMenus(QObject):
         # actually over, so clicking Export while another is open still swaps
         # them in a single press. See MenuReopenGuard.
         self._guard = MenuReopenGuard()
+        exporting.busyChanged.connect(export_button.show_busy)
+        exporting.folderWanted.connect(show_in_folder)
 
     def is_open(self) -> bool:
         return self.menu is not None
@@ -122,18 +122,23 @@ class PlayerMenus(QObject):
             megabytes = estimate_size_mb(fid, self._edit.trim.length)
             size = "" if reason or not megabytes else tr("{size} MB", size=megabytes)
             rows.append((fid, label, "", size, reason))
-        return [*rows, ("folder", tr("Show in Folder"), "", "", "")]
+        return [*rows, self._other_way(), ("folder", tr("Show in Folder"), "", "", "")]
+
+    def _other_way(self) -> tuple[str, str, str, str, str]:
+        """What the button does not do: ask where to, or not ask."""
+        if not setup_desktop.load_ask_where_to_export():
+            return ("ask", tr("Export to…"), tr("Pick a name and a folder"), "", "")
+        folder = self._edit.destination(self._exporting.format).parent
+        note = tr("Into {folder}", folder=folder.name or str(folder))
+        return ("quiet", tr("Export without asking"), note, "", "")
 
     def _export_picked(self, what: str) -> None:
         if what == "folder":
             self._show_in_folder()
+        elif what in ("ask", "quiet"):
+            self._exporting.run(ask=what == "ask")
         else:
             self._exporting.export_as(what)
-
-    def choose_format(self, format_id: str) -> None:
-        """What the Export button writes from now on."""
-        self._exporting.format = format_id
-        self.formatChosen.emit()
 
 
 def _mp4_label() -> str:

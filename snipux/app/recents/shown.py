@@ -12,6 +12,7 @@ from snipux.app.recents.actions import Done, EntryActions
 from snipux.app.recents.copies import RecentCopies
 from snipux.app.recents.saves import RecentSaves
 from snipux.app.tray.icon import TrayIcon
+from snipux.webui import dress
 
 
 class ShownRecents:
@@ -54,13 +55,14 @@ class ShownRecents:
         overlay.undo_asked.connect(self._on_undo)
         overlay.destroyed.connect(self._forget)
         self.overlay = overlay
+        dress(overlay, "recents", window_has_the_keys=True)
         overlay.show_over_active_screen(self._tray.qt.geometry())
         self._select_last_used()
 
     def toggle(self) -> None:
         """What its shortcut means: put it up, or away if it is up."""
         if self.overlay is not None and self.overlay.isVisible():
-            self.close()
+            self.overlay.roll_up()
         else:
             self.open()
 

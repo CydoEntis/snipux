@@ -18,7 +18,11 @@ class EntryBlock(QWidget):
     file."""
 
     add_requested = Signal(str)
-    remove_requested = Signal(str)
+    many_added = Signal(list)
+    many_removed = Signal(list)
+    # A file of them to add, and one to keep them in.
+    file_wanted = Signal()
+    file_asked = Signal()
 
     def __init__(self, kind: Kind):
         super().__init__()
@@ -80,10 +84,13 @@ class EntryBlock(QWidget):
         self.tags = []
         for entry in self.entries:
             tag = kit.Tag(entry, removable=True, mono=self.kind.mono)
-            tag.removed.connect(self.remove_requested)
+            tag.removed.connect(self._on_removed)
             self.tags.append(tag)
             self.flow.add(tag)
         self.flow.setVisible(bool(self.entries))
+
+    def _on_removed(self, entry: str) -> None:
+        self.many_removed.emit([entry])
 
     def check_draft(self) -> None:
         draft = self.field.text()

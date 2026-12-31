@@ -15,7 +15,7 @@ from snipux.i18n import tr
 
 def gone(path: Path) -> str:
     """What to say of a file that was there when it was listed."""
-    return tr("{name} is gone -- it was moved, renamed or deleted.", name=path.name)
+    return tr("{name} is gone — it was moved, renamed or deleted.", name=path.name)
 
 
 class RecentSaves(QObject):

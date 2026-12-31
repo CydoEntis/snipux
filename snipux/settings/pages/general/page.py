@@ -28,7 +28,7 @@ class GeneralPage(Page):
         tr("Updates: stable or nightly"),
         tr("Count me as a user"),
         tr("Recents: clothesline, stack or grid"),
-        tr("Accent colour"),
+        tr("Accent color"),
         tr("Language"),
     )
 
@@ -54,8 +54,8 @@ class GeneralPage(Page):
         )
         self.bind(self.check_updates, "check_updates")
         return kit.Card(
-            self.confirmations, self.card_corner, self.check_updates, channel_row(self),
-            self._count_usage_row(),
+            self.confirmations, self.card_corner, self.check_updates,
+            channel_row(self), self._count_usage_row(),
         )
 
     def _count_usage_row(self) -> kit.ToggleRow:
@@ -81,9 +81,9 @@ class GeneralPage(Page):
 
     def _accent_row(self) -> kit.SettingRow:
         chosen = setup_desktop.load_accent(self.config_dir)
-        self.accent = kit.Swatches(tokens.ACCENTS, chosen, tr("Accent colour"))
+        self.accent = kit.Swatches(tokens.ACCENTS, chosen, tr("Accent color"))
         self.bind(self.accent, "accent")
-        row = kit.SettingRow(tr("Accent colour"), _accent_note(chosen), self.accent)
+        row = kit.SettingRow(tr("Accent color"), _accent_note(chosen), self.accent)
         self.accent.changed.connect(lambda name: row.set_description(_accent_note(name)))
         self.accent_row = row
         return row

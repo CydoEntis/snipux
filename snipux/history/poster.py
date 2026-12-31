@@ -1,4 +1,4 @@
-"""A recording's first frame, for it to be recognised by."""
+"""A frame of a recording, for it to be recognised by."""
 
 from __future__ import annotations
 
@@ -6,7 +6,11 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QSize, QTimer, QUrl, Signal
 
-from .thumbnails import remember_thumbnail, saved_thumbnail
+from .thumbnails import is_blank, remember_thumbnail, saved_thumbnail
+
+
+# Where to look when the first frame is black, as a part of the recording.
+_FURTHER_ON = 0.3
 
 
 class Posters(QObject):
@@ -27,6 +31,7 @@ class Posters(QObject):
         self._waiting: list[Path] = []
         self._tried: set[Path] = set()
         self._path: Path | None = None
+        self._looked_further = False
         self._player = None
 
     def make(self, paths: list[Path]) -> None:
@@ -48,6 +53,7 @@ class Posters(QObject):
             self.stop()
             return
         self._path = self._waiting.pop(0)
+        self._looked_further = False
         if self._player is None:
             self._player = self._build_player()
         self._player.setSource(QUrl.fromLocalFile(str(self._path)))
@@ -79,6 +85,11 @@ class Posters(QObject):
         if self._path is None or not frame.isValid():
             return
         image = frame.toImage()
+        if not self._looked_further and self._player.duration() > 0 and is_blank(image):
+            self._looked_further = True
+            further = int(self._player.duration() * _FURTHER_ON)
+            QTimer.singleShot(0, lambda: self._player.setPosition(further))
+            return
         remember_thumbnail(self._path, image)
         self.sized.emit(self._path, image.size())
         self.made.emit()

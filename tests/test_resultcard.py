@@ -1,18 +1,29 @@
 """The result cards themselves, and the stack they are shown in."""
 
+import time
+
 import pytest
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QEnterEvent, QImage, QMouseEvent
 from PySide6.QtWidgets import QApplication
 
 from snipux import platform, setup_desktop
-from snipux.resultcard import CardAction, CardContent, ResultCards, look
+from snipux.rail import motion
+from snipux.resultcard import Answer, CardAction, CardContent, ResultCards, look
 from snipux.resultcard.card import AFTER_DONE_MS, SHOWN_MS, ResultCard
-from snipux.resultcard.deck import EDGE, STACK_GAP
+from snipux.resultcard.deck import EDGE, STACK_GAP, Deck
 from snipux.resultcard.life import LEAST_MS
 from app_support import qapp  # noqa: F401
 
 _SCREEN = QRectF(0, 30, 1200, 770)
+
+
+def until(condition, seconds=5.0):
+    limit = time.monotonic() + seconds
+    while not condition():
+        assert time.monotonic() < limit
+        QApplication.processEvents()
+        time.sleep(0.005)
 
 
 @pytest.fixture
@@ -40,7 +51,7 @@ def picture():
 
 def content(**more):
     actions = (
-        CardAction("save", "Save", lambda card: card.done("Saved")),
+        CardAction("save", "Save", lambda card: card.done("Saved", "save"), done="Saved"),
         CardAction("edit", "Edit", lambda card: card.close()),
     )
     return CardContent("Copied to clipboard", picture(), actions=actions, **more)
@@ -176,7 +187,9 @@ def test_done_says_so_and_goes_sooner(slot):
 
     card.buttons[0].click()
 
-    assert card.title.text == "Saved" and card.buttons == []
+    assert card.title.text == "Saved" and card.content is None
+    assert [button.word for button in card.buttons] == ["Saved", "Edit"]
+    assert not card.buttons[1].isEnabled()
     assert card.life.timer.interval() == AFTER_DONE_MS
 
 
@@ -186,7 +199,58 @@ def test_the_thumbnail_opens_it_and_the_card_goes(slot):
 
     card.thumbnail.click()
 
-    assert opened == [True] and slot.card is None
+    assert opened == [True] and card.buttons[1].answer is Answer.BUSY
+    until(lambda: slot.card is None)
+
+
+def test_an_answer_keeps_the_button_and_its_size(slot):
+    pressed = []
+    copy = CardAction("copy", "Copy", pressed.append, done="Copied to it")
+    card = slot.show(CardContent("Saved", actions=(copy,)))
+    button = card.buttons[0]
+    wide = button.width()
+
+    button.click()
+    card.answer("copy", Answer.DONE)
+    button.click()
+
+    assert card.buttons == [button] and button.width() == wide
+    assert button.accessibleName() == "Copied to it" and pressed == [card]
+    assert card.life.timer.interval() == AFTER_DONE_MS
+
+
+def test_one_that_did_not_work_can_be_pressed_again(slot):
+    pressed = []
+    save = CardAction("save", "Save", pressed.append, answer=Answer.FAILED)
+    card = slot.show(CardContent("Could not save", actions=(save,), failed=True))
+
+    card.buttons[0].click()
+
+    assert card.failed and pressed == [card]
+
+
+def test_the_others_move_up_when_one_goes(slot, monkeypatch):
+    monkeypatch.setattr(motion, "ENABLED", True)
+    first, second = slot.show(content()), slot.show(content())
+    until(lambda: first.y() != second.y())
+    before, to = first.y(), second.y()
+
+    second.close()
+
+    assert first.y() == before
+    assert slot.deck.windowHandle().mask().contains(first.rect().center() + QPoint(EDGE, to))
+    until(lambda: first.y() == to)
+
+
+@pytest.mark.parametrize(
+    "corner, dx, dy",
+    [("top_right", 1, 0), ("bottom_left", -1, 0), ("top_center", 0, -1), ("bottom_center", 0, 1)],
+)
+def test_it_comes_and_goes_by_the_edge_it_sits_at(qapp, corner, dx, dy):
+    deck = Deck(corner)
+
+    for move in (deck.entrance(), deck.exit()):
+        assert (move.dx, move.dy) == (dx * EDGE, dy * EDGE)
 
 
 def test_pulling_the_thumbnail_drags_it_and_does_not_open_it(slot):

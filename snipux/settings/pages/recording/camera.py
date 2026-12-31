@@ -15,7 +15,8 @@ from ... import kit
 class CameraGroup:
     def __init__(self, page):
         chosen = setup_desktop.load_recording_camera(page.config_dir)
-        self.camera = kit.Dropdown(_cameras(chosen), chosen, tr("Camera in recordings"))
+        self._has_looked = False
+        self.camera = kit.Dropdown([("", tr("Off")), *([(chosen, "…")] if chosen else [])], chosen, tr("Camera in recordings"))
         self.size = kit.Segmented(
             [("auto", tr("Auto"))]
             + [(size, label) for size, label, _diameter in tokens.CAMERA_BUBBLE_SIZES],
@@ -37,12 +38,21 @@ class CameraGroup:
         page.bind(self.shape, "camera_bubble_shape")
         page.bind(self.mirror, "camera_mirror")
         self.camera_row = kit.SettingRow(tr("Camera in recordings"), _note(), self.camera)
-        page.section(tr("Camera"), kit.Card(
+        page.section(tr("Webcam"), kit.Card(
             self.camera_row,
             kit.SettingRow(tr("Camera size"), "", self.size),
             kit.SettingRow(tr("Camera shape"), "", self.shape),
             self.mirror,
         ))
+
+    def look(self) -> None:
+        """Which cameras there are. Not until the page is opened: the first
+        time anything asks takes more than a second."""
+        if self._has_looked:
+            return
+        self._has_looked = True
+        chosen = self.camera.value()
+        self.camera.offer(_cameras(chosen, camera.available_cameras()), chosen)
 
 
 def _note() -> str:
@@ -54,10 +64,9 @@ def _note() -> str:
     )
 
 
-def _cameras(chosen: str) -> list[tuple[str, str]]:
+def _cameras(chosen: str, found: list[camera.Camera]) -> list[tuple[str, str]]:
     """Off, and every camera there is. One that was chosen and is not
     plugged in now is still listed, so the page does not say "Off"."""
-    found = camera.available_cameras()
     options = [("", tr("Off"))] + [(each.id, each.name) for each in found]
     if chosen and all(each.id != chosen for each in found):
         options.append((chosen, tr("Not connected")))

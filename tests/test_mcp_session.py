@@ -127,6 +127,8 @@ def _environment(tmp_path) -> dict:
         "XDG_CONFIG_HOME": str(home / ".config"),
         "XDG_DATA_HOME": str(home / ".local" / "share"),
         "PYTHONPATH": str(ROOT),
+        # Where it ended, should it not end well.
+        "PYTHONFAULTHANDLER": "1",
     }
 
 

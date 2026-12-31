@@ -60,14 +60,14 @@ class ColourPicker(QWidget):
         line.setContentsMargins(0, 0, 0, 0)
         line.setSpacing(6)
         self.dropper = parts.DrawerButton(
-            Choice("eyedrop", tr("Pick a colour from the screen"), "eyedropper"), parent=row
+            Choice("eyedrop", tr("Pick a color from the screen"), "eyedropper"), parent=row
         )
         self.dropper.ground = QColor(255, 255, 255, 20)
         self.dropper.clicked.connect(self.eyedropRequested)
         self.hex = _HexField(row)
         self.hex.setMaxLength(6)
         self.hex.setFixedHeight(parts.ROW_H)
-        self.hex.setAccessibleName(tr("Hex colour"))
+        self.hex.setAccessibleName(tr("Hex color"))
         self.hex.setFont(style.font(13, 400, mono=True))
         self.hex.setStyleSheet(
             f"QLineEdit {{ border: none; border-radius: 7px; padding: 0 8px 0 18px;"
@@ -232,7 +232,7 @@ class _HexField(QLineEdit):
 
 class _RecentDot(parts.DrawerButton):
     def __init__(self, colour: str, parent, on_pick):
-        super().__init__(Choice(colour, tr("Recent colour {colour}", colour=colour)),
+        super().__init__(Choice(colour, tr("Recent color {colour}", colour=colour)),
                          _DOT, _DOT, parent)
         self.colour = QColor(colour)
         self.clicked.connect(lambda: on_pick(colour))

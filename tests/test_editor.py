@@ -399,16 +399,6 @@ class TestTheFileList:
         # And in Recent once it is closed.
         assert history.saved_thumbnail(clip) is not None
 
-    def test_hiding_it_is_remembered(self, window, saved):
-        assert not window.sidebar.isHidden()
-
-        window.sidebar_button.click()
-
-        assert window.sidebar.isHidden()
-        again = EditorWindow(recent=lambda: list(saved))
-        assert again.sidebar.isHidden()
-        again.close()
-
     def test_a_save_as_renames_its_tile(self, window, tmp_path):
         window.add(ReviewWindow(make_image()))
         page = window.pages[0]
@@ -458,11 +448,9 @@ class TestKeys:
 
 
 class TestHowItLooks:
-    @pytest.mark.parametrize("shown", [True, False])
-    def test_a_page_fits_the_smallest_window(self, window, tmp_path, shown):
+    def test_a_page_fits_the_smallest_window(self, window, tmp_path):
         window.open_path(make_shot(tmp_path, "a rather long name for a screenshot " * 4 + ".png"))
         window.open_path(make_clip(tmp_path, "a rather long name for a recording " * 4 + ".mp4"))
-        window._set_sidebar_open(shown)
         window.resize(window.minimumSize())
         window.show()
         QApplication.processEvents()
@@ -519,14 +507,13 @@ class TestFilteringAndViews:
 
         assert not shot.isHidden() and len(window.sidebar.recent_tiles) == 2
 
-    def test_the_grid_is_wider_and_remembered(self, window, saved, tmp_path):
+    def test_the_grid_is_remembered_and_moves_nothing(self, window, saved, tmp_path):
         window.open_path(make_shot(tmp_path))
-        narrow = window.sidebar.width()
+        before = window.sidebar.width()
 
         window.sidebar.header.views["grid"].click()
 
-        assert window.sidebar.width() > narrow
-        assert window.minimumWidth() > narrow + 700
+        assert window.sidebar.width() == before
         again = EditorWindow(recent=lambda: list(saved))
         assert again.sidebar.view == "grid"
         again.close()

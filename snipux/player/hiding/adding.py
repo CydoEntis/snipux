@@ -56,13 +56,15 @@ class HidingSensitive(QObject):
         return self._scan is not None
 
     def unavailable_reason(self) -> str:
-        """Why nothing can be checked here, or "" where it can."""
-        return _unavailable_reason()
+        """Why nothing can be checked here, or "" where it can: as it was
+        when the recording was opened. To find out searches the disk, 45 ms
+        of it on Windows, and this is asked whenever the window is drawn."""
+        return self._reason
 
     def offer(self) -> None:
         """Greyed, saying why, where no text can be read here. Asked again
         for each recording: installing tesseract needs no restart."""
-        reason = _unavailable_reason()
+        self._reason = reason = _unavailable_reason()
         self._button.set_muted_look(bool(reason))
         self._button.setToolTip(reason or _TIP)
 
@@ -76,7 +78,8 @@ class HidingSensitive(QObject):
     def start(self) -> None:
         if not gate.allow("hide_sensitive_recordings", self._button):
             return
-        reason = _unavailable_reason()
+        self.offer()
+        reason = self._reason
         if reason:
             self._status.report(
                 tr("Can't check for sensitive text: {reason}", reason=reason), ok=False
@@ -114,7 +117,10 @@ class HidingSensitive(QObject):
 
     def _say_progress(self, fraction: float) -> None:
         percent = int(fraction * 100)
-        self._status.say(tr("Checking for sensitive text… {percent}%", percent=percent), ok=True)
+        self._status.say(
+            tr("Checking for sensitive text… {percent}%", percent=percent), ok=True,
+            progress=percent,
+        )
 
     def _fail(self, why: str) -> None:
         self._drop_scan()

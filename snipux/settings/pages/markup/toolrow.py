@@ -110,7 +110,7 @@ class ToolRow(QWidget):
 
     def _colour(self) -> ColourDropdown:
         dropdown = ColourDropdown(
-            None, tr("{tool} colour", tool=tokens.TOOL_NAMES[self.tool])
+            None, tr("{tool} color", tool=tokens.TOOL_NAMES[self.tool])
         )
         dropdown.setFixedWidth(_COLUMN_W[1])
         dropdown.picked.connect(lambda value: self.changed.emit("color", value))

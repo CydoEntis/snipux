@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QUrl, Signal
+from PySide6.QtCore import QObject, QSize, QUrl, Signal
 from PySide6.QtGui import QImage
 from PySide6.QtMultimedia import QMediaMetaData, QMediaPlayer, QVideoSink
 
@@ -41,6 +41,10 @@ class FrameSource(QObject):
     # From faster than most things decode, down to what is worth the pauses.
     PLAY_RATE = 16.0
     SLOWEST_RATE = 2.0
+    # And for how large a picture the fastest still is. What is on its way
+    # when the player is paused all arrives: at 16 times, 200 frames of a
+    # 2560x1440 recording, which is 3 GB.
+    _FASTEST_FOR = 500_000
 
     def __init__(
         self,
@@ -141,6 +145,11 @@ class FrameSource(QObject):
         rate = self.player.metaData().value(QMediaMetaData.Key.VideoFrameRate)
         if isinstance(rate, (int, float)) and rate > 0:
             self.fps = float(rate)
+        size = self.player.metaData().value(QMediaMetaData.Key.Resolution)
+        if isinstance(size, QSize) and not size.isEmpty():
+            pixels = size.width() * size.height()
+            fastest = self.PLAY_RATE * self._FASTEST_FOR / pixels
+            self._rate = max(self.SLOWEST_RATE, min(self.PLAY_RATE, fastest))
 
     def _end(self) -> None:
         self.ended = True

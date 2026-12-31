@@ -72,7 +72,7 @@ def available(version: str) -> Stage:
         ),
         Offer.UPDATE,
         notice=tr(
-            "Snipux {version} is available -- pick Update in the tray "
+            "Snipux {version} is available — pick Update in the tray "
             "menu to install it.",
             version=updates.shown(version),
         ),

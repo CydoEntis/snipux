@@ -10,6 +10,7 @@ from ....i18n import tr
 from ....lessons import Lesson, model
 from ....lessons.topics import LESSONS
 from ....lessons.window import LessonWindow
+from ....webui import dress
 from ... import kit
 from ...page import Page
 from .keys import bound_keys
@@ -77,7 +78,7 @@ class HelpPage(Page):
         return kit.SettingRow(name, note, button)
 
     def _lesson_row(self, lesson: Lesson) -> kit.SettingRow:
-        button = kit.Button(tr("Show me"))
+        button = kit.Button(tr("Show me"), icon="play")
         button.setAccessibleName(lesson.title)
         button.clicked.connect(lambda _on=False, chosen=lesson: self.open_lesson(chosen))
         self.lesson_buttons[lesson.identifier] = button
@@ -88,6 +89,7 @@ class HelpPage(Page):
         if self.lesson_window is not None:
             self.lesson_window.close()
         self.lesson_window = LessonWindow(lesson, lesson.steps(bound_keys(self.config_dir)))
+        dress(self.lesson_window, "walk", window_has_the_keys=True)
         self.lesson_window.tried.connect(self._tried)
         self.lesson_window.show()
         self.lesson_window.raise_()

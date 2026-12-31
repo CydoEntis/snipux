@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from PySide6.QtCore import QSize
 
+from .. import setup_desktop
+from ..annotate import FooterStatus
 from .edit import Edit
 from .times import format_tenths
 from ..i18n import tr
@@ -29,8 +31,25 @@ def status_text(edit: Edit) -> str:
         # Stays up, rather than giving way to a bare "Saved" after a few
         # seconds: the name is the only thing that says the edit went to a
         # new file and where.
-        return tr("Saved to {name}", name=edit.last_export.name)
-    return tr("Saved")
+        return tr("Exported to {name}", name=edit.last_export.name)
+    return tr("Not changed")
+
+
+def say_where(status: FooterStatus, edit: Edit, wanted: str) -> None:
+    """What was exported, and until then the original: that it is as it was,
+    or where the one exporting as `wanted` would write goes."""
+    changed = "" if edit.saved else tr("Changes not exported yet")
+    if edit.last_export is not None:
+        status.stands(edit.last_export, word=tr("Exported to"), written=True)
+    elif edit.saved:
+        status.stands(edit.path, word=tr("Opened from"))
+    elif setup_desktop.load_ask_where_to_export():
+        status.stands(edit.path, word=tr("Original untouched in"), changed=changed)
+    else:
+        status.stands(
+            edit.destination(wanted), word=tr("Exports to"), changed=changed,
+            move=tr("Change folder…"),
+        )
 
 
 def unplayable_reason(edit: Edit, message: str) -> str:

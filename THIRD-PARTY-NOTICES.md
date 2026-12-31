@@ -5,6 +5,15 @@ Windows installer and portable exe, the AppImage and the .deb) also carry the
 libraries below, each under its own licence. A copy installed with `pip` gets
 them from PyPI instead, under the same terms.
 
+## Entis
+
+Copyright 2026 Cody (CydoEntis). All rights reserved. The interface in
+`snipux/webui/page/index.html` is built with Entis, a component library by the
+same author. Entis is **not** covered by snipux's own licence, nor by its later
+change to MIT. The built page may be used and passed on, unchanged, as part of
+snipux. Taking components out of it for something else is not allowed. Its
+source is not in this repository.
+
 ## Qt 6
 
 The Qt Company Ltd. and other contributors. Used under the

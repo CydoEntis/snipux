@@ -24,6 +24,7 @@ from . import (
     loopback,
     message_box,
     microphone_sound,
+    priority,
     stable_copy,
     updates,
     window_attributes,
@@ -383,6 +384,9 @@ class WindowsPlatform(Platform):
 
     def exclude_from_capture(self, widget) -> bool:
         return window_attributes.exclude_from_capture(widget)
+
+    def give_way(self, pid: int) -> None:
+        priority.give_way(pid)
 
     def keep_on_top(self, widget) -> None:
         window_attributes.keep_on_top(widget)

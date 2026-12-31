@@ -16,7 +16,7 @@ from snipux.app.recorder.state import RecordingState
 from snipux.i18n import tr
 
 if TYPE_CHECKING:
-    from snipux.player import FfmpegExporter, GifExporter
+    from snipux.player.export.base import Export
 
 # There is no ground-truth duration for the file being converted -- getting
 # one would mean decoding the recording first, the way the player does with a
@@ -32,7 +32,7 @@ class _GifLanding:
     """One recording on its way to being a GIF, and what is left to say
     when it is. `source` is the only copy of the recording until then."""
 
-    exporter: FfmpegExporter | GifExporter | None
+    exporter: Export | None
     source: Path
     destination: Path | None
     elapsed: str
@@ -64,7 +64,7 @@ class GifLander:
 
     def land(self, source: Path, elapsed: str, *, reason: str | None) -> None:
         """Convert through the player's own exporters rather than a second
-        ffmpeg invocation, so what one gains the other does. `GifExporter`
+        ffmpeg invocation, so what one gains the other does. `ApartExport`
         where there is no system ffmpeg, so this always has an encoder.
 
         Asynchronous, unlike every other destination: encoding even a short
@@ -138,8 +138,8 @@ class GifLander:
             self._finished.show(landed, landing.elapsed)
 
 
-def _exporter_for(source: Path, destination: Path) -> FfmpegExporter | GifExporter:
-    from snipux.player import FfmpegExporter, GifExporter, TrimState, system_ffmpeg
+def _exporter_for(source: Path, destination: Path) -> Export:
+    from snipux.player import ApartExport, FfmpegExporter, Job, TrimState, system_ffmpeg
 
     state = TrimState(duration=_DURATION_CAP_S, start=0.0, end=_DURATION_CAP_S)
     binary = system_ffmpeg()
@@ -147,4 +147,4 @@ def _exporter_for(source: Path, destination: Path) -> FfmpegExporter | GifExport
         return FfmpegExporter(
             source, destination, state, "gif", muted=True, binary=binary
         )
-    return GifExporter(source, destination, state)
+    return ApartExport(Job(source, destination, state, "gif", muted=True))

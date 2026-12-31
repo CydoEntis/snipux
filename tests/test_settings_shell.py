@@ -50,9 +50,10 @@ def _stored(window) -> dict:
 
 
 class TestPages:
-    def test_the_seven_are_in_order(self, window):
+    def test_they_are_in_order(self, window):
         assert list(window.sidebar.buttons) == [
-            "general", "shortcuts", "screenshots", "recording", "markup", "privacy", "ai", "help",
+            "general", "shortcuts", "screenshots", "recording", "editing", "markup",
+            "privacy", "ai", "help",
         ]
 
     def test_opens_on_general(self, window):
@@ -85,7 +86,7 @@ class TestSearch:
     def test_finds_a_setting_whatever_its_case(self, window):
         window.sidebar.search.setText("ACCENT")
 
-        assert [row.entry.label for row in window.results.rows] == ["Accent colour"]
+        assert [row.entry.label for row in window.results.rows] == ["Accent color"]
         assert window.results.rows[0].entry.page == "general"
         assert window.results.count.text() == "1 setting"
 
@@ -318,6 +319,7 @@ class TestWhatTheAppDoesAboutIt:
             tray=SimpleNamespace(apply_settings=lambda: asked.append("tray")),
             saves_menu=SimpleNamespace(rebuild=lambda: asked.append("menu")),
             shortcut=SimpleNamespace(bind_if_changed=lambda: asked.append("bind")),
+            editors=SimpleNamespace(follow_settings=lambda: None),
             replay=SimpleNamespace(on_settings_saved=lambda _name: None),
         )
         AppController._on_settings_saved(controller, name)

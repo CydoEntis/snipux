@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication
 
 from snipux import setup_desktop
 from snipux.settings.pages.privacy import PrivacyPage
+from snipux.settings.pages.privacy import page as privacy_page
 from snipux.settings.writer import Writer
 
 
@@ -240,3 +241,43 @@ class TestTheFile:
         page.file.open_button.click()
 
         assert page.failed == ["Could not open the file."]
+
+
+class TestManyAtOnce:
+    def test_a_pasted_list_is_added_in_one_go_without_what_cannot_be(self, build, tmp_path):
+        setup_desktop.save_hide_list(["Acme Corporation"], [], [], tmp_path)
+        page = build()
+        many = [f"Project {number:03}" for number in range(200)]
+
+        page.blocks["words"].many_added.emit(["Acme Corporation", "bob", *many, many[0]])
+
+        assert stored(tmp_path, "words") == ["Acme Corporation", *many]
+        assert page.saved == ["hide_list"]
+
+    def test_several_are_removed_together(self, build, tmp_path):
+        setup_desktop.save_hide_list(["Acme One", "Acme Two", "Acme Three"], [], [], tmp_path)
+        page = build()
+
+        page.blocks["words"].many_removed.emit(["Acme One", "Acme Three"])
+
+        assert stored(tmp_path, "words") == ["Acme Two"]
+        assert page.saved == ["hide_list"]
+
+    def test_they_are_brought_in_from_a_file_and_saved_out_again(
+        self, build, tmp_path, monkeypatch
+    ):
+        source, target = tmp_path / "in.txt", tmp_path / "out.txt"
+        source.write_text("\ufeffAcme One\r\n\r\n  Acme Two \r\nbob\r\n", encoding="utf-8")
+        monkeypatch.setattr(
+            privacy_page.QFileDialog, "getOpenFileName", lambda *args: (str(source), "")
+        )
+        monkeypatch.setattr(
+            privacy_page.QFileDialog, "getSaveFileName", lambda *args: (str(target), "")
+        )
+        page = build()
+
+        page.blocks["words"].file_wanted.emit()
+        page.blocks["words"].file_asked.emit()
+
+        assert stored(tmp_path, "words") == ["Acme One", "Acme Two"]
+        assert target.read_text(encoding="utf-8") == "Acme One\nAcme Two\n"

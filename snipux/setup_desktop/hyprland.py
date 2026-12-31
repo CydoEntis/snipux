@@ -267,7 +267,7 @@ def unbind_hyprland_shortcut(
             backups.append(backup)
     if not changed:
         return tr(
-            "The Snipux Hyprland {shortcut} was not set -- nothing to remove.",
+            "The Snipux Hyprland {shortcut} was not set — nothing to remove.",
             shortcut=action.label,
         )
     message = tr(

@@ -364,7 +364,7 @@ class TestMeasuring:
             Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
             Qt.ScrollPhase.NoScrollPhase, False,
         ))
-        assert window._said == "Lets colours differ by 4"
+        assert window._said == "Lets colors differ by 4"
 
     @pytest.mark.parametrize("at", [(120, 60), (398, 298), (1, 1)])
     def test_it_can_be_painted(self, window, at):

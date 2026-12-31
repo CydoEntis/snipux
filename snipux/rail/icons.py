@@ -103,6 +103,10 @@ PATHS = {
 _WEIGHTS = {"more": 3.0, "pause": 2.0, "play": 2.0}
 
 
+def weight_of(name: str, weight: float = 1.75) -> float:
+    return _WEIGHTS.get(name, weight)
+
+
 def paint(
     painter: QPainter, name: str, colour: QColor, rect: QRectF, *,
     weight: float = 1.75, dash: str = "", fill: float = 0.0,
@@ -114,7 +118,7 @@ def paint(
     if path is None:
         design.paint_icon(painter, name, colour, rect)
         return
-    weight = _WEIGHTS.get(name, weight)
+    weight = weight_of(name, weight)
     dashed = f' stroke-dasharray="{dash}"' if dash else ""
     svg = (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '

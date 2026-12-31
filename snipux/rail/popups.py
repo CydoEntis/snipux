@@ -63,6 +63,9 @@ class MenuHost(QObject):
         if self._button is not None:
             self._button.set_open(True, side)
         self._motion = motion.MENU_UP if side == "up" else motion.MENU_DOWN
+        # For whoever paints it to play again: a page's picture of it takes a
+        # moment, and the menu had come in before there was anything to see.
+        menu.comes_in = self._motion
         motion.appear(menu, self._motion)
         self.changed.emit()
 

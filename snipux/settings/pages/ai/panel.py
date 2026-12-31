@@ -86,6 +86,8 @@ class _StatusLine(QWidget):
     def __init__(self):
         super().__init__()
         self.dot = _Dot()
+        self.state = ""
+        self.failed = False
         self.words = kit.label("")
         self.message = kit.description("")
         self.message.hide()
@@ -106,6 +108,7 @@ class _StatusLine(QWidget):
         column.addWidget(self.message)
 
     def show_status(self, name: str, status: str, *, busy: bool) -> None:
+        self.state = status
         self.words.setText(_status_words(name, status))
         self.dot.set_colour(_status_colour(status))
         linked = status in (CONNECTED, STALE)
@@ -122,6 +125,7 @@ class _StatusLine(QWidget):
         self.disconnect_button.hide()
 
     def say(self, text: str, *, ok: bool) -> None:
+        self.failed = not ok
         self.message.setText(text)
         self.message.setStyleSheet("" if ok else f"color: {palette.WARN};")
         self.message.setVisible(bool(text))

@@ -15,6 +15,9 @@ from ..worker import start_thread
 # both the panel and the tray menu's small icons.
 _THUMB_EDGE = 640
 
+_LOOK_AT = 12
+_NEARLY_BLACK = 14
+
 VIDEO_SUFFIXES = {".mp4", ".webm", ".mkv", ".mov"}
 
 # Path -> (the file's mtime when the thumbnail was made, the thumbnail),
@@ -76,6 +79,16 @@ def remember_thumbnail(path: Path, image: QImage) -> None:
         Qt.TransformationMode.SmoothTransformation,
     )
     _cache_thumbnail(path, stamp, thumbnail)
+
+
+def is_blank(image: QImage) -> bool:
+    """Whether there is nothing to see in it: the first frame of a recording
+    is often black, or the desktop fading in."""
+    small = image.scaled(_LOOK_AT, _LOOK_AT, mode=Qt.TransformationMode.SmoothTransformation)
+    return all(
+        small.pixelColor(x, y).lightness() < _NEARLY_BLACK
+        for x in range(small.width()) for y in range(small.height())
+    )
 
 
 def _thumbnail_size(size: QSize) -> QSize:

@@ -9,6 +9,7 @@ from PySide6.QtCore import QObject, Signal
 from snipux.app.notices import Notices
 from snipux.app.updating.stages import Stage
 from snipux.app.windows import present
+from snipux.webui import let_it_draw
 
 if TYPE_CHECKING:
     from snipux.app.updating.window import UpdateWindow
@@ -34,8 +35,10 @@ class UpdateStatus(QObject):
     def open(self) -> None:
         if self.window is None:
             from snipux.app.updating.window import UpdateWindow
+            from snipux.webui import dress
 
             self.window = UpdateWindow()
+            dress(self.window, "update", window_has_the_keys=True)
             self.window.accepted.connect(self.accepted)
         if self._stage is not None and not self.is_open:
             self.window.show_stage(self._stage)
@@ -48,6 +51,8 @@ class UpdateStatus(QObject):
             # Now, not on the next turn: what follows some stages keeps this
             # thread for seconds, or ends the process.
             self.window.repaint()
+            if stage.working and stage.offer is None:
+                let_it_draw(self.window)
         elif stage.notice:
             self._notices.say(stage.notice)
 

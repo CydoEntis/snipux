@@ -7,12 +7,14 @@ only -- Qt applies no graphics effect to a window.
 
 from __future__ import annotations
 
+import ctypes
 import os
+import sys
 from dataclasses import dataclass
 
 from PySide6.QtCore import (
-    QAbstractAnimation,
     QEasingCurve,
+    QObject,
     QPoint,
     QPointF,
     QRectF,
@@ -22,10 +24,25 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import QGraphicsEffect, QWidget
 
+# Windows' "Animation effects", as `SystemParametersInfo` calls it.
+_CLIENT_AREA_ANIMATION = 0x1042
+
+
+def _are_wanted() -> bool:
+    asked = os.environ.get("SNIPUX_REDUCED_MOTION", "")
+    if asked:
+        return asked == "0"
+    if sys.platform != "win32":
+        return True
+    on = ctypes.c_int(1)
+    ctypes.windll.user32.SystemParametersInfoW(_CLIENT_AREA_ANIMATION, 0, ctypes.byref(on), 0)
+    return bool(on.value)
+
+
 # False in the tests, which look at a widget the moment it is shown, and for
-# whoever asks for less motion: Qt reads no "reduce motion" setting from the
-# desktop on every platform, so this is the one switch that works on each.
-ENABLED = os.environ.get("SNIPUX_REDUCED_MOTION", "") in ("", "0")
+# whoever asks for less motion: of Windows, or with `SNIPUX_REDUCED_MOTION`,
+# since Qt reads no such setting from the other desktops.
+ENABLED = _are_wanted()
 
 
 @dataclass(frozen=True)
@@ -44,8 +61,8 @@ class Motion:
 DROP = Motion(120)                                          # the top bar: a fade
 RISE = Motion(120)                                          # a rail: a fade
 SLIDE = Motion(250, dx=16)                                  # the result card
-MENU_UP = Motion(180, dy=6, scale=0.97, origin=(0.0, 1.0))  # a menu above
-MENU_DOWN = Motion(180, dy=-6, scale=0.97, origin=(0.0, 0.0))
+MENU_UP = Motion(180, dy=10, scale=0.95, origin=(0.5, 1.0))  # a menu above
+MENU_DOWN = Motion(180, dy=-10, scale=0.95, origin=(0.5, 0.0))
 
 
 def run(animation: QVariantAnimation, start: float, end: float) -> None:
@@ -75,10 +92,22 @@ def appear(widget: QWidget, motion: Motion) -> None:
     if not isinstance(effect, _Entrance):
         effect = _Entrance(motion, widget)
         widget.setGraphicsEffect(effect)
-    animation = _eased(effect, motion.ms)
-    animation.valueChanged.connect(effect.set_progress)
-    animation.finished.connect(effect.remove)
-    animation.start(QAbstractAnimation.DeletionPolicy.DeleteWhenStopped)
+    effect.play(motion.ms)
+
+
+def glide(widget: QWidget, to: QPoint, ms: int, *, gently: bool = False) -> None:
+    """Move `widget`, on screen, to where it now belongs; `gently` where
+    another is still on its way out of there. Told of another
+    place on the way, it goes there from where it is."""
+    running = widget.findChild(_Glide, options=Qt.FindChildOption.FindDirectChildrenOnly)
+    if running is not None:
+        if running.to == to:
+            return
+        running.end()
+    if not ENABLED or not widget.isVisible():
+        widget.move(to)
+    elif widget.pos() != to:
+        _Glide(widget, to, ms, gently)
 
 
 def vanish(widget: QWidget, motion: Motion) -> None:
@@ -116,11 +145,45 @@ def _paint_at(painter: QPainter, motion: Motion, rect: QRectF, progress: float) 
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
 
+class _Glide(QObject):
+    def __init__(self, widget: QWidget, to: QPoint, ms: int, gently: bool):
+        super().__init__(widget)
+        self.to = to
+        self._start = widget.pos()
+        self._animation = animation = _eased(self, ms)
+        if gently:
+            animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        animation.valueChanged.connect(self._step)
+        animation.finished.connect(self.end)
+        animation.start()
+
+    def _step(self, progress: float) -> None:
+        way = QPointF(self.to - self._start) * progress
+        self.parent().move(self._start + way.toPoint())
+
+    def end(self) -> None:
+        self._animation.stop()
+        self.setParent(None)
+        self.deleteLater()
+
+
 class _Entrance(QGraphicsEffect):
     def __init__(self, motion: Motion, widget: QWidget):
         super().__init__(widget)
         self._motion = motion
         self._progress = 0.0
+        self._animation: QVariantAnimation | None = None
+
+    def play(self, ms: int) -> None:
+        """From the start, also where it had begun."""
+        if self._animation is not None:
+            self._animation.stop()
+            self._animation.deleteLater()
+        self.set_progress(0.0)
+        self._animation = animation = _eased(self, ms)
+        animation.valueChanged.connect(self.set_progress)
+        animation.finished.connect(self.remove)
+        animation.start()
 
     def set_progress(self, progress: float) -> None:
         self._progress = progress

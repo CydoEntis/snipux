@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QStackedWidget, QVBoxLayout, QWidget
 
 from ..annotate import AnnotationTools
 from ..design import tokens
+from ..history import cached_thumbnail
 from ..marks import MarkStore
 from ..shapes import CloseUp
 from ..winchrome import EmptyState, WinWindow
@@ -30,7 +31,8 @@ from .overlays import Overlays
 from .playback import Playback
 from .probes import Probes
 from .tracks.wiring import TracksWiring
-from .readouts import status_text, title_detail, unplayable_reason
+from .filmstrip import picture_of
+from .readouts import say_where, status_text, title_detail, unplayable_reason
 from .shortening import Shortening
 from .silence import CuttingSilence
 from .timeline import TimelinePanel
@@ -55,7 +57,7 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
     # likely: the controller decides where it goes. Unconnected, the drop
     # is refused here.
     otherEditorRequested = Signal(object)
-    # The first frame of a recording is on screen.
+    # `document_thumbnail` has one to give, or a better one.
     pictureReady = Signal()
 
     def __init__(
@@ -117,7 +119,7 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
 
     def _build_parts(self) -> None:
         self.playback = Playback(self.state, self.canvas, self)
-        self.probes = Probes(self.rail, self)
+        self.probes = Probes(self.rail, self.edit, self.playback, self)
         self.trim_history = TrimHistory(self.state, self._store, self)
         self.trimming = Trimming(
             self.state, self.canvas, self.panel, self.trim_history, self
@@ -180,12 +182,12 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self.panel.headers.mute_button.clicked.connect(self.toggle_mute)
         self.hiding.busyChanged.connect(self.panel.show_checking)
         self.rail.scrubbed.connect(self._on_scrubbed)
-        playback.opened.connect(self._start_probes)
         playback.lengthChanged.connect(self._sync_all)
         playback.sizeChanged.connect(self._on_size)
         playback.moved.connect(self._on_moved)
         playback.stateChanged.connect(self._sync_transport)
         playback.pictureReady.connect(self.pictureReady)
+        self.probes.filmed.connect(self.pictureReady)
         playback.failed.connect(self._on_unplayable)
 
     def _connect_edit(self) -> None:
@@ -208,11 +210,11 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         footer = self.footer_bar
         self.status.expired.connect(self._sync_chrome)
         self.status.pathClicked.connect(self.show_in_folder)
+        self.status.stopClicked.connect(self._stop_export)
         footer.open_button.clicked.connect(self.choose_file)
         footer.copy_button.clicked.connect(self.exporting.copy_file)
         footer.export_button.triggered.connect(self.exporting.run)
         footer.export_button.menu_requested.connect(self.menus.open_export)
-        self.menus.formatChosen.connect(self._sync_chrome)
         self.opening.accepted.connect(self._on_accepted)
 
     # -- the recording ---------------------------------------------------
@@ -239,6 +241,7 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self.exporting.forget_copy()
         self.set_title(path.name)
         self._show_video_page(True)
+        self.canvas.show_meanwhile(cached_thumbnail(path))
         self.playback.load(path, autoplay=autoplay)
         self.status.show_path(self.edit.shown_path)
         self._sync_all()
@@ -249,9 +252,6 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self._store.reset()
         self.canvas.set_tool(None)
         self._bar.set_active_tool(None)
-
-    def _start_probes(self) -> None:
-        self.probes.start(self.edit, has_sound=self.playback.has_sound())
 
     def _show_video_page(self, has_video: bool) -> None:
         self._pages.setCurrentWidget(self._editor if has_video else self._empty)
@@ -294,13 +294,18 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
     def cancel_export(self) -> None:
         self.exporting.cancel()
 
+    def _stop_export(self) -> None:
+        self.cancel_export()
+        self._sync_chrome()
+
     @property
     def document_path(self) -> Path | None:
         return self.path
 
     def document_thumbnail(self) -> QImage | None:
-        """The frame on screen, once one has been decoded."""
-        return self.canvas.current_frame()
+        """The frame on screen, once one has been decoded, or one from
+        further on while that is black."""
+        return picture_of(self.canvas.current_frame(), self.rail.film)
 
     def embed(self, parent: QWidget) -> None:
         super().embed(parent)
@@ -330,7 +335,8 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
         self._sync_transport()
 
     def show_in_folder(self) -> None:
-        folder = self.edit.shown_path.parent
+        where = self.status.outcome
+        folder = (where.path if where else self.edit.shown_path).parent
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def close_up_here(self) -> None:
@@ -408,6 +414,7 @@ class PlayerWindow(DrawingBar, AnnotationTools, WinWindow):
             return
         self.set_detail(title_detail(self.edit, self.canvas.kept_size))
         self.status.say(status_text(self.edit), ok=self.edit.saved)
+        say_where(self.status, self.edit, self.exporting.format)
         self.footer_bar.export_button.set_format(self.exporting.format)
 
     def _sync_transport(self) -> None:

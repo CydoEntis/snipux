@@ -14,6 +14,7 @@ issue that shows a problem the current approach cannot handle.
 | Settings               | `config.json`                                            |
 | Hide list              | `hide-list.txt`, beside `config.json`                    |
 | Watermark image        | `watermark/`, beside `config.json`                       |
+| Pictures of the bars   | `bar-pictures/`, beside `config.json`: what the capture bars looked like, shown until they are drawn again. At most 80, and safe to delete |
 | Unexpected errors      | `crash.log`, beside `config.json`                        |
 | Handled failures       | `snipux.log`, beside `config.json`                       |
 | Snips                  | `save_folder` setting, default `~/Pictures/snipux`       |
@@ -30,6 +31,7 @@ issue that shows a problem the current approach cannot handle.
 The settings folder is `$XDG_CONFIG_HOME/snipux`, falling back to
 `~/.config/snipux` -- on every OS, Windows included, so one folder backs up
 everything. `config/store.py` is the one module that knows it.
+With `SNIPUX_TRIAL=1` it is `snipux-trial` beside that one.
 
 `%LOCALAPPDATA%\snipux` holds the same thing whichever download put it
 there. The installer writes `snipux.exe`, `_internal\` and its own
@@ -120,8 +122,8 @@ instant_saves               recording_frame_rate        watermark_color
 integration_revision        remember_tool               watermark_font
 integration_target          reuse_last_region           watermark_image
 last_region                 recording_audio             watermark_kind
-editor_sidebar              updating_to                 watermark_text
-editor_grid                 backdrop_always
+editor_grid                 updating_to                 watermark_text
+backdrop_always
 history_shortcut            recents_style               accent
 backdrop                    text_shortcut               measure_shortcut
 steps_shortcut              recording_clicks            recording_keys

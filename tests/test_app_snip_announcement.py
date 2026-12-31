@@ -290,8 +290,30 @@ def test_save_changes_the_card_in_place(carded, tmp_path):
     assert saves.did == [("add", path)]
     assert cards.cards == [card]
     assert card.detail.text.endswith(path.name)
-    assert offered(card) == ["Open folder", "Edit"]
+    assert [button.word for button in card.buttons] == ["Saved", "Edit", "Open folder"]
     assert tray.messages == []
+
+
+def test_a_failed_save_says_so_in_the_card_and_can_be_tried_again(carded, tmp_path, monkeypatch):
+    announcement, cards, _, saves, tray = carded
+    setup_desktop.save_save_folder(tmp_path / "snips")
+    announcement.show(picture(), None, False)
+    until(lambda: cards.card)
+    card = cards.card
+
+    def full(*_args, **_more):
+        raise OSError("No space left")
+
+    with monkeypatch.context() as broken:
+        broken.setattr("snipux.output.save_image_later", full)
+        card.buttons[0].click()
+
+    assert card.title.text == "Could not save" and card.detail.text == "No space left"
+    assert card.failed and tray.messages == [] and saves.did == []
+
+    card.buttons[0].click()
+    until(lambda: card.title.text == "Copied and saved")
+    assert not card.failed
 
 
 def test_open_folder_from_the_card(carded, tmp_path, monkeypatch):
@@ -308,7 +330,8 @@ def test_open_folder_from_the_card(carded, tmp_path, monkeypatch):
     cards.card.buttons[0].click()
 
     # Compared as paths: Qt writes them with forward slashes on Windows too.
-    assert [Path(folder) for folder in opened] == [path.parent] and cards.card is None
+    assert [Path(folder) for folder in opened] == [path.parent]
+    until(lambda: cards.card is None)
 
 
 def test_copy_from_the_card_of_a_saved_snip(carded, tmp_path):
@@ -334,7 +357,7 @@ def test_edit_from_the_card(carded, tmp_path, file, did):
     cards.card.buttons[1].click()
 
     assert [what for what, _ in editors.did] == [did]
-    assert cards.card is None
+    until(lambda: cards.card is None)
 
 
 def test_the_thumbnail_of_a_saved_snip_opens_it_in_edit(carded, tmp_path):

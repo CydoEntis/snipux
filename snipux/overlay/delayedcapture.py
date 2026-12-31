@@ -14,6 +14,7 @@ from snipux.capture import BackendRegistry, CaptureError, Frame
 from snipux.overlay import monitors
 from snipux.overlay.part import OverlayPart
 from snipux.overlaychrome import DelayCountdown
+from snipux.webui import paint_with_entis
 
 
 class DelayedCapture(OverlayPart):
@@ -64,6 +65,7 @@ class DelayedCapture(OverlayPart):
     def _build(self) -> None:
         if self.countdown is None:
             self.countdown = DelayCountdown()
+            paint_with_entis(self.countdown)
         if self.timer is not None:
             return
         self.timer = QTimer(self)

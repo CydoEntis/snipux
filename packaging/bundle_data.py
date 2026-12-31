@@ -41,6 +41,8 @@ def bundle_datas(repo_root: Path) -> list[tuple[str, str]]:
         (str(snipux_dir / "design" / "sounds"), "snipux/design/sounds"),
         # i18n/catalog.py's translations, one JSON file per language.
         (str(snipux_dir / "i18n" / "catalogs"), "snipux/i18n/catalogs"),
+        # The interface: one built page webui/ loads.
+        (str(snipux_dir / "webui" / "page"), "snipux/webui/page"),
     ]
     # setup_desktop's .desktop templates (SNX-73), the app's and each
     # editor's. Bundled on every platform even though only Linux renders
@@ -103,8 +105,10 @@ def without_qt_translations(entries: list, folder: str) -> list:
     """`entries` less every Qt translation in `folder` (bundle-relative,
     ending in `/`) except Qt's own words in the languages snipux speaks,
     which `snipux.i18n.qt` loads. The rest -- other languages, and the
-    catalogs of Qt modules snipux shows nothing from -- are never read."""
+    catalogs of Qt modules snipux shows nothing from -- are never read.
+    Chromium, inside Qt WebEngine, will not start without one of its own."""
     keep = {f"{folder}qtbase_{code}.qm" for code in QT_LANGUAGES}
+    keep.add(f"{folder}qtwebengine_locales/en-US.pak")
 
     def needed(entry) -> bool:
         dest = entry[0].replace("\\", "/")

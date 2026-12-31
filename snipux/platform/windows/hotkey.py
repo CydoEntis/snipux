@@ -118,7 +118,7 @@ class GlobalHotkey:
         if error == _ERROR_HOTKEY_ALREADY_REGISTERED:
             return tr(
                 "{keys} is already in use by "
-                "another application -- Snipux cannot use it to {job}.",
+                "another application — Snipux cannot use it to {job}.",
                 keys=setup_desktop.human_shortcut(shortcut), job=self._does,
             )
         return tr(

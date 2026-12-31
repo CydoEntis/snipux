@@ -12,7 +12,7 @@ from PySide6.QtGui import QEnterEvent, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
-from snipux import output, platform
+from snipux import output, platform, setup_desktop
 from snipux.history import Action, RecentsOverlay
 from snipux.history.actions import actions_for
 from snipux.history.entries import newest_first
@@ -354,3 +354,16 @@ class TestLeaving:
         QTest.mouseClick(body, Qt.MouseButton.LeftButton, pos=QPoint(2, 2))
 
         assert not overlay.is_looking
+
+
+@pytest.mark.parametrize("place", ["top_left", "top_right", "bottom_left", "bottom_right"])
+def test_the_message_stands_where_settings_say(place, put_up):
+    setup_desktop.save_toast_place(place)
+    overlay, _ = put_up([copied("text", "it")])
+
+    overlay.say("Copied")
+
+    at, room = overlay.toast.geometry(), overlay.rect()
+    assert (at.center().x() < room.center().x()) == place.endswith("left")
+    assert (at.center().y() < room.center().y()) == place.startswith("top")
+    assert not at.intersects(overlay.topbar.geometry())

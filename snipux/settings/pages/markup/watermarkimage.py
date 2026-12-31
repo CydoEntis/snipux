@@ -6,13 +6,13 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QImage, QImageReader, QPixmap
-from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QMessageBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from .... import setup_desktop
 from ....design import tokens
 from ....i18n import tr
 from ....shapes import Watermark
-from ....winchrome import ui_font
+from ....winchrome import asking, ui_font
 from ... import kit
 from ...kit import palette
 from ...page import Page
@@ -30,10 +30,11 @@ class WatermarkImage(QWidget):
         super().__init__()
         self.page = page
         self.image = QImage()
+        self.name = ""
         self.thumb = _thumb_label()
-        self.choose_button = kit.Button(tr("Choose image…"))
+        self.choose_button = kit.Button(tr("Choose image…"), icon="image")
         self.choose_button.clicked.connect(lambda _on=False: self.choose())
-        self.remove_button = kit.Button(tr("Remove"))
+        self.remove_button = kit.Button(tr("Remove"), icon="trash")
         self.remove_button.clicked.connect(lambda _on=False: self.remove())
         self.note = kit.description("")
         self.note.setTextFormat(Qt.TextFormat.PlainText)
@@ -71,7 +72,7 @@ class WatermarkImage(QWidget):
         if QImage(str(path)).isNull():
             # Refused while the user is looking at it, rather than kept and
             # found out on the next snip as a greyed button.
-            QMessageBox.warning(
+            asking.warning(
                 self.window(),
                 tr("Not an image"),
                 tr(
@@ -110,6 +111,7 @@ class WatermarkImage(QWidget):
         gone, which only this page can explain."""
         name = setup_desktop.load_watermark_image_name(self.page.config_dir)
         path = setup_desktop.load_watermark_image(self.page.config_dir)
+        self.name = name or ""
         self.image = QImage() if path is None else QImage(str(path))
         self.remove_button.setVisible(name is not None)
         self.thumb.setPixmap(QPixmap())
@@ -138,11 +140,11 @@ def _unreadable(name: str, *, missing: bool) -> str:
     if missing:
         return tr(
             "{name} is no longer in Snipux's settings folder, so the watermark "
-            "button stays greyed while Image is chosen. Choose the image again.",
+            "button stays grayed while Image is chosen. Choose the image again.",
             name=name,
         )
     return tr(
-        "{name} can no longer be read, so the watermark button stays greyed "
+        "{name} can no longer be read, so the watermark button stays grayed "
         "while Image is chosen. Choose the image again.",
         name=name,
     )

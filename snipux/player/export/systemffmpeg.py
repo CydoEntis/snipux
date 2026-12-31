@@ -43,6 +43,14 @@ def system_ffmpeg() -> str | None:
     return binary if all(f" {name} " in listing for name in _FFMPEG_NEEDS) else None
 
 
+def ask_ahead() -> None:
+    """Everything an export asks it, for the answers to be there."""
+    binary = system_ffmpeg()
+    if binary is not None:
+        constant_rate_flag(binary)
+        graph_file_flag(binary)
+
+
 def h264_encoder(binary: str) -> str:
     """The software H.264 encoder `binary` has, best first: x264 where it
     cannot say, as every ffmpeg that is not an LGPL build has it."""
@@ -58,15 +66,21 @@ def _encoders(binary: str) -> str:
     return _asked(binary, "-encoders")
 
 
+# Only Windows has it, and would open a console otherwise.
+_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
 def _asked(binary: str, question: str) -> str:
     try:
         return subprocess.run(
-            [binary, "-hide_banner", question], capture_output=True, text=True, timeout=10
+            [binary, "-hide_banner", question], capture_output=True, text=True, timeout=10,
+            stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return ""
 
 
+@functools.lru_cache(maxsize=None)
 def ffmpeg_says_it_is(binary: str) -> str:
     return _asked(binary, "-version")
 

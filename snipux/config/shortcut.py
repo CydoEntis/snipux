@@ -78,7 +78,7 @@ def validate_shortcut(shortcut: str) -> str | None:
     normalised = normalise_shortcut(shortcut)
     if normalised is None:
         return tr(
-            "'{shortcut}' is not a shortcut -- modifiers then a key, "
+            "'{shortcut}' is not a shortcut — modifiers then a key, "
             "e.g. 'Control+Alt+S' or 'Super+Shift+X'",
             shortcut=shortcut,
         )

@@ -4,12 +4,13 @@
 # older PySide6.
 #
 # Essentials and Addons, not the `PySide6` package that names them both: that
-# one also pulls in QtWebEngine and QtPdf, a few hundred MB snipux never
-# loads. Essentials is QtCore/Gui/Widgets/Network/Svg; QtMultimedia, for
-# recording and the player, is in Addons, which pins Essentials to its own
-# version.
+# one only adds to the download. Essentials is QtCore/Gui/Widgets/Network/Svg.
+# Addons has QtMultimedia, for recording and the player. WebEngine, which
+# draws the windows, is a wheel of its own since 6.12 and was in Addons before;
+# without it every window silently has Qt's look. It pins the other two.
 PySide6-Essentials>=6.8
 PySide6-Addons>=6.8
+PySide6-WebEngine>=6.12
 jeepney>=0.8
 pytest>=8.0
 # Build-only, dev/test dependencies: test_design.py builds an actual wheel

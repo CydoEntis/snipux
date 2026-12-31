@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from functools import partial
+
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QFontMetricsF, QPainter
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QWidget
@@ -10,6 +12,7 @@ from snipux.i18n import tr
 from snipux.rail import icons, tooltip
 
 from . import look
+from .content import Answer, CardAction
 
 _ICON = 14
 _PAD_LEFT, _PAD_RIGHT = 8, 10
@@ -45,11 +48,37 @@ class _Hovering(QAbstractButton):
 class ActionButton(_Hovering):
     """An icon and its label, or the icon alone with the label as a tip."""
 
-    def __init__(self, icon: str, label: str, parent: QWidget | None = None):
-        super().__init__(label, parent)
-        self.icon_name = icon
-        self.label = label
-        self.show_label(True)
+    def __init__(self, action: CardAction, parent: QWidget | None = None):
+        super().__init__(action.label, parent)
+        self.icon_name = action.icon
+        self.follow(action)
+
+    def follow(self, action: CardAction) -> None:
+        """Be the button for `action`, which has the same icon."""
+        self.action = action
+        self.label = action.label
+        self.done_label = action.done
+        self.setEnabled(True)
+        self.show_label(not action.icon_only)
+        self.give(action.answer)
+
+    def give(self, answer: Answer) -> None:
+        """Say in the button what became of pressing it."""
+        self.answer = answer
+        self.setAccessibleName(self.word)
+        self.update()
+
+    @property
+    def word(self) -> str:
+        return self.done_label if self._is_done and self.done_label else self.label
+
+    @property
+    def _is_done(self) -> bool:
+        return self.answer is Answer.DONE
+
+    @property
+    def _drawing(self) -> str:
+        return {Answer.DONE: "check", Answer.FAILED: "close"}.get(self.answer, self.icon_name)
 
     @property
     def labelled(self) -> bool:
@@ -59,7 +88,9 @@ class ActionButton(_Hovering):
         self.tip_text = "" if shown else self.label
         width = look.BUTTON_H
         if shown:
-            words = QFontMetricsF(look.button_font()).horizontalAdvance(self.label)
+            # The longest it will ever say, so an answer does not resize it.
+            font = QFontMetricsF(look.button_font())
+            words = max(map(font.horizontalAdvance, (self.label, self.done_label)))
             width = round(_PAD_LEFT + _ICON + _ICON_GAP + words + _PAD_RIGHT + 0.5)
         self.setFixedSize(width, look.BUTTON_H)
         self.update()
@@ -67,14 +98,15 @@ class ActionButton(_Hovering):
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        over = self.underMouse()
+        over = self.underMouse() or self.answer is Answer.BUSY
+        painter.setOpacity(1.0 if self.isEnabled() else 0.5)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(look.colour("button_hover" if over else "button"))
         painter.drawRoundedRect(QRectF(self.rect()), _RADIUS, _RADIUS)
         ink = look.colour("button_text_hover" if over else "button_text")
         left = _PAD_LEFT if self.labelled else (self.width() - _ICON) / 2
         icons.paint(
-            painter, self.icon_name, ink,
+            painter, self._drawing, ink,
             QRectF(left, (self.height() - _ICON) / 2, _ICON, _ICON), weight=2.0,
         )
         if self.labelled:
@@ -82,7 +114,7 @@ class ActionButton(_Hovering):
             painter.setPen(ink)
             painter.drawText(
                 self.rect().adjusted(_PAD_LEFT + _ICON + _ICON_GAP, 0, 0, 0),
-                Qt.AlignmentFlag.AlignVCenter, self.label,
+                Qt.AlignmentFlag.AlignVCenter, self.word,
             )
         painter.end()
 
@@ -100,25 +132,42 @@ class ActionRow(QWidget):
         self._row.addStretch()
         self.buttons: list[ActionButton] = []
 
-    def clear(self) -> None:
-        for button in self.buttons:
+    def fill(self, actions: tuple[CardAction, ...], on_click) -> None:
+        """Have a button for each. One that was there already stays, for its
+        answer to come up in it."""
+        before = {button.icon_name: button for button in self.buttons}
+        self.buttons = []
+        for place, action in enumerate(actions):
+            button = before.pop(action.icon, None)
+            if button is None:
+                button = ActionButton(action)
+                button.clicked.connect(partial(on_click, button))
+            else:
+                self._row.removeWidget(button)
+                button.follow(action)
+            self._row.insertWidget(place, button)
+            button.show()
+            self.buttons.append(button)
+        for button in before.values():
             button.hide()
             button.setParent(None)
-        self.buttons = []
+        self._make_fit()
 
-    def fill(self, buttons: list[ActionButton], compact: list[ActionButton]) -> None:
-        """Put `buttons` up, those in `compact` as icons from the start."""
-        self.clear()
-        self.buttons = buttons
-        for button in buttons:
-            button.show_label(button not in compact)
-            self._row.insertWidget(self._row.count() - 1, button)
-            button.show()
-        gaps = look.BUTTON_GAP * max(0, len(buttons) - 1)
-        for button in reversed(buttons):
-            if sum(each.width() for each in buttons) + gaps <= self.width():
+    def _make_fit(self) -> None:
+        gaps = look.BUTTON_GAP * max(0, len(self.buttons) - 1)
+        for button in reversed(self.buttons):
+            if sum(each.width() for each in self.buttons) + gaps <= self.width():
                 break
             button.show_label(False)
+
+    def button_for(self, icon: str) -> ActionButton | None:
+        return next((each for each in self.buttons if each.icon_name == icon), None)
+
+    def rest_except(self, last: ActionButton | None) -> None:
+        """Nothing here can be pressed any more, and all of it stays where it
+        is."""
+        for button in self.buttons:
+            button.setEnabled(button is last)
 
 
 class Dismiss(_Hovering):

@@ -78,11 +78,11 @@ class ColourRows(QWidget):
         row.setSpacing(6)
         for colour, name in self._palette.main:
             row.addWidget(self._swatch(colour, name))
-        self.more_button = panel.IconButton("plus", tr("More colours"), side=22, glyph=12)
+        self.more_button = panel.IconButton("plus", tr("More colors"), side=22, glyph=12)
         self.more_button.clicked.connect(self._toggle_extra)
         row.addWidget(self.more_button)
         eyedropper = panel.IconButton(
-            "eyedropper", tr("Pick a colour from the picture"), side=24, glyph=14
+            "eyedropper", tr("Pick a color from the picture"), side=24, glyph=14
         )
         eyedropper.clicked.connect(self.eyedropRequested)
         row.addWidget(eyedropper)
@@ -109,7 +109,7 @@ class ColourRows(QWidget):
         for colour, name in named.items():
             if colour not in main:
                 self._extra_row.addWidget(self._swatch(colour, name))
-        custom = panel.IconButton("sliders", tr("Custom colour"), side=22, glyph=12)
+        custom = panel.IconButton("sliders", tr("Custom color"), side=22, glyph=12)
         custom.clicked.connect(self.customRequested)
         self._extra_row.addWidget(custom)
         self._extra_row.addStretch(1)

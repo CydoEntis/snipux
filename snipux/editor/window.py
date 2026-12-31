@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QTimer, Signal
 from PySide6.QtGui import QColor, QKeySequence, QPainter
@@ -18,13 +19,16 @@ from PySide6.QtWidgets import (
 from .. import setup_desktop
 from ..design import tokens
 from ..player import PlayerWindow
-from ..winchrome import EmptyState, WinWindow, TitleBarButton, ui_font
+from ..winchrome import EmptyState, WinWindow, asking, ui_font
 from . import renaming
 from .files import FILE_FILTER, Page, Unopenable, open_page, same_file, saved_captures
 from .metrics import PAGE_MIN_W, SIDEBAR_W, WINDOW_MIN_H
 from .sidebar import Sidebar
 from .titlename import NameEdit
 from ..i18n import ntr, tr
+
+if TYPE_CHECKING:
+    from .settings import EditorSettings
 
 _SIDE = "#131417"
 
@@ -35,6 +39,10 @@ class EditorWindow(WinWindow):
     exported = Signal(str)
     # A page has closed and nothing in this window holds it any more.
     pageClosed = Signal()
+    # All of them, in a window of their own.
+    settingsWanted = Signal()
+    # One was changed here, by its name.
+    settingSaved = Signal(str)
 
     def __init__(
         self,
@@ -50,6 +58,7 @@ class EditorWindow(WinWindow):
             show_footer=False,
         )
         self._pages: list[Page] = []
+        self.settings: EditorSettings | None = None
         # Closed, and still to be let go of.
         self._closing: list[Page] = []
         # Timers of this window's own, not `QTimer.singleShot`: one of those
@@ -60,7 +69,6 @@ class EditorWindow(WinWindow):
         self._build_body(recent)
         self.setAcceptDrops(True)
         self.setMinimumSize(PAGE_MIN_W + SIDEBAR_W, WINDOW_MIN_H)
-        self._set_sidebar_open(setup_desktop.load_editor_sidebar())
         self._rebuild_tiles()
         self._show(None)
 
@@ -75,9 +83,6 @@ class EditorWindow(WinWindow):
 
     def _build_title_extras(self) -> None:
         row = self.title_bar.layout()
-        self.sidebar_button = TitleBarButton("panel")
-        self.sidebar_button.clicked.connect(self._toggle_sidebar)
-        row.insertWidget(0, self.sidebar_button)
         # After the app's mark, in place of the plain title.
         self.name_edit = NameEdit()
         self.name_edit.renamed.connect(self._rename_current)
@@ -90,7 +95,7 @@ class EditorWindow(WinWindow):
         try:
             renaming.rename(page, typed)
         except renaming.CannotRename as reason:
-            QMessageBox.warning(self, tr("Could not rename the file"), str(reason))
+            asking.warning(self, tr("Could not rename the file"), str(reason))
         self.name_edit.clearFocus()
         self._rebuild_tiles()
         self._sync_title()
@@ -104,7 +109,7 @@ class EditorWindow(WinWindow):
         self.sidebar.pagePicked.connect(self._show)
         self.sidebar.pageCloseRequested.connect(self.close_page)
         self.sidebar.recentPicked.connect(self.open_path)
-        self.sidebar.widthChanged.connect(self._fit_sidebar)
+        self.sidebar.header.settings_button.clicked.connect(self._open_settings)
         row.addWidget(self.sidebar)
 
         self._stack = QStackedWidget()
@@ -174,7 +179,7 @@ class EditorWindow(WinWindow):
         self.add(page)
 
     def _refuse(self, path: Path, reason: str) -> None:
-        QMessageBox.warning(self, tr("Could not open file"), f"{path.name}: {reason}")
+        asking.warning(self, tr("Could not open file"), f"{path.name}: {reason}")
 
     def choose_file(self) -> None:
         page = self.current_page
@@ -252,7 +257,39 @@ class EditorWindow(WinWindow):
         self._closing.clear()
         self.pageClosed.emit()
 
+    # -- its settings ----------------------------------------------------
+
+    def _open_settings(self) -> None:
+        """Beside what they are about, where a page draws them."""
+        skin = getattr(self, "entis", None)
+        if skin is None or not skin.is_drawing:
+            self.settingsWanted.emit()
+            return
+        if self.settings is None:
+            # All that Settings is made of, which opening a file does not wait for.
+            from .settings import EditorSettings
+
+            self.settings = EditorSettings(self)
+            self.settings.saved.connect(self.settingSaved)
+            self.settings.shut.connect(self._shut_settings)
+            self.settings.allWanted.connect(self._show_all_settings)
+
+    def _shut_settings(self) -> None:
+        gone, self.settings = self.settings, None
+        if gone is not None:
+            gone.deleteLater()
+
+    def _show_all_settings(self) -> None:
+        self._shut_settings()
+        self.settingsWanted.emit()
+
     # -- the strip ------------------------------------------------------------
+
+    def follow_settings(self) -> None:
+        self.sidebar.set_view("grid" if setup_desktop.load_editor_grid() else "list")
+        for page in self._pages:
+            if isinstance(page, PlayerWindow):
+                page.exporting.follow_settings()
 
     def refresh_recent(self) -> None:
         """Something was saved, exported or deleted since the strip was built."""
@@ -278,33 +315,14 @@ class EditorWindow(WinWindow):
             title, renamable=page is not None and renaming.can_rename(page)
         )
 
-    def _toggle_sidebar(self) -> None:
-        open_ = self.sidebar.isHidden()
-        self._set_sidebar_open(open_)
-        setup_desktop.save_editor_sidebar(open_)
-
-    def _set_sidebar_open(self, open_: bool) -> None:
-        self.sidebar.setVisible(open_)
-        self.sidebar_button.setToolTip(
-            tr("Hide the file list") if open_ else tr("Show the file list")
-        )
-        self._fit_sidebar()
-
-    def _fit_sidebar(self) -> None:
-        shown = 0 if self.sidebar.isHidden() else self.sidebar.width()
-        self.setMinimumWidth(PAGE_MIN_W + shown)
-        self.update()
-
     # -- painting -------------------------------------------------------------
 
     def _paint_bands(self, painter: QPainter) -> None:
         metric, win = tokens.WinMetric, tokens.Win
-        left = 0 if self.sidebar.isHidden() else self.sidebar.width()
-        if left:
-            painter.fillRect(
-                0, metric.TITLEBAR_H, left, self.height() - metric.TITLEBAR_H,
-                QColor(_SIDE),
-            )
+        left = SIDEBAR_W
+        painter.fillRect(
+            0, metric.TITLEBAR_H, left, self.height() - metric.TITLEBAR_H, QColor(_SIDE)
+        )
         page = self.current_page
         if page is not None and page.footer is not None:
             height = page.footer.maximumHeight()
@@ -312,9 +330,8 @@ class EditorWindow(WinWindow):
             painter.fillRect(left, top, self.width() - left, height, QColor(win.CHROME_BG))
             painter.setPen(QColor(win.SEPARATOR))
             painter.drawLine(left, top, self.width(), top)
-        if left:
-            painter.setPen(QColor(win.SEPARATOR))
-            painter.drawLine(left - 1, metric.TITLEBAR_H, left - 1, self.height())
+        painter.setPen(QColor(win.SEPARATOR))
+        painter.drawLine(left - 1, metric.TITLEBAR_H, left - 1, self.height())
 
     # -- events -----------------------------------------------------------------
 
@@ -372,7 +389,7 @@ class EditorWindow(WinWindow):
 
     def _confirm_discard(self, unsaved: list[Page]) -> bool:
         names = "\n".join(page.windowTitle() for page in unsaved)
-        answer = QMessageBox.question(
+        answer = asking.question(
             self,
             tr("Discard changes?"),
             ntr(

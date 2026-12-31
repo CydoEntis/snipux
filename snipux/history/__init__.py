@@ -19,6 +19,8 @@ from .search import WordIndex
 from .thumbnails import (
     VIDEO_SUFFIXES,
     ThumbnailWarmup,
+    cached_thumbnail,
+    is_blank,
     remember_thumbnail,
     saved_thumbnail,
 )
@@ -34,6 +36,8 @@ __all__ = [
     "WordIndex",
     "is_recording",
     "picture_of",
+    "cached_thumbnail",
+    "is_blank",
     "remember_thumbnail",
     "saved_thumbnail",
     "taken_at",
