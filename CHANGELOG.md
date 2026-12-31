@@ -22,6 +22,8 @@ use it; the commit history has the detail.
 ### Changed
 
 - **A notification answers when you press it.** Copy and Save turn into a tick with Copied and Saved, without the button changing size. A save that did not work says so in the same place, and pressing it again tries again. Edit stays held down until the editor is on its way, and then the notification leaves. Notifications come in from and go out to the side you chose for them, and the others move up. With less motion asked for, of Windows too, they simply change.
+- **Notifications stay clear of the taskbar.** Where it is, is asked of Windows each time one shows, so one can no longer end up under it after sleep, a change of monitors or a start with Windows.
+- **Shortcuts in Settings are only the keys.** The box round them comes when you press Change.
 - **The list of open files stands out.** Its side of the editor is lighter than the space round your picture, so you can see where it ends.
 - **The mouse in a recording is easy to find.** The record bar has a button that says Mouse, crossed out when it is left out, with P as its key. Turning it off says that it stays off until you turn it back on. In Settings it is Record the mouse, first under Capture, and still on by default.
 - **Export asks where to.** It opens your system's own save window with a name, a folder and the type filled in, and exports there. The arrow beside it has Export without asking, and Settings, Editor has a switch to never be asked. A recording you did not change can be saved under another name too.
