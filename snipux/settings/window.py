@@ -26,6 +26,7 @@ from .kit import palette
 from .page import Page
 from .pages import shown_pages
 from .results import SearchResults, index_of
+from .shelf import Shelf
 from .sidebar import Sidebar
 from .status import SaveStatus
 from .writer import Writer
@@ -67,9 +68,12 @@ class SettingsWindow(WinWindow):
         # `WinWindow` gives the body an unscoped "transparent", which beats
         # the window's sheet for every widget under it.
         self.body.setStyleSheet("")
+        self._on_report_problem = on_report_problem
+        self._on_show_tour = on_show_tour
+        self._on_check_updates = on_check_updates
+        self._on_try_lesson = on_try_lesson
         self._build_body()
-        self._connect_sidebar(on_report_problem, on_show_tour, on_check_updates)
-        self._connect_lessons(on_try_lesson)
+        self._connect_sidebar()
         self.show_page(self._kinds[0].identifier)
         QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
 
@@ -79,13 +83,7 @@ class SettingsWindow(WinWindow):
         row.setSpacing(0)
         row.addWidget(self.sidebar)
         self._stack = QStackedWidget()
-        self.pages: dict[str, Page] = {}
-        self._scrolls: dict[str, QScrollArea] = {}
-        for kind in self._kinds:
-            page = kind(self.writer)
-            self.pages[page.identifier] = page
-            self._scrolls[page.identifier] = _scrolling(page)
-            self._stack.addWidget(self._scrolls[page.identifier])
+        self.pages = Shelf(self._kinds, self.writer, self._stack, _scrolling, self._connect_page)
         self.results = SearchResults(index_of(self._kinds))
         self.results.chosen.connect(self.show_page)
         self._results_scroll = _scrolling(self.results)
@@ -100,27 +98,29 @@ class SettingsWindow(WinWindow):
         pane.addWidget(self.status)
         row.addLayout(pane, 1)
 
-    def _connect_sidebar(self, on_report_problem, on_show_tour, on_check_updates) -> None:
+    def _connect_sidebar(self) -> None:
         self.sidebar.page_chosen.connect(self.show_page)
         self.sidebar.search_changed.connect(self._search)
         self.sidebar.search_submitted.connect(self.results.open_first)
-        help_page = self.pages["help"]
+
+    def _connect_page(self, page: Page) -> None:
+        if page.identifier == "help":
+            self._connect_help(page)
+
+    def _connect_help(self, page: Page) -> None:
         # A row with nobody to hand its click to is hidden, not shown doing
         # nothing.
         for row, signal, callback in (
-            (help_page.tour_row, help_page.tour_requested, on_show_tour),
-            (help_page.update_row, help_page.update_requested, on_check_updates),
-            (help_page.feedback_row, help_page.report_requested, on_report_problem),
+            (page.tour_row, page.tour_requested, self._on_show_tour),
+            (page.update_row, page.update_requested, self._on_check_updates),
+            (page.feedback_row, page.report_requested, self._on_report_problem),
         ):
             row.setVisible(callback is not None)
             if callback is not None:
                 signal.connect(callback)
-
-    def _connect_lessons(self, on_try_lesson: Callable[[str], None] | None) -> None:
-        help_page = self.pages["help"]
-        help_page.page_requested.connect(self._open_from_lesson)
-        if on_try_lesson is not None:
-            help_page.try_requested.connect(on_try_lesson)
+        page.page_requested.connect(self._open_from_lesson)
+        if self._on_try_lesson is not None:
+            page.try_requested.connect(self._on_try_lesson)
 
     def _open_from_lesson(self, identifier: str) -> None:
         if identifier in self.pages:
@@ -135,13 +135,14 @@ class SettingsWindow(WinWindow):
         self.sidebar.search.clear()
         self.sidebar.search.blockSignals(False)
         self.sidebar.set_current(identifier)
-        self._stack.setCurrentWidget(self._scrolls[identifier])
-        self._scrolls[identifier].verticalScrollBar().setValue(0)
+        scroll = self.pages.scroll_of(identifier)
+        self._stack.setCurrentWidget(scroll)
+        scroll.verticalScrollBar().setValue(0)
 
     def _search(self, query: str) -> None:
         if not query.strip():
             self.sidebar.set_current(self.current_page)
-            self._stack.setCurrentWidget(self._scrolls[self.current_page])
+            self._stack.setCurrentWidget(self.pages.scroll_of(self.current_page))
             return
         self.results.show_for(query)
         self.sidebar.set_current(None)
@@ -169,7 +170,7 @@ class SettingsWindow(WinWindow):
         if skin is None or skin.isHidden():
             self.restyle()
             return
-        for page in self.pages.values():
+        for page in self.pages.made:
             page.restyle()
         self.update()
         if not self._is_behind:
@@ -180,7 +181,7 @@ class SettingsWindow(WinWindow):
         """Draw everything in the accent as it is now."""
         self.setStyleSheet(kit.stylesheet())
         self.sidebar.restyle()
-        for page in self.pages.values():
+        for page in self.pages.made:
             page.restyle()
         self.update()
         for widget in self.findChildren(QWidget):

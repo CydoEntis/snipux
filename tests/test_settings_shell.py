@@ -76,6 +76,13 @@ class TestPages:
     def test_the_sidebar_is_the_designs_width_or_wider(self, window):
         assert window.sidebar.width() >= palette.SIDEBAR_W
 
+    def test_a_page_is_made_when_it_is_first_opened(self, window):
+        assert [page.identifier for page in window.pages.made] == ["general"]
+
+        window.sidebar.buttons["privacy"].click()
+
+        assert [page.identifier for page in window.pages.made] == ["general", "privacy"]
+
     def test_every_page_paints(self, window):
         for identifier in window.pages:
             window.show_page(identifier)

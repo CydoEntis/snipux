@@ -11,8 +11,10 @@ from PySide6.QtWidgets import QWidget
 
 from snipux import platform
 
-# By when a window is seen, whatever is in it.
-_EMPTY_FOR_MS = 1500
+# By when a window is seen, whatever is in it. Longer than its page is waited
+# for (`webui.skin`), which then says that it is drawn either way: any sooner,
+# and a slow start of the page is an empty dark window.
+_EMPTY_FOR_MS = 25000
 
 
 def release_closed() -> None:
