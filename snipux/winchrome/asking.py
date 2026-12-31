@@ -63,6 +63,10 @@ class AskBox(QDialog):
         self.setWindowTitle(title)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        if parent is not None:
+            # Its own window waits and no other: over a snip taken meanwhile
+            # neither a click nor Esc would do anything.
+            self.setWindowModality(Qt.WindowModality.WindowModal)
         says, more = (text, "") if title == _NO_TITLE else (title, text)
         self.heading = _label(says, 16, 600, tokens.Win.TEXT_PRIMARY)
         self.words = _label(more, 13.5, 400, tokens.Win.TEXT_SECONDARY)

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 
 from review_support import qapp  # noqa: F401
 from snipux.webui.mirror import Mirror
@@ -94,3 +94,18 @@ def test_without_entis_it_is_qts_own_box(qapp, monkeypatch):  # noqa: F811
     monkeypatch.setattr(QMessageBox, "question", lambda *asked: asked)
 
     assert asking.question(None, "a", "b", DISCARD) == (None, "a", "b", DISCARD)
+
+
+def test_only_the_window_it_belongs_to_waits_for_the_answer(qapp):  # noqa: F811
+    window, other = QWidget(), QWidget()
+    for each in (window, other):
+        each.show()
+    box = asking.AskBox(window, "question", "Discard changes?", "It is not saved.", DISCARD)
+    blocked = []
+
+    def look(box):
+        blocked.append(box.windowModality())
+        box.reject()
+
+    _answer(box, look)
+    assert blocked == [Qt.WindowModality.WindowModal]
