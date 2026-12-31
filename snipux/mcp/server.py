@@ -35,7 +35,7 @@ def serve(source: BinaryIO, out: BinaryIO, tools: ToolBox) -> Session:
     """Answer what `source` sends on `out`, from the running event loop.
     `Session.finished` says when the client has gone and every answer is out."""
     session = Session(Server(tools, "snipux", __version__), out)
-    read_lines(source, session.receive, session.end_of_input)
+    session.reading = read_lines(source, session.receive, session.end_of_input)
     return session
 
 
