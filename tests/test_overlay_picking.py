@@ -55,6 +55,11 @@ class _FakeWindowsUser32:
     rect, so SNX-94's class-name/monitor-size checks never trip it.
     """
 
+    @staticmethod
+    def MonitorFromPoint(_point, _flags):
+        """None it knows: where the taskbar is stays with Qt."""
+        return 0
+
     def __init__(self, hwnd=1, title="Some Window"):
         self._hwnd = hwnd
         self._title = title
