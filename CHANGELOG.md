@@ -25,6 +25,7 @@ use it; the commit history has the detail.
 - **The mouse in a recording is easy to find.** The record bar has a button that says Mouse, crossed out when it is left out, with P as its key. Turning it off says that it stays off until you turn it back on. In Settings it is Record the mouse, first under Capture, and still on by default.
 - **Export asks where to.** It opens your system's own save window with a name, a folder and the type filled in, and exports there. The arrow beside it has Export without asking, and Settings, Editor has a switch to never be asked. A recording you did not change can be saved under another name too.
 - **The footer says what is so.** Opened from, Original untouched in, or Exported to, with Show in Folder. A file that was only opened is no longer called saved.
+- **Settings opens much quicker.** Only the page you see is made, and the others when you go to them.
 - **A window shows once there is something in it.** Settings and the others no longer come up empty and fill in afterwards.
 - **A recording opens without stutter.** Its film strip and its sound are read beside the window.
 - **Recents rolls out.** The line comes across the screen from its side with the pictures already pegged to it, which swing a little as it stops, and is rolled up again when you close it. With less motion asked for it is simply there.
