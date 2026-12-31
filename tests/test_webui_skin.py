@@ -95,6 +95,43 @@ def test_the_widgets_under_the_page_take_the_accent_when_they_are_seen(tmp_path)
     assert "fallen back 1 False" in ran.stdout, ran.stderr
 
 
+THE_GROUND = """
+import sys
+from pathlib import Path
+from PySide6.QtCore import QEventLoop, QTimer
+from snipux.app.resident import ensure_qapplication
+from snipux.settings import SettingsWindow
+from snipux.webui import dress
+
+painted = []
+SettingsWindow._paint_bands = lambda self, _painter: painted.append(self.entis.is_seen)
+app = ensure_qapplication()
+window = SettingsWindow(config_dir=Path(sys.argv[1]))
+dress(window, "settings")
+window.show()
+loop = QEventLoop()
+wait = QTimer(interval=50)
+wait.timeout.connect(lambda: painted and loop.quit())
+wait.start()
+QTimer.singleShot(25000, loop.quit)
+loop.exec()
+print("painted", painted[:1])
+sys.stdout.flush()
+import os; os._exit(0)
+"""
+
+
+@needs_webengine
+def test_the_ground_of_the_window_is_not_seen_before_the_page(tmp_path):
+    ran = subprocess.run(
+        [sys.executable, "-c", THE_GROUND, str(tmp_path)],
+        capture_output=True, text=True, timeout=60,
+        env={**os.environ, "QTWEBENGINE_CHROMIUM_FLAGS": "--no-sandbox", "SNIPUX_UI": ""},
+    )
+
+    assert "painted [True]" in ran.stdout, ran.stderr
+
+
 def test_the_qt_look_can_be_asked_for(monkeypatch):
     monkeypatch.setenv("SNIPUX_UI", "qt")
 

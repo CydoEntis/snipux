@@ -63,6 +63,9 @@ class Skin(QWebEngineView):
         self._drawn = False
         # Whether the widgets under it are kept from painting at all.
         self._bare = True
+        # Whether the window under it paints nothing either: on Windows its
+        # dark ground was seen for a quarter of a second before the page was.
+        self._is_clear = True
         self.mirror = Mirror(window)
         # Held: a view does not keep the page it is given.
         self._page = pages.new_page()
@@ -108,11 +111,19 @@ class Skin(QWebEngineView):
     def _on_drawn(self) -> None:
         self._drawn = True
         self.drawn.emit()
+        if self._begun:
+            QTimer.singleShot(_STAYS_BARE_MS, self, self._let_window_paint)
+        else:
+            self._let_window_paint()
         if self._begun and not self.mirror.holes:
             QTimer.singleShot(_STAYS_BARE_MS, self, self._let_widgets_paint)
         else:
             self._let_widgets_paint()
         pages.keep_one_ready()
+
+    def _let_window_paint(self) -> None:
+        self._is_clear = False
+        self._window.update()
 
     def _let_widgets_paint(self) -> None:
         self._bare = False
@@ -145,6 +156,7 @@ class Skin(QWebEngineView):
         self._begun = False
         self._drawn = True
         self._bare = False
+        self._let_window_paint()
         self.drawn.emit()
         self._leave_to_the_page([])
         self.hide()
@@ -165,6 +177,8 @@ class Skin(QWebEngineView):
     def eventFilter(self, watched, event) -> bool:
         # Nothing of this is left by the time its window goes to the collector.
         window = getattr(self, "_window", None)
+        if watched is window and event.type() == QEvent.Type.Paint and self._is_clear:
+            return True
         if watched is window and event.type() == QEvent.Type.ChildPolished:
             self._hide_new(event.child())
         if watched is window and event.type() in _CHANGES:
