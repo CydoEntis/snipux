@@ -26,6 +26,10 @@ _JOIN_SHARE = 0.3
 # How far a placement against the picture's end may differ from the one the
 # frames in between add up to.
 _DRIFT = 2
+# After a frame was missed, or a jump of this share of a frame, the page may
+# share nothing with what it is compared to. A page of rows that look alike
+# then still fits a little somewhere, so it has to be sure.
+_FAR = 0.5
 # Two speeds this near each other, as a share, are one steady speed.
 _STEADY = 0.15
 
@@ -120,6 +124,9 @@ class Joiner:
         self, known: _Placed, signature: FrameSignature, expected: int | None
     ) -> tuple[Verdict, int]:
         offset = find_offset(known.signature, signature, expected, self._furniture)
+        is_far = self._missed or abs(offset.rows) > _FAR * signature.rows
+        if offset.verdict is Verdict.MOVED and is_far and not offset.is_sure:
+            return Verdict.LOST, known.top
         return offset.verdict, known.top + offset.rows
 
     def _place(self, placed: _Placed) -> Progress:
