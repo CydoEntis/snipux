@@ -1729,5 +1729,16 @@
  "Which versions": "版本类型",
  "Last checked at {time}.": "上次检查：{time}。",
  "Asks GitHub when Snipux starts and every few hours, and tells you when there is one.": "在 Snipux 启动时以及每隔几小时向 GitHub 查询，有更新时会告诉你。",
- "An update is ready": "有可用更新"
+ "An update is ready": "有可用更新",
+ "The version you have, and what is new in it.": "你使用的版本及其新内容。",
+ "What's new": "新内容",
+ "All versions": "所有版本",
+ "New since {version}": "{version} 以来的更新",
+ "Added": "新增",
+ "Changed": "更改",
+ "Fixed": "修复",
+ "Checking…": "正在检查…",
+ "Downloading…": "正在下载…",
+ "Installing…": "正在安装…",
+ "Restarting…": "正在重启…"
 }

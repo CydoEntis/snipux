@@ -43,6 +43,8 @@ def bundle_datas(repo_root: Path) -> list[tuple[str, str]]:
         (str(snipux_dir / "i18n" / "catalogs"), "snipux/i18n/catalogs"),
         # The interface: one built page webui/ loads.
         (str(snipux_dir / "webui" / "page"), "snipux/webui/page"),
+        # What is new, which Settings shows.
+        (str(repo_root / "CHANGELOG.md"), "snipux"),
     ]
     # setup_desktop's .desktop templates (SNX-73), the app's and each
     # editor's. Bundled on every platform even though only Linux renders

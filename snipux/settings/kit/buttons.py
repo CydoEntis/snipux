@@ -35,6 +35,11 @@ class Button(_KitButton):
         if name:
             self.setAccessibleName(name)
 
+    def set_busy(self, busy: bool) -> None:
+        """Under way: it cannot be pressed, and the page shows it turning."""
+        self.setProperty("busy", busy)
+        self.setEnabled(not busy)
+
     def set_primary(self, primary: bool) -> None:
         kind = "primary" if primary else "button"
         if self.property("kit") != kind:

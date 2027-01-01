@@ -21,7 +21,8 @@ use it; the commit history has the detail.
 
 ### Changed
 
-- **You are told when there is an update.** Snipux looks when it starts and every few hours while it runs, and shows a card with Update now and Later, once a day at most. Settings, General has an Updates section that says whether you are up to date and when it last looked, and the sidebar has Update now while there is one.
+- **You are told when there is an update.** Snipux looks when it starts and every few hours while it runs, and shows a card with Update now and Later, once a day at most.
+- **Your version is always at the bottom right of Settings.** When there is an update, a button beside it gets it, and shows how far the download is. Press the version for the new Updates page: whether you are up to date, when it last looked, stable or nightly, and what changed in the last versions.
 - **An update that was published again installs.** When the file on the server was replaced after Snipux had looked, every try ended in “not the file Snipux published”. Now it asks again and takes the new one.
 - **A notification answers when you press it.** Copy and Save turn into a tick with Copied and Saved, without the button changing size. A save that did not work says so in the same place, and pressing it again tries again. Edit stays held down until the editor is on its way, and then the notification leaves. Notifications come in from and go out to the side you chose for them, and the others move up. With less motion asked for, of Windows too, they simply change.
 - **Notifications stay clear of the taskbar.** Where it is, is asked of Windows each time one shows, so one can no longer end up under it after sleep, a change of monitors or a start with Windows.

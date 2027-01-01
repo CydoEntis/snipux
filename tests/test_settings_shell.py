@@ -27,7 +27,7 @@ from snipux.app.updating import stages
 from snipux.app.updating.status import UpdateStatus
 from snipux.settings import SettingsWindow
 from snipux.settings.kit import palette
-from snipux.settings.sidebar import version_line
+from snipux.settings.versionbar import version_line
 
 pytestmark = pytest.mark.usefixtures("gnome_conflict_check")
 
@@ -55,7 +55,7 @@ class TestPages:
     def test_they_are_in_order(self, window):
         assert list(window.sidebar.buttons) == [
             "general", "shortcuts", "screenshots", "recording", "editing", "markup",
-            "privacy", "ai", "help",
+            "privacy", "ai", "help", "updates",
         ]
 
     def test_opens_on_general(self, window):
@@ -260,22 +260,22 @@ class TestUpdates:
     def status(self):
         return UpdateStatus(None)
 
-    def test_an_update_is_offered_in_the_sidebar_and_on_general(self, tmp_path, status):
+    def test_an_update_is_offered_at_the_foot_and_on_its_page(self, tmp_path, status):
         asked = []
         window = SettingsWindow(
             config_dir=tmp_path, update_status=status, on_check_updates=lambda: asked.append(1)
         )
-        row = window.pages["general"].update_row
-        assert window.sidebar.update_button.isHidden()
+        row = window.pages["updates"].update_row
+        assert window.version_bar.update_button.isHidden()
         assert row.button.text() == "Check now"
 
         status.answered("99.0.0")
         status.note(stages.available("99.0.0"))
 
-        assert window.sidebar.update_button.toolTip() == "Update to 99.0.0"
-        assert not window.sidebar.update_button.isHidden()
+        assert window.version_bar.update_button.text() == "Update to 99.0.0"
+        assert not window.version_bar.update_button.isHidden()
         assert "99.0.0" in row.label.text() and row.button.text() == "Update now"
-        window.sidebar.update_button.click()
+        window.version_bar.update_button.click()
         row.button.click()
         assert asked == [1, 1]
 
@@ -286,10 +286,37 @@ class TestUpdates:
 
         status.note(stages.downloading("99.0.0"))
 
-        assert not window.pages["general"].update_row.button.isEnabled()
+        assert not window.version_bar.update_button.isEnabled()
+        assert not window.pages["updates"].update_row.button.isEnabled()
+
+    def test_the_button_says_how_the_update_is_going(self, tmp_path, status):
+        window = SettingsWindow(
+            config_dir=tmp_path, update_status=status, on_check_updates=lambda: None
+        )
+        button = window.version_bar.update_button
+        status.answered("99.0.0")
+
+        status.note(stages.downloading("99.0.0"))
+        assert button.text() == "Downloading…"
+        status.show_progress(45_000_000, 100_000_000)
+        assert button.text() == "Downloading… 45%" and button.property("busy")
+        assert window.pages["updates"].update_row.button.text() == "Downloading… 45%"
+        assert "45.0 of 100.0 MB" in window.pages["updates"].update_row.description.text()
+        status.note(stages.installing("99.0.0"))
+        assert button.text() == "Installing…"
+        status.note(stages.download_failed())
+        assert button.text() == "Update to 99.0.0" and button.isEnabled()
+
+    def test_the_version_opens_what_is_new(self, tmp_path):
+        window = SettingsWindow(config_dir=tmp_path)
+        assert window.version_bar.version_button.text() == version_line()
+
+        window.version_bar.version_button.click()
+
+        assert window.current_page == "updates"
 
     def test_there_is_no_row_with_nobody_to_ask(self, tmp_path):
-        assert SettingsWindow(config_dir=tmp_path).pages["general"].update_row.isHidden()
+        assert SettingsWindow(config_dir=tmp_path).pages["updates"].update_row.isHidden()
 
 
 class TestHelpRows:

@@ -40,6 +40,8 @@ class UpdateStatus(QObject):
         self._version = ""
         self._checked_at = ""
         self._stage: Stage | None = None
+        # Bytes of a download: those there are, and all of them or 0.
+        self._progress = (0, 0)
         self.window: UpdateWindow | None = None
 
     @property
@@ -60,7 +62,7 @@ class UpdateStatus(QObject):
 
     @property
     def standing(self) -> Standing:
-        return standing(self._stage, self._version, self._checked_at)
+        return standing(self._stage, self._version, self._checked_at, *self._progress)
 
     @property
     def is_working(self) -> bool:
@@ -101,6 +103,7 @@ class UpdateStatus(QObject):
     def note(self, stage: Stage) -> None:
         """Remember where it has got to, and tell only Settings."""
         self._stage = stage
+        self._progress = (0, 0)
         self.changed.emit()
 
     def show(self, stage: Stage) -> None:
@@ -116,5 +119,8 @@ class UpdateStatus(QObject):
             self._notices.say(stage.notice)
 
     def show_progress(self, received: int, total: int) -> None:
+        if total and received * 100 // total != self._progress[0] * 100 // total:
+            self._progress = (received, total)
+            self.changed.emit()
         if self.is_open:
             self.window.show_progress(received, total)

@@ -39,8 +39,10 @@ from .downloading import (
     new_download_dir,
     remove_old_downloads,
 )
+from .changelog import Changed, newest_changes
 from .channel import CHANNELS, NIGHTLY, STABLE, should_offer
 from .release import (
+    ALL_RELEASES_URL,
     LATEST_RELEASE_URL,
     RELEASES_PAGE_URL,
     RELEASES_URL,

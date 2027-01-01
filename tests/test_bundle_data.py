@@ -49,6 +49,10 @@ def test_a_windows_path_is_matched_too():
     assert [dest for dest, _src, _kind in kept] == ["PySide6\\translations\\qtbase_fr.qm"]
 
 
+def test_what_is_new_is_bundled():
+    assert (str(ROOT / "CHANGELOG.md"), "snipux") in _bundle_data().bundle_datas(ROOT)
+
+
 def test_the_catalogs_are_bundled():
     datas = _bundle_data().bundle_datas(ROOT)
 

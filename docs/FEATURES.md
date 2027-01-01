@@ -189,7 +189,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
       on Windows (TODO.md)
 - [ ] `dev` Nightly builds: `dev` built every night into the same downloads
       as a release and published as a pre-release, the newest seven kept
-      (docs/releasing.md). Settings -> General -> Updates: Stable (the
+      (docs/releasing.md). Settings -> Updates: Stable (the
       default) or Nightly, which offers whichever is newer. The workflow can
       only run once it is on `dev`; not yet run for real
 - [x] `declined` Code signing -- recurring cost out of proportion for a free tool, for now (docs/releasing.md)

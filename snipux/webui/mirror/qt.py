@@ -63,6 +63,8 @@ def button(widget: QAbstractButton, mirror) -> dict:
         found["icon"] = icon_name(widget.icon())
     if widget.isCheckable():
         found["on"] = widget.isChecked()
+    if widget.property("busy"):
+        found["busy"] = True
     return found
 
 

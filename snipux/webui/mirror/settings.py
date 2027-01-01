@@ -19,6 +19,7 @@ def window(widget, mirror) -> dict:
         "page": mirror.node(widget._stack.currentWidget()),
         "showing": "results" if widget.sidebar.search.text().strip() else widget.current_page,
         "status": mirror.node(widget.status),
+        "version": mirror.node(widget.version_bar),
         "toasts": setup_desktop.load_toast_place(widget.writer.config_dir),
     }
 
@@ -29,10 +30,20 @@ def sidebar(widget, mirror) -> dict:
         {**mirror.node(button), "page": page, "icon": button._icon_name}
         for page, button in widget.buttons.items()
     ]
+    return {"kind": "sidebar", "rows": rows, "search": mirror.node(widget.search)}
+
+
+@draws("settings.versionbar.VersionBar")
+def version_bar(widget, mirror) -> dict:
     return {
-        "kind": "sidebar", "rows": rows, "search": mirror.node(widget.search),
-        "version": widget.version_label.text(), "update": mirror.node(widget.update_button),
+        "kind": "versionBar", "version": mirror.node(widget.version_button),
+        "update": mirror.node(widget.update_button),
     }
+
+
+@draws("settings.pages.updates.changes.Changes")
+def changes(widget, mirror) -> dict:
+    return {"kind": "changes", "releases": widget.described()}
 
 
 @draws("settings.status.SaveStatus")
