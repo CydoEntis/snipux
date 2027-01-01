@@ -4,7 +4,7 @@ are drawn, where it goes, and that what it sets is what the next mark is
 drawn with."""
 
 import pytest
-from PySide6.QtCore import QPoint, QRect, Qt
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
 from PySide6.QtTest import QTest
 
 from snipux.marks import session_styles
@@ -179,6 +179,14 @@ class TestWhereItGoes:
         overlay, drawer = _overlay("pen")
 
         assert abs(drawer.geometry().center().x() - overlay.bar.geometry().center().x()) <= 1
+
+    def test_a_rail_at_the_right_edge_keeps_it_all_inside(self):
+        _overlay_, drawer = _overlay("rect")
+        bounds = QRectF(0, 0, 533, 430)
+
+        left = drawer.open_position(QRect(100, 300, 425, 42), bounds).x()
+
+        assert left + WIDTH == bounds.right()
 
     def test_under_the_rail_not_over_it(self):
         overlay, drawer = _overlay("pen")
