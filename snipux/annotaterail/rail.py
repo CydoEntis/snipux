@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QHBoxLayout
 
 from snipux import design
 from snipux.i18n import tr
-from snipux.rail import RailButton, Separator, shadow, style, tip_side
+from snipux.rail import Grip, RailButton, shadow, style, tip_side
 from snipux.rail.pill import Pill
 from snipux.toolbar.draggable import DraggableChrome
 
@@ -32,7 +32,7 @@ class AnnotateRail(DraggableChrome):
 
     A view: it knows which tool is armed and says what was pressed. The
     menus its buttons open, and what everything does, are the overlay's.
-    It can be dragged by its own surface (`DraggableChrome`).
+    It can be dragged by its grip and its own surface (`DraggableChrome`).
     """
 
     toolSelected = Signal(str)
@@ -67,6 +67,8 @@ class AnnotateRail(DraggableChrome):
         pad = style.Metric.BAR_PAD
         self._row.setContentsMargins(pad, pad, pad, pad)
         self._row.setSpacing(style.Metric.GAP)
+        self.grip = Grip(self)
+        self._row.addWidget(self.grip)
         self._build_tools()
         self._build_actions()
         shadow.cast(self, style.Metric.BAR_RADIUS)
@@ -249,7 +251,7 @@ class AnnotateRail(DraggableChrome):
 
     def _is_grip(self, pos) -> bool:
         child = self.childAt(pos.toPoint())
-        return child is None or isinstance(child, Separator)
+        return child is None or child is self.grip
 
     def mouseDoubleClickEvent(self, event) -> None:
         event.accept()

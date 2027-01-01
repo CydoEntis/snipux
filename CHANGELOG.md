@@ -56,6 +56,9 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **The bar beside a selection can be moved out of the way.** It has dots at its
+  start to drag it by. Before, only the thin gaps between its buttons did that,
+  and nothing said so.
 - **Scrolling quickly no longer loses a scrolling screenshot.** The screen is
   looked at about twice as often, so a page turned fast stays whole.
 - **A scrolling screenshot of a list never skips rows without saying so.** A

@@ -26,6 +26,7 @@ from snipux.shapes import Rectangle
 from snipux.overlay import OverlayWindow
 from snipux.overlay.desk import Desk
 from snipux.toolbar import FloatingBar, _Divider
+from snipux.webui.mirror import Mirror
 
 from overlay_support import (
     ABOVE_MAIN,
@@ -38,6 +39,7 @@ from overlay_support import (
     _close_stray_toplevel_windows,
     _point_the_os_at,
     _send_mouse,
+    _styled_overlay,
     make_frame,
     pixel,
     qapp,
@@ -1034,3 +1036,44 @@ class TestTheBarWithNoRoomBesideTheSelection:
         assert self._inside(ABOVE_MAIN).contains(self._absolute(overlay.bar))
         rendered = overlay.delivery.rendered_image()
         assert rendered.convertToFormat(QImage.Format.Format_RGB32) == untouched
+
+
+class TestTheRailsGrip:
+    """The dots at its start, which say it can be dragged."""
+
+    def _rail(self):
+        # Kept: the rail goes with its window.
+        self.overlay = _styled_overlay(QRect(400, 200, 400, 300))
+        rail = self.overlay.bar
+        rail.layout().activate()
+        return rail
+
+    def test_it_is_first_on_the_rail(self):
+        rail = self._rail()
+
+        assert rail.layout().itemAt(0).widget() is rail.grip
+
+    def test_a_drag_on_it_moves_the_rail(self):
+        rail = self._rail()
+        before = rail.pos()
+        left = Qt.MouseButton.LeftButton
+        start = QPointF(rail.grip.rect().center())
+        begun = rail.grip.mapTo(rail.parentWidget(), start)
+
+        _bar_pointer(rail.grip, "press", start, left)
+        for step in (0.5, 1.0):
+            to = begun + QPointF(-100, 200) * step
+            _bar_pointer(rail.grip, "move", rail.grip.mapFrom(rail.parentWidget(), to), left)
+        _bar_pointer(rail.grip, "release", start, Qt.MouseButton.NoButton)
+
+        assert rail.pos() == before + QPoint(-100, 200)
+        assert not rail.is_dragging
+
+    def test_the_page_leaves_it_to_qt(self):
+        rail = self._rail()
+        mirror = Mirror(rail)
+
+        node = mirror.describe()
+
+        assert mirror.kept == [rail.grip]
+        assert all(child["kind"] != "kept" for child in node["children"])

@@ -86,10 +86,10 @@ def menu(widget, mirror) -> dict:
 
 @draws("annotaterail.rail.AnnotateRail")
 def annotate_rail(widget, mirror) -> dict:
-    return {
-        "kind": "floor", "grip": True,
-        "children": _highlight(widget._pill) + within(widget, mirror),
-    }
+    """Its dots stay Qt's, so a press on them is the rail's to be dragged by."""
+    mirror.keep(widget.grip)
+    controls = [node for node in within(widget, mirror) if node["kind"] != "kept"]
+    return {"kind": "floor", "grip": True, "children": _highlight(widget._pill) + controls}
 
 
 @draws("overlaychrome.HintHUD")
@@ -123,7 +123,7 @@ def picker(widget, mirror) -> dict:
     }
 
 
-@draws("tooldrawer.spectrum._Draggable", "tooldrawer.picker._HexField")
+@draws("tooldrawer.spectrum._Draggable", "tooldrawer.picker._HexField", "rail.grip.Grip")
 def kept(widget, mirror) -> dict:
     return {"kind": "kept"}
 

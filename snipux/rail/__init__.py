@@ -8,12 +8,14 @@ the result card build on this; none of it knows what any of them does.
 
 from . import motion, style
 from .button import RailButton
+from .grip import Grip
 from .menu import Menu, MenuRow
 from .placement import menu_side, rail_position, tip_side
 from .popups import MenuHost
 from .surface import Separator, Surface
 
 __all__ = [
+    "Grip",
     "Menu",
     "MenuHost",
     "MenuRow",

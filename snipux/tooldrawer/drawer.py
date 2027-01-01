@@ -124,7 +124,7 @@ class Drawer(QWidget):
 
     def open_position(self, bar: QRect, bounds: QRectF) -> QPoint:
         left = bar.center().x() + 1 - WIDTH // 2
-        left = round(max(bounds.left(), min(left, bounds.right() + 1 - WIDTH)))
+        left = round(max(bounds.left(), min(left, bounds.right() - WIDTH)))
         if self.side == "down":
             return QPoint(left, bar.bottom() + 1 - TUCK)
         return QPoint(left, bar.top() - HEIGHT + TUCK)
