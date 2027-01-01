@@ -31,7 +31,7 @@ always the last released version.
 Besides those, every night `dev` is built into the same downloads as a
 GitHub **pre-release** -- see [Nightly builds](#nightly-builds). Those are
 for the owner to try; nobody is offered one unless they have switched
-Settings -> General -> Updates to Nightly.
+Settings -> Updates to Nightly.
 
 ## Cutting a release
 

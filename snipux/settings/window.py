@@ -29,6 +29,7 @@ from .results import SearchResults, index_of
 from .shelf import Shelf
 from .sidebar import Sidebar
 from .status import SaveStatus
+from .versionbar import VersionBar
 from .writer import Writer
 
 _SIZE = (1040, 760)
@@ -101,6 +102,9 @@ class SettingsWindow(WinWindow):
         self.status = SaveStatus()
         self.writer.failed.connect(self.status.show_failed)
         pane.addWidget(self.status)
+        self.version_bar = VersionBar()
+        self.version_bar.opened.connect(lambda: self.show_page("updates"))
+        pane.addWidget(self.version_bar)
         row.addLayout(pane, 1)
 
     def _connect_sidebar(self) -> None:
@@ -111,15 +115,15 @@ class SettingsWindow(WinWindow):
     def _follow_updates(self) -> None:
         if self._on_check_updates is None or self._update_status is None:
             return
-        self.sidebar.update_requested.connect(self._on_check_updates)
+        self.version_bar.update_requested.connect(self._on_check_updates)
         self._update_status.changed.connect(self._show_standing)
         self._show_standing()
 
     def _show_standing(self) -> None:
         standing = self._update_status.standing
-        self.sidebar.show_update(standing.version, busy=standing.busy)
+        self.version_bar.show_standing(standing)
         for page in self.pages.made:
-            if page.identifier == "general":
+            if page.identifier == "updates":
                 page.update_row.show_standing(standing)
 
     def _connect_updates(self, page: Page) -> None:
@@ -130,7 +134,7 @@ class SettingsWindow(WinWindow):
             page.update_row.show_standing(self._update_status.standing)
 
     def _connect_page(self, page: Page) -> None:
-        if page.identifier == "general":
+        if page.identifier == "updates":
             self._connect_updates(page)
         if page.identifier == "help":
             self._connect_help(page)

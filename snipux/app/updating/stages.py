@@ -37,13 +37,15 @@ class Stage:
     # Whether something is under way: a bar is shown, and how far along it
     # is arrives separately.
     working: bool = False
+    # The same in a word, for a button.
+    brief: str = ""
     # What the tray says instead when the window is not open.
     notice: str = ""
 
 
 def checking() -> Stage:
     said = tr("Checking for updates…")
-    return Stage(said, working=True, notice=said)
+    return Stage(said, working=True, brief=tr("Checking…"), notice=said)
 
 
 def check_failed(why: str = "") -> Stage:
@@ -102,7 +104,7 @@ def unverifiable(version: str) -> Stage:
 def downloading(version: str) -> Stage:
     heading = tr("Downloading Snipux {version}…", version=updates.shown(version))
     return Stage(heading, tr("Starting the download…"),
-                 Offer.CANCEL, working=True, notice=heading)
+                 Offer.CANCEL, working=True, brief=tr("Downloading…"), notice=heading)
 
 
 def download_failed(why: str = "") -> Stage:
@@ -124,7 +126,8 @@ def waiting(version: str, busy: str) -> Stage:
 
 def installing(version: str) -> Stage:
     return Stage(tr("Installing Snipux {version}…", version=updates.shown(version)),
-                 tr("Snipux closes now and opens again by itself."), working=True)
+                 tr("Snipux closes now and opens again by itself."), working=True,
+                 brief=tr("Installing…"))
 
 
 def handing_over() -> Stage:
@@ -139,7 +142,8 @@ def restarting(version: str) -> Stage:
 
 
 def _closing() -> Stage:
-    return Stage(tr("Restarting Snipux…"), tr("It opens again by itself."), working=True)
+    return Stage(tr("Restarting Snipux…"), tr("It opens again by itself."), working=True,
+                 brief=tr("Restarting…"))
 
 
 def updated() -> Stage:

@@ -17,7 +17,7 @@ from snipux.app.updating import check as checking
 from snipux.app.updating.check import UpdateChecker
 from snipux.app.updating.status import UpdateStatus
 from snipux.settings import kit
-from snipux.settings.pages.general import GeneralPage
+from snipux.settings.pages.updates import UpdatesPage
 from snipux.settings.writer import Writer
 from snipux.updates import versions
 
@@ -281,9 +281,9 @@ class TestTheSettingsControl:
         monkeypatch.setattr(platform.current, "starts_at_login", lambda: False)
         monkeypatch.setattr(platform.current, "set_start_at_login", lambda enabled: True)
 
-    def _page(self, tmp_path) -> GeneralPage:
+    def _page(self, tmp_path) -> UpdatesPage:
         writer = Writer(tmp_path)
-        page = GeneralPage(writer)
+        page = UpdatesPage(writer)
         page.saved = []
         writer.saved.connect(page.saved.append)
         return page
@@ -302,6 +302,15 @@ class TestTheSettingsControl:
         assert setup_desktop.load_update_channel(tmp_path) == "nightly"
         assert page.saved == ["update_channel"]
         assert self._page(tmp_path).update_channel.value() == "nightly"
+
+    def test_looking_by_itself_is_on_until_switched_off(self, tmp_path):
+        page = self._page(tmp_path)
+        assert page.check_updates.value() is True
+
+        page.check_updates.toggle.click()
+
+        assert setup_desktop.load_check_updates(tmp_path) is False
+        assert page.saved == ["check_updates"]
 
     def test_it_says_what_nightly_means(self, tmp_path):
         page = self._page(tmp_path)

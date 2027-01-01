@@ -1753,5 +1753,16 @@
  "Which versions": "Welche Versionen",
  "Last checked at {time}.": "Zuletzt geprüft um {time}.",
  "Asks GitHub when Snipux starts and every few hours, and tells you when there is one.": "Fragt beim Start von Snipux und alle paar Stunden bei GitHub nach und meldet sich, wenn es eins gibt.",
- "An update is ready": "Ein Update ist bereit"
+ "An update is ready": "Ein Update ist bereit",
+ "The version you have, and what is new in it.": "Ihre Version und was darin neu ist.",
+ "What's new": "Neuigkeiten",
+ "All versions": "Alle Versionen",
+ "New since {version}": "Neu seit {version}",
+ "Added": "Neu",
+ "Changed": "Geändert",
+ "Fixed": "Behoben",
+ "Checking…": "Wird gesucht…",
+ "Downloading…": "Lädt…",
+ "Installing…": "Installiert…",
+ "Restarting…": "Startet neu…"
 }

@@ -191,7 +191,7 @@ Full reasoning in
 
 **Snipux checks when it starts and every few hours, and offers one click.**
 When there is a newer release a card says so, and **Update now** there, in
-Settings → General or in the tray menu downloads it,
+at the bottom right of Settings or in the tray menu downloads it,
 checks it against the SHA-256 the release published, installs it and starts
 Snipux again. The version you were on is kept in case: beside the AppImage as
 `Snipux.AppImage.<version>.bak`, and on Windows' portable exe it is put back if
@@ -199,7 +199,7 @@ the new one does not start. `snipux --update` does the same for an AppImage
 from a terminal.
 
 Nothing installs itself. To stop the checks, turn off **Check for updates
-automatically** in Settings → General.
+automatically** in Settings → Updates.
 
 A `.deb` is updated by installing the newer one over it, and Snipux says which
 file.

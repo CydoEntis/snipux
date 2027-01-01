@@ -11,10 +11,11 @@ from .pro import ProPage
 from .recording import RecordingPage
 from .screenshots import ScreenshotsPage
 from .shortcuts import ShortcutsPage
+from .updates import UpdatesPage
 
 PAGES = (
     GeneralPage, ShortcutsPage, ScreenshotsPage, RecordingPage, EditingPage, MarkupPage,
-    PrivacyPage, AiToolsPage, HelpPage, ProPage,
+    PrivacyPage, AiToolsPage, HelpPage, UpdatesPage, ProPage,
 )
 
 

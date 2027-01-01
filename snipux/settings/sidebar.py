@@ -1,9 +1,7 @@
-"""The sidebar: the brand, the search box, a row for each page and the
-footer."""
+"""The sidebar: the brand, the search box and a row for each page."""
 
 from __future__ import annotations
 
-import os
 from typing import Sequence
 
 from PySide6.QtCore import QSize, Qt, Signal
@@ -11,9 +9,8 @@ from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton, QScrollArea, QVBoxLayout, QWidget,
 )
 
-from .. import __version__, design
+from .. import design
 from ..i18n import tr
-from ..updates.versions import shown
 from ..winchrome import ui_font
 from ..winchrome.titlebar import title_bar_mark_pixmap
 from . import kit
@@ -72,7 +69,6 @@ class Sidebar(QWidget):
     page_chosen = Signal(str)
     search_changed = Signal(str)
     search_submitted = Signal()
-    update_requested = Signal()
 
     def __init__(self, pages: Sequence[tuple[str, str, str]]):
         super().__init__()
@@ -87,14 +83,6 @@ class Sidebar(QWidget):
         column.addWidget(self.search)
         column.addSpacing(14)
         column.addWidget(self._add_pages(pages), 1)
-        column.addSpacing(8)
-        column.addWidget(_rule())
-        column.addSpacing(10)
-        footer = QVBoxLayout()
-        footer.setContentsMargins(6, 0, 6, 0)
-        footer.setSpacing(2)
-        self._add_footer(footer)
-        column.addLayout(footer)
         # The design's width, unless a page's name needs more, as a longer
         # language's can.
         widest = max(button.sizeHint().width() for button in self.buttons.values())
@@ -102,7 +90,7 @@ class Sidebar(QWidget):
 
     def _add_pages(self, pages) -> QScrollArea:
         """In a scroll area, so a short window scrolls the rows rather than
-        squeezing the brand and the footer to make room for them."""
+        squeezing the brand to make room for them."""
         self.buttons: dict[str, _NavRow] = {}
         rows = QWidget()
         rows.setObjectName("navrows")
@@ -126,23 +114,6 @@ class Sidebar(QWidget):
         )
         scroll.viewport().setAutoFillBackground(False)
         return scroll
-
-    def _add_footer(self, column: QVBoxLayout) -> None:
-        self.update_button = kit.Button(tr("Update now"), small=True, primary=True)
-        self.update_button.hide()
-        self.update_button.clicked.connect(self.update_requested)
-        column.addWidget(self.update_button)
-        column.addSpacing(6)
-        self.version_label = kit.description(version_line())
-        self.version_label.setFont(ui_font(11, 400))
-        column.addWidget(self.version_label)
-
-    def show_update(self, version: str, *, busy: bool) -> None:
-        """Offer `version`, or nothing where it is empty."""
-        if version:
-            self.update_button.setToolTip(tr("Update to {version}", version=shown(version)))
-        self.update_button.setEnabled(not busy)
-        self.update_button.setVisible(bool(version))
 
     def set_current(self, identifier: str | None) -> None:
         """Highlight one page's row, or none while searching."""
@@ -168,30 +139,3 @@ def _brand() -> QWidget:
     name.setWordWrap(True)
     row.addWidget(name, 1)
     return brand
-
-
-def _rule() -> QWidget:
-    rule = QWidget()
-    rule.setFixedHeight(1)
-    rule.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
-    rule.setStyleSheet(f"background: {palette.LINE_SIDEBAR};")
-    return rule
-
-
-def version_line() -> str:
-    """`Snipux 0.8.2` for the sidebar's footer, or `Snipux
-    1.17.0-nightly.20261213` for a nightly build.
-
-    `SNIPUX_DEMO=1` leaves the number out, so marketing screenshots do not
-    date themselves.
-    """
-    if os.environ.get("SNIPUX_DEMO") == "1":
-        return "Snipux"
-    from importlib.metadata import PackageNotFoundError, version
-
-    try:
-        ours = version("snipux")
-    except PackageNotFoundError:
-        # A bundle carries no package metadata, only its own number.
-        ours = __version__
-    return f"Snipux {shown(ours)}"

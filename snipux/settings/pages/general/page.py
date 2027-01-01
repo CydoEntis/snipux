@@ -10,7 +10,6 @@ from ...page import Page
 from .corner import corner_row
 from .recents import recents_cards
 from .startup import StartupCard
-from .updates import updates_card
 
 
 class GeneralPage(Page):
@@ -24,9 +23,6 @@ class GeneralPage(Page):
         tr("Recent saves in the tray menu"),
         tr("Copied and Saved notifications"),
         tr("Where the capture card shows"),
-        tr("Check for updates"),
-        tr("Check for updates automatically"),
-        tr("Updates: stable or nightly"),
         tr("Count me as a user"),
         tr("Recents: clothesline, stack or grid"),
         tr("Accent color"),
@@ -36,10 +32,10 @@ class GeneralPage(Page):
     def build(self) -> None:
         self.startup = StartupCard(self)
         self.section(tr("Startup"), self.startup)
-        self.section(tr("Updates"), updates_card(self, self._count_usage_row()))
         self.section(tr("Notifications"), self._build_notices())
         self._build_recents()
         self.section(tr("Appearance"), kit.Card(self._accent_row(), self._language_row()))
+        self.section(tr("Privacy"), kit.Card(self._count_usage_row()))
 
     def _build_notices(self) -> kit.Card:
         self.confirmations = kit.ToggleRow(

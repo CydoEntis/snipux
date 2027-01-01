@@ -30,11 +30,11 @@ class UpdateRow(kit.SettingRow):
         self.set_description(standing.note)
         self.button.setText(standing.button)
         self.button.setAccessibleName(standing.button)
-        self.button.setEnabled(not standing.busy)
+        self.button.set_busy(standing.busy)
         self.button.set_primary(bool(standing.version))
 
 
-def updates_card(page: Page, *more: kit.SettingRow) -> kit.Card:
+def updates_card(page: Page) -> kit.Card:
     page.update_row = UpdateRow()
     page.check_updates = kit.ToggleRow(
         tr("Check for updates automatically"),
@@ -42,4 +42,4 @@ def updates_card(page: Page, *more: kit.SettingRow) -> kit.Card:
         setup_desktop.load_check_updates(page.config_dir),
     )
     page.bind(page.check_updates, "check_updates")
-    return kit.Card(page.update_row, page.check_updates, channel_row(page), *more)
+    return kit.Card(page.update_row, page.check_updates, channel_row(page))

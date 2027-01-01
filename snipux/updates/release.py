@@ -22,6 +22,7 @@ LATEST_RELEASE_URL = "https://api.github.com/repos/CydoEntis/snipux/releases/lat
 RELEASES_URL = "https://api.github.com/repos/CydoEntis/snipux/releases?per_page=30"
 # For a person: where the files and what changed are.
 RELEASES_PAGE_URL = "https://github.com/CydoEntis/snipux/releases/latest"
+ALL_RELEASES_URL = "https://github.com/CydoEntis/snipux/releases"
 
 # Long enough for a slow connection, short enough that a wedged proxy does
 # not leave a thread sitting there for the rest of the session.
