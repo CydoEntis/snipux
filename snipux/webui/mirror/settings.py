@@ -31,7 +31,7 @@ def sidebar(widget, mirror) -> dict:
     ]
     return {
         "kind": "sidebar", "rows": rows, "search": mirror.node(widget.search),
-        "version": widget.version_label.text(),
+        "version": widget.version_label.text(), "update": mirror.node(widget.update_button),
     }
 
 

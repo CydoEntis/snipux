@@ -12,7 +12,7 @@ from app_support import (
     FakeTransport,
     _assume_integration_points_here,
     _assume_setup_already_ran,
-    _assume_updates_checked_today,
+    _never_look_for_updates,
     make_controller,
     make_image,
     make_transport_state,

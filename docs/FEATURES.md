@@ -174,7 +174,7 @@ only once its scope, acceptance criteria and how to verify it are clear.
 - [ ] `next` `winget install snipux` -- the manifests render
       (packaging/winget/) but have never been submitted to winget-pkgs
 - [x] `done` A `.deb` and an AppImage, built and attached for every release
-- [x] `done` "Check for updates" in the tray, and once a day by itself --
+- [x] `done` "Check for updates" in Settings and the tray, and every few hours by itself --
       installing is asked for, never automatic
 - [ ] `dev` An update window: found, downloading with a bar, installing, done
 - [ ] `dev` The AppImage updates itself from the tray's Update item (and

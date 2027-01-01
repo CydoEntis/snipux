@@ -19,7 +19,7 @@ def save_count_usage(enabled: bool, config_dir: Path | None = None) -> bool:
 
 def load_usage_counted_on(config_dir: Path | None = None) -> str:
     """The day snipux.com last answered the count, as `YYYY-MM-DD`, or
-    empty. A date for the reason `load_update_checked_on` gives."""
+    empty. A date for the reason `load_update_told` gives."""
     stored = store.read(config_dir).get("usage_counted_on")
     return stored if isinstance(stored, str) else ""
 

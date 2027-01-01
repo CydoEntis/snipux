@@ -177,8 +177,8 @@ A nightly is never uploaded to PyPI.
 check asks for `releases/latest`, which never returns a pre-release, so
 nothing changed for anyone who has not opted in. On the nightly channel it
 asks for the list of releases instead and offers whichever is newest,
-nightly or stable. Either way it is one GET to the Releases API, once a day
-at most and when the tray asks. A nightly build switched back to the stable
+nightly or stable. Either way it is one GET to the Releases API, at the
+start, every few hours and when asked. A nightly build switched back to the stable
 channel is offered the newest stable release even when its number is
 lower, which is the way back.
 

@@ -180,7 +180,7 @@ not import it: a recorder is handed what it needs as
 - **Almost no network.** The only socket in normal operation is a local
   `QLocalServer`, so a second `snipux --snip` hands its request to the
   running one. What reaches the internet is `updates/`: a check against
-  the GitHub Releases API, at most once a day plus whenever the tray asks,
+  the GitHub Releases API, at the start, every few hours and when asked,
   and the release file itself only after the user clicks Update, or runs
   `snipux --update` from an AppImage. Nothing is installed without a
   click. The other is `pro/`, and only once Snipux Pro is switched on

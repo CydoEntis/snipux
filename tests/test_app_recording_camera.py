@@ -11,7 +11,7 @@ from app_support import (
     FakeTransport,
     _assume_integration_points_here,  # noqa: F401
     _assume_setup_already_ran,  # noqa: F401
-    _assume_updates_checked_today,  # noqa: F401
+    _never_look_for_updates,  # noqa: F401
     _recording_folders_of_their_own,  # noqa: F401
     _recordings_land_in_a_temp_folder,  # noqa: F401
     _windows_land_where_they_are_put,  # noqa: F401

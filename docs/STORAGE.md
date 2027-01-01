@@ -116,7 +116,7 @@ bar_position                recent_captures             setup_complete
 default_ink                 recording_after             shortcut
 default_tool                recording_draw_cursor       tool_defaults
 filename_pattern            record_shortcut             tray_toggles
-hide_sensitive              recording_filename_pattern  update_checked_on
+hide_sensitive              recording_filename_pattern  update_told
 hints_enabled               recording_folder            watermark_backing
 instant_saves               recording_frame_rate        watermark_color
 integration_revision        remember_tool               watermark_font

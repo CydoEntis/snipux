@@ -167,14 +167,10 @@ def _settle_in(controller: AppController) -> None:
     # Before the replay starts, which may be about to record with it.
     platform.current.prepare_recording()
     controller.start_instant_replay()
-    # Once a day, on the launch that becomes resident -- so at most one
-    # request per day however many snips are taken, and none at all on a
-    # day snipux is not opened. Says nothing unless there is something to
-    # say (`check_for_updates_daily`).
+    # Now and every few hours. Says nothing unless there is something to say.
     if not trial.is_on():
-        controller.check_for_updates_daily()
-    # The same once a day, but snipux stays resident for days, so it
-    # looks again every hour (`DailyCount`).
+        controller.look_for_updates()
+    # Once a day (`DailyCount`).
     if not trial.is_on():
         controller.count_usage_daily()
     controller.warm_recent_thumbnails()

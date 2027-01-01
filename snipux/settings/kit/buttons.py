@@ -35,6 +35,12 @@ class Button(_KitButton):
         if name:
             self.setAccessibleName(name)
 
+    def set_primary(self, primary: bool) -> None:
+        kind = "primary" if primary else "button"
+        if self.property("kit") != kind:
+            self.setProperty("kit", kind)
+            self.style().polish(self)
+
 
 class IconButton(_KitButton):
     """A square button showing only a glyph, such as the × that clears;

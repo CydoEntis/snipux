@@ -45,6 +45,9 @@ class UpdateInstaller:
         # The next step of an update that came while a recording was
         # running, and what looks for the moment it can be taken.
         self._waiting: Callable[[], None] | None = None
+        # Whether this download is the second try at a file that was not the
+        # published one.
+        self._is_retry = False
         self._timer = QTimer()
         self._timer.setInterval(_WAIT_MS)
         self._timer.timeout.connect(self._install_waiting)
@@ -167,6 +170,7 @@ class UpdateInstaller:
         if path is None:
             self._report_failed(download)
             return
+        self._is_retry = False
         # Before installing rather than before the restart: on Windows
         # installing is what starts the program that closes this one.
         self._when_free(lambda: self._install(Path(path)))
@@ -182,10 +186,34 @@ class UpdateInstaller:
 
     def _report_failed(self, download) -> None:
         if download is not None and download.result is updates.DownloadResult.MISMATCHED:
-            self._status.show(stages.not_the_published_file())
+            self._report_mismatched()
             return
+        self._is_retry = False
         why = download.failure if download is not None else ""
         self._status.show(stages.download_failed(why))
+
+    def _report_mismatched(self) -> None:
+        """Usually the release was published again since the check, under the
+        same names: so ask once more what is published now, and fetch that."""
+        before = self._checker.available
+        if self._is_retry or before is None:
+            self._give_up_on_the_file()
+            return
+        self._status.show(stages.checking())
+        self._checker.ask_again(lambda: self._try_again(before))
+
+    def _try_again(self, before: updates.Release) -> None:
+        if self._checker.available == before:
+            self._give_up_on_the_file()
+            return
+        self._is_retry = True
+        self._start_download(None, None)
+
+    def _give_up_on_the_file(self) -> None:
+        self._is_retry = False
+        # Trying again then starts with asking.
+        self._checker.forget()
+        self._status.show(stages.not_the_published_file())
 
     def _stop_waiting(self) -> Callable[[], None]:
         then, self._waiting = self._waiting, None

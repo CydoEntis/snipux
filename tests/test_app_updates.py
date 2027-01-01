@@ -1,4 +1,3 @@
-import datetime
 import json
 import os
 import sys
@@ -14,7 +13,7 @@ from app_support import (
     FakeTransport,
     _assume_integration_points_here,
     _assume_setup_already_ran,
-    _assume_updates_checked_today,
+    _never_look_for_updates,
     _recording_folders_of_their_own,
     _recordings_land_in_a_temp_folder,
     _windows_land_where_they_are_put,
@@ -28,10 +27,11 @@ from snipux.app import commands
 from snipux.app.commands import main
 from snipux.app.local_socket import QLocalSocketTransport
 from snipux.app.update_command import run_update
-from snipux.app.updating import arrival
+from snipux.app.updating import arrival, stages
 from snipux.app.updating.status import UpdateStatus
 from snipux.capture import BackendRegistry
 from snipux.platform import package
+from snipux.resultcard import ResultCard
 
 
 class TestTheUpdateCommand:
@@ -392,32 +392,24 @@ class TestCheckingForUpdates:
         assert said[0].startswith("Checking")
 
 
-class TestTheDailyCheck:
-    """Once a day, on the launch that becomes resident. A stored date and
-    not a timer: snipux is open while it is being used and shut the rest of
-    the time, so a timer set for every twenty-four hours would fire
-    mid-session or never.
-    """
+class TestTheQuietCheck:
+    """When Snipux starts, and every few hours while it runs."""
 
-    def _controller(self, make_controller, monkeypatch):
-        controller = make_controller(
+    @pytest.fixture
+    def controller(self, make_controller):
+        return make_controller(
             BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
             FakeTransport(make_transport_state()),
         )
+
+    @pytest.fixture
+    def said(self, controller, monkeypatch):
         said = []
         monkeypatch.setattr(controller.notices, "say", lambda text, picture=None: said.append(text))
-        return controller, said
+        return said
 
-    def _checked_on(self, monkeypatch, day):
-        written = []
-        monkeypatch.setattr(setup_desktop, "load_update_checked_on", lambda cd=None: day)
-        monkeypatch.setattr(
-            setup_desktop, "save_update_checked_on",
-            lambda value, cd=None: written.append(value) or True,
-        )
-        return written
-
-    def _never_reaches_the_network(self, monkeypatch):
+    @pytest.fixture
+    def started(self, monkeypatch):
         started = []
 
         class FakeCheck:
@@ -426,110 +418,152 @@ class TestTheDailyCheck:
                 def connect(_slot):
                     pass
 
+            failure = ""
+
             def __init__(self, opener=None, channel=None):
-                started.append(opener)
+                started.append(channel)
 
             def start(self):
                 pass
 
         monkeypatch.setattr(updates, "UpdateCheck", FakeCheck)
-        # The daily check also tidies up after earlier updates, and a test
-        # must not do that to this machine's real temp directory.
-        self.tidied = []
-        monkeypatch.setattr(
-            updates, "remove_old_downloads",
-            lambda temp_dir=None: self.tidied.append(temp_dir), raising=False,
-        )
+        monkeypatch.setattr(updates, "remove_old_downloads", lambda temp_dir=None: None)
+        monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: True)
         return started
 
-    def test_it_runs_on_the_first_launch_of_a_new_day(self, make_controller, monkeypatch):
-        controller, _said = self._controller(make_controller, monkeypatch)
-        self._checked_on(monkeypatch, "2020-01-01")
-        started = self._never_reaches_the_network(monkeypatch)
+    def test_it_looks_at_the_start_and_goes_on_looking(self, controller, started):
+        controller.look_for_updates()
 
-        assert controller.update_checker.check_daily() is True
-        assert started, "the check never ran"
+        assert len(started) == 1
+        assert controller.update_checker._timer.isActive()
 
-    def test_the_day_is_only_used_up_by_a_check_that_got_an_answer(
-        self, make_controller, monkeypatch
-    ):
-        # Stamped before asking, a launch with no network skipped the
-        # whole day's check without ever making it.
-        controller, _said = self._controller(make_controller, monkeypatch)
-        written = self._checked_on(monkeypatch, "2020-01-01")
-        self._never_reaches_the_network(monkeypatch)
-
-        controller.update_checker.check_daily()
-        assert written == []
-
-        controller.update_checker.on_checked(None, quiet=True)
-        assert written == []
-
+    def test_it_looks_again_after_hours_and_not_before(self, controller, started, monkeypatch):
+        controller.look_for_updates()
         controller.update_checker.on_checked(updates.Release(version=__version__), quiet=True)
-        assert written == [datetime.date.today().isoformat()]
+        now = time.time()
 
-    def test_it_clears_out_what_earlier_updates_downloaded(self, make_controller, monkeypatch):
-        controller, _said = self._controller(make_controller, monkeypatch)
-        self._checked_on(monkeypatch, "2020-01-01")
-        self._never_reaches_the_network(monkeypatch)
+        monkeypatch.setattr(time, "time", lambda: now + 60 * 60)
+        controller.update_checker._look_if_due()
+        assert len(started) == 1
 
-        controller.update_checker.check_daily()
+        monkeypatch.setattr(time, "time", lambda: now + 5 * 60 * 60)
+        controller.update_checker._look_if_due()
+        assert len(started) == 2
 
-        assert self.tidied == [None]
-
-    def test_switched_off_it_asks_nobody(self, make_controller, monkeypatch):
-        controller, _said = self._controller(make_controller, monkeypatch)
-        self._checked_on(monkeypatch, "2020-01-01")
-        started = self._never_reaches_the_network(monkeypatch)
+    def test_switched_off_it_asks_nobody(self, controller, started, monkeypatch):
         monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
 
-        assert controller.update_checker.check_daily() is False
-
+        controller.look_for_updates()
         assert started == []
-        # Tidying up is not a request.
-        assert self.tidied == [None]
-
-    def test_switched_off_asking_from_the_tray_still_works(
-        self, make_controller, monkeypatch
-    ):
-        controller, _said = self._controller(make_controller, monkeypatch)
-        started = self._never_reaches_the_network(monkeypatch)
-        monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
 
         controller.update_checker.check()
+        assert len(started) == 1
 
-        assert started
+    def test_it_leaves_an_update_under_way_alone(self, controller, started):
+        controller.update_status.note(stages.downloading("99.0.0"))
 
-    def test_a_second_launch_the_same_day_does_not(self, make_controller, monkeypatch):
-        controller, _said = self._controller(make_controller, monkeypatch)
-        self._checked_on(monkeypatch, datetime.date.today().isoformat())
-        started = self._never_reaches_the_network(monkeypatch)
-
-        assert controller.update_checker.check_daily() is False
+        assert controller.update_checker.look() is False
         assert started == []
 
-    def test_it_says_nothing_when_there_is_nothing_to_say(self, make_controller, monkeypatch):
-        # A notification every morning reading "you are up to date" is how a
-        # useful notice becomes one people dismiss unread.
-        controller, said = self._controller(make_controller, monkeypatch)
+    def test_another_channel_is_asked_about_at_once(self, controller, started):
+        controller.update_checker.available = updates.Release(version="99.0.0")
 
+        controller._on_settings_saved("update_channel")
+
+        assert controller.update_checker.available is None
+        assert len(started) == 1
+
+    def test_it_says_nothing_when_there_is_nothing_to_say(self, controller, said):
         controller.update_checker.on_checked(updates.Release(version=__version__), quiet=True)
-
-        assert said == []
-
-    def test_a_quiet_check_that_fails_stays_quiet(self, make_controller, monkeypatch):
-        controller, said = self._controller(make_controller, monkeypatch)
-
         controller.update_checker.on_checked(None, quiet=True)
 
         assert said == []
+        assert "Last checked at" in controller.update_status.standing.note
 
-    def test_but_a_new_version_is_always_worth_saying(self, make_controller, monkeypatch):
-        controller, said = self._controller(make_controller, monkeypatch)
+    def test_a_new_version_is_told_of_once_a_day(self, controller, said):
+        release = updates.Release(version="99.0.0")
+
+        controller.update_checker.on_checked(release, quiet=True)
+        controller.update_checker.on_checked(release, quiet=True)
+        assert len(said) == 1 and "99.0.0" in said[0]
+
+        controller.update_checker.on_checked(updates.Release(version="99.1.0"), quiet=True)
+        assert len(said) == 2
+
+    def test_it_is_told_of_on_a_card(self, controller, said, monkeypatch):
+        shown, updating = [], []
+        monkeypatch.setattr(
+            controller.cards, "show",
+            lambda content, near=None, always=False: shown.append((content, always)) or object(),
+        )
+        monkeypatch.setattr(
+            controller.update_installer, "on_menu_item", lambda: updating.append(1)
+        )
 
         controller.update_checker.on_checked(updates.Release(version="99.0.0"), quiet=True)
 
-        assert said and "99.0.0" in said[0]
+        content, always = shown[0]
+        assert always and "99.0.0" in content.detail and said == []
+        assert [action.label for action in content.actions] == ["Update now", "Later"]
+        card = ResultCard(content)
+        content.actions[0].run(card)
+        assert updating == [1]
+
+
+class TestAFilePublishedAgain:
+    """A second nightly of a day replaces the first, under the same names."""
+
+    def _mismatch(self, make_controller, monkeypatch, published):
+        controller = make_controller(
+            BackendRegistry([FakeCaptureBackend(make_capture_frame())]),
+            FakeTransport(make_transport_state()),
+        )
+        checker, installer = controller.update_checker, controller.update_installer
+        started = []
+
+        def ask_again(then):
+            checker.available = published
+            then()
+
+        class Mismatched:
+            result = updates.DownloadResult.MISMATCHED
+
+        def start(_opener, _temp_dir):
+            started.append(checker.available)
+            installer._download = Mismatched()
+
+        monkeypatch.setattr(checker, "ask_again", ask_again)
+        monkeypatch.setattr(installer, "_start_download", start)
+        checker.available = _release("a")
+        installer._download = Mismatched()
+        installer.on_downloaded(None)
+        return controller, started
+
+    def test_what_is_published_now_is_fetched(self, make_controller, monkeypatch):
+        again = _release("b")
+        controller, started = self._mismatch(make_controller, monkeypatch, again)
+
+        assert started == [again]
+
+    def test_only_once(self, make_controller, monkeypatch):
+        controller, started = self._mismatch(make_controller, monkeypatch, _release("b"))
+
+        controller.update_installer.on_downloaded(None)
+
+        assert len(started) == 1
+        assert controller.update_status.standing.heading == "Could not update"
+        # Trying again asks first.
+        assert controller.update_checker.available is None
+
+    def test_the_same_file_is_not_fetched_again(self, make_controller, monkeypatch):
+        controller, started = self._mismatch(make_controller, monkeypatch, _release("a"))
+
+        assert started == []
+        assert controller.update_status.standing.heading == "Could not update"
+
+
+def _release(digest):
+    return updates.Release(version="99.0.0", digests={"snipux.exe": f"sha256:{digest * 64}"})
 
 
 class TestOneClickUpdate:

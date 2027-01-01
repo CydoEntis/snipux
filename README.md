@@ -189,15 +189,16 @@ Full reasoning in
 
 ### Updating
 
-**Snipux checks once a day and offers one click.** When there is a newer
-release the tray menu item becomes **Update to 1.2.0**, which downloads it,
+**Snipux checks when it starts and every few hours, and offers one click.**
+When there is a newer release a card says so, and **Update now** there, in
+Settings → General or in the tray menu downloads it,
 checks it against the SHA-256 the release published, installs it and starts
 Snipux again. The version you were on is kept in case: beside the AppImage as
 `Snipux.AppImage.<version>.bak`, and on Windows' portable exe it is put back if
 the new one does not start. `snipux --update` does the same for an AppImage
 from a terminal.
 
-Nothing installs itself. To stop the daily check, turn off **Check for updates
+Nothing installs itself. To stop the checks, turn off **Check for updates
 automatically** in Settings → General.
 
 A `.deb` is updated by installing the newer one over it, and Snipux says which

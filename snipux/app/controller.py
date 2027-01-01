@@ -102,6 +102,7 @@ class AppController:
         self.settings = SettingsWindow(
             self.shortcut, self._on_settings_saved, on_show_tour=self.show_tour,
             on_check_updates=lambda: self.update_installer.on_menu_item(),
+            update_status=lambda: self.update_status,
             on_try_lesson=self.try_from_lesson,
         )
         self.pro = ProChecks(self.notices, lambda: self.settings.open(page="pro"))
@@ -191,7 +192,9 @@ class AppController:
         }
 
     def _build_updating(self) -> None:
-        self.update_status = UpdateStatus(self.notices)
+        self.update_status = UpdateStatus(
+            self.notices, self.cards, on_update=lambda: self.update_installer.on_menu_item()
+        )
         self.update_checker = UpdateChecker(self.menu, self.update_status)
         self.update_restart = UpdateRestart(
             self.update_checker, self.update_status, self._transport,
@@ -386,8 +389,8 @@ class AppController:
     def start_instant_replay(self) -> None:
         self.replay.begin()
 
-    def check_for_updates_daily(self) -> None:
-        self.update_checker.check_daily()
+    def look_for_updates(self) -> None:
+        self.update_checker.begin()
 
     def count_usage_daily(self) -> None:
         self.daily_count.start()
@@ -425,6 +428,8 @@ class AppController:
         # says so, which must not happen for every unrelated change.
         if name is None or name.endswith("shortcut"):
             self.shortcut.bind_if_changed()
+        if name == "update_channel":
+            self.update_checker.on_channel_changed()
         self.replay.on_settings_saved(name)
 
     def _on_exported(self, written: str) -> None:

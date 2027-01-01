@@ -1069,9 +1069,7 @@
  "Check for updates automatically": "Rechercher les mises à jour automatiquement",
  "Count me as a user": "Me compter comme utilisateur",
  "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "Une fois par jour, Snipux indique à snipux.com sa version, son canal de mises à jour, le système d'exploitation et la façon dont il a été installé. Rien d'autre.",
- "Notifications and updates": "Notifications et mises à jour",
  "Says when a capture was copied or saved. Errors show either way.": "Signale qu’une capture a été copiée ou enregistrée. Les erreurs s’affichent toujours.",
- "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Interroge GitHub une fois par jour. Désactivé, « Rechercher des mises à jour » dans la zone de notification fonctionne toujours.",
  "Screenshot format: PNG or JPEG": "Format des captures : PNG ou JPEG",
  "JPEG quality": "Qualité JPEG",
  "Higher looks better and makes bigger files.": "Plus haut, l’image est meilleure et le fichier plus gros.",
@@ -1749,5 +1747,11 @@
  "Mouse is not recorded": "La souris n'est pas enregistrée",
  "The mouse will be recorded": "La souris sera enregistrée",
  "The mouse will not be recorded until you turn it back on": "La souris ne sera pas enregistrée tant que vous ne la réactivez pas",
- "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "Tracez un cadre ou cliquez sur une fenêtre. La barre en dessous active ou coupe le micro, le son de l'ordinateur, la webcam et la souris. Appuyez sur Enregistrer, ou Entrée, pour commencer."
+ "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "Tracez un cadre ou cliquez sur une fenêtre. La barre en dessous active ou coupe le micro, le son de l'ordinateur, la webcam et la souris. Appuyez sur Enregistrer, ou Entrée, pour commencer.",
+ "Later": "Plus tard",
+ "Notifications": "Notifications",
+ "Which versions": "Quelles versions",
+ "Last checked at {time}.": "Dernière vérification : {time}.",
+ "Asks GitHub when Snipux starts and every few hours, and tells you when there is one.": "Interroge GitHub au démarrage de Snipux puis toutes les quelques heures, et vous prévient s’il y en a une.",
+ "An update is ready": "Une mise à jour est prête"
 }

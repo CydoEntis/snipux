@@ -72,6 +72,7 @@ class Sidebar(QWidget):
     page_chosen = Signal(str)
     search_changed = Signal(str)
     search_submitted = Signal()
+    update_requested = Signal()
 
     def __init__(self, pages: Sequence[tuple[str, str, str]]):
         super().__init__()
@@ -127,9 +128,21 @@ class Sidebar(QWidget):
         return scroll
 
     def _add_footer(self, column: QVBoxLayout) -> None:
+        self.update_button = kit.Button(tr("Update now"), small=True, primary=True)
+        self.update_button.hide()
+        self.update_button.clicked.connect(self.update_requested)
+        column.addWidget(self.update_button)
+        column.addSpacing(6)
         self.version_label = kit.description(version_line())
         self.version_label.setFont(ui_font(11, 400))
         column.addWidget(self.version_label)
+
+    def show_update(self, version: str, *, busy: bool) -> None:
+        """Offer `version`, or nothing where it is empty."""
+        if version:
+            self.update_button.setToolTip(tr("Update to {version}", version=shown(version)))
+        self.update_button.setEnabled(not busy)
+        self.update_button.setVisible(bool(version))
 
     def set_current(self, identifier: str | None) -> None:
         """Highlight one page's row, or none while searching."""
