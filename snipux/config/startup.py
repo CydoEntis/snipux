@@ -97,20 +97,14 @@ def save_update_channel(channel: str, config_dir: Path | None = None) -> bool:
     return store.write("update_channel", channel, config_dir)
 
 
-def load_update_checked_on(config_dir: Path | None = None) -> str:
-    """The date of the last update check, as `YYYY-MM-DD`, or empty.
-
-    A date and not a timestamp: the check runs on the first launch after
-    the day turns over, so the only question ever asked of this is "was
-    that today", and a date answers it without any arithmetic about
-    timezones or clocks that moved.
-    """
-    stored = store.read(config_dir).get("update_checked_on")
+def load_update_told(config_dir: Path | None = None) -> str:
+    """The version the user was last told of and the day that was, or empty."""
+    stored = store.read(config_dir).get("update_told")
     return stored if isinstance(stored, str) else ""
 
 
-def save_update_checked_on(day: str, config_dir: Path | None = None) -> bool:
-    return store.write("update_checked_on", day, config_dir)
+def save_update_told(told: str, config_dir: Path | None = None) -> bool:
+    return store.write("update_told", told, config_dir)
 
 
 def load_updating_to(config_dir: Path | None = None) -> str:

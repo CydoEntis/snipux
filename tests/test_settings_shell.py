@@ -23,6 +23,8 @@ from PySide6.QtWidgets import (
 
 from snipux import setup_desktop
 from snipux.design import theme
+from snipux.app.updating import stages
+from snipux.app.updating.status import UpdateStatus
 from snipux.settings import SettingsWindow
 from snipux.settings.kit import palette
 from snipux.settings.sidebar import version_line
@@ -253,6 +255,43 @@ def test_no_text_in_the_window_names_a_ticket(window):
     assert [text for text in texts if re.search(r"\b[A-Z]{2,6}-\d+\b", text)] == []
 
 
+class TestUpdates:
+    @pytest.fixture
+    def status(self):
+        return UpdateStatus(None)
+
+    def test_an_update_is_offered_in_the_sidebar_and_on_general(self, tmp_path, status):
+        asked = []
+        window = SettingsWindow(
+            config_dir=tmp_path, update_status=status, on_check_updates=lambda: asked.append(1)
+        )
+        row = window.pages["general"].update_row
+        assert window.sidebar.update_button.isHidden()
+        assert row.button.text() == "Check now"
+
+        status.answered("99.0.0")
+        status.note(stages.available("99.0.0"))
+
+        assert window.sidebar.update_button.toolTip() == "Update to 99.0.0"
+        assert not window.sidebar.update_button.isHidden()
+        assert "99.0.0" in row.label.text() and row.button.text() == "Update now"
+        window.sidebar.update_button.click()
+        row.button.click()
+        assert asked == [1, 1]
+
+    def test_it_waits_while_an_update_is_under_way(self, tmp_path, status):
+        window = SettingsWindow(
+            config_dir=tmp_path, update_status=status, on_check_updates=lambda: None
+        )
+
+        status.note(stages.downloading("99.0.0"))
+
+        assert not window.pages["general"].update_row.button.isEnabled()
+
+    def test_there_is_no_row_with_nobody_to_ask(self, tmp_path):
+        assert SettingsWindow(config_dir=tmp_path).pages["general"].update_row.isHidden()
+
+
 class TestHelpRows:
     def test_each_is_offered_only_with_someone_to_tell(self, tmp_path):
         bare = SettingsWindow(config_dir=tmp_path)
@@ -261,17 +300,16 @@ class TestHelpRows:
             config_dir=tmp_path,
             on_report_problem=lambda: asked.append("report"),
             on_show_tour=lambda: asked.append("tour"),
-            on_check_updates=lambda: asked.append("update"),
         )
         for window in (bare, wired):
             window.show_page("help")
 
-        for row in ("feedback_row", "tour_row", "update_row"):
+        for row in ("feedback_row", "tour_row"):
             getattr(wired.pages["help"], row).control.click()
 
-        for row in ("feedback_row", "tour_row", "update_row"):
+        for row in ("feedback_row", "tour_row"):
             assert getattr(bare.pages["help"], row).isHidden()
-        assert asked == ["report", "tour", "update"]
+        assert asked == ["report", "tour"]
 
     def test_a_lesson_opens_in_its_own_window(self, tmp_path):
         from snipux.lessons.topics import LESSONS

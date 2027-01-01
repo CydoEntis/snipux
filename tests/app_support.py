@@ -3,7 +3,6 @@
 The autouse fixtures act on a test file only where it imports them by name,
 so every test_app_*.py file imports all of them.
 """
-import datetime
 import shutil
 from pathlib import Path
 
@@ -58,26 +57,12 @@ def _assume_setup_already_ran(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _assume_updates_checked_today(monkeypatch):
-    """Default every test to "the daily update check already ran today",
-    the same way `_assume_setup_already_ran` above defaults desktop
-    integration to done.
-
-    `main()`/`run_resident_app()` calls `check_for_updates_daily()` on the
-    launch that becomes resident, and any test that lets that happen for
-    real would make an HTTPS request to GitHub -- answering a different
-    question on every run, failing on a machine with no connection, and
-    leaving a daemon thread to deliver its reply into a controller the test
-    has already finished with. CLAUDE.md: a test must never call the real
-    network, and this is the one thing in snipux that can.
-
-    `TestCheckingForUpdates` overrides it to exercise the check itself,
-    with an opener of its own.
-    """
-    monkeypatch.setattr(
-        setup_desktop, "load_update_checked_on",
-        lambda cd=None: datetime.date.today().isoformat(),
-    )
+def _never_look_for_updates(monkeypatch):
+    """The quiet check is off in every test, which `run_resident_app()` would
+    otherwise make for real: a request to GitHub, whose answer changes and
+    may come once the test is over. Tests of the check have openers of their
+    own, or turn it back on."""
+    monkeypatch.setattr(setup_desktop, "load_check_updates", lambda cd=None: False)
 
 
 @pytest.fixture(autouse=True)

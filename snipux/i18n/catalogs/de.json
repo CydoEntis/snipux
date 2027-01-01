@@ -1069,9 +1069,7 @@
  "Check for updates automatically": "Automatisch nach Updates suchen",
  "Count me as a user": "Mich als Nutzer zählen",
  "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "Einmal am Tag teilt Snipux snipux.com seine Version, den Update-Kanal, das Betriebssystem und die Installationsart mit. Sonst nichts.",
- "Notifications and updates": "Benachrichtigungen und Updates",
  "Says when a capture was copied or saved. Errors show either way.": "Meldet, wenn eine Aufnahme kopiert oder gespeichert wurde. Fehler werden immer angezeigt.",
- "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Fragt einmal am Tag bei GitHub nach. Aus: „Nach Updates suchen“ im Tray funktioniert weiterhin.",
  "Screenshot format: PNG or JPEG": "Format der Screenshots: PNG oder JPEG",
  "JPEG quality": "JPEG-Qualität",
  "Higher looks better and makes bigger files.": "Höher sieht besser aus, die Dateien werden größer.",
@@ -1749,5 +1747,11 @@
  "Mouse is not recorded": "Maus wird nicht aufgenommen",
  "The mouse will be recorded": "Die Maus wird aufgenommen",
  "The mouse will not be recorded until you turn it back on": "Die Maus wird nicht aufgenommen, bis Sie sie wieder einschalten",
- "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "Ziehen Sie einen Rahmen oder klicken Sie ein Fenster an. Die Leiste darunter schaltet Mikrofon, Computerton, Webcam und Maus ein oder aus. Drücken Sie Aufnehmen oder Enter, um zu starten."
+ "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "Ziehen Sie einen Rahmen oder klicken Sie ein Fenster an. Die Leiste darunter schaltet Mikrofon, Computerton, Webcam und Maus ein oder aus. Drücken Sie Aufnehmen oder Enter, um zu starten.",
+ "Later": "Später",
+ "Notifications": "Benachrichtigungen",
+ "Which versions": "Welche Versionen",
+ "Last checked at {time}.": "Zuletzt geprüft um {time}.",
+ "Asks GitHub when Snipux starts and every few hours, and tells you when there is one.": "Fragt beim Start von Snipux und alle paar Stunden bei GitHub nach und meldet sich, wenn es eins gibt.",
+ "An update is ready": "Ein Update ist bereit"
 }

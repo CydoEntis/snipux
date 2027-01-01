@@ -1069,9 +1069,7 @@
  "Check for updates automatically": "Verificar atualizações automaticamente",
  "Count me as a user": "Contar-me como usuário",
  "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "Uma vez por dia, o Snipux informa ao snipux.com a sua versão, o canal de atualizações, o sistema operacional e como foi instalado. Nada mais.",
- "Notifications and updates": "Notificações e atualizações",
  "Says when a capture was copied or saved. Errors show either way.": "Avisa quando uma captura é copiada ou salva. Erros aparecem de qualquer forma.",
- "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "Consulta o GitHub uma vez por dia. Desativado, “Verificar atualizações” na bandeja continua funcionando.",
  "Screenshot format: PNG or JPEG": "Formato da captura: PNG ou JPEG",
  "JPEG quality": "Qualidade JPEG",
  "Higher looks better and makes bigger files.": "Mais alta fica melhor e gera arquivos maiores.",
@@ -1749,5 +1747,11 @@
  "Mouse is not recorded": "O mouse não é gravado",
  "The mouse will be recorded": "O mouse será gravado",
  "The mouse will not be recorded until you turn it back on": "O mouse não será gravado até você ativá-lo de novo",
- "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "Arraste uma caixa ou clique numa janela. A barra embaixo liga ou desliga o microfone, o som do computador, a webcam e o mouse. Pressione Gravar, ou Enter, para começar."
+ "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "Arraste uma caixa ou clique numa janela. A barra embaixo liga ou desliga o microfone, o som do computador, a webcam e o mouse. Pressione Gravar, ou Enter, para começar.",
+ "Later": "Mais tarde",
+ "Notifications": "Notificações",
+ "Which versions": "Quais versões",
+ "Last checked at {time}.": "Última verificação: {time}.",
+ "Asks GitHub when Snipux starts and every few hours, and tells you when there is one.": "Consulta o GitHub quando o Snipux inicia e a cada poucas horas, e avisa quando há uma.",
+ "An update is ready": "Há uma atualização pronta"
 }

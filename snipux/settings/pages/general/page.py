@@ -7,10 +7,10 @@ from ....design import tokens
 from ....i18n import ENGLISH, LANGUAGES, SYSTEM, tr
 from ... import kit
 from ...page import Page
-from .channel import channel_row
 from .corner import corner_row
 from .recents import recents_cards
 from .startup import StartupCard
+from .updates import updates_card
 
 
 class GeneralPage(Page):
@@ -24,6 +24,7 @@ class GeneralPage(Page):
         tr("Recent saves in the tray menu"),
         tr("Copied and Saved notifications"),
         tr("Where the capture card shows"),
+        tr("Check for updates"),
         tr("Check for updates automatically"),
         tr("Updates: stable or nightly"),
         tr("Count me as a user"),
@@ -35,7 +36,8 @@ class GeneralPage(Page):
     def build(self) -> None:
         self.startup = StartupCard(self)
         self.section(tr("Startup"), self.startup)
-        self.section(tr("Notifications and updates"), self._build_notices())
+        self.section(tr("Updates"), updates_card(self, self._count_usage_row()))
+        self.section(tr("Notifications"), self._build_notices())
         self._build_recents()
         self.section(tr("Appearance"), kit.Card(self._accent_row(), self._language_row()))
 
@@ -47,16 +49,7 @@ class GeneralPage(Page):
         )
         self.bind(self.confirmations, "confirmations")
         self.card_corner = corner_row(self)
-        self.check_updates = kit.ToggleRow(
-            tr("Check for updates automatically"),
-            tr("Asks GitHub once a day. Off, “Check for updates” in the tray still works."),
-            setup_desktop.load_check_updates(self.config_dir),
-        )
-        self.bind(self.check_updates, "check_updates")
-        return kit.Card(
-            self.confirmations, self.card_corner, self.check_updates,
-            channel_row(self), self._count_usage_row(),
-        )
+        return kit.Card(self.confirmations, self.card_corner)
 
     def _count_usage_row(self) -> kit.ToggleRow:
         self.count_usage = kit.ToggleRow(

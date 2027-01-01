@@ -15,30 +15,33 @@ _CHECK_GAP = 7
 
 
 class Title(QWidget):
-    """An accent check and what happened."""
+    """An accent check and what happened, or only the words for news."""
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.text = ""
+        self.ticked = True
         # Short of the right edge, where the dismiss button comes up.
         self.setFixedSize(look.BODY_W - look.DISMISS, look.line_height(look.title_font()))
 
-    def set_text(self, text: str) -> None:
-        self.text = text
+    def set_text(self, text: str, *, ticked: bool = True) -> None:
+        self.text, self.ticked = text, ticked
         self.setAccessibleName(text)
         self.update()
 
     def paintEvent(self, event) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        check = QRectF(0, (self.height() - _CHECK) / 2, _CHECK, _CHECK)
-        icons.paint(painter, "check", style.colour("accent"), check, weight=2.4)
+        start = _CHECK + _CHECK_GAP if self.ticked else 0
+        if self.ticked:
+            check = QRectF(0, (self.height() - _CHECK) / 2, _CHECK, _CHECK)
+            icons.paint(painter, "check", style.colour("accent"), check, weight=2.4)
         font = look.title_font()
-        room = self.width() - _CHECK - _CHECK_GAP
+        room = self.width() - start
         painter.setFont(font)
         painter.setPen(look.colour("title"))
         painter.drawText(
-            self.rect().adjusted(_CHECK + _CHECK_GAP, 0, 0, 0),
+            self.rect().adjusted(start, 0, 0, 0),
             Qt.AlignmentFlag.AlignVCenter,
             QFontMetricsF(font).elidedText(self.text, Qt.TextElideMode.ElideRight, room),
         )

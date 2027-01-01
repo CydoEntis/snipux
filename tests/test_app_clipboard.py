@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from app_support import (
     _assume_integration_points_here,
     _assume_setup_already_ran,
-    _assume_updates_checked_today,
+    _never_look_for_updates,
     _recording_folders_of_their_own,
     _recordings_land_in_a_temp_folder,
     _windows_land_where_they_are_put,

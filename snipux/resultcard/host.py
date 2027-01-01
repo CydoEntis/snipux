@@ -46,16 +46,18 @@ class ResultCards:
     def available(self) -> bool:
         """Whether a card is how a capture is confirmed just now. Where it is
         not, the caller notifies as it otherwise would."""
-        return (
-            platform.current.shows_result_card()
-            and setup_desktop.load_confirmations()
-            and not self._blocked()
-        )
+        return setup_desktop.load_confirmations() and self._possible()
 
-    def show(self, content: CardContent, near: QRectF | None = None) -> ResultCard | None:
+    def _possible(self) -> bool:
+        return platform.current.shows_result_card() and not self._blocked()
+
+    def show(
+        self, content: CardContent, near: QRectF | None = None, *, always: bool = False
+    ) -> ResultCard | None:
         """Add a card to the stack, on the monitor `near` is on. None where
-        one cannot be shown."""
-        if not self.available():
+        one cannot be shown. `always` is for what is no confirmation, which
+        Settings can switch off."""
+        if not (self._possible() if always else self.available()):
             return None
         usable = self._usable_area(near)
         if usable is None:

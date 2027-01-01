@@ -15,6 +15,7 @@ from PySide6.QtWidgets import QApplication
 from snipux import platform, setup_desktop, updates
 from snipux.app.updating import check as checking
 from snipux.app.updating.check import UpdateChecker
+from snipux.app.updating.status import UpdateStatus
 from snipux.settings import kit
 from snipux.settings.pages.general import GeneralPage
 from snipux.settings.writer import Writer
@@ -199,10 +200,9 @@ class TestTheCheckerFollowsTheChannel:
         monkeypatch.setattr(
             platform.current, "update_asset_name", lambda version: f"snipux-setup-{version}.exe"
         )
-        shown = []
         menu = _Menu()
-        status = SimpleNamespace(show=shown.append)
-        return SimpleNamespace(checker=UpdateChecker(menu, status), menu=menu, shown=shown)
+        status = UpdateStatus(SimpleNamespace(say=lambda said: None))
+        return SimpleNamespace(checker=UpdateChecker(menu, status), menu=menu, status=status)
 
     def _running(self, monkeypatch, version, channel):
         monkeypatch.setattr(checking, "__version__", version)
@@ -225,7 +225,7 @@ class TestTheCheckerFollowsTheChannel:
         checker.checker.on_checked(updates.Release(version="1.16.0"))
 
         assert checker.checker.available is None
-        assert checker.shown[-1].heading == "Snipux is up to date"
+        assert checker.status.standing.heading == "Snipux is up to date"
 
     def test_the_newer_nightly_is_offered(self, checker, monkeypatch):
         self._running(monkeypatch, "1.16.0", "nightly")
@@ -235,7 +235,7 @@ class TestTheCheckerFollowsTheChannel:
         checker.checker.on_checked(release)
 
         assert checker.menu.offered == ["1.17.0.dev20261213"]
-        assert "1.17.0-nightly.20261213" in checker.shown[-1].heading
+        assert "1.17.0-nightly.20261213" in checker.status.standing.heading
 
     def test_the_check_asks_on_the_chosen_channel(self, checker, monkeypatch):
         setup_desktop.save_update_channel("nightly")

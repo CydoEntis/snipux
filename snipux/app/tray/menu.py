@@ -77,9 +77,8 @@ class TrayMenu:
         # Also a click on the icon, but GNOME's indicator passes no clicks
         # on, so it needs a menu row as well.
         self.settings_action = self.qt.addAction(tr("Settings..."))
-        # Asks now. Snipux also looks once a day by itself (see updates),
-        # and all either can do is change this item's text: installing is
-        # only ever a click. Not under Help, where an offer would go unseen.
+        # Asks now. Snipux also looks by itself (see updates), and either only
+        # offers: installing is always a click. Not under Help, where an offer would go unseen.
         self.update_action = self.qt.addAction(tr("Check for updates"))
         self.help = self.qt.addMenu(tr("Help"))
         self.tour_action = self.help.addAction(tr("How to use Snipux"))

@@ -1054,9 +1054,7 @@
  "Check for updates automatically": "更新を自動で確認",
  "Count me as a user": "ユーザーとしてカウントする",
  "Once a day, Snipux tells snipux.com its version, update channel, OS and how it was installed. Nothing else.": "1 日 1 回、Snipux はバージョン、更新チャンネル、OS、インストール方法を snipux.com に伝えます。それ以外は送りません。",
- "Notifications and updates": "通知と更新",
  "Says when a capture was copied or saved. Errors show either way.": "キャプチャをコピーまたは保存したら知らせます。エラーは常に表示されます。",
- "Asks GitHub once a day. Off, “Check for updates” in the tray still works.": "1 日 1 回 GitHub に確認します。オフでも、トレイの「更新を確認」は使えます。",
  "Screenshot format: PNG or JPEG": "スクリーンショットの形式: PNG または JPEG",
  "JPEG quality": "JPEG の画質",
  "Higher looks better and makes bigger files.": "高いほどきれいになり、ファイルは大きくなります。",
@@ -1725,5 +1723,11 @@
  "Mouse is not recorded": "マウスを録画しません",
  "The mouse will be recorded": "マウスを録画します",
  "The mouse will not be recorded until you turn it back on": "もう一度オンにするまで、マウスは録画されません",
- "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "枠で囲むか、ウィンドウをクリックします。下のバーでマイク、パソコンの音、Web カメラ、マウスのオン・オフを切り替えます。「録画」か Enter で開始します。"
+ "Drag a box, or click a window. The bar under it turns the microphone, the computer's sound, the webcam and the mouse on or off. Press Record, or Enter, to start.": "枠で囲むか、ウィンドウをクリックします。下のバーでマイク、パソコンの音、Web カメラ、マウスのオン・オフを切り替えます。「録画」か Enter で開始します。",
+ "Later": "あとで",
+ "Notifications": "通知",
+ "Which versions": "バージョンの種類",
+ "Last checked at {time}.": "最終確認: {time}。",
+ "Asks GitHub when Snipux starts and every few hours, and tells you when there is one.": "Snipux の起動時と数時間ごとに GitHub に確認し、更新があれば知らせます。",
+ "An update is ready": "更新の準備ができました"
 }

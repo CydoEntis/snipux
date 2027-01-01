@@ -11,15 +11,11 @@ it, and a download that does not hash to it is thrown away unwritten. A
 release that publishes no digest for the file is not installed from here at
 all -- see `Release.sha256`.
 
-The check happens at most once a day, on the first launch after that day
-turns over -- unless Settings has switched that off -- and otherwise when
-someone picks it from the tray. It used to
-happen only when asked, on the reasoning that a screenshot tool phoning
-home unasked is one people stop trusting. That reasoning is about sending
-something; this sends nothing but the request, and the alternative was a
-tool that knew an update existed only if you thought to ask it. What is
-still never automatic is *installing*: the daily check can only put a
-sentence in the tray.
+The check happens when Snipux starts and every few hours while it runs --
+unless Settings has switched that off -- and whenever someone asks for it.
+It sends nothing but the request. What is never automatic is *installing*:
+finding an update shows a card, once a day at most, and marks it in the tray
+and in Settings.
 
 On the nightly channel (Settings, `update_channel`) the one GET asks for the
 list of releases rather than the newest stable one, so pre-releases built

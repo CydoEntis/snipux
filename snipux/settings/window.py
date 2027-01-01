@@ -46,7 +46,10 @@ class SettingsWindow(WinWindow):
         on_show_tour: Callable[[], None] | None = None,
         on_check_updates: Callable[[], None] | None = None,
         on_try_lesson: Callable[[str], None] | None = None,
+        update_status=None,
     ):
+        """`update_status` has the `standing` of updates, and `changed` when
+        that is another one."""
         super().__init__(
             tr("Snipux Settings"), size=_fitting_the_screen(), parent=parent, show_footer=False
         )
@@ -72,8 +75,10 @@ class SettingsWindow(WinWindow):
         self._on_show_tour = on_show_tour
         self._on_check_updates = on_check_updates
         self._on_try_lesson = on_try_lesson
+        self._update_status = update_status
         self._build_body()
         self._connect_sidebar()
+        self._follow_updates()
         self.show_page(self._kinds[0].identifier)
         QGuiApplication.instance().aboutToQuit.connect(self.writer.flush)
 
@@ -103,7 +108,30 @@ class SettingsWindow(WinWindow):
         self.sidebar.search_changed.connect(self._search)
         self.sidebar.search_submitted.connect(self.results.open_first)
 
+    def _follow_updates(self) -> None:
+        if self._on_check_updates is None or self._update_status is None:
+            return
+        self.sidebar.update_requested.connect(self._on_check_updates)
+        self._update_status.changed.connect(self._show_standing)
+        self._show_standing()
+
+    def _show_standing(self) -> None:
+        standing = self._update_status.standing
+        self.sidebar.show_update(standing.version, busy=standing.busy)
+        for page in self.pages.made:
+            if page.identifier == "general":
+                page.update_row.show_standing(standing)
+
+    def _connect_updates(self, page: Page) -> None:
+        page.update_row.setVisible(self._on_check_updates is not None)
+        if self._on_check_updates is not None:
+            page.update_row.requested.connect(self._on_check_updates)
+        if self._update_status is not None:
+            page.update_row.show_standing(self._update_status.standing)
+
     def _connect_page(self, page: Page) -> None:
+        if page.identifier == "general":
+            self._connect_updates(page)
         if page.identifier == "help":
             self._connect_help(page)
 
@@ -112,7 +140,6 @@ class SettingsWindow(WinWindow):
         # nothing.
         for row, signal, callback in (
             (page.tour_row, page.tour_requested, self._on_show_tour),
-            (page.update_row, page.update_requested, self._on_check_updates),
             (page.feedback_row, page.report_requested, self._on_report_problem),
         ):
             row.setVisible(callback is not None)

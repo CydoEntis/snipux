@@ -11,6 +11,7 @@ from snipux.app.windows import present, release_closed
 from snipux.feedback.opening import send_feedback as open_feedback
 
 if TYPE_CHECKING:
+    from snipux.app.updating.status import UpdateStatus
     from snipux.settings import SettingsDialog
 
 
@@ -33,12 +34,14 @@ class SettingsWindow:
         on_show_tour: Callable[[], None] | None = None,
         on_check_updates: Callable[[], None] | None = None,
         on_try_lesson: Callable[[str], None] | None = None,
+        update_status: Callable[[], UpdateStatus | None] = lambda: None,
     ):
         self._shortcut = shortcut
         self._on_saved = on_saved
         self._on_show_tour = on_show_tour
         self._on_check_updates = on_check_updates
         self._on_try_lesson = on_try_lesson
+        self._update_status = update_status
         self.dialog: SettingsDialog | None = None
 
     def open(self, page: str = "") -> None:
@@ -54,6 +57,7 @@ class SettingsWindow:
                 on_show_tour=self._on_show_tour,
                 on_check_updates=self._on_check_updates,
                 on_try_lesson=self._on_try_lesson,
+                update_status=self._update_status(),
             )
             dress(self.dialog, "settings")
             self.dialog.closed.connect(self._forget)
