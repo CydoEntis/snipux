@@ -54,6 +54,15 @@ use it; the commit history has the detail.
 
 ### Fixed
 
+- **Scrolling quickly no longer loses a scrolling screenshot.** The screen is
+  looked at about twice as often, so a page turned fast stays whole.
+- **A scrolling screenshot of a list never skips rows without saying so.** A
+  jump too far to follow is said on the bar, and scrolling back up goes on
+  from there.
+- **A capture started while Snipux asks something can be used.** The bar came
+  up over the question, but neither a click nor Esc did anything.
+- **What cannot be recorded says why.** Scroll, Browser and Webcam said only
+  what they are for.
 - A field with a mistake in it is marked once, around the field. A second box no longer stands around the word you typed, and nothing is called too short while you are still typing.
 - **The window no longer freezes while you export.** Without ffmpeg, every frame was made by the window itself, which left it dead for a minute or more and never showed the progress. Exports now run beside it: the button answers at once, the footer counts up with the time left and a Cancel, and the window stays usable. They use a tenth of the memory too.
 - **A recording opens on its picture.** The film strip and the waveform are read after the first picture is up, not in front of it.

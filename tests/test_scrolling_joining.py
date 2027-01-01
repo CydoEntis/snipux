@@ -201,6 +201,20 @@ class TestWhatChangesByItself:
 
 
 class TestRepeatingRows:
+    @pytest.mark.parametrize("jump", [700, 1500, 2100])
+    def test_a_list_jumped_past_is_lost_not_guessed(self, jump):
+        # Its rows look alike, so a part that shares nothing with the last
+        # one still fits a little somewhere.
+        window = Window(list_page(WIDTH, 4000), ROWS)
+        joiner, done = join(window, [0, 100, 100 + jump])
+        assert done[-1] is Progress.LOST
+        assert joiner.finish().height() == ROWS + 100
+
+    def test_a_lost_list_goes_on_from_where_it_was_left(self):
+        window = Window(list_page(WIDTH, 4000), ROWS)
+        joiner, _ = join(window, [0, 100, 1700, 250, 500])
+        assert differing_rows(joiner.finish(), window.truth(0, 500)) == []
+
     @pytest.mark.parametrize("step", [60, 96, 310])
     def test_a_list(self, step):
         window = Window(list_page(WIDTH, 3000), ROWS)

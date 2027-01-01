@@ -136,6 +136,35 @@ class TestWatching:
         truth = Window(page, 240).truth(0, 300)
         assert differing_rows(picture, truth) == []
 
+    def test_a_slow_join_does_not_hold_up_the_grabbing(self, page, monkeypatch):
+        add = Joiner.add
+        monkeypatch.setattr(
+            Joiner, "add", lambda self, frame: (time.sleep(0.15), add(self, frame))[1]
+        )
+        screen = Screen(page, [0, 90, 180, 270, 360, 450])
+        watch, seen = watch_of(screen), []
+        watch.progressed.connect(lambda progress, screens: seen.append(progress))
+        watch.start()
+        until(lambda: screen.grabs >= 6)
+        assert len(seen) < 4
+        # Every frame that waited is in it.
+        assert finished(watch).height() == 240 + 450
+
+    def test_only_so_many_wait_to_be_joined(self, page, monkeypatch):
+        gate = threading.Event()
+        monkeypatch.setattr(
+            Joiner, "add", lambda self, frame: (gate.wait(10), Progress.MOVED)[1]
+        )
+        screen = Screen(page, range(0, 900, 30))
+        watch = watch_of(screen)
+        watch.start()
+        until(lambda: screen.grabs == 8)
+        QTest.qWait(200)
+        assert screen.grabs == 8
+        gate.set()
+        until(lambda: screen.grabs > 10)
+        watch.drop()
+
     def test_a_backend_that_may_is_kept_off_the_ui_thread(self, page):
         screen = Screen(page, [0])
         watch = watch_of(screen)

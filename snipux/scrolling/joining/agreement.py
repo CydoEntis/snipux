@@ -137,9 +137,17 @@ class Patches:
     def longest_run(self) -> float:
         """The share of what was compared in the longest run of rows of
         patches where nothing disagrees."""
+        return self._longest(_ROUGHLY, _SLIP)
+
+    @property
+    def exact_run(self) -> float:
+        """The same, where everything is the very same."""
+        return self._longest(_EXACTLY, _HARDLY)
+
+    def _longest(self, right: float, slip: float) -> float:
         runs = [
             sum(total for total, _ in run)
-            for wrong, run in _runs(self._rows(_ROUGHLY, _SLIP))
+            for wrong, run in _runs(self._rows(right, slip))
             if not wrong
         ]
         total = sum(self.contents)

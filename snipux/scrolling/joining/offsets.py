@@ -27,6 +27,8 @@ _MAX_STRETCHES = 3
 _CLEAR_MARGIN = 0.1
 # And by how much more for every bit of the page that does not agree.
 _DOUBT = 1.5
+# What `Fit.is_sure` asks for.
+_SURE, _SURE_RUN = 0.9, 0.3
 # Nearer than this, two offsets fit equally well, and only speed can tell.
 _EQUAL = 0.03
 # How much better a frame has to fit for having been caught between two pixels;
@@ -59,10 +61,12 @@ class Verdict(Enum):
 @dataclass(frozen=True)
 class Offset:
     """`rows` the page moved up between the frames, in physical pixels; 0
-    unless `verdict` is MOVED."""
+    unless `verdict` is MOVED. `is_sure` where it fits far better than a page
+    of rows that look alike would somewhere else."""
 
     verdict: Verdict
     rows: int = 0
+    is_sure: bool = True
 
 
 def find_offset(
@@ -110,6 +114,19 @@ class Fit:
     believable: bool
     # Whether most of it is the very same.
     at_rest: bool
+    # The share of it in one stretch that is the very same throughout, and in
+    # how many places something is not.
+    exact_run: float
+    changes: int
+
+    @property
+    def is_sure(self) -> bool:
+        """Right all over, or all over but for one thing that changes by
+        itself, such as a video. Rows of another part of the same list are
+        wrong a little in many places."""
+        return self.share >= _SURE or (
+            self.changes <= 1 and self.exact_run >= _SURE_RUN
+        )
 
     @property
     def margin(self) -> float:
@@ -149,7 +166,10 @@ def fit_near(
         patches.longest_run >= _MIN_RUN
         and patches.wrong_stretches(at_rest) <= _MAX_STRETCHES
     )
-    return Fit(exact.offset, share, exact.trusted(share), believable, at_rest)
+    return Fit(
+        exact.offset, share, exact.trusted(share), believable, at_rest,
+        patches.exact_run, patches.wrong_stretches(at_rest=True),
+    )
 
 
 def _fits(earlier: FrameSignature, later: FrameSignature) -> list[Fit]:
@@ -258,7 +278,7 @@ def _choose(found: list[Fit], expected: int | None) -> Offset | None:
     best = found[0]
     rivals = [each for each in found[1:] if each.trusted > best.trusted - best.margin]
     if not rivals:
-        return Offset(Verdict.MOVED, best.rows)
+        return Offset(Verdict.MOVED, best.rows, best.is_sure)
     equal = all(best.share - each.share <= _EQUAL for each in rivals)
     if expected is None or not equal:
         return Offset(Verdict.AMBIGUOUS)
@@ -271,5 +291,5 @@ def _nearest_expected(choices: list[Fit], expected: int) -> Offset:
     by_gap = sorted(choices, key=lambda each: abs(each.rows - expected))
     nearest, next_nearest = (abs(each.rows - expected) for each in by_gap[:2])
     if nearest * 4 < next_nearest:
-        return Offset(Verdict.MOVED, by_gap[0].rows)
+        return Offset(Verdict.MOVED, by_gap[0].rows, by_gap[0].is_sure)
     return Offset(Verdict.AMBIGUOUS)
