@@ -236,7 +236,7 @@ def result(widget, mirror) -> dict:
     picture = thumbnail.picture
     return {
         "kind": "resultCard", "title": widget.title.text, "detail": widget.detail.text,
-        "failed": widget.failed,
+        "failed": widget.failed, "news": not widget.title.ticked,
         "picture": mirror.pictures.add(_smaller(widget, picture)) if picture else None,
         "length": thumbnail.duration, "left": round(widget.life.share_left(), 3),
         "opens": content is not None and content.on_open is not None,

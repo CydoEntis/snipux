@@ -81,7 +81,7 @@ class ResultCard(QWidget):
         """Say `content`, in place of anything said before, for a full
         life."""
         self._content = content
-        self.title.set_text(content.title)
+        self.title.set_text(content.title, ticked=not content.news)
         self.detail.set_text(content.detail)
         self.thumbnail.show_picture(
             content.picture, content.duration,
@@ -90,7 +90,7 @@ class ResultCard(QWidget):
         self.failed = content.failed
         self.actions.fill(content.actions, self._run)
         self.setAccessibleName(content.spoken or content.title)
-        self.life.start(SHOWN_MS)
+        self.life.start(content.stays_ms or SHOWN_MS)
         if self.isVisible():
             self.announce()
 

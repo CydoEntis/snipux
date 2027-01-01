@@ -54,5 +54,9 @@ class CardContent:
     drag: Callable[[QWidget], object] | None = None
     # It is about something that did not work.
     failed: bool = False
+    # It is about something to do, so nothing is ticked off.
+    news: bool = False
     # What a screen reader is told; the title where empty.
     spoken: str = ""
+    # How long it stays; 0 is as long as any.
+    stays_ms: int = 0
